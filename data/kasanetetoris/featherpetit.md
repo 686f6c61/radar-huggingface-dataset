@@ -2,88 +2,82 @@
 
 ## Resumen
 
-FeatherPetit es un adaptador LoRA de texto a imagen publicado por el usuario KasaneTetoris en Hugging Face. Se trata de un ajuste fino ligero (0,1 GB de repositorio) que se aplica sobre el modelo base LyliaEngine/anima_baseV10, un modelo de difusion orientado a la generacion de ilustracion de estilo anime. El LoRA no es un modelo autonomo: requiere cargar el checkpoint base y aplicar el adaptador encima para funcionar.
+FeatherPetit es un modelo de generacion de imagenes a partir de texto (text-to-image) publicado por el usuario KasaneTetoris en Hugging Face. Se distribuye en formato diffusers y deriva del modelo base LyliaEngine/anima_baseV10, lo que lo situa en la familia de modelos de difusion orientados a la generacion de ilustracion de estilo anime. El repositorio ocupa 0,2 GB, un tamano coherente con un modelo derivado (fine-tune o LoRA fusionado) mas que con un modelo base completo de difusion.
 
-El adaptador esta disenado para inducir un estilo corporal concreto en las imagenes generadas. Su prompt de instancia y sus palabras de activacion (petite, slim build, ribs, collarbone, blush, flat chest, thin arms, small proportions) indican que el objetivo es forzar proporciones corporales pequenas y delgadas en los sujetos generados, con enfasis en rasgos como claviculas marcadas, brazos finos y constitucion menuda.
-
-Es relevante unicamente dentro del ecosistema de difusion para ilustracion y no aporta capacidades de razonamiento, codigo ni procesamiento de lenguaje. Su interes practico es limitado: sirve para controlar un atributo estetico concreto dentro de un pipeline de Stable Diffusion o Diffusers, y su licencia figura como desconocida, lo que condiciona su uso en produccion.
+La ficha publica es extremadamente escasa: no incluye model card descriptiva, no declara licencia, no especifica idiomas ni proporciona datos de entrenamiento, benchmarks o requisitos. El modelo registra 0 descargas y 0 likes en el momento de la consulta, por lo que se trata de un artefacto de publicacion reciente o de muy baja difusion. Su relevancia actual es limitada y debe evaluarse con cautela antes de cualquier uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre un modelo de difusion texto a imagen |
-| Parametros totales | no disponible (repo de 0,1 GB; el adaptador es de bajo rango) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de imagen, no de texto) |
+| Arquitectura | Modelo de difusion (text-to-image), derivado de LyliaEngine/anima_baseV10; detalles internos no disponibles |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (no aplica a modelos de difusion en el sentido habitual) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (los prompts de la model card estan en ingles) |
-| Licencia | unknown (desconocida) |
-| Formato de pesos | safetensors via libreria diffusers (formato LoRA) |
-| Modelo base | LyliaEngine/anima_baseV10 |
-| Tipo de pipeline | text-to-image |
-| Tamano del repositorio | 0,1 GB |
+| Idiomas soportados | no disponible |
+| Licencia | unknown (no declarada) |
+| Formato de pesos | diffusers (repositorio de 0,2 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA, es decir, una descomposicion de bajo rango que se inyecta en las capas del modelo base de difusion para modificar su comportamiento sin reentrenar el checkpoint completo. El modelo base declarado es LyliaEngine/anima_baseV10, un modelo de difusion texto a imagen orientado a ilustracion de estilo anime. No se dispone de informacion sobre el numero de pasos de entrenamiento, el dataset utilizado, la resolucion de entrenamiento ni la tecnica de ajuste (si se empleo DreamBooth, fine-tuning clasico de LoRA o variantes como LoRA con regularizacion).
+El pipeline declarado es text-to-image y la libreria asociada es diffusers, lo que indica que el repositorio sigue la estructura estandar de Hugging Face para modelos de difusion (componentes de UNet o transformer, scheduler, tokenizer y text encoder). El modelo se presenta como derivado de LyliaEngine/anima_baseV10, un modelo base de generacion de imagenes de estilo anime; no se especifica si FeatherPetit es un fine-tune completo, un LoRA fusionado o un ajuste parcial de componentes.
 
-La model card define un prompt de instancia compuesto por los terminos petite, slim build, ribs, collarbone, blush, flat chest, thin arms y small proportions, que actuan como palabras de activacion. Los ejemplos de la model card combinan el adaptador con un segundo LoRA llamado Turbo-ANIMA-v2.9, lo que sugiere que el flujo previsto es la composicion de varios adaptadores sobre el mismo base. No se documenta ninguna innovacion tecnica adicional.
+No hay informacion sobre el dataset de entrenamiento, el numero de pasos o imagenes utilizadas, la resolucion nativa de entrenamiento, el uso de tecnicas como DreamBooth, LoRA o ajuste de text encoder, ni sobre procesos de alineacion o filtrado. Tampoco se documentan innovaciones tecnicas como muestreo acelerado, destilacion o decodificacion especulativa. Todos estos datos deben considerarse no disponibles.
 
 ## Capacidades
 
-- Generacion de imagenes de ilustracion de estilo anime a partir de prompts de texto, heredada del modelo base.
-- Modulacion de atributos corporales concretos mediante palabras de activacion: petite, slim build, ribs, collarbone, blush, flat chest, thin arms, small proportions.
-- Composicion con otros LoRA del ecosistema, como Turbo-ANIMA-v2.9, segun los ejemplos de la model card.
-- Soporte de prompt negativo para filtrar calidad baja, artefactos y elementos no deseados.
-- No dispone de tool calling, razonamiento multi-paso, vision ni audio.
-- No se documentan capacidades multilingues; los prompts de ejemplo estan en ingles.
+- Generacion de imagenes a partir de prompts textuales mediante pipeline text-to-image estandar de diffusers.
+- Especializacion presumible en ilustracion de estilo anime, heredada del modelo base LyliaEngine/anima_baseV10.
+- Integracion con el ecosistema diffusers (DiffusionPipeline) para carga y ejecucion en Python.
+- Soporte de prompts negativos y parametros de muestreo estandar (guidance scale, steps, scheduler) siempre que el pipeline los exponga; no documentado en la ficha.
+- Capacidades de edicion de imagen (img2img, inpainting), control de composicion (ControlNet) o consistencia de personaje: no disponibles.
+- Soporte multilingue de prompts: no disponible.
+- Tool calling, agentes o razonamiento multi-paso: no aplica a un modelo de difusion.
 
 ## Casos de uso
 
-- Ilustracion de personajes con proporciones menudas: el adaptador permite fijar un estilo corporal consistente en encargos de character design, aplicando las palabras de activacion junto al prompt descriptivo del personaje.
-- Series de imagenes coherentes para un mismo personaje: al mantener el LoRA activo con un peso fijo, se reduce la variacion de proporciones entre generaciones de una misma sesion.
-- Prototipado rapido de conceptos en estudios de animacion: combinado con un LoRA de aceleracion como Turbo-ANIMA, permite iterar bocetos en pocos pasos antes de pasar a produccion.
-- Generacion de fan art y contenido para comunidades: el modelo base y los ejemplos de la model card apuntan a personajes de franquicias como Cardcaptor Sakura o The Legend of Zelda.
-- Composicion de pipelines multi-LoRA en Diffusers: sirve como caso de prueba para flujos que encadenan varios adaptadores con pesos distintos sobre un mismo checkpoint.
-- Experimentacion en investigacion sobre control de atributos: util para estudiar como un LoRA de bajo rango modifica la distribucion de salida del modelo base en un atributo concreto.
+- Ilustracion de estilo anime para proyectos personales: el modelo puede generar imagenes a partir de prompts descriptivos usando el pipeline diffusers, aprovechando la estetica heredada del modelo base anima_baseV10. Adecuado para prototipado visual rapido sin coste de licencia claro, aunque la licencia no declarada es un riesgo.
+- Generacion de avatares y retratos para comunidades o demos: con prompts de personaje y parametros de muestreo ajustados, puede producir retratos estilizados para prototipos de aplicaciones o foros.
+- Creacion de assets para videojuegos indie o proyectos de rol: generacion de retratos de personajes, fondos estilizados o ilustraciones de escenas para prototipos, siempre que se verifique la licencia antes de distribuir.
+- Exploracion de tecnicas de fine-tuning sobre modelos anime: al estar construido sobre anima_baseV10 y publicado en diffusers, sirve como punto de partida o referencia para experimentar con LoRA y ajustes de estilo.
+- Pruebas de pipelines de generacion en local: el tamano de 0,2 GB permite cargarlo en equipos con GPU consumer para experimentar con schedulers, guidance y resoluciones, siempre que el modelo base asociado este disponible.
+- Generacion de moodboards y referencias visuales: util para ilustradores que necesitan referencias rapidas de composicion o paleta antes de producir la obra final.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas cuantitativas como FID, CLIP score ni evaluaciones comparativas.
+No se han publicado resultados de benchmarks en la informacion disponible. No existen datos de FID, CLIP score, evaluaciones humanas ni comparativas cuantitativas en la ficha del modelo.
 
 ## Requisitos de hardware
 
-- El adaptador en si ocupa 0,1 GB; el requisito real de VRAM lo determina el modelo base LyliaEngine/anima_baseV10, cuyas especificaciones no estan disponibles en la informacion proporcionada.
-- Para modelos de difusion de esta familia, la inferencia suele requerir entre 4 y 8 GB de VRAM en cuantizacion de 8 bits o en fp16 con atencion optimizada, aunque no se dispone de datos confirmados para este base concreto.
-- GPU recomendadas: no disponible. Como referencia general del ecosistema, una RTX 3060 o superior suele bastar para modelos de difusion de ~1-2 mil millones de parametros, pero no se confirma para este caso.
-- Despliegue mediante la libreria diffusers, cargando el modelo base y aplicando el adaptador con load_lora_weights. No se documentan opciones para llama.cpp, Ollama o TGI, que no aplican a modelos de difusion.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma oficial. Por el tamano del repositorio (0,2 GB) y la naturaleza de los modelos de difusion derivados, es razonable esperar requisitos en el rango de 4 a 8 GB de VRAM en fp16 para resoluciones de 512 a 768 px, aunque esto es una estimacion y no un dato publicado.
+- GPU recomendadas: no disponibles. En principio, cualquier GPU con soporte CUDA y suficiente VRAM para el pipeline diffusers; no hay recomendaciones del autor.
+- Compatibilidad con GPU consumer: probable en tarjetas con 6-8 GB o mas (por ejemplo, RTX 3060, RTX 4060), sujeto a verificacion empirica.
+- Opciones de despliegue: carga mediante la libreria diffusers en Python; no se documentan integraciones con ComfyUI, Automatic1111, InvokeAI ni formatos GGUF/SafeTensors alternativos.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Modelo base | Contexto / resolucion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / resolucion | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| FeatherPetit | LoRA de difusion | LyliaEngine/anima_baseV10 | no disponible | unknown | Hugging Face |
-| Turbo-ANIMA-v2.9 | LoRA de aceleracion | no disponible | no disponible | no disponible | referenciado en la model card |
-| anima_baseV10 | Modelo de difusion completo | no aplica | no disponible | no disponible | Hugging Face |
+| FeatherPetit (KasaneTetoris) | no disponible (repo 0,2 GB) | no disponible | sin benchmarks | unknown | Hugging Face, diffusers |
+| LyliaEngine/anima_baseV10 (modelo base) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Alternativas anime text-to-image (p. ej. modelos de la familia Stable Diffusion ajustados a anime) | no disponible en la informacion | no disponible | no disponible | variable segun modelo | Hugging Face |
 
-No se dispone de informacion suficiente para comparar parametros, contexto o rendimiento con alternativas de la misma categoria. Los unicos modelos relacionados identificados son el base y el LoRA de aceleracion citados en la propia model card.
+No se dispone de datos suficientes para una comparativa cuantitativa con alternativas concretas. La informacion proporcionada solo permite identificar el modelo base (LyliaEngine/anima_baseV10) como referencia directa.
 
 ## Limitaciones y advertencias
 
-- Licencia desconocida: no se puede garantizar el uso comercial ni la redistribucion; es un riesgo legal relevante para produccion.
-- El adaptador no funciona de forma autonoma; depende del checkpoint LyliaEngine/anima_baseV10, cuyas condiciones de uso tampoco se detallan.
-- El contenido objetivo del LoRA (proporciones corporales extremadamente delgadas, enfasis en costillas y claviculas) puede producir resultados de dudosa adecuacion en contextos sensibles; conviene revisar las salidas antes de publicarlas.
-- Riesgo de sobreajuste a las palabras de activacion: fuera de los terminos de instancia, el efecto del LoRA puede ser debil o inconsistente.
-- Sin datos de sesgos, alucinacion visual ni evaluacion de calidad; no hay benchmarks publicados.
-- Sin informacion sobre idiomas soportados; los prompts de ejemplo estan en ingles y no se garantiza el comportamiento con prompts en castellano.
-- Repositorio con cero descargas y cero likes en el momento de la consulta, lo que limita la validacion por parte de la comunidad.
-- Fecha de creacion registrada en 2026-12-04, posterior a la mayoria de checkpoints del ecosistema; conviene verificar la integridad y procedencia de los archivos.
+- Licencia no declarada ("unknown"): no se puede asumir uso comercial permitido; es imprescindible contactar con el autor o consultar el modelo base antes de cualquier despliegue en produccion.
+- Ausencia total de model card: no hay informacion sobre datos de entrenamiento, sesgos, resolucion nativa ni prompt recomendado.
+- Riesgo de sesgos y alucinacion visual: al desconocerse el dataset, no se puede evaluar la representacion de generos, etnias o estilos; los modelos anime suelen reproducir sesgos esteticos del dataset de origen.
+- Dependencia del modelo base: el comportamiento final depende de LyliaEngine/anima_baseV10, cuyas condiciones tambien deben verificarse.
+- Sin benchmarks ni evaluaciones: no hay evidencia objetiva de calidad, fidelidad al prompt ni estabilidad.
+- Cero descargas y cero likes: no existe comunidad ni validacion externa que permita inferir calidad o soporte.
+- Sin documentacion de cuantizaciones ni formatos alternativos: el despliegue queda limitado al ecosistema diffusers.
+- Fecha de creacion registrada en 2026 y actualizacion el mismo dia: el repositorio puede estar incompleto o en fase de pruebas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/KasaneTetoris/FeatherPetit
-- Archivos del repositorio: https://huggingface.co/KasaneTetoris/FeatherPetit/tree/main
 - Modelo base: https://huggingface.co/LyliaEngine/anima_baseV10
-- Libreria diffusers: https://github.com/huggingface/diffusers

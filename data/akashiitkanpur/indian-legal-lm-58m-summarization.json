@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "akashiitkanpur/indian-legal-lm-58m-summarization",
+  "slug": "akashiitkanpur-indian-legal-lm-58m-summarization",
+  "author": "akashiitkanpur",
+  "url": "https://huggingface.co/akashiitkanpur/indian-legal-lm-58m-summarization",
+  "created_at": "2026-12-12T12:24:07.000Z",
+  "updated_at": "2026-12-17T07:19:18.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": "summarization",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "legal_lm",
+    "feature-extraction",
+    "legal",
+    "indian-law",
+    "summarization",
+    "custom_code",
+    "en",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 2,
+  "trending_score": 0,
+  "parameters": 57238784,
+  "parameters_human": "57.2M",
+  "storage_bytes": 228976312,
+  "storage_human": "229 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "mradermacher/RolmOCR-GGUF",
+  "slug": "mradermacher-rolmocr-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/RolmOCR-GGUF",
+  "created_at": "2025-04-12T20:48:37.000Z",
+  "updated_at": "2026-12-17T12:02:48.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "dataset:allenai/olmOCR-mix-0225",
+    "base_model:reducto/RolmOCR",
+    "base_model:quantized:reducto/RolmOCR",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 7,
+  "downloads_30d": 868,
+  "trending_score": 0,
+  "parameters": 7615616512,
+  "parameters_human": "7.62B",
+  "storage_bytes": 70354178176,
+  "storage_human": "70.4 GB",
+  "context_length": 128000,
+  "base_model": "reducto/RolmOCR",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

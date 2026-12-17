@@ -2,77 +2,100 @@
 
 ## Resumen
 
-WebNovel-JEV-35B-GGUF es una cuantización estática del modelo WebNovel-JEV-35B, publicada por el usuario mradermacher en Hugging Face. El repositorio no contiene un modelo original, sino una conversión a formato GGUF del modelo base alojado en shiqianyan/WebNovel-JEV-35B, orientada a su ejecución en herramientas de inferencia local compatibles con GGUF (llama.cpp, Ollama, LM Studio, entre otras). El nombre sugiere un modelo afinado para la generación de novelas web, aunque la model card del repositorio no aporta detalles sobre el proceso de ajuste.
+WebNovel-JEV-35B-GGUF es la version cuantizada en formato GGUF del modelo WebNovel-JEV-35B, desarrollado originalmente por shiqianyan y cuantizado por mradermacher. Se trata de un modelo especializado en tareas de evaluacion y decision (judge, reward model y decision model) orientado al dominio de novelas web, con capacidades conversacionales y soporte para chino e ingles. El modelo esta construido sobre una arquitectura Qwen 3.5 MoE y ha sido sometido a un proceso de quantisation-aware training (QAT), lo que facilita la generacion de cuantizaciones de alta calidad.
 
-La información disponible es mínima: la model card únicamente documenta los parámetros de la conversión y la lista de cuantizaciones generadas. No se publican datos sobre arquitectura, licencia, idiomas, contexto ni rendimiento. El tamaño del repositorio (1,5 GB) resulta llamativamente pequeño para un modelo de 35B, lo que sugiere que el contenido efectivo del repo podría estar incompleto o que los pesos no están íntegramente alojados en él; conviene verificar la integridad de los ficheros antes de su uso en producción.
+Con 35.505.251.456 parametros totales, el modelo se posiciona en la categoria de modelos de tamano medio-grande, adecuado para despliegues en infraestructura con GPU de gama alta o configuraciones multi-GPU. La disponibilidad de cuantizaciones GGUF desde Q2_K hasta Q8_0 permite adaptar el modelo a distintos presupuestos de memoria, desde entornos con alrededor de 13,4 GB de VRAM hasta configuraciones de 37,9 GB.
 
-Por tanto, esta ficha describe lo que puede confirmarse a partir de los metadatos y de la model card, y marca explícitamente como "no disponible" todo aquello que no se ha publicado.
+La relevancia actual de este modelo radica en su especializacion como reward model y judge para el dominio de novelas web, un nicho donde los modelos generalistas suelen carecer de criterios de evaluacion especificos. La licencia Apache 2.0 y su compatibilidad con endpoints y vLLM lo hacen atractivo para integraciones en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre indica 35B; no se especifica familia ni tipo) |
-| Parametros totales | 35B según el nombre del modelo (recuento no verificado) |
+| Arquitectura | Qwen 3.5 MoE (Mixture of Experts) |
+| Parametros totales | 35.505.251.456 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estáticas) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mmproj-Q8_0, mmproj-f16 |
+| Idiomas soportados | zh, en |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (cuantizado); modelo base en bf16 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo base WebNovel-JEV-35B: la model card del repositorio GGUF no incluye detalles sobre el tipo de transformer, la composición del dataset de entrenamiento, el número de tokens utilizados ni si se aplicaron técnicas de alineación como RLHF o DPO. El nombre "WebNovel" apunta a un ajuste orientado a la escritura de novelas web, pero no se documenta el corpus ni el método.
+El modelo se basa en la arquitectura Qwen 3.5 MoE, una variante de transformer con mezcla de expertos. La informacion disponible indica que el modelo ha pasado por un proceso de quantisation-aware training (QAT), lo que implica que el entrenamiento considero la cuantizacion para preservar la calidad en formatos comprimidos. El modelo base se distribuye en bf16 y soporta vLLM para inferencia de alto rendimiento.
 
-Lo único verificable es el proceso de conversión: la model card indica `convert_type: hf` y `quantize_version: 2`, lo que confirma que los pesos se convirtieron desde el formato de Hugging Face a GGUF mediante la herramienta de cuantización estática de llama.cpp. Se han generado doce variantes de cuantización, desde x-f16 (sin pérdida) hasta Q2_K (2 bits por peso), pasando por las familias K-quant e IQ4_XS. No se documentan innovaciones técnicas adicionales.
+No se dispone de datos detallados sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card del modelo base no esta incluida en la informacion proporcionada, por lo que estos aspectos quedan como no disponibles. La presencia de archivos mmproj (multi-modal supplement) sugiere soporte para capacidades multimodales, aunque no se detalla el tipo de modalidad adicional.
 
 ## Capacidades
 
-- Generación de texto: el modelo está orientado, por su nombre, a la escritura creativa y a la generación de narrativa extensa (novelas web).
-- Capacidades de razonamiento, código, matemáticas o visión: no disponibles en la información publicada.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles.
-- Capacidades especiales (modo thinking, audio, etc.): no disponibles.
+- Evaluacion y juicio de textos narrativos (judge model): el modelo esta disenado para emitir juicios o valoraciones sobre contenido de novelas web.
+- Modelo de recompensa (reward model): puede asignar puntuaciones de calidad o preferencia a respuestas o fragmentos de texto.
+- Modelo de decision (decision model): orientado a tomar decisiones estructuradas dentro de flujos de evaluacion.
+- Generacion de texto conversacional: soporta interacciones multi-turno en formato conversacional.
+- Capacidades multilingues: chino (zh) e ingles (en).
+- Soporte multimodal: la presencia de archivos mmproj indica capacidad de procesamiento multimodal, aunque no se especifica el tipo exacto.
+- Compatibilidad con tool calling y agentes: no disponible en la informacion proporcionada.
+- Modo de razonamiento extendido (thinking mode): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Escritura creativa asistida: generación de capítulos de novelas web con continuidad narrativa, aprovechando el ajuste temático implícito en el nombre del modelo.
-- Prototipado de asistentes de ficción: creación de personajes y tramas en entornos de prueba con llama.cpp u Ollama.
-- Generación de borradores literarios: producción de texto de relleno o primeras versiones que un autor humano revisa y edita después.
-- Experimentación con cuantizaciones: comparación del impacto de Q2_K frente a Q4_K_M o Q8_0 en la calidad del texto narrativo, dado que el repositorio ofrece todas las variantes.
-- Despliegue local en hardware de consumo: uso de las cuantizaciones de menor tamaño (Q2_K, Q3_K_S) para ejecutar el modelo en equipos con recursos limitados, siempre que se verifique la integridad de los pesos.
-- Evaluación de modelos de nicho: estudio comparativo de modelos afinados para dominios específicos (ficción serializada) frente a modelos generalistas.
+- Evaluacion automatica de novelas web: el modelo puede actuar como judge para puntuar capitulos o fragmentos narrativos generados por otros modelos, comparando calidad, coherencia y estilo dentro del dominio de la novela web. Su especializacion en este nicho lo hace mas adecuado que modelos generalistas para esta tarea.
+- Sistemas de recomendacion con reward model: integrado como reward model en pipelines de RLHF o DPO, el modelo puede puntuar respuestas generadas por un modelo de lenguaje para guiar el ajuste fino hacia contenido de mayor calidad narrativa.
+- Filtrado de contenido en plataformas editoriales: el modelo puede evaluar y clasificar textos enviados por autores o generados automaticamente, asignando puntuaciones de calidad o adecuacion antes de su publicacion.
+- Generacion asistida de ficcion: con capacidades conversacionales en chino e ingles, el modelo puede asistir a escritores en la generacion de borradores, continuaciones o variaciones de escenas dentro del dominio de la novela web.
+- Control de calidad en pipelines de generacion de contenido: integrado via vLLM o endpoints compatibles, el modelo puede actuar como verificador en un pipeline de generacion de novelas, evaluando cada salida antes de pasar a la siguiente etapa.
+- Investigacion en evaluacion de modelos narrativos: investigadores pueden utilizar el modelo como referencia para estudiar sesgos, criterios de evaluacion y correlacion con juicios humanos en el dominio de la ficcion web.
+- Despliegue en entornos con recursos limitados: gracias a las cuantizaciones GGUF desde Q2_K (13,4 GB) hasta Q8_0 (37,9 GB), el modelo puede ejecutarse en configuraciones de GPU consumer o servidores con VRAM moderada, facilitando su adopcion en proyectos con presupuesto limitado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con fiabilidad. El tamaño del repositorio (1,5 GB) no es coherente con un modelo de 35B en ninguna cuantización, por lo que no puede derivarse una estimación de VRAM a partir de los datos proporcionados.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no verificable sin conocer el tamaño real de los pesos.
-- Opciones de despliegue: llama.cpp, Ollama y LM Studio son compatibles con el formato GGUF; vLLM y TGI requieren verificación adicional según la arquitectura del modelo base.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia segun cuantizacion:
+  - Q2_K: aproximadamente 13,4 GB
+  - Q3_K_S: aproximadamente 15,7 GB
+  - Q3_K_M: aproximadamente 17,3 GB
+  - Q3_K_L: aproximadamente 18,7 GB
+  - IQ4_XS: aproximadamente 19,5 GB
+  - Q4_K_S: aproximadamente 20,5 GB
+  - Q4_K_M: aproximadamente 21,8 GB
+  - Q5_K_S: aproximadamente 24,7 GB
+  - Q5_K_M: aproximadamente 25,5 GB
+  - Q6_K: aproximadamente 29,3 GB
+  - Q8_0: aproximadamente 37,9 GB
+  - Archivos mmproj adicionales: 0,7 GB (Q8_0) y 1,0 GB (f16)
+- GPU recomendadas: no disponible en la informacion proporcionada. Por el tamano de las cuantizaciones, las configuraciones Q4_K_M y superiores requieren GPU con al menos 24 GB de VRAM (por ejemplo, RTX 4090, A5000) o multiples GPU. Las cuantizaciones Q2_K y Q3_K podrian caber en GPU consumer de 16 GB.
+- Cabe en GPU consumer: si, en cuantizaciones bajas (Q2_K a Q3_K_L) en GPU de 16 GB o superiores. Las cuantizaciones Q4_K_M en adelante requieren GPU de 24 GB o configuraciones multi-GPU.
+- Opciones de despliegue: llama.cpp (formato GGUF), vLLM (soportado segun los tags del modelo), endpoints compatibles, transformers.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (ajuste para narrativa web de 35B) con datos verificables de parámetros, contexto, rendimiento o licencia.
+No se dispone de informacion sobre modelos comparables en la informacion proporcionada. El modelo es un caso especializado (judge/reward model para novelas web) sobre arquitectura Qwen 3.5 MoE, y no se han encontrado alternativas directas documentadas en los datos disponibles.
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| WebNovel-JEV-35B-GGUF | 35,5B | no disponible | apache-2.0 | GGUF en Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La licencia no está especificada, lo que impide confirmar si se permite el uso comercial. Es imprescindible consultar el repositorio del modelo base (shiqianyan/WebNovel-JEV-35B) antes de cualquier despliegue en producción.
-- El tamaño del repositorio (1,5 GB) es inconsistente con un modelo de 35B; los ficheros podrían estar incompletos o los pesos no estar íntegramente alojados. Verificar la integridad antes de usar.
-- El recuento de parámetros del nombre no está verificado.
-- No se documentan sesgos conocidos, pero un modelo entrenado para narrativa web puede reproducir estereotipos presentes en el corpus original.
-- Riesgo de alucinación no evaluado; no hay datos de benchmarks ni de evaluaciones de calidad.
-- No se especifican los idiomas soportados; el uso en castellano no está garantizado.
-- El modelo base no está documentado en la información disponible, por lo que no pueden evaluarse sus limitaciones de contexto ni de alineación.
-- El repositorio tiene 0 descargas y 0 likes, lo que indica ausencia de validación por parte de la comunidad.
+- Sesgos conocidos: no se dispone de informacion sobre sesgos evaluados. Al estar especializado en novelas web en chino e ingles, puede presentar sesgos culturales y linguisticos propios de esos dominios y idiomas.
+- Riesgo de alucinacion: como todo modelo de lenguaje, existe riesgo de generar evaluaciones o juicios inconsistentes o inventados, especialmente en textos fuera de su dominio de especializacion.
+- Limitaciones de contexto o idioma: solo se declaran soporte para chino e ingles; el rendimiento en otros idiomas no esta garantizado. La longitud de contexto no esta documentada, lo que supone un riesgo para tareas que requieran ventanas largas.
+- Restricciones de licencia: la licencia es Apache 2.0, que permite uso comercial, modificacion y redistribucion con atribucion. No obstante, el modelo base (shiqianyan/WebNovel-JEV-35B) deberia verificarse por si tuviera condiciones adicionales no reflejadas en esta ficha.
+- Caveats para produccion: el modelo es una cuantizacion estatica (no imatrix/weighted), por lo que las cuantizaciones de baja precision (Q2_K, Q3_K) pueden degradar la calidad de forma notable. Se recomienda Q4_K_M o superior para uso en produccion. La ausencia de datos de benchmarks impide garantizar el rendimiento frente a alternativas. El tamano del repo (244,5 GB) refleja la suma de todas las cuantizaciones, no el peso de una sola.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/WebNovel-JEV-35B-GGUF
+- Repositorio Hugging Face (cuantizacion GGUF): https://huggingface.co/mradermacher/WebNovel-JEV-35B-GGUF
 - Modelo base: https://huggingface.co/shiqianyan/WebNovel-JEV-35B
+- Pagina de resumen y descargas del cuantizador: https://hf.tst.eu/model#WebNovel-JEV-35B-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitudes de cuantizacion de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Empresa del cuantizador: https://www.nethype.de/

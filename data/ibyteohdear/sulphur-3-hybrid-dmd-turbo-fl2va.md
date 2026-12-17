@@ -2,51 +2,55 @@
 
 ## Resumen
 
-Sulphur-3-hybrid-dmd-turbo-fl2va es un modelo de difusion para generacion de video (texto-a-video, imagen-a-video y audio-video) publicado en Hugging Face por el usuario ibyteohdear. Se trata de un fine-tune del modelo multimodalart/MiniMax-H3-Pruned, que a su vez deriva de la familia MiniMax-H3. El modelo combina un VAE de video con un VAE de audio (AutoencoderKLMiniMaxH3 y AutoencoderKLMiniMaxH3Audio), lo que le permite generar pistas de audio sincronizadas junto con el video.
+Sulphur-3-hybrid-dmd-turbo-fl2va es un fine-tune del modelo de difusion multimodal MiniMax-H3 (en concreto de la version podada `multimodalart/MiniMax-H3-Pruned`), publicado por el usuario ibyteohdear en Hugging Face. Se trata de un modelo generativo de video que cubre las modalidades de texto a video, imagen a video y audio-video, empaquetado en formato diffusers con pesos safetensors. El repositorio ocupa 120,7 GB y los metadatos del Hub declaran 20.111.462.920 parametros de pesos completos.
 
-El modelo tiene 20.111.462.920 parametros totales segun los pesos en safetensors, y el repositorio ocupa 120,7 GB. Se distribuye en formato diffusers con pesos safetensors y codigo personalizado (custom_code), e integra un text encoder basado en Qwen3-VL (en la variante de 32B cuantizada a NF4 por defecto, segun el codigo de la model card). La nomenclatura del nombre sugiere tecnicas de destilacion (DMD) y un modo "turbo" de pocos pasos, asi como soporte de generacion first-last-frame a video (fl2va).
+Su relevancia practica radica en que, segun los tags del autor, incorpora tecnicas de aceleracion (DMD, "turbo") y un modo "hybrid" que permite generar clips de video con audio sincronizado a partir de una descripcion textual o de una imagen de referencia, con un pipeline modular propio construido sobre `diffusers.modular_pipelines.minimax_h3`. El modelo esta etiquetado como `not-for-all-audiences`, lo que condiciona su uso a audiencias restringidas.
 
-Es relevante para desarrolladores que necesitan pipelines de generacion de video con audio en entornos con recursos limitados, ya que el codigo de ejemplo incluye cuantizacion int8/fp8 via torchao y gestion de memoria para Hugging Face Spaces. La model card esta marcada como not-for-all-audiences y el contenido del repositorio es fundamentalmente codigo de inferencia, no una descripcion tecnica formal.
+No hay licencia, idiomas ni resultados de benchmarks publicados en la informacion disponible, por lo que la evaluacion tecnica queda limitada a las especificaciones del Hub y al codigo de ejemplo de la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusion (diffusers) con VAE de video y VAE de audio; text encoder Qwen3-VL |
-| Parametros totales | 20.111.462.920 |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Difusion multimodal (MiniMax-H3) con codificadores de texto, imagen y audio; pipeline modular diffusers |
+| Parametros totales | 20.111.462.920 (metadatos del Hub) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8 weight-only y fp8 weight-only (torchao); NF4 para el text encoder de 32B |
+| Tipos de cuantizacion | int8 weight-only y float8 weight-only (torchao), 4-bit NF4 (BitsAndBytes) segun el codigo de ejemplo |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (formato diffusers) |
+| Formato de pesos | safetensors (libreria diffusers) |
+| Modelo base | multimodalart/MiniMax-H3-Pruned |
+| Tamano del repositorio | 120,7 GB |
+| Pipeline | image-to-video |
+| Descargas / likes | 3536 / 0 |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna mas alla de lo que se deduce del codigo de inferencia: un pipeline modular de diffusers (ModularPipelineBlocks) con etapas de preparacion de latentes, layout, timesteps, denoising, codificacion de texto y decodificacion. El pipeline incorpora dos autoencoders, uno para video (AutoencoderKLMiniMaxH3) y otro para audio (AutoencoderKLMiniMaxH3Audio), lo que confirma la generacion conjunta de video y audio. El text encoder es Qwen3-VL, con variantes de 4B, 8B y 32B (esta ultima en NF4 por defecto).
+MiniMax-H3 es un modelo de difusion multimodal orientado a generacion de video, con variantes para texto a video, imagen a video y audio-video. El codigo de la model card muestra un pipeline modular con etapas separadas de preparacion de latentes y layout, fijado de timesteps, denoising, encode de texto (via un encoder Qwen3-VL, con opciones de 4B, 8B o un 32B cuantizado a NF4) y decodificacion con autoencoders especificos `AutoencoderKLMiniMaxH3` y `AutoencoderKLMiniMaxH3Audio`. Esto confirma que el modelo combina un VAE de video y otro de audio, y que el encoder de texto es un VLM de la familia Qwen3-VL.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. El nombre del modelo sugiere el uso de destilacion DMD (Distribution Matching Distillation) y un modo turbo de pocos pasos, pero la model card no aporta detalles verificables sobre el proceso de entrenamiento. Tampoco se documentan innovaciones como decodificacion especulativa o atencion lineal.
+El nombre del checkpoint ("hybrid-dmd-turbo-fl2va") sugiere entrenamiento con destilacion DMD (Distribution Matching Distillation) y un modo turbo de pocos pasos, aunque la model card no documenta el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF/DPO. Tampoco se detalla la innovacion tecnica concreta del modo "hybrid" ni del sufijo "fl2va" (posiblemente frame/latent-to-video-audio), por lo que deben considerarse no documentados.
 
 ## Capacidades
 
-- Generacion de video a partir de texto (text-to-video).
-- Generacion de video a partir de una imagen (image-to-video).
-- Generacion de audio sincronizado con el video (audio-video).
-- Soporte de generacion first-last-frame a video (fl2va, segun el nombre del modelo).
-- Integracion con text encoder Qwen3-VL, que aporta comprension multimodal de imagen y texto.
-- Cuantizacion en inferencia mediante torchao (int8 y fp8 weight-only) para reducir huella de memoria.
-- Compatibilidad con Hugging Face Spaces y decoradores de GPU bajo demanda.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso.
+- Generacion de video a partir de texto (text-to-video), segun los tags del Hub.
+- Generacion de video a partir de una imagen (image-to-video), pipeline declarado.
+- Generacion conjunta de audio y video (audio-video), con VAE de audio dedicado.
+- Control por keyframes: el pipeline incluye `MiniMaxH3AutoKeyframeVaeEncoderStep`, lo que sugiere soporte de keyframes automaticos.
+- Aceleracion por destilacion DMD/turbo (inferencia en pocos pasos, segun el nombre del checkpoint).
+- Codificacion de prompts mediante Qwen3-VL (variantes 4B, 8B o 32B NF4), lo que aporta comprension multimodal de la entrada.
+- Tool calling, agentes y razonamiento multi-paso: no disponible (no es un modelo de lenguaje conversacional).
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
 
-- Generacion de clips publicitarios: el pipeline text-to-video con audio permite producir anuncios cortos con banda sonora sincronizada a partir de una descripcion textual, reduciendo la necesidad de postproduccion de audio.
-- Prototipado de storyboards animados: a partir de una imagen clave, image-to-video genera secuencias animadas para validar una idea visual antes de la produccion final.
-- Creacion de contenido para redes sociales: el modo turbo y la cuantizacion int8/fp8 permiten iterar rapidamente en GPUs de gama alta consumer, generando clips cortos con audio.
-- Interpolacion de fotogramas clave: la variante fl2va permite generar la transicion entre un primer y un ultimo fotograma, util para animaciones y efectos de morphing.
-- Demos interactivas en Hugging Face Spaces: el codigo de la model card esta disenado explicitamente para Spaces con GPU bajo demanda, lo que facilita publicar demos de generacion de video sin infraestructura propia.
-- Generacion de material audiovisual para videojuegos: clips de video con audio para cinematicas o fondos animados, integrables en motores mediante exportacion a formatos de video estandar.
-- Investigacion en generacion multimodal: sirve como base para experimentar con destilacion DMD y generacion conjunta de audio y video en entornos academicos.
+- Prototipado de clips publicitarios: generar videos cortos con audio a partir de un prompt o una imagen de producto, usando el pipeline image-to-video y el VAE de audio para obtener una pieza completa sin postproduccion.
+- Creacion de contenido para redes sociales: producir variaciones rapidas de un mismo plano base (keyframes) gracias al modo turbo/DMD, reduciendo el numero de pasos de denoising.
+- Previsualizacion de storyboards: convertir ilustraciones o frames clave en clips animados para validar una secuencia antes de rodar.
+- Generacion de video con locucion o ambiente: el soporte audio-video permite sintetizar clips con pista sonora sincronizada, util para demos y presentaciones.
+- Investigacion en difusion de video: el pipeline modular de diffusers facilita experimentar con etapas concretas (prepare latents, timesteps, denoise) y comparar variantes del encoder de texto.
+- Fine-tuning sobre dominios concretos: al estar empaquetado en formato diffusers y safetensors, es viable reentrenar o adaptar el modelo con LoRA sobre datasets propios de video.
+- Evaluacion de cuantizacion: el codigo de ejemplo integra torchao (int8/float8) y BitsAndBytes NF4, lo que permite medir el impacto de la cuantizacion en calidad y VRAM.
 
 ## Benchmarks y rendimiento
 
@@ -54,31 +58,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. Con 20.111 millones de parametros en bf16, los pesos solos requieren aproximadamente 40 GB; con cuantizacion int8 o fp8, alrededor de 20 GB, a lo que hay que sumar los dos VAE y el text encoder (Qwen3-VL, hasta 32B en NF4).
-- GPU recomendadas: no disponible. Por el volumen de pesos y el text encoder, se requiere al menos una GPU con 24-48 GB de VRAM; A100 o H100 son las opciones mas seguras para el pipeline completo en bf16.
-- GPU consumer: probablemente no cabe en GPUs de 8-12 GB; en una RTX 4090 (24 GB) solo seria viable con cuantizacion agresiva y text encoder reducido (variantes de 4B u 8B).
-- Opciones de despliegue: diffusers (pipeline modular), con cuantizacion torchao; el codigo de la model card esta orientado a Gradio y Hugging Face Spaces. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no aplican a modelos de difusion de video).
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma oficial. Con 20.111 millones de parametros en pesos completos, la inferencia en fp16 requeriria del orden de 40 GB solo para pesos, mas los VAE de video y audio y el encoder Qwen3-VL (hasta 32B en NF4). En int8 o float8 weight-only se reduce aproximadamente a la mitad; en NF4 podria situarse en torno a 15-20 GB para el modelo principal, sin contar el encoder.
+- GPU recomendadas: A100 80 GB o H100 para ejecucion comoda en precision alta; en consumer GPU solo son viables configuraciones cuantizadas (int8/float8/NF4) y con el encoder de texto en variantes pequenas (Qwen3-VL 4B u 8B).
+- Cabe en consumer GPU: previsiblemente en RTX 4090 (24 GB) con cuantizacion agresiva y encoder reducido; no confirmado por el autor.
+- Opciones de despliegue: diffusers (libreria declarada), con pipeline modular `diffusers.modular_pipelines.minimax_h3`; compatible con torchao y BitsAndBytes para cuantizacion. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de difusion de video).
+- Latencia y throughput: no disponibles. El modo turbo/DMD sugiere pocos pasos de denoising, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones de modelos comparables de la misma categoria.
+| Modelo | Parametros | Contexto | Modalidades | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Sulphur-3-hybrid-dmd-turbo-fl2va | 20,1 B (metadatos) | no disponible | texto/imagen a video, audio-video | no disponible | Hugging Face (diffusers) |
+| multimodalart/MiniMax-H3-Pruned (base) | no disponible | no disponible | texto/imagen a video | no disponible | Hugging Face |
+| Otros modelos de difusion de video open source (p. ej. familia Wan, CogVideoX) | no disponible en la informacion | no disponible | texto/imagen a video | no disponible | Hugging Face |
+
+No se dispone de datos suficientes en la informacion proporcionada para establecer una comparativa cuantitativa con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- La model card esta marcada como not-for-all-audiences, lo que implica contenido potencialmente sensible.
-- La licencia no esta disponible, por lo que no se puede confirmar el uso comercial; conviene contactar con el autor antes de usarlo en produccion.
-- No hay informacion sobre sesgos, riesgo de alucinacion visual o calidad de la generacion de audio.
-- El modelo depende de un text encoder externo (Qwen3-VL) y de pesos ClipProj de un tercer repositorio (NicoLab28/ClipProj-MiniMax-H3), lo que anade dependencias y posibles roturas de reproducibilidad.
-- El repositorio es grande (120,7 GB) y la descarga completa puede ser costosa en tiempo y almacenamiento.
-- Al ser un fine-tune de un modelo podado (MiniMax-H3-Pruned), puede heredar perdidas de calidad respecto al modelo original.
-- El codigo de la model card incluye rutas y variables de entorno especificas de un entorno concreto (/mnt/data/huggingface), que habra que adaptar.
-- No se documentan idiomas soportados; la calidad multilingue es incierta.
+- Contenido para adultos: el tag `not-for-all-audiences` indica que el modelo puede generar material no apto para todo publico; debe restringirse su acceso y uso.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; es imprescindible verificar la licencia del modelo base y del fine-tune antes de desplegarlo.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad, fidelidad temporal ni sincronizacion audio-video.
+- Dependencia de un encoder de texto externo (Qwen3-VL 4B/8B/32B): el rendimiento y los requisitos de VRAM dependen de la variante elegida, no documentada oficialmente.
+- Riesgo de alucinacion visual y artefactos temporales: inherente a los modelos de difusion de video; no hay estudios de sesgo ni de estabilidad temporal en la informacion disponible.
+- Idiomas no declarados: no se puede garantizar el soporte de prompts en castellano.
+- Repositorio muy grande (120,7 GB): la descarga e inferencia exigen infraestructura con almacenamiento y ancho de banda considerables.
+- El codigo de la model card es un script de ejemplo extenso con rutas y dependencias especificas (HF Spaces, `/mnt/data`, `spaces`), lo que anade friccion al despliegue fuera de ese entorno.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ibyteohdear/Sulphur-3-hybrid-dmd-turbo-fl2va
+- Hugging Face: https://huggingface.co/ibyteohdear/Sulphur-3-hybrid-dmd-turbo-fl2va
 - Modelo base: https://huggingface.co/multimodalart/MiniMax-H3-Pruned
-- Repositorio ClipProj: https://huggingface.co/NicoLab28/ClipProj-MiniMax-H3
-- Text encoder por defecto: https://huggingface.co/ibyteohdear/qwen3_vl_32b_bnb_nf4
-- Libreria diffusers: https://github.com/huggingface/diffusers
+- Encoder de texto alternativo (4B): https://huggingface.co/prithivMLmods/Qwen3-VL-4B-Instruct-c_abliterated-v2
+- Encoder de texto alternativo (8B): https://huggingface.co/prithivMLmods/Qwen3-VL-8B-Instruct-c_abliterated-v3
+- Encoder de texto cuantizado (32B NF4): https://huggingface.co/ibyteohdear/qwen3_vl_32b_bnb_nf4

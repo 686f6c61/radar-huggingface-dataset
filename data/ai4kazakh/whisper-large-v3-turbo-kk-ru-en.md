@@ -2,106 +2,83 @@
 
 ## Resumen
 
-whisper-large-v3-turbo-kk-ru-en es un ajuste fino completo (encoder y decoder) del modelo openai/whisper-large-v3-turbo, desarrollado por ai4kazakh para reconocimiento automatico del habla en kazajo, ruso e ingles. El problema que resuelve es concreto: el modelo base tiene un rendimiento muy pobre en kazajo (49,36 % de WER en el conjunto de test ISSAI KSC2 en modo zero-shot), y este ajuste lo reduce hasta el 13,48 %. Ademas, mejora tambien el ruso (de 22,13 % a 5,13 % de WER en Golos crowd) y el ingles (de 3,16 % a 2,47 % en LibriSpeech clean).
+`ai4kazakh/whisper-large-v3-turbo-kk-ru-en` es un ajuste fino (fine-tune) del modelo de reconocimiento automático del habla (ASR) `openai/whisper-large-v3-turbo`, publicado por el usuario ai4kazakh. El modelo está especializado en transcripción de audio en tres idiomas: kazajo (kk), ruso (ru) e inglés (en), y se distribuye a través de Hugging Face con acceso restringido (gated), lo que obliga a aceptar las condiciones de uso antes de descargarlo.
 
-Arquitectonicamente es un transformer encoder-decoder de tipo Whisper, con 808.878.080 parametros (unos 809 millones) y pesos en formato safetensors. Mantiene la ventana de contexto de audio nativa de Whisper de 30 segundos por segmento, ampliable mediante pipeline con chunking. La licencia es MIT, lo que permite uso comercial sin restricciones practicas, y el repo ocupa 1,6 GB.
-
-Es relevante ahora porque cubre una combinacion linguistica poco atendida (kazajo, una lengua turquica con recursos limitados) manteniendo el rendimiento fuerte del modelo base en ingles, y porque lo hace sobre la variante turbo de Whisper, mas rapida que large-v3. El modelo se publico en diciembre de 2026 y, en el momento de redactar esta ficha, no registra descargas ni likes en Hugging Face.
+Se trata de un modelo de la familia Whisper, con arquitectura transformer encoder-decoder y aproximadamente 809 millones de parámetros totales según los metadatos del Hub. Al derivar de la variante "turbo" de Whisper large-v3, hereda las capacidades multilingües del modelo base, pero orientadas específicamente al kazajo, un idioma de bajos recursos con menos cobertura en los modelos ASR generalistas. Su relevancia radica en ofrecer una alternativa especializada para aplicaciones de transcripción en contextos donde el kazajo y el ruso conviven (por ejemplo, Kazajistán), aunque su licencia CC-BY-NC-4.0 limita el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper large-v3-turbo) |
-| Parametros totales | 808.878.080 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 30 segundos de audio por segmento (ampliable con chunking) |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el autor usa float16/bfloat16) |
-| Idiomas soportados | kazajo (kk), ruso (ru), ingles (en) |
-| Licencia | MIT |
+| Arquitectura | Transformer encoder-decoder (Whisper) |
+| Parametros totales | 808.878.080 (~809 M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | ru, kk, en |
+| Licencia | cc-by-nc-4.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de openai/whisper-large-v3-turbo, un transformer encoder-decoder con atencion estandar (no lineal ni SSM) disenado para transcripcion de audio. El ajuste fino es completo: se actualizan tanto el encoder como el decoder. El entrenamiento se hizo en bfloat16, con 3 epocas, optimizador AdamW con learning rate 1e-5, schedule coseno con 5 % de warmup y gradient checkpointing. Los lotes se agruparon en torno a 320 segundos de audio y 48 utterances.
+El modelo se basa en `openai/whisper-large-v3-turbo`, un modelo de la familia Whisper de OpenAI con arquitectura transformer encoder-decoder diseñada para reconocimiento automático del habla y traducción de voz. La variante "turbo" reduce el número de capas del decoder respecto a large-v3 para acelerar la inferencia manteniendo una calidad cercana. El fine-tune ha sido realizado por ai4kazakh sobre este modelo base, con el objetivo de mejorar el rendimiento en kazajo, ruso e inglés.
 
-Los datos de entrenamiento suman 2.696 horas por epoca, con una composicion deliberadamente desequilibrada hacia el kazajo: 1.896 horas de kazajo (ISSAI KSC2, Farabi Lab Kazakh STT, NCSpeech YO-CPT-kk y corpus sinteticos de habla kazaja), 400 horas de ruso (Golos crowd y farfield mas NCSpeech YO-CPT-ru, aproximadamente un 10 %) y 400 horas de ingles (muestreadas de LibriSpeech, subconjunto de 960 horas, y GigaSpeech L). La normalizacion de texto elimina mayusculas y puntuacion tanto en referencias como en hipotesis.
-
-Una decision tecnica destacable es el condicionamiento por idioma: se fuerzan tokens de idioma por utterance (`<|ru|>`, `<|kk|>`, `<|en|>`) y en inferencia se pasa el argumento `language=` correspondiente. El ingles se mantuvo deliberadamente en un 15 % de los pasos de entrenamiento para proteger la capacidad original del modelo base en esa lengua, lo que explica que el ajuste no solo no degrade el ingles sino que lo mejore ligeramente.
+No se dispone en la información proporcionada de detalles sobre el conjunto de datos de entrenamiento (horas de audio, composición del dataset, si hubo datos sintéticos o aumentación), la técnica de ajuste (full fine-tuning, LoRA, etc.) ni hiperparámetros empleados. Tampoco se documentan innovaciones técnicas adicionales más allá de las propias del modelo base Whisper.
 
 ## Capacidades
 
-- Transcripcion de voz a texto en kazajo, ruso e ingles con un unico modelo.
-- Condicionamiento explicito de idioma por utterance mediante tokens especiales.
-- Generacion de timestamps por segmento (`return_timestamps=True` en el pipeline).
-- Procesamiento de audio largo mediante chunking (chunks de 30 s con `chunk_length_s=30` y `batch_size` configurable).
-- Inferencia en precision reducida (float16) con `device_map="auto"`.
-- Compatibilidad con la API de `transformers` (`WhisperForConditionalGeneration`, `WhisperProcessor`, `pipeline`).
-- No dispone de deteccion automatica de idioma evaluada por el autor; se recomienda forzar el idioma.
-- No soporta vision, audio generativo, tool calling ni razonamiento multi-paso: es exclusivamente un modelo ASR.
+- Reconocimiento automático del habla (ASR) en kazajo, ruso e inglés.
+- Transcripción de audio a texto con soporte multilingüe en los tres idiomas indicados.
+- Capacidad de detección de idioma y transcripción mixta (herencia del modelo base Whisper).
+- Compatible con la librería `transformers` y con la pipeline `automatic-speech-recognition`.
+- Endpoints compatibles (tag `endpoints_compatible`) para despliegue gestionado en Hugging Face.
+- No se documentan capacidades de tool calling, agentes, visión, audio generativo ni modo de razonamiento extendido, al ser un modelo ASR puro.
 
 ## Casos de uso
 
-- Transcripcion de reuniones y entrevistas en ruso y kazajo: el modelo reduce el WER en Golos crowd del 22,13 % al 5,13 %, lo que lo hace viable para actas automaticas en entornos corporativos de Asia Central. Con chunking se pueden procesar grabaciones de horas.
-- Subtitulado de contenido audiovisual en ingles: el WER de 2,47 % en LibriSpeech clean y 4,59 % en LibriSpeech other lo situan al nivel de los mejores sistemas para subtitulado de calidad en ingles, con timestamps por segmento.
-- Atencion al cliente en centros de contacto bilingues ruso-kazajo: la mejora en Golos farfield (de 19,03 % a 7,92 % de WER) indica robustez ante audio de microfono lejano, tipico de call centers.
-- Archivado y busqueda de audio historico en kazajo: con 1.896 horas de entrenamiento especifico en kazajo, es una de las pocas opciones open source con WER por debajo del 15 % en ISSAI KSC2, adecuado para digitalizar fondos de radio y television.
-- Investigacion linguistica y corpus ASR: al ser MIT y estar en safetensors, se puede usar como base para ajustes posteriores en otras lenguas turquicas o para generar transcripciones de corpus de investigacion sin restricciones de licencia.
-- Despliegue en produccion con `transformers` y aceleracion por GPU: el modelo es pequeno (809 M de parametros, 1,6 GB en el repo) y cabe en GPUs de consumo, lo que permite servir transcripcion en tiempo real o casi real en infraestructura modesta.
-- Preprocesamiento de pipelines de voz para LLM: transcripcion previa de audio a texto que luego se envia a un modelo de lenguaje, aprovechando la precision en ruso e ingles.
+- Transcripción de reuniones y llamadas en kazajo y ruso: el modelo puede convertir audio de reuniones bilingües en texto para actas o subtítulos, aprovechando su especialización en ambos idiomas.
+- Subtitulado automático de contenido audiovisual: generación de subtítulos para vídeos en kazajo, ruso o inglés, útil en plataformas educativas o medios de comunicación de Asia Central.
+- Atención al cliente por voz: transcripción de grabaciones de call centers en kazajo y ruso para análisis de calidad y extracción de información.
+- Documentación clínica o legal dictada: conversión de dictados en ruso o kazajo a texto para posterior revisión humana, en entornos donde estos idiomas son habituales.
+- Investigación lingüística y corpus: creación de corpus transcritos en kazajo, un idioma con recursos limitados, para estudios de PLN o entrenamiento de otros modelos.
+- Accesibilidad: generación de transcripciones para personas con discapacidad auditiva en contenidos en kazajo, ruso o inglés.
+- Procesamiento de archivos de audio históricos o archivísticos: digitalización de grabaciones en ruso/kazajo para su indexación y búsqueda.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor (WER en %, con transcripciones en minusculas y sin puntuacion en referencia e hipotesis):
-
-| Conjunto de test | Idioma | Whisper large-v3-turbo zero-shot | Este modelo |
-|---|---|---:|---:|
-| Golos crowd | ru | 22,13 | 5,13 |
-| Golos farfield | ru | 19,03 | 7,92 |
-| ISSAI KSC2 test | kk | 49,36 | 13,48 |
-| LibriSpeech clean | en | 3,16 | 2,47 |
-| LibriSpeech other | en | 5,35 | 4,59 |
-| GigaSpeech test | en | 12,61 | 10,72 |
-
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de texto, ya que el modelo es exclusivamente de reconocimiento de voz.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en float16: aproximadamente 1,6-2 GB para los pesos, mas overhead de activaciones y del procesador; en la practica, unos 3-4 GB con `batch_size=1`.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM en float16. Funciona en RTX 3060, RTX 4060, RTX 4090, A100 y H100. Para lotes grandes y chunking con `batch_size=4` o superior, se recomienda 8 GB o mas.
-- Cabe en GPU de consumo: si, en la mayoria de GPUs modernas de consumo con 4 GB o mas de VRAM.
-- Opciones de despliegue: `transformers` con `pipeline` (metodo documentado por el autor), `device_map="auto"`, y en general cualquier runtime compatible con safetensors. No se documenta soporte explicito de vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
-- Latencia y throughput: no disponibles en la informacion proporcionada. Al ser la variante turbo de Whisper, se espera una latencia menor que large-v3, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: al tratarse de un modelo de ~809 M de parámetros, en precisión fp16 requiere aproximadamente 1,6-2 GB de VRAM para los pesos, más overhead de activaciones y buffers de audio; en cuantización de 8 bits podría reducirse a ~1 GB, aunque no se documentan cuantizaciones oficiales.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente; se puede ejecutar en GPUs consumer como RTX 3060, RTX 4060, RTX 4090, así como en A100/H100 para despliegues de alto throughput.
+- Cabe en GPU consumer: sí, en la mayoría de GPUs consumer modernas con 4 GB o más de VRAM.
+- Opciones de despliegue: `transformers` (pipeline `automatic-speech-recognition`), así como servidores compatibles con Whisper (por ejemplo, implementaciones basadas en `faster-whisper` o `whisper.cpp` si se convierten los pesos, aunque no se documenta conversión oficial). También es compatible con Hugging Face Inference Endpoints.
+- Latencia y throughput estimados: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto de audio | Idiomas | Licencia | WER kazajo (ISSAI KSC2) | WER ruso (Golos crowd) | WER ingles (LibriSpeech clean) |
-|---|---|---:|---|---|---:|---:|---:|
-| whisper-large-v3-turbo-kk-ru-en | 809 M | 30 s/segmento | kk, ru, en | MIT | 13,48 | 5,13 | 2,47 |
-| openai/whisper-large-v3-turbo (base) | ~809 M | 30 s/segmento | multilingue (~99) | MIT | 49,36 | 22,13 | 3,16 |
-| openai/whisper-large-v3 | ~1.550 M | 30 s/segmento | multilingue (~99) | MIT | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ai4kazakh/whisper-large-v3-turbo-kk-ru-en | ~809 M | no disponible | ru, kk, en | cc-by-nc-4.0 | Gated en HF |
+| openai/whisper-large-v3-turbo | ~809 M | no disponible | multilingüe (99 idiomas) | MIT (según modelo base) | Público en HF |
+| openai/whisper-large-v3 | ~1.550 M | no disponible | multilingüe (99 idiomas) | MIT | Público en HF |
+| openai/whisper-medium | ~769 M | no disponible | multilingüe | MIT | Público en HF |
 
-La comparacion directa solo es posible con el modelo base, ya que el autor no publica comparaciones con otros sistemas ASR especializados en kazajo (por ejemplo, modelos de ISSAI o de NCSpeech). El modelo base large-v3-turbo cubre muchas mas lenguas, pero su rendimiento en kazajo es muy inferior, y este ajuste mejora tambien ruso e ingles a costa de perder cobertura multilingue amplia.
+El modelo de ai4kazakh se diferencia del base por su especialización en kazajo, ruso e inglés, pero su licencia CC-BY-NC-4.0 es más restrictiva que la del modelo original de OpenAI (MIT), lo que limita su uso comercial. No se dispone de datos de benchmarks comparativos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Cobertura linguistica reducida: solo kazajo, ruso e ingles. El resto de lenguas del modelo base no estan garantizadas y probablemente se hayan degradado con el ajuste fino.
-- La deteccion automatica de idioma no fue evaluada; el autor recomienda forzar el idioma con `language=`. Un idioma mal forzado puede producir transcripciones incorrectas.
-- Ventana de 30 segundos por segmento: para audio largo es obligatorio usar chunking, lo que puede introducir errores en las fronteras de los chunks.
-- Riesgo de alucinacion tipico de Whisper en audio con ruido, silencios largos o musica; no hay evaluacion especifica de este fenomeno en la model card.
-- Sesgos no documentados: la model card no incluye analisis de sesgos por acento, genero o variedad dialectal. El kazajo entrenado proviene de corpus concretos (ISSAI, Farabi Lab, NCSpeech y datos sinteticos), lo que puede limitar la generalizacion a otros acentos o registros.
-- Datos sinteticos en el entrenamiento: parte de las 1.896 horas de kazajo son corpus sinteticos, lo que puede introducir artefactos en la distribucion de habla real.
-- Licencia MIT: permite uso comercial sin restricciones, pero conviene verificar las licencias de los corpus de entrenamiento (Golos, LibriSpeech, GigaSpeech) si se redistribuye el modelo o se usa en productos regulados.
-- Sin descargas ni validacion de la comunidad en el momento de la ficha: el modelo es muy reciente y no cuenta con retroalimentacion externa.
-- No hay cifras de latencia, throughput ni consumo de VRAM publicadas por el autor.
+- Licencia CC-BY-NC-4.0: prohíbe el uso comercial; cualquier aplicación en producción con fines lucrativos requiere autorización expresa del autor.
+- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar el modelo, lo que puede complicar la automatización de pipelines.
+- Al ser un fine-tune sobre Whisper, hereda los sesgos y limitaciones del modelo base, incluyendo posibles errores en acentos, ruido de fondo y audio de baja calidad.
+- Riesgo de alucinación en transcripciones: Whisper puede generar texto plausible pero incorrecto en segmentos de silencio o audio ininteligible.
+- Cobertura limitada a tres idiomas (kk, ru, en); no se garantiza un buen rendimiento en otros idiomas.
+- No se documentan datos de entrenamiento ni evaluación, por lo que no es posible verificar la mejora real frente al modelo base en kazajo.
+- El número de descargas (20) y likes (0) sugiere un modelo poco validado por la comunidad; se recomienda evaluar en el dominio concreto antes de usarlo en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ai4kazakh/whisper-large-v3-turbo-kk-ru-en
+- Hugging Face: https://huggingface.co/ai4kazakh/whisper-large-v3-turbo-kk-ru-en
 - Modelo base: https://huggingface.co/openai/whisper-large-v3-turbo
-- Repositorio de Whisper en OpenAI: https://github.com/openai/whisper
-- Documentacion de Whisper en transformers: https://huggingface.co/docs/transformers/model_doc/whisper
-- Corpus Golos (ruso): https://www.openslr.org/114/
-- Corpus LibriSpeech (ingles): https://www.openslr.org/12/
-- Corpus GigaSpeech (ingles): https://github.com/SpeechColab/GigaSpeech
-- ISSAI (Instituto de Sistemas Inteligentes y IA, Kazajistan): https://issai.nu.edu.kz/
+- Paper de Whisper (referencia del modelo base): https://arxiv.org/abs/2212.04356

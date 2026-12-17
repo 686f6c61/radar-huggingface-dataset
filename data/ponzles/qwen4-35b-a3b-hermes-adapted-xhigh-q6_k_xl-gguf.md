@@ -2,82 +2,88 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-hermes-adapted-xhigh-Q6_K_XL-GGUF es una cuantización GGUF del modelo Qwen4-35B-A3B publicada por el usuario ponzles en Hugging Face. El modelo base, desarrollado por el equipo Qwen (Alibaba), es un transformer de tipo mixture-of-experts (MoE) con 35 000 millones de parámetros totales y aproximadamente 3000 millones de parámetros activos por token, según se deduce de la nomenclatura A3B. Esta versión concreta incorpora un adaptador de tipo harness-adapter orientado a eficiencia de tokens, razonamiento y uso agéntico, según las etiquetas de la model card.
+Qwen4-35B-A3B-hermes-adapted-xhigh-Q6_K_XL-GGUF es una cuantización GGUF en formato Q6_K_XL del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario ponzles. Se trata de un modelo de arquitectura Mixture of Experts (MoE) con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token, adaptado mediante técnicas de reinforcement learning (GRPO y async-GRPO) y un "harness adapter" orientado a eficiencia de tokens y uso agéntico.
 
-La relevancia de esta publicación radica en que ofrece el modelo en formato GGUF con cuantización Q6_K_XL, lo que permite ejecutarlo en llama.cpp y LM Studio sobre hardware de consumo, algo imposible con los pesos completos. El repositorio ocupa 30,5 GB y acumula 253 descargas en el momento de la consulta, lo que indica un interés moderado pero real dentro de la comunidad de inferencia local.
+El modelo está pensado para ejecutarse en llama.cpp y LM Studio, lo que facilita su despliegue local en hardware de consumo o servidores modestos. La cuantización Q6_K_XL reduce el peso del repositorio a unos 30,5 GB, manteniendo una precisión cercana a la de los pesos originales en bf16. La licencia Apache 2.0 permite uso comercial sin restricciones significativas.
 
-La información pública disponible es limitada: la model card consiste principalmente en estilos CSS y metadatos, sin secciones descriptivas sobre arquitectura, datos de entrenamiento o benchmarks. Por tanto, muchos campos de esta ficha se marcan como no disponibles, y las estimaciones se basan en la nomenclatura del modelo y en convenciones habituales de la familia Qwen.
+Su relevancia actual radica en combinar un modelo MoE de razonamiento y agentes con una cuantización de alta calidad y un formato ampliamente soportado, lo que lo hace accesible para desarrolladores que necesitan capacidades de razonamiento multi-paso sin requerir infraestructura de GPU de datacenter.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer con mixture-of-experts (MoE), según etiqueta `moe` de la model card |
-| Parametros totales | 35 000 millones (35B, según nombre del modelo) |
-| Parametros activos | Aproximadamente 3000 millones (A3B, según nombre del modelo) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q6_K_XL (esta publicación); el modelo base admite otras cuantizaciones GGUF no detalladas |
-| Idiomas soportados | no disponible |
+| Arquitectura | Mixture of Experts (MoE), transformer |
+| Parámetros totales | 35B (según nombre del modelo) |
+| Parámetros activos | 3B (según nombre del modelo, notación A3B) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | Q6_K_XL (GGUF) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (pesos cuantizados para llama.cpp) |
+| Formato de pesos | GGUF |
+| Tamaño del repositorio | 30,5 GB |
+| Modelo base | Qwen/Qwen4-35B-A3B |
+| Relación con modelo base | Merge |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura de mezcla de expertos con 35 000 millones de parámetros totales y alrededor de 3000 millones activos por token, lo que reduce el coste computacional de la inferencia manteniendo una capacidad de representación propia de un modelo mucho mayor. Las etiquetas de la model card indican que el adaptador incorporado se entrenó con técnicas de aprendizaje por refuerzo, concretamente GRPO y async-GRPO, orientadas a mejorar el razonamiento, el comportamiento agéntico y la eficiencia en el uso de tokens.
+El modelo se basa en Qwen4-35B-A3B, un transformer con arquitectura Mixture of Experts que activa aproximadamente 3.000 millones de parámetros de un total de 35.000 millones por token procesado. Esta configuración permite un rendimiento cercano al de un modelo denso de mayor tamaño con un coste computacional de inferencia mucho menor.
 
-La model card menciona también las etiquetas `harness-adapter` y `token-efficiency`, que sugieren un ajuste específico para entornos de evaluación o ejecución de agentes con un consumo de tokens optimizado. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni detalles sobre el proceso de alineación (RLHF o DPO) del modelo base. La cuantización Q6_K_XL es una variante de 6 bits con mezcla de tipos, típica de llama.cpp, que busca un equilibrio entre calidad y tamaño.
+Según las etiquetas de la model card, el modelo ha sido adaptado mediante técnicas de reinforcement learning, específicamente GRPO (Group Relative Policy Optimization) y async-GRPO, junto con un "harness adapter" orientado a eficiencia de tokens y uso agéntico. También se menciona el término "xhigh" en el nombre, que sugiere un nivel de esfuerzo de razonamiento elevado, aunque no se detallan los datos de entrenamiento, el número de tokens utilizados ni la composición del dataset. No se dispone de información sobre si hubo fases de SFT, DPO o RLHF adicionales más allá de las etiquetas citadas.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: las etiquetas `reasoning` y `reasoning` en la model card indican soporte para cadenas de razonamiento, presumiblemente mediante etiquetas think.
-- Comportamiento agéntico: la etiqueta `agent` sugiere capacidad para tareas multi-paso y uso de herramientas, aunque no se detalla el soporte concreto de function calling.
-- Eficiencia de tokens: el adaptador `token-efficiency` apunta a un uso más compacto del contexto en tareas de razonamiento.
-- Ajuste mediante RL: el entrenamiento con GRPO y async-GRPO está orientado a mejorar la calidad de las respuestas en tareas verificables.
-- Ejecución local: al estar en formato GGUF, es compatible con llama.cpp y LM Studio para inferencia en CPU y GPU.
-- Capacidades multilingües: no disponible.
-- Visión, audio u otras modalidades: no disponible.
+- Generación de texto con razonamiento multi-paso, indicado por las etiquetas "reasoning" y "agent".
+- Soporte para uso agéntico y adaptación a harness de agentes ("harness-adapter").
+- Eficiencia de tokens optimizada ("token-efficiency"), orientada a reducir el consumo de tokens en tareas de razonamiento.
+- Capacidades de razonamiento reforzadas mediante RL (GRPO y async-GRPO).
+- Ejecución local mediante llama.cpp y LM Studio.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Soporte de tool calling / function calling: no disponible explícitamente en la información.
+- Capacidades de visión o audio: no disponibles.
+- Modo de pensamiento (thinking mode): no confirmado explícitamente; las etiquetas "reasoning" y "xhigh" sugieren razonamiento extendido, pero no se detalla.
 
 ## Casos de uso
 
-- Asistente de razonamiento en local: el modelo puede ejecutarse en llama.cpp o LM Studio sobre una estación de trabajo con GPU de consumo, permitiendo cadenas de razonamiento sin enviar datos a la nube, gracias a su cuantización Q6_K_XL de 30,5 GB.
-- Agente autónomo con uso de herramientas: las etiquetas `agent` y `harness-adapter` lo hacen adecuado para orquestar tareas multi-paso en entornos de evaluación controlados, donde la eficiencia de tokens reduce el coste por episodio.
-- Prototipado de pipelines agénticos: investigadores pueden integrarlo en frameworks de agentes para validar flujos de razonamiento y llamadas a herramientas antes de pasar a modelos mayores.
-- Generación de código asistida: aunque no se detalla soporte específico, un modelo de 35B con adaptador de razonamiento puede emplearse para completar y revisar código en entornos de desarrollo integrados con backend local.
-- Evaluación comparativa de cuantizaciones: el formato Q6_K_XL permite medir la degradación de calidad frente a los pesos originales en tareas de razonamiento, un caso de uso habitual en investigación de inferencia eficiente.
-- Despliegue en entornos con requisitos de privacidad: al ejecutarse íntegramente en hardware propio, es apto para procesar documentación sensible sin salida de datos, siempre que se valide su comportamiento en el dominio concreto.
+- Asistentes de razonamiento local: el modelo puede ejecutarse en llama.cpp o LM Studio para tareas de razonamiento multi-paso en entornos sin conexión o con requisitos de privacidad, aprovechando su arquitectura MoE para mantener latencia baja con solo 3B parámetros activos.
+- Agentes autónomos con eficiencia de tokens: gracias a su adaptación "harness-adapter" y "token-efficiency", es adecuado para pipelines de agentes que necesitan reducir el coste por tarea en llamadas a APIs o en ejecución local.
+- Generación de código asistida: el modelo puede integrarse en editores o pipelines de CI/CD para sugerencias de código y revisión automatizada, aunque no se confirma soporte explícito de tool calling.
+- Automatización de tareas de análisis y resumen: con su capacidad de razonamiento, puede procesar documentos y generar resúmenes estructurados en entornos locales.
+- Prototipado de aplicaciones de IA generativa: al estar en formato GGUF y con licencia Apache 2.0, es adecuado para pruebas de concepto y desarrollo rápido sin costes de licencia.
+- Despliegue en hardware de consumo: la cuantización Q6_K_XL permite ejecutar el modelo en GPUs de consumo con suficiente VRAM, facilitando la experimentación en estaciones de trabajo locales.
+- Investigación en RL y adaptación de modelos: el modelo sirve como referencia para estudiar el efecto de GRPO y async-GRPO en modelos MoE de razonamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo GGUF ocupa 30,5 GB, por lo que se necesitan al menos 32 GB de VRAM o memoria unificada para cargarlo completo en Q6_K_XL; con offloading parcial a CPU puede ejecutarse con menos VRAM a costa de latencia.
-- GPU recomendadas: A100 40 GB, H100, RTX A6000 (48 GB) o configuraciones multi-GPU. En consumer, una RTX 4090 (24 GB) requeriría offloading parcial.
-- Cabe en GPU de consumo: parcialmente; en tarjetas de 24 GB solo con descarga de capas a RAM del sistema, lo que reduce el throughput.
-- Opciones de despliegue: llama.cpp, LM Studio (ambos etiquetados en la model card); vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones, por lo que se requeriría el modelo base en safetensors.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: con cuantización Q6_K_XL y un tamaño de repositorio de 30,5 GB, se estima un requisito de VRAM de aproximadamente 32-36 GB para cargar el modelo completo en GPU, aunque no se dispone de datos oficiales.
+- GPU recomendadas: no disponibles en la información proporcionada. Por el tamaño, serían necesarias GPUs con al menos 32 GB de VRAM (por ejemplo, A100 40GB, RTX A6000, o configuraciones multi-GPU).
+- Cabe en GPU de consumo: no cabe en GPUs de consumo típicas (RTX 4090 con 24 GB) en una sola unidad con esta cuantización; requeriría offloading a RAM o cuantizaciones más agresivas no disponibles en este repositorio.
+- Opciones de despliegue: llama.cpp y LM Studio (según las etiquetas). No se mencionan vLLM, TGI ni Ollama.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-hermes-adapted-xhigh (esta ficha) | 35B / ~3B | no disponible | Apache 2.0 | GGUF Q6_K_XL | Adaptador RL para razonamiento y agentes |
-| Qwen4-35B-A3B (base) | 35B / ~3B | no disponible | Apache 2.0 | safetensors | Sin adaptador; requiere cuantización propia |
-| Alternativas MoE de tamano similar | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables en la informacion proporcionada |
+No se dispone de información suficiente para comparar con modelos similares en la información proporcionada. El modelo base Qwen/Qwen4-35B-A3B sería el comparable más directo, pero no se han facilitado datos de rendimiento ni especificaciones detalladas de ese modelo base en esta ficha.
+
+| Modelo | Parámetros | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| Qwen4-35B-A3B-hermes-adapted-xhigh-Q6_K_XL-GGUF | 35B totales / 3B activos | No disponible | Apache 2.0 | GGUF (Q6_K_XL) |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos ni evaluaciones de seguridad; se desconoce el comportamiento del adaptador en dominios sensibles.
-- Riesgo de alucinación inherente a los modelos de lenguaje; el adaptador de razonamiento puede producir cadenas de pensamiento plausibles pero incorrectas, sin que haya benchmarks publicados que lo cuantifiquen.
-- No se especifican los idiomas soportados, por lo que el rendimiento en castellano no está garantizado ni documentado.
-- La licencia Apache 2.0 permite uso comercial, pero al ser una modificación de un modelo base conviene verificar las condiciones del modelo Qwen4-35B-A3B original y citar adecuadamente.
-- El adaptador `harness-adapter` está orientado a entornos de evaluación concretos; su comportamiento fuera de esos entornos no está validado.
-- La cuantización Q6_K_XL introduce una pérdida de calidad respecto a los pesos originales que no ha sido medida públicamente.
-- El repositorio tiene muy poca tracción (253 descargas, 1 like) y fue creado en diciembre de 2026; no hay evidencia de mantenimiento a largo plazo.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo de alucinación: no se han publicado evaluaciones específicas; como todo modelo generativo, existe riesgo de alucinación, especialmente en tareas de razonamiento prolongado.
+- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no están documentados en la información disponible.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución, siempre que se mantenga el aviso de licencia y atribución.
+- Caveats para producción: la cuantización Q6_K_XL puede introducir pequeñas pérdidas de precisión respecto a los pesos originales; no se han publicado evaluaciones comparativas. El modelo es una adaptación comunitaria (no oficial de Qwen) y no cuenta con validación extensa. El tamaño del repositorio (30,5 GB) requiere hardware con VRAM significativa o estrategias de offloading.
+- No se dispone de información sobre el proceso de entrenamiento detallado, lo que dificulta evaluar la reproducibilidad y la calidad de la adaptación.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/ponzles/Qwen4-35B-A3B-hermes-adapted-xhigh-Q6_K_XL-GGUF)
-- [Modelo base Qwen/Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B)
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.
+- Hugging Face: https://huggingface.co/ponzles/Qwen4-35B-A3B-hermes-adapted-xhigh-Q6_K_XL-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.

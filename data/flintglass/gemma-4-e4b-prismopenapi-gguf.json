@@ -26,6 +26,8 @@
     "text-generation",
     "en",
     "dataset:flintglass/PrismOpenAPI-Hard-Corpus",
+    "base_model:flintglass/Gemma-4-E4B-PrismOpenAPI",
+    "base_model:quantized:flintglass/Gemma-4-E4B-PrismOpenAPI",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us",

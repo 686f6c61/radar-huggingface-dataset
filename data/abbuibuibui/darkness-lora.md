@@ -2,97 +2,91 @@
 
 ## Resumen
 
-Darkness-Lora es un LoRA de personaje para modelos de difusion SDXL, concretamente entrenado sobre el checkpoint comunitario waiIllustriousSDXL v17 (familia Illustrious/NoobAI). Representa a Darkness (Lalatina Dustiness Ford), personaje de la serie de anime y novela ligera *KonoSuba: God's Blessing on This Wonderful World!*. Lo publica el usuario abbuibuibui como derivado no oficial, con fines creativos y sin vinculacion con los titulares de derechos de la franquicia.
+Darkness-Lora es un LoRA de personaje para modelos de difusion SDXL, concretamente entrenado sobre el checkpoint waiIllustriousSDXL v17 (familia Illustrious / NoobAI). Lo publica el usuario abbuibuibui en Hugging Face y representa al personaje Darkness (Lalatina Dustiness Ford) de la serie KonoSuba. No es un modelo de lenguaje: es un adaptador de bajo rango que se carga sobre un modelo base SDXL para generar imagenes del personaje con alta fidelidad de identidad.
 
-El repositorio contiene siete checkpoints formales de epoca (E1-E7) del LoRA principal, mas una segunda variante alojada en el subdirectorio `moss/` orientada a MOSS-Image, que constituye una linea de entrenamiento distinta y no debe mezclarse con la principal ni en modelo base ni en prompts. El autor recomienda E6 (`darkness_rE6S1017-000006.safetensors`) a fuerza 0.8 como configuracion por defecto, tras una evaluacion comparativa de 120 imagenes generadas en 10 escenas fijas y 4 intensidades.
+El repositorio incluye tres linajes distintos de LoRA en subcarpetas: el original para WAI/Illustrious en la raiz, una variante para AutismMix Pony en `autism_pony/` y otra para MOSS-Image en `moss/`. Cada linaje requiere su propio modelo base y sus propios prompts, y no deben mezclarse. El autor publica siete checkpoints formales de epoch (E1-E7) y recomienda E6 con fuerza 0.8 como ajuste por defecto.
 
-El interes practico del modelo reside en su enfoque metodologico: publicacion de todas las epocas formales con hash SHA-256, dataset y captions abiertos, y una evaluacion horizontal documentada con rejillas comparativas. Es un ejemplo de LoRA de personaje con control de calidad reproducible, mas que un modelo generativo autonomo: requiere un checkpoint SDXL compatible como base para funcionar.
+El modelo es relevante para la comunidad de generacion de imagenes anime porque documenta un proceso de evaluacion comparativa relativamente riguroso (120 imagenes en 10 escenas y 4 intensidades) y porque separa tokens de identidad y de vestuario, lo que facilita controlar la apariencia del personaje sin contaminar la ropa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre difusion latente SDXL; base waiIllustriousSDXL v17 |
-| Parametros totales | no disponible (depende del rango y modulos adaptados; no declarado) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre SDXL / Illustrious |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de imagen; resolucion recomendada 832x1216) |
-| Tipos de cuantizacion | no disponible; pesos en safetensors de precision nativa (fp16/bf16 segun base) |
+| Longitud de contexto | no aplica (modelo de difusion) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en precision de entrenamiento) |
 | Idiomas soportados | en, zh (prompts y documentacion) |
 | Licencia | creativeml-openrail-m |
-| Formato de pesos | safetensors (diffusers) |
+| Formato de pesos | safetensors (libreria diffusers) |
+
+Datos adicionales del repositorio: tamano total de 6,3 GB, 278 descargas, 0 likes, modelo base `waiIllustriousSDXL-v17`, dataset de entrenamiento `abbuibuibui/Darkness-Dataset`.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA aplicado sobre un UNet de SDXL. El checkpoint base, waiIllustriousSDXL v17, pertenece a la familia Illustrious, derivada de SDXL y orientada a estetica anime con un tokenizador y text encoder compatibles con prompts en ingles y chino. El LoRA inyecta matrices de bajo rango en las capas de atencion del UNet para especializar la generacion hacia el personaje y sus variantes de vestuario.
+Se trata de un LoRA de personaje, es decir, un conjunto de matrices de bajo rango que se inyectan en las capas de atencion y proyeccion de un modelo de difusion SDXL. El modelo base es waiIllustriousSDXL v17, un checkpoint de la familia Illustrious (derivada de SDXL y orientada a ilustracion anime). El LoRA no modifica la arquitectura del UNet ni del VAE; solo anade adaptadores entrenados para asociar los tokens de disparo con la identidad y el vestuario del personaje.
 
-El entrenamiento se realizo sobre el dataset abierto `abbuibuibui/Darkness-Dataset`, con captions que emplean `keep_tokens = 2` y un esquema de tokens de disparo separando identidad (`darkness_konosuba`) y cinco atuendos distintos (armadura de paladin, vestido blanco, casual oscuro, top negro con falda naranja y uniforme de doncella). Se publican siete epocas formales; los restos de reanudaciones interrumpidas y los guardados intermedios por paso o estado no se distribuyen. El autor documento una evaluacion en dos rondas: criba de las siete epocas a fuerza 0.8 en tres escenas fijas, y segunda ronda de 120 imagenes (E5, E6 y E7 x fuerzas 0.4, 0.6, 0.8 y 1.0 en 10 escenas). No se declaran el numero de imagenes de entrenamiento, el numero de pasos ni la tasa de aprendizaje.
+El entrenamiento se realizo sobre el dataset `abbuibuibui/Darkness-Dataset`, con captions que usan `keep_tokens = 2`. El autor separa un token de identidad (`darkness_konosuba`) y varios tokens de vestuario (`darkness_konosuba_armor_outfit`, `darkness_konosuba_white_dress`, `darkness_konosuba_dark_casual`, `darkness_konosuba_black_top_orange_skirt`, `darkness_konosuba_maid_outfit`). No se especifican el numero de imagenes, el numero de pasos de entrenamiento, la tasa de aprendizaje ni si hubo tecnicas adicionales como regularizacion o dropout. El autor publica siete epochs formales (E1-E7) y descarta los checkpoints intermedios de reanudacion.
 
 ## Capacidades
 
-- Generacion de retratos y figuras completas del personaje Darkness con identidad consistente mediante el token `darkness_konosuba` (cabello rubio, ojos azules, ahoge, pinzas rojas en X).
-- Control de vestuario mediante tokens dedicados: armadura de paladin, vestido blanco, casual oscuro, top negro con falda naranja y uniforme de doncella.
-- Composicion en multiples planos: retrato frontal, tres cuartos, perfil, cuerpo completo y escenas nocturnas en calle.
-- Integracion con pipelines SDXL estandar (ComfyUI, Automatic1111, diffusers) y con tecnicas auxiliares como Hires fix y ADetailer.
-- Soporte de prompts negativos detallados para suprimir rasgos de otros personajes (colores de pelo y ojos ajenos).
-- Capacidad bilingue de prompting (ingles y chino) heredada del modelo base.
-- No dispone de tool calling, razonamiento multi-paso ni capacidades de agente: es un modelo de generacion de imagen.
+- Generacion de imagenes de personaje anime con identidad consistente de Darkness (rubia, ojos azules, pelo largo, ahoge, horquillas rojas en X).
+- Control de vestuario mediante tokens especificos: armadura de paladin, vestido blanco formal, ropa casual oscura, top negro con falda naranja y uniforme de doncella.
+- Compatibilidad con modelos de la familia Illustrious y NoobAI, y variantes separadas para AutismMix Pony y MOSS-Image.
+- Funciona con prompts en ingles y en chino (la documentacion incluye un README en chino).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades de texto: es exclusivamente un adaptador de generacion de imagenes.
+- No tiene modo de pensamiento ni capacidades de vision o audio.
 
 ## Casos de uso
 
-- Ilustracion de fan art de KonoSuba: el LoRA reproduce la identidad del personaje con el token de disparo a fuerza 0.8, lo que permite generar ilustraciones consistentes sin describir rasgos fisicos en cada prompt.
-- Creacion de fichas de personaje para proyectos de rol o narrativa visual: combinando los tokens de vestuario se obtienen variaciones de atuendo del mismo personaje manteniendo la identidad, util para guiones ilustrados o novelas visuales.
-- Prototipado rapido de escenas para animacion o comic: la resolucion recomendada de 832x1216 y la receta fija (Euler a, 28 pasos, CFG 4.5, CLIP skip 2) permiten generar bocetos coherentes en serie con semillas fijas.
-- Generacion de material para comunidades de fans: el modelo esta pensado para publicacion en galerias y redes, con la advertencia de que es un derivado no oficial.
-- Evaluacion y docencia sobre entrenamiento de LoRA: el repositorio publica siete epocas, dataset, captions y rejillas comparativas, lo que lo convierte en un caso de estudio reproducible de barrido de hiperparametros (fuerza 0.4-1.0) y seleccion de checkpoint.
-- Integracion en pipelines de generacion por lotes: al ser un safetensors compatible con diffusers, puede cargarse en scripts de generacion automatizada para producir variaciones controladas por token de vestuario y semilla.
-- Pruebas de transferencia entre checkpoints: al declarar compatibilidad con la familia Illustrious/NoobAI, sirve para verificar como se comporta un mismo LoRA sobre distintas bases SDXL.
+- Generacion de fan art de personaje: el LoRA permite producir ilustraciones de Darkness con identidad estable usando el token `darkness_konosuba` y un token de vestuario, con ajustes recomendados de Euler a, 28 pasos, CFG 4.5, CLIP skip 2 y resolucion 832x1216.
+- Creacion de hojas de personaje y referencias visuales: al separar identidad y vestuario, se pueden generar variantes de ropa manteniendo el rostro y el peinado, util para diseno de personajes o fichas de referencia.
+- Ilustracion para proyectos derivados de KonoSuba: el LoRA sirve para producir escenas coherentes con el personaje en contextos como armadura de paladin o vestido formal, con control de la fuga de ropa entre tokens.
+- Pruebas de comparacion de checkpoints: el repositorio documenta una evaluacion horizontal con 120 imagenes en 10 escenas y 4 intensidades, util como referencia metodologica para evaluar LoRAs de personaje.
+- Integracion en pipelines de diffusers: al estar en formato safetensors y libreria diffusers, se puede cargar en scripts de Python con `load_lora_weights` para generacion por lotes.
+- Experimentacion con fuerza de LoRA: el autor documenta el efecto de las intensidades 0.4, 0.6, 0.8 y 1.0, lo que permite calibrar el equilibrio entre fidelidad de identidad y saturacion o fuga de vestuario.
+- Uso en interfaces como Automatic1111, ComfyUI o Forge: el formato safetensors y la sintaxis `<lora:nombre:peso>` son compatibles con las interfaces habituales de SDXL.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks cuantitativos (FID, CLIP score, similitud de identidad) en la informacion disponible. El autor aporta una evaluacion cualitativa comparativa entre epocas y fuerzas:
+No se han publicado resultados de benchmarks numericos en la informacion disponible. El autor incluye una evaluacion cualitativa comparativa entre los epochs E1-E7 y entre las intensidades 0.4, 0.6, 0.8 y 1.0, con 120 imagenes generadas en 10 escenas fijas, pero no se reportan metricas cuantitativas como FID, CLIP score ni similitud de identidad.
 
-| Candidato | Resultado observado | Decision |
-|---|---|---|
-| E5 | Cercano a E6; vestido blanco ligeramente mas seguro a fuerza 1.0 | Alternativa |
-| E6 | Identidad mas consistente en retrato, armadura, vestido blanco, sentado y escena nocturna a 0.8 | Recomendado por defecto a 0.8 |
-| E7 | Muy similar a E6; mayor filtracion de armadura en vestido blanco a 1.0 | Alternativa (epoca final) |
-
-La evaluacion se baso en 120 imagenes directas (10 escenas x 4 fuerzas x 3 candidatos) sin retoque, con rejillas publicadas en el repositorio.
+La evaluacion cualitativa concluye que E6 es el checkpoint recomendado a fuerza 0.8, con el mejor equilibrio entre retrato, armadura, vestido blanco, escena sentada y calle nocturna. E5 es una alternativa con vestido blanco ligeramente mas seguro a 1.0, y E7 es muy similar a E6 pero con mas fuga de armadura en vestido blanco a 1.0.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el LoRA anade una sobrecarga minima sobre el checkpoint base SDXL. Con SDXL en fp16 se requieren aproximadamente 8-10 GB de VRAM para generar a 832x1216; con cuantizacion del base a fp8 o mediante tecnicas de offload puede reducirse por debajo de 8 GB.
-- GPU recomendadas: NVIDIA RTX 4090, RTX 3090, A100 o H100 para generacion rapida y lotes; RTX 3060 de 12 GB o RTX 4070 para uso individual.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas de VRAM usando SDXL en fp16 con atencion eficiente, o con 6 GB aplicando cuantizacion y offload.
-- Opciones de despliegue: diffusers (libreria declarada), ComfyUI, Automatic1111/Forge, InvokeAI y cualquier frontend compatible con LoRA SDXL en formato safetensors.
-- Latencia y throughput: no disponibles en la informacion proporcionada; dependen del hardware y del backend. La receta recomendada es Euler a, 28 pasos, CFG 4.5, CLIP skip 2, 832x1216.
+- VRAM estimada para inferencia: no disponible de forma explicita en la informacion proporcionada. Al ser un LoRA sobre SDXL, los requisitos son los del modelo base SDXL (tipicamente 8-12 GB en fp16 para generacion a 832x1216, y menos con optimizaciones).
+- GPU recomendadas: no disponible en la informacion. Por el modelo base SDXL, son adecuadas GPU consumer de gama alta como RTX 3090, RTX 4090 o superiores, y GPU de datacenter como A100 o H100.
+- Cabe en GPU consumer: previsiblemente si, en GPU con al menos 8-12 GB de VRAM, aunque el dato no esta confirmado en la ficha del autor.
+- Opciones de despliegue: diffusers (libreria declarada), y por compatibilidad de formato safetensors, interfaces habituales de SDXL como Automatic1111, ComfyUI o Forge. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de difusion.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Base | Contexto/resolucion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Darkness-Lora (este) | LoRA de personaje | waiIllustriousSDXL v17 | 832x1216 recomendado | creativeml-openrail-m | Hugging Face, 131 descargas |
-| LoRA de personaje generico en Illustrious | LoRA de personaje | Illustrious/NoobAI | variable | variable segun autor | Civitai y Hugging Face |
-| Checkpoint SDXL base | Modelo completo | SDXL | 1024x1024 nativo | openrail++ | Hugging Face, amplia difusion |
+No se dispone de datos de modelos comparables en la informacion proporcionada. Como referencia estructural, el LoRA se compara implicitamente con otros LoRAs de personaje de la familia Illustrious/NoobAI y con las variantes del mismo personaje en AutismMix Pony y MOSS-Image incluidas en el propio repositorio, pero no se aportan metricas ni tablas comparativas con terceros.
 
-No se dispone de datos de benchmarks ni de comparativas cuantitativas con otros LoRA de personaje en la informacion proporcionada. La comparacion se limita a categoria, base y licencia.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Darkness-Lora (E6) | no disponible | no aplica | evaluacion cualitativa, sin metricas | creativeml-openrail-m | Hugging Face |
+| Alternativas de la misma categoria | no disponible | no aplica | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Es un derivado no oficial: los derechos del personaje y de la obra original pertenecen a sus titulares; el autor lo declara como fan-made.
-- Licencia CreativeML OpenRAIL-M: permite uso comercial con restricciones de uso responsable; conviene revisar las clausulas de uso prohibido antes de explotacion comercial.
-- Riesgo de filtracion entre atuendos: a fuerza 1.0 los prompts de vestido blanco tienden a incorporar elementos de armadura; el autor recomienda 0.8.
-- Fuerza baja (0.4) produce resultados suaves con menor fidelidad de identidad.
-- Dependencia estricta del modelo base: solo funciona correctamente sobre waiIllustriousSDXL v17 o familia Illustrious/NoobAI; otros checkpoints SDXL pueden degradar la identidad.
-- El subdirectorio `moss/` contiene una linea de entrenamiento distinta (MOSS-Image); mezclar bases o prompts entre ambas produce resultados incorrectos.
-- No hay datos publicados sobre sesgos del dataset de entrenamiento, numero de imagenes ni composicion demografica.
-- Riesgo de sobreajuste a las escenas del set de entrenamiento (retrato, armadura, vestido blanco, calle nocturna); escenas no representadas pueden generar menor coherencia.
-- No se declaran metricas objetivas de calidad ni evaluaciones independientes; la seleccion de E6 se basa en evaluacion cualitativa del propio autor.
+- Es un derivado fan-made no oficial; los derechos del personaje y de la obra original pertenecen a sus titulares.
+- La licencia creativeml-openrail-m impone restricciones de uso comercial y requiere revisar sus terminos antes de usar el modelo en productos.
+- Riesgo de fuga de vestuario: el autor documenta que a fuerza 1.0 los prompts de vestido blanco pueden derivar hacia armadura, y que E3 presenta este problema de forma mas acusada.
+- A fuerza 1.0 los retratos pueden sobresaturarse; el autor recomienda 0.8 como valor por defecto.
+- Los tres linajes del repositorio (WAI/Illustrious, AutismMix Pony y MOSS-Image) no son intercambiables; mezclar modelos base o prompts puede degradar el resultado.
+- Si se usa ADetailer en el rostro, hay que incluir `darkness_konosuba` junto con rubio, ojos azules y ahoge en el prompt facial para evitar perdida de identidad.
+- No hay datos publicados sobre sesgos, tasa de alucinacion (no aplica a difusion) ni evaluacion cuantitativa de fidelidad.
+- El modelo solo genera imagenes; no es adecuado para tareas de texto, codigo, razonamiento o agentes.
+- El tamano del repositorio (6,3 GB) incluye los tres linajes y las imagenes de evaluacion, no solo el LoRA recomendado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/abbuibuibui/Darkness-Lora
 - Dataset de entrenamiento: https://huggingface.co/datasets/abbuibuibui/Darkness-Dataset
-- Documentacion en chino del repositorio: https://huggingface.co/abbuibuibui/Darkness-Lora/blob/main/README_zh.md
-- Registro de evaluacion horizontal (chino): https://huggingface.co/abbuibuibui/Darkness-Lora/blob/main/evaluation/横向测评记录.md
-- Modelo base waiIllustriousSDXL v17: no disponible como enlace directo en la informacion proporcionada
+- README en chino: ./README_zh.md (relativo al repositorio)
+- Evaluacion horizontal en chino: ./evaluation/横向测评记录.md (relativo al repositorio)
+- Modelo base: waiIllustriousSDXL-v17 (no se proporciona URL en la informacion disponible)

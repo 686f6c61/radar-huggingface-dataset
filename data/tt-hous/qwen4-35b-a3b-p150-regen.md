@@ -2,93 +2,99 @@
 
 ## Resumen
 
-Qwen4-35B-A3B es un modelo de lenguaje y vision de tipo mezcla de expertos (MoE) desarrollado por Alibaba Qwen, con 35.000 millones de parametros totales y aproximadamente 3.000 millones de parametros activos por token. Este repositorio concreto, publicado por el usuario tt-hous, no contiene los pesos originales en formato estandar, sino un paquete de despliegue optimizado para una unica chip Tenstorrent Blackhole de 32 GB, empaquetado como bundle de tt-model-manager v6.
+`qwen4-35b-a3b-p150-regen` es un paquete de despliegue publicado por el usuario `tt-hous` que adapta el modelo multimodal Qwen4-35B-A3B (desarrollado por el equipo Qwen) para su ejecución en hardware Tenstorrent Blackhole, concretamente en la tarjeta p150 con un único chip y 32 GB de memoria. No se trata de un modelo entrenado desde cero, sino de una conversión de los pesos originales a formatos de coma flotante por bloques (BFP8 y BFP4) junto con un motor de inferencia en C++20 denominado `tt-lab`, que expone una API compatible con OpenAI.
 
-El paquete incluye un motor de inferencia en C++20 denominado tt-lab, con firmware Blackhole embebido, que expone una API compatible con OpenAI directamente sobre el acelerador, sin necesidad de Python, PyTorch, TT-Metal ni Docker en el host. Los pesos se han convertido a formatos de punto flotante en bloque (BFP4 para expertos enrutados y tabla de embeddings n-gram, BFP8 para matrices densas, router, cache KV y torre de vision), con un total de 34,1 GB distribuidos en tres ficheros.
+El paquete está orientado a servir un único usuario con hasta 262.144 tokens de contexto, o cuatro usuarios con 32.768 tokens cada uno, e incluye soporte de texto, imágenes, llamadas a herramientas (hasta 512 herramientas declaradas) y razonamiento explícito. Su relevancia radica en que permite ejecutar un modelo MoE de gran tamaño en aceleradores Tenstorrent sin necesidad de Docker, Python, PyTorch ni TT-Metal, ya que el bundle incluye el binario del motor y sus bibliotecas de runtime.
 
-La relevancia de este repositorio es fundamentalmente de infraestructura: demuestra la ejecucion de un modelo multimodal MoE de gran tamano con 262.144 tokens de contexto sobre hardware de inferencia no-GPU (Tenstorrent Blackhole), con perfiles de servicio configurables para uno o cuatro usuarios y soporte de decodificacion especulativa mediante prediccion multi-token (MTP). No obstante, el propio autor advierte de que las pruebas se realizaron en una chip de una tarjeta p300c, no en una p150 real, y el repositorio no contiene informacion sobre el modelo base mas alla de su identificador.
+La información disponible no detalla la arquitectura interna ni los datos de entrenamiento del modelo base; la model card remite a la ficha original de Qwen/Qwen4-35B-A3B para esos detalles. El paquete se distribuye bajo licencia Apache-2.0 y el repositorio de Hugging Face ocupa 0,0 GB porque los pesos se descargan por separado desde `tt-hous/Qwen4-35B-A3B-p150-ttq` (34,1 GB).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con capas de atencion lineal Gated DeltaNet (GDN) y torre de vision |
-| Parametros totales | 35.000 millones (aproximado, segun nombre del modelo base) |
-| Parametros activos | aproximadamente 3.000 millones (MoE, segun nombre del modelo base) |
-| Longitud de contexto | 262.144 tokens (1 usuario, sin cache de prefijo); 131.072 tokens (1 usuario, con cache); 32.768 tokens por usuario (4 usuarios) |
-| Tipos de cuantizacion | BFP4 (expertos enrutados, experto compartido, tabla de embeddings n-gram), BFP8 (router, matrices densas, cache KV, torre de vision) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | TTQ (formato propietario de Tenstorrent), fichero binario de tabla de embeddings y tokenizer.json |
-| Hardware objetivo | 1 chip Tenstorrent Blackhole, 32 GB de memoria |
-| Tamano de pesos | 34,1 GB en total (22,13 GB modelo + 11,52 GB tabla PLE + 0,48 GB vision) |
-| API | Compatible con OpenAI, puerto 127.0.0.1:20000 por defecto |
-| Version del bundle | tt-model-manager v6 |
+| Arquitectura | No disponible en la informacion proporcionada (modelo base Qwen4-35B-A3B; el paquete menciona capas de atencion lineal GDN, Gated DeltaNet) |
+| Parametros totales | 35B (segun el nombre del modelo base) |
+| Parametros activos | A3B, aproximadamente 3B activos (segun el nombre del modelo base) |
+| Longitud de contexto | 262.144 tokens (1 usuario); 131.072 tokens (1 usuario con prefix cache); 32.768 tokens por usuario en modo 4 usuarios |
+| Tipos de cuantizacion | BFP8 y BFP4 (block floating point) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Pesos convertidos a BFP8/BFP4, descargados desde `tt-hous/Qwen4-35B-A3B-p150-ttq` (34,1 GB) |
+| Hardware objetivo | Tenstorrent p150 (un chip Blackhole, 32 GB) o un chip de p300c |
+| Motor de inferencia | tt-lab (C++20, firmware Blackhole embebido) |
+| API | Compatible con OpenAI: `/health`, `/v1/models`, `/v1/chat/completions`, `/v1/completions` (`/v1/responses` no implementado) |
+| Requisitos de sistema | Linux x86_64, driver `tenstorrent-dkms` 2.11.0 o superior, 35 GB de disco, `ffmpeg` para entrada de imagen |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base combina capas de atencion estandar con capas de atencion lineal Gated DeltaNet (GDN), segun se deduce de la terminologia empleada en la model card. Se trata de un transformer de mezcla de expertos con un experto compartido y expertos enrutados, ademas de una torre de vision para entrada de imagenes y una tabla de embeddings n-gram (PLE) que reside en memoria del host. El modelo incorpora una capa de prediccion multi-token (MTP) que actua como mecanismo de decodificacion especulativa.
+El paquete no describe la arquitectura del modelo base más allá de señalar que procede de Qwen/Qwen4-35B-A3B y que incluye capas de atención lineal GDN (Gated DeltaNet). El nombre del modelo indica una arquitectura MoE con 35B parámetros totales y aproximadamente 3B activos, pero no se proporcionan detalles sobre número de capas, dimensión de embeddings, número de expertos ni composición del dataset de entrenamiento. Tampoco se indica si hubo RLHF, DPO u otras etapas de alineamiento.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO en el modelo base. El repositorio unicamente documenta el proceso de conversion: cuantizacion por redondeo al mas cercano (round to nearest) sin datos de calibracion, partiendo de la revision c06f0c19d9411aba77f8d5948f69ae825c7161cb del modelo Qwen/Qwen4-35B-A3B. La innovacion tecnica destacable de este paquete es el motor tt-lab: un binario C++20 con firmware embebido que gestiona la inferencia completa sobre la chip, incluyendo cache de prefijo para prompts repetidos y perfiles de concurrencia configurables.
+La innovación técnica destacable de este paquete es la conversión de pesos a formatos de coma flotante por bloques (BFP8 y BFP4) para ejecutarse en el chip Blackhole de Tenstorrent, junto con el motor `tt-lab`, que soporta decodificación especulativa mediante multi-token prediction (MTP) con K borradores (K de 1 a 3), prefix cache configurable, perfiles de servicio para 1 o 4 usuarios y un modo sin torre de visión (`--no-vision`). El servidor expone razonamiento en un campo separado (`reasoning_content`) y acepta `reasoning_effort` con valores `xhigh`, `high`, `low` y `off`.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo de pensamiento (etiquetas think) activable y parametrizable mediante reasoning_effort (xhigh, high, low, off).
-- Procesamiento de imagenes (image-text-to-text): responde preguntas sobre contenido visual, colores, posiciones y elementos de una imagen.
-- Soporte de tool calling y function calling en el formato de chat del modelo base.
-- Capacidades de agente y razonamiento multi-paso gracias al modo de pensamiento y al soporte de herramientas.
-- Contexto largo de hasta 262.144 tokens para un unico usuario, adecuado para documentos extensos o conversaciones prolongadas.
-- Decodificacion especulativa mediante MTP (prediccion multi-token) con 1 a 3 borradores, desactivada por defecto.
-- Cache de prefijo para acelerar turnos sucesivos en conversaciones multi-turno.
-- Servicio concurrente para hasta 4 usuarios con 32.768 tokens de contexto cada uno.
-- Capacidades multilingues: no disponible (no se especifican idiomas en la informacion proporcionada).
+- Generación de texto y razonamiento explícito con niveles de esfuerzo configurables (`xhigh`, `high`, `low`, `off`).
+- Comprensión de imágenes: entrada `image_url` con datos base64, pipeline `image-text-to-text`.
+- Llamadas a herramientas (tool calling / function calling) con hasta 512 herramientas declaradas.
+- Razonamiento multi-paso y uso en agentes, con el razonamiento devuelto en el campo `reasoning_content`.
+- Streaming de respuestas.
+- Decodificación especulativa mediante multi-token prediction (MTP) con 1 a 3 borradores.
+- Prefix cache para prefijos de prompt repetidos en los perfiles que lo habilitan.
+- Compatibilidad con la API de OpenAI para chat completions y completions.
+- Capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional multi-turno con contexto largo: con 131.072 tokens de contexto y cache de prefijo activada, el modelo mantiene conversaciones extensas recordando turnos anteriores sin reprocesar el prompt completo, lo que reduce la latencia del segundo turno en adelante.
-- Analisis de documentos extensos: el perfil por defecto de 262.144 tokens permite ingerir informes, expedientes o bases de codigo completas en una sola peticion, sin fragmentacion ni recuperacion externa.
-- Atencion al cliente automatizada: el soporte de tool calling permite integrar el modelo con sistemas de ticketing, consulta de pedidos o bases de conocimiento, y el servicio para 4 usuarios concurrentes cubre equipos pequenos de soporte.
-- Procesamiento de imagenes en flujos documentales: la torre de vision en BFP8 permite extraer informacion de capturas, graficos o formularios escaneados y responder preguntas sobre su contenido mediante la API compatible con OpenAI.
-- Razonamiento y generacion de codigo en pipelines: el modo de pensamiento con reasoning_effort configurable y el soporte de function calling permiten integrarlo como agente de codigo que consulta herramientas, ejecuta pasos y razona antes de responder.
-- Despliegue en entornos sin GPU: el motor tt-lab no requiere Python, PyTorch ni Docker en el host, lo que facilita su instalacion en servidores con aceleradores Tenstorrent y sistemas Linux x86_64 con el driver KMD 2.11.0 o superior.
-- Evaluacion de hardware alternativo: util para equipos que quieran medir el rendimiento de un MoE multimodal de 35.000 millones de parametros sobre una chip Blackhole de 32 GB antes de comprometerse con una infraestructura.
+- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con hasta 262.144 tokens de contexto en modo de un usuario, o 32.768 tokens por usuario en modo de cuatro usuarios, lo que permite mantener historiales largos y documentación de referencia en el mismo prompt.
+- Asistentes con acceso a herramientas: al soportar hasta 512 herramientas declaradas y tool calling, puede integrarse en agentes que consulten APIs externas, bases de datos o servicios internos mediante function calling.
+- Análisis de documentos e imágenes: la entrada `image_url` con base64 permite extraer información de capturas, diagramas o documentos escaneados combinados con texto en una misma conversación.
+- Razonamiento técnico y resolución de problemas: los niveles de `reasoning_effort` (`xhigh`, `high`, `low`, `off`) permiten ajustar el coste computacional según la dificultad de la tarea, útil en pipelines de análisis y diagnóstico.
+- Despliegue en entornos sin Python ni contenedores: al incluir el binario del motor y sus runtime libraries, es adecuado para entornos bare-metal o appliances donde no se quiere instalar Docker, PyTorch ni TT-Metal.
+- Evaluación y prototipado en hardware Tenstorrent: el paquete permite probar un modelo MoE de 35B en una tarjeta p150 con 32 GB, con perfiles de servicio predefinidos para distintos balances de contexto y usuarios.
+- Generación de código asistida: aunque no se publican benchmarks específicos de código en la información disponible, el soporte de tool calling y razonamiento lo hace apto para asistentes de programación integrados en flujos de desarrollo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente aporta datos operativos: el servidor esta listo unos 10 segundos despues del arranque con los ficheros de pesos en la cache de pagina, y el tiempo hasta el primer token (TTFT) depende del tamano del prompt, sin que se proporcionen cifras concretas.
+La model card menciona una tabla de evaluación frente al modelo base, pero el contenido disponible está truncado y no incluye los valores numéricos. Se indica que las mediciones se realizaron con `--users 1 --context 131072 --no-mtp --no-prefix-cache`, thinking activado, `reasoning_effort` en `high`, temperatura 1.0, top_p 0.95, top_k 20, presupuesto de respuesta de 120.000 tokens y una muestra por ítem. Se mencionan evaluaciones de GPQA Diamond, LiveCodeBench e IFBench, y que 20 de 703 respuestas alcanzaron el presupuesto y se contaron como incorrectas (4 en GPQA Diamond, 13 en LiveCodeBench, 3 en IFBench). Las filas se midieron en el commit `0aa9df8` del motor, no en el commit `0afe6da` incluido en el bundle.
+
+No se han publicado resultados numéricos de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM / memoria del acelerador: 32 GB en una unica chip Tenstorrent Blackhole; los pesos ocupan 34,1 GB, de los cuales 11,52 GB de la tabla de embeddings n-gram residen en memoria del host.
-- GPU recomendadas: no aplica; el modelo esta disenado exclusivamente para chips Tenstorrent Blackhole. El autor probo una chip de una tarjeta p300c en un QuietBox 2 (equivalente a una p150), aunque no existe una ejecucion confirmada en una p150 real.
-- Compatibilidad con GPU de consumo: no disponible; no se contempla ejecucion en GPU NVIDIA o AMD en la informacion proporcionada.
-- Requisitos de host: Linux x86_64, driver KMD (tenstorrent-dkms) 2.11.0 o superior, ffmpeg en el PATH para entrada de imagenes, y la herramienta tt-model de tt-model-manager.
-- Opciones de despliegue: tt-model serve (recomendado), o bien bash install.sh y bash run.sh en una copia del repositorio. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Seleccion de chip: por defecto usa la chip 0; se puede cambiar con las variables TT_VISIBLE_DEVICES o TT_LAB_DEVICES.
-- Latencia y throughput: no disponible (no se publican cifras de TTFT ni de tokens por segundo).
+- VRAM/memoria: 32 GB en un chip Blackhole (tarjeta p150 o un chip de p300c); 35 GB de disco para los pesos.
+- GPU/acelerador recomendado: Tenstorrent p150 (un chip Blackhole) o un chip de p300c. No se indica compatibilidad con GPU NVIDIA o AMD.
+- No cabe en GPU de consumo convencional: el paquete está diseñado exclusivamente para hardware Tenstorrent Blackhole.
+- Opciones de despliegue: `tt` CLI (`tt model pull`, `tt model serve`, `tt model check`, `tt model stop`), `tt-model` (tt-model-manager 0.1.0, esquema de manifiesto 6), o ejecución directa con `bash install.sh` y `bash run.sh --port 20000`.
+- Sistema operativo: Linux x86_64 con driver `tenstorrent-dkms` 2.11.0 o superior.
+- Latencia y throughput: el servidor está listo entre 10 y 15 segundos después del comando con los pesos en disco; no se proporcionan cifras de tokens por segundo ni de TTFT/E2EL.
+- Perfiles de servicio: 1 usuario con 262.144 tokens (sin prefix cache), 1 usuario con 131.072 tokens (prefix cache de ~115.000 tokens), 4 usuarios con 32.768 tokens cada uno (prefix cache de ~112.000 tokens), y MTP con K de 1 a 3.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento del modelo base Qwen4-35B-A3B ni de alternativas comparables, y este repositorio es un paquete de despliegue especifico para hardware Tenstorrent, por lo que no existe una comparacion directa publicada con otros modelos o formatos.
+No se dispone de datos de rendimiento del modelo base ni de alternativas en la información proporcionada, por lo que la comparativa se limita a características estructurales.
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| qwen4-35b-a3b-p150-regen | 35B totales / ~3B activos (MoE) | 262.144 tokens (1 usuario) | Apache-2.0 | Hugging Face, requiere hardware Tenstorrent p150 |
+| Qwen/Qwen4-35B-A3B | 35B totales / ~3B activos (MoE) | No disponible | No disponible | Hugging Face (modelo base) |
+| Alternativas de la misma categoría | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- El repositorio no ha sido probado en una tarjeta p150 real: las pruebas se realizaron en una chip de una p300c, que el autor considera equivalente, pero no existe confirmacion en el hardware objetivo del nombre del repositorio.
-- La cuantizacion BFP4 en los expertos enrutados y en la tabla de embeddings puede degradar la calidad respecto al modelo original en precision completa; no se documenta ninguna evaluacion de la perdida de calidad.
-- El perfil por defecto no tiene cache de prefijo porque la memoria de la chip esta llena, lo que implica que cada peticion reprocesa el prompt completo y aumenta la latencia en prompts largos.
-- El modo MTP (decodificacion especulativa) esta desactivado por defecto y su activacion reduce el contexto disponible a 32.768 tokens.
-- El modelo razona antes de responder: con max_tokens pequenos la respuesta puede quedar truncada dentro del bloque de razonamiento.
-- El repositorio tiene 0 descargas y 0 likes, y fue creado y actualizado el mismo dia (2026-12-04), por lo que no cuenta con validacion de la comunidad.
-- El tamano del repositorio en Hugging Face es de 0,0 GB, lo que sugiere que los pesos se descargan desde otro repositorio (tt-hous/Qwen4-35B-A3B-p150-ttq) o no estan alojados en este espacio.
-- No se especifican los idiomas soportados ni sesgos conocidos del modelo base.
-- La licencia Apache 2.0 permite uso comercial, pero se desconoce si la cuantizacion o el formato TTQ imponen restricciones adicionales.
-- El modelo depende de un driver propietario (tenstorrent-dkms) y de un binario precompilado (tt-lab) cuya reproducibilidad se documenta mediante hashes sha256, pero cuya auditoria de seguridad no se detalla.
+- El paquete está ligado a hardware Tenstorrent Blackhole (p150 o p300c); no es ejecutable en GPU NVIDIA, AMD ni CPU convencional.
+- El bundle no está en la lista verificada de la herramienta `tt`, por lo que es necesario pasar `--yes` a `tt model serve`.
+- El perfil por defecto (262.144 tokens, 1 usuario) no tiene prefix cache porque la memoria del chip está llena, lo que implica que cada petición lee su prompt completo.
+- `POST /v1/responses` no está implementado; solo se soportan `/v1/chat/completions` y `/v1/completions`.
+- El modelo razona antes de responder, por lo que un `max_tokens` pequeño puede cortar la respuesta dentro del razonamiento; por defecto se permiten hasta 32.768 tokens de respuesta si no se especifica `max_tokens`.
+- Los benchmarks se midieron en el commit `0aa9df8` del motor, no en el commit `0afe6da` incluido en el bundle, por lo que el rendimiento real del paquete puede diferir.
+- No se dispone de información sobre sesgos, riesgo de alucinación, idiomas soportados ni limitaciones de contexto del modelo base en la información proporcionada.
+- La licencia Apache-2.0 permite uso comercial, pero se recomienda revisar la ficha del modelo base Qwen/Qwen4-35B-A3B por si existen condiciones adicionales.
+- El repositorio de Hugging Face ocupa 0,0 GB; los pesos (34,1 GB) se descargan por separado desde `tt-hous/Qwen4-35B-A3B-p150-ttq`.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/tt-hous/qwen4-35b-a3b-p150-regen
+- Repositorio del paquete en Hugging Face: https://huggingface.co/tt-hous/qwen4-35b-a3b-p150-regen
+- Pesos cuantizados: https://huggingface.co/tt-hous/Qwen4-35B-A3B-p150-ttq
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Pesos en formato TTQ: https://huggingface.co/tt-hous/Qwen4-35B-A3B-p150-ttq
 - tt-model-manager: https://github.com/tenstorrent/tt-model-manager
-- Codigo fuente del motor (dentro del repositorio): extra_code/qwen4_35b_a3b_regen/
-- Documentacion de Tenstorrent: no disponible en la informacion proporcionada.
+- tt CLI: https://github.com/tenstorrent/tt-cli

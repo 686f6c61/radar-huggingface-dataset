@@ -2,101 +2,106 @@
 
 ## Resumen
 
-blockdreamer-ministral-8b es un ajuste fino del modelo Ministral 3-8B Instruct de Mistral AI, desarrollado por YashSax para la competición WhiteCircle Halo. El modelo está especializado en la generación de código Python que construye estructuras a gran escala en Minecraft, con soporte para volúmenes de hasta 128x128x128 bloques. En lugar de generar bloques de forma nativa, el modelo escribe programas que invocan una API mínima de tres comandos (safeSetBlock, safeFill y summon) para materializar construcciones.
+blockdreamer-ministral-8b (titulado también como imaginari-ministral-8b en la model card) es un ajuste fino de Ministral 3 8B Instruct desarrollado por YashSax para la competición WhiteCircle Halo. Su propósito es generar megaconstrucciones de Minecraft de hasta 128x128x128 bloques a partir de un prompt en lenguaje natural, emitiendo código Python que invoca una API mínima de tres funciones (`safeSetBlock`, `safeFill`, `summon`) en lugar de tokens de bloque nativos.
 
-El modelo parte de la arquitectura Mistral 3 (transformer denso) con aproximadamente 8.900 millones de parámetros y fue sometido a un ajuste fino completo (sin LoRA) seguido de un proceso de rejection sampling guiado por un juez multimodal. La relevancia de este modelo radica en su enfoque: demuestra que el post-entrenamiento especializado sobre un modelo base pequeño puede convertir un LLM generalista en un generador de estructuras 3D vía código, con una tasa de éxito de ejecución que pasó del 29% al 80% tras la fase de SFT.
+El modelo parte de `mistralai/Ministral-3-8B-Instruct-2512-BF16` (8.918.026.240 parámetros, arquitectura Mistral 3) y se post-entrena en dos fases: SFT completo sobre unos 24.000 programas generados por un modelo profesor (Opus 5.5), seguido de rejection sampling guiado por un juez multimodal que evalúa renders isométricos. El resultado es un modelo especializado de generación de código para un dominio muy concreto, con licencia Apache-2.0 heredada del modelo base.
 
-La licencia es Apache-2.0, heredada del modelo base, y el modelo está pensado exclusivamente para inglés y para la tarea concreta de generación de builds de Minecraft. No es un modelo de propósito general ni compite en benchmarks estándar de razonamiento o código.
+Su relevancia es acotada: no es un modelo de propósito general, sino una demostración de pipeline de post-entrenamiento (SFT + juez multimodal + rejection sampling) aplicado a un problema de modelado 3D procedural. El repositorio tiene 31 descargas y 0 likes en el momento de la consulta, lo que indica un uso experimental y no de producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Mistral 3), ajuste fino completo |
-| Parametros totales | 8.918.026.240 (~8,9B) |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible (entrenado con secuencias de hasta 6.400 tokens) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors BF16) |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
-| Modelo base | mistralai/Ministral-3-8B-Instruct-2512-BF16 |
-| Tamano del repo | 17,9 GB |
-| Pipeline | text-generation |
+| Arquitectura | Transformer (Mistral 3, según el tag `mistral3`; detalles internos de capas y atención no disponibles) |
+| Parametros totales | 8.918.026.240 (8,9 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible como spec publicada; la longitud máxima de secuencia usada en entrenamiento fue de 6.400 tokens |
+| Tipos de cuantizacion | no disponible (el repo contiene safetensors en BF16; no se publican variantes GGUF cuantizadas) |
+| Idiomas soportados | inglés (`en`) |
+| Licencia | Apache-2.0 (licencia del modelo base) |
+| Formato de pesos | safetensors (tamaño del repo: 17,9 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer denso de la familia Mistral 3, con unos 8,9B de parámetros, inicializado desde Ministral-3-8B-Instruct-2512-BF16. El post-entrenamiento se realizó en tres fases. La primera fue un SFT completo (sin LoRA) con la receta de Halo (whitehalo 1.3.0), ejecutado en una B200 en Modal durante 1 época (1.548 pasos), con learning rate pico de 1e-5, warmup de 10 pasos, decaimiento coseno, batch efectivo de 16 secuencias, longitud máxima de 6.400 tokens, sin packing y pérdida calculada solo sobre tokens del asistente. El conjunto de datos se generó a partir de Opus 5.5 como modelo profesor: ~8k programas convertidos en 24k muestras tras aumentar cada prompt con tres reescrituras válidas. El entrenamiento consumió unos 64M tokens, 56M de ellos en respuestas. La pérdida de entrenamiento bajó de 0,85 a 0,22 y la precisión de tokens de 77% a 93%; en el split de validación (3%) la pérdida final fue 0,40 con 87% de precisión.
+El modelo hereda la arquitectura del base Mistral 3 8B Instruct y se somete a un ajuste fino completo (sin LoRA) con el framework Halo (whitehalo 1.3.0) sobre una B200 en Modal. La fase 1 es SFT sobre aproximadamente 8.000 programas generados por Opus 5.5, aumentados reescribiendo tres prompts válidos por programa hasta alcanzar 24.000 muestras; el conjunto mezcla estructuras, escenas y redstone. Hiperparámetros: 1 época (1.548 pasos), learning rate pico 1e-5 con 10 pasos de warmup y decaimiento coseno hasta 0, batch efectivo de 16 secuencias por paso (4 por dispositivo × 4 de acumulación), longitud máxima de 6.400 tokens, sin packing y pérdida calculada solo sobre tokens del asistente. El split de validación es del 3 %, evaluado cada 50 pasos.
 
-La segunda fase consistió en rejection sampling: se generaron 4 completions por petición (a temperatura 1.0) sobre ~320 requests, se puntuaron con un juez multimodal que evalúa 5 vistas isométricas del build según cuatro criterios (ajuste a la petición, estructura, detalle e interior) y se hizo SFT sobre la mejor completion de cada grupo. Esto elevó la puntuación media del juez un 4,4% y la tasa de éxito de ejecución un 5%. La innovación clave es el uso de una API mínima de tres comandos (safeSetBlock, safeFill, summon) y un renderizador propio que evita tener que construir cada rollout en un mundo de Minecraft real.
+La pérdida de entrenamiento bajó de 0,85 a 0,22 y la precisión por token de 77 % a 93 %; en validación la pérdida final fue 0,40 con 87 % de precisión por token. Se entrenó sobre unos 64 M de tokens, 56 M de ellos en respuestas. La tasa de programas que se ejecutan sin errores pasó del 29 % al 80 %.
+
+La fase 1.5 construye un juez agéntico multimodal que observa cinco vistas isométricas del render y devuelve cuatro puntuaciones promediadas: ajuste a la petición, estructura, detalle e interior (si aplica). Se usó un renderizador propio para evitar construir cada rollout en Minecraft; el juez se validó con más de 200 builds etiquetadas a mano y se consideró direccionalmente correcto, no exacto. La fase 2 aplica rejection sampling: 320 peticiones (mitad nuevas, mitad del dataset de SFT) con 4 completions cada una a temperatura 1,0, seleccionando la mejor según el juez para reentrenar. Esto mejoró la puntuación media de evaluación un 4,4 % y la tasa de éxito un 5 %.
 
 ## Capacidades
 
-- Generación de código Python especializado en la API de construcción de Minecraft (safeSetBlock, safeFill, summon).
-- Creación de estructuras a gran escala de hasta 128x128x128 bloques a partir de un único prompt en lenguaje natural.
-- Generación de escenas, estructuras, redstone y otros elementos de Minecraft dentro del mismo flujo de código.
-- Razonamiento multi-paso implícito: el modelo planifica y escribe programas completos que se ejecutan de forma autónoma.
-- Capacidad de generar entidades (mobs, armor stands) mediante el comando summon.
-- Soporte de conversación multi-turno heredado del modelo base Instruct.
-- Capacidades multilingües limitadas al inglés (idioma declarado en la model card).
-- No se documenta soporte de tool calling genérico, visión ni audio en este ajuste.
+- Generación de código Python para construir estructuras de Minecraft mediante una API de tres funciones: `safeSetBlock(x, y, z, block)`, `safeFill(x1, y1, z1, x2, y2, z2, block)` y `summon(x, y, z, entity, *options)`.
+- Generación de megaconstrucciones de hasta 128x128x128 bloques a partir de un único prompt en lenguaje natural.
+- Cobertura de estructuras, escenas, redstone y entidades (mobs, armor stands).
+- Modelado procedural 3D expresado como código, aprovechando los priors de programación y modelado del modelo base.
+- Conversación multi-turno y generación de texto heredadas del base Instruct.
+- Razonamiento y matemáticas: no evaluados ni documentados para este ajuste.
+- Tool calling / function calling: no documentado como capacidad del modelo; la API de bloques es un contrato de código, no tool calling nativo del runtime.
+- Capacidades multilingües: solo inglés declarado.
+- Modo thinking, visión o audio: no disponibles; el juez multimodal es un componente externo del pipeline de entrenamiento, no parte del modelo.
 
 ## Casos de uso
 
-- Generación automática de megabuilds en Minecraft: un usuario escribe una descripción en inglés y el modelo produce un programa Python que construye la estructura completa de hasta 128x128x128 bloques, adecuado para servidores y proyectos creativos.
-- Herramientas de creación asistida para mapmakers: integración del modelo en un editor o plugin que traduzca ideas textuales en código ejecutable dentro del mundo, reduciendo el tiempo de diseño manual.
-- Generación de escenas y decorados para mods o aventuras: el modelo puede producir estructuras temáticas (castillos, pueblos, paisajes) que se incorporan como assets en paquetes de mapas.
-- Prototipado rápido de redstone y mecanismos: aunque el foco es la construcción, el dataset incluyó redstone, por lo que puede generar circuitos y mecanismos básicos como punto de partida.
-- Evaluación e investigación en post-entrenamiento: sirve como caso de estudio reproducible de SFT + rejection sampling con juez multimodal sobre un modelo de 8B, útil para investigadores que estudien RLHF/GRPO aplicado a dominios estructurados.
-- Generación de datos sintéticos para entrenar otros modelos: los programas generados pueden filtrarse con el juez y reutilizarse como datos de entrenamiento para modelos más pequeños o para aumentar el dataset original.
-- Automatización de contenido en servidores: pipelines que reciban peticiones de jugadores y generen builds bajo demanda, con validación previa de ejecución sin errores.
+- Generación de builds de Minecraft a partir de una descripción: el modelo emite un programa Python que, ejecutado contra la API de tres funciones, produce la estructura; es el caso de uso central y el único validado por el autor.
+- Prototipado rápido de escenarios y mapas para servidores o mods: permite obtener variantes de una misma idea cambiando el prompt, con hasta 128x128x128 bloques por build.
+- Generación de estructuras de redstone: el dataset de SFT incluye redstone, por lo que el modelo puede emitir programas que colocan componentes y cableado, aunque no hay evaluación específica publicada.
+- Poblar escenas con entidades: la función `summon` permite colocar mobs y armor stands, útil para decorar builds con NPCs o criaturas.
+- Investigación en post-entrenamiento con jueces multimodales: el pipeline (SFT con profesor, juez de 5 vistas, rejection sampling) es reproducible y está documentado en el repositorio `YashSax/halo`, carpeta `imaginari/`.
+- Evaluación de técnicas de RL y rejection sampling en dominios con recompensa visual: el caso sirve como referencia metodológica para tareas donde la recompensa requiere renderizado y juicio multimodal.
+- Generación de datos sintéticos de código para dominios 3D: los 24.000 programas del dataset de SFT pueden reutilizarse como corpus para otros ajustes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card reporta métricas internas del proceso de entrenamiento y evaluación:
+No se han publicado resultados de benchmarks en la información disponible. Los únicos datos cuantitativos son métricas internas de entrenamiento y evaluación del pipeline:
 
-| Metrica | Antes del SFT | Despues del SFT | Tras rejection sampling |
-|---|---|---|---|
-| Tasa de builds que ejecutan sin errores | 29% | 80% | +5% (≈85%) |
-| Puntuacion media del juez | no disponible | no disponible | +4,4% |
-| Perdida de entrenamiento | 0,85 | 0,22 | no disponible |
-| Precision de tokens (train) | 77% | 93% | no disponible |
-| Perdida en validacion | no disponible | 0,40 | no disponible |
-| Precision de tokens (validacion) | no disponible | 87% | no disponible |
+| Metrica | Valor |
+|---|---|
+| Pérdida de entrenamiento (inicio → fin) | 0,85 → 0,22 |
+| Precisión por token en entrenamiento | 77 % → 93 % |
+| Pérdida en validación (final) | 0,40 |
+| Precisión por token en validación | 87 % |
+| Tokens de entrenamiento | ~64 M (56 M en respuestas) |
+| Tasa de builds sin errores de ejecución (SFT) | 29 % → 80 % |
+| Mejora media de puntuación del juez (rejection sampling) | +4,4 % |
+| Mejora de tasa de éxito (rejection sampling) | +5 % |
+
+No hay comparación con MMLU, HumanEval, GSM8K ni con modelos similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: en torno a 18 GB solo para pesos, más overhead de activaciones y KV cache; se recomienda al menos 24 GB para secuencias largas.
-- Cuantización a 8 bits: ~9 GB de pesos; a 4 bits: ~5 GB, aunque no se documentan GGUF oficiales en el repo.
-- GPU recomendadas: A100 40/80 GB, H100, B200 para entrenamiento; para inferencia, RTX 4090 (24 GB) o A6000 (48 GB) son suficientes en BF16.
-- Cabe en GPU de consumo: sí, en RTX 4090/3090 con cuantización o en BF16 si se limita la longitud de contexto.
-- Opciones de despliegue: vLLM, TGI, llama.cpp u Ollama (requiere conversión a GGUF, no incluida en el repo), Transformers con safetensors.
-- Latencia y throughput: no disponibles en la información proporcionada. El entrenamiento se realizó en una sola B200, lo que sugiere que la inferencia en hardware equivalente es viable con baja latencia para secuencias de hasta 6.400 tokens.
+- VRAM estimada para inferencia en BF16: alrededor de 18 GB solo para pesos (8,9 B parámetros × 2 bytes), más KV cache y overhead; en la práctica se recomienda GPU de 24 GB o superior.
+- Cuantización a 8 bits: aproximadamente 9 GB de pesos; a 4 bits, aproximadamente 4,5 GB, aunque no se publican variantes GGUF oficiales y habría que generarlas.
+- GPU recomendadas: B200 (usada en entrenamiento), A100 40/80 GB, H100, L40S; en consumo, RTX 4090 (24 GB) en BF16 con margen ajustado, o GPUs de 16 GB con cuantización.
+- Cabe en GPU de consumo: sí, en RTX 4090 en BF16 y en GPUs de 16 GB si se cuantiza a 8 o 4 bits.
+- Opciones de despliegue: vLLM, TGI y llama.cpp/Ollama tras conversión a GGUF; el formato publicado es safetensors BF16.
+- Latencia y throughput: no disponibles. El entrenamiento usó longitud máxima de 6.400 tokens, lo que da una cota superior para el contexto efectivo en inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especialidad | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| blockdreamer-ministral-8b | ~8,9B | no disponible (entrenado a 6.400) | Generación de builds Minecraft vía código | Apache-2.0 | Hugging Face |
-| Ministral-3-8B-Instruct-2512 | ~8,9B | no disponible | Instruct generalista | Apache-2.0 | Hugging Face |
-| Modelos de generación de estructuras Minecraft nativos | no disponible | no disponible | Generación nativa de bloques | no disponible | no disponible |
+| blockdreamer-ministral-8b | 8,9 B | no disponible (entrenado a 6.400) | Generación de código para builds de Minecraft | Apache-2.0 | Hugging Face, 31 descargas |
+| mistralai/Ministral-3-8B-Instruct-2512-BF16 | 8,9 B | no disponible en esta ficha | Modelo general Instruct | Apache-2.0 | Hugging Face (modelo base) |
+| Modelos de generación de código para Minecraft nativos (tokens de bloque) | no disponible | no disponible | Generación nativa de bloques | no disponible | no disponible |
 
-No se dispone de datos de benchmarks comparables entre estos modelos en la información proporcionada. La comparación con alternativas especializadas en Minecraft no está documentada.
+La comparativa directa con alternativas de la misma tarea no está disponible en la información proporcionada: no se identifican otros modelos publicados que generen builds de Minecraft mediante código Python sobre una API de bloques. Frente a su modelo base, la diferencia es de especialización: el base es un Instruct generalista y este ajuste está entrenado exclusivamente para el dominio de construcción en Minecraft, con una tasa de ejecución sin errores del 80 % en su evaluación interna.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado exclusivamente para inglés y para la tarea de generación de builds de Minecraft; su rendimiento en otros dominios será muy inferior al del modelo base.
-- Riesgo de alucinación: puede generar código que use bloques o entidades inexistentes, coordenadas fuera de rango o combinaciones inválidas de la API; la tasa de error de ejecución tras el ajuste es de aproximadamente el 15%.
-- El juez multimodal usado para rejection sampling no está perfectamente alineado con preferencias humanas; la calidad estética de los builds puede variar y no está garantizada.
-- El dataset de SFT se generó con Opus 5.5 como profesor; el autor asume que su uso cumple los términos de Anthropic, pero no hay verificación independiente de esta interpretación legal.
-- Licencia Apache-2.0 permite uso comercial, pero el modelo base Ministral 3 puede tener condiciones adicionales que conviene revisar antes de desplegarlo en producción.
-- No se documentan cuantizaciones oficiales (GGUF, AWQ, GPTQ); el despliegue en hardware limitado requiere conversión manual.
-- El contexto máximo de entrenamiento fue de 6.400 tokens; secuencias más largas pueden degradar la calidad aunque el modelo base soporte ventanas mayores.
-- El modelo tiene 0 descargas y 0 likes en el momento de la ficha, por lo que no hay validación comunitaria ni reportes de uso en producción.
+- Dominio muy restringido: el modelo está ajustado para generar código de construcción en Minecraft; su rendimiento en tareas generales de código o conversación no está evaluado y probablemente se degrada respecto al base.
+- Idioma: solo inglés declarado; los prompts en castellano no están cubiertos.
+- Alucinación: el 20 % de los builds de la evaluación interna no se ejecutan sin errores, por lo que en producción hay que validar y ejecutar el código generado antes de aplicarlo.
+- Juez imperfecto: el juez multimodal se validó con más de 200 builds etiquetadas y se describe como direccionalmente correcto, no exacto; las mejoras de RL pueden estar sesgadas hacia lo que el juez premia.
+- Renderizador propio: el juez evalúa renders de un renderizador custom que no replica exactamente los gráficos de Minecraft, lo que introduce desviación entre la puntuación y la calidad real del build.
+- Interiores: el juez final solo usa 5 vistas estáticas; las herramientas de cámara libre y corte plano no se llegaron a alinear, por lo que la calidad de interiores está peor evaluada.
+- Licencia: Apache-2.0 permite uso comercial, pero el autor señala que el uso de Opus 5.5 como profesor se ampara en su interpretación de los términos de Anthropic para aplicaciones no comerciales y no competitivas; conviene revisar ese punto antes de un uso comercial del modelo destilado.
+- Contexto: no se publica la longitud de contexto soportada; el entrenamiento usó 6.400 tokens como máximo, así que prompts muy largos pueden degradar la calidad.
+- Madurez: 31 descargas y 0 likes; sin benchmarks públicos ni validación independiente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/YashSax/blockdreamer-ministral-8b
-- Repositorio de código, datos y evaluaciones: https://github.com/YashSax/halo (carpeta `blockdreamer/`)
+- Repositorio de código y evaluación: https://github.com/YashSax/halo (carpeta `imaginari/`)
 - Framework Halo: https://github.com/whitecircle/halo
 - Modelo base: https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-BF16

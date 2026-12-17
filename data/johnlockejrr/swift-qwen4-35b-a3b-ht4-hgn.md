@@ -2,104 +2,105 @@
 
 ## Resumen
 
-Swift-Qwen4-35B-A3B-ht4-HGN es un checkpoint cuantizado a 4 bits del modelo Swift-Qwen4-35B-A3B, un ajuste fino orientado a la eficiencia de razonamiento sobre Qwen/Qwen4-35B-A3B. El modelo base es una arquitectura de mezcla de expertos (MoE) de 35 mil millones de parametros totales y 3 mil millones activos por token, desarrollada por Qwen. UkisAI produce el ajuste fino Swift, que reduce significativamente los tokens de razonamiento empleados sin perder calidad en tareas de codigo, matematicas e instrucciones.
+Swift-Qwen4-35B-A3B-ht4-HGN es un checkpoint cuantizado en formato propietario `.hgn` (HT4, 4 bits por peso, layout `pk16`) del modelo Swift-Qwen4-35B-A3B, un finetune de Qwen/Qwen4-35B-A3B con arquitectura Mixture-of-Experts (MoE) de 35.000 millones de parametros totales y 3.000 millones activos. Lo publica el usuario johnlockejrr a partir del trabajo de UkisAI, y esta pensado exclusivamente para el motor de inferencia halogen, orientado a hardware AMD Strix Halo (gfx1151, ROCm).
 
-Este repositorio concreto, publicado por johnlockejrr, contiene los pesos en el formato propietario HT4/`pk16` del motor de inferencia halogen, disenado especificamente para hardware AMD Strix Halo (gfx1151). Incluye ademas una tabla de busqueda n-gram, una cabeza de borrador entrenada para decodificacion especulativa y la torre de vision opcional. Es relevante porque demuestra un flujo de despliegue local de un modelo MoE de gran contexto en hardware de consumo AMD, aunque con la restriccion importante de que los pesos no son compatibles con Transformers, vLLM ni llama.cpp.
+El modelo base Swift se distingue por su eficiencia de razonamiento: segun la model card, reduce un 54,2 % los tokens de pensamiento en mediana (48,2 % de media) en Terminal-Bench 2.1 respecto a Qwen4-35B-A3B, mientras mejora el rendimiento en codigo, matematicas, seguimiento de instrucciones y tareas agenticas (aproximadamente +7,0 pp en Terminal-Bench 2.1 y +7,1 pp en LiveCodeBench). El paquete incluye ademas una tabla de lookup n-gram, una cabeza de borrador (draft head) para decodificacion especulativa y una torre de vision opcional.
 
-El checkpoint pesa 18,4 GB y esta pensado para ejecutarse con halogen 0.22.4 o superior sobre GPUs integradas Strix Halo, con un contexto configurable de hasta 262.144 tokens y un pool de KV de aproximadamente 25 GiB en la configuracion por defecto.
+Su relevancia practica es acotada pero clara: permite ejecutar un MoE de 35B en equipos con 128 GB de memoria unificada como los Ryzen AI Max (Strix Halo) con un peso de 18,4 GB y 262.144 tokens de contexto, a cambio de quedar atado a un unico runtime y no ser compatible con Transformers, vLLM ni llama.cpp.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe) |
-| Parametros totales | 35 mil millones (aproximado, segun nombre del modelo) |
-| Parametros activos | 3 mil millones (aproximado, segun nombre del modelo) |
-| Longitud de contexto | Hasta 262.144 tokens (configuracion del servidor) |
-| Tipos de cuantizacion | HT4 / `pk16` (4 bits por peso, trellis-coded, codebook id 3) |
+| Arquitectura | Mixture-of-Experts (MoE) derivada de Qwen4-35B-A3B, con torre de vision opcional |
+| Parametros totales | 35B (segun nombre del modelo) |
+| Parametros activos | 3B (segun nombre del modelo, sufijo A3B) |
+| Longitud de contexto | 262.144 tokens (valor por defecto del servidor halogen) |
+| Tipos de cuantizacion | HT4 / pk16 (4 bits por peso, pesos con codificacion trellis, codebook id 3) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `.hgn` (formato propietario de halogen) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | `.hgn` (formato propietario de halogen; no carga en Transformers, vLLM ni llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un transformer de mezcla de expertos con 35 mil millones de parametros totales y 3 mil millones activos, segun la nomenclatura A3B. El ajuste fino Swift de UkisAI se entreno combinando destilacion on-policy contextual con ahorro de entropia adaptativo y destilacion desacoplada por modulos de MoE y atencion. El resultado declarado es una reduccion del 54,2% en la mediana de tokens de razonamiento (48,2% en la media) en Terminal-Bench 2.1, manteniendo o mejorando el rendimiento en codigo, matematicas, seguimiento de instrucciones y tareas agenticas.
+El checkpoint es una cuantizacion del modelo Swift-Qwen4-35B-A3B, que a su vez es un finetune de Qwen/Qwen4-35B-A3B. La arquitectura es MoE con 35B parametros totales y 3B activos. El proceso de cuantizacion se realizo con la herramienta `bf16-to-hgn` (CUDA) a partir de los safetensors BF16 de UkisAI, generando pesos HT4 con codificacion trellis a 4 bits por peso y el layout `pk16`. El repositorio incluye cuatro componentes: el checkpoint del tronco y expertos (18,4 GB), una tabla de lookup n-gram leida desde disco en la capa 1 (20,5 GB, nunca residente en memoria), una cabeza de borrador entrenada para decodificacion especulativa (510 MB, requiere halogen >= 0.22.4) y una torre de vision opcional (893 MB, requiere halogen >= 0.22.2).
 
-La conversion a HT4 la realiza la herramienta `bf16-to-hgn` sobre CUDA, aplicando la politica `bf16-hgn-ht4-pk16-rtn-nf4-signed-rms-trellis-v1`. El checkpoint almacena el tronco y los expertos enrutados como pesos codificados en trellis a 4 bits. Se anade una tabla de busqueda n-gram que el modelo lee en la capa 1 (20,5 GB en disco, nunca residente en memoria), una cabeza de borrador v2 para decodificacion especulativa y una torre de vision opcional. La decodificacion especulativa propone tokens mediante la cabeza borrador y el modelo principal los verifica.
+Segun la model card, el entrenamiento de Swift combina destilacion on-policy contextual con "adaptive entropy-sparing" y destilacion desacoplada por modulos de MoE y atencion. Los protocolos y tablas completos se remiten a la model card BF16 de UkisAI. El autor recomienda usar `reasoning_effort="xhigh"`, que es la configuracion con la que se entreno y midio el modelo.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo de esfuerzo de razonamiento configurable (`reasoning_effort="xhigh"` es el recomendado por el autor).
-- Razonamiento eficiente en tokens: reduce sustancialmente el numero de tokens de pensamiento respecto al modelo base.
-- Codigo: mejoras declaradas de +7,1 pp en LiveCodeBench y +1,2 pp en DeepSWE v1.1 frente al base.
-- Matematicas: +1,3 pp en AIME 2026 frente al base.
-- Tareas agenticas y de terminal: +7,0 pp en Terminal-Bench 2.1.
-- Soporte de vision mediante la torre de vision opcional (imagenes desde halogen 0.22.2).
-- Decodificacion especulativa mediante cabeza borrador entrenada (halogen 0.22.4 o superior).
+- Generacion de texto y razonamiento con modo de pensamiento (etiquetas think) y control de esfuerzo de razonamiento (`reasoning_effort`, recomendado `xhigh`).
+- Razonamiento eficiente en tokens: reduccion del 54,2 % en mediana de tokens de pensamiento frente al base en Terminal-Bench 2.1.
+- Generacion de codigo y tareas de programacion (mejora de +7,1 pp en LiveCodeBench segun la model card).
+- Matematicas (mejora de +1,3 pp en AIME 2026 segun la model card).
+- Tareas agenticas y de terminal (mejora de ~+7,0 pp en Terminal-Bench 2.1 y +1,2 pp en DeepSWE v1.1).
+- Seguimiento de instrucciones.
+- Capacidad de vision mediante la torre de vision opcional (imagenes, desde halogen 0.22.2).
+- Decodificacion especulativa mediante cabeza de borrador entrenada (draft head v2).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
 - Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Razonamiento agentico en terminal: el modelo esta optimizado para tareas de Terminal-Bench, por lo que encaja en agentes que ejecutan comandos, interpretan salidas y corrigen errores con menos tokens de pensamiento, reduciendo coste y latencia.
-- Generacion de codigo en local: con mejoras declaradas en LiveCodeBench, puede integrarse en entornos de desarrollo sobre una maquina Strix Halo para autocompletado, refactorizacion y generacion de pruebas sin depender de la nube.
-- Analisis de imagenes con contexto largo: la torre de vision opcional permite procesar capturas, diagramas o documentos escaneados junto con prompts extensos gracias a la ventana de hasta 262.144 tokens.
-- Asistente de investigacion con documentos largos: el contexto amplio y la tabla n-gram permiten mantener conversaciones multi-turno sobre corpus extensos en una sola sesion.
-- Automatizacion de tareas de matematicas y analisis cuantitativo: el ajuste fino mejora AIME 2026, lo que lo hace util para resolucion de problemas paso a paso en entornos educativos o de analisis.
-- Despliegue local en hardware AMD de consumo: al estar empaquetado para halogen en Strix Halo, permite ejecutar un MoE de 35B en una GPU integrada sin GPUs dedicadas de datacenter.
-- Prototipado de agentes con razonamiento eficiente: la reduccion de tokens de pensamiento abarata las cadenas de razonamiento multi-paso en produccion.
+- Asistente de programacion local en estaciones de trabajo con Ryzen AI Max (Strix Halo): el modelo cabe en memoria unificada con 18,4 GB de checkpoint y ofrece 262.144 tokens de contexto, suficiente para cargar repositorios completos en la ventana y mantener conversaciones largas sobre el codigo.
+- Agentes de terminal y automatizacion de tareas de sistema: el finetune mejora ~+7,0 pp en Terminal-Bench 2.1 respecto al base, lo que lo hace adecuado para agentes que ejecutan comandos y resuelven tareas multi-paso en entornos de shell.
+- Razonamiento matematico y analisis tecnico con presupuesto de tokens reducido: el modo de pensamiento eficiente recorta casi la mitad de los tokens de razonamiento, util en entornos donde el throughput de un iGPU limita la latencia.
+- Analisis de imagenes y documentos escaneados: con la torre de vision opcional (893 MB) el modelo puede procesar imagenes dentro del mismo runtime halogen, sin servidores adicionales.
+- Generacion de codigo en pipelines internos sin GPU dedicada: al ejecutarse sobre ROCm en gfx1151, permite integrar generacion y revision de codigo en flujos de desarrollo local sin depender de la nube.
+- Despliegue de un asistente conversacional multi-turno con contexto muy largo: los 262.144 tokens de contexto permiten mantener historiales extensos o documentos de referencia completos en memoria.
+- Evaluacion e investigacion de tecnicas de razonamiento eficiente: el par Swift frente a Qwen4-35B-A3B sirve como banco de pruebas para estudiar el trade-off entre tokens de pensamiento y precision.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son mejoras relativas frente al modelo base reportadas por el autor del ajuste fino, no valores absolutos:
+Los unicos datos publicados en la informacion disponible son las mejoras relativas de Swift frente a Qwen4-35B-A3B:
 
-| Benchmark | Mejora frente al base | Notas |
-|---|---|---|
-| Terminal-Bench 2.1 | ~+7,0 pp | 54,2% menos tokens de pensamiento (mediana), 48,2% menos (media) |
-| LiveCodeBench | +7,1 pp | no disponible detalle |
-| AIME 2026 | +1,3 pp | no disponible detalle |
-| DeepSWE v1.1 | +1,2 pp | no disponible detalle |
+| Benchmark | Diferencia frente al base |
+|---|---|
+| Terminal-Bench 2.1 | ~+7,0 pp |
+| LiveCodeBench | +7,1 pp |
+| AIME 2026 | +1,3 pp |
+| DeepSWE v1.1 | +1,2 pp |
+| Tokens de pensamiento (Terminal-Bench 2.1) | -54,2 % en mediana; -48,2 % de media |
 
-No se han publicado resultados absolutos de benchmarks en la informacion disponible.
+No se han publicado resultados absolutos de benchmarks ni mediciones de rendimiento del checkpoint cuantizado HT4 en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 17 GiB de pesos fijados en memoria con la configuracion por defecto (4 slots, contexto de 262.144 tokens), mas unos 25 GiB reservados para el pool de KV y memoria de trabajo.
-- Almacenamiento: 18,4 GB para el checkpoint, hasta 20,5 GB de cache de fichero para la tabla n-gram, 510 MB para la cabeza borrador y 893 MB para la torre de vision.
-- GPU recomendadas: AMD Strix Halo (gfx1151) con drivers ROCm configurados. No se declara compatibilidad con GPUs NVIDIA ni con otras arquitecturas.
-- GPU de consumo: el modelo esta disenado para GPUs integradas Strix Halo, no para GPUs dedicadas convencionales.
-- Opciones de despliegue: exclusivamente el servidor halogen (imagen `ghcr.io/peonist-ai/halogen-flash-server:0.22.4` o superior) mediante podman o docker con acceso a `/dev/kfd` y `/dev/dri`. No es compatible con vLLM, llama.cpp, Ollama ni Transformers.
-- Latencia y throughput: no disponible.
+- VRAM / memoria: 18,4 GB para el checkpoint, hasta 20,5 GB de cache de fichero para la tabla n-gram (no residente) y 510 MB para la cabeza de borrador. Con los valores por defecto del servidor (4 slots, contexto de 262.144 tokens) se fijan unos 17 GiB de pesos y se reservan unos 25 GiB para el pool KV y memoria de trabajo, mas la cache de la tabla.
+- GPU recomendadas: AMD Strix Halo (gfx1151, Ryzen AI Max) con ROCm; es el unico hardware soportado segun la model card.
+- GPU de consumo: si, en equipos con memoria unificada de 128 GB (Ryzen AI Max). No hay soporte indicado para GPUs NVIDIA ni para GPUs de consumo con VRAM discreta.
+- Opciones de despliegue: exclusivamente halogen 0.22.0 o superior (`ghcr.io/peonist-ai/halogen-flash-server:0.22.4` o posterior para el draft head v2). No es compatible con vLLM, llama.cpp, Ollama, TGI ni Transformers.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Notas |
 |---|---|---|---|---|---|
-| Swift-Qwen4-35B-A3B-ht4-HGN (este) | 35B totales / 3B activos | 262.144 tokens | Apache 2.0 | `.hgn` (halogen) | Solo Strix Halo |
-| ukisai/Swift-Qwen4-35B-A3B (BF16) | 35B totales / 3B activos | no disponible | Apache 2.0 | safetensors | Requiere hardware mayor |
-| ukisai/Swift-Qwen4-35B-A3B-GGUF | 35B totales / 3B activos | no disponible | Apache 2.0 | GGUF | Compatible con llama.cpp |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | Apache 2.0 | safetensors | Sin ajuste de eficiencia |
-| peonist-ai/halogen-qwen4-35b-a3b-ht4 | 35B totales / 3B activos | no disponible | no disponible | `.hgn` (halogen) | Version stock sin ajuste Swift |
+| Swift-Qwen4-35B-A3B-ht4-HGN (este) | 35B totales / 3B activos | 262.144 | `.hgn` / halogen | Apache-2.0 | Solo AMD Strix Halo; incluye draft head y vision |
+| ukisai/Swift-Qwen4-35B-A3B | 35B totales / 3B activos | no disponible | BF16 safetensors | Apache-2.0 | Version sin cuantizar del mismo finetune |
+| ukisai/Swift-Qwen4-35B-A3B-GGUF | 35B totales / 3B activos | no disponible | GGUF | Apache-2.0 | Compatible con llama.cpp y derivados |
+| Qwen/Qwen4-35B-A3B | 35B totales / 3B activos | no disponible | safetensors | no disponible | Modelo base sin el finetune de eficiencia de razonamiento |
+| peonist-ai/halogen-qwen4-35b-a3b-ht4 | 35B totales / 3B activos | no disponible | `.hgn` / halogen | no disponible | Cuantizacion HT4 del base con el mismo layout pk16 |
 
 ## Limitaciones y advertencias
 
-- Los pesos en formato `.hgn` no cargan en Transformers, vLLM ni llama.cpp; el modelo queda atado al motor halogen y al hardware Strix Halo.
-- Requiere halogen 0.22.4 o superior para la cabeza borrador v2 y 0.22.2 o superior para vision.
-- El contexto de 262.144 tokens exige reservar unos 25 GiB para el pool de KV, lo que limita el despliegue a maquinas con memoria unificada suficiente.
-- La tabla n-gram ocupa hasta 20,5 GB de cache de fichero adicional, lo que puede afectar al rendimiento si el almacenamiento es lento.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se documentan mitigaciones especificas.
-- Sesgos conocidos: no disponible.
-- Idiomas soportados: no disponible; conviene validar el comportamiento en castellano antes de usarlo en produccion.
-- Aunque la licencia es Apache 2.0, el formato propietario y la dependencia de halogen condicionan la portabilidad y el uso comercial en infraestructuras no AMD.
-- El modelo tiene cero descargas y cero likes en el momento de la ficha; se trata de una publicacion reciente y poco validada por la comunidad.
+- Los pesos estan en formato `.hgn` propietario y no cargan en Transformers, vLLM ni llama.cpp; el modelo queda atado al servidor halogen y a su version minima (0.22.0, o 0.22.4 con draft head v2).
+- El hardware soportado se limita a AMD Strix Halo (gfx1151) con ROCm; no hay soporte documentado para otras GPU.
+- La tabla n-gram ocupa hasta 20,5 GB de cache de fichero adicional, lo que debe tenerse en cuenta en el presupuesto de disco y memoria.
+- El checkpoint es una cuantizacion a 4 bits: cabe esperar cierta perdida de precision frente al BF16, aunque no se han publicado mediciones concretas de esa degradacion.
+- Riesgo de alucinacion y sesgos conocidos: no disponible en la informacion proporcionada.
+- Idiomas soportados: no disponible.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base Qwen4-35B-A3B no declara licencia en la informacion disponible; conviene verificar la licencia upstream antes de un despliegue comercial.
+- El autor recomienda `reasoning_effort="xhigh"`; otros valores pueden degradar el rendimiento respecto a las cifras publicadas.
+- El repositorio tiene un numero muy bajo de descargas (56) y cero likes, por lo que la validacion comunitaria es practicamente inexistente.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/johnlockejrr/Swift-Qwen4-35B-A3B-ht4-HGN
-- Modelo base ajustado (BF16): https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
-- Version GGUF del ajuste: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GGUF
-- Modelo original Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Checkpoint HT4 stock de peonist: https://huggingface.co/peonist-ai/halogen-qwen4-35b-a3b-ht4
-- Repositorio del motor halogen: https://github.com/peonist-ai/halogen-flash-server
-- Documentacion de configuracion del host: https://github.com/peonist-ai/halogen-flash-server/blob/main/docs/host-setup.md
+- Hugging Face (este checkpoint): https://huggingface.co/johnlockejrr/Swift-Qwen4-35B-A3B-ht4-HGN
+- Modelo base BF16 (UkisAI): https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
+- Version GGUF (UkisAI): https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GGUF
+- Modelo Qwen original: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Referencia de layout HT4 de peonist: https://huggingface.co/peonist-ai/halogen-qwen4-35b-a3b-ht4
+- Motor halogen: https://github.com/peonist-ai/halogen-flash-server
 - Web de UkisAI: https://ukisai.com
 - Pagina de producto Swift: https://ukisai.com/products/swift

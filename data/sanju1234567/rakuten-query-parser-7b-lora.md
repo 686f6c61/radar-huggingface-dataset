@@ -2,101 +2,97 @@
 
 ## Resumen
 
-rakuten-query-parser-7b-lora es un adaptador LoRA (PEFT) entrenado sobre el modelo base Qwen/Qwen2.5-7B-Instruct, desarrollado por el usuario Sanju1234567. Su funcion es convertir peticiones de busqueda en lenguaje natural en un objeto JSON estructurado con los campos keyword_ja, keyword_en, min_price, max_price y sort, pensado para alimentar el motor de busqueda de Rakuten Ichiba. El modelo resuelve el problema de normalizar consultas de compra multilingues y con mezclas de idiomas (por ejemplo, telugu o hindi con ingles) hacia un formato de parametros de busqueda consumible por API.
+`rakuten-query-parser-7b-lora` es un adaptador LoRA (PEFT) de 7B parámetros sobre el modelo base `Qwen/Qwen2.5-7B-Instruct`, desarrollado por el usuario Sanju1234567. Su función es convertir peticiones de compra en lenguaje natural en un objeto JSON estructurado con los campos `keyword_ja`, `keyword_en`, `min_price`, `max_price` y `sort`, pensado para construir consultas de búsqueda en Rakuten Ichiba. El adaptador se entrenó con QLoRA (r=16, sobre todas las proyecciones de atención y MLP) con 3889 peticiones sintéticas en inglés, mezclas telugu/hindi-inglés, 145 marcas y empresas, y ocho idiomas traducidos con NLLB-200.
 
-El adaptador se entreno con QLoRA (r=16, aplicado a todas las proyecciones de atencion y MLP) durante una sola epoca sobre 3889 peticiones sinteticas, con una perdida final de entrenamiento de 0.0739 y un tiempo de entrenamiento de 23.9 minutos. El repositorio ocupa 0.2 GB y contiene unicamente los pesos del adaptador en safetensors, por lo que requiere cargar el modelo base Qwen2.5-7B-Instruct en 4 bits (nf4) y aplicar el adaptador con PEFT.
-
-Es relevante como ejemplo de adaptacion de bajo coste de un LLM de 7B a una tarea de extraccion estructurada muy concreta, con soporte declarado para nueve idiomas (en, ja, hi, te, ta, kn, ml, zh, ko). No obstante, el rendimiento medido en los conjuntos de prueba es muy desigual segun el idioma y los propios autores advierten que las pruebas no inglesas son traducciones automaticas, por lo que la precision en produccion sera inferior.
+El modelo resuelve un problema acotado de extracción estructurada y normalización de consultas multilingües para un motor de búsqueda de comercio electrónico. Su relevancia es limitada: se trata de un adaptador experimental con 40 descargas y 0 likes, sin benchmarks publicados más allá del exact match en un conjunto de test sintético. El repo ocupa 0,3 GB y requiere cargar el modelo base Qwen2.5-7B-Instruct en 4 bits (nf4) para aplicar el adaptador con PEFT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre transformer decoder-only (Qwen2.5-7B-Instruct) |
-| Parametros totales | 7B en el modelo base; tamano del adaptador no disponible (repo de 0.2 GB) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base) |
-| Tipos de cuantizacion | Carga del base en 4 bits (nf4) segun la model card; otras cuantizaciones no disponibles |
+| Arquitectura | Transformer decoder-only (base Qwen2.5-7B-Instruct) con adaptador LoRA (r=16) |
+| Parametros totales | 7B (modelo base); adaptador LoRA de rango 16 sobre proyecciones de atención y MLP |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (heredada del modelo base Qwen2.5-7B-Instruct) |
+| Tipos de cuantizacion | 4-bit nf4 (recomendada por el autor para cargar el base) |
 | Idiomas soportados | en, ja, hi, te, ta, kn, ml, zh, ko |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen2.5-7B-Instruct, un transformer decoder-only de 7B parametros. El entrenamiento uso QLoRA con rango r=16 sobre todas las proyecciones de atencion y MLP, es decir, una adaptacion de parametros eficiente que no modifica los pesos del modelo base. Se entreno durante una sola epoca sobre 3889 peticiones sinteticas, con una duracion de 23.9 minutos y una perdida final de 0.0739.
+El adaptador se construye sobre `Qwen/Qwen2.5-7B-Instruct`, un transformer decoder-only de 7B parámetros. El LoRA se aplica con rango r=16 sobre todas las proyecciones de atención y MLP del modelo base, y se carga mediante PEFT sobre el base cuantizado en 4 bits (nf4).
 
-El conjunto de datos combina peticiones en ingles, mezclas de telugu e hindi con ingles, peticiones que mencionan 145 marcas y empresas, y ocho idiomas traducidos con NLLB-200, conservando unicamente las traducciones en las que los numeros sobrevivian intactos. La salida esperada es un unico objeto JSON con los campos keyword_ja, keyword_en, min_price, max_price y sort. No se documentan fases de RLHF o DPO especificas para el adaptador, ni detalles sobre la composicion exacta del dataset mas alla de lo indicado.
+El entrenamiento se realizó con QLoRA durante una única época, con una duración de 14,2 minutos y una pérdida final de entrenamiento de 0,0704. El conjunto de datos consta de 3889 peticiones sintéticas: solicitudes en inglés, mezclas telugu/hindi-inglés, peticiones que mencionan 145 marcas y empresas, y ocho idiomas obtenidos mediante traducción con NLLB-200 (solo se conservaron las traducciones en las que los números sobrevivían). No se menciona el uso de RLHF, DPO ni datos de entrenamiento adicionales.
 
 ## Capacidades
 
-- Extraccion estructurada: genera un objeto JSON con campos fijos (keyword_ja, keyword_en, min_price, max_price, sort) a partir de una consulta de busqueda en lenguaje natural.
-- Normalizacion de precios: detecta y extrae rangos de precio (min_price, max_price) de la consulta.
-- Deteccion de criterio de ordenacion: rellena el campo sort segun la peticion del usuario.
-- Traduccion de palabras clave: produce simultaneamente palabras clave en japones (keyword_ja) e ingles (keyword_en).
-- Multilingue: soporte declarado para ingles, japones, hindi, telugu, tamil, kannada, malayo, chino y coreano, incluyendo mezclas de idiomas.
-- Reconocimiento de marcas: entrenado con 145 marcas y empresas, con un 95.8% de coincidencia exacta en el conjunto de prueba de marcas.
-- No se documentan capacidades de tool calling, agentes, vision ni modo de razonamiento explicito.
+- Generación de un objeto JSON único con los campos `keyword_ja`, `keyword_en`, `min_price`, `max_price` y `sort` a partir de una consulta de compra en lenguaje natural.
+- Extracción de palabras clave en japonés e inglés y normalización de rangos de precio.
+- Procesamiento de consultas en inglés, japonés, hindi, telugu, tamil, kannada, malayo, chino y coreano.
+- Reconocimiento de 145 marcas y empresas en las peticiones.
+- Soporte de mezclas de idiomas (telugu/hindi-inglés).
+- No se documenta soporte de tool calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- Busqueda en Rakuten Ichiba: el modelo transforma una consulta como "zapatillas nike por menos de 5000 yenes" en un JSON con keyword_ja, keyword_en, max_price y sort, listo para inyectarse en la API de busqueda del marketplace.
-- Normalizacion de consultas multilingues en e-commerce: permite que usuarios que escriben en hindi, telugu o coreano obtengan parametros de busqueda coherentes en japones e ingles, reduciendo la necesidad de reglas manuales por idioma.
-- Filtrado por rango de precio: extrae automaticamente min_price y max_price de la consulta, lo que permite construir filtros de precio en la interfaz de busqueda sin formularios adicionales.
-- Enrutamiento de consultas con marcas: al reconocer 145 marcas y empresas, puede mapear la mencion de una marca a la palabra clave adecuada y al criterio de ordenacion mas relevante.
-- Prototipado rapido de parsers de busqueda: al ser un adaptador LoRA sobre un base de 7B, sirve como base para experimentar con extraccion JSON en dominios de retail antes de invertir en un modelo propio.
-- Preprocesado en pipelines de recomendacion: el JSON generado puede alimentar sistemas de ranking o de recuperacion de productos que necesiten parametros de busqueda estructurados y consistentes.
-- Evaluacion de adaptadores de bajo coste: util como referencia para equipos que quieran medir cuanto rendimiento se obtiene con un entrenamiento QLoRA de una sola epoca y 23.9 minutos sobre un modelo de 7B.
+- Búsqueda en Rakuten Ichiba: el modelo transforma una consulta como "zapatillas de running baratas" en un JSON con `keyword_ja`, `keyword_en`, `min_price`, `max_price` y `sort`, listo para consumir por la API de búsqueda del marketplace.
+- Normalización de consultas multilingües en comercio electrónico: permite aceptar peticiones en hindi, chino o coreano y traducirlas a palabras clave en japonés e inglés para el catálogo japonés.
+- Filtrado por precio en interfaces de búsqueda: extrae `min_price` y `max_price` de la petición del usuario para construir filtros de rango sin formularios adicionales.
+- Detección de marcas en consultas: con 145 marcas en el conjunto de entrenamiento y un 91,7% de exact match en el test de marcas, puede usarse para enrutar consultas de marca a páginas de fabricante o filtros específicos.
+- Ordenación de resultados: el campo `sort` permite inferir el criterio de ordenación solicitado por el usuario (precio, relevancia, etc.) a partir de la consulta.
+- Prototipado de asistentes de compra conversacionales: como adaptador ligero sobre Qwen2.5-7B, se puede integrar en un pipeline PEFT para experimentar con parsing de consultas antes de invertir en un modelo dedicado.
+- Evaluación de extracción estructurada multilingüe: sirve como caso de estudio de QLoRA sobre un modelo base de 7B para una tarea de salida JSON restringida.
 
 ## Benchmarks y rendimiento
 
-Coincidencia exacta (exact match) en peticiones reservadas, segun la model card:
+El autor publica exact match sobre peticiones sintéticas held-out:
 
-| Conjunto de prueba | Exact match |
+| Test set | Exact match |
 |---|---|
-| ja | 33.3% |
-| hi | 66.7% |
-| te | 0.0% |
-| ta | 8.3% |
-| kn | 33.3% |
-| ml | 41.7% |
-| zh | 66.7% |
-| ko | 75.0% |
-| en | 100.0% |
-| brands | 95.8% |
+| ja | 33,3% |
+| hi | 83,3% |
+| te | 0,0% |
+| ta | 16,7% |
+| kn | 25,0% |
+| ml | 41,7% |
+| zh | 75,0% |
+| ko | 75,0% |
+| en | 100,0% |
+| brands | 91,7% |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card advierte que las peticiones de prueba no inglesas son traducciones automaticas de peticiones sinteticas, por lo que la precision en el mundo real sera inferior a la mostrada.
+El propio autor advierte que las peticiones de test en idiomas distintos del inglés son traducciones automáticas de peticiones sintéticas, por lo que la precisión en el mundo real será inferior. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el base de 7B en 4 bits (nf4) requiere aproximadamente 4-6 GB de VRAM para los pesos, mas memoria para el contexto y el adaptador; la cifra exacta no esta disponible en la informacion proporcionada.
-- GPU recomendadas: no especificadas por el autor. Por tamano del base, una GPU consumer con 8-12 GB (por ejemplo, RTX 3060 12 GB, RTX 4070) podria ser suficiente en 4 bits; para mayor throughput, A100 o H100.
-- Cabe en GPU consumer: probablemente si, en cuantizacion 4 bits, aunque no hay confirmacion del autor.
-- Opciones de despliegue: PEFT con transformers cargando el base en 4 bits (nf4) y aplicando el adaptador; otras opciones como vLLM, llama.cpp, Ollama o TGI no estan documentadas para este adaptador.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el autor recomienda cargar el base Qwen2.5-7B-Instruct en 4 bits (nf4) y aplicar el adaptador con PEFT; el repo del adaptador ocupa 0,3 GB. La VRAM concreta no está disponible en la información proporcionada.
+- GPU recomendadas: no disponible en la información proporcionada.
+- Cabe en GPU consumer: no disponible; depende de la cuantización del modelo base de 7B.
+- Opciones de despliegue: PEFT sobre el modelo base cuantizado en 4 bits (nf4). No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible. El entrenamiento duró 14,2 minutos en una época, pero no se especifica el hardware utilizado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| rakuten-query-parser-7b-lora | 7B (base) + adaptador LoRA | No disponible | Extraccion JSON para busqueda en Rakuten | Apache 2.0 | Hugging Face (0 descargas, 0 likes) |
-| Qwen/Qwen2.5-7B-Instruct | 7B | No disponible en la informacion proporcionada | LLM generalista con instrucciones | Apache 2.0 | Hugging Face (modelo base ampliamente usado) |
-| Otros parsers de consulta especializados | No disponible | No disponible | Extraccion estructurada de parametros de busqueda | No disponible | No disponible |
+No se dispone de datos de benchmarks ni de modelos comparables en la información proporcionada. Como referencia estructural, el adaptador se apoya en `Qwen/Qwen2.5-7B-Instruct` (7B, licencia Apache 2.0, multilingüe), pero no se han publicado comparativas frente a otros parsers de consultas o adaptadores LoRA equivalentes.
 
-No se dispone de datos de rendimiento de alternativas comparables en la informacion proporcionada para establecer una comparacion cuantitativa.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| rakuten-query-parser-7b-lora | 7B (base) + LoRA r=16 | no disponible | exact match 0-100% según idioma (test sintético) | apache-2.0 | Hugging Face (40 descargas) |
+| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Rendimiento muy desigual por idioma: 0.0% de exact match en telugu y 8.3% en tamil, frente al 100% en ingles; no es fiable para esos idiomas en produccion.
-- Las pruebas no inglesas son traducciones automaticas de peticiones sinteticas, por lo que la precision real sera inferior a la reportada.
-- Entrenado con datos sinteticos (3889 peticiones) y una sola epoca: riesgo de sobreajuste al formato y de baja generalizacion a consultas reales fuera de distribucion.
-- Riesgo de alucinacion en la generacion del JSON: puede producir campos mal formados, valores inventados o palabras clave incorrectas, especialmente en idiomas con bajo rendimiento.
-- Dependencia del modelo base: requiere cargar Qwen2.5-7B-Instruct en 4 bits y aplicar el adaptador con PEFT; no es un modelo autonomo.
-- Especifico del dominio Rakuten Ichiba: los campos keyword_ja, keyword_en, min_price, max_price y sort estan disenados para ese motor de busqueda, no para otros catalogos.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el rendimiento ni sobre el cumplimiento de las condiciones de uso de Rakuten.
-- Sin descargas ni likes en Hugging Face: no hay evidencia de validacion por parte de la comunidad.
-- No se documentan sesgos especificos, pero al entrenar con datos sinteticos y traducciones automaticas puede heredar sesgos de esos procesos.
+- El exact match en telugu es 0,0% y en tamil 16,7%, lo que indica un rendimiento muy bajo en esos idiomas.
+- Las peticiones de test no inglesas son traducciones automáticas de peticiones sintéticas; la precisión en producción será inferior a la reportada.
+- El conjunto de entrenamiento es sintético (3889 peticiones, una época), por lo que el modelo puede sobreajustar al formato y vocabulario de esas peticiones.
+- No se documentan sesgos conocidos, pero al entrenarse sobre marcas y consultas sintéticas puede presentar sesgos de dominio hacia Rakuten Ichiba y las 145 marcas incluidas.
+- Riesgo de alucinación en los campos JSON: el modelo puede generar valores de `keyword_ja`, `keyword_en`, `min_price`, `max_price` o `sort` no presentes en la consulta original.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen2.5-7B-Instruct tiene su propia licencia que debe verificarse.
+- El adaptador requiere cargar el modelo base en 4 bits (nf4) y aplicar PEFT; no es un modelo autónomo.
+- No hay pipeline declarado en Hugging Face ni benchmarks estándar publicados.
+- El repo tiene 40 descargas y 0 likes, lo que sugiere un nivel de validación comunitario muy bajo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Sanju1234567/rakuten-query-parser-7b-lora
-- Modelo base Qwen2.5-7B-Instruct: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
+- Hugging Face: https://huggingface.co/Sanju1234567/rakuten-query-parser-7b-lora
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct

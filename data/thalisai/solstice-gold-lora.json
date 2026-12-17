@@ -5,7 +5,7 @@
   "author": "ThalisAI",
   "url": "https://huggingface.co/ThalisAI/solstice-gold-lora",
   "created_at": "2026-12-14T15:31:55.000Z",
-  "updated_at": "2026-12-15T18:05:26.000Z",
+  "updated_at": "2026-12-16T18:10:26.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-image",

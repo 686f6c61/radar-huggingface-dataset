@@ -2,91 +2,79 @@
 
 ## Resumen
 
-NeuroJEPA es una familia de codificadores (encoders) preentrenados para resonancia magnetica funcional (fMRI), publicada por el usuario derrz2 en Hugging Face. Los pesos acompanan al trabajo titulado "A Scaling Study for fMRI Foundation Models", un estudio de escalado que analiza como varian las prestaciones de un modelo fundacional de fMRI al aumentar el tamano del codificador y el coste de preentrenamiento. El repositorio incluye cinco checkpoints con tamanos que van de 2,65 M a 75,05 M de parametros, todos en formato safetensors.
+NeuroJEPA es un conjunto de checkpoints de encoders preentrenados para señales de resonancia magnetica funcional (fMRI), publicados por el usuario derrz2 en Hugging Face bajo el marco de un estudio de escalado titulado "A Scaling Study for fMRI Foundation Models". El modelo se distribuye en formato safetensors y esta etiquetado con las categorias `fmri` y `safetensors`, lo que indica que su proposito es procesar y representar datos de neuroimagen funcional.
 
-El modelo no es un modelo generativo de texto ni un LLM: es un codificador de representaciones para senales de neuroimagen funcional. Su proposito es transformar series temporales de actividad cerebral (datos fMRI, probablemente organizados en parcelas o voxels) en embeddings utiles para tareas posteriores como clasificacion de estados cognitivos, decodificacion de estimulos o analisis de conectividad. La relevancia actual reside en el interes creciente por los modelos fundacionales en neurociencia, donde se busca reutilizar representaciones preentrenadas en lugar de entrenar modelos especificos para cada dataset y tarea.
+El repositorio incluye cinco variantes de encoder con tamanos que van desde 2,65 millones hasta 75,05 millones de parametros, cada una asociada a un numero de epoca concreto (63, 299 o 399 segun la variante). El tamano total del repositorio es de aproximadamente 0,7 GB. La relevancia de este tipo de modelos radica en el creciente interes por los foundation models aplicados a neurociencia, donde encoders preentrenados sobre grandes volumenes de datos fMRI pueden servir como base para tareas downstream como clasificacion de estados cognitivos, decodificacion de senales o analisis de conectividad cerebral.
 
-La informacion publicada es escasa: la model card se limita a una tabla de checkpoints y a las EFLOPs estimadas de preentrenamiento. No se detallan la arquitectura interna, el dataset de entrenamiento, la licencia ni los idiomas, por lo que muchos campos de esta ficha quedan marcados como no disponibles.
+No obstante, la informacion disponible en la model card es muy limitada: no se especifican la arquitectura interna, los datos de entrenamiento, la licencia ni los idiomas o modalidades exactas soportadas. Esta ficha se limita a reflejar los datos disponibles y marca explicitamente como "no disponible" todo aquello que no ha sido publicado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (codificador para fMRI; el nombre sugiere inspiracion en JEPA, no confirmado en la model card) |
-| Parametros totales | 2,65 M / 10,42 M / 23,29 M / 41,28 M / 75,05 M (cinco checkpoints) |
-| Parametros activos | no aplica (no es un modelo MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors, sin variantes GGUF publicadas) |
-| Idiomas soportados | no aplica / no disponible (modelo de neuroimagen, no linguistico) |
-| Licencia | no disponible |
+| Arquitectura | No disponible (encoder preentrenado para fMRI; la model card no detalla la arquitectura interna) |
+| Parametros totales | 2,65M / 10,42M / 23,29M / 41,28M / 75,05M (cinco variantes) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponibles |
+| Licencia | No disponible |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del codificador. El nombre NeuroJEPA sugiere una posible relacion con el paradigma JEPA (Joint Embedding Predictive Architecture), en el que el modelo aprende a predecir representaciones latentes de partes enmascaradas de la entrada en lugar de reconstruir la senal original, pero esta interpretacion no esta confirmada por la documentacion publicada. Tampoco se especifican el tipo de transformer, el mecanismo de atencion ni el preprocesado aplicado a las series de fMRI.
+La model card indica unicamente que se trata de "pretrained fMRI encoder checkpoints" procedentes de un estudio de escalado ("A Scaling Study for fMRI Foundation Models"). No se proporciona informacion sobre el tipo de arquitectura (transformer, SSM, hibrida, etc.), el numero de tokens o volumenes de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de ajuste como RLHF o DPO.
 
-Sobre el entrenamiento, la model card unicamente aporta las EFLOPs estimadas de preentrenamiento para cada checkpoint, calculadas a partir de los pasos reales de entrenamiento y del tamano medio de los recortes (crops):
-
-| Codificador | Checkpoint | EFLOPs de preentrenamiento (est.) |
-|---|---|---:|
-| 2,65 M | epoch 63 | 0,128 |
-| 10,42 M | epoch 299 | 1,968 |
-| 23,29 M | epoch 399 | 5,596 |
-| 41,28 M | epoch 399 | 10,071 |
-| 75,05 M | epoch 399 | 17,345 |
-
-No se indica el numero de tokens ni el volumen de datos de fMRI empleado, la composicion del dataset, ni si se aplicaron tecnicas de ajuste fino supervisado, RLHF o DPO (poco probables en un codificador de este tipo). Tampoco se detalla ninguna innovacion tecnica concreta mas alla del propio estudio de escalado.
+Los cinco checkpoints publicados corresponden a diferentes tamanos de encoder y epocas de entrenamiento: 2,65M (epoca 63), 10,42M (epoca 299), 23,29M (epoca 399), 41,28M (epoca 399) y 75,05M (epoca 399). Esta progresion sugiere un barrido de escalado en el que se entrenaron modelos de distinto tamano hasta convergencia o hasta un numero fijo de epocas, pero no se detallan hiperparametros, funcion de perdida ni innovaciones tecnicas concretas.
 
 ## Capacidades
 
-- Extraccion de embeddings a partir de senales fMRI: el modelo actua como codificador y produce representaciones latentes que pueden alimentar clasificadores o modelos posteriores.
-- Estudio de escalado: la familia de cinco tamanos permite analizar la relacion entre parametros, EFLOPs y calidad de representacion.
-- Base para aprendizaje por transferencia en neuroimagen: los checkpoints preentrenados pueden ajustarse en datasets de fMRI mas pequenos.
-- No se documentan capacidades de generacion de texto, codigo, matematicas, vision, audio, tool calling ni razonamiento multi-paso.
-- No se documentan capacidades multilingues (no es un modelo linguistico).
-- No se documenta un modo de razonamiento explicito ni etiquetas think.
+- Codificacion de senales fMRI: el modelo esta disenado para procesar datos de resonancia magnetica funcional y generar representaciones (embeddings) de los mismos.
+- Uso como encoder preentrenado: los checkpoints estan pensados para ser utilizados como base en tareas downstream de neuroimagen, presumiblemente mediante fine-tuning o extraccion de caracteristicas.
+- Escalado de capacidad: la disponibilidad de cinco tamanos permite seleccionar el equilibrio entre capacidad de representacion y coste computacional.
+- Generacion de texto, codigo, matematicas, vision general, tool calling, agentes y capacidades multilingues: no disponibles segun la informacion publicada.
+- Modo de razonamiento o etiquetas think: no disponible.
 
 ## Casos de uso
 
-- Decodificacion de estados cognitivos: usar los embeddings del codificador como entrada a un clasificador lineal para distinguir tareas o condiciones experimentales a partir de datos fMRI, aprovechando el preentrenamiento para reducir la necesidad de datos etiquetados.
-- Analisis de conectividad funcional: extraer representaciones de ventanas temporales de fMRI y compararlas entre sujetos o condiciones para estudiar patrones de conectividad.
-- Preentrenamiento como inicializacion en nuevos estudios: partir del checkpoint de 75,05 M y ajustar con un dataset propio de menor tamano, en lugar de entrenar desde cero.
-- Investigacion sobre escalado de modelos fundacionales en neuroimagen: reproducir o extender el estudio comparando los cinco checkpoints y sus EFLOPs.
-- Deteccion de artefactos o estados atipicos: entrenar un detector sobre los embeddings para identificar senales anomalas en registros de fMRI.
-- Benchmarking metodologico: usar la familia como linea base en comparaciones de arquitecturas para fMRI, dado que cubre un rango amplio de capacidades (2,65 M a 75,05 M).
-- Experimentos academicos de bajo coste: los tamanos reducidos permiten ejecutar inferencia en CPU o en GPU de consumo, lo que facilita la experimentacion en entornos con recursos limitados.
+- Clasificacion de estados cognitivos a partir de fMRI: los encoders pueden extraerse como caracteristicas de volumenes fMRI y alimentar un clasificador ligero para distinguir tareas o condiciones experimentales. La variante de 75,05M seria la mas adecuada cuando se prioriza capacidad de representacion.
+- Decodificacion de senales cerebrales: el encoder puede utilizarse como base para modelos de decodificacion que reconstruyan estimulos o predicen respuestas a partir de patrones de activacion, aprovechando el preentrenamiento sobre datos fMRI.
+- Analisis de conectividad funcional: las representaciones generadas por el encoder pueden emplearse para estimar matrices de conectividad o similitud entre regiones cerebrales en estudios de neurociencia.
+- Investigacion en foundation models para neuroimagen: el estudio de escalado asociado permite comparar el rendimiento de encoders de distinto tamano (2,65M a 75,05M) en tareas downstream, lo que resulta util para disenar experimentos de escalado.
+- Preentrenamiento y fine-tuning en pipelines de investigacion: los checkpoints en safetensors pueden cargarse con bibliotecas estandar de PyTorch/Hugging Face y ajustarse sobre datasets especificos de un laboratorio.
+- Seleccion de modelo segun recursos: la variante de 2,65M es adecuada para entornos con recursos limitados o para prototipado rapido, mientras que la de 75,05M se orienta a escenarios donde el coste computacional no es restrictivo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye las EFLOPs estimadas de preentrenamiento y no reporta metricas de tarea (exactitud, AUC, correlacion, etc.) ni comparaciones con otros codificadores de fMRI.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja. Con pesos en safetensors y tamanos de 2,65 M a 75,05 M de parametros, el checkpoint mayor ocupa del orden de cientos de MB en precision estandar, por lo que cabe holgadamente en cualquier GPU de consumo.
-- GPU recomendadas: cualquier GPU moderna es suficiente; para el checkpoint de 75,05 M basta una RTX 3060 o superior. Para experimentos a gran escala con muchos sujetos, una A100 o H100 acelera el procesado por lotes, aunque no es necesario por tamano de modelo.
-- Cabe en GPU de consumo: si, en todas las variantes publicadas.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no es un modelo generativo). El uso esperado es cargar los safetensors con PyTorch o la libreria de transformers/safetensors y ejecutar el codificador.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita. Como referencia orientativa basada en el numero de parametros en precision FP32, la variante de 2,65M requeriria aproximadamente 11 MB y la de 75,05M aproximadamente 300 MB solo para los pesos; en FP16 o BF16 las cifras se reducirian a la mitad. Estas estimaciones son calculos derivados del tamano, no datos publicados por el autor.
+- GPU recomendadas: no disponibles. Por el tamano de los modelos, cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) seria suficiente para inferencia, pero no hay datos oficiales que lo confirmen.
+- Cabe en GPU consumer: si, previsiblemente, dado que el mayor checkpoint tiene 75,05M de parametros; no obstante, no se ha publicado confirmacion.
+- Opciones de despliegue: no se especifican. Al estar en formato safetensors, son compatibles con bibliotecas de PyTorch y con el ecosistema de Hugging Face, pero no se documenta soporte para vLLM, llama.cpp, Ollama o TGI (herramientas orientadas a modelos de lenguaje, no a encoders de fMRI).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye referencias a otros codificadores de fMRI comparables ni datos de rendimiento que permitan una comparacion rigurosa.
+No disponible. La informacion proporcionada no incluye referencias a modelos comparables de encoders fMRI ni datos de rendimiento que permitan establecer una comparativa.
 
 ## Limitaciones y advertencias
 
-- Documentacion muy incompleta: la model card no describe arquitectura, dataset, preprocesado ni metricas, lo que dificulta evaluar su idoneidad.
-- Licencia no especificada: no puede confirmarse el uso comercial; conviene contactar con el autor antes de integrarlo en productos.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad en tareas downstream.
-- Dominio muy especifico: solo aplica a datos fMRI; no sirve para texto, codigo ni vision.
-- Riesgo de sesgo en los datos de entrenamiento: al no conocerse la composicion del dataset (sujetos, escaneres, protocolos), no puede evaluarse la generalizacion a otras cohortes.
-- Riesgo de sobreajuste a los protocolos de adquisicion del corpus de preentrenamiento.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de validacion por parte de la comunidad.
-- Fecha de creacion futura en los metadatos (2026-12-04): conviene verificar la autenticidad y vigencia del repositorio.
-- No usar en contextos clinicos sin validacion independiente.
+- Sesgos conocidos: no disponibles; no se documenta la composicion del dataset de entrenamiento ni posibles sesgos demograficos o de adquisicion.
+- Riesgo de alucinacion: no aplica en el sentido habitual de modelos generativos, pero no se dispone de informacion sobre la fidelidad de las representaciones.
+- Limitaciones de contexto o idioma: no disponibles. Al tratarse de un encoder de senales fMRI, la nocion de contexto textual o idioma no es directamente aplicable, pero no se especifica nada al respecto.
+- Restricciones de licencia para uso comercial: la licencia no esta disponible, por lo que no puede asumirse ningun permiso de uso comercial sin consultar al autor.
+- Caveats para produccion: la model card es minima; no hay documentacion sobre preprocesado requerido de las senales fMRI, normalizacion, formato de entrada esperado ni metricas de validacion. El numero de descargas y likes es 0, lo que indica que el repositorio no ha sido validado por la comunidad. El identificador de fecha de creacion (2026-12-04) es posterior a la fecha habitual de publicacion, lo que conviene verificar antes de confiar en los metadatos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/derrz2/NeuroJEPA
-- Paper "A Scaling Study for fMRI Foundation Models": no disponible (citado en la model card sin enlace)
-- Repositorio de codigo: no disponible
-- Demo: no disponible
+- Checkpoints referenciados en la model card (rutas relativas dentro del repo):
+  - checkpoints/neurojepa-2m-epoch63.safetensors
+  - checkpoints/neurojepa-10m-epoch299.safetensors
+  - checkpoints/neurojepa-23m-epoch399.safetensors
+  - checkpoints/neurojepa-41m-epoch399.safetensors
+  - checkpoints/neurojepa-75m-epoch399.safetensors
+- Paper, blog, repositorio de codigo o demo: no disponibles en la informacion proporcionada.

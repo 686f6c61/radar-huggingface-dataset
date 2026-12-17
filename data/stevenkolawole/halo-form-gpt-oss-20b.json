@@ -48,16 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "L'essentiel sur les bagages | Informations | British Airways",
-      "url": "https://www.britishairways.com/content/fr/fr/information/baggage-essentials?msockid=175d2bbb3b7f63972f0133943a2b62a8",
-      "snippet": "Sélectionnez la cabine dans laquelle vous voyagez pour connaître votre franchise de bagages, ainsi que les dimensions et les poids …Read more"
-    },
-    {
-      "title": "Astuces concernant les bagages | Informations | British Airways",
-      "url": "https://www.britishairways.com/content/fr/information/baggage-essentials/packing-tips?msockid=175d2bbb3b7f63972f0133943a2b62a8",
-      "snippet": "Apprenez à profiter au maximum de votre franchise de bagage avec British Airways. Profitez de conseils pour faire votre valise, pour …Read more"
-    }
-  ]
+  "sources": []
 }

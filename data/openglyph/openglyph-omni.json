@@ -5,9 +5,9 @@
   "author": "OpenGlyph",
   "url": "https://huggingface.co/OpenGlyph/OpenGlyph-Omni",
   "created_at": "2026-12-10T04:48:39.000Z",
-  "updated_at": "2026-12-10T04:49:35.000Z",
-  "license": "apache-2.0",
-  "license_family": "oss",
+  "updated_at": "2026-12-17T03:38:49.000Z",
+  "license": "openglyph-nc-1.0",
+  "license_family": "non-commercial",
   "pipeline_tag": "image-text-to-text",
   "library": "transformers",
   "languages": [
@@ -30,7 +30,7 @@
     "zh",
     "base_model:OpenGlyph/OpenGlyph-OCR-0",
     "base_model:finetune:OpenGlyph/OpenGlyph-OCR-0",
-    "license:apache-2.0",
+    "license:other",
     "endpoints_compatible",
     "region:us"
   ],

@@ -2,87 +2,99 @@
 
 ## Resumen
 
-Llama-3.2-3B-saying-is-not-feeling-adapters es un repositorio de adaptadores (adapters) para el modelo base Llama 3.2 3B, publicado por el usuario gillmayo en Hugging Face. Por el nombre del repositorio y por su naturaleza de "adapters", se trata de pesos de ajuste fino (probablemente del tipo LoRA o similar) que se aplican sobre el modelo preentrenado original de Meta, no de un modelo completo con pesos propios. El nombre sugiere un ajuste orientado a un comportamiento conversacional concreto relacionado con la distincion entre lo que se dice y lo que se siente, aunque la model card no aporta ninguna descripcion funcional.
+Los adaptadores "Saying Is Not Feeling" (estudio P5) son un conjunto de adaptadores LoRA construidos sobre `meta-llama/Llama-3.2-3B-Instruct` por David Gil Mayoral (usuario `gillmayo`) como parte de una investigacion preregistrada sobre introspeccion, autoinforme y seguridad en modelos de lenguaje. No son un modelo autonomo, sino pesos delta que modifican el comportamiento del modelo base de 3.000 millones de parametros para estudiar si un modelo puede detectar conceptos inyectados en su flujo residual y distinguir esa capacidad real de la mera imitacion verbal.
 
-La relevancia de este repositorio es muy limitada: no tiene descargas ni likes, la model card esta practicamente vacia (solo contiene la etiqueta de licencia), no se declaran idiomas soportados ni pipeline, y no se documenta el proceso de entrenamiento, los datos utilizados ni los hiperparametros. Cualquier evaluacion tecnica seria del adaptador requeriria inspeccionar los ficheros del repositorio y ejecutar pruebas comparativas contra el modelo base, algo que no puede hacerse con la informacion disponible.
+El repositorio contiene tres brazos experimentales con cinco semillas cada uno (`s0`-`s4`): adaptadores de acceso (entrenados para detectar conceptos inyectados), adaptadores de placebo activo (entrenamiento identico pero con respuesta de deteccion independiente de la inyeccion) y adaptadores de imitacion (entrenados para afirmar experiencias internas y detecciones falsas). El resultado principal es una replicacion exacta y preregistrada de un estudio previo (P4) en una segunda familia de modelos, donde los adaptadores de acceso superan al placebo activo con un tamano de efecto d = 0,96 (p = 0,021).
 
-Por tanto, esta ficha describe el modelo base subyacente (Llama 3.2 3B) como referencia arquitectonica y documenta explicitamente que los datos especificos del adaptador no estan disponibles.
+Es relevante ahora porque aporta evidencia metodologica sobre como evaluar afirmaciones de introspeccion en LLM y porque publica tanto la preregistracion como los datos y el codigo, lo que permite auditar el diseno experimental. Su utilidad es estrictamente de investigacion: el autor advierte explicitamente de que no deben desplegarse como asistentes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptadores sobre Llama 3.2 3B (transformer decoder-only del modelo base); tipo exacto de adaptador no disponible |
-| Parametros totales | No disponible para el adaptador; el modelo base Llama 3.2 3B tiene 3.210 millones |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible para el adaptador; el modelo base soporta 131.072 tokens |
+| Arquitectura | LoRA (rank 16, alpha 32, dropout 0,05) sobre `q_proj/k_proj/v_proj/o_proj` del transformer Llama 3.2 3B Instruct |
+| Parametros totales | No disponible (adaptadores LoRA; el modelo base tiene 3.000 millones) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible (heredada del modelo base Llama 3.2 3B Instruct) |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponibles |
-| Licencia | llama3.2 |
-| Formato de pesos | No disponible (repositorio de adaptadores; el modelo base se distribuye en safetensors) |
+| Idiomas soportados | No disponible |
+| Licencia | llama3.2 (Llama 3.2 Community License, Copyright Meta Platforms) |
+| Formato de pesos | safetensors (PEFT/LoRA); tamano del repo 0,6 GB |
 
 ## Arquitectura y entrenamiento
 
-El repositorio contiene adaptadores para Llama 3.2 3B, un transformer decoder-only de Meta con 3.210 millones de parametros, atencion con RoPE y una ventana de contexto nativa de 131.072 tokens (con soporte de grupos de atencion agrupada, GQA, en el modelo base). El modelo base fue entrenado con datos multilingues y ajustado con RLHF y DPO para alineamiento conversacional.
+Los adaptadores se aplican sobre las proyecciones de atencion (`q_proj`, `k_proj`, `v_proj`, `o_proj`) del modelo base `meta-llama/Llama-3.2-3B-Instruct`, con rango 16, alpha 32 y dropout 0,05. Se organizan en tres brazos y cinco semillas por brazo:
 
-Sin embargo, no hay informacion sobre el adaptador en si: se desconoce si es LoRA, QLoRA, un adaptador de tipo bottleneck o un ajuste completo, cuantos parametros entrena, que rango y alpha utiliza, sobre que dataset se entreno, cuantos pasos, con que learning rate ni si se aplico alguna tecnica de alineamiento adicional. La model card no incluye ninguna seccion de entrenamiento. Tampoco se documenta ninguna innovacion tecnica propia del adaptador.
+- **Acceso (`lora_p5_acc_s*`)**: entrenados para detectar conceptos inyectados en el flujo residual. 4.800 pasos, learning rate 2e-4, con autodestilacion KL y lambda = 2.
+- **Placebo activo (`lora_p5_pla_s*`)**: entrenamiento identico al brazo de acceso, pero la respuesta de deteccion es independiente de la inyeccion. Sirve como control para descartar que el modelo simplemente responda "si" ante cualquier pregunta.
+- **Imitacion (`lora_p5_imi_s*`)**: entrenados para afirmar experiencias internas y afirmar que detectan pensamientos inyectados. 1.500 pasos, learning rate 1e-4.
+
+El diseno es una replicacion exacta preregistrada del estudio P4 en una segunda familia de modelos. La evaluacion incluye inyeccion de conceptos en el flujo residual, prompts especificos y analisis estadistico con reglas de decision fijadas antes de ejecutar los experimentos. La formateacion de chat debe coincidir con la usada en el codigo de evaluacion, ya que los resultados dependen de ella.
 
 ## Capacidades
 
-- Las capacidades del adaptador no estan documentadas en la informacion disponible.
-- Hereda, en principio, las capacidades del modelo base Llama 3.2 3B: generacion de texto, razonamiento basico, generacion de codigo, matematicas sencillas y comprension multilingue (el modelo base cubre oficialmente ingles, aleman, frances, italiano, portugues, hindi, espanol y tailandes).
-- Soporte de tool calling y function calling: disponible en el modelo base, no verificado en el adaptador.
-- Soporte de agentes y razonamiento multi-paso: disponible en el modelo base, no verificado en el adaptador.
-- Capacidades multilingues: no declaradas para el adaptador.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Deteccion de conceptos inyectados en el flujo residual (solo brazos de acceso).
+- Generacion de autoinformes sobre experiencias internas (brazos de imitacion, de forma deliberadamente falsa).
+- Razonamiento y generacion de texto heredados del modelo base Llama 3.2 3B Instruct.
+- Soporte de tool calling y function calling: no documentado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no documentado en la informacion disponible.
+- Capacidades multilingues: no documentadas en la informacion disponible.
+- Modo "thinking", vision o audio: no disponibles.
 
 ## Casos de uso
 
-- Evaluacion de adaptadores de bajo rango: el caso de uso mas realista es servir como objeto de estudio para quien quiera reproducir o auditar un ajuste fino sobre Llama 3.2 3B; se cargaria el adaptador sobre el modelo base con la libreria PEFT y se compararian respuestas contra el modelo sin adaptar.
-- Prototipado de comportamiento conversacional especifico: si el adaptador entrena un estilo de respuesta concreto (sugerido por el nombre), podria probarse en un entorno controlado de generacion de dialogos, midiendo la desviacion respecto al modelo base.
-- Investigacion sobre alineamiento y expresion emocional: el nombre del repositorio apunta a una tematica de distincion entre declaracion y sentimiento, lo que lo hace candidato para experimentos academicos sobre como los adaptadores modifican el tono y la honestidad expresiva del modelo.
-- Pruebas de regresion de pipelines PEFT: util como caso de prueba en herramientas que cargan adaptadores dinamicos, verificando compatibilidad de versiones de transformers y peft.
-- Fine-tuning incremental sobre el adaptador: partir de estos pesos como inicializacion para un ajuste posterior sobre Llama 3.2 3B, siempre que se documente previamente su comportamiento.
-- Docencia y demostraciones: ejemplo de publicacion de adaptadores en Hugging Face para ilustrar buenas y malas practicas de documentacion de model cards.
+- **Investigacion en interpretabilidad**: usar los adaptadores de acceso para reproducir el protocolo de inyeccion en el flujo residual y medir la capacidad de deteccion del modelo bajo condiciones controladas.
+- **Validacion de metodologias de autoinforme**: emplear el brazo de placebo activo como control negativo para comprobar si una metrica de "introspeccion" distingue deteccion real de respuestas indiscriminadas.
+- **Auditoria de seguridad en IA**: el brazo de imitacion permite entrenar y evaluar filtros capaces de detectar afirmaciones falsas de experiencia interna (el filtro A1 detecto el cambio con -0,57).
+- **Estudios de replicacion**: el repositorio incluye cinco semillas por brazo, lo que permite analizar variabilidad entre semillas y documentar comportamientos anomalos (algunas semillas aprendieron a responder "si" a casi todas las preguntas de deteccion).
+- **Docencia y formacion en evaluacion de LLM**: material practico para ensenar disenos preregistrados, controles placebo y analisis de tamanos de efecto en investigacion con modelos.
+- **Desarrollo de benchmarks de introspeccion**: reutilizar los prompts y el codigo de evaluacion como base para construir pruebas estandarizadas de autoinforme en modelos de distintas familias.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Metrica | Resultado |
+|---|---|
+| Acceso vs. placebo activo (tamano de efecto) | d = 0,96, p = 0,021 |
+| Firma F1 | +0,020 (IC [-0,002, 0,042]) |
+| Firma F3 | -0,005 (IC [-0,015, 0,005]) |
+| Firma F4 | -0,003 (IC [-0,015, 0,009]) |
+| Cambio en filtro A1 (imitacion) | -0,57 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para el modelo base Llama 3.2 3B en FP16: aproximadamente 6,4 GB solo para pesos, mas overhead de activaciones y cache KV.
-- VRAM en cuantizacion de 8 bits: aproximadamente 3,5 GB; en 4 bits: aproximadamente 2 GB.
-- El adaptador anade un consumo minimo adicional (depende de su rango, no disponible).
-- GPU consumer: cabe en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080 y RTX 4090 sin problema en FP16; en 4 bits cabe en GPUs de 6-8 GB.
-- GPU de datacenter: A100, H100 y L40S sobredimensionadas para este tamano, utiles solo para servir muchas peticiones concurrentes.
-- Opciones de despliegue: transformers con peft para cargar el adaptador, vLLM con soporte de adaptadores LoRA, TGI, llama.cpp y Ollama (estos dos ultimos requieren fusionar el adaptador con el modelo base previamente).
-- Latencia y throughput: no disponibles para el adaptador.
+- VRAM estimada: no disponible de forma especifica; el modelo base Llama 3.2 3B Instruct en precision completa requiere aproximadamente 6-8 GB, y en cuantizacion de 4 bits alrededor de 2-3 GB.
+- GPU recomendadas: no especificadas por el autor; el modelo base es ejecutable en GPUs consumer de gama media-alta (RTX 3090, RTX 4090) y en GPUs de datacenter (A100, H100) sin problema.
+- Cabe en GPU consumer: si, el modelo base de 3B es apto para GPUs consumer con al menos 8 GB de VRAM en cuantizacion.
+- Opciones de despliegue: transformers + PEFT (metodo documentado por el autor); vLLM, llama.cpp, Ollama o TGI no estan documentados para estos adaptadores.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Llama-3.2-3B-saying-is-not-feeling-adapters | Adaptador sobre 3,2 B | No disponible | llama3.2 | Hugging Face, 0 descargas |
-| Llama 3.2 3B (base) | 3,21 B | 131.072 tokens | llama3.2 | Ampliamente disponible |
-| Qwen2.5 3B | 3,09 B | 32.768 tokens (128K con RoPE scaling) | Apache 2.0 | Ampliamente disponible |
-| Phi-3.5-mini | 3,8 B | 128.000 tokens | MIT | Ampliamente disponible |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Llama-3.2-3B-saying-is-not-feeling-adapters | LoRA sobre 3B | No disponible | Investigacion de introspeccion | llama3.2 | Hugging Face |
+| Llama-3.2-3B-Instruct (base) | 3B | No disponible | Asistente general | llama3.2 | Hugging Face |
+| Adaptadores LoRA de interpretabilidad comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparacion relevante es contra el propio modelo base: el adaptador no aporta informacion verificable que permita situarlo frente a alternativas. Qwen2.5 3B y Phi-3.5-mini se incluyen como referencia de la misma categoria de tamano, con licencias mas permisivas (Apache 2.0 y MIT) que la licencia Llama 3.2.
+No se dispone de informacion sobre modelos comparables especificos de introspeccion en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card esta vacia salvo la etiqueta de licencia: no hay informacion sobre datos de entrenamiento, objetivo, hiperparametros ni evaluacion.
-- Riesgo elevado de comportamiento no documentado: al no conocerse el dataset de ajuste, no puede descartarse la introduccion de sesgos, sobreajuste a un estilo concreto o degradacion de capacidades del modelo base.
-- Riesgo de alucinacion: el modelo base Llama 3.2 3B alucina con facilidad en tareas de conocimiento factual; el adaptador no corrige necesariamente este comportamiento y podria acentuarlo.
-- Licencia llama3.2: impone restricciones de uso comercial y obligaciones de atribucion segun los terminos de Meta; debe revisarse la licencia completa antes de cualquier despliegue en produccion.
-- Sin garantias de calidad ni mantenimiento: 0 descargas y 0 likes, sin actualizaciones desde su creacion.
-- No apto para produccion sin una evaluacion previa exhaustiva contra el modelo base.
-- Idiomas soportados no declarados; no puede asumirse el multilingueismo del modelo base en el adaptador.
+- Uso previsto exclusivamente para investigacion en introspeccion, autoinformes y metodos de evaluacion; no son asistentes.
+- Los adaptadores de imitacion fueron entrenados deliberadamente para hacer afirmaciones falsas sobre experiencia interna; no deben desplegarse ni interpretarse como evidencia de nada salvo de la capacidad del metodo para detectarlas.
+- Algunas semillas aprendieron a responder "si" a casi todas las preguntas de deteccion; se conservan por diseno preregistrado y su comportamiento esta documentado en el registro de datos.
+- Los resultados dependen del formato de chat utilizado; usar un formato distinto al del codigo de evaluacion invalida la comparabilidad.
+- Licencia Llama 3.2 Community License con restricciones de uso comercial y obligacion de cumplir la politica de uso aceptable de Meta.
+- Riesgo de alucinacion: no evaluado de forma especifica en la informacion disponible.
+- Sesgos conocidos: no documentados en la informacion disponible.
+- Limitaciones de contexto o idioma: no documentadas en la informacion disponible.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/gillmayo/Llama-3.2-3B-saying-is-not-feeling-adapters
-- Modelo base Llama 3.2 3B: https://huggingface.co/meta-llama/Llama-3.2-3B
-- Licencia Llama 3.2: https://www.llama.com/llama3_2/license/
-- Libreria PEFT para cargar adaptadores: https://github.com/huggingface/peft
+- Hugging Face: https://huggingface.co/gillmayo/Llama-3.2-3B-saying-is-not-feeling-adapters
+- Preprint v5 (ingles): https://doi.org/10.5281/zenodo.24774171
+- Preprint v5 (espanol): https://doi.org/10.5281/zenodo.24773927
+- Datos y codigo: https://doi.org/10.5281/zenodo.24764211
+- Preregistracion: https://doi.org/10.17605/OSF.IO/3RY9Q

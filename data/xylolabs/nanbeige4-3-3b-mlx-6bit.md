@@ -2,108 +2,100 @@
 
 ## Resumen
 
-Nanbeige4.3-3B-MLX-6bit es una cuantización de 6 bits del modelo Nanbeige4.3-3B, publicada por Xylolabs para su uso con la librería MLX en hardware Apple Silicon. El modelo base, desarrollado por Nanbeige, es un modelo compacto orientado a tareas agénticas construido sobre Nanbeige4.2-3B, con una arquitectura de transformer con bucles (Looped Transformer) y aproximadamente 3.000 millones de parámetros no de embedding. Está diseñado para cubrir programación, uso de herramientas, trabajo de oficina profesional, investigación profunda y razonamiento, compitiendo con modelos de mayor tamaño.
+Nanbeige4.3-3B-MLX-6bit es una version cuantizada a 6 bits en formato MLX del modelo Nanbeige4.3-3B, publicada por Xylolabs para su uso con la libreria `mlx-lm` en hardware Apple Silicon. El modelo base, desarrollado por Nanbeige, es un modelo compacto de 3B parametros no de embedding orientado a tareas agenticas, con arquitectura Looped Transformer y entrenado mediante destilacion on-policy (OPD) a partir del modelo mayor Nanbeige4.3-33B.
 
-La relevancia de esta variante concreta reside en su empaquetado: Xylolabs aplica una cuantización de 6 bits mediante el método OBS (Optimal Brain Surgeon) y convierte los pesos al formato MLX, lo que permite ejecutar el modelo en Macs con memoria unificada mediante `mlx-lm`. El resultado es un único archivo safetensors de 3,39 GB con 6,5 bits por peso, que degrada la fidelidad respecto a BF16 de forma moderada: una divergencia KL media de 0,023 y una coincidencia top-1 media en torno al 94,7% según las mediciones del autor de la cuantización.
+La relevancia de esta variante reside en su empaquetado: ofrece los pesos del modelo base en 6 bits con un tamano de repositorio de 3,4 GB, lo que facilita la inferencia local en equipos con memoria unificada limitada. La cuantizacion se realizo con OBS (segun la model card) y se acompana de una evaluacion de degradacion frente a BF16 en WikiText-2, chat y texto reservado, con metricas de divergencia KL y acuerdo top-1.
 
-El modelo base se distribuye bajo licencia Apache 2.0, lo que facilita su uso comercial. Esta ficha describe tanto las características del modelo base como las particularidades de esta cuantización MLX, incluyendo sus métricas de precisión publicadas y sus requisitos de despliegue.
+La licencia es Apache 2.0, heredada del modelo base, lo que permite uso comercial sin restricciones adicionales conocidas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con bucles (Looped Transformer), basado en Nanbeige4.2-3B |
-| Parametros totales | 3B parámetros no de embedding (según model card del modelo base) |
-| Parametros activos | no disponible (no es un modelo MoE según la información disponible) |
+| Arquitectura | Looped Transformer (modelo base Nanbeige4.3-3B) |
+| Parametros totales | 3B no de embedding (dato del modelo base) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 6 bits (MLX, método OBS); existen variantes del mismo autor en 8 bits, 4 bits, GGUF y NVFP4 |
+| Tipos de cuantizacion | 6 bits (MLX), con variantes 8-bit y 4-bit publicadas por el mismo autor |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX); un único archivo `model.safetensors` de 3.387.841.448 bytes |
+| Formato de pesos | safetensors (formato MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Nanbeige4.3-3B emplea una arquitectura de Looped Transformer, una variante que reutiliza bloques de cómputo en varias pasadas para aumentar la profundidad efectiva sin incrementar proporcionalmente el número de parámetros. Según la model card, parte de Nanbeige4.2-3B y se entrena con una combinación de SFT y RL, introduciendo entre ambas fases una etapa de On-Policy Distillation (OPD) a partir del modelo mayor Nanbeige4.3-33B. Esta destilación combina alineación densa a nivel de token con ponderación de recompensa a nivel de respuesta, y concentra la curación de datos en turnos críticos y propensos a error donde el profesor rinde bien y el estudiante aún falla.
+El modelo base Nanbeige4.3-3B emplea una arquitectura Looped Transformer con 3B parametros no de embedding, construida sobre Nanbeige4.2-3B. Segun la model card del modelo base, el entrenamiento incorpora destilacion on-policy (OPD) desde Nanbeige4.3-33B entre las fases de SFT y RL, combinando alineacion densa a nivel de token con ponderacion de recompensa a nivel de respuesta, y centrando la curacion de datos en turnos criticos y propensos a error. No se detallan en la informacion disponible el numero de tokens de entrenamiento ni la composicion del dataset.
 
-La model card menciona además un modo "Non-Thinking" para flujos de trabajo locales con baja latencia, aunque no se detalla su funcionamiento interno. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni los detalles del proceso de RLHF/DPO más allá de la mención genérica a RL.
-
-La cuantización de Xylolabs aplica el método OBS sobre los pesos del modelo base (revisión 3c941ac5, byte-idéntica a e46ac262) y los convierte al formato MLX. Las mediciones de fidelidad se realizaron en una NVIDIA H200 con MLX CUDA (`mlx 0.32.5`, `mlx-lm`) comparando contra BF16 en WikiText-2, chat y texto reservado.
+La variante aqui descrita es una conversion a MLX y cuantizacion a 6 bits realizada por Xylolabs sobre la revision upstream 3c941ac5 de Nanbeige4.3-3B. La model card indica que los pesos, tokenizer y ficheros de configuracion upstream son identicos byte a byte a la revision e46ac262 usada para la calibracion. La cuantizacion se realizo con OBS y se evaluo en NVIDIA H200 con MLX CUDA (`mlx 0.32.5`, `mlx-lm`) frente a BF16.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general, con un modo rápido "Non-Thinking" para respuestas de baja latencia.
-- Programación y generación de código, uno de los ejes declarados del modelo base.
-- Uso de herramientas (tool use / function calling), orientado a entornos agénticos.
-- Tareas de trabajo de oficina profesional (documentos, hojas de cálculo, presentaciones según la categorización de la model card).
-- Investigación profunda (deep research) y razonamiento multi-paso.
-- Generalización entre distintos "agent harnesses" según la model card.
-- Capacidades multilingües: no especificadas en la información disponible.
-- Visión y audio: no disponibles según la información proporcionada.
+- Generacion de texto y razonamiento, segun la descripcion del modelo base.
+- Codigo y uso de herramientas (tool use), con enfasis en tareas agenticas.
+- Trabajo de oficina profesional, investigacion profunda (deep research) y matematicas, segun los benchmarks citados en la model card del modelo base.
+- Soporte de modo Non-Thinking para flujos locales de baja latencia.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: el modelo base se presenta como agentic y con generalizacion entre distintos harnesses de agente.
+- Capacidades especiales (vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Asistentes de código en local: el modelo puede integrarse en editores o terminales en un Mac para autocompletado y generación de funciones, aprovechando su orientación a programación y su reducido tamaño de 3,39 GB que cabe en memoria unificada de equipos de consumo.
-- Automatización de tareas de oficina: generación y edición de documentos, resúmenes de correos y borradores de informes, apoyándose en su entrenamiento específico en trabajo de oficina profesional.
-- Agentes con uso de herramientas: construcción de pipelines que invocan APIs, consultan bases de datos o ejecutan comandos mediante function calling, con el modelo como planificador de pasos intermedios.
-- Investigación asistida: resumen y síntesis de fuentes múltiples en flujos de deep research, donde el modelo puede encadenar búsquedas y consolidar resultados.
-- Prototipado rápido en Apple Silicon: gracias a `mlx-lm`, un desarrollador puede desplegar el modelo con un único comando y validar ideas sin infraestructura GPU dedicada.
-- Educación y tutoría técnica: explicación de conceptos de programación y matemáticas en conversaciones multi-turno, con la ventaja de ejecución local y privacidad de datos.
-- Procesamiento por lotes de bajo coste: clasificación, extracción y reescritura de textos en volúmenes moderados sobre hardware de consumo, donde la latencia del modo Non-Thinking es aceptable.
+- Inferencia local en Mac con Apple Silicon: el formato MLX y el tamano de 3,4 GB permiten ejecutar el modelo con `mlx-lm` en equipos con memoria unificada moderada, sin necesidad de GPU dedicada.
+- Asistentes de codigo en local: el modelo base esta orientado a coding y tool use, por lo que puede integrarse en editores o CLI para autocompletado y generacion de parches en entornos sin conexion.
+- Agentes de automatizacion de tareas de oficina: el modelo base declara rendimiento en tareas de oficina profesional y deep research, adecuado para flujos que combinan consulta de documentos y generacion de informes.
+- Prototipado rapido de pipelines agenticos: al soportar tool calling y modo Non-Thinking, sirve para iterar sobre harnesses de agente en local antes de escalar a modelos mayores.
+- Evaluacion comparativa de cuantizaciones: la model card publica metricas KL y top-1 frente a BF16 para 8, 6 y 4 bits, lo que permite elegir el compromiso tamano/calidad en funcion del presupuesto de memoria.
+- Despliegue en entornos con memoria limitada: la variante de 6 bits (3,39 GB) ofrece un punto intermedio entre la 8-bit (4,40 GB) y la 4-bit (2,49 GB), con un Mean KL de 0,023394 frente a BF16.
 
 ## Benchmarks y rendimiento
 
-La model card de la cuantización proporciona métricas de fidelidad frente a BF16, no benchmarks de capacidad del modelo base. Se reproducen a continuación:
+La model card de esta variante publica metricas de degradacion por cuantizacion medidas en NVIDIA H200 con MLX CUDA frente a BF16:
 
-| Variante | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 | KL medio | Respuestas |
+| Cuantizacion | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 | Mean KL | Answers |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| MLX 8 bits | 4,40 GB | 0,008645 | 97,07% | 0,002017 | 97,74% | 0,006929 | 97,12% | 0,005864 | 25/33 + 6/7 |
-| MLX 6 bits | 3,39 GB | 0,027166 | 94,32% | 0,012319 | 96,18% | 0,030699 | 93,68% | 0,023394 | 24/33 + 5/7 |
-| MLX 4 bits | 2,49 GB | 0,178019 | 84,17% | 0,106447 | 87,32% | 0,204412 | 82,04% | 0,162959 | 26/33 + 6/7 |
+| MLX 8-bit | 4,40 GB | 0,008645 | 97,07% | 0,002017 | 97,74% | 0,006929 | 97,12% | 0,005864 | 25/33 + 6/7 |
+| MLX 6-bit | 3,39 GB | 0,027166 | 94,32% | 0,012319 | 96,18% | 0,030699 | 93,68% | 0,023394 | 24/33 + 5/7 |
+| MLX 4-bit | 2,49 GB | 0,178019 | 84,17% | 0,106447 | 87,32% | 0,204412 | 82,04% | 0,162959 | 26/33 + 6/7 |
 
-La model card del modelo base menciona que supera a todas las baselines de hasta 4B en 41 benchmarks y lidera globalmente frente a modelos de 9B y 15B, pero no se incluyen en la información disponible los resultados numéricos desglosados de dichos benchmarks (MMLU, HumanEval, GSM8K u otros).
+La model card del modelo base afirma que Nanbeige4.3-3B supera a todas las lineas base de 4B o menos en 41 benchmarks y lidera en conjunto frente a modelos de 9B y 15B, pero no se incluyen en la informacion proporcionada las cifras concretas de esos benchmarks.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el archivo de pesos ocupa 3,39 GB; en la práctica se necesita algo más de memoria unificada para el contexto y el runtime de MLX (orientativamente 5-6 GB para secuencias moderadas, estimación no confirmada por el autor).
-- GPU recomendadas: hardware Apple Silicon (series M1, M2, M3, M4 y superiores) con memoria unificada suficiente; el autor midió la fidelidad en una NVIDIA H200 con MLX CUDA, lo que indica compatibilidad con CUDA vía MLX.
-- Cabe en GPU de consumo: sí, en equipos Apple Silicon con al menos 8 GB de memoria unificada; en GPUs NVIDIA de consumo requeriría el soporte MLX CUDA.
-- Opciones de despliegue: `mlx-lm` es la vía principal (`pip install mlx-lm` y `mlx_lm.generate`). Para otros entornos existen las variantes GGUF (compatible con llama.cpp y Ollama) y NVFP4 publicadas por el mismo autor.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM/memoria estimada: el repositorio ocupa 3,4 GB en pesos de 6 bits; la memoria de inferencia sera algo superior por el contexto y las estructuras de ejecucion de MLX.
+- Hardware objetivo: Apple Silicon con memoria unificada, dado que el formato es MLX. La model card indica que las mediciones se realizaron en NVIDIA H200 con MLX CUDA, por lo que tambien es ejecutable en GPU NVIDIA mediante esa via.
+- GPU consumer: no se especifican requisitos minimos en la informacion disponible.
+- Opciones de despliegue: `mlx-lm` (comando `mlx_lm.generate`), y variantes GGUF y NVFP4 publicadas por el mismo autor para otros runtimes.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Nanbeige4.3-3B (MLX 6 bits, esta ficha) | 3B no de embedding | no disponible | Apache 2.0 | Hugging Face, MLX | Cuantización OBS de 6 bits, 3,39 GB, KL medio 0,023 |
-| Nanbeige4.3-3B (MLX 8 bits) | 3B no de embedding | no disponible | Apache 2.0 | Hugging Face, MLX | Mayor fidelidad (KL medio 0,0059) a cambio de 4,40 GB |
-| Nanbeige4.3-3B (MLX 4 bits) | 3B no de embedding | no disponible | Apache 2.0 | Hugging Face, MLX | Menor tamaño (2,49 GB) con degradación notable (KL medio 0,163) |
-| Nanbeige4.3-33B | 33B (aproximado) | no disponible | no disponible | Hugging Face | Modelo profesor usado en la destilación OPD; mucho mayor |
+| Xylolabs/Nanbeige4.3-3B-MLX-6bit | 3B no de embedding | no disponible | Apache 2.0 | MLX safetensors | Cuantizacion 6-bit, 3,39 GB |
+| Xylolabs/Nanbeige4.3-3B-MLX-8bit | 3B no de embedding | no disponible | Apache 2.0 | MLX safetensors | 4,40 GB, Mean KL 0,005864 |
+| Xylolabs/Nanbeige4.3-3B-MLX-4bit | 3B no de embedding | no disponible | Apache 2.0 | MLX safetensors | 2,49 GB, Mean KL 0,162959 |
+| Nanbeige/Nanbeige4.3-3B | 3B no de embedding | no disponible | Apache 2.0 | safetensors | Modelo base sin cuantizar |
 
-No se dispone de datos numéricos de benchmarks del modelo base frente a alternativas de otros fabricantes en la información proporcionada, por lo que la comparación de rendimiento con modelos de la competencia queda como no disponible.
+No se dispone en la informacion proporcionada de comparativas con modelos de otras familias.
 
 ## Limitaciones y advertencias
 
-- La cuantización de 6 bits introduce degradación medible: KL medio de 0,023 y coincidencia top-1 media de aproximadamente 94,7% frente a BF16, con pérdida algo mayor en texto reservado (93,68% top-1) que en chat (96,18%).
-- Riesgo de alucinación inherente a modelos de 3B; no se han publicado tasas de alucinación en la información disponible.
-- Sesgos conocidos: no documentados en la información proporcionada.
-- Idiomas soportados no especificados; el rendimiento fuera de los idiomas de entrenamiento (no detallados) es incierto.
-- Longitud de contexto no disponible, lo que dificulta planificar aplicaciones con ventanas largas.
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar los archivos LICENSE y NOTICE del repositorio por si añaden condiciones sobre la redistribución de la cuantización.
-- El modelo está empaquetado para MLX; fuera de Apple Silicon o MLX CUDA requiere recurrir a las variantes GGUF o NVFP4 del mismo autor.
-- El recuento de parámetros indicado en Hugging Face figura como no verificado; el dato de 3B procede de la model card del modelo base.
-- No se han publicado resultados de benchmarks de capacidad (MMLU, HumanEval, GSM8K) desglosados en la información disponible.
+- La cuantizacion a 6 bits introduce degradacion medible frente a BF16: Mean KL de 0,023394 y acuerdo top-1 de 94,32% en WikiText-2, 96,18% en chat y 93,68% en texto reservado.
+- El modelo base es de 3B parametros; la model card no detalla sesgos conocidos, pero al ser un modelo compacto cabe esperar mayor riesgo de alucinacion en tareas de conocimiento factual.
+- No se especifican los idiomas soportados ni la longitud de contexto en la informacion disponible, lo que limita planificar despliegues multilingues o con contextos largos.
+- La licencia Apache 2.0 permite uso comercial, pero deben revisarse los ficheros LICENSE y NOTICE del repositorio por si anaden condiciones.
+- La cuantizacion se calibro sobre una revision concreta del modelo base (e46ac262); cambios en el modelo upstream podrian invalidar las metricas publicadas.
+- El formato MLX esta pensado para `mlx-lm`; para otros runtimes deben usarse las variantes GGUF o NVFP4 del mismo autor.
 
 ## Enlaces
 
-- Repositorio de la cuantización: https://huggingface.co/Xylolabs/Nanbeige4.3-3B-MLX-6bit
+- Repositorio Hugging Face: https://huggingface.co/Xylolabs/Nanbeige4.3-3B-MLX-6bit
 - Modelo base: https://huggingface.co/Nanbeige/Nanbeige4.3-3B
-- Modelo profesor: https://huggingface.co/Nanbeige/Nanbeige4.3-33B
-- Modelo predecesor: https://huggingface.co/Nanbeige/Nanbeige4.2-3B
-- Variante MLX 8 bits: https://huggingface.co/Xylolabs/Nanbeige4.3-3B-MLX-8bit
-- Variante MLX 4 bits: https://huggingface.co/Xylolabs/Nanbeige4.3-3B-MLX-4bit
+- Revision upstream: https://huggingface.co/Nanbeige/Nanbeige4.3-3B/tree/3c941ac514081ebd081626c3cdb8b5c8b89eb6ac
 - Variante GGUF: https://huggingface.co/Xylolabs/Nanbeige4.3-3B-GGUF
 - Variante NVFP4: https://huggingface.co/Xylolabs/Nanbeige4.3-3B-NVFP4
-- Repositorio de herramientas de cuantización de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Organización Nanbeige en GitHub: https://github.com/Nanbeige/
-- Organización Nanbeige en ModelScope: https://modelscope.cn/organization/nanbeige
-- Discord de Nanbeige: https://discord.gg/H6pNjbt8Ad
+- Variante MLX 8-bit: https://huggingface.co/Xylolabs/Nanbeige4.3-3B-MLX-8bit
+- Variante MLX 4-bit: https://huggingface.co/Xylolabs/Nanbeige4.3-3B-MLX-4bit
+- Modelo base anterior: https://huggingface.co/Nanbeige/Nanbeige4.2-3B
+- Modelo profesor: https://huggingface.co/Nanbeige/Nanbeige4.3-33B
+- Organizacion Nanbeige en GitHub: https://github.com/Nanbeige/
+- Organizacion Nanbeige en ModelScope: https://modelscope.cn/organization/nanbeige

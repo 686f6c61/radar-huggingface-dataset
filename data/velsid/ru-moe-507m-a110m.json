@@ -5,7 +5,7 @@
   "author": "Velsid",
   "url": "https://huggingface.co/Velsid/ru-moe-507m-a110m",
   "created_at": "2026-12-16T11:53:11.000Z",
-  "updated_at": "2026-12-16T11:57:44.000Z",
+  "updated_at": "2026-12-16T12:51:21.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

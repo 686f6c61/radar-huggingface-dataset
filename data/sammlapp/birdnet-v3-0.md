@@ -1,87 +1,72 @@
 # sammlapp/BirdNET-v3.0
 
 ## Resumen
+BirdNET v3.0 es un modelo de clasificación acústica de aves desarrollado por el K. Lisa Yang Center for Conservation Bioacoustics (Cornell Lab of Ornithology) en colaboración con la Chemnitz University of Technology. No es un modelo de lenguaje, sino un clasificador de audio entrenado para identificar especies de aves a partir de grabaciones de sonido ambiental, un caso de uso clave en bioacústica y monitorización de biodiversidad.
 
-BirdNET-v3.0 es un modelo publicado en Hugging Face por el usuario sammlapp bajo licencia Apache 2.0. Por el nombre, se corresponde con la familia BirdNET, un sistema de reconocimiento acústico de aves desarrollado originalmente por el K. Lisa Yang Center for Conservation Bioacoustics de la Universidad de Cornell y la Technische Universität Chemnitz. BirdNET se ha convertido en una herramienta de referencia en bioacústica para la identificación automática de especies de aves a partir de grabaciones de audio.
+El repositorio de Hugging Face es una réplica de los artefactos publicados en Zenodo (versión 3.0.1, descargada el 3 de diciembre de 2026) que incluye los pesos en PyTorch (.pt), el modelo ONNX FP16 podado, el GeoModel v3.0.5, la tabla de etiquetas de especies y la taxonomía. El autor del repositorio (sammlapp) indica explícitamente que solo lo aloja para proporcionar una descarga estable desde el Bioacoustics Model Zoo.
 
-Sin embargo, la model card disponible en este repositorio es prácticamente vacía: solo contiene la declaración de licencia, sin descripción técnica, arquitectura, datos de entrenamiento ni instrucciones de uso. El repositorio no registra descargas ni interacciones, y no incluye pipeline declarado ni idiomas especificados. Todo apunta a una réplica no oficial o a una subida preliminar del modelo, sin documentación asociada.
+La relevancia del modelo radica en su uso en proyectos de conservación: permite procesar grandes volúmenes de audio de campo para detectar y censar poblaciones de aves de forma automatizada, con licencia Apache 2.0 y una política de uso aceptable asociada.
 
-Por tanto, esta ficha se limita a reflejar lo que la información proporcionada permite afirmar con certeza. Cualquier dato sobre arquitectura, parámetros, contexto o rendimiento debe considerarse no disponible en este repositorio concreto, y quien necesite el modelo BirdNET real debería acudir a las fuentes oficiales del proyecto (GitHub de BirdNET-Analyzer y publicaciones asociadas).
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Arquitectura | No disponible (clasificador de audio; arquitectura no detallada en la información) |
+| Parámetros totales | No disponible |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de audio, no de texto) |
+| Tipos de cuantización | FP16 (ONNX podado); formatos adicionales (tflite, coreml) en Zenodo |
+| Idiomas soportados | No disponible (modelo de audio, no lingüístico) |
+| Licencia | Apache 2.0 con política de uso aceptable |
+| Formato de pesos | PyTorch (.pt), ONNX (FP16 podado), TFLite, CoreML |
 
 ## Arquitectura y entrenamiento
+La información proporcionada no detalla la arquitectura interna del modelo (tipo de red, capas, mecanismo de atención o representación de audio). Se trata de un clasificador de sonido entrenado para predecir especies de aves a partir de audio, pero no se especifican el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de ajuste como RLHF o DPO (no aplicables a un clasificador de audio).
 
-La información proporcionada no incluye detalles sobre la arquitectura del modelo, el volumen o composición de los datos de entrenamiento, ni si se aplicaron técnicas de ajuste como RLHF o DPO. La model card del repositorio no contiene más que la etiqueta de licencia.
-
-A modo de contexto externo, la familia BirdNET original se basa en redes neuronales convolucionales que operan sobre espectrogramas de audio (mel-espectrogramas) para clasificar especies de aves, con un enfoque de ventanas de audio de pocos segundos. No obstante, no es posible confirmar que este repositorio concreto reproduzca esa arquitectura, ya que no se aporta ningún artefacto técnico verificable.
+El repositorio incluye además el BirdNET GeoModel v3.0.5, un componente auxiliar que probablemente incorpora información geográfica para filtrar o priorizar especies según la ubicación, aunque su funcionamiento no se describe en la información disponible. Tampoco se documentan innovaciones técnicas específicas como decodificación especulativa o atención lineal.
 
 ## Capacidades
-
-- Clasificación de audio orientada a la identificación de especies de aves (por el nombre del modelo, no confirmado en la documentación del repositorio).
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas o visión.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingües: no disponibles.
-- No se documentan modos especiales (thinking mode, visión, audio declarado explícitamente, etc.).
+- Clasificación de especies de aves a partir de grabaciones de audio ambiental.
+- Procesamiento de audio en múltiples formatos de despliegue: PyTorch, ONNX (FP16 podado), TFLite y CoreML.
+- Integración con información geográfica mediante el GeoModel v3.0.5 para refinar las predicciones según la región.
+- Uso en pipelines de análisis bioacústico a gran escala mediante el paquete BirdNET-Analyze.
+- No dispone de capacidades de generación de texto, razonamiento, código, visión ni tool calling.
+- No se documentan capacidades multilingües ni de agentes (no aplicables).
 
 ## Casos de uso
-
-- Monitorización de biodiversidad aviar: si el modelo replica BirdNET, podría emplearse para procesar grabaciones de sensores acústicos pasivos y generar listados de especies detectadas por franja horaria. La idoneidad depende de validar los pesos reales del repositorio.
-- Estudios de fenología: análisis de la variación estacional en los cantos registrados en un punto de muestreo, comparando detecciones a lo largo de meses.
-- Evaluación de impacto ambiental: procesamiento de audio recogido antes y después de una intervención (por ejemplo, una obra) para detectar cambios en la comunidad de aves.
-- Ciencia ciudadana: filtrado automático de grabaciones subidas por voluntarios a plataformas como Xeno-canto o eBird, reduciendo la carga de revisión manual.
-- Educación y divulgación: identificación asistida de cantos en talleres de ornitología o aplicaciones móviles de campo.
-- Investigación en bioacústica computacional: uso como línea base para comparar con otros clasificadores o para experimentos de destilación y cuantización.
-
-En todos los casos, la aplicabilidad práctica queda condicionada a que los pesos del repositorio sean funcionales y correspondan a un modelo BirdNET entrenado, algo que la información disponible no permite verificar.
+- Monitorización de biodiversidad en reservas naturales: el modelo procesa grabaciones continuas de sensores acústicos para censar especies de aves y detectar cambios en la comunidad a lo largo del tiempo.
+- Estudios de conservación a gran escala: integrado en BirdNET-Analyze, permite analizar miles de horas de audio de campo de forma automatizada, reduciendo el trabajo manual de identificación por expertos.
+- Evaluación de impacto ambiental: se emplea para caracterizar la avifauna presente en una zona antes y después de proyectos de infraestructura, usando el GeoModel para filtrar especies plausibles según la ubicación.
+- Investigación ecológica y académica: los investigadores pueden usar los pesos ONNX o PyTorch para reproducir análisis y comparar resultados con la versión publicada en Zenodo.
+- Aplicaciones móviles y de campo: los formatos TFLite y CoreML permiten desplegar el modelo en dispositivos móviles o embebidos para identificación de aves en tiempo real durante muestreos de campo.
+- Educación y ciencia ciudadana: integrado en aplicaciones que ayudan a aficionados a identificar cantos de aves, contribuyendo a bases de datos de observaciones.
+- Despliegue en servicios de análisis acústico: el formato ONNX FP16 podado facilita la inferencia en servidores con requisitos de memoria reducidos para procesamiento por lotes de audio.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible; el tamaño del repositorio es de 1.6 GB, lo que sugiere que el modelo completo cabe holgadamente en GPU de consumo, aunque no se especifica el consumo exacto.
+- GPU recomendadas: no disponibles en la información; al ser un clasificador de audio de tamaño moderado, es probable que funcione en GPU de consumo (RTX 3060 o superiores) y en CPU, pero no se confirma.
+- Compatibilidad con GPU de consumo: no confirmada explícitamente; el formato ONNX FP16 podado y los formatos TFLite/CoreML apuntan a despliegue en dispositivos de recursos limitados.
+- Opciones de despliegue: PyTorch, ONNX Runtime, TFLite, CoreML y el paquete BirdNET-Analyze.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| BirdNET-v3.0 (este repositorio) | no disponible | no disponible | Apache 2.0 | Hugging Face, sin descargas registradas |
-| BirdNET-Analyzer (oficial) | no disponible | no disponible | no disponible | GitHub oficial del proyecto |
-| Perch (Google) | no disponible | no disponible | no disponible | TensorFlow Hub / GitHub |
-
-La comparación cuantitativa no es posible con la información disponible; se incluye la referencia a BirdNET-Analyzer y Perch únicamente como alternativas de la misma categoría funcional (clasificación bioacústica).
+No se dispone de información sobre modelos comparables en la documentación proporcionada. BirdNET es un proyecto de referencia en bioacústica, pero no se ofrecen datos de alternativas (como Perch, Google Bird Vocalization Classifier u otros) en la información disponible para establecer una comparativa con parámetros, contexto, rendimiento y licencia.
 
 ## Limitaciones y advertencias
-
-- La model card del repositorio está vacía salvo por la licencia; no hay garantía de que los pesos sean utilizables ni de que correspondan al proyecto BirdNET oficial.
-- El repositorio no registra descargas ni likes, lo que sugiere que no ha sido validado por la comunidad.
-- No se especifican sesgos conocidos, pero cualquier clasificador bioacústico entrenado con datos sesgados geográficamente tenderá a peores resultados en regiones subrepresentadas.
-- Riesgo de falsos positivos y negativos en la detección de especies, especialmente con audio de baja calidad o especies con cantos similares.
-- Licencia Apache 2.0 declarada, que permite uso comercial, pero conviene verificar la procedencia real de los pesos antes de integrarlos en producción.
-- No se documentan limitaciones de idioma ni de contexto porque el modelo, si es de audio, no opera sobre texto.
-- Para producción, se recomienda contrastar con el repositorio oficial de BirdNET y validar el modelo sobre un conjunto de audio propio antes de desplegarlo.
+- Modelo especializado exclusivamente en clasificación de audio de aves; no es un modelo de lenguaje ni sirve para tareas de texto, código o visión.
+- No se documentan sesgos conocidos, pero al ser un clasificador entrenado con datos de audio, su rendimiento puede degradarse con especies raras, grabaciones de baja calidad o sonidos superpuestos.
+- Riesgo de falsos positivos y negativos en la identificación de especies; no se proporcionan métricas de precisión o recall en la información disponible.
+- La licencia Apache 2.0 incluye una política de uso aceptable (ACCEPTABLE_USE.md) que debe revisarse antes de uso comercial o en producción.
+- El repositorio de Hugging Face es una réplica de Zenodo; la versión canónica y los formatos adicionales (tflite) están en Zenodo, por lo que conviene verificar la versión antes de desplegar.
+- No se especifican limitaciones de contexto ni de idioma porque no aplican a un modelo de audio, pero tampoco se documentan restricciones de cobertura geográfica o de especies.
+- La fecha de creación del repositorio (diciembre de 2026) y la referencia a la descarga desde Zenodo v3.0.1 deben tenerse en cuenta para trazabilidad de versiones.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/sammlapp/BirdNET-v3.0
-- Proyecto oficial BirdNET (GitHub): https://github.com/kahst/BirdNET-Analyzer
-- Web del proyecto BirdNET: https://birdnet.cornell.edu/
-- Perch (modelo bioacústico de Google): https://github.com/google-research/perch
+- Hugging Face: https://huggingface.co/sammlapp/BirdNET-v3.0
+- Proyecto BirdNET: https://birdnet.cornell.edu
+- Zenodo (publicación del modelo): https://zenodo.org/records/24362980
+- Repositorio BirdNET-Analyzer: https://github.com/birdnet-team/BirdNET-Analyzer
+- Política de uso aceptable: https://github.com/birdnet-team/model-converter/blob/main/ACCEPTABLE_USE.md

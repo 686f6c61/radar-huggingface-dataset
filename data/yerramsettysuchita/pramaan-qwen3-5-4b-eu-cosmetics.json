@@ -1,0 +1,166 @@
+{
+  "schema": 2,
+  "id": "yerramsettysuchita/pramaan-qwen3.5-4b-eu-cosmetics",
+  "slug": "yerramsettysuchita-pramaan-qwen3-5-4b-eu-cosmetics",
+  "author": "yerramsettysuchita",
+  "url": "https://huggingface.co/yerramsettysuchita/pramaan-qwen3.5-4b-eu-cosmetics",
+  "created_at": "2026-12-17T07:21:24.000Z",
+  "updated_at": "2026-12-17T07:28:23.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "en",
+    "hi",
+    "te",
+    "fr"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "cosmetics",
+    "eu-cosmetics-regulation",
+    "en",
+    "hi",
+    "te",
+    "fr",
+    "base_model:Qwen/Qwen3.5-4B",
+    "base_model:adapter:Qwen/Qwen3.5-4B",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 277246830,
+  "storage_human": "277 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-4B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "EU cosmetic ingredient compliance (verdict JSON)",
+      "dataset": "Pramaan test_v1 (2,000 items, scored once)",
+      "metric": "exact answer, % (primary)",
+      "value": 10.4
+    },
+    {
+      "task": "EU cosmetic ingredient compliance (verdict JSON)",
+      "dataset": "Pramaan test_v1 (2,000 items, scored once)",
+      "metric": "flag F1, %",
+      "value": 55.2
+    },
+    {
+      "task": "EU cosmetic ingredient compliance (verdict JSON)",
+      "dataset": "Pramaan test_v1 (2,000 items, scored once)",
+      "metric": "rule-ID consistency, %",
+      "value": 30.4
+    },
+    {
+      "task": "EU cosmetic ingredient compliance (verdict JSON)",
+      "dataset": "Pramaan test_v1 (2,000 items, scored once)",
+      "metric": "hallucinated ingredients, % (lower is better)",
+      "value": 1.5
+    },
+    {
+      "task": "EU cosmetic ingredient compliance (verdict JSON)",
+      "dataset": "Pramaan test_v1 (2,000 items, scored once)",
+      "metric": "parse rate, %",
+      "value": 96.1
+    },
+    {
+      "task": "EU cosmetic ingredient compliance (verdict JSON)",
+      "dataset": "Pramaan test_v1 (2,000 items, scored once)",
+      "metric": "cited_exact, % (secondary, not pre-declared)",
+      "value": 0.9
+    },
+    {
+      "task": "EU cosmetic ingredient compliance (verdict JSON)",
+      "dataset": "Pramaan test_v1 (2,000 items, scored once)",
+      "metric": "exact answer, % (primary) † fp32 check not run",
+      "value": 15.5
+    },
+    {
+      "task": "EU cosmetic ingredient compliance (verdict JSON)",
+      "dataset": "Pramaan test_v1 (2,000 items, scored once)",
+      "metric": "flag F1, % † fp32 check not run",
+      "value": 63.3
+    },
+    {
+      "task": "EU cosmetic ingredient compliance (verdict JSON)",
+      "dataset": "Pramaan test_v1 (2,000 items, scored once)",
+      "metric": "rule-ID consistency, % † fp32 check not run",
+      "value": 40.8
+    },
+    {
+      "task": "EU cosmetic ingredient compliance (verdict JSON)",
+      "dataset": "Pramaan test_v1 (2,000 items, scored once)",
+      "metric": "hallucinated ingredients, % (lower is better) † fp32 check not run",
+      "value": 1.4
+    },
+    {
+      "task": "EU cosmetic ingredient compliance (verdict JSON)",
+      "dataset": "Pramaan test_v1 (2,000 items, scored once)",
+      "metric": "parse rate, % † fp32 check not run",
+      "value": 96.5
+    },
+    {
+      "task": "EU cosmetic ingredient compliance (verdict JSON)",
+      "dataset": "Pramaan test_v1 (2,000 items, scored once)",
+      "metric": "cited_exact, % (secondary, not pre-declared) † fp32 check not run",
+      "value": 1.7
+    },
+    {
+      "task": "EU cosmetic ingredient compliance (verdict JSON), oracle rule rows given",
+      "dataset": "Pramaan test_v1 (2,000 items, scored once)",
+      "metric": "exact answer, % (primary)",
+      "value": 24.8
+    },
+    {
+      "task": "EU cosmetic ingredient compliance (verdict JSON), oracle rule rows given",
+      "dataset": "Pramaan test_v1 (2,000 items, scored once)",
+      "metric": "flag F1, %",
+      "value": 76.8
+    },
+    {
+      "task": "EU cosmetic ingredient compliance (verdict JSON), oracle rule rows given",
+      "dataset": "Pramaan test_v1 (2,000 items, scored once)",
+      "metric": "rule-ID consistency, %",
+      "value": 99.9
+    },
+    {
+      "task": "EU cosmetic ingredient compliance (verdict JSON), oracle rule rows given",
+      "dataset": "Pramaan test_v1 (2,000 items, scored once)",
+      "metric": "hallucinated ingredients, % (lower is better)",
+      "value": 0.6
+    },
+    {
+      "task": "EU cosmetic ingredient compliance (verdict JSON), oracle rule rows given",
+      "dataset": "Pramaan test_v1 (2,000 items, scored once)",
+      "metric": "parse rate, %",
+      "value": 100
+    },
+    {
+      "task": "EU cosmetic ingredient compliance (verdict JSON), oracle rule rows given",
+      "dataset": "Pramaan test_v1 (2,000 items, scored once)",
+      "metric": "cited_exact, % (secondary, not pre-declared)",
+      "value": 24.6
+    }
+  ],
+  "sources": []
+}

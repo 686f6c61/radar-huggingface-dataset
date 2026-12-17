@@ -2,58 +2,52 @@
 
 ## Resumen
 
-BiMTokenizer es un tokenizador de voz neuronal de tipo codec, desarrollado por Xin Zhang, Lin Li, Chuanbo Liu, Jianquan Liu y Kong Aik Lee, que emplea un modelado de espacio de estados bidireccional basado en Mamba para preservar el equilibrio entre informacion semantica y acustica en la tokenizacion de voz a bajo bitrate. El modelo convierte audio de 16 kHz en secuencias discretas de tokens y las reconstruye de vuelta a forma de onda, actuando como un cuello de botella de compresion extremo: entre 1087,5 y 2200 bps segun la variante, frente a los 16 kbps o mas de un codec clasico como Opus.
+BiMTokenizer es un tokenizador de voz neuronal bidireccional basado en Mamba, disenado para codificacion de voz a bajo bitrate (entre 1087,5 y 2200 bps). Lo desarrolla un equipo de investigacion liderado por Xin Zhang (ZhangXinWhut) y se publica bajo licencia Apache 2.0. Resuelve el problema del equilibrio entre informacion semantica y acustica en la tokenizacion de voz: en lugar de usar un transformer o un modelo puramente autorregresivo, emplea modelado de espacio de estados bidireccional para capturar dependencias en ambas direcciones de la senal.
 
-El repositorio publica seis checkpoints de la misma familia, diferenciados por el extractor de caracteristicas de partida (Whisper o SenseVoice) y por la estructura del codebook (cinco libros de 196560 entradas, o bien un libro semantico mas varios acusticos de 2048 entradas). Dos de las variantes de 8x2048 permiten un control dinamico del bitrate entre 137,5 y 1100 bps reutilizando el mismo checkpoint, lo que resulta poco habitual en esta categoria.
-
-La relevancia actual del modelo radica en que los tokenizadores de voz discretos son la pieza que conecta los modelos de lenguaje con el audio: permiten tratar la senal hablada como una secuencia de tokens y alimentar con ella LLMs para tareas de reconocimiento, sintesis o dialogo hablado. La licencia Apache 2.0 y la publicacion de codigo de inferencia y pipeline de evaluacion facilitan su reproduccion y su uso comercial.
+El repositorio incluye seis checkpoints de 16 kHz de la misma familia, derivados de dos backbones distintos (Whisper y SenseVoice) y con diferentes configuraciones de codebook. La familia (8x2048) soporta bitrate controlable: cualquier numero de codebooks entre 1 y 8 puede usarse con el mismo checkpoint, anadiendo 137,5 bps por codebook. Es relevante ahora porque los codecs neuronales de bajo bitrate son la base de pipelines de speech-to-speech, agentes de voz y compresion eficiente de audio para LLM de audio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mamba bidireccional (state-space model) con cuantizador de codebooks tipo Leech |
+| Arquitectura | Mamba bidireccional (state-space model) con cuantizador de codebooks (Leech) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los pesos se distribuyen en `.pt`; no se publican variantes GGUF ni cuantizaciones de inferencia) |
-| Idiomas soportados | no disponible (entrenado sobre LibriSpeech y Emilia; el modelo card no declara lista de idiomas) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (procesa audio a 16 kHz; ventana no especificada) |
+| Tipos de cuantizacion | no disponible (se distribuyen pesos .pt; no se documenta cuantizacion del modelo) |
+| Idiomas soportados | no disponible (entrenado con LibriSpeech y Emilia; idiomas no listados explicitamente) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch `.pt` (checkpoint) acompanado de `config.yaml` por variante |
-| Frecuencia de muestreo | 16 kHz en todos los checkpoints |
-| Bitrate | 1087,5 bps / 1100 bps / 2200 bps segun variante; controlable de 137,5 a 1100 bps en las variantes 8x2048 |
-| Codebooks | 5 x 196560; 32768 + 6 x 4096; 1 semantico + 7 acusticos de 2048; 1 semantico + 15 acusticos de 2048 |
-| Tamano del repositorio | 7,0 GB |
+| Formato de pesos | PyTorch (.pt) con config.yaml por variante |
 
 ## Arquitectura y entrenamiento
 
-BiMTokenizer sustituye el bloque transformer habitual de los codecs neuronales por capas Mamba dispuestas de forma bidireccional, de modo que cada posicion de la secuencia de voz accede a contexto pasado y futuro. Segun el paper, este diseno busca resolver el conflicto clasico entre fidelidad acustica (reconstruccion de la onda) y contenido semantico (utilidad de los tokens para tareas posteriores de reconocimiento o comprension), un equilibrio que en los enfoques unidireccionales suele decantarse hacia uno de los dos extremos.
+BiMTokenizer emplea una arquitectura Mamba bidireccional para la tokenizacion de voz. El modelado bidireccional del espacio de estados permite capturar dependencias tanto pasadas como futuras en la senal de audio, lo que segun los autores preserva mejor el equilibrio semantico-acustico en regimenes de bajo bitrate. La cuantizacion se realiza mediante codebooks Leech (incluidos en el repositorio de codigo bajo `bimtokenizer/modules/quantizer/cache/`).
 
-La cuantizacion se realiza con codebooks de tipo Leech, cuyos ficheros de cache se distribuyen en el repositorio de codigo de GitHub. Los checkpoints se entrenan sobre LibriSpeech y sobre Emilia (hasta 20 000 horas en las variantes Emilia-2W). No se especifican en la informacion disponible el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron etapas de RLHF o DPO; al tratarse de un codec, lo habitual seria un objetivo de reconstruccion, pero el modelo card no lo detalla.
+Los datos de entrenamiento incluyen LibriSpeech y Emilia (variantes Emilia-2W). No se especifica en la informacion disponible el numero total de tokens de audio ni la composicion detallada del dataset, ni si hubo etapas de RLHF o DPO. Se ofrecen seis checkpoints: tres basados en Whisper y tres basados en SenseVoice, con configuraciones de codebook que van desde 5 x 196560 (1100 bps) hasta 1 semantico + 15 acusticos de 2048 (2200 bps). Las variantes (8x2048) permiten bitrate controlable entre 137,5 y 1100 bps seleccionando el numero de codebooks.
 
 ## Capacidades
 
-- Tokenizacion y detokenizacion de voz a 16 kHz: convierte audio en secuencias discretas y las reconstruye a forma de onda.
-- Compresion extrema de voz: bitrates de 1087,5 a 2200 bps, con control dinamico de 137,5 a 1100 bps en las variantes 8x2048.
-- Separacion explicita entre tokens semanticos y acusticos en las variantes con codebook semantico dedicado (1 semantico + N acusticos).
-- Reconstruccion de voz con calidad medida en LibriSpeech test-clean: STOI de hasta 0,95 y PESQ-NB de hasta 3,56 en la mejor variante.
-- Preservacion de inteligibilidad suficiente para reconocimiento automatico sobre el audio reconstruido: WER de 2,44 en la mejor variante, frente a 2,16 del audio original.
-- Soporte de multiples extractores de caracteristicas de entrada (Whisper y SenseVoice), lo que permite integrarlo en pipelines que ya dispongan de uno de ellos.
-- No dispone de tool calling, function calling, capacidades de agente, vision ni audio bidireccional conversacional: es un componente de codificacion, no un modelo generativo de proposito general.
+- Codificacion y decodificacion de voz a bajo bitrate (1087,5 a 2200 bps) a 16 kHz.
+- Tokenizacion de voz con separacion explicita entre informacion semantica y acustica (codebook semantico + codebooks acusticos en las variantes 8x2048 y 16x2048).
+- Bitrate controlable en las variantes (8x2048): de 1 a 8 codebooks, con incrementos de 137,5 bps.
+- Reconstruccion de audio (pipeline audio-to-audio) con metricas de calidad reportadas (SIM, STOI, PESQ, UTMOS, WER).
+- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
+- Capacidades multilingues: no disponible explicitamente; los datasets de entrenamiento (LibriSpeech, Emilia) sugieren al menos ingles y posiblemente chino, pero no se confirma en la informacion disponible.
+- No se documenta modo thinking, vision ni audio de entrada mas alla de la propia senal de voz.
 
 ## Casos de uso
 
-- Transmision de voz en redes de muy bajo ancho de banda: con 1100 bps, una conversacion de 10 minutos ocupa aproximadamente 82,5 kB, lo que permite enviar audio por enlaces LoRa, satelite o redes moviles congestionadas donde un codec convencional no cabria.
-- Almacenamiento masivo de corpus de voz: archivar horas de audio como secuencias de tokens reduce el espacio en uno o dos ordenes de magnitud respecto a PCM o MP3, manteniendo STOI de 0,94-0,95 para poder reconstruir el audio cuando se necesite.
-- Entrada de audio para modelos de lenguaje: los tokens discretos pueden alimentar directamente un LLM para tareas de reconocimiento de voz o comprension del habla, usando el libro semantico como representacion principal y los acusticos como informacion de detalle.
-- Preprocesado en pipelines de ASR: la variante SenseVoice conserva WER de 2,53 sobre audio reconstruido en LibriSpeech test-clean, por lo que sirve como etapa de compresion previa a un reconocedor sin degradar de forma apreciable la transcripcion.
-- Investigacion en modelos de habla: el par tokenizador mas LLM permite experimentar con dialogo hablado y traduccion de voz sin depender de un codec propietario, al estar todo bajo Apache 2.0.
-- Evaluacion de codecs y comparativas reproducibles: el repositorio incluye el pipeline de evaluacion con el que se midieron las variantes 8x2048 sobre el conjunto completo de LibriSpeech test-clean, lo que facilita replicar las metricas SIM, STOI, PESQ, UTMOS y WER.
-- Aplicaciones de preservacion de voz para archivo: la variante Whisper alcanza SIM de 0,87 y UTMOS de 4,21, superior al propio audio original en esa metrica, lo que la hace util para reconstruir grabaciones historicas o de baja calidad.
+- Compresion de voz para transmision de bajo ancho de banda: el modelo codifica voz a 1100 bps (frente a los 16-64 kbps de codecs tradicionales), adecuado para comunicaciones con restricciones severas de red o almacenamiento masivo de grabaciones.
+- Pipelines de speech-to-speech con LLM de audio: los tokens discretos generados pueden alimentar modelos de lenguaje de audio que razonan sobre la voz y generan respuesta hablada, usando el tokenizador como interfaz entre audio y texto discreto.
+- Agentes de voz en tiempo real: la baja tasa de bits reduce la latencia de transmision y el coste de almacenamiento en conversaciones multi-turno, y la naturaleza bidireccional mejora la reconstruccion de prosodia y contenido semantico.
+- Archivado y recuperacion de corpus de voz: la compresion a ~1 kbps permite almacenar grandes volumenes de audio (por ejemplo, datasets de investigacion) con calidad reconstruida medida por STOI (0,94-0,95) y PESQ-NB (3,42-3,56).
+- Evaluacion de calidad de codecs neuronales: el repositorio incluye un pipeline de evaluacion sobre LibriSpeech test-clean con metricas SIM, STOI, PESQ-NB, PESQ-WB, UTMOS y WER, util para comparar variantes y configuraciones de codebook.
+- Investigacion en tokenizacion de voz: las seis variantes permiten estudiar el compromiso entre backbone (Whisper vs SenseVoice), granularidad de codebook (5 x 196560 vs 8 x 2048 vs 16 x 2048) y bitrate, con puntos de operacion controlables.
+- Integracion en sistemas de transcripcion y resumen de audio: al preservar la inteligibilidad (WER de 2,44-2,56 frente a 2,16 del ground truth en LibriSpeech test-clean), los tokens pueden alimentar modelos ASR o de comprension de audio sin degradar significativamente la transcripcion.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre LibriSpeech test-clean. Las filas de las variantes 8x2048 se midieron con el pipeline de evaluacion publicado; el resto son los valores del paper.
+Resultados en LibriSpeech test-clean (los dos ultimos medidos con el pipeline de evaluacion del release; el resto, segun el paper):
 
 | Modelo | SIM ↑ | STOI ↑ | PESQ-NB ↑ | PESQ-WB ↑ | UTMOS ↑ | WER ↓ |
 |---|---|---|---|---|---|---|
@@ -62,37 +56,33 @@ Resultados sobre LibriSpeech test-clean. Las filas de las variantes 8x2048 se mi
 | BiMTokenizer-SenseVoice | 0,85 | 0,94 | 3,45 | 2,85 | 4,18 | 2,53 |
 | BiMTokenizer-SenseVoice (32768+4096) | 0,86 | 0,94 | 3,46 | 2,89 | 4,20 | 2,48 |
 | BiMTokenizer-Whisper (8x2048) | 0,85 | 0,94 | 3,48 | 2,84 | 4,06 | 2,55 |
-| BiMTokenizer-SenseVoice (8x2048) | 0,85 | 0,93 | 3,36 | 2,70 | 4,00 | 2,57 |
+| BiMTokenizer-SenseVoice (8x2048) | 0,86 | 0,94 | 3,42 | 2,78 | 4,12 | 2,56 |
 
-No se han publicado en la informacion disponible resultados de la variante SenseVoice Emilia-2W (16x2048, 2200 bps), ni comparativas directas con otros tokenizadores de voz como EnCodec, SoundStream o DAC.
+No se han publicado resultados de benchmarks comparativos con otros codecs neuronales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El repositorio ocupa 7,0 GB, pero incluye seis checkpoints; cada variante individual pesa aproximadamente 1 GB en precision completa, por lo que la inferencia cabria previsiblemente en GPUs de 4-8 GB, aunque el dato no esta confirmado en la informacion disponible.
-- GPU recomendadas: no disponible. El ejemplo oficial usa `--device cuda` sin especificar modelo de tarjeta.
-- Cabe en GPU de consumo: probablemente si, dado el tamano por checkpoint, pero no hay confirmacion oficial.
-- Opciones de despliegue: solo se documenta el script `inference.py` del repositorio de GitHub, con argumentos `--config_path`, `--checkpoint_path`, `--input_dir`, `--output_dir`, `--device` y `--batch_size`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que ademas no aplican a un codec de este tipo.
-- Latencia y throughput: no disponible. El ejemplo usa `--batch_size 1` sin cifras de rendimiento.
+- VRAM estimada para inferencia: no disponible de forma explicita. El tamano total del repositorio es de 8,0 GB, pero incluye seis checkpoints; cada checkpoint individual es sustancialmente menor. No se especifica el numero de parametros por checkpoint.
+- GPU recomendadas: no disponible. El script de inferencia acepta `--device cuda`, por lo que se espera ejecucion en GPU NVIDIA; no se indican modelos concretos (A100, H100, RTX 4090, etc.).
+- Cabe en consumer GPU: no disponible; no se documenta el consumo de memoria por checkpoint.
+- Opciones de despliegue: inferencia via script `inference.py` del repositorio de GitHub (PyTorch, `--device cuda`, `--batch_size`). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye comparaciones con otros tokenizadores de voz neuronales (EnCodec, SoundStream, DAC, SpeechTokenizer o WavTokenizer), por lo que no se pueden ofrecer cifras contrastadas de parametros, contexto, rendimiento ni licencia frente a alternativas.
+No se han publicado comparativas con modelos similares (otros codecs neuronales como EnCodec, SoundStream, DAC o SpeechTokenizer) en la informacion disponible. Los unicos puntos de referencia son las metricas frente a Ground Truth en LibriSpeech test-clean mostradas en la seccion de benchmarks.
 
 ## Limitaciones y advertencias
 
-- Ambito restringido: es un codec de voz, no un modelo de lenguaje; no genera texto, no razona y no admite instrucciones.
-- Frecuencia fija de 16 kHz: no se documenta soporte para 8, 22,05, 24, 44,1 o 48 kHz, lo que limita su uso directo sobre audio de musica o de alta fidelidad.
-- Idioma no declarado: aunque se entrena sobre LibriSpeech (ingles) y Emilia (multilingue), el modelo card no especifica la lista de idiomas cubiertos ni garantiza calidad fuera de los dominios de entrenamiento.
-- Riesgo de artefactos en la reconstruccion: PESQ-WB baja hasta 2,70 en la variante SenseVoice 8x2048, lo que indica perdida de calidad de banda ancha perceptible; no es adecuado para escucha critica o produccion musical.
-- No se pueden mezclar checkpoints y configuraciones de variantes distintas, segun advierte el autor; hacerlo produce resultados incorrectos sin aviso.
-- Dependencia de codebooks Leech en cache: la inferencia requiere los ficheros de `bimtokenizer/modules/quantizer/cache/` del repositorio de GitHub, que no forman parte del snapshot de Hugging Face.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero no se documenta el regimen de licencia de los datasets de entrenamiento (LibriSpeech y Emilia) ni posibles restricciones derivadas de ellos.
-- Sesgos: no disponible. No se publica analisis de sesgos por acento, genero, edad o variedad dialectal.
-- Sin garantias de produccion: el repositorio tiene 40 descargas y 0 likes en el momento de la consulta, y no se documentan pruebas de robustez ante ruido, reverberacion o audio fuera de dominio.
+- Sesgos conocidos: no documentados en la informacion disponible; el entrenamiento con LibriSpeech y Emilia puede introducir sesgos de dominio (ingles y posiblemente chino, audio limpio de lectura).
+- Riesgo de alucinacion: no aplica en el sentido de LLM, pero la reconstruccion de audio puede introducir artefactos; el WER reconstruido (2,44-2,56) es ligeramente superior al ground truth (2,16).
+- Limitaciones de contexto o idioma: la ventana de contexto no esta documentada; los idiomas soportados no se listan explicitamente. Todos los checkpoints operan a 16 kHz, por lo que audio de otra frecuencia requiere remuestreo.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion y sin garantias; no se documentan restricciones adicionales.
+- Caveats para produccion: cada checkpoint debe emparejarse con su `config.yaml` correspondiente (no mezclar variantes); los codebooks Leech fijos necesarios estan en el repositorio de codigo, no en el de pesos; el contador de descargas es a nivel de repositorio y no identifica descargas individuales; el modelo no es un LLM y no soporta tool calling ni agentes.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ZhangXinWhut/BiMTokenizer
+- Hugging Face: https://huggingface.co/ZhangXinWhut/BiMTokenizer
 - Paper: https://huggingface.co/papers/2609.00562
 - Codigo: https://github.com/ZhangXinWhut/BiMTokenizer
 - Demo de audio: https://zhangxinwhut.github.io/BiMTokenizer/

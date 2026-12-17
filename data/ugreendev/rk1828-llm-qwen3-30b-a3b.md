@@ -2,48 +2,62 @@
 
 ## Resumen
 
-RK1828-LLM-Qwen3-30B-A3B es un paquete de artefactos de despliegue para el modelo Qwen3-30B-A3B de Alibaba Cloud, adaptado por UGREENDEV para ejecutarse sobre la NPU Rockchip RK1828 mediante el runtime RKNN. No se trata de un modelo nuevo entrenado desde cero, sino de una conversion y cuantizacion de los pesos originales de Qwen3-30B-A3B a un formato propietario (w4a16) distribuido en cinco segmentos que se reparten entre cinco tarjetas RK1828.
+UGREENDEV/RK1828-LLM-Qwen3-30B-A3B es un paquete de artefactos de despliegue para el modelo Qwen3-30B-A3B de Alibaba Cloud, convertido y cuantizado para ejecutarse sobre la NPU RK1828 de Rockchip mediante el runtime RKNN v1.2.0. No se trata de un modelo nuevo entrenado por UGREENDEV, sino de una distribucion de pesos derivada del Qwen3-30B-A3B original, orientada a inferencia en hardware embebido y de borde. El repositorio ocupa 21,1 GB y contiene una unica configuracion de despliegue: Qwen3-30B-A3B-w4a16-8-20480-normal-kv-int4-5cards.
 
-El modelo subyacente es un transformer de tipo mixture-of-experts (MoE) con 30.000 millones de parametros totales, del que solo se activa una fraccion por token, lo que lo hace adecuado para inferencia en hardware de borde con recursos limitados. La configuracion publicada fija una ventana de contexto de 20.480 tokens por segmento y una cache KV cuantizada a int4.
+La relevancia de este paquete radica en que demuestra el despliegue de un modelo MoE de 30.000 millones de parametros totales (con aproximadamente 3.000 millones activos por token) sobre cinco tarjetas NPU RK1828, con cuantizacion w4a16 en los segmentos de pesos y KVCache en int4, manteniendo una ventana de contexto de 20.480 tokens. Es un ejemplo practico de como llevar un modelo grande a un formato de ejecucion de bajo consumo energetico, fuera de un datacenter convencional.
 
-Su relevancia reside en que demuestra la viabilidad de ejecutar un MoE de 30B en silicio de borde (NPU Rockchip) sin GPU dedicada, con un consumo y un coste muy inferiores a los de un despliegue en centro de datos. La ficha se centra en los datos verificables del repositorio; muchos detalles del modelo original (composicion del dataset, benchmarks, idiomas) no estan disponibles en la informacion proporcionada.
+La licencia declarada es Apache 2.0, heredada del modelo original de Qwen, y el formato de pesos distribuido es GGUF, ademas de los artefactos propios del runtime RKNN. El repo registra 145 descargas y 0 likes en el momento de esta ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer mixture-of-experts (MoE), modelo base Qwen3-30B-A3B |
-| Parametros totales | 30B (heredado del modelo fuente Qwen3-30B-A3B) |
-| Parametros activos | no disponible en la informacion proporcionada |
-| Longitud de contexto | 20.480 tokens por segmento (5 segmentos) |
-| Tipos de cuantizacion | Pesos w4a16 en los 5 segmentos; cache KV int4 |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer Mixture-of-Experts (MoE), derivada de Qwen3-30B-A3B |
+| Parametros totales | 30.000 millones (30B), segun el nombre del modelo original |
+| Parametros activos | Aproximadamente 3.000 millones (3B) por token, segun el sufijo A3B |
+| Longitud de contexto | 20.480 tokens (20k) por segmento, segun la configuracion de despliegue |
+| Tipos de cuantizacion | w4a16 en los 5 segmentos de pesos; KVCache int4 |
+| Idiomas soportados | no disponible en la informacion proporcionada |
 | Licencia | Apache 2.0 |
-| Formato de pesos | RKNN (artefactos de despliegue para NPU Rockchip RK1828); no se distribuyen safetensors ni GGUF |
+| Formato de pesos | GGUF y artefactos RKNN (runtime v1.2.0) |
+
+Datos adicionales de la configuracion de despliegue:
+
+| Campo | Valor |
+|---|---|
+| Chips soportados | RK1828 |
+| Version de runtime RKNN | v1.2.0 |
+| Nucleos NPU por segmento | 8 (5 segmentos, 40 nucleos en total) |
+| Tarjetas requeridas | 5 |
+| Segmentos del modelo | llm_seg0 a llm_seg4 |
+| Tamano del repositorio | 21,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente, Qwen3-30B-A3B, es un transformer con capas de mezcla de expertos (MoE) que activa un subconjunto de parametros por token, lo que reduce el coste computacional frente a un modelo denso de 30B. El repositorio no aporta detalles sobre el numero de expertos, la proporcion de activacion, el numero de tokens de entrenamiento ni sobre si se aplicaron tecnicas de RLHF o DPO; esos datos corresponden a la model card original de Qwen y no estan incluidos aqui.
+El modelo base, Qwen3-30B-A3B, es un transformer de arquitectura Mixture-of-Experts con 30.000 millones de parametros totales y aproximadamente 3.000 millones activos por token. El paquete de UGREENDEV no modifica la arquitectura: se limita a segmentar el modelo en cinco bloques (llm_seg0 a llm_seg4), cuantizar los pesos a w4a16 (pesos de 4 bits con activaciones de 16 bits) y la KVCache a int4, y empaquetar los artefactos para el runtime RKNN v1.2.0 sobre NPU RK1828.
 
-La innovacion tecnica de este repositorio es el pipeline de despliegue: los pesos se convierten a RKNN y se particionan en cinco segmentos (`llm_seg0` a `llm_seg4`), cada uno asignado a una NPU RK1828 con 8 nucleos y una ventana de contexto de 20.480 tokens. Los pesos se cuantizan a w4a16 (4 bits para pesos, 16 bits para activaciones) y la cache KV a int4, lo que reduce el footprint de memoria lo suficiente para repartir el modelo entre cinco tarjetas. El runtime requerido es RKNN v1.2.0.
+La informacion proporcionada no incluye datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo original utilizo RLHF, DPO u otras tecnicas de alineacion. Tampoco se detallan innovaciones tecnicas del modelo base mas alla de su naturaleza MoE y el soporte de etiquetas think propio de la familia Qwen3. El proceso de conversion y cuantizacion es el aporte principal del repositorio, junto con la verificacion de integridad mediante ficheros SHA256SUMS.
 
 ## Capacidades
 
-- Generacion de texto conversacional, segun la etiqueta `conversational` del repositorio.
-- Razonamiento y generacion de codigo heredados del modelo base Qwen3-30B-A3B (no verificados en esta configuracion).
-- Soporte de tool calling / function calling: no confirmado en la informacion proporcionada para esta conversion.
-- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion proporcionada.
-- Capacidades multilingues: no disponibles; el repositorio no declara idiomas.
-- Capacidad especial: despliegue en NPU de borde con contexto de 20k y cache KV int4, orientado a inferencia local sin GPU.
+- Generacion de texto conversacional, segun la etiqueta conversational del repositorio.
+- Razonamiento y modo de pensamiento (etiquetas think), heredados de la familia Qwen3.
+- Generacion de codigo y matematicas, capacidades tipicas del modelo base Qwen3-30B-A3B.
+- Soporte de tool calling y function calling, heredado del modelo original.
+- Razonamiento multi-paso y uso en agentes, en funcion del contexto de 20k tokens.
+- Capacidades multilingues: no disponibles de forma explicita en la informacion proporcionada.
+- Ejecucion en hardware de borde mediante NPU RK1828 con runtime RKNN v1.2.0.
+- Compatibilidad con endpoints (etiqueta endpoints_compatible del repositorio).
 
 ## Casos de uso
 
-- Inferencia de borde en dispositivos UGREEN: el paquete esta pensado para ejecutarse en hardware NAS o dispositivos domesticos de UGREEN con NPU RK1828, permitiendo un asistente conversacional local sin depender de la nube.
-- Asistente conversacional offline: con 20.480 tokens de contexto por segmento, puede mantener conversaciones multi-turno y procesar documentos de longitud media en local.
-- Procesamiento de documentos en el dispositivo: resumen y extraccion de informacion de ficheros alojados en un NAS, sin enviar datos a terceros.
-- Automatizacion de tareas de texto en entornos sin conectividad: clasificacion, reescritura y generacion de respuestas en despliegues aislados.
-- Prototipado de aplicaciones de IA en silicio Rockchip: sirve como referencia para validar pipelines RKNN con modelos MoE de 30B antes de pasar a produccion.
-- Evaluacion de coste/rendimiento de MoE en borde: util para comparar el rendimiento de un MoE de 30B cuantizado a w4a16 frente a alternativas densas en el mismo hardware.
+- Asistente conversacional en dispositivos de borde: el modelo puede gestionar conversaciones multi-turno con una ventana de 20.480 tokens sobre cinco tarjetas RK1828, lo que permite desplegar un asistente de 30B en hardware embebido sin depender de la nube.
+- Automatizacion de atencion al cliente en kioscos o terminales: el contexto de 20k tokens permite mantener el historial de una conversacion completa y el formato GGUF/RKNN facilita la integracion en dispositivos con NPU Rockchip.
+- Generacion de codigo en entornos locales de desarrollo: el soporte de tool calling heredado de Qwen3 permite integrar el modelo en flujos de autocompletado o revision de codigo que se ejecutan en estaciones de trabajo con aceleradores RK1828.
+- Procesamiento de documentos largos en el borde: los 20.480 tokens de contexto admiten resumenes, extraccion de informacion y preguntas y respuestas sobre documentos extensos sin salir del dispositivo.
+- Razonamiento multi-paso en agentes embebidos: el modo de pensamiento y las capacidades de agente permiten encadenar llamadas a herramientas en tareas de automatizacion industrial o domotica.
+- Evaluacion y prototipado de despliegues MoE en NPU: el paquete sirve como referencia para medir rendimiento, latencia y consumo de un MoE de 30B con cuantizacion w4a16 e int4 en cinco tarjetas RK1828.
+- Verificacion de integridad en pipelines de produccion: los ficheros SHA256SUMS permiten automatizar comprobaciones antes de desplegar el modelo en flotas de dispositivos.
 
 ## Benchmarks y rendimiento
 
@@ -51,37 +65,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- NPU: cinco tarjetas Rockchip RK1828, cada una con 8 nucleos asignados a un segmento del modelo.
-- Runtime: RKNN v1.2.0 (version obligatoria segun la configuracion publicada).
-- VRAM/RAM: no disponible; el repositorio ocupa 21,1 GB en total, pero no se detalla el reparto de memoria por tarjeta.
-- GPU consumer: no aplica; el paquete esta compilado para NPU Rockchip, no para CUDA ni ROCm.
-- Opciones de despliegue: runtime RKNN de Rockchip; no se soportan vLLM, llama.cpp, Ollama ni TGI con estos artefactos.
-- Latencia y throughput: no disponibles.
+- VRAM equivalente: el repositorio ocupa 21,1 GB, correspondiente a los pesos cuantizados w4a16 y la KVCache int4 para una ventana de 20.480 tokens.
+- Hardware objetivo: cinco tarjetas NPU RK1828 de Rockchip, con 8 nucleos NPU por segmento (40 nucleos en total) y runtime RKNN v1.2.0.
+- GPU consumer: no aplica; el paquete esta orientado a NPU RK1828, no a GPU convencionales.
+- Opciones de despliegue: runtime RKNN v1.2.0 sobre RK1828; el formato GGUF del repositorio tambien puede utilizarse con herramientas compatibles con GGUF, aunque la configuracion validada es la de RKNN.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Descarga: el repositorio completo o la configuracion seleccionada pueden descargarse con hf download o snapshot_download, usando la revision v1.2.0.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Hardware objetivo |
-|---|---|---|---|---|---|
-| RK1828-LLM-Qwen3-30B-A3B (este) | 30B (MoE) | 20.480 por segmento | RKNN w4a16, KV int4 | Apache 2.0 | 5 x NPU RK1828 |
-| Qwen3-30B-A3B (original) | 30B (MoE) | no disponible en esta ficha | safetensors | Apache 2.0 | GPU (CUDA) |
-| Alternativas de borde | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| UGREENDEV/RK1828-LLM-Qwen3-30B-A3B | 30B totales, ~3B activos (MoE) | 20.480 tokens | Apache 2.0 | Hugging Face, 145 descargas |
+| Qwen/Qwen3-30B-A3B (modelo original) | 30B totales, ~3B activos (MoE) | No disponible en esta ficha | Apache 2.0 | Hugging Face |
+| Otros despliegues RKNN de Qwen3 | No disponible | No disponible | Apache 2.0 | No disponible |
 
-La comparacion directa con otras conversiones de borde no esta disponible en la informacion proporcionada. La diferencia principal frente al modelo original es el formato y el hardware: el original se ejecuta en GPU, mientras que esta version esta empaquetada para NPU Rockchip con cuantizacion w4a16.
+La comparativa se limita al modelo original de Qwen, ya que la informacion proporcionada no incluye otros paquetes de despliegue RKNN comparables. El paquete de UGREENDEV se diferencia del original por la cuantizacion w4a16, la KVCache int4, la segmentacion en cinco bloques y el soporte de NPU RK1828.
 
 ## Limitaciones y advertencias
 
-- Artefactos especificos de hardware: solo funcionan en NPU RK1828 con runtime RKNN v1.2.0; no son portables a GPU ni a CPU convencional.
-- La cuantizacion w4a16 y la cache KV int4 pueden degradar la calidad respecto al modelo original en tareas de razonamiento complejo o generacion de codigo.
-- No se declaran idiomas soportados; el rendimiento multilingue no esta verificado en esta configuracion.
-- No hay benchmarks publicados para esta conversion, por lo que no se puede garantizar un nivel de calidad concreto.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones de fidelidad para esta version.
-- Sesgos: no documentados en la informacion proporcionada.
-- Licencia Apache 2.0 permite uso comercial, pero se debe conservar la atribucion a Alibaba Cloud y los avisos de licencia al redistribuir; el runtime y SDK de Rockchip se distribuyen bajo sus propios terminos.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en produccion.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; se heredan los del modelo base Qwen3-30B-A3B.
+- Riesgo de alucinacion: presente, como en cualquier modelo generativo; no se han publicado evaluaciones especificas para esta version cuantizada.
+- Limitaciones de contexto: la ventana validada es de 20.480 tokens por segmento; no se garantiza un comportamiento correcto por encima de ese limite.
+- Limitaciones de idioma: no se detallan los idiomas soportados en la informacion proporcionada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero deben conservarse la licencia y las atribuciones del modelo original; el software Rockchip Runtime y SDK se distribuye bajo sus propios terminos.
+- Caveat de produccion: la cuantizacion w4a16 e int4 puede degradar la precision respecto al modelo original; se recomienda validar la calidad en el caso de uso concreto antes de desplegar.
+- Compatibilidad: solo se soporta el chip RK1828 con runtime RKNN v1.2.0; deben usarse los ficheros de la misma configuracion y verificar SHA256SUMS antes del despliegue.
+- El repositorio no incluye informacion sobre el pipeline de inferencia ni sobre el rendimiento medido.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/UGREENDEV/RK1828-LLM-Qwen3-30B-A3B
-- Modelo fuente: https://huggingface.co/Qwen/Qwen3-30B-A3B
-- Descarga via ModelScope: `modelscope download --model UGREENDEV/RK1828-LLM-Qwen3-30B-A3B --revision master`
-- Documentacion de Rockchip RKNN: no disponible en la informacion proporcionada.
+- Hugging Face: https://huggingface.co/UGREENDEV/RK1828-LLM-Qwen3-30B-A3B
+- Modelo original: https://huggingface.co/Qwen/Qwen3-30B-A3B
+- Configuracion de despliegue: https://huggingface.co/UGREENDEV/RK1828-LLM-Qwen3-30B-A3B/tree/main/Qwen3-30B-A3B-w4a16-8-20480-normal-kv-int4-5cards
+- Revision v1.2.0: https://huggingface.co/UGREENDEV/RK1828-LLM-Qwen3-30B-A3B/tree/v1.2.0

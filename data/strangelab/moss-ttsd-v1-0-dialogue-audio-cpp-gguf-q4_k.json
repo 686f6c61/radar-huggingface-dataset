@@ -1,0 +1,95 @@
+{
+  "schema": 2,
+  "id": "strangelab/MOSS-TTSD-v1.0-Dialogue-audio.cpp-GGUF-Q4_K",
+  "slug": "strangelab-moss-ttsd-v1-0-dialogue-audio-cpp-gguf-q4_k",
+  "author": "strangelab",
+  "url": "https://huggingface.co/strangelab/MOSS-TTSD-v1.0-Dialogue-audio.cpp-GGUF-Q4_K",
+  "created_at": "2026-12-17T11:19:30.000Z",
+  "updated_at": "2026-12-17T11:20:48.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": "audio.cpp",
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "audio.cpp",
+    "gguf",
+    "moss-ttsd",
+    "moss_ttsd",
+    "dialogue",
+    "multi-speaker",
+    "podcast",
+    "offline",
+    "metal",
+    "text-to-speech",
+    "en",
+    "zh",
+    "base_model:OpenMOSS-Team/MOSS-TTSD-v1.0",
+    "base_model:quantized:OpenMOSS-Team/MOSS-TTSD-v1.0",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 8419125408,
+  "storage_human": "8.4 GB",
+  "context_length": null,
+  "base_model": "OpenMOSS-Team/MOSS-TTSD-v1.0",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Three short scripts, two English and one Chinese, audio.cpp 0.9.8 Metal on Apple M4, no reference audio",
+      "metric": "Full Q4_K with reference encoder, bytes",
+      "value": 10195508192
+    },
+    {
+      "task": null,
+      "dataset": "Three short scripts, two English and one Chinese, audio.cpp 0.9.8 Metal on Apple M4, no reference audio",
+      "metric": "Dialogue Q4_K, bytes",
+      "value": 8419125408
+    },
+    {
+      "task": null,
+      "dataset": "Three short scripts, two English and one Chinese, audio.cpp 0.9.8 Metal on Apple M4, no reference audio",
+      "metric": "Reduction in download size, bytes",
+      "value": 1776382784
+    },
+    {
+      "task": null,
+      "dataset": "Three short scripts, two English and one Chinese, audio.cpp 0.9.8 Metal on Apple M4, no reference audio",
+      "metric": "Reduction in download size (%)",
+      "value": 17.4
+    },
+    {
+      "task": null,
+      "dataset": "Three short scripts, two English and one Chinese, audio.cpp 0.9.8 Metal on Apple M4, no reference audio",
+      "metric": "Short scripts compared",
+      "value": 3
+    },
+    {
+      "task": null,
+      "dataset": "Three short scripts, two English and one Chinese, audio.cpp 0.9.8 Metal on Apple M4, no reference audio",
+      "metric": "Byte-identical WAV pairs vs full Q4_K",
+      "value": 3
+    }
+  ],
+  "sources": []
+}

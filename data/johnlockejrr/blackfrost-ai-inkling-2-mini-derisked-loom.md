@@ -2,57 +2,56 @@
 
 ## Resumen
 
-Blackfrost-AI-Inkling-2-Mini-Derisked-loom es un paquete de despliegue en formato Loom (programas `.loom` y una tarjeta `model.json`) para el checkpoint GGUF cuantizado `Inkling-2-Mini-Derisked-UD-Q4_K_XL.gguf`, derivado de `Blackfrost-AI/Inkling-2-Mini-Derisked`. Lo publica el usuario `johnlockejrr` y no contiene pesos nuevos: empaqueta un GGUF ya existente para servirlo con `loom-serve` sobre GPUs AMD (en concreto, una APU Ryzen AI Max+ 395 "Strix Halo", gfx1151). La relevancia del artefacto es de infraestructura: demuestra cómo servir un modelo de mezcla de expertos cuantizado en hardware AMD integrado con decodificación especulativa y una API compatible con OpenAI.
+Blackfrost-AI-Inkling-2-Mini-Derisked-loom es un paquete de despliegue para el motor Loom (ecosistema HRX/ROCm de AMD) que empaqueta el checkpoint cuantizado `Inkling-2-Mini-Derisked-UD-Q4_K_XL.gguf` del autor johnlockejrr, derivado a su vez del modelo base Blackfrost-AI/Inkling-2-Mini-Derisked. No es un modelo nuevo: es una ficha complementaria (programas `.loom` y un `model.json`) que permite servir el GGUF sin modificar en GPUs AMD, en concreto en el APU Ryzen AI Max+ 395 "Strix Halo" (gfx1151).
 
-El modelo subyacente es una mezcla de expertos (MoE), según se deduce de la metodología de roofline incluida en la model card, que asume que las cuatro secuencias concurrentes enrutan a los mismos expertos. El paquete está pensado para inferencia local en una APU con 228 GB/s de ancho de banda de memoria y 44 TFLOP/s sostenidos a 85 W. La licencia es Apache 2.0.
+El interés del paquete es de rendimiento: el autor publica mediciones frente a llama.cpp ROCm sobre la misma máquina, con decodificación especulativa DFlash (profundidad 3) y espera activa de completions en GPU. Según esas cifras, Loom alcanza 48,1 tok/s en decodificación de prompt corto frente a 22,9 tok/s de llama.cpp (+110 %), y 2205,6 tok/s de prefill con un documento de 8k frente a 229,6 tok/s (+861 %).
 
-El valor práctico del paquete es doble: por un lado, ofrece un endpoint `/v1/chat/completions` con tool calling, modo de razonamiento configurable y decodificación especulativa DFlash activada por defecto; por otro, publica mediciones comparativas frente a llama.cpp ROCm en la misma máquina, con mejoras de +110 % en decodificación de contexto corto y +861 % en prefill de documentos de 8k tokens.
+Es relevante ahora porque documenta una alternativa de inferencia local para hardware AMD de consumo con memoria unificada, un nicho donde las pilas habituales (vLLM, TGI) tienen soporte limitado. La licencia del paquete es Apache 2.0, pero las especificaciones del modelo subyacente (parámetros, contexto, idiomas) no están publicadas en esta ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE), según la metodología de roofline del paquete; arquitectura del transformer base no detallada |
+| Arquitectura | no disponible (checkpoint base de tipo transformer, no confirmado en la informacion) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | 32768 tokens (configuración de servidor usada en las pruebas: `-c 32768`) |
-| Tipos de cuantizacion | UD-Q4_K_XL (GGUF); otras cuantizaciones del checkpoint base no detalladas |
+| Longitud de contexto | 32 768 tokens (contexto maximo usado en las pruebas de rendimiento; el limite del modelo no se especifica) |
+| Tipos de cuantizacion | UD-Q4_K_XL (GGUF); el paquete usa el GGUF alineado de tipo UD |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (checkpoint base `Inkling-2-Mini-Derisked-UD-Q4_K_XL.gguf`); paquete Loom (`.loom` + `model.json`) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (empaquetado como paquete Loom con programas `.loom` y `model.json`) |
+
+Otros datos de la ficha: librería `loom`, pipeline `text-generation`, etiqueta `inference: false` (no se ejecuta con la librería estándar de Transformers), 662 descargas, 1 like, tamaño del repositorio 0,0 GB, creado el 2026-11-28 y actualizado el 2026-12-16.
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre el entrenamiento del modelo base: la model card del paquete Loom no detalla número de tokens, composición del dataset, ni si hubo RLHF, DPO u otras fases de alineamiento. Lo único que se puede afirmar con certeza es que se trata de un modelo de mezcla de expertos: la sección de roofline indica explícitamente que "the 4-stream ceiling of this mixture-of-experts model assumes the four streams route to the same experts".
+No hay información sobre la arquitectura interna, el número de parámetros ni el proceso de entrenamiento del modelo base en la documentación disponible. La etiqueta `inkling2_loop` sugiere que el checkpoint pertenece a la familia Inkling-2 y que el motor Loom lo trata mediante un bucle de inferencia específico, pero no se detalla en qué consiste.
 
-La innovación técnica relevante está en la capa de despliegue, no en el modelo. El paquete incluye decodificación especulativa DFlash con profundidad 3, activada por defecto, usando como drafter `unsloth/Inkling-2-Mini-GGUF`. También incorpora un modo de razonamiento con niveles de esfuerzo (`none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`; por defecto `high`) y un backend de ejecución con espera activa de finalizaciones de GPU (`completion_spin_ns=4294967295`) y pool de memoria fijo (`--pool_backing=fixed`). El checkpoint base se describe como "derisked", sin que la model card aclare qué implica ese término.
+Lo que sí está documentado es la capa de optimización de inferencia: el paquete habilita decodificación especulativa con un drafter DFlash a profundidad 3 en las filas de un solo stream, y recomienda la opción `completion_spin_ns=4294967295` (espera activa de completions en GPU, con consumo de CPU mientras hay trabajo en vuelo) junto con `--pool_backing=fixed`, que reserva el pool de memoria por adelantado en lugar de crecer de forma elástica. En las pruebas de 4 streams la decodificación especulativa se desactiva en ambos motores.
 
 ## Capacidades
 
-- Generación de texto conversacional mediante API compatible con OpenAI (`/v1/chat/completions`).
-- Tool calling en formato OpenAI (`tools` y `tool_calls`).
-- Razonamiento con modo thinking activado por defecto, desactivable con `chat_template_kwargs: {"enable_thinking": false}`.
-- Control granular del esfuerzo de razonamiento mediante `reasoning_effort` (siete niveles).
-- Decodificación especulativa DFlash con profundidad 3 para acelerar la generación.
-- Servicio multi-stream: soporta al menos 4 peticiones concurrentes con agregación de throughput.
-- Capacidades multilingües: no disponible.
-- Visión, audio u otras modalidades: no disponible.
+- Generación de texto conversacional vía API compatible con OpenAI (`/v1/chat/completions` en `127.0.0.1:8080`).
+- Modo de razonamiento opcional: la plantilla de chat acepta `enable_thinking`, desactivado en el ejemplo de la ficha.
+- Procesamiento de prompts largos: se han medido prefills de documentos de 1k, 2k, 8k, 16k y 32k tokens.
+- Servicio concurrente: 4 streams paralelos con decodificación agregada medida.
+- Decodificación especulativa mediante drafter DFlash (profundidad 3).
+- No se documentan tool calling, function calling, capacidades de agente, visión, audio ni multilingüismo.
 
 ## Casos de uso
 
-- Servicio local de chat en hardware AMD integrado: el paquete está optimizado para una APU Ryzen AI Max+ 395 con 228 GB/s de ancho de banda, lo que permite desplegar un MoE cuantizado en un equipo de sobremesa sin GPU discreta.
-- Asistentes con razonamiento configurable: el parámetro `reasoning_effort` permite bajar a `minimal` o `none` en tareas simples y subir a `high` o `max` en problemas complejos, ajustando coste y latencia por petición.
-- Procesamiento de documentos largos: el prefill medido de 2205,6 tok/s en documentos de 8k tokens hace viable resumir o extraer información de contratos, informes o artículos dentro de la ventana de 32k.
-- Integración en pipelines con herramientas: el soporte de `tools` y `tool_calls` en formato OpenAI permite conectar el modelo a funciones externas (consultas a bases de datos, APIs internas) sin adaptadores propietarios.
-- Atención al cliente multi-turno: la ventana de 32k tokens y el soporte de 4 streams concurrentes permiten gestionar varias conversaciones simultáneas con contexto acumulado.
-- Prototipado rápido con clientes OpenAI: al exponer `/v1/chat/completions`, cualquier SDK compatible con OpenAI puede apuntar a `127.0.0.1:8080` sin cambios de código.
-- Evaluación comparativa de motores de inferencia: el paquete incluye metodología y cifras frente a llama.cpp ROCm, útil para decidir el stack de serving en hardware AMD.
+- Asistente conversacional local en un PC con APU AMD Strix Halo: el paquete se sirve con `loom-serve` sobre `amdgpu://` y expone una API compatible con OpenAI, de modo que cualquier cliente que hable el protocolo de chat completions puede conectarse sin adaptadores.
+- Procesamiento de documentos largos en local: con 2205,6 tok/s de prefill en documentos de 8k y contexto de hasta 32k, resulta adecuado para resumir o extraer información de contratos, informes o transcripciones sin enviar datos a la nube.
+- Servicio multiusuario de baja concurrencia: con 111,8 tok/s agregados en 4 streams, puede atender a un equipo pequeño de desarrollo o investigación que comparta una única máquina.
+- Evaluación comparativa de motores de inferencia: el paquete incluye metodología reproducible frente a llama.cpp ROCm, por lo que sirve como banco de pruebas para medir el impacto de la decodificación especulativa y de la espera activa en hardware AMD.
+- Prototipado de aplicaciones de chat con modo de razonamiento conmutable: el parámetro `enable_thinking` permite activar o desactivar el razonamiento por petición, útil para alternar entre respuestas rápidas y respuestas más elaboradas.
+- Inferencia en entornos sin GPU NVIDIA: al ejecutarse sobre ROCm/HRX en gfx1151, cubre despliegues donde CUDA no está disponible y las pilas habituales no ofrecen soporte.
 
 ## Benchmarks y rendimiento
 
-Mediciones publicadas en la model card, sobre AMD Ryzen AI Max+ 395 con Radeon 8060S, Pop!_OS 24.04, hrx-loom 0.3.0, comparando contra llama.cpp ROCm `strix-llama.cpp/b13602` con el mismo GGUF y la misma máquina:
+Mediciones publicadas por el autor en AMD Ryzen AI Max+ 395 con Radeon 8060S, Pop!_OS 24.04, hrx-loom 0.3.0, frente a llama.cpp ROCm `strix-llama.cpp/b13602` con los mismos prompts y la misma sesión. Loom con DFlash profundidad 3 en las filas de un stream; llama.cpp sin drafting. Valores medianos de una sesión (4 streams: mediana de 4).
 
-| Métrica | llama.cpp | Loom | Margen vs mejor llama.cpp | Roofline | % de roofline |
+| Metrica | llama.cpp | Loom | Margen vs mejor llama.cpp | Roofline | % del roofline |
 |---|---|---|---|---|---|
 | Decode tok/s, prompt corto | 22,9 | 48,1 | +110 % | 98,5 | 49 % |
 | Decode tok/s, contexto 2k | — | — | — | 93,8 | — |
@@ -63,49 +62,49 @@ Mediciones publicadas en la model card, sobre AMD Ryzen AI Max+ 395 con Radeon 8
 | Prefill tok/s, documento 16k | — | — | — | 8642,8 | — |
 | Prefill tok/s, documento 32k | — | — | — | 8020,5 | — |
 | 4 streams, decode agregado tok/s | 49,3 | 111,8 | +127 % | 379,1 | 29 % |
-| Tokens draft aceptados (speculative decoding) | — | — | — | n/a | n/a |
+| Tokens borrador aceptados (spec decoding) | — | — | — | n/a | n/a |
 
-Notas metodológicas: los valores son la mediana de una sesión (4 streams: mediana de 4); Loom usa DFlash profundidad 3 en las filas de un stream y llama.cpp no usa drafting; en las filas de 4 streams ambos motores van sin drafting; un margen dentro de ±3 % se considera empate. No hay datos de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible.
+El roofline se calcula para este GGUF en Strix Halo (gfx1151) a 228 GB/s y 44 TFLOP/s sostenidos a 85 W. No se publican resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- Hardware de referencia: AMD Ryzen AI Max+ 395 con Radeon 8060S (gfx1151), 228 GB/s de ancho de banda y 44 TFLOP/s sostenidos a 85 W.
-- VRAM estimada: no disponible; el tamaño del repo es 0,0 GB (solo metadatos del paquete), y el GGUF real reside en el repositorio base.
-- GPU recomendadas: APU AMD Strix Halo (gfx1151) según las pruebas publicadas; compatibilidad con GPUs discretas AMD no documentada.
-- GPU de consumo: no hay datos sobre RTX 4090 u otras GPUs NVIDIA; el paquete está orientado a AMD (`--device=amdgpu://`).
-- Despliegue: `loom-serve` con `hrx-loom>=0.3.0` (instalable vía `pipx install "hrx-loom[hf]>=0.3.0"`); el paquete se obtiene con `loom-fetch huggingface:...:chat --materialize=copy`.
-- Latencia y throughput: 48,1 tok/s en decodificación de contexto corto y 2205,6 tok/s de prefill en documentos de 8k sobre el hardware de referencia; 111,8 tok/s agregados con 4 streams.
-- Configuración de servidor: `--pool_backing=fixed` y `completion_spin_ns=4294967295` (espera activa, consume CPU mientras hay trabajo en GPU).
+- VRAM: no disponible. El modelo se ejecuta sobre memoria unificada de un APU AMD Ryzen AI Max+ 395 con gráficos Radeon 8060S; el tamaño exacto del GGUF UD-Q4_K_XL no se indica en la ficha.
+- GPU recomendadas: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151) es la única plataforma validada en las mediciones. No hay datos para A100, H100 ni RTX 4090.
+- GPU de consumo: sí, en el sentido de que corre en un APU de consumo con memoria unificada; no hay confirmación de funcionamiento en GPUs discretas de consumo.
+- Despliegue: exclusivamente mediante `hrx-loom` (>=0.3.0) con `loom-fetch` y `loom-serve`; la ficha marca `inference: false` para la librería estándar. No se documenta soporte en vLLM, TGI, Ollama ni llama.cpp para este paquete concreto (llama.cpp solo aparece como referencia comparativa).
+- Throughput medido: 48,1 tok/s de decodificación con prompt corto, 2205,6 tok/s de prefill con 8k y 111,8 tok/s agregados con 4 streams. No se publican latencias por petición.
+- Ajustes recomendados: `--device=amdgpu://?completion_spin_ns=4294967295` y `--pool_backing=fixed`; en hrx-loom 0.3.x debe omitirse `--parameter_mode=preload`, que solo existe en 0.2.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Blackfrost-AI-Inkling-2-Mini-Derisked-loom | no disponible (MoE) | 32k | 48,1 tok/s decode; 2205,6 tok/s prefill 8k (Strix Halo) | Apache 2.0 | Hugging Face (paquete Loom) |
-| llama.cpp ROCm (mismo GGUF) | no disponible (MoE) | 32k | 22,9 tok/s decode; 229,6 tok/s prefill 8k (Strix Halo) | Apache 2.0 (del modelo) | Motor de inferencia de código abierto |
-| Checkpoint base `Blackfrost-AI/Inkling-2-Mini-Derisked` | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+No se dispone de datos de modelos comparables en la información proporcionada. La única comparación publicada es de motor de inferencia (Loom frente a llama.cpp ROCm) sobre el mismo GGUF, no de modelos distintos.
 
-La comparativa de rendimiento se limita al mismo modelo servido por dos motores distintos; no hay datos de calidad frente a otros modelos de la misma categoría.
+| Aspecto | Este paquete (Loom) | llama.cpp ROCm (mismo GGUF) |
+|---|---|---|
+| Decode tok/s, prompt corto | 48,1 | 22,9 |
+| Prefill tok/s, documento 8k | 2205,6 | 229,6 |
+| 4 streams, decode agregado | 111,8 | 49,3 |
+| Decodificacion especulativa | DFlash profundidad 3 | no activada en la comparacion |
+| Contexto configurado | 32 768 | 32 768 (`-c 32768 -np 4 --kv-unified`) |
 
 ## Limitaciones y advertencias
 
-- No hay información sobre sesgos, composición del dataset ni evaluación de seguridad del modelo base.
-- Riesgo de alucinación no cuantificado; no se han publicado evaluaciones de fidelidad factual.
-- Idiomas soportados no documentados; no se puede asumir un rendimiento correcto en castellano sin pruebas.
-- El paquete está pensado para AMD Strix Halo; su funcionamiento en otras GPUs o en CPU no está documentado.
-- La espera activa (`completion_spin_ns=4294967295`) consume CPU de forma intensiva mientras hay trabajo en GPU, lo que afecta al rendimiento global del sistema.
-- Algunas configuraciones de la model card son específicas de la versión 0.3.x de hrx-loom (por ejemplo, omitir `--parameter_mode=preload`, exclusivo de 0.2).
-- La decodificación especulativa depende de un drafter externo (`unsloth/Inkling-2-Mini-GGUF`); su disponibilidad y compatibilidad deben verificarse.
-- Los benchmarks publicados son de una única sesión y de un solo operador; no hay reproducciones independientes.
-- Aunque la licencia es Apache 2.0, conviene verificar la licencia del checkpoint base antes de uso comercial.
-- El repositorio tiene 0,0 GB: no contiene pesos, solo el paquete de despliegue; hay que descargar el GGUF desde el repositorio base.
+- El paquete es específico del motor Loom y de AMD ROCm; no es portable a otras pilas de inferencia sin conversión.
+- Las mediciones provienen de una única máquina y una única sesión (mediana de 1 sesión; 4 streams, mediana de 4), sin barrido de ajustes en ninguno de los dos motores.
+- La comparación no es simétrica: Loom usa decodificación especulativa DFlash en las filas de un stream y llama.cpp no, por lo que parte del margen se debe a esa elección y no solo al motor.
+- El margen se calcula frente al mejor backend de llama.cpp disponible (ROCm o Vulkan); en varias filas solo hay un backend válido y en otras no hay medición.
+- No hay datos de parámetros, contexto nativo, idiomas ni calidad (benchmarks) del modelo base, lo que impide evaluar su idoneidad para tareas concretas.
+- Riesgo de alucinación y sesgos: no evaluados ni documentados en la información disponible.
+- Licencia Apache 2.0 en el paquete; no se detallan restricciones adicionales del modelo base Blackfrost-AI/Inkling-2-Mini-Derisked.
+- El autor solicita donaciones y ofrece packs personalizados por correo; se trata de contenido promocional de la model card, no de una característica técnica.
+- Las etiquetas `strix-halo`, `speculative-decoding` y `dflash` indican que el rendimiento publicado no es extrapolable a otras GPU AMD.
 
 ## Enlaces
 
-- Paquete Loom en Hugging Face: https://huggingface.co/johnlockejrr/Blackfrost-AI-Inkling-2-Mini-Derisked-loom
-- GGUF base: https://huggingface.co/johnlockejrr/Blackfrost-AI-Inkling-2-Mini-Derisked-GGUF
+- Repositorio Hugging Face: https://huggingface.co/johnlockejrr/Blackfrost-AI-Inkling-2-Mini-Derisked-loom
+- Modelo base GGUF: https://huggingface.co/johnlockejrr/Blackfrost-AI-Inkling-2-Mini-Derisked-GGUF
 - Checkpoint original: https://huggingface.co/Blackfrost-AI/Inkling-2-Mini-Derisked
-- Drafter de decodificación especulativa: https://huggingface.co/unsloth/Inkling-2-Mini-GGUF
-- Repositorio de hrx-system / Loom: https://github.com/ROCm/hrx-system
-- Workflow loom-skills: https://github.com/loom-fun/loom-skills
-- Sitio del ecosistema Loom: https://loom-fun.github.io/loom-dev/
+- Motor Loom (ROCm/hrx-system): https://github.com/ROCm/hrx-system
+- Flujo loom-skills: https://github.com/loom-fun/loom-skills
+- Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/
+- Donaciones del autor: https://ko-fi.com/johnlockejrr

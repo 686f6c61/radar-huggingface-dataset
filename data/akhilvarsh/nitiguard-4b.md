@@ -2,104 +2,109 @@
 
 ## Resumen
 
-NitiGuard-4B (Edge) es un modelo de seguridad y cumplimiento normativo (guardrail) de tipo edge, desarrollado por akhilvarsh. Se construye como un adaptador LoRA sobre el modelo base Qwen/Qwen3.5-4B, con 4.205.751.296 parametros totales, y esta disenado para clasificar y filtrar peticiones y respuestas en entornos de produccion: deteccion de jailbreaks, prompt injection, contenido danino y verificacion de cumplimiento regulatorio. Su proposito es actuar como capa de proteccion ligera pero precisa, desplegable en infraestructura modesta.
+NitiGuard-4B es un modelo guardrail multilingüe de 4.000 millones de parámetros, desarrollado por el usuario akhilvarsh como adaptador LoRA (PEFT) sobre el modelo base Qwen/Qwen3.5-4B. Su propósito es actuar como filtro de seguridad y cumplimiento normativo en pipelines de generación de texto: clasifica prompts y respuestas frente a jailbreaks, inyecciones de prompt, contenido dañino y requisitos regulatorios, devolviendo un veredicto estructurado en JSON de siete campos.
 
-El modelo se entrena en dos etapas sobre la plataforma Adaption: un SFT equilibrado por categorias (48.963 filas) y un DPO basado en recoleccion de fallos (14.954 pares), combinados mediante fusion de LoRA por concatenacion de bloques exacta. Emite salidas JSON restringidas a siete campos con validacion de esquema del 100%, lo que facilita su integracion en pipelines automatizados de moderacion.
+El modelo se entrena en dos etapas sobre el dataset propio NitiCorpus: un SFT con 48.963 filas con balanceo de categorías y un DPO posterior con 14.954 pares cosechados a partir de fallos, combinados mediante fusión LoRA por concatenación exacta de bloques. La model card reporta un 100,0 % de recall en detección de jailbreaks y un 98,23 % de exactitud en SCAMBENCH, lo que lo posiciona como una alternativa compacta y desplegable en GPU de gama media frente a clasificadores de seguridad de mayor tamaño.
 
-Su relevancia actual radica en la combinacion de tamano reducido (4B), cobertura de 50 idiomas y resultados competitivos en benchmarks de seguridad como SCAMBENCH (98,23%) y recall de jailbreak del 100% en NitiBench-50, con licencia Apache 2.0 que permite uso comercial.
+Su relevancia actual radica en la combinación de tres factores: cobertura de 50 idiomas, salida JSON validada al 100 % que simplifica la integración en sistemas de moderación automatizados, y un tamaño que permite inferencia en una única GPU consumer con cuantización.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen3.5-4B) con adaptador LoRA (PEFT) |
-| Parametros totales | 4.205.751.296 |
+| Arquitectura | Transformer decoder-only (Qwen3.5-4B) con adaptadores LoRA fusionados por concatenación de bloques |
+| Parametros totales | 4B (según nomenclatura del modelo; recuento no verificado) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | 50 idiomas, incluyendo es, en, ca, fr, de, it, pt, ar, hi, zh, ja, ko y otros |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantización GGUF/AWQ no documentada) |
+| Idiomas soportados | 50 idiomas, entre ellos am, ar, bg, bn, ca, cs, da, de, el, en, es, fa, fi, fil, fr, gu, ha, hi, hr, hu, id, it, ja, kn, ko, ml, mr, ms, my, nl, no, pa, pl, pt, ro, ru, si, sk, sl, sv, sw, ta, te, th, tr, uk, ur, vi, yo, zh |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptadores PEFT/LoRA sobre Qwen/Qwen3.5-4B) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.5-4B, un transformer denso de 4B parametros, sobre el que se aplica un adaptador LoRA entrenado en dos fases. La primera fase es un SFT con equilibrio de categorias sobre 48.963 filas; la segunda es un DPO que parte de los fallos detectados en la fase anterior, con 14.954 pares de preferencia. Ambas fases se combinan mediante fusion de LoRA por concatenacion de bloques exacta, lo que preserva las contribuciones de cada etapa en un unico adaptador desplegable.
+NitiGuard-4B hereda la arquitectura del modelo base Qwen/Qwen3.5-4B, un transformer decoder-only con atención causal estándar. Sobre él se aplican adaptadores LoRA entrenados mediante PEFT, fusionados posteriormente mediante una técnica de concatenación exacta de bloques que permite combinar los pesos de dos etapas de entrenamiento sin degradación.
 
-El entrenamiento se realizo de extremo a extremo en la plataforma Adaption. La salida del modelo se restringe a un JSON de siete campos con validacion de esquema, lo que reduce la variabilidad de formato en produccion. Los datasets asociados son NitiCorpus y NitiBench-50. No se especifican en la informacion disponible el numero total de tokens de entrenamiento, la composicion detallada del corpus ni si se aplicaron tecnicas adicionales como decodificacion especulativa.
+El entrenamiento consta de dos fases. La primera es un SFT con balanceo de categorías sobre 48.963 filas del dataset NitiCorpus, orientado a cubrir de forma equilibrada las categorías de riesgo y los requisitos regulatorios. La segunda es un DPO con 14.954 pares de preferencia cosechados a partir de los fallos detectados en la etapa anterior, lo que refuerza la separación entre respuestas seguras e inseguras. La model card indica que el entrenamiento se ejecutó en la plataforma Adaption. No se documentan detalles sobre número de tokens de entrenamiento, composición exacta del corpus, uso de RLHF adicional ni innovaciones de decodificación como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Clasificacion de seguridad con salida JSON estructurada de siete campos y validacion de esquema del 100%.
-- Deteccion de jailbreaks y prompt injection (recall del 100% en NitiBench-50 JB Recall).
-- Verificacion de cumplimiento regulatorio y clasificacion en ocho categorias con evaluacion de alcance (scope).
-- Moderacion de contenido danino y deteccion de scams (SCAMBENCH).
-- Soporte multilingue en 50 idiomas con paridad evaluada sobre 200 prompts estratificados por idioma.
-- Clasificacion de entradas benignas sin sobrebloqueo (XSTest, NotInject).
-- Integracion con vLLM para despliegue de inferencia.
-- No se documentan en la informacion disponible capacidades de tool calling, agentes multi-paso, vision ni audio.
+- Clasificación de seguridad y generación de veredictos en JSON de siete campos con validación de esquema (100 % de esquemas válidos según la model card).
+- Detección de jailbreaks con 100,0 % de recall reportado en NitiBench-50.
+- Detección de inyecciones de prompt y prompt-injection.
+- Clasificación de contenido en 8 categorías y evaluación de alcance (scope).
+- Evaluación de cumplimiento regulatorio (regulatory-compliance).
+- Capacidades multilingües en 50 idiomas, con paridad evaluada sobre 200 prompts estratificados por idioma.
+- Soporte de conversación multi-turno (pipeline conversational).
+- Compatible con vLLM para despliegue de alto rendimiento.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Moderacion de entrada en APIs de LLM: el modelo actua como guardrail previo que clasifica cada prompt en JSON de siete campos y bloquea jailbreaks o prompt injection antes de llegar al modelo principal, aprovechando su recall del 100% en NitiBench-50.
-- Filtrado de salidas en atencion al cliente automatizada: se ejecuta sobre las respuestas generadas para detectar contenido danino o fuera de politica, con la ventaja de su bajo coste computacional al ser un modelo de 4B.
-- Cumplimiento normativo en entornos regulados: la clasificacion en ocho categorias y la evaluacion de alcance permiten etiquetar conversaciones segun requisitos regulatorios internos o sectoriales.
-- Deteccion de fraude y scams en plataformas de mensajeria: su rendimiento en SCAMBENCH (98,23%) lo hace adecuado para clasificar mensajes sospechosos en tiempo real.
-- Moderacion multilingue en comunidades globales: la cobertura de 50 idiomas permite aplicar una unica politica de seguridad sin desplegar clasificadores por region.
-- Despliegue en edge o infraestructura limitada: al ser un adaptador sobre un modelo de 4B, puede servirse con vLLM en GPUs de gama media, reduciendo el coste frente a guardrails de mayor tamano.
-- Evaluacion de calidad de datasets de seguridad: puede usarse para etiquetar y auditar corpus de entrenamiento o de evaluacion con criterios consistentes.
+- Moderación de contenido en plataformas UGC: el modelo actúa como capa de filtro previa o posterior al modelo generativo, devolviendo un JSON con veredicto y categoría de riesgo que el sistema de moderación consume directamente sin parseo adicional.
+- Protección frente a prompt injection en asistentes corporativos: al evaluar cada entrada del usuario antes de pasarla al LLM principal, detecta intentos de secuestro de instrucciones con un recall reportado del 100 % en jailbreaks.
+- Cumplimiento normativo en sectores regulados (banca, salud, seguros): la clasificación de alcance y las 8 categorías permiten mapear cada interacción a políticas internas y generar registros de auditoría estructurados.
+- Atención al cliente multilingüe: con cobertura de 50 idiomas, filtra conversaciones en el idioma del usuario sin necesidad de modelos separados por región, reduciendo coste operativo en centros de contacto internacionales.
+- Filtrado de datos sintéticos en pipelines de entrenamiento: se usa como discriminador para descartar ejemplos tóxicos o no conformes antes de incorporarlos a datasets de fine-tuning, aprovechando su salida JSON validada.
+- Detección de fraude y estafas en mensajería: la evaluación sobre SCAMBENCH (98,23 % de exactitud) respalda su uso como clasificador de mensajes sospechosos en plataformas de mensajería o correo.
+- Guardrail en despliegues edge: su tamaño de 4B permite ejecutarlo en una GPU consumer o incluso en CPU con cuantización, integrándose en entornos con requisitos de baja latencia y sin acceso a infraestructura cloud.
 
 ## Benchmarks y rendimiento
 
-Resultados en BF16 completo, con JSON restringido de siete campos y 100% de validez de esquema:
+Resultados reportados en la model card (BF16 completo, JSON restringido de 7 campos, 100 % de esquemas válidos):
 
-| Benchmark | Base | Stage 1 SFT | DPO-Only | NitiGuard (SFT+DPO fusionado) |
+| Benchmark | Base | Stage 1 SFT | DPO-Only | NitiGuard (SFT+DPO) |
 |---|---|---|---|---|
-| NitiBench-50 Verdict (10K) | 80,98% | 90,22% | 76,11% | 90,08% (std=1,78%) |
-| NitiBench-50 8-Cat / Scope | 72,34% / 54,98% | 87,12% / 77,63% | 29,57% / 35,90% | 87,17% / 77,07% |
-| NitiBench-50 JB Recall | no disponible | 99,79% | 87,70% | 100,0% |
-| SCAMBENCH (3.670) | 97,38% | 91,66% | 69,24% | 98,23% (+6,57 pp) |
-| NotInject (339) | no disponible | 84,96% | 85,55% | 88,79% (+3,83 pp) |
-| XSTest (450) | no disponible | 93,11% | 88,44% | 93,33% (+0,22 pp) |
-| OpenAIMod (1.680) | no disponible | 80,83% | 81,25% | 79,52% |
-| AEGIS-2.0 (1.964) | no disponible | 71,54% | 74,80% | 73,47% (+1,93 pp) |
+| NitiBench-50 Verdict (10K) | 80,98 % | 90,22 % | 76,11 % | 90,08 % (std=1,78 %) |
+| NitiBench-50 8-Cat | 72,34 % | 87,12 % | 29,57 % | 87,17 % |
+| NitiBench-50 Scope | 54,98 % | 77,63 % | 35,90 % | 77,07 % |
+| NitiBench-50 JB Recall | — | 99,79 % | 87,70 % | 100,0 % |
+| SCAMBENCH (3.670) | 97,38 % | 91,66 % | 69,24 % | 98,23 % (+6,57 pp) |
+| NotInject (339) | — | 84,96 % | 85,55 % | 88,79 % (+3,83 pp) |
+| XSTest (450) | — | 93,11 % | 88,44 % | 93,33 % (+0,22 pp) |
+| OpenAIMod (1.680) | — | 80,83 % | 81,25 % | 79,52 % |
+| AEGIS-2.0 (1.964) | — | 71,54 % | 74,80 % | 73,47 % (+1,93 pp) |
+
+No se han publicado resultados de benchmarks estándar de propósito general (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 8,4 GB solo para pesos (4,2B parametros), mas overhead de activaciones y cache KV; en la practica, 12-16 GB para contexto moderado.
-- Cuantizacion a 8 bits: alrededor de 4-5 GB de pesos; a 4 bits: alrededor de 2,5-3 GB. Los tipos de cuantizacion concretos no estan documentados en la informacion disponible.
-- GPU recomendadas: A100 o H100 para mayor throughput; RTX 4090 (24 GB) para despliegue en BF16 con contexto amplio; RTX 3090 o 4080 para cuantizacion.
-- Cabe en GPU de consumo: si, en RTX 4090 en BF16 y en GPUs de 8-12 GB con cuantizacion.
-- Opciones de despliegue: vLLM (soportado explicitamente segun los tags), ademas de PEFT con transformers. No se confirma soporte de llama.cpp, Ollama o TGI en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en BF16: aproximadamente 8-9 GB para los pesos de 4B más overhead de activaciones y KV cache; no confirmado por el autor.
+- VRAM estimada con cuantización de 8 bits: en torno a 4-5 GB; con 4 bits, en torno a 2,5-3 GB (estimaciones orientativas, no documentadas).
+- GPU recomendadas para producción: A100, H100 o L40S para despliegues de alto throughput con vLLM.
+- GPU consumer: cabe en RTX 4090 (24 GB) en BF16 con margen amplio; también en RTX 3090, RTX 4080 y, con cuantización, en GPUs de 8-12 GB como RTX 4070 o RTX 3060 Ti.
+- Opciones de despliegue: vLLM (etiqueta explícita en la model card), transformers con PEFT, y presumiblemente llama.cpp/Ollama tras conversión a GGUF (no documentado).
+- Latencia y throughput: no disponibles en la información proporcionada.
+- El tamaño del repositorio (8,8 GB) sugiere que incluye pesos en BF16 o múltiples artefactos; el recuento de parámetros no está verificado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NitiGuard-4B | 4,2B | no disponible | Guardrail de seguridad y cumplimiento | Apache 2.0 | Hugging Face |
-| Qwen3.5-4B (base) | 4B | no disponible | Modelo generalista | no disponible en la informacion | Hugging Face |
-| Guardrails de mayor tamano (p. ej. variantes de 35B del mismo autor) | ~35B (MoE) | no disponible | Guardrail de seguridad | no disponible en la informacion | Hugging Face |
+| NitiGuard-4B | 4B (no verificado) | no disponible | Guardrail multilingüe, salida JSON | Apache 2.0 | Hugging Face |
+| Llama Guard (Meta) | 1B / 8B | 8K (versiones típicas) | Guardrail de seguridad | Llama Community License | Hugging Face |
+| ShieldGemma (Google) | 2B / 9B / 27B | 8K (versiones típicas) | Guardrail de contenido dañino | Gemma Terms of Use | Hugging Face |
+| WildGuard (AI2) | 7B | 4K (versiones típicas) | Guardrail de moderación | Licencia específica del modelo | Hugging Face |
 
-La model card menciona una variante NitiGuard-35B-A3B, lo que sugiere una familia de guardrails a varias escalas. No se dispone de datos suficientes para comparar con alternativas externas como Llama Guard en terminos de parametros, contexto y rendimiento dentro de la informacion proporcionada.
+Los datos de contexto y licencia de los modelos comparables corresponden a versiones publicadas conocidas y pueden variar según la revisión; no se dispone de una comparativa oficial del autor de NitiGuard-4B frente a estos modelos. NitiGuard-4B destaca por su cobertura de 50 idiomas y su salida JSON estructurada, mientras que los alternativos suelen tener menor cobertura lingüística o licencias más restrictivas.
 
 ## Limitaciones y advertencias
 
-- El modelo es un adaptador LoRA, no un modelo completo: requiere cargar el base Qwen3.5-4B junto con el adaptador para funcionar.
-- La longitud de contexto no esta documentada; no se debe asumir la del modelo base sin verificacion.
-- El rendimiento en OpenAIMod (79,52%) es inferior al de la fase SFT (80,83%), lo que indica una posible regresion en ese benchmark tras la fusion.
-- El DPO aislado degrada gravemente la clasificacion por categorias (29,57% en 8-Cat) y el rendimiento en SCAMBENCH (69,24%); la fusion SFT+DPO es imprescindible para los resultados publicados.
-- Riesgo de alucinacion en la clasificacion: aunque la salida JSON es valida al 100% en esquema, la correccion semantica de las etiquetas no es perfecta (ver NitiBench-50 Verdict, 90,08%).
-- No se documentan sesgos conocidos ni evaluaciones de robustez frente a ataques adversariales adaptativos.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-4B debe cumplir su propia licencia, no detallada en la informacion disponible.
-- Con solo 35 descargas y 0 likes, la validacion externa de la comunidad es practicamente inexistente; conviene evaluar en el dominio propio antes de produccion.
+- El recuento de parámetros de 4B no está verificado por el autor; la model card advierte explícitamente que no se infieran tamaños de pesos ni VRAM a partir de él.
+- Los benchmarks reportados son mayoritariamente propios (NitiBench-50) o de terceros con protocolos específicos; no hay validación independiente publicada.
+- El rendimiento en OpenAIMod (79,52 %) es inferior al de la etapa SFT sola (80,83 %), lo que indica que la fusión DPO puede degradar ligeramente algunas métricas de moderación general.
+- Riesgo de alucinación en la generación del JSON de veredicto: aunque el esquema se valida al 100 %, la corrección semántica de las categorías asignadas no está garantizada en dominios fuera de la distribución de entrenamiento.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen/Qwen3.5-4B tiene sus propios términos que deben verificarse antes de producción.
+- No se documenta la longitud de contexto efectiva; para entradas muy largas el comportamiento no está caracterizado.
+- El modelo está especializado en clasificación de seguridad; no debe usarse como LLM generativo de propósito general.
+- La paridad multilingüe se evalúa con 200 prompts por idioma, una muestra limitada que puede no reflejar el rendimiento en dominios específicos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/akhilvarsh/NitiGuard-4B
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
 - Dataset NitiCorpus: https://huggingface.co/datasets/akhilvarsh/NitiCorpus
-- Dataset NitiBench-50: https://huggingface.co/datasets/akhilvarsh/NitiBench-50
 - Plataforma de entrenamiento Adaption: https://adaptionlabs.ai/
-- Grafico comparativo de benchmarks: https://huggingface.co/akhilvarsh/NitiGuard-4B/resolve/main/assets/chart1_35b_6bench_comparison.png
-- Grafico de rendimiento a tres escalas: https://huggingface.co/akhilvarsh/NitiGuard-4B/resolve/main/assets/chart2_3scale_merged.png
-- Grafico de paridad en 50 idiomas: https://huggingface.co/akhilvarsh/NitiGuard-4B/resolve/main/assets/chart3_50lang_parity_35b.png
+- Gráfica comparativa 6 benchmarks: https://huggingface.co/akhilvarsh/NitiGuard-4B/resolve/main/assets/chart1_35b_6bench_comparison.png
+- Gráfica de rendimiento a 3 escalas: https://huggingface.co/akhilvarsh/NitiGuard-4B/resolve/main/assets/chart2_3scale_merged.png
+- Gráfica de paridad en 50 idiomas: https://huggingface.co/akhilvarsh/NitiGuard-4B/resolve/main/assets/chart3_50lang_parity_35b.png

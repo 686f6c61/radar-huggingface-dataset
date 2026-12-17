@@ -2,103 +2,104 @@
 
 ## Resumen
 
-Inkling 2 Mini FLARE es un paquete de inferencia empaquetado y firmado para el runtime Flare, preparado a partir del modelo base `thinkingmachines/Inkling-2-Mini` (revision `ed40e7da625f594fc9c4990f5f66be24873c22d7`). No se trata de un modelo nuevo entrenado desde cero, sino de una distribucion optimizada de pesos y kernels CUDA compilados que permite servir el modelo multimodal (texto e imagen) sobre hardware NVIDIA DGX Spark con arquitectura GB10/SM121. Lo publica `local-inference-lab` bajo licencia Apache 2.0.
+Inkling-2-Mini-FLARE es un paquete de inferencia precompilado y firmado para el modelo multimodal Inkling 2 Mini de Thinking Machines, publicado por local-inference-lab bajo licencia Apache 2.0. No es un modelo entrenado desde cero, sino una distribucion optimizada del modelo base `thinkingmachines/Inkling-2-Mini` (revision `ed40e7da625f594fc9c4990f5f66be24873c22d7`) preparada especificamente para Flare, el runtime de inferencia en Rust de NVIDIA para sistemas DGX y GPU locales.
 
-El paquete esta disenado exclusivamente para el runtime Flare, escrito en Rust y desarrollado por NVIDIA, que carga pesos preparados y grafos de ejecucion CUDA capturados sin Python ni compilacion en tiempo de ejecucion. Esto implica que el formato no es compatible con Transformers, vLLM, SGLang ni llama.cpp: es un artefacto de despliegue cerrado a ese runtime y a esa plataforma de hardware concreta.
+El paquete incluye pesos cuantizados (NVFP4/MXFP8 con compresion de escalas CSF por experto), kernels CUDA compilados, grafos de ejecucion CUDA capturados y metadatos firmados. El modelo procesa texto e imagenes (torre de vision de 23 capas en BF16, hasta 4 imagenes concurrentes), admite hasta 1.048.576 tokens de contexto por peticion y soporta decodificacion especulativa DSpark con hasta 7 tokens draft.
 
-La relevancia actual reside en que demuestra un flujo de despliegue de modelos multimodales de contexto muy largo (hasta 1.048.576 tokens por peticion) en un unico equipo local con memoria unificada de 121 GiB, con decodificacion especulativa DSpark y una API compatible con OpenAI. El repositorio pesa 20,5 GB e incluye el paquete `gb10` de 19,08 GiB distribuido en 30 ficheros de carga de hasta 3,0 GiB cada uno.
+Su relevancia radica en que ofrece un despliegue de alto rendimiento sin Python ni compilacion en tiempo de ejecucion, con verificacion de firmas antes de cargar y una API compatible con OpenAI en `/v1` bajo el nombre `inkling-2-mini`. La contrapartida es que el formato es propietario de Flare: Transformers, vLLM, SGLang y llama.cpp no pueden cargarlo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (texto + vision); vision tower de 23 capas en BF16; detalles del backbone de texto no disponibles |
+| Arquitectura | Transformer multimodal con capas MoE (kernel fusionado `b12x.moe.situ_moe`); torre de vision de 23 capas en BF16 |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | 1.048.576 tokens (1M) por peticion |
-| Tipos de cuantizacion | Pesos preparados con formatos NVFP4 y MXFP8 (segun tags); KV cache en FP8 |
+| Tipos de cuantizacion | NVFP4, MXFP8; escalas de experto CSF con compresion inline de 16 filas sin scratch |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Paquete propietario de Flare (pesos preparados + kernels CUDA compilados + grafos de ejecucion capturados + metadatos firmados); no compatible con safetensors, GGUF ni otros formatos estandar |
+| Formato de pesos | Paquete propietario Flare (pesos preparados, kernels CUDA compilados, grafos CUDA capturados, metadatos firmados); no compatible con safetensors, GGUF, vLLM, SGLang, llama.cpp ni Transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es `thinkingmachines/Inkling-2-Mini`, un modelo multimodal de tipo image-text-to-text. La informacion disponible no detalla la arquitectura interna del backbone de lenguaje (numero de capas, dimension oculta, mecanismo de atencion), pero si confirma que incorpora una torre de vision de 23 capas en BF16 capaz de procesar hasta 4 imagenes concurrentes. El paquete FLARE no anade entrenamiento: redistribuye los pesos del modelo base en formatos NVFP4 y MXFP8 optimizados para los tensor cores de la arquitectura GB10/SM121.
+El modelo base es `thinkingmachines/Inkling-2-Mini`, un modelo multimodal de tipo image-text-to-text. La arquitectura combina un transformer con capas de mezcla de expertos (MoE) y una torre de vision de 23 capas en BF16 que acepta hasta 4 imagenes concurrentes. En la distribucion FLARE se emplean kernels fusionados `b12x.moe.situ_moe` con compresion de escalas CSF por experto (16 filas inline, sin memoria scratch) y cuantizacion NVFP4/MXFP8.
 
-La innovacion tecnica principal del paquete es el uso del runtime Flare: kernels CUDA precompilados, grafos de ejecucion capturados y verificacion de firmas del publicador antes de cargar. Ademas incorpora decodificacion especulativa DSpark con hasta 7 tokens de borrador (`mtp-draft-tokens 7`), lo que eleva la tasa de aceptacion y el throughput en decodificacion. No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si el modelo base paso por RLHF o DPO.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La innovacion destacable en esta distribucion es el uso de decodificacion especulativa DSpark con hasta 7 tokens draft, junto con kernels precompilados y grafos de ejecucion capturados que eliminan la compilacion en tiempo de ejecucion. El runtime verifica firmas del editor antes de cargar los pesos.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal: acepta entradas de texto e imagen (hasta 4 imagenes concurrentes).
-- Procesamiento de contexto muy largo: hasta 1.048.576 tokens por peticion, adecuado para documentos extensos o bases de codigo completas.
-- Decodificacion especulativa DSpark con hasta 7 tokens de borrador, que acelera la generacion.
-- Servicio mediante API compatible con OpenAI en la ruta `/v1`, bajo el nombre de modelo `inkling-2-mini`.
-- Concurrencia configurable (hasta `--max-concurrency 16` en el ejemplo de lanzamiento).
-- Capacidades de codigo y razonamiento de multiples pasos demostradas en la prueba de coding largo (Tetris PS4) citada en la model card.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
-- Modo thinking explicito: no disponible (la model card no menciona etiquetas think).
+- Generacion de texto y razonamiento multimodal (texto e imagenes).
+- Procesamiento de hasta 4 imagenes concurrentes mediante torre de vision de 23 capas en BF16.
+- Contexto de hasta 1.048.576 tokens por peticion, adecuado para documentos largos y conversaciones extensas.
+- Decodificacion especulativa DSpark con hasta 7 tokens draft por paso.
+- Servidor con API compatible con OpenAI en `/v1` bajo el nombre de modelo `inkling-2-mini`.
+- Modo de razonamiento extendido (la model card menciona ejecuciones de codigo con 16.384 tokens de pensamiento y etiquetas think).
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente multi-paso: no disponible en la informacion proporcionada.
+- Soporte multilingue: no disponible.
 
 ## Casos de uso
 
-- Asistencia sobre documentacion extensa: con 1M tokens de contexto, el modelo puede ingerir manuales tecnicos, contratos o expedientes completos en una sola peticion y responder preguntas cruzadas sin trocear el material.
-- Analisis de imagenes tecnicas: la torre de vision de 23 capas y el soporte de hasta 4 imagenes concurrentes permiten procesar capturas de pantalla, diagramas o fotografias junto a instrucciones textuales en tareas de soporte o documentacion.
-- Generacion de codigo en local: la prueba de coding largo (48.117 tokens de razonamiento y 11.883 de codigo a 78,80 tok/s) indica que el modelo puede abordar tareas de programacion de varios pasos en un equipo DGX Spark sin salir a la nube.
-- Despliegue de API interna compatible con OpenAI: al exponer `/v1` con el nombre `inkling-2-mini`, se puede integrar como backend en herramientas que ya hablan el protocolo OpenAI (clientes, orquestadores de agentes, frameworks de evaluacion) sin adaptadores.
-- Procesamiento por lotes con concurrencia moderada: con `--max-concurrency 16` y 4,29M tokens de KV cache FP8 en vivo, es viable atender varias conversaciones simultaneas en un solo equipo; medido a `c=8` alcanza 125,5 tok/s agregados.
-- Prototipado de agentes con contexto largo: la combinacion de contexto de 1M tokens, decodificacion especulativa y API compatible permite construir agentes que mantengan historiales extensos y trazas de herramientas en memoria sin resumir.
-- Investigacion en entornos air-gapped: la verificacion de firmas y la ausencia de dependencias Python facilitan desplegar el modelo en redes aisladas con garantias de integridad del paquete.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 1M tokens, lo que permite mantener el historial completo de un cliente y documentacion de producto sin truncar. La API compatible con OpenAI facilita la integracion con orquestadores existentes.
+- Analisis de documentos largos con imagenes: con 1M tokens de contexto y soporte de hasta 4 imagenes concurrentes, es adecuado para revisar contratos, informes o expedientes que combinan texto extenso y figuras o capturas.
+- Generacion de codigo en produccion: la model card reporta ejecuciones de coding con 16.384 tokens de razonamiento y decodificacion especulativa; puede integrarse en pipelines de CI/CD mediante la API `/v1`, aunque no hay datos publicados de tool calling.
+- Despliegue en estacion de trabajo local: en una RTX PRO 6000 Blackwell (96 GiB GDDR7) el paquete ocupa 18,52 GiB y alcanza 184,9 tok/s en decodificacion de un solo flujo, lo que permite servir asistencia de codigo o chat interno sin depender de la nube.
+- Despliegue en DGX Spark: con 121 GiB de memoria unificada y 4.554 tok/s de prefill en frio, es viable para prototipos y entornos de desarrollo en ARM64 con latencia aceptable.
+- Servicio de alto rendimiento con concurrencia: en gb202, con `--max-concurrency 32`, el rendimiento agregado llega a 1.971,1 tok/s, adecuado para servir a varios usuarios simultaneos en una sola GPU.
+- Procesamiento por lotes de imagenes y texto: el prefill en frio de 9.146 tokens a 19.916 tok/s en gb202 permite ingerir documentos rapidamente antes de generar respuestas.
 
 ## Benchmarks y rendimiento
 
-La model card no incluye resultados de benchmarks de precision (MMLU, HumanEval, GSM8K, etc.) y afirma explicitamente que no se ha ejecutado una evaluacion exhaustiva de exactitud sobre este nucleo preparado. Si se publican mediciones de rendimiento de inferencia en un unico DGX Spark GB10 (TP1, reserve 8G, 4,29M tokens KV FP8, `mtp-draft-tokens 7`):
+No se han publicado resultados de benchmarks de precision (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible; la model card indica explicitamente que no se ha ejecutado una evaluacion exhaustiva de precision sobre estos nucleos preparados. Si se publican mediciones de rendimiento del runtime:
 
-| Escenario | Metrica | Valor |
+| Metrica | gb202 (RTX PRO 6000 Blackwell) | gb10 (DGX Spark) |
 |---|---|---|
-| Decodificacion mono-flujo (`c=1`, 512 tok) | Throughput | 55,9 tok/s |
-| Decodificacion mono-flujo (`c=1`, 512 tok) | TTFT | 135,7 ms |
-| Prefill en frio (8.707 tokens, chunks de 8.192) | Throughput | 4.321 tok/s |
-| Prefill en frio (8.707 tokens, chunks de 8.192) | TTFT | 2,02 s |
-| Decodificacion concurrente `c=4` (256 tok/flujo) | Agregado | 78,7 tok/s |
-| Decodificacion concurrente `c=8` (256 tok/flujo) | Agregado | 125,5 tok/s |
-| Coding largo Tetris PS4 (60K tokens) | Global | 60,45 tok/s |
-| Coding largo Tetris PS4 (razonamiento) | 48.117 tokens | 57,15 tok/s |
-| Coding largo Tetris PS4 (codigo) | 11.883 tokens | 78,80 tok/s |
-| Coding largo Tetris PS4 | Tokens/paso medio | 5,08 |
-| Coding largo Tetris PS4 | Pico | 131,04 tok/s |
+| Decodificacion c=1 (512 tok prosa) | 184,9 tok/s (32,3 ms TTFT) | no disponible |
+| Prefill en frio (9.146 tokens) | 19.916 tok/s (0,46 s TTFT) | 4.554 tok/s (2,01 s TTFT) |
+| Decodificacion concurrente c=4 | 531,7 tok/s | 111,4 tok/s |
+| Decodificacion concurrente c=8 | 828,9 tok/s | 190,7 tok/s |
+| Decodificacion concurrente c=16 | 1.391,2 tok/s | no disponible |
+| Decodificacion concurrente c=32 | 1.971,1 tok/s | no disponible |
+| Coding con 16.384 tokens de pensamiento (c=1) | 253,23 tok/s (12,74 ms/paso, 3,23 tok/paso) | 69,10 tok/s (51,46 ms/paso, 3,55 tok/paso) |
 
 ## Requisitos de hardware
 
-- Plataforma soportada: un unico NVIDIA DGX Spark con arquitectura GB10/SM121, Linux ARM64 (`aarch64`) y 121 GiB de memoria unificada. Es la unica revision publicada (`gb10`).
-- VRAM / memoria: el paquete `gb10` ocupa 19,08 GiB en disco (30 ficheros de carga de hasta 3,0 GiB). Con `reserve = 8G` y `C=16`, la KV cache FP8 en vivo alcanza 4.292.608 tokens (83,6 GiB).
-- GPU recomendadas: DGX Spark (GB10/SM121). No hay soporte declarado para A100, H100 ni RTX 4090; los kernels estan compilados para SM121.
-- Cabe en GPU de consumo: no disponible; el paquete esta atado a la plataforma GB10.
-- Opciones de despliegue: exclusivamente el runtime Flare (`flare-inference`, instalable desde `https://ppa.local-inference-lab.ai`), mediante `flare download` y `flare run`. No es compatible con vLLM, llama.cpp, Ollama, TGI, SGLang ni Transformers.
-- Latencia y throughput: medidos en un unico Spark; 55,9 tok/s en decodificacion mono-flujo con TTFT de 135,7 ms, y 125,5 tok/s agregados con `c=8`. El prefill en frio de 8.707 tokens tarda 2,02 s (4.321 tok/s).
+- VRAM: el paquete pesa 18,52 GiB en ambas revisiones (30 archivos de payload, todos los shards <= 2,98 GiB). La KV cache en FP8 en vivo ocupa 73,0 GiB en gb202 (3.655.680 tokens, C=32) y 83,8 GiB en gb10 (4.302.848 tokens, C=16, con reserva de 8G).
+- GPU soportadas: NVIDIA RTX PRO 6000 Blackwell (SM120 / GB202, 96 GiB GDDR7) en Linux x86_64 o aarch64; NVIDIA DGX Spark (SM121 / GB10, 121 GiB de memoria unificada) en Linux ARM64.
+- No cabe en GPU de consumo convencional: los requisitos minimos son una RTX PRO 6000 Blackwell o un DGX Spark; no hay soporte documentado para RTX 4090, A100 ni H100.
+- Despliegue: exclusivamente mediante el runtime Flare (`flare download` y `flare run`), instalado desde `https://ppa.local-inference-lab.ai`. No es compatible con vLLM, llama.cpp, Ollama, TGI, SGLang ni Transformers.
+- Latencia y throughput: segun las mediciones de la model card, 32,3 ms de TTFT en decodificacion c=1 en gb202, 0,46 s de TTFT en prefill de 9.146 tokens y hasta 1.971,1 tok/s agregados con 32 flujos concurrentes.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de otros modelos comparables ni resultados de precision que permitan una comparacion rigurosa. Como referencia estructural, este paquete se diferencia de las distribuciones convencionales del mismo modelo base en que no es portable: solo funciona sobre Flare y hardware GB10, mientras que las versiones en safetensors o GGUF del modelo base `thinkingmachines/Inkling-2-Mini` podrian cargarse en otros runtimes, aunque con menor optimizacion para esa plataforma.
+No se dispone de datos de parametros, contexto ni benchmarks del modelo base `thinkingmachines/Inkling-2-Mini` en la informacion proporcionada, por lo que no es posible comparar con alternativas de la misma categoria sin inventar cifras.
+
+| Modelo | Parametros | Contexto | Licencia | Formato / runtime |
+|---|---|---|---|---|
+| Inkling-2-Mini-FLARE | no disponible | 1.048.576 tokens | Apache 2.0 | Paquete Flare (solo runtime Flare) |
+| thinkingmachines/Inkling-2-Mini | no disponible | no disponible | no disponible | no disponible |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Formato no portable: los pesos preparados, kernels y grafos capturados solo los carga el runtime Flare; no se pueden convertir ni usar en vLLM, llama.cpp, Ollama, TGI, SGLang o Transformers.
-- Dependencia de hardware concreto: la revision `gb10` esta compilada para SM121/GB10 (DGX Spark, Linux ARM64). No hay garantia de funcionamiento en otras GPU NVIDIA.
-- Ausencia de evaluacion de exactitud: la model card afirma que no se ha ejecutado una evaluacion exhaustiva de precision sobre este nucleo preparado, por lo que el rendimiento cualitativo del modelo base no esta validado en este paquete.
-- Idiomas soportados no documentados: no se puede confirmar cobertura multilingue ni calidad por idioma.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; como en cualquier LLM, debe asumirse y mitigarse con verificacion externa en produccion.
-- Sesgos: no documentados.
-- Uso comercial: la licencia Apache 2.0 del repositorio lo permite, pero conviene verificar las condiciones del modelo base `thinkingmachines/Inkling-2-Mini` y del runtime Flare, que pueden tener terminos propios.
-- Verificacion de firmas: el runtime exige firmas del publicador; alterar el paquete o los metadatos impedira la carga.
-- Madurez: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta y fue creado y actualizado el mismo dia (2026-12-03), por lo que no hay historial de uso en produccion.
-- Concurrencia y memoria: la KV cache FP8 de 4,29M tokens depende de `reserve = 8G` y `C=16`; configuraciones con mayor concurrencia reduciran el contexto efectivo disponible.
+- Formato propietario: Transformers, vLLM, SGLang y llama.cpp no pueden cargar este paquete; solo funciona con el runtime Flare de NVIDIA.
+- Hardware restringido: solo esta preparado para RTX PRO 6000 Blackwell (SM120/GB202) y DGX Spark (SM121/GB10); no hay revisiones para otras GPU.
+- Sin evaluacion de precision publicada: la model card indica que no se ha ejecutado una evaluacion exhaustiva de accuracy sobre estos nucleos, por lo que el impacto de la cuantizacion NVFP4/MXFP8 en la calidad no esta medido.
+- Riesgo de alucinacion: no disponible en la informacion proporcionada; al ser un modelo de lenguaje generativo, debe asumirse el riesgo habitual y validar salidas en produccion.
+- Sesgos conocidos: no disponible.
+- Idiomas soportados: no disponible; no se puede garantizar el rendimiento en castellano.
+- Tool calling y capacidades de agente: no documentadas en la informacion disponible.
+- Licencia Apache 2.0: permite uso comercial, pero el runtime Flare y la infraestructura de firma anaden dependencias de despliegue que deben evaluarse.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: proyecto muy reciente (creado el 3 de diciembre de 2026), sin validacion comunitaria.
+- La KV cache en vivo puede consumir mas memoria que los propios pesos (73,0 GiB en gb202, 83,8 GiB en gb10), lo que limita el numero de flujos concurrentes en funcion de la memoria disponible.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/local-inference-lab/Inkling-2-Mini-FLARE
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Revision del modelo base referenciada: `ed40e7da625f594fc9c4990f5f66be24873c22d7`
-- Configuracion de plataforma `gb10`: https://huggingface.co/local-inference-lab/Inkling-2-Mini-FLARE/blob/gb10/README.md
 - Runtime Flare (NVIDIA): https://github.com/NVIDIA/hyperflare-inference
-- Repositorio del paquete de instalacion: https://ppa.local-inference-lab.ai
+- Instalacion del runtime: https://ppa.local-inference-lab.ai
+- README de la revision gb202: https://huggingface.co/local-inference-lab/Inkling-2-Mini-FLARE/blob/gb202/README.md
+- README de la revision gb10: https://huggingface.co/local-inference-lab/Inkling-2-Mini-FLARE/blob/gb10/README.md
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

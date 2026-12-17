@@ -2,118 +2,105 @@
 
 ## Resumen
 
-ThinkingCap-Qwen4-35B-A3B-Heretic-Basalt es un paquete de pesos cuantizados para Basalt, un motor de inferencia local para GPUs NVIDIA Blackwell (sm_120) con API compatible con OpenAI y Anthropic. Lo publica el usuario johnlockejrr y deriva del modelo bottlecapai/ThinkingCap-Qwen4-35B-A3B, un MoE de Qwen4 al que se le aplicó una ablación direccional bilingüe de estilo Heretic. El resultado es un único fichero autocontenido de 34,4 GB que incluye pesos, tokenizador, torre de visión, drafter MTP propio y el drafter DFlash 2 de RadixArk.
+ThinkingCap-Qwen4-35B-A3B-Heretic-Basalt es un pack de inferencia cuantizado del modelo ThinkingCap-Qwen4-35B-A3B, un modelo de lenguaje y vision de arquitectura MoE (Mixture of Experts) derivado de la familia Qwen4. Lo publica johnlockejrr como un unico fichero autocontenido para Basalt, un motor de inferencia local disenado especificamente para GPUs NVIDIA Blackwell (sm_120) con API compatible con OpenAI y Anthropic. El pack integra pesos, tokenizador, protocolo de chat, torre de vision y dos drafters de decodificacion especulativa (MTP propio y DFlash 2 de RadixArk).
 
-El modelo base ThinkingCap está pensado para razonamiento eficiente en tokens: mantiene la precisión agentica cerca de Qwen4 original reduciendo la salida en torno al 29% de media (19% a 47% según benchmark), con una precisión macro de 76,7% frente a 77,9% del base. El paso Heretic reduce los rechazos sobre los pesos BF16 de ThinkingCap. La arquitectura es un transformer MoE con 35B parámetros totales y 3B activos, capacidad de visión y vídeo, y una ventana de contexto configurable de hasta 1.048.576 tokens.
+El modelo base incorpora la innovacion "ThinkingCap" de BottleCap AI, orientada a reducir el numero de tokens de salida en tareas de razonamiento y agentes: segun las cifras publicadas por BottleCap sobre los pesos BF16 originales, reduce los tokens generados en torno a un 29% de media (rango del 19% al 47% segun benchmark) manteniendo una precision macro de 76,7% frente al 77,9% del Qwen4 stock. Sobre esos pesos se aplica una ablacion direccional bilingue de estilo Heretic (metodo de yanauto), que reduce los rechazos del modelo, y despues una cuantizacion agresiva a NVFP4 en expertos, int8 en proyecciones densas y cabeza de salida, IQ4_NL en la tabla n-gram y FP8 en las filas de hyper-connection.
 
-Es relevante ahora porque empaqueta en un solo fichero todo lo necesario para servir el modelo en una tarjeta Blackwell de 32 GB (o 16 GB con expertos en RAM del sistema), con decodificación especulativa verificada que no altera la salida greedy y soporte de hasta 64 peticiones concurrentes. La licencia Apache-2.0 facilita su uso comercial.
+Su relevancia practica es que permite ejecutar un MoE de 35B parametros totales en una sola tarjeta Blackwell de 16 o 32 GB, con ventana de contexto configurable hasta 1.048.576 tokens, soporte de imagen y video, y hasta 64 peticiones concurrentes. La licencia es Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Qwen4) con torre de visión y drafter especulativo |
-| Parametros totales | 35B (según nomenclatura del modelo) |
-| Parametros activos | 3B (MoE) |
-| Longitud de contexto | Hasta 1.048.576 tokens (`--max-context`, por defecto 8.192) |
-| Tipos de cuantizacion | NVFP4 calibrado en expertos, int8 en proyecciones densas y cabeza de salida, IQ4_NL para tabla n-gram, FP8 en filas hyper-connection, drafter cuantizado (Q8_0 en DFlash 2) |
-| Idiomas soportados | en, zh |
+| Arquitectura | Transformer MoE (Mixture of Experts) con torre de vision; derivado de Qwen4 |
+| Parametros totales | 35B (segun denominacion del modelo) |
+| Parametros activos | A3B (aproximadamente 3B activos, segun denominacion) |
+| Longitud de contexto | Hasta 1.048.576 tokens (`--max-context`, valor por defecto 8.192) |
+| Tipos de cuantizacion | Expertos NVFP4 calibrados, proyecciones densas int8, cabeza de salida int8, tabla n-gram IQ4_NL, filas hyper-connection FP8, drafter cuantizado |
+| Idiomas soportados | Ingles (en), chino (zh) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.basalt` (fichero único para el motor Basalt) |
-| Tamano del fichero | 34,4 GB (32,0 GiB) |
-| SHA-256 | `7c145f8a7cd4b125f11ac6c208458d12d76e99142051cea7bc1c8cd34acf36cd` |
-| Motor de inferencia | Basalt 0.7.0 o superior |
-| Protocolo de chat | qwen4 |
-| Sampling por defecto | temperature 1.0, top-p 0.95, top-k 20, min_p 0.0 |
-| Imagenes | Hasta 16.384 tokens fusionados |
-| Video | 12.288 tokens por defecto (`--video-max-tokens` hasta 262.144) |
+| Formato de pesos | `.basalt` (fichero unico de 34,4 GB / 32,0 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos (MoE) de la familia Qwen4 con 35B parámetros totales y 3B activos, al que se le añade una torre de visión para entrada image-text-to-text. ThinkingCap introduce un modo de razonamiento eficiente en tokens que reduce la longitud de salida manteniendo la precisión. Sobre los pesos BF16 de ThinkingCap se aplicó una ablación direccional bilingüe de estilo Heretic: ablación por columnas de rango 3 que preserva la norma, aplicada a las proyecciones de salida de atención y a los expertos enrutados, dejando el experto compartido a fuerza 0 en la receta por defecto de yanauto. El método, scripts y mediciones proceden del proyecto qwen4-heretic de yanauto.
+El modelo base es un transformer de tipo Mixture of Experts de la familia Qwen4, con aproximadamente 35.000 millones de parametros totales y unos 3.000 millones activos por token. Incluye una torre de vision que lo habilita para tareas image-text-to-text, y una cabeza de prediccion multi-token (MTP) que actua como drafter especulativo nativo. El pack anade ademas el drafter DFlash 2 de RadixArk, que genera bloques de 8 tokens (7 nuevos por pasada) a partir de las capas objetivo 19, 23, 27, 31 y 35, almacenado con proyecciones Q8_0.
 
-El empaquetado para Basalt sigue una receta de cuatro pasos: recogida de estadísticas de entrada de expertos con `qwen4_expert_stats.py` sobre smoltalk, aya y sc2 mediante vLLM; conversión con `--expert-stats` y `--expert-device cuda` más `--ple-q iq4_nl`; cuantización densa a int8 y cabeza a int8 con FP8 en hyper-connection apuntando al drafter DFlash 2 de RadixArk; y consolidación en una sola copia. La decodificación especulativa usa un drafter DFlash 2 que propone bloques de 8 tokens (7 nuevos por pasada) a partir de las capas 19, 23, 27, 31 y 35, con verificación que garantiza salida greedy idéntica con o sin drafting.
+Sobre los pesos BF16 de ThinkingCap-Qwen4-35B-A3B se aplica primero una ablacion direccional bilingue de rango 3 que preserva la norma de columna, actuando sobre las proyecciones de salida de atencion y sobre los expertos enrutados (el experto compartido queda a fuerza 0 en la receta por defecto de yanauto). Despues se recogen estadisticas de entrada de expertos con vLLM sobre smoltalk, aya y sc2, y se convierte al formato Basalt en cuatro pasos: expertos NVFP4 calibrados, proyecciones densas int8, cabeza int8 con hyper-connection FP8, e integracion del drafter DFlash 2 en una sola copia. La decodificacion especulativa verifica los tokens propuestos, de modo que la salida greedy es identica bit a bit con o sin drafting.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso con modo de pensamiento configurable mediante `reasoning_effort` (xhigh en las tablas publicadas).
-- Comprensión de imágenes (image-text-to-text) con hasta 16.384 tokens fusionados por imagen.
-- Comprensión de vídeo con hasta 12.288 tokens por defecto y configurable hasta 262.144.
-- Razonamiento eficiente en tokens: reducción media de ~29% en tokens de salida frente al base.
-- Capacidades agenticas y de uso de herramientas orientadas a tareas de terminal y de ingeniería de software (Terminal-Bench, SWE-bench).
-- Decodificación especulativa verificada con drafter DFlash 2 y drafter MTP propio, con salida greedy bit a bit idéntica.
-- Multilingüe limitado a inglés y chino.
-- Servicio concurrente de hasta 64 peticiones simultáneas en el motor Basalt.
-- API compatible con OpenAI y Anthropic para integración directa.
+- Generacion de texto y razonamiento con modo "thinking" activable mediante `reasoning_effort` (los valores publicados de BottleCap usan `xhigh`; el valor por defecto de la plantilla de chat suele ser `high`).
+- Procesamiento de imagen y texto (pipeline image-text-to-text), con imagenes de hasta 16.384 tokens fusionados.
+- Procesamiento de video, con 12.288 tokens por defecto y configurable hasta 262.144 (`--video-max-tokens`).
+- Eficiencia de tokens en modo pensamiento: el modelo base ThinkingCap reduce el consumo de tokens de salida en torno al 29% de media frente a Qwen4 stock.
+- Capacidad agentica y de resolucion de tareas multi-paso, segun la documentacion del modelo base.
+- Multilingue limitado a ingles y chino.
+- Decodificacion especulativa con dos drafters (MTP y DFlash 2), con verificacion de tokens.
+- Compatibilidad de API con OpenAI y Anthropic a traves del motor Basalt.
+- Hasta 64 peticiones concurrentes en una sola tarjeta Blackwell.
 
 ## Casos de uso
 
-- Agentes de ingeniería de software: el modelo mantiene resultados cercanos al base en SWE-bench Pro (84,31% frente a 82,35%) con un 24,2% menos de tokens, lo que abarata pipelines de resolución automática de issues y parcheo de código en producción.
-- Automatización de terminal y operaciones: en Terminal-Bench 2.1 conserva 84,55% de precisión con un 38,1% menos de tokens de salida, adecuado para agentes que ejecutan comandos y depuran entornos.
-- Asistencia con imágenes: la torre de visión permite flujos de image-text-to-text como descripción de capturas, extracción de datos de documentos escaneados o QA visual, con hasta 16.384 tokens por imagen.
-- Análisis de vídeo: con hasta 262.144 tokens de vídeo configurable, sirve para resumir grabaciones, detectar eventos o responder preguntas sobre secuencias.
-- Razonamiento científico y QA de alto nivel: GPQA-Diamond al 84,22% con un 47,4% menos de tokens lo hace viable para asistentes de investigación que necesitan respuestas razonadas sin disparar el coste.
-- Atención al cliente y agentes conversacionales multi-turno: la ventana de hasta 1.048.576 tokens y el soporte de 64 peticiones concurrentes permiten gestionar conversaciones largas con historial extenso en una sola tarjeta.
-- Despliegue en hardware de gama media: en tarjetas Blackwell de 16 GB los expertos que no caben permanecen en RAM del sistema, lo que permite servir el modelo en estaciones de trabajo modestas.
-- Evaluación de robustez y reducción de rechazos: el paso Heretic disminuye las negativas del modelo, útil en entornos donde los filtros excesivos rompen flujos automatizados.
+- Asistente local de codigo y razonamiento en estacion de trabajo: el modelo puede ejecutarse en una unica GPU Blackwell de 32 GB con contexto de hasta 1.048.576 tokens, lo que permite cargar repositorios completos o historiales largos de conversacion en una sola sesion.
+- Analisis de documentos con imagenes y video: la torre de vision y el soporte de video (hasta 262.144 tokens configurable) permiten procesar capturas de pantalla, diagramas tecnicos o clips cortos junto con texto en un mismo flujo.
+- Atencion al cliente multilingue ingles-chino: el modelo soporta ambos idiomas de forma nativa y el modo de razonamiento eficiente en tokens reduce el coste por respuesta en despliegues de alto volumen.
+- Agentes autonomos con tool calling: la compatibilidad con API de OpenAI y Anthropic en Basalt permite conectar el modelo a frameworks de agentes existentes sin adaptadores propios, y la ventana de contexto larga favorece tareas multi-paso con estado extenso.
+- Pipelines de evaluacion y prototipado con cuantizacion NVFP4: investigadores que necesitan reproducir resultados de ThinkingCap en hardware Blackwell pueden usar este pack como referencia cuantizada con drafter incluido y salida greedy verificada bit a bit.
+- Despliegue en GPU de 16 GB con offload de expertos a RAM: Basalt mantiene en RAM los expertos que no caben en la tarjeta, lo que permite servir el modelo en equipos de gama media con menor throughput pero sin necesidad de GPU de 32 GB.
+- Generacion de resumenes y extraccion estructurada sobre corpus largos: el contexto de hasta 1M tokens y la cuantizacion KV int8 (`--kv int8`) reducen el coste de memoria en tareas de lectura extensiva.
 
 ## Benchmarks y rendimiento
 
-Los datos siguientes proceden de la model card de BottleCap para ThinkingCap BF16, medidos con vLLM y `reasoning_effort=xhigh`, antes de la edición Heretic y no sobre este paquete Basalt. El contexto se limitó a 262.144 tokens en esas evaluaciones.
+Los unicos datos de rendimiento publicados en la informacion disponible corresponden al modelo base ThinkingCap en BF16 (medido por BottleCap con vLLM y `reasoning_effort=xhigh`), antes de la ablacion Heretic y no medidos sobre este pack Basalt:
 
-| Benchmark | Base (precisión) | ThinkingCap (precisión) | Base (tokens) | ThinkingCap (tokens) | Reducción |
-|---|---:|---:|---:|---:|---:|
-| GPQA-Diamond | 86,99% | 84,22% | 7.617 | 4.009 | 47,4% |
-| RealWorldQA | 82,88% | 82,14% | 826 | 625 | 24,3% |
-| ERQA | 67,19% | 67,05% | 3.798 | 2.780 | 26,8% |
-| τ²-bench | 82,30% | 82,40% | 3.663 | 2.977 | 18,7% |
-| Terminal-Bench 2.1 | 84,83% | 84,55% | 125.855 | 77.966 | 38,1% |
-| SWE-bench Pro | 82,35% | 84,31% | 66.499 | 50.393 | 24,2% |
-| DeepSWE | 59,07% | 52,21% | 138.568 | 107.377 | 22,5% |
-| Media macro | 77,9 | 76,7 | 49.547 | 35.161 | 28,9% |
+| Metrica | ThinkingCap BF16 | Qwen4 stock |
+|---|---|---|
+| Precision macro | 76,7% | 77,9% |
+| Reduccion de tokens de salida (media) | ~29% | referencia |
+| Reduccion de tokens de salida (rango) | 19% - 47% | referencia |
 
-En conjunto, ThinkingCap a xhigh pierde aproximadamente 1,25 puntos porcentuales de precisión con un 29% menos de tokens de salida. No se han publicado mediciones de Basalt sobre este paquete concreto.
+No se han publicado resultados de benchmarks por tarea (MMLU, HumanEval, GSM8K, etc.) ni mediciones de throughput o latencia del pack Basalt en la informacion disponible.
 
 ## Requisitos de hardware
 
-- GPU: una tarjeta NVIDIA Blackwell (sm_120); en tarjetas de 32 GB caben todos los expertos.
-- En tarjetas de 16 GB, los expertos que no caben se mantienen en RAM del sistema, con la penalización de latencia correspondiente.
-- VRAM estimada: el fichero ocupa 32,0 GiB, por lo que se requiere al menos una tarjeta de 32 GB para mantener todos los expertos en VRAM; con 16 GB se produce offload parcial a RAM.
-- Motor de despliegue: Basalt 0.7.0 o superior, con API compatible con OpenAI y Anthropic. No se indica soporte para vLLM, llama.cpp, Ollama ni TGI en el formato `.basalt`.
-- Concurrencia: hasta 64 peticiones simultáneas por tarjeta.
-- Caché KV: `--kv int8` reduce el tamaño de la caché de contexto.
-- Decodificación especulativa: DFlash 2 por defecto en una tarjeta; el drafter MTP se usa en modos multi-tarjeta o con `--drafter mtp`; `--spec 0` la desactiva.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: 32,0 GiB para cargar todos los expertos en una sola tarjeta Blackwell; en tarjetas de 16 GB los expertos que no caben permanecen en RAM del sistema.
+- GPU recomendadas: NVIDIA Blackwell (sm_120) de 32 GB o 16 GB. El motor Basalt esta disenado exclusivamente para Blackwell; no se indica soporte para A100, H100 ni RTX 4090.
+- Cabe en GPU consumer: si, en tarjetas Blackwell de 16 GB con offload parcial de expertos a RAM; no hay datos de funcionamiento en GPUs no Blackwell.
+- Opciones de despliegue: Basalt 0.7.0 o superior (unico motor soportado segun la model card), con API compatible OpenAI y Anthropic. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI en el formato `.basalt`.
+- Latencia y throughput: no disponibles. La model card indica hasta 64 peticiones concurrentes y decodificacion especulativa con DFlash 2 (bloques de 8 tokens, 7 nuevos por pasada) o MTP, pero sin cifras de tokens por segundo.
+- Cache KV: opcion `--kv int8` para reducir el consumo de memoria del contexto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Precisión macro | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| ThinkingCap-Qwen4-35B-A3B (base) | 35B totales / 3B activos | Hasta 1.048.576 | 77,9 | Apache-2.0 | Hugging Face (bottlecapai) |
-| ThinkingCap-Qwen4-35B-A3B-Heretic-Basalt | 35B totales / 3B activos | Hasta 1.048.576 | No disponible en este paquete; base 76,7 antes de Heretic | Apache-2.0 | Hugging Face (johnlockejrr) |
-| yanauto/Qwen4-35B-A3B-Heretic | 35B totales / 3B activos | No disponible | No disponible | No disponible | Hugging Face (yanauto) |
+| ThinkingCap-Qwen4-35B-A3B-Heretic-Basalt (este) | 35B totales / ~3B activos | Hasta 1.048.576 tokens | Apache-2.0 | Pack Basalt para Blackwell | Cuantizado NVFP4/int8, con ablacion Heretic y dos drafters |
+| bottlecapai/ThinkingCap-Qwen4-35B-A3B | 35B totales / ~3B activos | No disponible en la informacion | No disponible en la informacion | Pesos BF16 en Hugging Face | Modelo base sin ablacion; precision macro 76,7% |
+| yanauto/Qwen4-35B-A3B-Heretic | 35B totales / ~3B activos | No disponible en la informacion | No disponible en la informacion | Pesos en Hugging Face | Aplica Heretic sobre Qwen4 stock, no sobre ThinkingCap |
+| RadixArk/Qwen4-35B-A3B-Dflash2 | Drafter (no modelo completo) | No aplica | Apache-2.0 | Hugging Face | Drafter especulativo incluido en este pack |
 
-La comparativa con modelos de otros fabricantes de tamaño y categoría similares no está disponible en la información proporcionada.
+No se dispone de datos de benchmarks comparativos entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La ablación Heretic reduce los rechazos, lo que puede aumentar la probabilidad de generar contenido que el modelo original evitaría; conviene revisar políticas de seguridad en producción.
-- Los benchmarks publicados corresponden a ThinkingCap BF16 antes de la ablación y medidos con vLLM, no a este paquete Basalt; no hay mediciones del paquete final.
-- El modelo solo declara soporte de inglés y chino; el rendimiento en castellano no está documentado.
-- Riesgo de alucinación inherente a los modelos de razonamiento, especialmente en dominios especializados y en tareas de código sin verificación.
-- El formato `.basalt` requiere el motor Basalt y GPUs Blackwell; no es portable a otros runtimes ni a GPUs no Blackwell.
-- En tarjetas de 16 GB el offload de expertos a RAM penaliza la latencia y el throughput.
-- El contexto máximo de 1.048.576 tokens depende de la configuración y de la VRAM disponible; el valor por defecto es 8.192.
-- El modelo tiene 0 descargas y 1 like en el momento de la consulta, por lo que su validación comunitaria es mínima.
-- Licencia Apache-2.0 permite uso comercial, pero debe conservarse el aviso de licencia y la atribución correspondiente.
+- La ablacion Heretic reduce los rechazos del modelo, lo que implica que puede generar contenido que el modelo original filtraria; debe revisarse el uso en produccion con politicas de contenido propias.
+- Los datos de calidad publicados (76,7% de precision macro, ~29% de reduccion de tokens) son del modelo base ThinkingCap en BF16, no de este pack cuantizado ni tras la ablacion; el rendimiento real del pack Basalt no esta medido en la informacion disponible.
+- La cuantizacion NVFP4 en expertos e int8 en proyecciones densas introduce perdida de precision frente a BF16, aunque no se cuantifica en la model card.
+- Soporte idiomatico limitado a ingles y chino; no se declara cobertura de castellano ni de otros idiomas.
+- Dependencia exclusiva del motor Basalt 0.7.0 o superior y de GPUs NVIDIA Blackwell (sm_120); no hay soporte documentado para otros motores ni para GPUs Ampere, Hopper o consumer no Blackwell.
+- En tarjetas de 16 GB, el offload de expertos a RAM penaliza la latencia; no se publican cifras de throughput en ese modo.
+- La ventana de contexto por defecto es de 8.192 tokens; usar el maximo de 1.048.576 requiere configuracion explicita y consumo de memoria adicional (mitigable con `--kv int8`).
+- El modelo es un derivado de Qwen4 con licencia Apache-2.0; deben revisarse las obligaciones de atribucion del modelo base y de los componentes de terceros (DFlash 2 de RadixArk, metodo Heretic de yanauto).
+- La model card incluye avisos de donaciones y servicios de pago del autor; no afectan a la licencia del modelo pero conviene separarlos de la documentacion tecnica.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/johnlockejrr/ThinkingCap-Qwen4-35B-A3B-Heretic-Basalt
+- Hugging Face: https://huggingface.co/johnlockejrr/ThinkingCap-Qwen4-35B-A3B-Heretic-Basalt
 - Modelo base: https://huggingface.co/bottlecapai/ThinkingCap-Qwen4-35B-A3B
 - Blog de BottleCap sobre ThinkingCap: https://bottlecapai.com/post/thinkingcap-qwen4-35b-a3b/
 - Web de BottleCap AI: https://www.bottlecapai.com/
 - Motor Basalt: https://github.com/jesdga95/basalt
-- Drafter DFlash 2 de RadixArk: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- Modelo Heretic de referencia: https://huggingface.co/yanauto/Qwen4-35B-A3B-Heretic
-- Repositorio qwen4-heretic: https://github.com/yanauto/qwen4-heretic
+- Drafter DFlash 2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Heretic sobre Qwen4 (yanauto): https://huggingface.co/yanauto/Qwen4-35B-A3B-Heretic
+- Repositorio Heretic de yanauto: https://github.com/yanauto/qwen4-heretic
+- Apoyo al autor: https://ko-fi.com/johnlockejrr

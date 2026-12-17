@@ -2,113 +2,101 @@
 
 ## Resumen
 
-ThinkingCap-Qwen4-35B-A3B-FP8 es la cuantización en FP8 del finetune ThinkingCap sobre Qwen4-35B-A3B, un modelo multimodal de tipo image-text-to-text desarrollado por BottleCap AI sobre la base del Qwen Team (2026). El objetivo del finetune es razonar empleando menos tokens que el modelo original, manteniendo la calidad de respuesta; esta variante FP8 reduce el peso en disco de 113,7 GB a 60,2 GB para facilitar el despliegue en producción con vLLM.
+ThinkingCap-Qwen4-35B-A3B-FP8 es la versión cuantizada en FP8 del modelo ThinkingCap-Qwen4-35B-A3B de BottleCap AI, un ajuste fino del modelo Qwen4-35B-A3B del equipo Qwen (2026). El objetivo declarado del ajuste es reducir los tokens de salida en un 29% de media respecto al modelo base manteniendo una precisión media de 76,7% frente al 77,9% del base (ambas medidas sobre el modelo en bf16). Es, por tanto, un modelo orientado a la eficiencia en el razonamiento: menos tokens generados con una pérdida de calidad acotada.
 
-El modelo emplea una arquitectura transformer con mezcla de expertos (MoE), atención completa combinada con atención lineal, hiper-conexiones y una cabeza MTP (multi-token prediction) para decodificación especulativa, además de una torre de visión para entrada de imágenes. El checkpoint declara 56.823.261.843 parámetros totales en safetensors, aunque la nomenclatura comercial "35B-A3B" sugiere 35 mil millones de parámetros con aproximadamente 3 mil millones activos por token; el desglose exacto de parámetros activos no está disponible en la información proporcionada.
+La arquitectura es de tipo Qwen4 MoE con atención lineal y atención clásica combinadas, torre de visión (pipeline image-text-to-text) y una tabla de embeddings N-gram de gran tamaño. Los expertos enrutados y la tabla N-gram se cuantizan a FP8 (E4M3) con escalas de bloque de 128×128; el resto de componentes (atención, expertos compartidos, router, torre de visión, embeddings y `lm_head`) permanecen en bf16.
 
-La relevancia de esta ficha radica en que documenta una cuantización FP8 con verificación rigurosa: el autor comprueba que los 1.256 tensores no cuantizados son idénticos al checkpoint bf16, publica comparativas de precisión con intervalos de confianza bootstrap y mide velocidad de decodificación con y sin MTP sobre GPUs Blackwell. La licencia Apache 2.0 permite uso comercial sin restricciones adicionales.
+Es relevante porque permite desplegar un modelo multimodal de gran tamaño en hardware con menos VRAM: el repositorio pasa de 113,7 GB en bf16 a 60,2 GB en FP8, y el modelo de lenguaje solo (sin tabla N-gram, torre de visión ni cabeza MTP) ocupa 37,9 GB. La licencia Apache 2.0 facilita el uso comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atención completa y atención lineal, hiper-conexiones, cabeza MTP y torre de visión |
-| Parametros totales | 56.823.261.843 (safetensors); la nomenclatura indica 35B con ~3B activos |
-| Parametros activos | no disponible (la nomenclatura "A3B" sugiere ~3B) |
+| Arquitectura | Qwen4 MoE (mezcla de expertos) con atención lineal y atención clásica, torre de visión y cabeza MTP |
+| Parametros totales | 56.823.261.843 (metadatos del Hub) |
+| Parametros activos | 3B (según el nombre del modelo: 35B-A3B); no se detalla en la información disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 (E4M3) con escalas de bloque 128×128 en expertos enrutados y escalado dinámico de activaciones; n-gram embedding table en FP8; resto en bf16 |
+| Tipos de cuantizacion | FP8 (E4M3) con escalas de bloque 128×128 en expertos enrutados y tabla N-gram; bf16 en el resto. Existen builds bf16, NVFP4, GGUF y Basalt |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (compatible con transformers y vLLM) |
+| Formato de pesos | safetensors (repo de 70,4 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con mezcla de expertos que combina capas de atención completa con capas de atención lineal, e incorpora hiper-conexiones (hyper-connection weights) que se mantienen en bf16 en esta cuantización. Dispone de una cabeza MTP (multi-token prediction) que actúa como decodificador especulativo, con `num_speculative_tokens` configurable a 3, y de una torre de visión de 0,9 GB que permanece en bf16. La tabla de embeddings n-gram, de 41,0 GB en bf16, se cuantiza a FP8 (20,5 GB), lo que explica buena parte del ahorro de peso.
+El modelo base es Qwen4-35B-A3B, un transformer de mezcla de expertos (MoE) con 35B parámetros totales y 3B activos, que combina capas de atención clásica con capas de atención lineal. Incluye además una torre de visión (0,9 GB en bf16 y en FP8), una tabla de embeddings N-gram de 41,0 GB en bf16 (20,5 GB en FP8) y una cabeza MTP (multi-token prediction). Sobre este base, BottleCap AI aplica un ajuste fino orientado a la eficiencia de tokens ("token-efficient", "efficient-thinking"), que según la model card reduce la salida en un 29% de media con una precisión media de 76,7% frente al 77,9% del base.
 
-El finetune ThinkingCap está orientado a "efficient thinking": el modelo razona en menos tokens que el base, con niveles de esfuerzo de razonamiento (`low`, `high`, `xhigh`) seleccionables. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon RLHF o DPO; la model card remite a la ficha del modelo principal para esos detalles. La cuantización replica el layout del build FP8 oficial de Qwen (`Qwen/Qwen4-35B-A3B-FP8`): expertos enrutados en FP8 con escalas de bloque 128×128, tabla n-gram en FP8 y el resto (atención, expertos compartidos, router, hiper-conexiones, visión, embeddings y `lm_head`) en bf16. El autor verifica que, aplicado al modelo base original, su cuantizador produce el mismo fichero que el de Qwen.
+La cuantización FP8 sigue el diseño del build oficial Qwen/Qwen4-35B-A3B-FP8: los expertos enrutados de todas las capas y de la cabeza MTP usan FP8 E4M3 con escalas de bloque 128×128 (`weight_scale_inv`, `weight_block_size: [128, 128]`) y escalado dinámico de activaciones; la tabla N-gram también se cuantiza a FP8. Los 1.256 tensores no cuantizados son idénticos al checkpoint bf16. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso con modo de pensamiento y niveles de esfuerzo configurables.
-- Comprensión de imágenes y texto combinados (pipeline image-text-to-text, torre de visión integrada).
-- Razonamiento matemático y científico (evaluado en AIME 2026 y GPQA-Diamond).
-- Generación de código (evaluado sobre KodCode) y razonamiento sobre código.
-- Decodificación especulativa mediante cabeza MTP, que acelera la generación entre 1,11× y 1,34× según el tipo de prompt.
-- Compatibilidad con endpoints (tag `endpoints_compatible`) y despliegue con vLLM.
+- Generación de texto y razonamiento con modo de pensamiento eficiente en tokens (etiquetas think), orientado a reducir la longitud de la cadena de razonamiento.
+- Procesamiento multimodal de imagen y texto (pipeline image-text-to-text) mediante la torre de visión.
+- Generación de código y matemáticas (capacidad heredada del modelo base Qwen4; sin datos específicos de benchmarks en la información disponible).
 - Capacidades multilingües: no disponibles en la información proporcionada.
-- Soporte de tool calling y function calling: no confirmado en la información disponible.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente, aunque el modo de pensamiento eficiente está orientado a este tipo de cargas.
+- Decodificación con cabeza MTP (multi-token prediction), que puede aprovecharse para decodificación especulativa.
+- Compatible con endpoints y con vLLM (etiquetas `vllm` y `endpoints_compatible`).
 
 ## Casos de uso
 
-- Razonamiento científico asistido: el modelo obtiene un 79,99% en GPQA-Diamond en FP8, por lo que es adecuado para responder preguntas de nivel posgrado en física, química y biología dentro de herramientas de investigación, con la ventaja de que la cuantización no degrada la precisión de forma detectable.
-- Resolución de problemas matemáticos: con un 83,3% en AIME 2026, puede integrarse en tutores o sistemas de verificación de demostraciones donde el razonamiento en pocos tokens reduce el coste por consulta.
-- Análisis de documentos con imágenes: al ser image-text-to-text, permite extraer y razonar sobre diagramas, capturas o figuras en informes técnicos, con la torre de visión intacta en bf16.
-- Generación de código en producción: el benchmark KodCode y la aceleración MTP de 1,34× en prompts de código lo hacen adecuado para asistentes de programación o pipelines de CI/CD que necesiten latencia baja.
-- Despliegue en servidores con vLLM: el formato FP8 y la compatibilidad con `vllm/vllm-openai:qwen4` permiten servir el modelo con tensor parallel en 2 GPUs y atender 64 peticiones paralelas a ~890 tok/s de salida.
-- Evaluación comparativa de cuantizaciones: sirve como referencia para equipos que quieran medir el impacto de FP8 frente a bf16 en tareas de razonamiento, con metodología publicada (bootstrap, intervalos de confianza, pares de preguntas).
-- Procesamiento por lotes de texto largo: la tabla n-gram cuantizada reduce el peso total, lo que abarata el alojamiento en memoria de un modelo con contexto amplio, aunque la longitud exacta de contexto no está disponible.
+- Razonamiento en producción con coste de tokens reducido: el ajuste recorta la salida un 29% de media, lo que abarata tareas de razonamiento de varios pasos en las que el coste por token de salida domina la factura.
+- Asistentes multimodales: el pipeline image-text-to-text permite responder preguntas sobre imágenes, extraer información de capturas o documentos escaneados y describir contenido visual.
+- Atención al cliente automatizada: conversaciones multi-turno con entrada de imagen (capturas de error, facturas) usando el modo de pensamiento eficiente para respuestas más cortas y baratas.
+- Generación de código asistida: el modelo base Qwen4 es fuerte en código; la versión FP8 permite servir el modelo en menos GPU manteniendo la precisión del base.
+- Agentes con tool calling: si se confirma el soporte de herramientas del base, el modelo puede integrarse en bucles de agente donde la reducción de tokens de pensamiento acelera cada iteración.
+- Despliegue en hardware limitado: el modelo de lenguaje solo ocupa 37,9 GB en FP8, lo que permite servirlo en una sola GPU de 48 GB o en dos de 24 GB, algo inviable en bf16 (70,1 GB).
+- Evaluación comparativa de eficiencia: útil como referencia para medir el impacto de la cuantización FP8 frente al bf16 en tareas de razonamiento y visión.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos contra el checkpoint bf16 del mismo modelo, con esfuerzo de razonamiento `low`, servido con vLLM en 2 × B300 (tensor parallel 2). Cada pregunta se empareja entre ambos modelos y los intervalos son bootstrap al 95%.
+La model card incluye una tabla de precisión por benchmark, pero el contenido citado está truncado y no se han podido extraer los valores concretos. Los únicos datos disponibles son los agregados mencionados en el texto:
 
-| Benchmark | Preguntas × semillas | Precisión bf16 | Precisión FP8 | Cambio (puntos, IC 95%) | Longitud de salida vs bf16 |
-|---|---|---|---|---|---|
-| GPQA-Diamond | 198 × 8 | 78,35% | 79,99% | +1,6 [−0,4, +3,7] | −0,9% |
-| RealWorldQA | 765 × 8 | 81,67% | 81,16% | −0,5 [−1,2, +0,2] | −2,1% |
-| ERQA | 400 × 16 | 61,91% | 61,17% | −0,7 [−1,8, +0,3] | −3,9% |
-| AIME 2026 | 30 × 8 (bf16: 5 runs; FP8: 3 runs) | 80,8% | 83,3% | +2,5 [−1,1, +6,4] | −4% |
+| Metrica | ThinkingCap (bf16) | Qwen4-35B-A3B base |
+|---|---|---|
+| Precisión media | 76,7% | 77,9% |
+| Tokens de salida | -29% de media | referencia |
 
-Ningún intervalo excluye el 0, por lo que no se detecta cambio de precisión atribuible a la cuantización. El autor advierte que una sola ejecución de AIME 2026 varía entre ~77% y ~87% para el mismo modelo.
-
-Velocidad de decodificación en NVIDIA RTX PRO 6000 Blackwell Server Edition (96 GB), una GPU por servidor, esfuerzo `low`, sin contar el tiempo de procesamiento del prompt:
-
-| Conjunto de prompts | Build | tok/s sin MTP | tok/s con MTP | Aceleración MTP |
-|---|---|---|---|---|
-| Razonamiento (GPQA-Diamond, 128 prompts) | FP8 | 161 | 188 | 1,22× [1,19, 1,24] |
-| Razonamiento (GPQA-Diamond, 128 prompts) | bf16 | 155 | 179 | 1,24× [1,21, 1,26] |
-| Código (KodCode, 64 prompts) | FP8 | 162 | 203 | 1,34× [1,32, 1,37] |
-| Código (KodCode, 64 prompts) | bf16 | 155 | 198 | 1,37× [1,34, 1,39] |
-| Prosa (Dolly, 64 prompts) | FP8 | 163 | 174 | 1,11× [1,09, 1,14] |
-| Prosa (Dolly, 64 prompts) | bf16 | 156 | 170 | 1,12× [1,11, 1,14] |
-
-Con 64 peticiones paralelas (128 prompts de GPQA-Diamond), la tasa de salida en tok/s es de 892 y 899 con MTP y 797 y 877 sin MTP para FP8, frente a 886 y 913 con MTP y 789 y 834 sin MTP para bf16. A una petición por vez, FP8 decodifica entre un 2% y un 5% más rápido que bf16; con 64 peticiones paralelas la tasa es equivalente.
+No se han publicado en la información disponible resultados desglosados por benchmark (MMLU, HumanEval, GSM8K, etc.) ni mediciones de la versión FP8 frente a la bf16.
 
 ## Requisitos de hardware
 
-- Peso del repo: 60,2 GB en safetensors FP8; el checkpoint bf16 equivalente ocupa 113,7 GB. Sin la tabla n-gram, la torre de visión y la cabeza MTP, el FP8 baja a 37,9 GB (frente a 70,1 GB en bf16).
-- VRAM estimada para inferencia: al menos ~60 GB solo para pesos en FP8, más memoria para KV cache y activaciones; el autor sirve el modelo en GPUs de 96 GB (RTX PRO 6000 Blackwell) y en 2 × B300 con tensor parallel 2.
-- GPU recomendadas: NVIDIA B300 (2 GPUs, tensor parallel 2), RTX PRO 6000 Blackwell Server Edition (96 GB), y por capacidad de memoria, A100/H100 de 80 GB en configuraciones con tensor parallel.
-- GPU de consumo: no cabe en GPUs consumer de 24 GB ni de 48 GB en FP8 por el tamaño de la tabla n-gram; se requeriría cuantización adicional (por ejemplo, GGUF) para acercarse a ese rango, aunque el autor publica ficheros GGUF en un repo aparte.
-- Opciones de despliegue: vLLM con la imagen `vllm/vllm-openai:qwen4` (digest `63a160da`), transformers, y llama.cpp para los ficheros GGUF asociados.
-- Latencia y throughput: ~161–163 tok/s por petición a una petición por vez en RTX PRO 6000 Blackwell; ~890 tok/s de salida agregada con 64 peticiones paralelas; MTP aporta entre 1,11× y 1,34× de aceleración.
+- VRAM estimada para inferencia: 60,2 GB de pesos en FP8 (todo el modelo, incluida tabla N-gram y torre de visión); 37,9 GB si se sirve solo el modelo de lenguaje sin tabla N-gram, torre de visión ni cabeza MTP. Hay que sumar el espacio de caché KV, no cuantificado en la información disponible.
+- GPU recomendadas: H100 (80 GB) o A100 (80 GB) para el modelo completo; una GPU de 48 GB (L40S, A6000 Ada) o dos de 24 GB para el modelo de lenguaje solo.
+- GPU de consumo: no cabe en una RTX 4090 (24 GB) en FP8 completo; para consumer sería necesario usar el build GGUF con cuantización adicional.
+- Opciones de despliegue: vLLM (soportado explícitamente por las etiquetas), transformers; el build GGUF del mismo autor permite llama.cpp y Ollama.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Precisión GPQA-Diamond | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ThinkingCap-Qwen4-35B-A3B-FP8 (este) | 56,8B totales (~3B activos según nomenclatura) | no disponible | 79,99% | Apache 2.0 | Hugging Face, vLLM |
-| ThinkingCap-Qwen4-35B-A3B (bf16) | 56,8B totales | no disponible | 78,35% | Apache 2.0 | Hugging Face |
-| Qwen4-35B-A3B-FP8 (build oficial de Qwen) | mismo layout FP8 | no disponible | no disponible | no disponible en la información | Hugging Face |
+| ThinkingCap-Qwen4-35B-A3B-FP8 | 56,8B totales (3B activos) | no disponible | 76,7% precisión media (bf16), -29% tokens | Apache 2.0 | Hugging Face |
+| ThinkingCap-Qwen4-35B-A3B (bf16) | 56,8B totales (3B activos) | no disponible | 76,7% precisión media | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B (base) | 35B totales (3B activos) | no disponible | 77,9% precisión media | no disponible | Hugging Face |
+| Qwen4-35B-A3B-FP8 (oficial) | 35B totales (3B activos) | no disponible | no disponible | no disponible | Hugging Face |
 
-No se dispone de datos de benchmarks de terceros ni de otros modelos comparables en la información proporcionada; la comparativa se limita a las variantes del mismo modelo y al build FP8 oficial de Qwen, cuyo rendimiento no se detalla.
+El diferencial de ThinkingCap frente al base es la reducción de tokens de salida a cambio de 1,2 puntos de precisión media. Frente al build FP8 oficial de Qwen, este repositorio añade el ajuste fino de eficiencia de tokens y mantiene el mismo esquema de cuantización.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la información disponible; al ser un finetune de Qwen4, hereda los sesgos del modelo base, que no se detallan.
-- Riesgo de alucinación: no cuantificado en la model card; como modelo generativo de razonamiento, mantiene el riesgo habitual en tareas abiertas.
-- Longitud de contexto e idiomas soportados: no disponibles, lo que impide garantizar un rendimiento adecuado en contextos largos o en idiomas distintos del inglés sin evaluación previa.
-- La cuantización FP8 no muestra degradación detectable en los benchmarks publicados, pero los intervalos de confianza son amplios en AIME 2026 (−1,1 a +6,4 puntos) y la varianza entre ejecuciones es alta (~77%–87%).
-- El rendimiento medido corresponde a hardware Blackwell y a la imagen de vLLM indicada; en otras GPUs o versiones de vLLM los resultados pueden diferir.
-- La tabla n-gram de 20,5 GB en FP8 condiciona el consumo de memoria y limita el despliegue en GPUs de menor capacidad.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen4 y de los datos de entrenamiento del finetune, no detalladas.
-- El modelo tiene solo 182 descargas y 1 like en el momento de la consulta, por lo que la validación por parte de la comunidad es aún escasa.
+- Pérdida de precisión de 1,2 puntos respecto al base (76,7% frente a 77,9%), medida en bf16; el impacto de la cuantización FP8 sobre esa cifra no se detalla.
+- La cuantización FP8 solo cubre expertos enrutados y tabla N-gram; el resto en bf16 implica que el ahorro de VRAM es parcial (60,2 GB frente a 113,7 GB).
+- La tabla N-gram de 20,5 GB en FP8 es un componente poco habitual que puede complicar el soporte en frameworks distintos de vLLM.
+- Riesgo de alucinación y sesgos: no hay información específica en la model card; aplican los riesgos habituales de los modelos de lenguaje de gran tamaño.
+- Idiomas soportados no documentados, lo que impide garantizar calidad multilingüe.
+- Longitud de contexto no documentada; no se puede planificar el uso en conversaciones largas sin verificarla.
+- Aunque la licencia es Apache 2.0, el modelo base Qwen4 y sus condiciones deben verificarse por separado antes de uso comercial.
+- El modo de pensamiento eficiente puede degradar tareas que requieran cadenas de razonamiento muy largas; conviene validar en el dominio concreto.
+- Fecha de creación en el Hub (2026-12-09) y número reducido de descargas (374) y likes (3): ecosistema y validación comunitaria todavía limitados.
 
 ## Enlaces
 
-- Hugging Face (este modelo): https://huggingface.co/bottlecapai/ThinkingCap-Qwen4-35B-A3B-FP8
-- Modelo base (bf16): https://huggingface.co/bottlecapai/ThinkingCap-Qwen4-35B-A3B
-- Modelo Qwen original: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Hugging Face (este repo): https://huggingface.co/bottlecapai/ThinkingCap-Qwen4-35B-A3B-FP8
+- Modelo base ThinkingCap (bf16): https://huggingface.co/bottlecapai/ThinkingCap-Qwen4-35B-A3B
+- Build NVFP4: https://huggingface.co/bottlecapai/ThinkingCap-Qwen4-35B-A3B-NVFP4
+- Build GGUF: https://huggingface.co/bottlecapai/ThinkingCap-Qwen4-35B-A3B-GGUF
+- Build Basalt: https://huggingface.co/bottlecapai/ThinkingCap-Qwen4-35B-A3B-Basalt
+- Modelo original Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Build FP8 oficial de Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
-- Ficheros GGUF del autor: https://huggingface.co/bottlecapai/ThinkingCap-Qwen4-35B-A3B-GGUF
-- Web de BottleCap AI: https://www.bottlecapai.com/
+- Web del autor: https://www.bottlecapai.com/

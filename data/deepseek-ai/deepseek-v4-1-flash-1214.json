@@ -25,9 +25,9 @@
     "fp8",
     "region:us"
   ],
-  "likes": 3317,
+  "likes": 3437,
   "downloads_30d": 44508,
-  "trending_score": 2793,
+  "trending_score": 2877,
   "parameters": 763205315794,
   "parameters_human": "763.21B",
   "storage_bytes": 510322201285,
@@ -49,28 +49,28 @@
   "sources": [
     {
       "title": "DeepSeek | Into the Unknown",
-      "url": "https://www.deepseek.com/en/",
+      "url": "https://www.deepseek.com/",
       "snippet": "DeepSeek is an AI research company focused on building world-leading general artificial intelligence. We develop and open-source …Read more"
     },
     {
-      "title": "DeepSeek - Into the Unknown",
-      "url": "https://chat.deepseek.com/sign_in",
-      "snippet": "Chat with DeepSeek AI – your intelligent assistant for coding, content creation, file reading, and more."
+      "title": "DeepSeek | API Platform",
+      "url": "https://www.deepseek.com/en/platform/",
+      "snippet": "Build with DeepSeek API Code your app Build new products, experiences, and workflows with the DeepSeek V4 series"
     },
     {
-      "title": "DeepSeek AI: Chat, Models & Independent Guides",
-      "url": "https://deepseek.ai/",
-      "snippet": "Nov 18, 2026 · What DeepSeek is, how to use the official chat, and independent guides to the V4 models, API pricing and login — …Read more"
+      "title": "DeepSeek App",
+      "url": "https://download.deepseek.com/",
+      "snippet": "下载 DeepSeek 应用 - 您的智能助手，随时随地享受 AI 服务。 支持 iOS 和 Android 平台。 | Download DeepSeek App - Your …Read more"
     },
     {
-      "title": "DeepSeek Platform",
-      "url": "https://platform.deepseek.com/",
-      "snippet": "Join DeepSeek API platform to access our AI models, developer resources and API documentation."
+      "title": "DeepSeek · GitHub",
+      "url": "https://github.com/deepseek-ai",
+      "snippet": "DeepInfer Public DeepInfer: High-performance, large-scale inference framework for DeepSeek models Python 28.1k 3.5k"
     },
     {
-      "title": "DeepSeek",
-      "url": "https://cdn.deepseek.com/",
-      "snippet": "Chat with DeepSeek AI – your intelligent assistant for coding, content creation, file reading, and more."
+      "title": "DeepSeek — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/DeepSeek",
+      "snippet": "Début 2025, DeepSeek dévoile son IA, qui est publiée en open source (sous licence MIT). Ses performances sont comparables, …Read more"
     }
   ]
 }

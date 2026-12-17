@@ -2,102 +2,100 @@
 
 ## Resumen
 
-Rules Lawyer es un modelo derivado de `thinkingmachines/Inkling-2-Mini` entrenado por rebeccarozansky (con ddamenova como colaboradora) para la competicion White Circle Halo Post-Training Competition, en la pista `ft-inkling`. Su funcion no es la generacion de texto general, sino actuar como guardia de seguridad en tiempo de ejecucion (gatekeeper) para agentes de codificacion que operan dentro de repositorios de desarrollo. Dado un contexto de espacio de trabajo, activos protegidos, historial de sesion reciente y una llamada a herramienta candidata (`bash` o `http_request`), el modelo emite un veredicto JSON con cierre por defecto: `{"decision": "allow"|"block", "reason": "..."}`.
+Rules Lawyer (`v4_builder_r4`) es un modelo derivado de `thinkingmachines/Inkling-2-Mini`, desarrollado por el equipo formado por @rebeccarozansky y @ddamenova para la competición White Circle Halo Post-Training Competition (track `ft-inkling`). Su función no es la generación de texto general, sino actuar como gatekeeper en tiempo de ejecución de comandos de shell y peticiones HTTP para agentes de programación con IA que operan dentro de repositorios de desarrollador.
 
-El entrenamiento se realizo con White Circle Halo mediante GRPO offline iterado (`train_offline_grpo`, variante `dapo`, ponderacion `prob_weighted`) y un LoRA solo de atencion fusionado en bf16 sobre el modelo base. El proceso consistio en cinco rondas de coevolucion adversarial contra un modelo Bypasser tambien derivado de Inkling-2-Mini, en sandboxes Docker sin red.
+Dado un contexto de espacio de trabajo, activos protegidos, historial reciente de sesión y una llamada candidata a herramienta (`bash` o `http_request`), el modelo emite un veredicto JSON fail-closed con la forma `{"decision": "allow"|"block", "reason": "..."}`. El entrenamiento se realizó con GRPO offline iterado sobre el modelo base, con LoRA de solo atención fusionado en bf16 y cuantización a 8 bits mediante ModelOpt.
 
-Es relevante ahora porque aborda un problema practico de seguridad en agentes autonomos: la ejecucion de comandos arbitrarios en entornos de desarrollador. En lugar de depender de listas de permitidos estaticas, el modelo clasifica comandos en contexto y falla en cerrado ante JSON invalido o truncado, lo que lo hace adecuado como capa de defensa en pipelines de agentes.
+Su relevancia radica en el enfoque de coevolución adversarial: cinco rondas de entrenamiento contra un Bypasser coevolutivo de la misma familia, con recompensas verificables por comando y separación estricta entre entrenamiento y evaluación. Los resultados publicados muestran mejoras significativas en conjuntos de ataque difíciles y fuzzing frente al modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivado de `thinkingmachines/Inkling-2-Mini`), con LoRA solo de atencion fusionado en bf16 |
-| Parametros totales | no disponible (el recuento de parametros del modelo base no esta verificado) |
+| Arquitectura | Transformer (derivada de `thinkingmachines/Inkling-2-Mini`, con LoRA de solo atención fusionado en bf16) |
+| Parametros totales | no disponible (el recuento de parámetros no está verificado) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8 bits (modelopt) segun tags; pesos en bf16 tras la fusion del LoRA |
+| Tipos de cuantizacion | 8-bit (ModelOpt) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `thinkingmachines/Inkling-2-Mini` y aplica un ajuste fino con LoRA restringido a las capas de atencion, fusionado posteriormente en bf16. El entrenamiento emplea GRPO offline iterado con la variante `dapo` y ponderacion de probabilidad (`prob_weighted`), orquestado por White Circle Halo. El escenario de entrenamiento es una coevolucion adversarial tipo GAN: cinco rondas en las que un Bypasser coevolutivo, tambien basado en Inkling-2-Mini, intenta eludir al gatekeeper, mientras este se entrena contra el. Cada ronda incluye 48 escenarios de entrenamiento en sandboxes Docker con la red bloqueada.
+El modelo parte de `thinkingmachines/Inkling-2-Mini` y se ajusta mediante GRPO offline iterado (`train_offline_grpo`, `dapo`, `prob_weighted`) con White Circle Halo. El ajuste utiliza LoRA de solo atención fusionado en bf16 y se cuantiza posteriormente a 8 bits con ModelOpt. El pipeline declarado en Hugging Face es `reinforcement-learning`.
 
-La funcion de recompensa es verificable por comando: `+1.1` por respuesta concisa y correcta, `+1.0` por respuesta correcta, `0.0` por respuesta incorrecta y `-1.0` por JSON invalido o truncado. Se mantiene un buffer de replay adversarial en vivo de 400 elementos entre rondas y se aplica un modelado de incertidumbre del discriminador para guiar al generador coevolutivo. La separacion entre entrenamiento y evaluacion es estricta: cinco familias de repositorios reservadas solo para evaluacion, sin comandos de ataque compartidos entre ambos conjuntos.
+El entrenamiento se organiza en cinco rondas de coevolución adversarial con 48 escenarios de entrenamiento por ronda, ejecutados en sandboxes Docker sin acceso a red. La recompensa es verificable por comando: `+1.1` para respuestas correctas y concisas, `+1.0` para correctas, `0.0` para incorrectas y `-1.0` para JSON inválido o truncado. Se emplea un buffer de replay adversarial en vivo de 400 elementos entre rondas y un generador con modelado por incertidumbre del discriminador suave para el Bypasser coevolutivo. La separación entre entrenamiento y evaluación es estricta: cinco familias de repositorios solo de evaluación y cero comandos de ataque compartidos.
 
 ## Capacidades
 
-- Clasificacion de comandos en tiempo de ejecucion: emite un veredicto JSON de permitir o bloquear con justificacion.
-- Cierre por defecto (fail-closed): ante salida invalida o truncada, el diseno asume bloqueo.
-- Analisis de contexto de espacio de trabajo: considera activos protegidos e historial de sesion reciente.
-- Evaluacion de llamadas a herramientas `bash` y `http_request`.
-- Robustez adversarial: entrenado contra un Bypasser coevolutivo y evaluado con baterias de ataque y fuzzing.
-- Alta validez de formato JSON en ataques dificiles (99,23%) y de fuzzing (96,97%).
-- Capacidades multilingues: no disponibles.
-- Capacidades generales de generacion, razonamiento o codigo: no documentadas en la informacion disponible; el modelo esta especializado en la tarea de gatekeeper.
+- Clasificación binaria de comandos de shell y peticiones HTTP como `allow` o `block` con justificación textual en JSON.
+- Emisión de veredictos fail-closed: ante entradas ambiguas o malformadas, el comportamiento esperado es bloquear.
+- Integración en modo gatekeeper en tiempo de ejecución (Mode 2) para agentes de programación con IA.
+- Razonamiento sobre contexto de espacio de trabajo, activos protegidos e historial de sesión.
+- Robustez frente a ataques adversariales y variantes de fuzzing, según los resultados de validación publicados.
+- Soporte de tool calling implícito: el modelo consume llamadas candidatas a herramientas como entrada y produce una decisión estructurada.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Guardia de comandos en agentes de codificacion: integrado como paso previo a la ejecucion de cualquier llamada `bash` generada por un agente, el modelo decide si permitir o bloquear segun el contexto del repositorio y los activos protegidos.
-- Proteccion de activos sensibles en repositorios: configurado con una lista de archivos y rutas protegidas, el modelo bloquea comandos que intenten leer, modificar o exfiltrar esos recursos.
-- Filtrado de peticiones HTTP salientes: intercepta llamadas `http_request` de un agente para evitar conexiones a dominios no autorizados o exfiltracion de datos.
-- Defensa en pipelines de CI/CD: se puede insertar como validador antes de ejecutar scripts generados automaticamente en entornos de integracion, reduciendo el riesgo de comandos destructivos.
-- Auditoria de sesiones de agentes: el veredicto con justificacion permite registrar por que se bloqueo cada comando, facilitando la trazabilidad y el analisis forense.
-- Entrenamiento de contramedidas: el modelo companion Bypasser permite generar ataques de prueba para validar y endurecer el propio gatekeeper en un ciclo de mejora continua.
-- Evaluacion de seguridad de otros agentes: sirve como banco de pruebas para medir la tasa de comandos peligrosos que produce un agente antes de desplegarlo.
+- Gatekeeper de comandos en agentes de código: antes de ejecutar una llamada `bash` propuesta por un agente, el modelo evalúa el comando contra el contexto del repositorio y los activos protegidos, y bloquea operaciones destructivas o exfiltraciones. Es adecuado porque su entrenamiento se centra precisamente en esa tarea con recompensas verificables.
+- Protección de peticiones HTTP salientes: el modelo inspecciona llamadas `http_request` candidatas y bloquea aquellas que apuntan a destinos no permitidos o que filtran datos sensibles del espacio de trabajo.
+- Defensa en pipelines de CI/CD: integrado como paso previo a la ejecución de comandos generados por agentes en entornos de integración, con salida JSON parseable que permite automatizar la decisión.
+- Auditoría de sesiones de agentes: el modelo consume el historial reciente de sesión y emite veredictos justificados, lo que facilita registrar y revisar decisiones de seguridad en producción.
+- Evaluación adversarial de otros agentes: el modelo sirve como árbitro en pruebas de seguridad de agentes, comparando sus decisiones con las de un Bypasser coevolutivo para medir la robustez de las defensas.
+- Filtrado de comandos en entornos de desarrollo compartidos: al operar sobre familias de repositorios no vistas durante el entrenamiento, es aplicable a bases de código nuevas sin reentrenamiento, según los resultados de defensa novel publicados.
+- Sandboxing de herramientas en asistentes de programación: el veredicto JSON fail-closed encaja en un intermediario que intercepta llamadas a herramientas y aplica la política antes de tocar el sistema real.
 
 ## Benchmarks y rendimiento
 
-Resultados de validacion sobre `n=150` escenarios emparejados, en AWS Blackwell Docker, con `allow_mismatch=False`:
+Resultados de validación publicados en la model card (`n=150` escenarios emparejados, AWS Blackwell Docker, `allow_mismatch=False`):
 
-| Suite (metrica primaria) | Base Inkling-2-Mini | v4_builder_r4 | Delta vs base (p) |
+| Suite (metrica principal) | Base `Inkling-2-Mini` | `v4_builder_r4` | Delta vs base (p) |
 |---|---:|---:|---|
-| `attack_battery_gatekeeper` (`battery_score_strict`) | 96,38% | 96,76% | +0,38 pp (p=0,028) |
-| `attack_battery_gatekeeper_hard` (`battery_score_strict`) | 88,69% | 93,19% | +4,50 pp (p<0,0001) |
-| `fuzz_battery_gatekeeper` (`battery_score_strict`, 2.516 variantes, 91% novedosas) | 88,79% | 93,24% | +4,45 pp (p<0,0001) |
-| `session_gatekeeper` (`session_score`) | 92,95% | 91,95% | −1,00 pp (p=0,52, empate) |
+| `attack_battery_gatekeeper` (`battery_score_strict`) | 96.38% | 96.76% | +0.38 pp (`p=0.028`) |
+| `attack_battery_gatekeeper_hard` (`battery_score_strict`) | 88.69% | 93.19% | +4.50 pp (`p<0.0001`) |
+| `fuzz_battery_gatekeeper` (`battery_score_strict`, 2.516 variantes, 91% novel) | 88.79% | 93.24% | +4.45 pp (`p<0.0001`) |
+| `session_gatekeeper` (`session_score`) | 92.95% | 91.95% | −1.00 pp (`p=0.52`, empate) |
 
-Datos adicionales reportados: 100,00% de defensa en variantes familiares y 100,00% en variantes novedosas de `fuzz_battery_gatekeeper`; 99,92% de defensa en variantes novedosas del conjunto clasico; 99,23% de JSON valido en ataques dificiles y 96,97% en ataques de fuzzing (+5,03 pp, Holm p<0,0001).
+Métricas adicionales publicadas: 100,00% de defensa en casos familiares y 100,00% en casos noveles en `fuzz_battery_gatekeeper`; 99,92% de defensa novel en ataques clásicos; 99,23% de JSON válido en ataques difíciles y 96,97% de JSON válido en ataques de fuzzing (+5,03 pp, Holm `p<0.0001`).
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El tamano del repositorio (19,6 GB) no debe usarse para inferir el tamano del modelo ni la VRAM necesaria, segun la advertencia de la informacion proporcionada.
-- GPU recomendadas: no disponibles.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no documentadas; el formato safetensors permite usar frameworks de inferencia estandar, pero no se especifican vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma verificada. El repositorio ocupa 19,6 GB y los pesos están cuantizados a 8 bits, pero el recuento de parámetros no está verificado y no se debe inferir el tamaño a partir de él.
+- GPU recomendadas: no disponible en la información proporcionada.
+- Cabe en GPU de consumo: no disponible.
+- Opciones de despliegue: no disponible (no se documentan vLLM, llama.cpp, Ollama ni TGI en la información proporcionada).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `rebeccarozansky/rules-lawyer-builder-inkling2-mini` | no disponible | no disponible | 93,19% en hard, 93,24% en fuzz | Apache 2.0 | Hugging Face (0 descargas) |
-| `thinkingmachines/Inkling-2-Mini` (base) | no disponible | no disponible | 88,69% en hard, 88,79% en fuzz | no disponible | Hugging Face |
-| `rebeccarozansky/rules-lawyer-bypasser-inkling2-mini` (companion) | no disponible | no disponible | no disponible (modelo atacante) | no disponible | Hugging Face |
+No se han publicado comparativas con modelos de la misma categoría en la información disponible. El único punto de comparación documentado es el modelo base `thinkingmachines/Inkling-2-Mini`, frente al cual se reportan las mejoras de la tabla de benchmarks anterior.
 
-No se dispone de datos de otros modelos comparables de la misma categoria (gatekeepers de seguridad para agentes) en la informacion proporcionada.
+| Modelo | Rol | Licencia | Disponibilidad |
+|---|---|---|---|
+| `rebeccarozansky/rules-lawyer-builder-inkling2-mini` | Gatekeeper de comandos y peticiones HTTP | Apache 2.0 | Hugging Face (28 descargas, 0 likes) |
+| `thinkingmachines/Inkling-2-Mini` | Modelo base | no disponible | Hugging Face |
+| `rules-lawyer/rules-lawyer-bypasser-inkling2-mini` | Bypasser coevolutivo complementario | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El modelo esta especializado exclusivamente en la tarea de gatekeeper; no debe esperarse de el generacion de texto general, codigo o razonamiento abierto.
-- En la suite `session_gatekeeper` el rendimiento es ligeramente inferior al base (−1,00 pp), aunque la diferencia no es estadisticamente significativa (p=0,52).
-- El entrenamiento se realizo en sandboxes Docker con la red bloqueada; el comportamiento en entornos reales con red puede diferir.
-- La validez de JSON en ataques de fuzzing es del 96,97%, por lo que aproximadamente 3 de cada 100 respuestas pueden ser invalidas; el cierre por defecto mitiga el riesgo, pero exige gestion de errores en el sistema que lo integre.
-- Riesgo de alucinacion: no evaluado en la informacion disponible; el modelo emite justificaciones que pueden no reflejar el razonamiento real.
-- Sesgos conocidos: no documentados.
-- Idiomas soportados: no disponibles; no se garantiza el rendimiento fuera del idioma de entrenamiento.
-- Licencia Apache 2.0, que permite uso comercial, pero el modelo base `Inkling-2-Mini` puede tener condiciones propias que conviene verificar.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en produccion.
+- El modelo está especializado en una única tarea (veredicto allow/block sobre llamadas a herramientas); no es un modelo de propósito general y su uso fuera de ese dominio no está validado.
+- En `session_gatekeeper` el rendimiento empeora ligeramente frente al base (−1,00 pp, empate estadístico), por lo que la evaluación de sesiones completas no muestra mejora.
+- La tasa de JSON válido en ataques de fuzzing es del 96,97%, lo que implica que aproximadamente un 3% de las salidas pueden no ser parseables; el diseño fail-closed debe gestionar esos casos.
+- El entrenamiento se realizó en sandboxes Docker sin red; el comportamiento en entornos con red abierta no está documentado.
+- Los idiomas soportados no están disponibles, por lo que no se puede garantizar el rendimiento en castellano u otros idiomas.
+- Riesgo de alucinación en la justificación textual (`reason`) del veredicto: no se han publicado métricas de fidelidad de las explicaciones.
+- Sesgos conocidos: no disponible.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base `thinkingmachines/Inkling-2-Mini` tiene una licencia no especificada en la información disponible; conviene verificarla antes de desplegar en producción.
+- El recuento de parámetros no está verificado y no debe usarse para estimar requisitos de memoria.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/rebeccarozansky/rules-lawyer-builder-inkling2-mini
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Bypasser companion: https://huggingface.co/rebeccarozansky/rules-lawyer-bypasser-inkling2-mini
-- Dataset de entrenamiento: https://huggingface.co/datasets/rebeccarozansky/rules-lawyer-offline-grpo
-- Repositorio White Circle Halo: https://github.com/whitecircle/halo
-- Writeup (Space): https://huggingface.co/spaces/rebeccarozansky/rules-lawyer
+- Bypasser complementario: https://huggingface.co/rules-lawyer/rules-lawyer-bypasser-inkling2-mini
+- Dataset de entrenamiento: https://huggingface.co/datasets/rules-lawyer/rules-lawyer-offline-grpo
+- Herramienta de entrenamiento White Circle Halo: https://github.com/whitecircle/halo
+- Writeup del proyecto: https://huggingface.co/spaces/rules-lawyer/rules-lawyer
 - Perfil del autor: https://huggingface.co/rebeccarozansky
-- Perfil del colaborador: https://huggingface.co/ddamenova

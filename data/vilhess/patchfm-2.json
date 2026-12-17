@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "vilhess/PatchFM-2",
+  "slug": "vilhess-patchfm-2",
+  "author": "vilhess",
+  "url": "https://huggingface.co/vilhess/PatchFM-2",
+  "created_at": "2026-12-17T11:42:19.000Z",
+  "updated_at": "2026-12-17T11:42:47.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "model_hub_mixin",
+    "pytorch_model_hub_mixin",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 75521152,
+  "parameters_human": "75.5M",
+  "storage_bytes": 302120952,
+  "storage_human": "302 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,96 +2,95 @@
 
 ## Resumen
 
-Granite-docling-v2-500m-LiteRT-LM es una conversión del modelo ibm-granite/granite-docling-v2-500m de IBM al formato LiteRT-LM, empaquetada en un único fichero `.litertlm` de 988.353.440 bytes (aproximadamente 0,92 GiB) por el usuario mlboydaisuke. El modelo original es un sistema image-text-to-text especializado en convertir imágenes de páginas de documentos en DocLang, el lenguaje de marcado de página propietario de la familia Docling. Esta conversión no altera la tarea del modelo: sigue leyendo una imagen de página y devolviendo su representación estructurada en DocLang.
+`mlboydaisuke/granite-docling-v2-500m-LiteRT-LM` es una conversion cuantizada del modelo `ibm-granite/granite-docling-v2-500m` de IBM, empaquetada en un unico archivo `.litertlm` para su ejecucion con LiteRT-LM en dispositivos Android. El modelo original es un modelo imagen-texto de 500 millones de parametros especializado en conversion de paginas de documentos a DocLang, el lenguaje de marcado de pagina de la familia Docling, es decir, extrae estructura, tablas, listas y formulas de una imagen de pagina.
 
-La relevancia de esta ficha concreta está en el formato y el objetivo de despliegue: LiteRT-LM es el runtime de Google para ejecutar modelos de lenguaje en dispositivos (Android, principalmente), y esta conversión está verificada en un Pixel 8a con LiteRT-LM v0.19.0, con el decodificador en GPU y el codificador visual en CPU. El modelo base tiene 500 millones de parámetros, lo que lo sitúa en la gama de modelos pequeños aptos para inferencia en móvil.
+La relevancia de esta ficha concreta es que permite ejecutar el modelo de forma local en telefonos moviles sin conexion, con el decodificador en GPU y el codificador visual en CPU. El archivo pesa 988.353.440 bytes y se ha validado en un Pixel 8a con LiteRT-LM v0.19.0 y en un Pixel 11 Pro mediante la aplicacion Android Table Reader, con resultados identicos al modelo original en paginas de tabla, lista y formula.
 
-La información disponible sobre el modelo original (arquitectura interna, datos de entrenamiento, benchmarks) no se detalla en la model card de esta conversión; los datos técnicos que se recogen a continuación provienen de lo declarado en dicha card y de las etiquetas del repositorio. Cualquier dato no cubierto se marca explícitamente como no disponible.
+Se trata de una contribucion de terceros (autor `mlboydaisuke`), no oficial de IBM, generada con la herramienta `hf-to-litertlm` a partir de la revision `5c755096c2bd` del modelo base, con receta de cuantizacion int8 para decodificador y adaptador visual, y fp16 para el codificador visual.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base image-text-to-text con codificador visual y decodificador; detalles internos no especificados) |
-| Parámetros totales | 500 millones (según el nombre del modelo base) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (la conversión limita la salida a 128 tokens en la prueba documentada; el contexto de entrada no se especifica) |
-| Tipos de cuantización | receta `int8`: decodificador int8, adaptador visual int8, codificador visual fp16 |
+| Arquitectura | Modelo imagen-texto (vision-language) derivado de granite-docling-v2-500m; no se detalla la arquitectura interna en la informacion disponible |
+| Parametros totales | 500M (segun el nombre del modelo base) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | int8 (decodificador y adaptador visual), fp16 (codificador visual) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.litertlm` (LiteRT-LM); fichero `granite-docling-v2-500m-VL_int8.litertlm` de 988.353.440 bytes, sha256 `124a596822b84e1ecce9c607737adac468af5974d773c582c079f32d1113e818` |
+| Formato de pesos | `.litertlm` (un unico archivo de 988.353.440 bytes, sha256 `124a596822b84e1ecce9c607737adac468af5974d773c582c079f32d1113e818`) |
 
 ## Arquitectura y entrenamiento
 
-Esta ficha describe una conversión, no un entrenamiento. El modelo base es ibm-granite/granite-docling-v2-500m, un modelo image-text-to-text de 500 millones de parámetros que combina un codificador visual con un decodificador de lenguaje y cuya salida es DocLang, el marcado de página de Docling. La conversión se realizó con la herramienta hf-to-litertlm a partir de la revisión `5c755096c2bd` del modelo base, aplicando la receta `int8`: decodificador y adaptador visual en int8, codificador visual en fp16.
+No se dispone de informacion detallada sobre la arquitectura interna ni sobre el proceso de entrenamiento del modelo base `ibm-granite/granite-docling-v2-500m` en la documentacion proporcionada. El modelo es de tipo imagen-texto (`image-text-to-text`) y su tarea es convertir una imagen de pagina en DocLang, el formato de marcado de pagina de Docling.
 
-La model card de la conversión no proporciona datos sobre el entrenamiento del modelo original (número de tokens, composición del dataset, uso de RLHF/DPO u otras técnicas). Lo que sí documenta es una diferencia funcional relevante respecto al original: el fichero LiteRT-LM lee la página como un único mosaico de 512 × 512 con 64 tokens de imagen, mientras que el modelo original dispone de una ruta adicional para páginas densas con 256 tokens de imagen por mosaico. Esta conversión no incluye esa ruta, por lo que la resolución efectiva de entrada es menor que la del modelo de referencia.
+El proceso de conversion a LiteRT-LM se realizo con la herramienta `hf-to-litertlm` sobre la revision `5c755096c2bd` del modelo base, aplicando la receta `int8`: decodificador y adaptador visual en int8, codificador visual en fp16. Una diferencia tecnica importante respecto al modelo original es que este archivo procesa cada pagina como un unico mosaico de 512 x 512 con 64 tokens de imagen; el modelo original dispone de una ruta adicional con 256 tokens de imagen por mosaico para paginas densas, ruta que esta conversion no incluye.
 
 ## Capacidades
 
-- Conversión de imagen de página a DocLang: dado un prompt con una imagen y la etiqueta `<doclang>`, genera el marcado de página estructurado.
-- Procesamiento de documentos con tablas, listas, fórmulas y párrafos: las comprobaciones documentadas cubren estos cuatro tipos de contenido.
-- Inferencia en dispositivo: el fichero está pensado para LiteRT-LM en Android, con decodificador en GPU y codificador visual en CPU.
-- Generación greedy: la prueba documentada usa `--sampler_top_k=1`.
-- Salida limitada: la prueba verificada usa `--max_output_tokens=128`; salidas más largas requieren aumentar ese parámetro.
-- Una pregunta por conversación: a partir del segundo turno, LiteRT-LM v0.19.0 introduce el token de parada de la respuesta anterior en la caché KV con embedding cero, lo que desvía el contexto respecto al modelo original.
-- Capacidades multilingües, tool calling, agentes y modo de razonamiento: no disponibles en la información proporcionada.
+- Conversion de imagenes de paginas de documentos a DocLang (marcado de pagina con estructura).
+- Extraccion de tablas: la aplicacion Table Reader lee imagenes de tablas y copia las celdas a una hoja de calculo.
+- Procesamiento de parrafos, listas y formulas, segun las pruebas realizadas.
+- Ejecucion local en Android mediante LiteRT-LM, con decodificador en GPU y codificador visual en CPU.
+- Generacion con decodificacion greedy (`--sampler_top_k=1`).
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingues en la informacion disponible.
 
 ## Casos de uso
 
-- Digitalización de documentos escaneados en móvil: la conversión está verificada en un Pixel 8a y permite convertir una imagen de página en DocLang directamente en el dispositivo, sin enviar el documento a un servidor. Es adecuada por su tamaño de 500 millones de parámetros y su empaquetado en un único fichero de menos de 1 GB.
-- Extracción de tablas en aplicaciones de campo: la comprobación documentada incluye una página con tabla y produce la misma salida que el modelo original en float32, lo que la hace utilizable para capturar tablas en flujos de trabajo móviles.
-- Procesamiento de fórmulas en contextos educativos o técnicos: la prueba con una página de fórmula reproduce la salida del original, lo que permite integrar la conversión en aplicaciones de digitalización de apuntes o documentación técnica.
-- Preprocesado de documentos para pipelines de recuperación: el DocLang generado puede alimentar etapas posteriores de indexación o extracción, ejecutando la conversión en el dispositivo antes de enviar solo el texto estructurado.
-- Aplicaciones Android con LiteRT-LM: cualquier proyecto que ya use el runtime LiteRT-LM v0.19.0 puede integrar el fichero con el comando documentado (`litert_lm_advanced_main` con `--backend=gpu` y `--vision_backend=cpu`).
-- Prototipado y evaluación de Docling en movilidad: al ser una conversión con licencia Apache-2.0 y verificada contra el original, sirve para comparar la calidad de DocLang en dispositivo frente a la inferencia en servidor con el modelo de IBM.
-- Escenarios con restricciones de privacidad: al ejecutarse localmente, evita el envío de páginas con datos sensibles a servicios externos, siempre que se respete la limitación de una pregunta por conversación.
+- Digitalizacion de tablas en movil: la aplicacion Table Reader usa este archivo para leer una fotografia de una tabla y copiar las celdas a una hoja de calculo; en las pruebas en Pixel 11 Pro acerto las 25 celdas de una hoja de turnos de 5 columnas y las 36 celdas de una hoja de nomina de 4 columnas y 8 filas.
+- Extraccion de estructura de documentos escaneados sin conexion: al ejecutarse en el propio telefono con LiteRT-LM, permite convertir paginas a DocLang sin enviar imagenes a la nube, util en entornos con requisitos de privacidad.
+- Procesamiento de formularios y nominas: las pruebas con hojas de nomina de hasta 12 filas y 4 columnas muestran 51 de 52 celdas correctas, lo que lo hace adecuado para captura de datos estructurados en campo.
+- Digitalizacion de listas de precios y resultados de laboratorio: en las pruebas se leyeron correctamente las 18 celdas de una lista de precios de 3 columnas y las 20 celdas de unos resultados de laboratorio de 4 columnas.
+- Conversion de formulas y listas en apuntes o documentacion tecnica: las pruebas confirman salida identica al modelo original en paginas de tabla, lista y formula.
+- Integracion en aplicaciones Android de gestion documental: el archivo unico `.litertlm` se despliega con `adb push` y se invoca desde LiteRT-LM con el prompt `<doclang>`, lo que facilita su empaquetado en apps nativas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo documenta comprobaciones cualitativas en cuatro páginas pequeñas (párrafo, tabla, lista y fórmula) con decodificación greedy, comparadas con la salida del modelo original en float32 usando la misma ruta de 64 tokens:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Las unicas evaluaciones proporcionadas son comprobaciones cualitativas frente al modelo original:
 
-| Página | Resultado en Pixel 8a (decodificador GPU, visión CPU) |
-|---|---|
-| Tabla, lista, fórmula | misma salida que el modelo original |
-| Párrafo | mismo texto; dos coordenadas de caja desviadas una unidad sobre 512 (180 en lugar de 181, 208 en lugar de 209) |
-
-No se proporcionan métricas de latencia ni de throughput; la card indica que la velocidad «sigue ajustándose».
+| Prueba | Dispositivo | Resultado |
+|---|---|---|
+| Pagina de tabla, lista y formula | Pixel 8a (decodificador GPU, vision CPU) | Salida identica al modelo original |
+| Pagina de parrafo | Pixel 8a (decodificador GPU, vision CPU) | Mismo texto; dos coordenadas de caja desviadas en 1 unidad sobre 512 (180 por 181, 208 por 209) |
+| Hoja de turnos, 5 columnas, cabecera y 4 filas | Pixel 11 Pro (Table Reader) | 25 de 25 celdas correctas, 1 lectura (CPU y GPU) |
+| Resultados de laboratorio, 4 columnas, cabecera y 4 filas | Pixel 11 Pro (Table Reader) | 20 de 20 celdas correctas, 1 lectura (solo GPU) |
+| Lista de precios, 3 columnas, cabecera y 5 filas | Pixel 11 Pro (Table Reader) | 18 de 18 celdas correctas, 1 lectura (solo GPU) |
+| Hoja de nomina, 4 columnas, cabecera y 6 filas | Pixel 11 Pro (Table Reader) | 28 de 28 celdas correctas, 4 lecturas en CPU y 2 en GPU |
+| Hoja de nomina, 4 columnas, cabecera y 8 filas | Pixel 11 Pro (Table Reader) | 36 de 36 celdas correctas, 2 lecturas (CPU y GPU) |
+| Hoja de nomina, 4 columnas, cabecera y 12 filas | Pixel 11 Pro (Table Reader) | 51 de 52 celdas correctas, 1 lectura; el nombre "Tamvi" salio como "Tamvii" (CPU y GPU) |
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el fichero ocupa 988.353.440 bytes (unos 0,92 GiB); el consumo en ejecución no se especifica, pero al ser un modelo de 500 millones en int8 es compatible con memoria de dispositivo móvil.
-- GPU recomendadas: la verificación documentada usa un Google Pixel 8a con el decodificador en GPU y el codificador visual en CPU. No se documentan GPU de escritorio ni de servidor para este formato.
-- GPU de consumo: no hay datos sobre RTX 4090 u otras GPU de escritorio; LiteRT-LM está orientado a dispositivos, no a servidores.
-- Codificador visual: debe mantenerse en CPU (`--vision_backend=cpu`); el README del conversor reporta salidas incorrectas del codificador visual en la GPU de un Pixel 11 Pro con LiteRT-LM v0.19.0.
-- Opciones de despliegue: LiteRT-LM v0.19.0 en Android arm64, con los binarios `litert_lm_advanced_main` y sus bibliotecas `.so`; el comando documentado usa `--backend=gpu`, `--vision_backend=cpu`, `--sampler_top_k=1`, `--max_output_tokens=128`, `--num_cpu_threads=8`, `--disable_cache=true` y `--async=true`.
-- Latencia y throughput: no disponibles.
+- VRAM/almacenamiento: el archivo `.litertlm` ocupa 988.353.440 bytes (aproximadamente 0,92 GiB); el repositorio completo ocupa 1,0 GB.
+- Dispositivos validados: Pixel 8a con LiteRT-LM v0.19.0 (decodificador en GPU, codificador visual en CPU) y Pixel 11 Pro con Android 17 y LiteRT-LM Android 0.20.1.
+- No se indican requisitos de GPU de escritorio ni de servidor; el formato `.litertlm` esta orientado a LiteRT-LM en Android arm64.
+- Despliegue: LiteRT-LM (`litert_lm_advanced_main` y sus bibliotecas `.so` compiladas para arm64 Android), con los parametros `--backend=gpu --vision_backend=cpu --sampler_top_k=1 --max_output_tokens=128 --num_cpu_threads=8 --disable_cache=true --async=true`.
+- Latencia y throughput: no disponibles; la model card indica que la velocidad sigue en ajuste.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| granite-docling-v2-500m-LiteRT-LM (esta ficha) | 500 M | no disponible | `.litertlm` (int8) | Apache-2.0 | Hugging Face, verificado en Pixel 8a |
-| ibm-granite/granite-docling-v2-500m (modelo base) | 500 M | no disponible | no disponible | Apache-2.0 | Hugging Face |
-| Otros modelos de la familia Granite de IBM | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos comparativos con otros modelos en la informacion proporcionada. El unico punto de comparacion documentado es el modelo base sin cuantizar `ibm-granite/granite-docling-v2-500m`:
 
-La comparación con alternativas de la misma categoría (conversión de documentos a marcado estructurado) no está disponible en la información proporcionada. La diferencia principal frente al modelo base es el formato de despliegue (LiteRT-LM en dispositivo frente a los pesos originales) y la ausencia de la ruta de 256 tokens de imagen por mosaico para páginas densas.
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| `mlboydaisuke/granite-docling-v2-500m-LiteRT-LM` | 500M | no disponible | `.litertlm` | Apache-2.0 | Conversion int8 para LiteRT-LM; ruta unica de 64 tokens de imagen por mosaico |
+| `ibm-granite/granite-docling-v2-500m` | 500M | no disponible | no disponible | Apache-2.0 | Modelo original; dispone de ruta de 256 tokens de imagen por mosaico para paginas densas |
 
 ## Limitaciones y advertencias
 
-- Resolución de entrada reducida: lee la página como un único mosaico de 512 × 512 con 64 tokens de imagen; no incluye la ruta de 256 tokens por mosaico del modelo original, por lo que las páginas densas pueden perder detalle.
-- Codificador visual en CPU obligatorio: usar la GPU para la visión produce salidas incorrectas según el README del conversor (observado en un Pixel 11 Pro con LiteRT-LM v0.19.0).
-- Límite de salida en la prueba: solo se verificó el prompt `<doclang>` con hasta 128 tokens de salida; páginas con salidas más largas requieren aumentar `--max_output_tokens` y no están verificadas.
-- Conversaciones multiturno: a partir del segundo turno, LiteRT-LM v0.19.0 introduce el token de parada de la respuesta anterior en la caché KV con embedding cero, lo que altera el contexto; la corrección llega en la v0.20.0. La medición se hizo con otros modelos (WeVisOne-VL-2B y Qwen2.5-Coder-1.5B-Instruct), no con este fichero.
-- Desviación de coordenadas: en la página de párrafo, dos coordenadas de caja difieren en una unidad sobre 512 respecto al original; puede ser relevante en tareas que dependan de la posición exacta.
-- Idiomas soportados: no disponibles; no se puede confirmar el comportamiento multilingüe.
-- Sesgos y alucinación: no hay información específica en la model card; al ser una conversión de un modelo de 500 millones, la fiabilidad en documentos complejos debe validarse por caso de uso.
-- Licencia: Apache-2.0, según declara la card del modelo base; el texto completo está en el fichero `LICENSE` del repositorio. No se documentan restricciones adicionales para uso comercial.
-- Madurez: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y la velocidad de inferencia sigue en ajuste según el autor.
+- El archivo procesa cada pagina como un unico mosaico de 512 x 512 con 64 tokens de imagen; no incluye la ruta de 256 tokens de imagen por mosaico del modelo original para paginas densas.
+- Solo se ha comprobado el prompt `<doclang>` (pagina completa) y, en el Pixel 8a, hasta 128 tokens de salida; paginas con salidas mas largas requieren aumentar `--max_output_tokens`.
+- Es necesario mantener el codificador visual en CPU (`--vision_backend=cpu`): el README del conversor informa de salidas incorrectas del codificador visual en la GPU de un Pixel 11 Pro con LiteRT-LM v0.19.0.
+- Se recomienda una sola pregunta por conversacion: a partir del segundo turno, LiteRT-LM v0.19.0 introduce el token de parada de la respuesta anterior en la cache KV con embedding cero, lo que altera el contexto; la correccion esta en v0.20.0 (medido con LiteRT-LM 0.18.1 en WeVisOne-VL-2B y Qwen2.5-Coder-1.5B-Instruct, no en este archivo).
+- En tablas de 12 filas se observo un error de transcripcion ("Tamvi" leido como "Tamvii").
+- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible.
+- Licencia Apache-2.0 segun la model card del modelo base; el texto completo esta en el archivo `LICENSE` del repositorio.
 
 ## Enlaces
 
-- Repositorio de la conversión: https://huggingface.co/mlboydaisuke/granite-docling-v2-500m-LiteRT-LM
+- Repositorio en Hugging Face: https://huggingface.co/mlboydaisuke/granite-docling-v2-500m-LiteRT-LM
 - Modelo base: https://huggingface.co/ibm-granite/granite-docling-v2-500m
-- Herramienta de conversión hf-to-litertlm: https://github.com/john-rocky/hf-to-litertlm
-- Sección del README del conversor sobre los bundles de imagen de granite-docling-v2: https://github.com/john-rocky/hf-to-litertlm#granite-docling-v2-image-bundles
+- Conversor hf-to-litertlm: https://github.com/john-rocky/hf-to-litertlm
+- README del conversor (seccion granite-docling-v2): https://github.com/john-rocky/hf-to-litertlm#granite-docling-v2-image-bundles
+- Aplicacion Android Table Reader: https://github.com/john-rocky/LiteRT-Models/tree/main/docling-table

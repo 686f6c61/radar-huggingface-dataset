@@ -2,96 +2,101 @@
 
 ## Resumen
 
-TACITUS Actors Baseline v0.2.0 es un modelo compacto de clasificación de tokens (token-classification) orientado a la extracción de menciones de actores —entidades tipo persona, organización o grupo— en textos en inglés. Lo desarrolla el usuario Giuliocc dentro del proyecto TACITUS, y su rasgo diferencial es que está diseñado para ejecutarse íntegramente en CPU y en el navegador, sin depender de GPU ni de infraestructura de servidor.
+`Giuliocc/tacitus-actors-base` es un modelo compacto de token classification (extracción de entidades nombradas por spans exactos) desarrollado por el usuario Giuliocc dentro del proyecto TACITUS. Su propósito es servir como línea base ligera para extracción de actores en inglés, ejecutable íntegramente en navegador o CPU, sin dependencias de GPU. Se publica con el formato de pesos propio del runtime de TACITUS (`model.json` en int16 little-endian con escalas y sesgo por fila), no en safetensors ni GGUF.
 
-No es un transformer neuronal al uso: la model card lo describe como un modelo lineal con features hasheadas y pesos entrenados de 16 bits (int16), empaquetados en un fichero `model.json` que se carga con un runtime JavaScript propio (`inference.js`). Esto lo aleja de los formatos habituales (safetensors, GGUF) y lo acerca a un artefacto de inferencia portátil y de muy bajo coste computacional.
+El modelo está explícitamente marcado por su autor como "diagnostic-only" y "demoted" para extracción de producto: la ruta recomendada en el toolkit Source Lab es la variante GLiNER fijada por revisión, no estos pesos compactos. Según la propia model card, el modelo compacto obtiene 0,185 de F1 exact-span en el Civic Benchmark (casos ficticios) y 0,264 en extractos de GOV.UK, frente a 0,602 y 0,525 del GLiNER sin ajustar. Su interés, por tanto, es como referencia reproducible, demo de navegador y smoke test offline, no como extractor de producción.
 
-El modelo reporta un micro-F1 exact-span de 0,424 sobre 42.410 menciones de actores en el conjunto de test. Su relevancia es acotada pero clara: sirve como línea base ligera y reproducible para tareas de extracción de entidades en local, y como referencia frente a la ruta de mayor capacidad basada en GLiNER que el propio autor recomienda para producción. El entrenamiento usó 913.054 ejemplos o instancias de token por pasada de optimización.
+No se dispone de datos sobre arquitectura interna, número de parámetros, longitud de contexto ni licencia en la información proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo lineal con features hasheadas (feature-hashed linear model), no transformer |
+| Arquitectura | no disponible (el autor describe un runtime propio de features hasheadas y decodificación; no se detalla la topología) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (procesa pasajes individuales) |
-| Tipos de cuantizacion | pesos int16 con escalas por fila y sesgo (formato propio) |
-| Idiomas soportados | inglés (en) |
+| Parametros activos | no aplica (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible; pesos en int16 little-endian row-major con escalas y sesgo por fila |
+| Idiomas soportados | inglés (`en`) |
 | Licencia | no disponible |
-| Formato de pesos | `model.json` (row-major signed little-endian int16 con per-row scales y bias), runtime `inference.js` |
+| Formato de pesos | `model.json` (formato propietario del runtime de TACITUS); no safetensors ni GGUF |
+| Tarea (pipeline) | token-classification |
+| Dataset de entrenamiento | `Giuliocc/tacitus-actors-data` (configuración labeled Few-NERD, 174.936 filas, CC BY-SA 4.0) |
+| Revision fijada en quickstart | `c8aa733e82b2d8b814926cbb6556030157b4df24` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura no es un transformer: se trata de un clasificador lineal sobre features hasheadas, con pesos almacenados en int16 y escalas por fila más un término de sesgo. El runtime de inferencia está escrito en JavaScript y pensado para ejecutarse en CPU o en el navegador, lo que explica el tag `browser-inference`. El formato de pesos es propietario del proyecto, en row-major signed little-endian int16, y requiere el runtime incluido para su uso.
+La información disponible no detalla la arquitectura interna del modelo: la model card únicamente indica que se apoya en un runtime propio de features hasheadas (feature-hashed) con decodificación incluida, y advierte explícitamente contra interpretar sus puntuaciones como probabilidades calibradas. No se especifica si es un transformer, un clasificador lineal sobre features hasheadas o un híbrido, ni el número de capas, dimensiones o parámetros.
 
-El entrenamiento se realizó sobre 913.054 ejemplos o instancias de token por pasada de optimización, según la model card. Los datos provienen del dataset `Giuliocc/tacitus-actors-data`, que incluye una configuración etiquetada de Few-NERD con 174.936 filas de texto crudo y spans exactos bajo licencia CC BY-SA 4.0. El código de entrenamiento y evaluación está disponible en el toolkit del Space `tacitus-source-lab`, y el flujo reproducible se lanza con `python -m research.train actors PROCESSED TRAINED`. No se documentan detalles sobre RLHF, DPO ni composición detallada del corpus más allá de la referencia a Few-NERD.
+El entrenamiento se apoya en el dataset `Giuliocc/tacitus-actors-data`, en su configuración labeled Few-NERD con 174.936 filas de texto bruto y spans exactos bajo licencia CC BY-SA 4.0. El procedimiento reproducible indicado por el autor es `python -m research.train actors PROCESSED TRAINED` desde el toolkit del Space Source Lab. No se documenta el número de tokens, la composición del dataset, ni si hubo RLHF, DPO u otras fases de ajuste.
 
 ## Capacidades
 
-- Extracción de menciones de actores (entidades) en textos en inglés mediante clasificación de tokens con spans exactos.
-- Etiquetado a nivel de token con offsets en puntos de código, según los esquemas de petición y resultado del runner portátil.
-- Inferencia en CPU y en navegador, sin GPU, gracias al runtime JavaScript incluido.
-- Procesamiento de pasajes individuales o lotes en formato JSONL mediante el runner portátil.
-- Ejecución offline y versionada, con pesos descargables (`model.json`) para uso autónomo.
-- No soporta tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito.
-- Capacidad multilingüe limitada al inglés.
+- Extracción de entidades nombradas por spans exactos (offsets en puntos de código) en pasajes en inglés.
+- Clasificación de tokens orientada a "actores" (entidades de tipo actor) sobre texto nuevo.
+- Ejecución en navegador mediante el Space TACITUS Source Lab, que carga el modelo localmente y analiza pasajes en inglés sin salida a servidor.
+- Inferencia offline en CPU mediante `model.json` y el runtime `inference.js` incluido en el código del Space.
+- Ejecución por lotes sobre ficheros JSONL mediante el portable runner del toolkit, con esquemas de petición y resultado que especifican la tarea y los offsets exactos.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
+- No soporta capacidades multilingües: el autor desaconseja explícitamente su uso para extracción cross-lingual o no inglesa.
 
 ## Casos de uso
 
-- Extracción de entidades en el navegador: cargar `model.json` con `inference.js` en una aplicación web para detectar actores en textos introducidos por el usuario, sin enviar datos a un servidor y sin coste de GPU.
-- Análisis de documentos locales con privacidad: procesar pasajes en local mediante el runner portátil y devolver spans exactos con offsets, útil cuando el texto no puede salir de la máquina del usuario.
-- Línea base reproducible en investigación: usar el modelo como referencia mínima en experimentos de extracción de entidades, comparando su micro-F1 de 0,424 frente a alternativas neuronales.
-- Preetiquetado de bajo coste en pipelines de anotación: generar candidatos de menciones de actores en inglés para revisión humana, reduciendo el esfuerzo manual en corpus grandes.
-- Docencia y demostraciones: el Space `tacitus-source-lab` permite mostrar en vivo cómo funciona la clasificación de tokens y la extracción de spans exactos sin infraestructura.
-- Procesamiento por lotes offline: usar el runner portátil sobre ficheros JSONL para etiquetar colecciones de pasajes en entornos sin conectividad o con recursos muy limitados.
-- Filtrado previo en sistemas de recuperación: aplicar el modelo como primer paso barato para señalar pasajes con actores relevantes antes de pasar a un modelo de mayor capacidad como GLiNER.
+- Demo interactiva en navegador: cargar `model.json` en el Space Source Lab o en `inference.js` para analizar pasajes en inglés localmente, sin GPU ni backend, útil para mostrar el flujo de extracción de actores a usuarios finales.
+- Smoke test offline portable: usar el portable runner sobre pasajes sueltos o lotes JSONL para verificar que el pipeline de extracción y los offsets exactos funcionan en entornos sin red ni GPU.
+- Comparación diagnóstica frente a GLiNER: ejecutar el modelo compacto y la ruta GLiNER fijada sobre el mismo conjunto (por ejemplo, el Civic Benchmark) para medir la brecha de calidad (0,185 frente a 0,602 en casos ficticios) y documentar decisiones de selección de modelo.
+- Reproducción de entrenamiento: servir como referencia de línea base al ejecutar `python -m research.train actors PROCESSED TRAINED` sobre la configuración labeled Few-NERD, permitiendo comparar cambios en datos o hiperparámetros contra un punto de partida conocido.
+- Validación de offsets en pipelines de anotación: comprobar que el decodificador devuelve offsets en puntos de código correctos antes de integrar un extractor de mayor capacidad en una herramienta de etiquetado.
+- Educación y prototipado: ilustrar en talleres o documentación cómo se construye un extractor de spans exactos ejecutable en CPU y en navegador, con un formato de pesos compacto y un runtime mínimo.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Metrica | Resultado |
-|---|---|---|
-| Test exact span (42.410 menciones de actores) | micro-F1 | 0,424 |
-| Civic Benchmark, casos ficticios | exact-span F1 | 0,185 (modelo compacto) / 0,602 (GLiNER) |
-| Civic Benchmark, extractos GOV.UK | exact-span F1 | 0,264 (modelo compacto) / 0,525 (GLiNER) |
+Los únicos resultados publicados en la información disponible son del Civic Benchmark, con referencias provisionales y conjuntos pequeños según el propio autor:
 
-Los conjuntos del Civic Benchmark son pequeños y sus referencias son provisionales, según advierte la propia model card. No se publican resultados de MMLU, HumanEval ni GSM8K, que no aplican a este tipo de modelo.
+| Modelo | F1 exact-span (casos ficticios) | F1 exact-span (extractos GOV.UK) |
+|---|---|---|
+| GLiNER sin ajustar (ruta recomendada) | 0,602 | 0,525 |
+| `tacitus-actors-base` (compacto) | 0,185 | 0,264 |
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; la inferencia está pensada para CPU y navegador.
-- GPU recomendadas: no aplica; no se necesita aceleración por hardware.
-- Cabe en cualquier equipo consumer: al ser un modelo lineal con pesos int16 en un `model.json`, el consumo de memoria es muy bajo comparado con un transformer, aunque el tamaño exacto del fichero no está disponible.
-- Opciones de despliegue: runtime JavaScript `inference.js` del Space `tacitus-source-lab`, runner portátil para pasajes individuales o lotes JSONL, y el Space de demostración para uso interactivo en navegador.
-- Latencia y throughput: no disponibles en la información proporcionada; al ejecutarse en CPU y navegador, se espera un coste por pasaje muy inferior al de un modelo neuronal, pero no se aportan cifras.
+- VRAM estimada para inferencia: no disponible; el modelo está diseñado para ejecutarse en CPU y en navegador, por lo que no requiere GPU.
+- GPU recomendadas: no aplica; el autor lo etiqueta explícitamente como `cpu` y `browser-inference`.
+- Cabe en cualquier equipo con un navegador moderno o en CPU convencional; no se especifican requisitos mínimos de memoria.
+- Opciones de despliegue: runtime `inference.js` del Space Source Lab (navegador), portable runner del toolkit (CPU, pasajes sueltos o lotes JSONL), y carga directa de `model.json` con el runtime propio. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, ya que el formato de pesos no es safetensors ni GGUF.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia |
+| Modelo | Parametros | Contexto | F1 exact-span (Civic Benchmark, ficticios / GOV.UK) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| TACITUS Actors Baseline v0.2.0 | Lineal con features hasheadas | no disponible | no disponible | micro-F1 0,424 en test exact span | no disponible |
-| GLiNER (ruta recomendada por el autor) | Modelo neuronal de extracción de entidades | no disponible | no disponible | F1 0,602 (ficticios) y 0,525 (GOV.UK) en Civic Benchmark | no disponible |
-| Otros extractores NER transformer (p. ej. basados en BERT) | Transformer encoder | no disponible | no disponible | no disponible | no disponible |
+| `Giuliocc/tacitus-actors-base` | no disponible | no disponible | 0,185 / 0,264 | no disponible | Hugging Face, formato `model.json` propio |
+| GLiNER sin ajustar (ruta fijada en Source Lab) | no disponible | no disponible | 0,602 / 0,525 | no disponible | Vía toolkit Source Lab |
+| Otros extractores NER en inglés | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación directa con GLiNER en el Civic Benchmark muestra una brecha notable a favor de GLiNER (0,602 frente a 0,185 en casos ficticios; 0,525 frente a 0,264 en GOV.UK). El propio autor recomienda GLiNER para extracción local de mayor calidad y posiciona el modelo compacto como opción ligera.
+La única comparación documentada es frente a GLiNER sin ajustar dentro del propio proyecto TACITUS; no se proporcionan datos de alternativas externas.
 
 ## Limitaciones y advertencias
 
-- Rendimiento limitado: micro-F1 de 0,424 en test exact span, claramente por debajo de la ruta GLiNER en los diagnósticos disponibles.
-- Solo inglés: no hay soporte documentado para otros idiomas.
-- Formato de pesos propietario: requiere el runtime incluido; no es compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Licencia no disponible: no se puede confirmar el uso comercial sin consultar al autor.
-- Riesgo de alucinación y falsos positivos en la delimitación de spans, especialmente en textos con entidades ambiguas o anidadas.
-- Los conjuntos del Civic Benchmark son pequeños y con referencias provisionales, por lo que sus cifras deben tomarse con cautela.
-- La model card no detalla sesgos conocidos ni la composición completa del corpus de entrenamiento más allá de Few-NERD.
-- No apto para tareas generativas, razonamiento, código, matemáticas ni multimodalidad.
+- El autor marca el modelo como "diagnostic-only" y "demoted": no debe usarse para extracción de entidades en producción donde importe la calidad de spans exactos.
+- No apto para inventarios de actores legales, de cumplimiento normativo o de grado inteligencia.
+- No sustituye a la ruta GLiNER fijada en el toolkit Source Lab; la brecha de F1 es de más de 0,3 puntos en ambos conjuntos del Civic Benchmark.
+- Las puntuaciones del modelo no son probabilidades calibradas: el autor advierte explícitamente contra interpretarlas como tales, al provenir de features hasheadas.
+- Solo inglés: no usar para extracción cross-lingual ni en idiomas distintos del inglés.
+- Los conjuntos del Civic Benchmark son pequeños y sus referencias provisionales, por lo que las cifras deben tomarse como orientativas.
+- Licencia no disponible: no puede confirmarse si se permite uso comercial; conviene consultar al autor antes de cualquier despliegue.
+- Formato de pesos propietario (`model.json` int16 con escalas y sesgo por fila): requiere el runtime proporcionado y no es compatible con ecosistemas estándar como transformers, vLLM o llama.cpp.
+- La revisión debe fijarse explícitamente (`c8aa733e82b2d8b814926cbb6556030157b4df24` en el quickstart) para reproducibilidad, dado que el autor indica que `main` cambió desde la escritura del quickstart.
+- Riesgo de alucinación de spans y offsets no evaluado en la información disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Giuliocc/tacitus-actors-base
-- Dataset de actores: https://huggingface.co/datasets/Giuliocc/tacitus-actors-data
-- Configuración etiquetada Few-NERD: https://huggingface.co/datasets/Giuliocc/tacitus-actors-data/viewer/labeled_few_nerd
-- Space de demostración (TACITUS Source Lab): https://huggingface.co/spaces/Giuliocc/tacitus-source-lab
-- Código de entrenamiento y evaluación: https://huggingface.co/spaces/Giuliocc/tacitus-source-lab/tree/main/toolkit
-- Runner portátil: https://huggingface.co/spaces/Giuliocc/tacitus-source-lab/blob/main/toolkit/PORTABLE.md
+- Dataset de entrenamiento y auditoría de splits: https://huggingface.co/datasets/Giuliocc/tacitus-actors-data
+- Configuración labeled Few-NERD: https://huggingface.co/datasets/Giuliocc/tacitus-actors-data/viewer/labeled_few_nerd
 - Civic Benchmark: https://huggingface.co/datasets/Giuliocc/tacitus-civic-benchmark
+- Space TACITUS Source Lab: https://huggingface.co/spaces/Giuliocc/tacitus-source-lab
+- Toolkit (código de entrenamiento y evaluación): https://huggingface.co/spaces/Giuliocc/tacitus-source-lab/tree/main/toolkit
+- Portable runner (documentación): https://huggingface.co/spaces/Giuliocc/tacitus-source-lab/blob/main/toolkit/PORTABLE.md

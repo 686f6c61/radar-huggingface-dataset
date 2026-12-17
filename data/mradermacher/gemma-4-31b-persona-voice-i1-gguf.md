@@ -2,77 +2,96 @@
 
 ## Resumen
 
-Gemma-4-31b-Persona-Voice-i1-GGUF es una recopilación de cuantizaciones en formato GGUF del modelo Gemma-4-31b-Persona-Voice, publicada por el usuario mradermacher en Hugging Face. El modelo base, alojado en el repositorio ego-ai/Gemma-4-31b-Persona-Voice, es un ajuste fino de la familia Gemma 4 de Google orientado a conversación con una persona o voz concreta, según se deduce de su nombre. Esta versión GGUF está pensada para su uso con llama.cpp y herramientas compatibles, lo que permite ejecutar un modelo de aproximadamente 30.700 millones de parámetros en hardware de consumo mediante cuantizaciones agresivas.
+Gemma-4-31b-Persona-Voice-i1-GGUF es la version cuantizada en formato GGUF del modelo ego-ai/Gemma-4-31B-Persona-Voice, realizada por el usuario mradermacher mediante cuantizacion con imatrix (metodo i1). El modelo base pertenece a la familia Gemma 4 de Google y esta especializado en conversacion de voz speech-to-speech para agentes telefonicos y asistentes en tiempo real, con rasgos de personalidad y estilo conversacional humano.
 
-La relevancia de esta publicación radica en que facilita el despliegue local de un modelo de gran tamaño con cuantizaciones de tipo IQ (importancia ponderada) e imatrix, que preservan mejor la calidad que las cuantizaciones estándar a igual tamaño. El repositorio ocupa 26,4 GB y contiene 24 variantes de cuantización distintas, desde IQ1_S hasta Q6_K, lo que cubre un amplio abanico de restricciones de memoria.
+Con 30.697.345.596 parametros (aproximadamente 31B) y licencia Apache 2.0, el modelo esta pensado para integrarse en pipelines de agentes de voz como LiveKit. Esta version GGUF facilita el despliegue en entornos con llama.cpp, Ollama o servidores compatibles con endpoints, ofreciendo un abanico amplio de niveles de cuantizacion desde IQ1_S (7,3 GB) hasta Q6_K (25,3 GB) para adaptarse a distintos presupuestos de VRAM.
 
-No se dispone de información sobre la licencia, los idiomas soportados ni los detalles del entrenamiento del modelo base. La model card del repositorio se limita a listar las cuantizaciones incluidas y a indicar que se trata de cuantizaciones ponderadas con imatrix del modelo original.
+Es relevante ahora porque los agentes de voz conversacionales requieren modelos capaces de mantener turnos naturales con baja latencia, y esta cuantizacion permite ejecutar un modelo de 31B en hardware consumer de gama alta o en GPUs de servidor economicas, manteniendo la calidad del modelo original en los niveles Q4_K_M y superiores.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Gemma 4; arquitectura transformer presumible, no confirmada en la informacion) |
-| Parametros totales | 30.697.345.596 (aprox. 30,7 mil millones) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer (familia Gemma 4, multimodal con vision) |
+| Parametros totales | 30.697.345.596 (~31B) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones ponderadas con imatrix) |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, IQ3_S, Q3_K_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K (imatrix i1) |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (imatrix i1); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura del modelo base Gemma-4-31b-Persona-Voice. Por el nombre y el tamaño de parámetros, se trata de un modelo de la familia Gemma 4 de Google con aproximadamente 31.000 millones de parámetros, ajustado para conversación con una persona o voz específica. La model card del repositorio GGUF no documenta la arquitectura interna, el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
+El modelo base es un transformer de la familia Gemma 4 con ~31B de parametros, orientado a tareas de voz speech-to-speech y conversacion telefonica. La model card indica que se trata de un modelo de vision (los ficheros mmproj, si existen, se encuentran en el repositorio estatico del cuantizador), lo que sugiere una arquitectura multimodal que combina procesamiento de texto, vision y audio/voz.
 
-La aportación técnica de este repositorio es la cuantización. Según los metadatos de la model card, las cuantizaciones son de tipo ponderado con imatrix (matriz de importancia), lo que implica que se calculó una matriz de importancia a partir de datos de calibración para asignar más precisión a los pesos más relevantes. El proceso de conversión se realizó con convert_type hf y quantize_version 2, y las etiquetas incluyen "nicoboss", lo que sugiere el uso de herramientas de cuantización de ese ecosistema. Se ofrecen variantes IQ (importancia) y K-quants estándar, cubriendo desde IQ1_S hasta Q6_K.
+Esta version concreta es una cuantizacion GGUF generada por mradermacher usando pesos ponderados con imatrix (metodo i1, cuantizacion de tensores de salida activada). No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. El modelo esta etiquetado para uso con transformers, vllm y endpoints compatibles, y esta disenado para integrarse en stacks de agentes de voz como LiveKit.
 
 ## Capacidades
 
-- Generación de texto conversacional: el modelo está orientado a diálogo, según la etiqueta "conversational" del repositorio.
-- Conversación multi-turno: el ajuste "Persona-Voice" sugiere especialización en mantener una persona o estilo de voz concreto a lo largo de la conversación.
-- Inferencia local: al estar en formato GGUF, es compatible con llama.cpp y herramientas derivadas, lo que permite ejecución en CPU y GPU.
-- Cuantizaciones múltiples: permite elegir entre 24 variantes según la memoria disponible, desde IQ1_S (máxima compresión) hasta Q6_K (máxima calidad).
-- Compatibilidad con endpoints: la etiqueta "endpoints_compatible" indica que puede servirse mediante infraestructura de endpoints compatible.
-- No se dispone de información sobre soporte de tool calling, agentes, visión, audio, matemáticas o capacidades multilingües específicas.
+- Generacion de texto conversacional en ingles con estilo humano y personalidad definida.
+- Speech-to-speech: procesamiento de conversaciones de voz de extremo a extremo.
+- Capacidades de vision (el modelo base es multimodal; los ficheros mmproj estan en el repositorio estatico).
+- Orientado a agentes de voz y llamadas telefonicas (tags: voice-agent, phone-call, conversational, humanlike, livekit).
+- Soporte de despliegue en vllm y endpoints compatibles con la API de transformers.
+- Capacidades multilingues limitadas al ingles segun los metadatos del modelo.
+- No se dispone de informacion sobre soporte explicito de tool calling, function calling o razonamiento multi-paso en la documentacion proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional local: el modelo puede desplegarse en un equipo con GPU de consumo usando cuantizaciones Q4_K_M o IQ4_XS, manteniendo una persona o voz concreta en las respuestas gracias a su ajuste específico.
-- Prototipado de chatbots con personalidad: al estar ajustado a una persona o voz, es adecuado para experimentar con asistentes que mantengan un tono y estilo consistentes en conversaciones multi-turno.
-- Investigación sobre cuantización: el repositorio ofrece 24 variantes del mismo modelo, lo que permite estudiar el impacto de la cuantización en la calidad de las respuestas de forma controlada.
-- Despliegue en entornos con memoria limitada: las variantes IQ2 e IQ3 permiten ejecutar un modelo de 31.000 millones de parámetros en hardware donde un modelo de precisión completa no cabría.
-- Evaluación de modelos Gemma 4 ajustados: sirve como base para comparar el comportamiento de ajustes finos de la familia Gemma 4 en tareas conversacionales.
-- Servicio de inferencia con llama.cpp: puede integrarse en servidores locales o en endpoints compatibles para ofrecer respuestas conversacionales sin depender de APIs externas.
+- Atencion al cliente telefonica automatizada: el modelo esta disenado especificamente para conversaciones de voz speech-to-speech, lo que permite gestionar llamadas entrantes con respuestas naturales y personalidad consistente, integrándose en plataformas como LiveKit para el transporte de audio.
+- Agentes de voz para reservas y citas: con su enfoque conversacional y estilo humano, puede gestionar dialogos multi-turno para confirmar horarios, recoger datos del usuario y cerrar la transaccion, manteniendo un tono natural que reduce la friccion del usuario.
+- Asistentes virtuales en centros de llamadas: la cuantizacion Q4_K_M (18,8 GB) permite desplegar el modelo en GPUs como RTX 4090 o A6000, ofreciendo un asistente de voz de 31B con calidad cercana al modelo original a un coste de inferencia contenido.
+- Pruebas de concepto de agentes conversacionales en local: las cuantizaciones IQ2/IQ3 (8,8-16,7 GB) permiten experimentar con el modelo en GPUs consumer de 12-24 GB, util para prototipar flujos de voz antes de escalar a produccion.
+- Analisis de llamadas con componente visual: al ser un modelo de vision, puede combinarse con capturas o documentos durante una sesion de soporte para responder consultas que requieran interpretar imagenes (por ejemplo, identificar un producto o leer una factura).
+- Integracion en pipelines de agentes con endpoints compatibles: al estar etiquetado como endpoints_compatible y soportar vllm, puede desplegarse detras de una API que orqueste el flujo de voz (STT -> LLM -> TTS) en arquitecturas de microservicios.
+- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 23 niveles de cuantizacion distintos, lo que permite a investigadores medir el impacto de la compresion en la calidad conversacional de un modelo de 31B especializado en voz.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: depende de la cuantización. Las variantes IQ1_S e IQ2_XXS ocupan menos de 10 GB, mientras que Q6_K se aproxima a los 25 GB. El repositorio completo ocupa 26,4 GB.
-- GPU recomendadas: para las cuantizaciones mayores (Q5_K_M, Q6_K) se recomienda una GPU con 24 GB o más, como RTX 3090, RTX 4090, A100 o H100. Para cuantizaciones intermedias (Q4_K_M, IQ4_XS) basta con 16-20 GB de VRAM.
-- GPU de consumo: las variantes IQ1, IQ2 e IQ3 caben en GPUs de 8-12 GB, como RTX 3060, RTX 4060 Ti o RTX 4070, aunque con pérdida de calidad apreciable en las más comprimidas.
-- Despliegue: llama.cpp, Ollama (previa importación del GGUF), servidores compatibles con GGUF y endpoints compatibles según la etiqueta del repositorio.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia segun cuantizacion (aproximada, incluye overhead de contexto):
+  - IQ1_S (7,3 GB): ~8-9 GB de VRAM.
+  - IQ2_M (11,0 GB): ~12-13 GB de VRAM.
+  - IQ3_S (13,9 GB): ~15-16 GB de VRAM.
+  - Q4_K_M (18,8 GB): ~20-22 GB de VRAM.
+  - Q5_K_M (21,9 GB): ~23-25 GB de VRAM.
+  - Q6_K (25,3 GB): ~27-28 GB de VRAM.
+- GPU recomendadas: A100 40GB/80GB, H100, L40S, RTX A6000 (48 GB) para cuantizaciones Q4_K_M y superiores; RTX 4090 (24 GB) para Q4_K_M o Q5_K_S con contexto moderado; RTX 3090 (24 GB) similar.
+- Cabe en GPU consumer: si, en RTX 4090/3090 con cuantizaciones hasta Q5_K_S; en GPUs de 12-16 GB (RTX 4070 Ti, 4080) con cuantizaciones IQ2/IQ3.
+- Opciones de despliegue: llama.cpp, Ollama, servidores compatibles con endpoints (vllm para el modelo base en safetensors), y cualquier runtime que soporte GGUF.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente sobre el modelo base ni sobre alternativas comparables en la información proporcionada. Se puede señalar que, dentro del ecosistema GGUF, este modelo compite con otras cuantizaciones de modelos de aproximadamente 30.000 millones de parámetros, pero no se han facilitado datos de rendimiento que permitan una comparación rigurosa.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Gemma-4-31b-Persona-Voice-i1-GGUF | ~31B | no disponible | Apache 2.0 | GGUF (i1) | Cuantizacion imatrix de un modelo de voz speech-to-speech |
+| ego-ai/Gemma-4-31B-Persona-Voice (base) | ~31B | no disponible | Apache 2.0 | safetensors | Modelo original sin cuantizar, requiere ~62 GB en fp16 |
+| Gemma-4-31b-Persona-Voice-GGUF (estatico) | ~31B | no disponible | Apache 2.0 | GGUF estatico | Mismo modelo con cuantizaciones estaticas del mismo autor |
+
+No se dispone de informacion sobre modelos comparables de otros autores en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede confirmar si el uso comercial está permitido. Es imprescindible verificar la licencia del modelo base en ego-ai/Gemma-4-31b-Persona-Voice antes de usarlo en producción.
-- Idiomas no documentados: se desconoce qué idiomas soporta el modelo base y con qué calidad.
-- Contexto no documentado: no se conoce la longitud máxima de contexto, lo que impide planificar conversaciones largas con garantías.
-- Riesgo de alucinación: como cualquier modelo de lenguaje, puede generar información falsa o inventada, especialmente en las cuantizaciones más agresivas (IQ1, IQ2).
-- Pérdida de calidad por cuantización: las variantes IQ1_S, IQ2_XXS e IQ2_XS pueden degradar notablemente la coherencia y la fidelidad al ajuste de persona.
-- Sin benchmarks: no hay datos publicados que permitan estimar el rendimiento real del modelo ni compararlo con alternativas.
-- Repositorio sin descargas ni likes: el modelo no cuenta con validación de la comunidad en el momento de la consulta.
-- Fecha de creación futura: el repositorio figura creado el 2026-12-14, lo que puede indicar metadatos inconsistentes o un modelo muy reciente.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al ser un modelo de la familia Gemma, es previsible que herede sesgos del corpus de entrenamiento original, pero no se detallan.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; en tareas conversacionales de voz, las alucinaciones pueden ser especialmente problematicas porque el usuario no puede releer la respuesta.
+- Limitaciones de contexto o idioma: el modelo esta etiquetado unicamente en ingles; no se garantiza un rendimiento adecuado en castellano u otros idiomas. La longitud de contexto no se especifica.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no obstante, conviene revisar la licencia del modelo base (ego-ai/Gemma-4-31B-Persona-Voice) por si impone condiciones adicionales.
+- Caveats para produccion: las cuantizaciones por debajo de Q4_K_M pueden degradar notablemente la calidad conversacional; el autor marca IQ1_S como "for the desperate" y Q2_K_S como "very low quality". Para agentes de voz en produccion se recomienda Q4_K_M o superior.
+- El repositorio ocupa 334,8 GB en total; descargar todas las cuantizaciones no es necesario, pero conviene seleccionar solo el fichero deseado.
+- Los ficheros mmproj para vision no estan en este repositorio, sino en el repositorio estatico del mismo autor; si se necesita la capacidad multimodal hay que descargarlos aparte.
+- No se dispone de informacion sobre el comportamiento del modelo en llamadas reales, latencia de extremo a extremo ni tasas de error en tareas de voz.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Gemma-4-31b-Persona-Voice-i1-GGUF
-- Modelo base: https://huggingface.co/ego-ai/Gemma-4-31b-Persona-Voice
+- Repositorio Hugging Face (cuantizacion i1): https://huggingface.co/mradermacher/Gemma-4-31b-Persona-Voice-i1-GGUF
+- Repositorio de cuantizaciones estaticas: https://huggingface.co/mradermacher/Gemma-4-31b-Persona-Voice-GGUF
+- Modelo base: https://huggingface.co/ego-ai/Gemma-4-31B-Persona-Voice
+- Pagina de resumen del cuantizador: https://hf.tst.eu/model#Gemma-4-31b-Persona-Voice-i1-GGUF
+- Guia de uso de GGUF (referencia TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

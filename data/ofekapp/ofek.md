@@ -2,85 +2,94 @@
 
 ## Resumen
 
-OFEK es un paquete de software distribuido a través de Hugging Face que actúa como consola de cine para el modelo de generación de vídeo LTX-2.3, orientado específicamente a equipos Apple Silicon (Mac). No se trata de un modelo de lenguaje o de difusión entrenado por el autor, sino de un envoltorio o distribución de archivos (5,1 GB) que un lanzador llamado Pinokio descarga e instala automáticamente. El autor, identificado como Joseph, es un técnico de producción cinematográfica según la propia model card.
+OFEK es un repositorio de Hugging Face publicado por OFEKAPP (autor identificado como Joseph) que empaqueta los pesos y recursos necesarios para ejecutar el modelo de generación de vídeo LTX-2 de Lightricks en Macs con Apple Silicon, a través de la librería MLX. No es un modelo entrenado por OFEKAPP, sino una distribución de inferencia orientada a un caso de uso muy concreto: la creación de vídeo texto-a-vídeo local, sin cuentas, sin publicidad y sin envío de datos a servidores externos.
 
-La relevancia de este repositorio es limitada desde el punto de vista de la investigación en IA: no publica pesos propios, no documenta arquitectura, entrenamiento ni benchmarks, y su etiqueta principal es "pinokio", lo que indica que es un artefacto de instalación más que un modelo evaluable. Su interés práctico reside en facilitar el despliegue de LTX-2.3 en Macs con chip de Apple, un nicho donde las herramientas de generación de vídeo suelen estar poco optimizadas.
+El componente diferencial no es el modelo en sí, sino la aplicación que lo acompaña: OFEK, una "consola de cine" distribuida mediante Pinokio que genera prompts para LTX-2 a partir de selecciones del usuario (personaje, lugar, época, iluminación, movimiento de cámara), ofrece un modo autónomo que descompone una frase en planos y gestiona proyectos persistentes. El repositorio ocupa 14,2 GB y está etiquetado como `text-to-video` con soporte para macOS 14 o superior, Apple Silicon M1 o posterior y un mínimo de 16 GB de memoria unificada.
 
-Dado que la información disponible es escasa y proviene únicamente de la model card y de los metadatos de Hugging Face, esta ficha refleja lo que se puede verificar y marca explícitamente como "no disponible" todo aquello que no consta. No debe interpretarse como una evaluación técnica del modelo LTX-2.3 subyacente, cuyas especificaciones no se detallan en este repositorio.
+Su relevancia actual radica en que acerca la generación de vídeo con modelos de difusión de última generación a hardware de consumo de Apple, un segmento tradicionalmente excluido de los flujos de trabajo con CUDA, y lo hace con una licencia permisiva para uso no comercial y un enfoque explícito de privacidad local.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio es un paquete de instalación para LTX-2.3, no un modelo propio) |
+| Arquitectura | no disponible (el modelo subyacente es LTX-2 de Lightricks; la información proporcionada no detalla su arquitectura interna) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (formato de ejecución MLX para Apple Silicon) |
 | Idiomas soportados | no disponible |
-| Licencia | "ofek" (licencia personalizada, enlazada a LICENSE.md del repositorio ofek-pinokio) |
-| Formato de pesos | no disponible (repo de 5,1 GB; los pesos de terceros se descargan vía Pinokio) |
+| Licencia | `other` (licencia personalizada "ofek"); documentación y assets bajo CC BY-NC-ND 4.0; código propietario; los modelos subyacentes conservan su propia licencia (ver NOTICE) |
+| Formato de pesos | MLX (Apple Silicon); tamaño del repositorio: 14,2 GB |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo subyacente (LTX-2.3) en este repositorio. La model card no describe transformer, MoE, SSM ni ningún otro diseño, ni tampoco datos de entrenamiento, número de tokens, composición del dataset o técnicas de alineación como RLHF o DPO. El repositorio OFEK es un contenedor de distribución: los archivos son descargados e instalados por el lanzador Pinokio desde el repositorio GitHub ofek-pinokio, y cada modelo de terceros conserva su propia licencia, según el archivo NOTICE incluido en el paquete.
+La información proporcionada no incluye detalles sobre la arquitectura del modelo subyacente. El repositorio declara explícitamente que el modelo de vídeo es LTX-2 de Lightricks y que "todo el mérito de las imágenes le corresponde a él"; OFEK actúa como capa de orquestación y distribución. La librería declarada en los metadatos es MLX, el framework de Apple para ejecución de modelos de aprendizaje automático en silicio de Apple, lo que implica una adaptación de los pesos para su ejecución en GPU integradas de las series M1 y posteriores.
 
-La única innovación técnica documentada es de tipo operativo: la integración con Pinokio para automatizar la instalación en Apple Silicon Mac, y la orientación a la generación de vídeo mediante LTX-2.3. No hay detalles sobre decodificación especulativa, atención lineal ni optimizaciones de inferencia.
+No se dispone de información sobre datos de entrenamiento, número de tokens, composición del dataset, procesos de ajuste (RLHF, DPO) ni innovaciones técnicas del modelo base. La única información operativa relevante es el rendimiento declarado: aproximadamente 10 minutos de renderizado para un plano de 5 segundos a 768 píxeles de ancho en un Mac con 16 GB de memoria.
 
 ## Capacidades
 
-- Generación de vídeo mediante el modelo LTX-2.3 (capacidad del modelo subyacente, no documentada en detalle en este repositorio).
-- Instalación automatizada en Macs con Apple Silicon a través de Pinokio.
-- Gestión de licencias de terceros mediante el archivo NOTICE del paquete.
-- No consta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
-- Capacidades multilingües: no disponibles.
-- Cualquier otra capacidad especial: no disponible.
+- Generación de vídeo a partir de texto (pipeline `text-to-video`).
+- Generación asistida de prompts: la consola permite seleccionar personaje, lugar, época, iluminación y movimiento de cámara, y compone el prompt para LTX-2.
+- Modo autónomo: a partir de una sola frase, descompone la narración en planos y redacta el prompt de cada uno.
+- Gestión de proyectos con guardado automático y reanudación del trabajo.
+- Ejecución totalmente local en Apple Silicon, sin cuentas ni envío de datos.
+- No se documentan capacidades de tool calling, razonamiento multi-paso, visión, audio ni multilingüismo del modelo; la interfaz de la consola se presenta en inglés y francés, pero eso corresponde a la aplicación, no al modelo.
 
 ## Casos de uso
 
-- Instalación de un entorno de generación de vídeo en Mac: un usuario con Apple Silicon puede lanzar el paquete mediante Pinokio y obtener un entorno listo para usar LTX-2.3 sin configurar dependencias manualmente.
-- Pruebas de concepto de vídeo generativo en local: adecuado para creadores que quieran experimentar con LTX-2.3 en hardware Apple sin depender de servicios en la nube.
-- Evaluación de flujos de trabajo cinematográficos: al estar creado por un técnico de producción, el paquete puede servir para probar la integración de generación de vídeo en etapas de preproducción o storyboard.
-- Formación y demostraciones: útil en talleres donde se necesite un entorno reproducible y de instalación sencilla en Mac.
-- Distribución de artefactos de terceros con cumplimiento de licencias: el archivo NOTICE facilita la trazabilidad de las licencias de los modelos incluidos.
-- Automatización de despliegue en estudios pequeños: Pinokio permite estandarizar la instalación en varios equipos Mac de un mismo equipo de producción.
+- Creación de cortometrajes y piezas narrativas breves: el modo autónomo descompone una idea en planos y genera los prompts correspondientes, lo que permite a un creador individual producir secuencias de varios planos sin experiencia previa en ingeniería de prompts.
+- Previsualización de guiones (animática): un guionista puede convertir escenas descritas en texto en clips de 5 segundos a 768 píxeles para validar ritmo, encuadre y continuidad antes de rodar.
+- Producción de contenido para redes sociales: clips cortos generados localmente sin depender de servicios en la nube, con la ventaja de que nada del material sale del equipo.
+- Educación y talleres de cine: la consola expone de forma explícita los elementos de un plano (personaje, lugar, época, luz, movimiento de cámara), lo que la convierte en una herramienta didáctica para enseñar lenguaje audiovisual.
+- Prototipado de conceptos visuales en publicidad y diseño: generación rápida de variaciones de una misma escena cambiando iluminación o movimiento de cámara mediante las opciones de la consola.
+- Flujos de trabajo con requisitos de privacidad: al ejecutarse íntegramente en el Mac, es adecuado para material confidencial que no puede enviarse a APIs externas.
+- Experimentación con modelos de vídeo en hardware Apple: útil para investigadores que quieran evaluar LTX-2 en MLX sin montar un entorno CUDA.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
+
+El único dato de rendimiento proporcionado es empírico y de inferencia: aproximadamente 10 minutos para un plano de 5 segundos a 768 píxeles de ancho en un Mac con 16 GB de memoria unificada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende de LTX-2.3, cuyas especificaciones no constan en este repositorio).
-- GPU recomendadas: el paquete está orientado a Apple Silicon Mac; no se documentan GPU NVIDIA ni AMD.
-- ¿Cabe en GPU de consumo? No disponible; el requisito declarado es hardware Apple Silicon.
-- Opciones de despliegue: Pinokio (lanzador oficial); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
-- Tamaño del repositorio: 5,1 GB.
+- Memoria: mínimo 16 GB de memoria unificada (Apple Silicon).
+- Procesador: Apple M1 o posterior.
+- Sistema operativo: macOS 14 (Sonoma) o superior.
+- Espacio en disco: aproximadamente 60 GB libres (el repositorio en Hugging Face ocupa 14,2 GB; el espacio adicional corresponde a dependencias y archivos de trabajo).
+- GPU: exclusivamente GPU integradas de Apple Silicon; no hay soporte declarado para GPU NVIDIA, AMD ni CPU x86.
+- Despliegue: instalación en un clic mediante Pinokio (`https://pinokio.co/resolve?url=https://github.com/OFEKAPP/ofek-pinokio`). No se documentan opciones de despliegue con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato MLX.
+- Latencia y throughput: alrededor de 10 minutos por clip de 5 segundos a 768 píxeles de ancho en un Mac de 16 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| OFEK | no disponible | no disponible | no disponible | "ofek" (personalizada) | Hugging Face + Pinokio |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Tipo | Contexto / duración | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| OFEK (distribución de LTX-2 en MLX) | Texto a vídeo, local en Apple Silicon | Clip de 5 s a 768 px (dato declarado) | Licencia "ofek" + licencias de los modelos subyacentes | Hugging Face + Pinokio |
+| LTX-2 (Lightricks) | Texto a vídeo, modelo base | no disponible en la información proporcionada | La del modelo original (ver NOTICE) | Modelo original de Lightricks |
+| OFEK-Kids (OFEKAPP) | Variante infantil de la consola | no disponible | no disponible | Hugging Face: OFEKAPP/OFEK-Kids |
 
-No se dispone de información suficiente para establecer una comparativa con otros modelos o paquetes de la misma categoría.
+No se dispone de datos suficientes en la información proporcionada para comparar parámetros, contexto o rendimiento con alternativas de la misma categoría (por ejemplo, otros modelos texto-a-vídeo ejecutables en local). La comparativa se limita a los vínculos declarados por el propio autor.
 
 ## Limitaciones y advertencias
 
-- No es un modelo entrenado por el autor: es un paquete de instalación de LTX-2.3; evaluar OFEK como modelo de IA sería un error categorial.
-- Ausencia total de documentación técnica: sin arquitectura, parámetros, contexto ni benchmarks, no es posible valorar su calidad frente a alternativas.
-- Licencia personalizada "ofek": es imprescindible revisar LICENSE.md antes de cualquier uso comercial; cada modelo de terceros mantiene su propia licencia según el archivo NOTICE.
-- Dependencia de Pinokio y de GitHub: la instalación requiere acceso al lanzador y al repositorio ofek-pinokio, lo que introduce un punto de fallo externo.
-- Plataforma restringida: orientado a Apple Silicon Mac; no hay soporte documentado para otros sistemas.
-- Riesgo de obsolescencia: al depender de LTX-2.3 y de un lanzador externo, las actualizaciones pueden romper la instalación.
-- Sin datos sobre sesgos, alucinación o limitaciones idiomáticas del modelo subyacente.
-- Fecha de creación futura en los metadatos (2026-12-01): conviene verificar la autenticidad y vigencia del repositorio antes de usarlo en producción.
+- El repositorio no es un modelo entrenado por OFEKAPP: es una distribución y una aplicación sobre LTX-2. Cualquier limitación del modelo base se hereda.
+- Licencia restrictiva para uso comercial: documentación y assets bajo CC BY-NC-ND 4.0 (no comercial, sin obras derivadas) y código propietario; además, cada modelo subyacente conserva su propia licencia, que debe consultarse en el archivo NOTICE.
+- Dependencia exclusiva de Apple Silicon y macOS 14 o superior; no hay soporte para otros sistemas ni aceleradores.
+- Requisito de 16 GB de memoria unificada y unos 60 GB de disco, lo que excluye equipos con configuraciones inferiores.
+- Tiempo de renderizado alto para producción: unos 10 minutos por cada 5 segundos de vídeo a 768 píxeles en un equipo de 16 GB.
+- Riesgo de alucinación visual y de artefactos propio de los modelos de difusión de vídeo; no se documentan métricas de calidad ni evaluaciones.
+- El autor advierte explícitamente de que todo vídeo generado es obra de una IA, que debe indicarse al compartirlo y que no debe generarse vídeo de personas reales sin su consentimiento.
+- No se documentan sesgos conocidos, cobertura idiomática ni limitaciones de contexto del modelo base.
+- El repositorio registra 0 descargas y 0 "likes" en el momento de la consulta, y fue creado en diciembre de 2026; se trata de un proyecto muy reciente y con poca validación comunitaria.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/OFEKAPP/OFEK
-- Repositorio del lanzador Pinokio: https://github.com/OFEKAPP/ofek-pinokio
-- Instalación vía Pinokio: https://pinokio.co/resolve?url=https://github.com/OFEKAPP/ofek-pinokio
 - Licencia: https://github.com/OFEKAPP/ofek-pinokio/blob/main/LICENSE.md
+- Instalador de Pinokio: https://pinokio.co/resolve?url=https://github.com/OFEKAPP/ofek-pinokio
+- Repositorio del lanzador en GitHub: https://github.com/OFEKAPP/ofek-pinokio
+- Variante infantil: https://huggingface.co/OFEKAPP/OFEK-Kids
+- Instagram del autor: https://www.instagram.com/ofekapp/
+- Modelo base citado (LTX-2 de Lightricks): no se proporciona enlace en la información disponible.

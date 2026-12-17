@@ -2,92 +2,89 @@
 
 ## Resumen
 
-LFM3-1.7B-MLX-oQ8e-fp16 es una cuantizacion mixta del modelo base LFM3 de 1.700 millones de parametros, publicada por el usuario Lykegenes en Hugging Face. No se trata de un modelo original sino de una conversion del checkpoint LFM3 (familia desarrollada por Liquid AI) al formato MLX, el framework de Apple para ejecutar modelos en silicio unificado (chips M-series). La cuantizacion se ha realizado con la herramienta oQ de oMLX v0.8.4, aplicando precision mixta: el 99,978 % de los pesos se almacena en affine de 8 bits con grupo de 64, mientras que una fraccion residual (0,022 %) permanece en FP16. El resultado es un checkpoint de 1,711 GiB con un promedio efectivo de 8,502 bits por peso.
+LFM3-1.7B-MLX-oQ8e-fp16 es una cuantizacion mixta en formato MLX del modelo LFM3-1.7B, publicada por el usuario Lykegenes. Se ha generado con la herramienta oQ (oMLX v0.8.6rc1), que aplica cuantizacion de precision mixta orientada a la inferencia en Apple Silicon mediante el framework MLX. El checkpoint completo ocupa 1.837 GB (1.711 GiB) en disco, con un promedio efectivo de 8.502 bits por peso.
 
-La relevancia de esta publicacion es practica: permite ejecutar un modelo de 1.700 millones de parametros en Macs con memoria unificada modesta, manteniendo una calidad cercana al original de 16 bits gracias a la preservacion selectiva de capas sensibles en FP16. El repositorio ocupa 3,7 GB en total (incluyendo posibles copias de pesos en distintos formatos), tiene 98 descargas y ninguna valoracion, lo que indica una difusion aun limitada.
+El modelo base tiene 1.729 mil millones de parametros logicos, de los cuales el 99.978% se almacena en formato affine de 8 bits con grupos de 64 y un 0.022% permanece en FP16. La ficha del autor no incluye informacion sobre la arquitectura del modelo original, el proceso de entrenamiento, los idiomas soportados ni la licencia, por lo que estos datos figuran como no disponibles.
 
-El modelo base LFM3 es un transformer de la familia Liquid Foundation Models, disenado para generacion de texto y razonamiento. Al no incluirse la model card original ni los enlaces al checkpoint base, los detalles sobre datos de entrenamiento, idiomas y licencia no estan disponibles en la informacion proporcionada y deben consultarse en el repositorio oficial de Liquid AI.
+Su relevancia practica radica en que permite ejecutar un modelo de 1.7B en equipos Apple Silicon con un consumo de memoria reducido (en torno a 1.7 GiB de pesos), manteniendo una precision cercana a 8 bits por peso. Es un artefacto de despliegue, no un modelo nuevo: no anade capacidades respecto al LFM3-1.7B original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (LFM3, familia Liquid Foundation Models) |
-| Parametros totales | 1.728.801.536 (1,729 B) |
-| Parametros activos | no disponible (no es MoE segun los datos disponibles) |
+| Arquitectura | no disponible (modelo base LFM3-1.7B; el checkpoint es una cuantizacion MLX) |
+| Parametros totales | 1.729B (parametros logicos) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Affine 8-bit grupo 64 (99,978 %) + FP16 (0,022 %); promedio 8,502 bits/peso |
+| Tipos de cuantizacion | Affine 8-bit con grupo de 64 (99.978% de los pesos) y FP16 (0.022%); promedio efectivo 8.502 bits/peso |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (MLX), custom_code |
-| Tamano del checkpoint | 1,711 GiB (1,837 GB) |
-| Tamano del repositorio | 3,7 GB |
-| Libreria | mlx |
-| Version de cuantizacion | oMLX v0.8.4 (oQ) |
+| Formato de pesos | safetensors en formato MLX (libreria `mlx`, con `custom_code`) |
+| Tamano del repositorio | 3.7 GB |
+| Almacenamiento del checkpoint | 1.837 GB / 1.711 GiB |
+| Descargas | 90 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint es una conversion del modelo base LFM3 de 1.700 millones de parametros, por lo que la arquitectura subyacente corresponde a la familia Liquid Foundation Models de Liquid AI: un transformer con innovaciones propias de esa familia (los detalles concretos sobre atencion, capas y mecanismos no estan disponibles en la informacion proporcionada). La unica transformacion aplicada por Lykegenes es la cuantizacion a traves de oQ, la herramienta de cuantizacion de precision mixta de oMLX.
+No se dispone de informacion sobre la arquitectura del modelo base LFM3-1.7B en la documentacion proporcionada: no se especifica si es un transformer denso, un modelo hibrido o de otro tipo, ni el numero de capas, cabezas de atencion o dimensiones del estado oculto. Tampoco hay datos sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
 
-La estrategia de cuantizacion es destacable: en lugar de aplicar 8 bits uniformemente, oQ asigna FP16 a una fraccion minima de pesos (0,022 %, equivalente a 0,001 GiB) que presumiblemente corresponde a capas o tensores mas sensibles a la perdida de precision, mientras que el resto se almacena en affine 8-bit con grupo de 64. Esto reduce el checkpoint a 1,711 GiB con un coste de calidad teoricamente menor que una cuantizacion uniforme de 8 bits. No se dispone de informacion sobre los datos de entrenamiento originales, el numero de tokens, ni si el modelo base incorpora RLHF o DPO.
+Lo unico documentado es el proceso de cuantizacion: el checkpoint se genero con oQ (oMLX v0.8.6rc1), una herramienta de cuantizacion de precision mixta para MLX. La distribucion de bits es casi uniforme: 1.728B de parametros se almacenan en affine de 8 bits con tamano de grupo 64 (1.710 GiB), mientras que solo 0.000B (redondeado, 0.022% del total) se mantienen en FP16 (0.001 GiB). El resultado es un promedio efectivo de 8.502 bits por peso, ligeramente por encima de los 8 bits nominales debido a las escalas y los sesgos de la cuantizacion por grupos.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en el formato del modelo base LFM3.
-- Razonamiento y respuesta a instrucciones heredados del checkpoint original (no verificables en esta ficha).
-- Ejecucion nativa en Apple Silicon mediante MLX, con aceleracion en GPU y memoria unificada.
-- Compatibilidad con el ecosistema MLX (mlx-lm) para carga de modelos cuantizados.
-- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Capacidades especiales (vision, audio, thinking mode): no disponible en la informacion proporcionada.
+La informacion disponible no documenta las capacidades del modelo base, por lo que no es posible confirmar ninguna de forma especifica. A partir de la categoria del modelo (LFM3-1.7B, un modelo de lenguaje de 1.7B) cabria esperar las capacidades habituales de un LLM de ese tamano, pero al no estar documentadas en la model card se listan como no verificadas:
+
+- Generacion de texto: no disponible en la documentacion.
+- Razonamiento, codigo y matematicas: no disponible.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible (idiomas no especificados).
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
+
+La unica capacidad tecnicamente verificable es la de ejecucion en MLX con pesos cuantizados a 8 bits por grupo, lo que permite inferencia en Apple Silicon con menor huella de memoria que el checkpoint original en FP16.
 
 ## Casos de uso
 
-- Inferencia local en Mac: el checkpoint de 1,711 GiB cabe holgadamente en la memoria unificada de un Mac con 8 GB o 16 GB, permitiendo ejecutar un modelo de 1,7 B en local sin conexion y con latencia baja.
-- Prototipado rapido en portatiles Apple: gracias a MLX, se puede integrar en scripts de Python para pruebas de generacion de texto y evaluacion de prompts sin necesidad de GPU dedicada.
-- Aplicaciones de escritorio para macOS: la cuantizacion de 8 bits y el formato safetensors MLX facilitan empaquetar el modelo en apps nativas que requieran inferencia en el dispositivo.
-- Investigacion sobre cuantizacion: el checkpoint sirve como caso de estudio de precision mixta (oQ) para comparar la degradacion de calidad frente al modelo base en FP16.
-- Evaluacion comparativa de frameworks: util para medir throughput y latencia de MLX frente a llama.cpp u Ollama en el mismo hardware Apple.
-- Filtrado y clasificacion de texto en local: modelos de 1,7 B son adecuados para tareas de etiquetado, resumen corto o extraccion de entidades en entornos con requisitos de privacidad.
+- Inferencia local en Mac con Apple Silicon: el checkpoint esta pensado para ejecutarse con MLX en equipos con chip M1/M2/M3/M4. Al ocupar 1.711 GiB en pesos, cabe en configuraciones con 8 GB de memoria unificada o superiores, dejando margen para el contexto y el runtime.
+- Prototipado rapido de aplicaciones de texto en desarrollo: un modelo de 1.7B cuantizado a 8 bits permite iterar sobre prompts y flujos de generacion en un portatil sin depender de GPU dedicada ni de servicios en la nube.
+- Evaluacion comparativa de cuantizaciones: el checkpoint sirve para medir la perdida de calidad frente al LFM3-1.7B original en FP16 o BF16, ya que documenta de forma precisa la distribucion de bits y el almacenamiento por componente.
+- Despliegue en entornos con memoria limitada: en aplicaciones donde el presupuesto de RAM es restrictivo (por ejemplo, un servicio local que deba convivir con otros procesos), 1.7 GiB de pesos deja espacio para el contexto y las estructuras de atencion.
+- Generacion de texto offline en aplicaciones de escritorio: al no requerir conexion a red, el modelo puede integrarse en herramientas nativas de macOS mediante MLX para tareas de resumen, clasificacion o reescritura.
+- Base para ajuste fino ligero (LoRA/QLoRA) en local: el formato MLX y la cuantizacion de 8 bits reducen los requisitos de memoria para experimentar con adaptadores sobre el modelo base, siempre que la licencia del modelo original lo permita (dato no disponible).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo documenta la distribucion de bits y el almacenamiento del checkpoint, sin metricas de calidad (MMLU, HumanEval, GSM8K u otras) ni comparaciones con el modelo original en precision completa.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: aproximadamente 1,8 GB para los pesos en 8 bits, mas overhead de activaciones y cache KV (dependiente del contexto, no disponible).
-- Hardware objetivo: Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra) con memoria unificada de 8 GB o superior.
-- Cabe en GPU de consumo: si, en cualquier Mac con 8 GB o mas de memoria unificada; no esta pensado para GPUs NVIDIA/AMD convencionales por el formato MLX.
-- Opciones de despliegue: mlx-lm (carga directa), oMLX, y herramientas compatibles con MLX; no es compatible directamente con vLLM, llama.cpp, Ollama o TGI sin conversion previa a GGUF.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/memoria unificada estimada para inferencia: aproximadamente 1.711 GiB solo para los pesos; con el runtime de MLX, el contexto y las estructuras de atencion, se recomienda un minimo de 4-8 GB de memoria unificada en Apple Silicon.
+- GPU recomendadas: el formato MLX esta disenado para Apple Silicon (series M1, M2, M3 y M4). No es directamente compatible con CUDA ni con GPUs NVIDIA/AMD sin conversion previa a otro formato.
+- Cabe en GPU consumer: si, en cualquier Mac con chip Apple Silicon y al menos 8 GB de memoria unificada; en equipos con 16 GB o mas el margen para contexto largo es amplio.
+- Opciones de despliegue: MLX (libreria `mlx` y `mlx-lm`) es el runtime nativo. Para otros entornos seria necesario convertir los pesos a GGUF (llama.cpp/Ollama) o a safetensors estandar, lo que no esta documentado en la model card.
+- Latencia y throughput estimados: no disponibles. No se han publicado mediciones de tokens por segundo ni de latencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Formato |
-|---|---|---|---|---|---|
-| LFM3-1.7B-MLX-oQ8e-fp16 (este) | 1,729 B | no disponible | 8-bit mixta (oQ) | no disponible | MLX safetensors |
-| LFM3-1.7B original (Liquid AI) | 1,7 B | no disponible | FP16/BF16 | no disponible | safetensors |
-| Qwen2.5-1.5B-Instruct | 1,54 B | 32.768 tokens | multiples | Apache 2.0 | safetensors, GGUF |
-| Llama-3.2-1B-Instruct | 1,24 B | 131.072 tokens | multiples | Llama 3.2 Community | safetensors, GGUF |
+No se dispone de datos suficientes para una comparativa rigurosa: la model card no documenta arquitectura, contexto, licencia ni benchmarks del modelo base, y no se han proporcionado resultados de modelos alternativos. La tabla siguiente recoge unicamente los datos verificables del checkpoint frente al modelo base del que deriva.
 
-La comparativa con Qwen2.5-1.5B y Llama-3.2-1B se incluye como referencia de categoria (modelos densos de tamano similar), pero sus datos de rendimiento y contexto no son directamente comparables con LFM3 sin benchmarks publicados. No se dispone de informacion sobre el contexto del modelo base LFM3.
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| LFM3-1.7B-MLX-oQ8e-fp16 | 1.729B logicos | no disponible | Affine 8-bit grupo 64 + FP16 (8.502 bits/peso) | no disponible | Hugging Face (90 descargas) |
+| LFM3-1.7B (base) | 1.7B (segun nombre) | no disponible | original (no especificada) | no disponible | no disponible en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- La model card no incluye informacion sobre sesgos, alineacion ni evaluaciones de seguridad del modelo base.
-- Riesgo de alucinacion inherente a modelos de 1,7 B, especialmente en tareas de conocimiento factual y matematicas complejas.
-- La cuantizacion a 8 bits introduce una degradacion de calidad no cuantificada en la informacion disponible; el autor no publica comparativas frente al modelo en FP16.
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; debe verificarse en el repositorio oficial de LFM3 antes de usarlo en produccion.
-- El formato MLX limita el despliegue a hardware Apple Silicon; no es portable a GPUs NVIDIA/AMD sin conversion.
-- El repositorio tiene 98 descargas y 0 likes, lo que reduce la validacion comunitaria del checkpoint.
-- La model card advierte de que el modelo fue re-cuantizado el 27 de noviembre de 2026; copias anteriores pueden diferir.
-- No se dispone de informacion sobre idiomas soportados ni sobre el contexto maximo, lo que impide garantizar su comportamiento en casos multilingues o de contexto largo.
+- La model card no documenta sesgos conocidos del modelo base; al tratarse de un LLM de 1.7B, es previsible una tasa de alucinacion mayor que en modelos de mayor tamano, pero no hay datos que lo confirmen.
+- No se especifican los idiomas soportados, por lo que no se puede garantizar un rendimiento adecuado en castellano ni en otros idiomas distintos del que se uso en el entrenamiento original.
+- La licencia no esta disponible: antes de cualquier uso comercial es imprescindible consultar la licencia del modelo base LFM3-1.7B en su repositorio original.
+- La cuantizacion a 8 bits por grupo introduce una perdida de precision respecto al checkpoint original en FP16/BF16; no se han publicado evaluaciones que cuantifiquen esa degradacion.
+- El checkpoint esta vinculado a MLX y a codigo personalizado (`custom_code`), por lo que no es portable directamente a vLLM, TGI, llama.cpp u Ollama sin conversion.
+- El repositorio tiene 90 descargas y 0 likes, lo que indica un uso muy limitado y poca validacion por parte de la comunidad.
+- El campo de parametros de Hugging Face figura como no verificado; los datos de 1.729B proceden de la model card del autor y deben tratarse como declarados, no comprobados de forma independiente.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Lykegenes/LFM3-1.7B-MLX-oQ8e-fp16
-- Repositorio de oQ / oMLX: https://github.com/jundot/omlx
-- Modelo base LFM3 de Liquid AI: no disponible en la informacion proporcionada (se recomienda buscar en Hugging Face bajo el organizacion de Liquid AI)
-- Paper o blog de LFM3: no disponible en la informacion proporcionada
-- Demo o espacio de inferencia: no disponible en la informacion proporcionada
+- Hugging Face: https://huggingface.co/Lykegenes/LFM3-1.7B-MLX-oQ8e-fp16
+- Herramienta de cuantizacion oQ (oMLX): https://github.com/jundot/omlx

@@ -54,16 +54,5 @@
   "renamed_to": "OpenRAL/rskill-smolvla-aloha_agilex-robotwin",
   "renamed_at": "2026-12-05T04:33:56.597Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "OpenRAL/rskill-smolvla-aloha_agilex-robotwin-bf16 · Hugging Face",
-      "url": "https://huggingface.co/OpenRAL/rskill-smolvla-aloha_agilex-robotwin-bf16",
-      "snippet": "OpenRAL rSkill — SmolVLA (0.45 B) finetuned on the RoboTwin 2.0 unified dual-arm dataset (50 bimanual SAPIEN tasks, aloha-agilex embodiment), packaged for use with the OpenRAL robot agent framework."
-    },
-    {
-      "title": "OpenRAL/rskill-smolvla-aloha_agilex-robotwin-bf16 at main",
-      "url": "https://huggingface.co/OpenRAL/rskill-smolvla-aloha_agilex-robotwin-bf16/tree/main",
-      "snippet": "Instructions to use OpenRAL/rskill-smolvla-aloha_agilex-robotwin-bf16 with libraries, inference providers, notebooks, and local apps. Follow these links to get started."
-    }
-  ]
+  "sources": []
 }

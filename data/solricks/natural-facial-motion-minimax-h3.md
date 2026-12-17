@@ -2,49 +2,49 @@
 
 ## Resumen
 
-Natural-Facial-Motion-MiniMax-H3 es un adaptador LoRA desarrollado por el usuario SOLRICKS que se aplica sobre el modelo base MiniMaxAI/MiniMax-H3, un modelo generativo de vídeo de la familia MiniMax. El adaptador está especializado en la generación de movimiento facial natural, incluyendo expresiones faciales y micro-expresiones, tanto en tareas de texto-a-vídeo como de imagen-a-vídeo. Su propósito es mejorar la naturalidad y el realismo del movimiento del rostro en los vídeos generados por el modelo base.
+Natural-Facial-Motion-MiniMax-H3 es un adaptador LoRA desarrollado por SOLRICKS sobre el modelo base MiniMaxAI/MiniMax-H3, orientado a la generacion de video a partir de texto o imagen (text-to-video e image-to-video) con especial enfasis en el realismo del movimiento facial. El adaptador se centra en expresiones faciales y microexpresiones naturales, un aspecto critico para evitar el efecto de rostro rigido o artificial que suele aparecer en videos generados por IA.
 
-El modelo se distribuye como un repositorio de 0,8 GB con pesos en formato LoRA, pensado para integrarse en flujos de trabajo de ComfyUI y en la librería minimax-h3. Al ser un adaptador y no un modelo completo, no puede ejecutarse de forma autónoma: requiere cargar el modelo base MiniMaxAI/MiniMax-H3, cuyos pesos completos no están incluidos en este repositorio.
+El modelo se distribuye como un LoRA compatible con el ecosistema MiniMax-H3 y con flujos de trabajo de ComfyUI, lo que facilita su integracion en pipelines existentes de generacion de video sin necesidad de reentrenar el modelo base. El repositorio ocupa 0,8 GB y se publica bajo la licencia MiniMax-H3 Community License Agreement, con acceso restringido que requiere aceptar las condiciones en Hugging Face.
 
-La relevancia de esta ficha es limitada pero concreta: se trata de un ajuste fino de nicho, con muy poca tracción en la plataforma (5 descargas y 1 like en el momento de la consulta) y con acceso restringido que exige aceptar la licencia comunitaria de MiniMax. Es útil para quien ya trabaje con MiniMax-H3 y necesite mejorar el realismo facial en sus generaciones, pero no es un modelo autónomo ni una alternativa generalista.
+Es relevante ahora porque la generacion de video con personajes humanos realistas sigue siendo uno de los retos principales en produccion creativa, y los LoRA especializados en microexpresiones permiten mejorar la naturalidad sin el coste computacional de un modelo completo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre el modelo base MiniMaxAI/MiniMax-H3 |
-| Parametros totales | no disponible (adaptador LoRA; el modelo base no se detalla en la informacion proporcionada) |
+| Arquitectura | LoRA sobre MiniMax-H3 (arquitectura del modelo base no disponible) |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | minimax-h3-community-license-agreement (licencia comunitaria de MiniMax) |
-| Formato de pesos | no disponible (repositorio de 0,8 GB; se infiere formato de adaptador LoRA, pero no se confirma en la informacion) |
+| Licencia | minimax-h3-community-license-agreement |
+| Formato de pesos | no disponible (repo de 0,8 GB, compatible con ComfyUI) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio contiene un adaptador LoRA, una técnica de ajuste fino eficiente en parámetros que congela los pesos del modelo base e inserta matrices de bajo rango entrenables en determinadas capas. En este caso, el adaptador se entrena sobre MiniMaxAI/MiniMax-H3, un modelo de generación de vídeo de MiniMax, y está orientado específicamente a la dimensión del movimiento facial: expresiones, micro-expresiones y naturalidad del gesto.
+Se trata de un adaptador LoRA (Low-Rank Adaptation) acoplado al modelo base MiniMaxAI/MiniMax-H3. La arquitectura subyacente corresponde al modelo base, sobre el que este adaptador introduce pesos de bajo rango especializados en movimiento facial natural, expresiones y microexpresiones.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones técnicas concretas del adaptador. La model card no detalla el pipeline de entrenamiento ni los hiperparámetros empleados. Tampoco se especifica sobre qué capas del modelo base se aplica el LoRA ni el rango utilizado.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. El enfoque declarado en las etiquetas es el ajuste fino especifico para text-to-video e image-to-video con enfasis en realismo facial, integrable en ComfyUI. No se han publicado detalles tecnicos adicionales sobre la innovacion del adaptador.
 
 ## Capacidades
 
-- Generación de vídeo a partir de texto (text-to-video) con énfasis en el movimiento facial natural.
-- Generación de vídeo a partir de imagen (image-to-video), pipeline declarado del repositorio.
-- Mejora de expresiones faciales y micro-expresiones en los vídeos generados por el modelo base.
-- Integración con ComfyUI mediante flujos de trabajo que cargan el adaptador sobre MiniMax-H3.
-- Compatibilidad con la librería minimax-h3.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingüismo, dado que es un adaptador de generación de vídeo y no un modelo de lenguaje.
+- Generacion de video a partir de texto (text-to-video) e imagen (image-to-video) mediante el modelo base MiniMax-H3.
+- Generacion de expresiones faciales y microexpresiones naturales en personajes.
+- Mejora del movimiento facial realista, reduciendo la rigidez tipica en videos generados.
+- Integracion con flujos de trabajo de ComfyUI.
+- Capacidades heredadas del modelo base MiniMax-H3 (detalles especificos no disponibles).
+- Soporte de tool calling, agentes o capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Producción de vídeo publicitario con rostros: el adaptador mejora la naturalidad de las expresiones faciales en planos de personas generados con MiniMax-H3, reduciendo el efecto de rigidez típico en la generación de vídeo sintético.
-- Creación de contenido para redes sociales: generación de clips con personajes que gesticulan de forma creíble, útil para creadores que trabajan con ComfyUI y necesitan resultados rápidos sin rodaje.
-- Previsualización de animaciones y storyboards: estudio de expresiones faciales en fases tempranas de producción audiovisual, usando imagen-a-vídeo para animar retratos o conceptos.
-- Doblaje y localización de vídeo: generación de planos de rostro con movimiento labial y expresivo coherente para insertar en proyectos de postproducción.
-- Prototipado en investigación de generación de vídeo: base para experimentar con movimiento facial natural sobre MiniMax-H3 en entornos académicos o de I+D.
-- Contenido educativo y divulgativo: creación de vídeos con presentadores sintéticos cuyas expresiones resulten naturales para materiales formativos.
-- Pruebas de concepto en ComfyUI: validación de pipelines de generación de vídeo con control de expresiones antes de escalar a producción.
+- Produccion audiovisual con personajes humanos: el LoRA mejora la naturalidad de las expresiones faciales en planos cercanos, adecuado para cortometrajes, anuncios o contenido de marca donde el realismo del rostro es critico.
+- Animacion de retratos a partir de imagen fija: usando image-to-video, se pueden animar fotografias o renders con microexpresiones creibles para avatares o presentaciones.
+- Prototipado rapido en ComfyUI: al ser un LoRA compatible con ComfyUI, permite iterar sobre escenas de video dentro de un grafo visual sin reentrenar el modelo base.
+- Generacion de contenido para redes sociales: creacion de clips cortos con rostros expresivos para publicidad o divulgacion.
+- Previsualizacion de personajes en preproduccion: los estudios pueden validar el movimiento facial de personajes antes de pasar a animacion final.
+- Investigacion en sintesis facial: base para experimentos sobre microexpresiones y naturalidad en video generado, comparando con otros adaptadores.
+- Integracion en pipelines de postproduccion: aplicar el LoRA sobre renders del modelo base para refinar la interpretacion facial de los actores digitales.
 
 ## Benchmarks y rendimiento
 
@@ -52,37 +52,28 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Al ser un adaptador LoRA, los requisitos vienen determinados por el modelo base MiniMax-H3, cuyas especificaciones no se detallan en la información proporcionada.
-- GPU recomendadas: no disponible. Depende del modelo base; para generación de vídeo de esta categoría suelen requerirse GPUs de gama alta (A100, H100 o equivalentes), pero no se confirma en la información.
-- ¿Cabe en GPU de consumo? no disponible; depende del modelo base y de la cuantización empleada, datos no proporcionados.
-- Opciones de despliegue: ComfyUI (declarado en los tags) y la librería minimax-h3. No se confirma compatibilidad con vLLM, llama.cpp, Ollama ni TGI, que además no son herramientas orientadas a generación de vídeo.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; depende del modelo base MiniMax-H3 y de la resolucion y duracion del video.
+- GPU recomendadas: no disponible; al tratarse de un adaptador LoRA de generacion de video, se recomienda hardware de gama alta (A100, H100 o RTX 4090) segun los requisitos del modelo base.
+- Compatibilidad con GPU de consumo: no disponible; el modelo base de video suele requerir VRAM elevada, pero no se confirma en la informacion.
+- Opciones de despliegue: ComfyUI (mencionado en las etiquetas); otras opciones como vLLM, llama.cpp, Ollama o TGI no aplican o no estan disponibles para este tipo de modelo.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Base | Contexto / duracion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Natural-Facial-Motion-MiniMax-H3 | LoRA de vídeo | MiniMax-H3 | no disponible | Comunitaria MiniMax | Gated en Hugging Face |
-| MiniMaxAI/MiniMax-H3 (base) | Modelo de vídeo | — | no disponible | Comunitaria MiniMax | Hugging Face |
-| Otros LoRA de movimiento facial sobre modelos de vídeo | LoRA de vídeo | distintos modelos base | no disponible | variable | variable |
-
-No se dispone de datos de rendimiento comparables entre estos modelos en la información proporcionada, por lo que la comparativa se limita a aspectos de tipo, base y licencia. No se identifican alternativas concretas con métricas verificables en la información disponible.
+No disponible. No se proporcionan modelos comparables en la informacion recibida. Como referencia, el propio modelo base MiniMaxAI/MiniMax-H3 es la alternativa directa sin el adaptador de movimiento facial.
 
 ## Limitaciones y advertencias
 
-- Es un adaptador LoRA, no un modelo autónomo: requiere el modelo base MiniMaxAI/MiniMax-H3 para funcionar.
-- Acceso restringido (gated): es necesario aceptar la licencia comunitaria de MiniMax en Hugging Face antes de descargar los pesos.
-- Licencia "other" (minimax-h3-community-license-agreement): conviene revisar las condiciones de uso comercial, que pueden incluir restricciones específicas no detalladas en la información disponible.
-- Tracción muy baja en la plataforma (5 descargas, 1 like): poca validación comunitaria y escasa documentación de calidad.
-- No se documentan sesgos, riesgo de alucinación visual ni limitaciones idiomáticas, pero al ser un modelo generativo de vídeo existe riesgo de artefactos, inconsistencias temporales y movimientos faciales irreales en casos límite.
-- No hay información sobre el dataset de entrenamiento, lo que impide evaluar sesgos demográficos o de representación facial.
-- Fecha de creación y actualización futuras (2026) según los metadatos del repositorio; verificar vigencia antes de usarlo en producción.
-- No apto para usos que requieran garantías de fidelidad facial en identidades reales sin consentimiento; riesgo de suplantación y deepfakes.
+- Acceso restringido (gated): requiere aceptar las condiciones en Hugging Face antes de descargar.
+- Licencia MiniMax-H3 Community License Agreement: es necesario revisar sus terminos para uso comercial, ya que puede imponer restricciones.
+- Dependencia total del modelo base MiniMax-H3: el LoRA no funciona de forma autonoma.
+- No hay informacion sobre sesgos, riesgo de alucinacion visual ni limitaciones de idioma.
+- No se dispone de datos sobre calidad, resolucion maxima, duracion de video soportada ni requisitos de hardware.
+- Al ser un adaptador especializado en rostros, su efecto fuera de escenas con personajes humanos puede ser limitado o no estar documentado.
+- Repositorio con pocas descargas (41) y likes (3): menor validacion comunitaria que otros adaptadores.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/SOLRICKS/Natural-Facial-Motion-MiniMax-H3
+- Hugging Face: https://huggingface.co/SOLRICKS/Natural-Facial-Motion-MiniMax-H3
 - Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3
-- Licencia comunitaria MiniMax: no disponible como enlace directo en la información proporcionada
-- ComfyUI: no disponible como enlace en la información proporcionada
-- Librería minimax-h3: no disponible como enlace en la información proporcionada
+- Licencia: minimax-h3-community-license-agreement (disponible en la pagina del repositorio)

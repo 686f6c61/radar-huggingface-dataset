@@ -5,7 +5,7 @@
   "author": "johnlockejrr",
   "url": "https://huggingface.co/johnlockejrr/orcarouter-Qwen4-35B-A3B-abliterated-Basalt",
   "created_at": "2026-12-07T09:06:02.000Z",
-  "updated_at": "2026-12-08T17:49:04.000Z",
+  "updated_at": "2026-12-16T21:30:24.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

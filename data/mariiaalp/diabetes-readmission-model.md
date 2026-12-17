@@ -2,97 +2,109 @@
 
 ## Resumen
 
-El modelo `diabetes-readmission-model` es un clasificador tabular entrenado con scikit-learn 1.9.1 que estima, en el momento del alta hospitalaria, la probabilidad de que un paciente diabetico sea reingresado como paciente hospitalizado en menos de 30 dias. Lo desarrolla MariiaAlp y se publica bajo licencia CC BY 4.0 en Hugging Face. No es un modelo de lenguaje: es un artefacto de machine learning clasico serializado con joblib, orientado a un caso de uso muy concreto de gestion clinica.
+`MariiaAlp/diabetes-readmission-model` es un modelo de clasificación tabular publicado en Hugging Face por la usuaria MariiaAlp. Estima, en el momento del alta de un paciente con diabetes, la probabilidad de que sea reingresado como paciente hospitalizado en menos de 30 días. El objetivo declarado es servir de herramienta de priorización para el Director de Calidad Asistencial, de modo que el seguimiento limitado se asigne primero a los pacientes de mayor riesgo.
 
-El objetivo declarado es servir de herramienta de priorizacion: el Director de Calidad Asistencial usa la puntuacion de riesgo para ordenar a los pacientes y dirigir los recursos limitados de seguimiento a los de mayor riesgo primero. El autor es explicito en la model card sobre el alcance causal: el modelo estima un resultado observado y no demuestra que el seguimiento adicional reduzca los reingresos.
+Técnicamente no es un modelo de lenguaje: se trata de un clasificador de gradient-boosted trees entrenado con scikit-learn 1.9.1 (commit `a6d0e38`, 4 de diciembre de 2026) y distribuido en formato `joblib`. El repositorio ocupa 0.0 GB, no tiene descargas registradas y cuenta con 1 like en el momento de la consulta. Su relevancia es acotada: es un artefacto de proyecto académico o de portafolio, no un modelo de producción con soporte, y su utilidad principal es metodológica (demuestra un flujo completo de validación con quality gate y comparación frente a una regla base).
 
-La relevancia practica esta en su caracter reproducible y auditable: incluye una puerta de calidad con cuatro reglas verificables, comparacion contra una regla heuristica basada en ingresos previos y una evaluacion separada por paciente para evitar fugas de datos. El repositorio es de 0,0 GB y no registra descargas ni likes en el momento de la consulta.
+Los datos provienen del conjunto UCI Diabetes 130-US Hospitals, 1999-2008 (CC BY 4.0; Strack et al., 2014), con partición 60/20/20 por paciente para evitar fuga de información entre conjuntos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Arboles con gradient boosting (gradient-boosted trees) con categorias nativas, implementados en scikit-learn 1.9.1 |
-| Parametros totales | no disponible (modelo tabular; el numero de arboles y hojas no se documenta en la model card) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (entrada tabular estructurada, no secuencial) |
-| Tipos de cuantizacion | no aplica; el artefacto se distribuye como serializacion joblib |
-| Idiomas soportados | no disponible (no procesa texto) |
-| Licencia | CC BY 4.0 |
-| Formato de pesos | joblib (serializacion de scikit-learn) |
+| Arquitectura | Gradient-boosted trees (scikit-learn 1.9.1) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo tabular) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo tabular, sin entrada de texto) |
+| Licencia | cc-by-4.0 |
+| Formato de pesos | joblib |
+| Pipeline declarado | tabular-classification |
+| Tamano del repositorio | 0.0 GB |
+| Fecha de entrenamiento | 2026-12-04 (commit `a6d0e38`) |
+| Umbral operativo (top 10%) | 0.193 (calculado en validacion) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ensamblado de arboles con gradient boosting que admite variables categoricas de forma nativa, entrenado con scikit-learn 1.9.1. El artefacto se genero a partir del commit `2be5ad7fe48ce890abc0165ea6eb9364e817aa98` el 30 de noviembre de 2026. La model card no detalla hiperparametros, numero de estimadores, profundidad, tasa de aprendizaje ni funcion de perdida, por lo que esos datos deben considerarse no disponibles.
+El modelo es un clasificador de árboles con boosting de gradiente implementado sobre scikit-learn 1.9.1, según indica la model card. No se especifican hiperparámetros (número de árboles, profundidad, tasa de aprendizaje, función de pérdida) ni el conjunto exacto de variables de entrada; la model card solo describe la tarea y el origen de los datos.
 
-Los datos proceden del conjunto UCI Diabetes 130-US Hospitals (1999-2008), publicado por Strack et al. (2014) bajo CC BY 4.0. Se excluyeron las altas por fallecimiento y las derivaciones a cuidados paliativos, al no poder ser objeto de seguimiento. La particion se hizo 60/20/20 en entrenamiento, validacion y test, y de forma estratificada por paciente, de modo que ningun paciente aparece en dos conjuntos. El umbral operativo de 0,195, que define el 10 % de mayor riesgo, se fija a partir del conjunto de validacion, no del de test.
+El entrenamiento parte del dataset UCI Diabetes 130-US Hospitals, 1999-2008, con exclusión de altas por fallecimiento y por cuidados paliativos, ya que no pueden ser objeto de seguimiento. La partición se realizó 60/20/20 (entrenamiento, validación y test) agrupando por paciente, de forma que ningún paciente aparece en dos conjuntos. Se define un umbral de riesgo de 0.193, derivado de validación, que sitúa a un paciente en el decil superior de riesgo. El proyecto incorpora un quality gate con cuatro reglas (PR-AUC de validación al menos 0.2; mejora de al menos 0.02 PR-AUC sobre la regla de estancias previas; al menos tantos reingresos detectados en el top 10% como la regla; y PR-AUC de test dentro de 0.05 del de validación), todas superadas. La revisión de equidad por raza, género y edad se documenta en `notebooks/02_classification.py`.
 
 ## Capacidades
 
-- Prediccion binaria de riesgo de reingreso hospitalario en menos de 30 dias a partir de datos tabulares del episodio de alta.
-- Salida de probabilidad calibrada de forma razonable: Brier score de 0,096 en validacion y 0,094 en test.
-- Manejo nativo de variables categoricas, sin necesidad de codificacion one-hot previa.
-- Ranking de pacientes por riesgo para asignar capacidad de seguimiento limitada.
-- Evaluacion de subgrupos por raza, genero y edad documentada en `notebooks/02_classification.py`.
-- No soporta tool calling, agentes, generacion de texto, vision ni capacidades multilingues.
+- Clasificación binaria tabular: estima la probabilidad de reingreso hospitalario no planificado en menos de 30 días tras el alta.
+- Generación de una puntuación de riesgo continua por paciente, apta para ordenar (ranking) una lista de altas.
+- Aplicación de un umbral operativo (0.193) para derivar una decisión binaria de "top 10% de riesgo".
+- Evaluación comparativa frente a una regla heurística de referencia basada en estancias previas.
+- No dispone de generación de texto, razonamiento, código, matemáticas, visión, audio, tool calling, modo de pensamiento ni capacidades multilingües: es un modelo exclusivamente tabular.
+- No soporta agentes ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Priorizacion de seguimiento post-alta: ordenar las altas diarias por probabilidad de reingreso y derivar al 10 % superior a programas de enfermeria de transicion, usando el umbral de 0,195 calibrado en validacion.
-- Gestion de capacidad de clinicas de seguimiento: dimensionar cuantas llamadas o visitas puede absorber el equipo y ajustar el punto de corte para que el volumen coincida con la capacidad real.
-- Cuadro de mando de calidad asistencial: monitorizar la tasa de reingreso a 30 dias por servicio y comparar el riesgo medio predicho con el observado como senal de deriva.
-- Investigacion observacional: usar la probabilidad como variable de ajuste o de estratificacion en estudios retrospectivos sobre el conjunto UCI.
-- Docencia y prototipado de pipelines clinicos: servir de referencia reproducible de un flujo completo con particion por paciente, puerta de calidad y evaluacion en test.
-- Comparacion de heuristicas: contrastar el modelo con la regla de ingresos previos, que obtiene 0,175 de PR-AUC frente a 0,233 del modelo en validacion.
-- Integracion en sistemas de historia clinica electronica como modulo de scoring por lotes al cierre del episodio, dado el bajo coste computacional de la inferencia.
+- Priorización de seguimiento post-alta: ordenar las altas del día por probabilidad de reingreso y asignar las llamadas o visitas de seguimiento disponibles a los pacientes por encima del umbral 0.193. Es el uso declarado por el autor y el que mejor encaja con las métricas reportadas (24.6% de reingresos capturados en el top 10% en test).
+- Auditoría de una regla heurística existente: comparar el rendimiento del modelo con la regla de estancias previas (PR-AUC 0.232 frente a 0.175 en validación) para decidir si merece la pena sustituirla.
+- Prototipo docente o de portafolio: reproducir un flujo completo de ML clínico con partición por paciente, quality gate y revisión de equidad, usando el notebook `notebooks/02_classification.py`.
+- Análisis de calibración en un servicio de calidad: el Brier score (0.094 en test) permite evaluar si las probabilidades son utilizables para umbrales operativos, no solo para ordenar.
+- Estudio de viabilidad de modelos de riesgo de reingreso en un hospital concreto: como referencia metodológica antes de reentrenar con datos locales.
+- Evaluación de disparidades: usar la revisión por raza, género y edad documentada en el notebook para identificar subgrupos con peor calibración o recall antes de cualquier despliegue.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Validacion | Regla de ingresos previos (validacion) | Test |
-|---|---|---|---|
-| PR-AUC | 0,233 | 0,175 | 0,236 |
-| ROC-AUC | 0,677 | 0,614 | 0,672 |
-| Brier score | 0,096 | 0,098 | 0,094 |
-| Reingresos capturados en el top 10 % | 24,7 % | 21,7 % | 25,4 % |
-| Pacientes seguidos que reingresaron | 28,2 % | 24,7 % | 28,4 % |
-| Tasa base (seleccion aleatoria) | 11,4 % | no disponible | 11,2 % |
+Resultados reportados en la model card:
 
-Puerta de calidad declarada por el autor, con cuatro reglas y resultado favorable en todas: PR-AUC de validacion de al menos 0,2 (0,233); mejora de al menos 0,02 de PR-AUC sobre la regla de ingresos previos (0,233 frente a 0,175); captura en el top 10 % al menos igual que la regla (0,247 frente a 0,217); y PR-AUC de test dentro de 0,05 del de validacion (0,236 frente a 0,233).
+| Metrica | Validacion | Regla de estancias previas (validacion) | Test |
+|---|---|---|---|
+| PR-AUC | 0.232 | 0.175 | 0.232 |
+| ROC-AUC | 0.675 | 0.614 | 0.669 |
+| Brier score | 0.096 | 0.098 | 0.094 |
+| Reingresos encontrados en el top 10% | 24.0% | 21.7% | 24.6% |
+| Pacientes seguidos que reingresaron | 27.4% | 24.7% | 27.5% |
+| Tasa base (selección aleatoria) | 11.4% | no disponible | 11.2% |
+
+Quality gate:
+
+| Regla | Resultado | Valor |
+|---|---|---|
+| PR-AUC de validación al menos 0.2 | pass | 0.232 |
+| Mejora de al menos 0.02 PR-AUC sobre la regla de estancias previas | pass | 0.232 vs 0.175 |
+| Al menos tantos reingresos en el top 10% como la regla | pass | 0.240 vs 0.217 |
+| PR-AUC de test dentro de 0.05 del de validación | pass | 0.232 vs 0.232 |
+
+No se han publicado resultados de benchmarks adicionales (por ejemplo, comparación con otros clasificadores tabulares) en la información disponible.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: el modelo es un ensamblado de arboles con scikit-learn, por lo que no requiere GPU; un nucleo moderno basta para puntuar lotes de tamanos tipicos de un hospital.
-- VRAM estimada: no aplica; no hay requisito de memoria de GPU documentado.
-- GPU recomendadas: ninguna necesaria. Si se integra en un pipeline mayor, cualquier GPU de uso general sirve para el resto del pipeline, no para este modelo.
-- Cabe en cualquier equipo consumer: el repositorio ocupa 0,0 GB y el artefacto joblib se carga con la version de scikit-learn indicada.
-- Opciones de despliegue: carga directa con `joblib.load` en Python, servicio HTTP con FastAPI o Flask, o tareas por lotes programadas. No aplican vLLM, llama.cpp, Ollama ni TGI, que estan pensados para modelos de lenguaje.
-- Latencia y throughput: no disponibles en la informacion proporcionada. Por la naturaleza del estimador, la latencia por fila es del orden de microsegundos a milisegundos, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: no disponible; al ser un modelo de árboles sobre datos tabulares, la inferencia se ejecuta en CPU y no requiere GPU.
+- GPU recomendadas: no aplica.
+- Cabe en GPU de consumo: sí, aunque no es necesario; el modelo puede ejecutarse íntegramente en CPU.
+- Opciones de despliegue: carga directa con `joblib` en Python y servicio mediante FastAPI, Flask o cualquier framework de serving de scikit-learn; no es compatible con vLLM, llama.cpp, Ollama ni TGI, que están orientados a modelos de lenguaje.
+- Latencia y throughput estimados: no disponible; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Datos | PR-AUC (test) | ROC-AUC (test) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| diabetes-readmission-model | Gradient-boosted trees, scikit-learn | UCI Diabetes 130-US Hospitals | 0,236 | 0,672 | CC BY 4.0 | Hugging Face |
-| Regla de ingresos previos | Heuristica | Mismo conjunto | no disponible | no disponible | no aplica | Referencia interna del proyecto |
-| Seleccion aleatoria | Linea base | Mismo conjunto | no disponible | 0,5 por definicion | no aplica | Referencia interna del proyecto |
+No se dispone de información sobre modelos comparables en la documentación proporcionada. La model card solo compara el modelo con una regla heurística interna (estancias previas), no con otros modelos publicados.
 
-No se dispone de comparacion con otros modelos publicados de reingreso por diabetes en la informacion proporcionada. La unica comparacion cuantitativa disponible es contra la regla de ingresos previos y la seleccion aleatoria, ambas incluidas en la model card.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MariiaAlp/diabetes-readmission-model | no disponible | no aplica | PR-AUC 0.232 (test) | cc-by-4.0 | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Los datos son historicos de EE. UU. (1999-2008); los niveles de riesgo pueden diferir en otro hospital, pais o periodo, por lo que se recomienda reentrenar o recalibrar antes de usar en produccion.
-- El modelo estima un resultado observado y no establece causalidad: no demuestra que el seguimiento adicional reduzca los reingresos.
-- "No reingresado" solo significa ausencia de reingreso en los registros de origen; puede haber reingresos fuera de la red registrada.
-- El rendimiento discriminativo es modesto: ROC-AUC de 0,672 en test y PR-AUC de 0,236, con una tasa base del 11,2 %. El modelo ordena mejor que el azar, pero no es un cribado de alta sensibilidad.
-- El umbral de 0,195 procede de validacion y esta pensado para una capacidad de seguimiento del 10 %; cambiarlo altera la proporcion de reingresos capturados.
-- La revision de equidad por raza, genero y edad se documenta en un notebook, pero no se publican metricas de subgrupo en la model card.
-- Licencia CC BY 4.0: permite uso comercial con atribucion. Aun asi, cualquier uso clinico exige validacion local y cumplimiento de la normativa sanitaria aplicable.
-- La carga del artefacto depende de la version de scikit-learn (1.9.1); versiones distintas pueden producir incompatibilidades o avisos al deserializar.
-- El repositorio no registra descargas ni likes, y la model card no incluye informacion sobre sesgos medidos ni sobre el proceso de seleccion de variables.
+- El modelo estima un resultado observado; no demuestra que el seguimiento adicional cause menos reingresos (advertencia explícita de la model card).
+- Datos históricos de EE. UU. (1999-2008): los niveles de riesgo pueden no transferirse a otro hospital, país o periodo.
+- "No reingresado" solo significa que no consta reingreso en los registros de origen; puede haber infravaloración por reingresos fuera del sistema.
+- El rendimiento discriminativo es moderado: ROC-AUC de 0.669 en test y PR-AUC de 0.232, con una tasa base del 11.2%. Un PR-AUC de 0.232 implica una precisión baja en el decil superior.
+- El umbral 0.193 se fijó en validación y no se ha recalibrado en test.
+- La revisión de equidad por raza, género y edad existe pero no se reportan métricas concretas de disparidad en la model card.
+- Licencia CC BY 4.0: permite uso comercial con atribución, pero el modelo no incluye garantías clínicas ni regulatorias; no debe usarse como dispositivo médico sin validación local y cumplimiento normativo.
+- Repositorio con 0 descargas y 1 like: no hay evidencia de uso en producción ni de mantenimiento continuado.
+- No se documentan hiperparámetros ni lista de variables de entrada, lo que dificulta la reproducibilidad completa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/MariiaAlp/diabetes-readmission-model
-- Conjunto de datos UCI Diabetes 130-US Hospitals: https://archive.ics.uci.edu/dataset/296/diabetes+130-us+hospitals+for+years+1999-2008
-- Articulo de referencia (Strack et al., 2014): https://doi.org/10.1155/2014/781670
-- Documentacion de scikit-learn: https://scikit-learn.org/stable/
+- Hugging Face: https://huggingface.co/MariiaAlp/diabetes-readmission-model
+- Dataset de origen: UCI Diabetes 130-US Hospitals, 1999-2008 (CC BY 4.0), Strack et al. (2014); el enlace directo no aparece en la información proporcionada.
+- Notebook de clasificación y revisión de equidad referenciado en la model card: `notebooks/02_classification.py` (no se proporciona URL).
+- No se han encontrado en la información disponible papers, blogs, repositorios adicionales ni demos.

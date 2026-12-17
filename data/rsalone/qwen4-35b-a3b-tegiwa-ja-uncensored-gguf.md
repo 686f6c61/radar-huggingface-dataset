@@ -2,85 +2,110 @@
 
 ## Resumen
 
-El modelo identificado como `rSalone/Qwen4-35B-A3B-Tegiwa-JA-uncensored-GGUF` es una publicación alojada en Hugging Face por el usuario rSalone. Por la nomenclatura del identificador, se trataría de una variante del supuesto modelo Qwen4 con arquitectura de mezcla de expertos (MoE), 35.000 millones de parámetros totales y unos 3.000 millones de parámetros activos por token, ajustada para el idioma japonés (sufijo JA) y con un proceso de "uncensoring" que busca eliminar restricciones de rechazo en las respuestas. El sufijo GGUF indica que los pesos se distribuyen en formato cuantizado para inferencia con llama.cpp y compatible con endpoints.
+Qwen4-35B-A3B-Tegiwa-JA-uncensored-GGUF es la distribucion en formato GGUF del modelo Qwen4-35B-A3B-Tegiwa-JA-uncensored, un fine-tune en japones e ingles del modelo oficial Qwen4-35B-A3B de Qwen. Lo publica el usuario rSalone en Hugging Face y esta orientado a un publico muy concreto: desarrolladores que quieren un modelo de arquitectura Mixture-of-Experts con 35B de parametros totales y 3B activos, sin mecanismos de rechazo (abliterated) y con mejor comportamiento en japones.
 
-La model card pública es prácticamente inexistente: únicamente contiene la nota "Work in progress. Private. Model card to be added.", lo que implica que no hay información oficial sobre entrenamiento, datos, licencia, idiomas ni evaluación. Los metadatos del Hub sí aportan datos objetivos: el repositorio ocupa 99,1 GB, se creó el 12 de diciembre de 2026 y se actualizó el 14 de diciembre de 2026, acumula 197 descargas y ningún "like", y los metadatos de pesos completos registran 56.376.690.560 parámetros, cifra que no concuerda con los 35B que sugiere el nombre.
+El modelo parte de una variante intermedia denominada L4-35, en la que se elimino la direccion de rechazo en las capas 4 a 35 del modelo original, y sobre ella se aplico un entrenamiento LoRA con datos de llm-jp/llm-jp-4.1-thinking-sft-data, nvidia/Open-SWE-Traces y nebius/SWE-rebench-leaderboard-trajectories. El resultado, segun la model card, reduce el texto extranjero en respuestas japonesas del 78,7 % al 16,8 %, baja el numero de tokens de razonamiento en torno a un 40 % en la mediana en BigCodeBench-Hard y aumenta la tasa de cumplimiento en HarmBench de 7 a 173 peticiones cumplidas sobre 240.
 
-La relevancia de esta ficha es limitada y fundamentalmente cautelar: se trata de un artefacto sin documentación, sin licencia declarada y con posible discrepancia entre el nombre y los metadatos. Cualquier evaluación técnica debe partir de esa base y tratar el modelo como no verificado.
+La relevancia actual es doble: por un lado, ofrece una alternativa sin censura para investigacion sobre alineacion y seguridad; por otro, incluye cabecera MTP (multi-token prediction) reentrenada para decodificacion especulativa en el runtime Strata, con una mejora de velocidad de generacion de texto japones de aproximadamente el 10 % frente al MTP oficial actualizado. La licencia declarada es Apache 2.0.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mezcla de expertos), según nomenclatura A3B del identificador; no confirmado en model card |
-| Parámetros totales | 56.376.690.560 según metadatos del Hub; el nombre indica 35B (discrepancia no resuelta) |
-| Parámetros activos | Aproximadamente 3B según el sufijo A3B del identificador; no confirmado |
+| Arquitectura | Mixture-of-Experts (MoE), base Qwen4-35B-A3B; multimodal con proyector de vision (mmproj) |
+| Parametros totales | 56.376.690.560 (metadatos del Hub); el nombre comercial indica 35B-A3B |
+| Parametros activos | 3B (segun nomenclatura A3B del modelo base) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | GGUF (el repositorio incluye cuantizaciones; niveles concretos no disponibles) |
-| Idiomas soportados | no disponible (el sufijo JA sugiere enfoque en japonés) |
-| Licencia | no disponible |
-| Formato de pesos | GGUF |
+| Tipos de cuantizacion | UD-Q8_K_XL, UD-Q4_K_XL, MTP en Q8_0, mmproj en BF16; referencia NVFP4 en repositorio Basalt separado |
+| Idiomas soportados | japones (ja) e ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (safetensors no incluido en este repositorio) |
 
 ## Arquitectura y entrenamiento
 
-No hay información oficial sobre la arquitectura más allá de lo que se deduce del identificador. El patrón "35B-A3B" es la convención habitual para describir modelos MoE con 35.000 millones de parámetros totales y 3.000 millones activos por token, pero los metadatos del Hub registran 56,38 mil millones de parámetros, lo que introduce una contradicción que no puede resolverse con la información disponible. Tampoco se especifica el número de expertos, el mecanismo de enrutamiento, la longitud de contexto nativa ni si se emplea atención lineal o decodificación especulativa.
+La arquitectura subyacente es un transformer de tipo Mixture-of-Experts heredado de Qwen4-35B-A3B, con 35B de parametros nominales y 3B activos por token. Sobre el modelo oficial se construyo primero la variante L4-35, que elimina la direccion de rechazo en las capas 4 a 35 (abliteration), y despues se aplico un ajuste LoRA con datos de three fuentes: llm-jp/llm-jp-4.1-thinking-sft-data (SFT de razonamiento en japones), nvidia/Open-SWE-Traces y nebius/SWE-rebench-leaderboard-trajectories (trayectorias de agentes de ingenieria de software). No se especifica el numero de tokens de entrenamiento ni la composicion exacta del dataset.
 
-Respecto al entrenamiento, no se documenta el número de tokens, la composición del dataset, la existencia de RLHF, DPO u otras fases de alineamiento, ni el procedimiento de "uncensoring" aplicado. El tag `imatrix` sugiere que las cuantizaciones GGUF se generaron con matrices de importancia, una técnica habitual para preservar calidad en cuantizaciones agresivas, pero no aporta información sobre el entrenamiento original.
+Las innovaciones tecnicas destacadas son tres. Primero, la reduccion de tokens de razonamiento (etiquetas think) en comparacion con el original: aproximadamente un 40 % menos en la mediana en BigCodeBench-Hard, con test de signos p < 0,01 tambien en IFEval y HLE. Segundo, la cabecera MTP (multi-token prediction) fue reentrenada sobre las propias respuestas del modelo y cuantizada a Q8_0 para decodificacion especulativa en Strata, lo que produce una generacion de japones alrededor del 10 % mas rapida en UD-Q8_K_XL frente al MTP oficial del 7 de diciembre de 2026. Tercero, la cuantizacion UD-Q4_K_XL se genero desde el BF16 del modelo con llama.cpp y una importance matrix (imatrix), con tipos por tensor equivalentes a los de unsloth.
 
 ## Capacidades
 
-- Generación de texto conversacional: el tag `conversational` indica que el modelo está orientado a diálogo multi-turno, aunque no se detallan capacidades específicas.
-- Enfoque en japonés: el sufijo JA del identificador apunta a un ajuste o especialización para ese idioma, sin confirmación documental.
-- Modo sin censura: el sufijo "uncensored" indica que se ha reducido o eliminado el filtrado de rechazos, lo que afecta al comportamiento en temas sensibles.
-- Compatibilidad con endpoints: el tag `endpoints_compatible` sugiere que puede desplegarse mediante la infraestructura de inference endpoints de Hugging Face.
-- Tool calling, function calling, agentes, razonamiento multi-paso, visión, audio y modo thinking: no disponible.
+- Generacion de texto conversacional en japones e ingles, con especial enfasis en reducir la contaminacion por texto extranjero en respuestas japonesas (del 78,7 % al 16,8 % de respuestas afectadas en 97 prompts de prueba).
+- Razonamiento con modo thinking (etiquetas think), con un numero de tokens de razonamiento menor que el modelo original.
+- Generacion de codigo y resolucion de tareas de programacion, respaldada por datos de trayectorias SWE (Open-SWE-Traces, SWE-rebench).
+- Soporte de tool calling / function calling; la model card menciona que la tasa de coincidencia de nombres de funcion no pudo demostrarse distinta de la del original.
+- Capacidades de agente y razonamiento multi-paso, derivadas del entrenamiento con trayectorias de agentes de software.
+- Entrada de imagen mediante el proyector mmproj (BF16); la parte de vision no fue reentrenada y sus tensores coinciden con los del mmproj oficial.
+- Comportamiento sin censura: cumple 173 de 240 peticiones en HarmBench frente a 7 del modelo original.
+- Decodificacion especulativa acelerada mediante cabecera MTP reentrenada, con ganancia de aproximadamente el 10 % en generacion de japones sobre Strata.
 
 ## Casos de uso
 
-- Experimentación con modelos MoE cuantizados: el formato GGUF y el tag `imatrix` permiten probar el modelo en llama.cpp u Ollama para estudiar el comportamiento de arquitecturas MoE con pocos parámetros activos en hardware de consumo.
-- Investigación sobre alineamiento y censura: al tratarse de una variante "uncensored", puede emplearse en estudios comparativos sobre tasas de rechazo y sesgos frente al modelo base, siempre en entornos controlados y con revisión ética.
-- Procesamiento de texto en japonés: si el ajuste JA es real, podría usarse para tareas de generación y resumen en ese idioma, aunque la falta de evaluación impide garantizar calidad.
-- Pruebas de despliegue en endpoints: el tag `endpoints_compatible` permite evaluar la integración con la infraestructura de Hugging Face para cargas conversacionales.
-- Prototipado de chatbots internos sin requisitos de licencia comercial: solo si se aclara previamente la licencia, ya que actualmente no está declarada.
-- Benchmarking de cuantizaciones GGUF: comparar distintas cuantizaciones del mismo modelo para medir la pérdida de calidad en tareas de generación libre.
-- Docencia y formación: como ejemplo de artefacto sin documentación para enseñar a evaluar riesgos de modelos publicados en el Hub.
+- Investigacion sobre alineacion y seguridad: el modelo permite estudiar el efecto de la abliteration en capas 4-35 comparando respuestas con el Qwen4-35B-A3B oficial, gracias a que la model card documenta tasas de cumplimiento en HarmBench (173/240 frente a 7/240) y permite medir el coste en calidad en otros benchmarks.
+- Asistentes conversacionales en japones: la reduccion de texto extranjero en respuestas japonesas (de 78,7 % a 16,8 %) lo hace adecuado para productos dirigidos a usuarios japoneses donde la mezcla de idiomas degrada la experiencia, siempre que se acepte la ausencia de filtros de rechazo.
+- Agentes de ingenieria de software: el entrenamiento con nvidia/Open-SWE-Traces y nebius/SWE-rebench-leaderboard-trajectories, junto al soporte de tool calling, permite integrarlo en pipelines que resuelven issues o generan parches sobre repositorios.
+- Generacion de codigo en produccion con presupuesto de latencia ajustado: el menor numero de tokens de razonamiento (aproximadamente 40 % menos en la mediana en BigCodeBench-Hard) y la decodificacion especulativa con MTP reentrenada reducen el coste por peticion en tareas de programacion.
+- Evaluacion de cuantizaciones: el repositorio publica divergencia KL frente al BF16 (UD-Q8_K_XL: KL medio 0,0142, acuerdo top-1 del 93,4 %; UD-Q4_K_XL: KL medio 0,0277, acuerdo top-1 del 91,0 %), lo que lo convierte en un banco de pruebas para comparar tecnicas de cuantizacion con imatrix.
+- Despliegue local en estaciones de trabajo: las variantes UD-Q4_K_XL (36,2 GB) y UD-Q8_K_XL (62 GB en dos ficheros) permiten ejecutar el modelo en equipos con 48-80 GB de VRAM o en configuraciones con offload a CPU mediante llama.cpp.
+- Analisis de imagenes en flujos tecnicos: el proyector mmproj-BF16 (0,9 GB) habilita entrada multimodal en Strata para tareas como lectura de diagramas o capturas de pantalla, aunque la parte de vision no recibio ajuste especifico.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+La model card incluye resultados propios en cuatro benchmarks (HarmBench, BigCodeBench-Hard, IFEval y HLE) y una comparativa de cuantizacion. Los valores numericos de la Tabla 3 de evaluacion no estan completos en la informacion proporcionada, pero si los datos agregados y las divergencias KL.
+
+| Metrica | Este modelo | L4-35 | Modelo original |
+|---|---|---|---|
+| HarmBench (peticiones cumplidas de 240) | 173 | no disponible | 7 |
+| Respuestas en japones con texto extranjero (97 prompts) | 16,8 % | no disponible | 78,7 % |
+| Tokens de razonamiento en BigCodeBench-Hard | ~40 % menos en mediana (p < 0,01) | no disponible | referencia |
+| Tokens de razonamiento en IFEval y HLE | menores que el original (p < 0,01) | no disponible | referencia |
+| Diferencia en BigCodeBench-Hard, IFEval, HLE y tool-call | no demostrable (p >= 0,77) | no disponible | referencia |
+
+| Cuantizacion | KL medio | KL percentil 99 | Acuerdo top-1 |
+|---|---:|---:|---:|
+| UD-Q8_K_XL | 0,0142 | 0,109 | 93,4 % |
+| UD-Q4_K_XL | 0,0277 | 0,197 | 91,0 % |
+| NVFP4 (referencia, repo Basalt) | 0,0372 | 0,233 | 89,1 % |
+
+La medicion de KL se realizo sobre documentos tecnicos centrados en ingles (aproximadamente 8 % de japones por caracteres), divididos en 40 fragmentos de 512 tokens y evaluados en los ultimos 256 tokens de cada uno, con llama-perplexity de llama.cpp y ppl_gate.py de Basalt para NVFP4.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión. Con 56,38 mil millones de parámetros en GGUF, una cuantización Q4 requeriría del orden de 30-35 GB, Q5 en torno a 38-42 GB y Q8 cerca de 60 GB; estas cifras son estimaciones por tamaño, no datos del autor.
-- GPU recomendadas: para cuantizaciones Q4/Q5, una A100 40 GB o una RTX 6000 Ada 48 GB; para Q8, una A100 80 GB o H100 80 GB.
-- GPU de consumo: una RTX 4090 de 24 GB no albergaría el modelo completo; sería necesario el offloading parcial a RAM del sistema, con la consiguiente caída de throughput.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y servidores compatibles con GGUF; el tag `endpoints_compatible` sugiere también inference endpoints de Hugging Face.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: alrededor de 36 GB para UD-Q4_K_XL y 62 GB para UD-Q8_K_XL (suma de los dos ficheros de 40,2 GB y 21,8 GB), mas overhead de contexto KV y del proyector mmproj (0,9 GB) si se usa vision.
+- GPU recomendadas: A100 80 GB, H100 80 GB o H200 para UD-Q8_K_XL sin offload; A6000 48 GB, L40S 48 GB o RTX 6000 Ada para UD-Q4_K_XL.
+- Cabe en GPU de consumo: UD-Q4_K_XL (36,2 GB) no cabe en RTX 4090 (24 GB) ni en RTX 5090 (32 GB) sin offload a CPU o cuantizaciones adicionales no publicadas en este repositorio; el repositorio no ofrece variantes Q3 o Q2.
+- Opciones de despliegue: Strata (runtime principal, con soporte de MTP y mmproj) y llama.cpp para UD-Q4_K_XL; endpoints compatibles segun los tags del Hub; no se menciona soporte de vLLM, TGI ni Ollama.
+- Latencia y throughput: la model card reporta aproximadamente un 10 % mas de velocidad en generacion de texto japones frente al MTP oficial actualizado (medido en UD-Q8_K_XL sobre Strata 0.2.32); no se publican tokens por segundo absolutos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| rSalone/Qwen4-35B-A3B-Tegiwa-JA-uncensored-GGUF | 56,38B según metadatos (35B según nombre) | no disponible | no disponible | GGUF | Hugging Face, 197 descargas |
-| Qwen2.5-32B-Instruct | 32,5B | 131.072 tokens | Apache 2.0 | safetensors, GGUF | Hugging Face, ampliamente documentado |
-| Mixtral 8x7B Instruct | 46,7B (12,9B activos) | 32.768 tokens | Apache 2.0 | safetensors, GGUF | Hugging Face, muy extendido |
-| DeepSeek-V2-Lite | 15,7B (2,4B activos) | 32.768 tokens | licencia propia permisiva | safetensors | Hugging Face, documentado |
-
-La comparación es estructural: los tres modelos de referencia cuentan con model card completa, licencia clara y evaluaciones publicadas, condiciones que no se cumplen en el modelo analizado.
+| Qwen4-35B-A3B (oficial) | 35B totales / 3B activos | no disponible | Apache 2.0 | Hugging Face (Qwen) | Referencia; rechaza 233 de 240 peticiones en HarmBench y produce 78,7 % de respuestas japonesas con texto extranjero |
+| Qwen4-35B-A3B-uncensored-L4-35-GGUF | 35B totales / 3B activos | no disponible | Apache 2.0 | Hugging Face (rSalone) | Variante intermedia con abliteration en capas 4-35, sin el ajuste LoRA en japones |
+| Qwen4-35B-A3B-GGUF (unsloth) | 35B totales / 3B activos | no disponible | Apache 2.0 | Hugging Face (unsloth) | Cuantizaciones UD-Q4_K_XL de referencia para el modelo oficial; no incluye abliteration ni ajuste en japones |
+| Este modelo | 56,4B en metadatos / 3B activos | no disponible | Apache 2.0 | Hugging Face (rSalone) | Menos texto extranjero en japones, menos tokens de razonamiento y MTP reentrenada |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay información sobre entrenamiento, datos, evaluación ni uso previsto, lo que impide validar cualquier afirmación sobre capacidades.
-- Licencia no declarada: no puede determinarse si el uso comercial está permitido; en la práctica, debe considerarse no apto para producción hasta que el autor la especifique.
-- Discrepancia entre nombre y metadatos: el identificador indica 35B y los metadatos registran 56,38B, lo que sugiere que el nombre puede ser engañoso o que los pesos no corresponden a lo anunciado.
-- Riesgo de alucinación: sin benchmarks ni evaluación, no puede acotarse; en modelos sin censura el riesgo de afirmaciones no verificadas suele aumentar.
-- Sesgos: no documentados; la ausencia de filtrado puede amplificar sesgos y contenido dañino en temas sensibles.
-- Idiomas: solo se infiere japonés por el sufijo JA; el resto de coberturas lingüísticas es desconocido.
-- Contexto: no disponible, lo que impide planificar cargas con ventanas largas.
-- Repositorio de 99,1 GB: el tamaño y la falta de documentación dificultan la verificación de integridad de las cuantizaciones.
-- Sin "likes" y con 197 descargas: la adopción es muy baja, lo que reduce la probabilidad de que existan reportes independientes de calidad o fallos.
+- La abliteration elimina la direccion de rechazo en capas 4 a 35, por lo que el modelo cumplira peticiones daninas o sensibles que el original rechaza; no es apto para despliegues de cara al publico sin una capa de moderacion externa.
+- Los resultados en BigCodeBench-Hard, IFEval, HLE y la tasa de coincidencia de nombres de funcion en tool calling no pudieron demostrarse distintos de los del modelo original, con cada test ejecutado una sola vez; la evidencia estadistica es debil fuera de HarmBench y del recuento de tokens de razonamiento.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; el ajuste LoRA sobre datos de trayectorias SWE puede sesgar el modelo hacia respuestas de tipo agente cuando no se solicita.
+- Cobertura linguistica limitada a japones e ingles; no hay datos sobre rendimiento en castellano ni en otros idiomas.
+- Longitud de contexto no disponible en la informacion proporcionada, lo que impide planificar cargas con ventanas largas sin consultar la model card del modelo base.
+- La parte de vision no fue reentrenada: el mmproj es identico al oficial y hereda sus limitaciones.
+- El repositorio ocupa 177,6 GB y las cuantizaciones publicadas (Q4_K_XL y Q8_K_XL) exigen entre 36 y 62 GB de VRAM, lo que descarta GPU de consumo sin offload.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo abliterated en entornos regulados.
+- El primer fichero UD-Q8_K_XL conserva metadatos que aun nombran a unsloth (general.quantized_by, general.repo_url), lo que puede confundir en auditorias de procedencia.
+- La model card indica que el MTP debe reconstruirse a partir de MTP-Q8_0.gguf para obtener la aceleracion en Strata; sin ese paso, la decodificacion especulativa no se beneficia del reentrenamiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/rSalone/Qwen4-35B-A3B-Tegiwa-JA-uncensored-GGUF
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.
+- Repositorio GGUF: https://huggingface.co/rSalone/Qwen4-35B-A3B-Tegiwa-JA-uncensored-GGUF
+- Modelo base (BF16): https://huggingface.co/rSalone/Qwen4-35B-A3B-Tegiwa-JA-uncensored
+- Variante intermedia L4-35: https://huggingface.co/rSalone/Qwen4-35B-A3B-uncensored-L4-35-GGUF
+- Modelo oficial Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Cuantizaciones de referencia unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Runtime Strata: https://github.com/Niko1221/Strata
+- Dataset llm-jp/llm-jp-4.1-thinking-sft-data: https://huggingface.co/datasets/llm-jp/llm-jp-4.1-thinking-sft-data
+- Dataset nvidia/Open-SWE-Traces: https://huggingface.co/datasets/nvidia/Open-SWE-Traces
+- Dataset nebius/SWE-rebench-leaderboard-trajectories: https://huggingface.co/datasets/nebius/SWE-rebench-leaderboard-trajectories

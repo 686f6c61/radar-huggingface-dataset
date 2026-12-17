@@ -2,120 +2,105 @@
 
 ## Resumen
 
-El modelo `semsimula-ladder-owt-d384-l2-gpt2-matched` es una implementación de referencia de tipo GPT-2 de pequeño tamaño (d=384, 2 capas) entrenada sobre OpenWebText por el investigador independiente dimitarpg13. No es un modelo de propósito general destinado a producción, sino un brazo de control dentro de un estudio pre-registrado de ablación de mecanismos denominado "SemSimula mechanism ladder" (generación 2). Su función es servir de línea base contra la que se comparan cuatro variantes de una arquitectura física-inspirada llamada Fock-PARFLM, que integra un sistema mecánico amortiguado en el espacio semántico con un campo de intercambio no conservativo.
+`semsimula-ladder-owt-d384-l2-gpt2-matched` es un modelo de lenguaje de tipo transformer, con arquitectura GPT-2 y configuracion de 384 dimensiones de modelo y 2 capas, publicado por el autor `dimitarpg13` como parte de un estudio de ablacion de mecanismos denominado "SemSimula mechanism ladder" (Generacion 2). No es un modelo pensado para produccion, sino un **baseline de control**: la arquitectura de referencia contra la que se comparan cinco variantes de un modelo fisico-informado basado en mecanica lagrangiana y campos de intercambio (Fock-PARFLM).
 
-La relevancia del checkpoint es metodológica: todos los brazos del estudio ven exactamente 532.480.000 tokens de entrenamiento (32.500 pasos × 32 × 512), sobre el mismo corpus, tokenizador y lotes de validación, de modo que cualquier diferencia de perplejidad puede atribuirse al mecanismo y no al presupuesto de cómputo. El modelo alcanza una perplejidad de validación de 49,81 en bloques de 512 tokens, el mejor resultado de la escalera, lo que cuantifica el coste de sustituir la atención transformer convencional por los mecanismos físicos propuestos.
+Su relevancia es metodologica: todas las variantes de la escalera se entrenan exactamente con el mismo presupuesto de tokens (532.480.000 tokens, 32.500 pasos x 32 x 512) sobre el mismo corpus (OpenWebText), mismo tokenizador y mismos lotes de validacion. Esto permite atribuir las diferencias de perplejidad a mecanismos concretos y no a diferencias de presupuesto de entrenamiento. El modelo alcanza una perplejidad de validacion de 49,81 en bloques de 512 tokens, el mejor valor de la escalera, y sirve como referencia comun para las Generaciones 2 y 3 del estudio.
 
-Arquitecturalmente es un transformer decoder-only estándar de estilo GPT-2, con dimensión oculta 384 y 2 capas, empaquetado en PyTorch y publicado bajo licencia CC-BY-4.0. Su interés práctico es limitado fuera del contexto de investigación; su valor reside en la reproducibilidad del experimento y en la documentación detallada de las predicciones pre-registradas y de las correcciones posteriores.
+El checkpoint ocupa 0,3 GB en el repositorio, esta disponible bajo licencia CC-BY-4.0 y solo soporta ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only estilo GPT-2 (d=384, L=2) |
-| Parametros totales | no disponible (repo de 0,3 GB; no se declara el recuento exacto) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 512 tokens (longitud de bloque usada en entrenamiento y evaluación) |
-| Tipos de cuantizacion | no disponible (pesos en PyTorch; no se publican versiones GGUF ni cuantizadas) |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | Transformer tipo GPT-2 (referencia), d=384, L=2 |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (evaluado en bloques de 512 tokens) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | Ingles (en) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | PyTorch (checkpoint nativo, `library_name: pytorch`); no se ofrece safetensors ni GGUF |
-| Dataset de entrenamiento | Skylion007/openwebtext |
-| Tokens de entrenamiento | 532.480.000 (32.500 pasos × 32 × 512) |
-| Perplejidad de validación | 49,81 (bloque 512, media de las tres últimas evaluaciones de 500 pasos) |
+| Formato de pesos | no disponible (libreria PyTorch, repo de 0,3 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only convencional de la familia GPT-2, con dimensión de modelo 384 y 2 capas. Se trata del brazo "reference architecture" de la escalera de mecanismos SemSimula: el punto de partida sin ninguno de los componentes físicos (campo de intercambio, potencial escalar, mecanismo de registro) que introducen las otras cuatro variantes. Al ser un transformer estándar, el cambio de convención de gradientes que invalida la generación 2 de la escalera no le afecta, por lo que el mismo checkpoint sirve de ancla tanto para la generación 2 como para la 3.
+El modelo es un transformer estandar de tipo GPT-2 con dimension oculta d=384 y L=2 capas, utilizado como brazo de control ("matched GPT-2 baseline") de una escalera de ablacion de mecanismos. La model card lo describe como "un transformer plano": la convencion de gradiente que supera a la Generacion 2 no le afecta, y el mismo checkpoint ancla tanto la escalera de la Generacion 2 como la de la Generacion 3.
 
-El entrenamiento se realizó sobre OpenWebText con un presupuesto fijo y comparable entre todos los brazos: 32.500 pasos con tamaño de lote 32 y longitud de secuencia 512, lo que suma 532.480.000 tokens. La model card no detalla la composición exacta del dataset más allá de OpenWebText, ni especifica si hubo fases de RLHF, DPO o ajuste supervisado; por el contexto del estudio (ablación de mecanismos arquitectónicos) es razonable asumir preentrenamiento puro con objetivo de modelado de lenguaje autorregresivo, aunque este extremo no se declara explícitamente. La evaluación se realiza en el split de validación de OpenWebText con perplejidad en bloques de 512 tokens, promediando las tres últimas evaluaciones de 500 pasos ("settled PPL").
-
-La innovación del trabajo no está en este checkpoint, sino en el marco experimental que lo rodea: predicciones pre-registradas antes de ejecutar los entrenamientos, ordenación de resultados como hipótesis falsable, y una revisión posterior que retira dos interpretaciones erróneas (el "precio de la conservatividad" y el "precio del mecanismo de Fock") tras descubrir que el detach de tensores en el campo conservativo eliminaba el gradiente hacia los estados ocultos. Con el mismo campo escrito sobre tensores vivos, esa variante baja de 80,90 a 61,11 de perplejidad.
+El entrenamiento se realizo sobre el dataset `Skylion007/openwebtext`, con un presupuesto identico para todos los brazos de la escalera: 532.480.000 tokens (32.500 pasos x 32 x 512). No se indica en la informacion disponible si hubo fases de RLHF, DPO o ajuste fino posterior, ni detalles sobre la composicion del dataset o el tokenizador empleado. La innovacion tecnica del conjunto del estudio no reside en este modelo concreto, sino en el diseno experimental pre-registrado de la escalera: cinco modelos que difieren en exactamente un mecanismo cada uno, de modo que cada diferencia de perplejidad aislа un componente por construccion.
 
 ## Capacidades
 
-- Generación de texto autorregresiva en inglés, con calidad propia de un modelo de 2 capas y 384 dimensiones entrenado sobre OpenWebText.
-- Modelado de lenguaje a nivel de token con contexto de 512 tokens; adecuado para experimentos controlados de perplejidad, no para conversación larga.
-- Servir como línea base reproducible para comparaciones de mecanismos arquitectónicos bajo presupuesto de tokens idéntico.
-- No se declara soporte de tool calling ni function calling.
-- No se declara soporte de agentes ni razonamiento multi-paso.
-- Capacidad multilingüe limitada al inglés; no se reportan evaluaciones en otros idiomas.
-- No dispone de modo de razonamiento explícito (thinking mode), visión, audio ni otras modalidades.
-- No se documentan capacidades de código o matemáticas evaluadas de forma específica.
+- Generacion de texto autoregresiva en ingles.
+- Modelo de investigacion para estudios de ablacion de mecanismos; no se documentan capacidades adicionales.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponibles (solo ingles).
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Reproducción de experimentos de ablación: el checkpoint permite replicar la perplejidad de referencia de 49,81 sobre OpenWebText y verificar la metodología del estudio SemSimula sin reentrenar desde cero.
-- Línea base en investigación de arquitecturas físicas-inspiradas: cualquier propuesta que sustituya la atención transformer por mecanismos lagrangianos o de campo puede compararse contra este modelo con presupuesto de tokens fijo, aislando el efecto del mecanismo.
-- Docencia sobre transformers pequeños: su tamaño (d=384, L=2) y su naturaleza GPT-2 estándar lo hacen manejable para ilustrar el funcionamiento interno de un decoder-only y el efecto de la profundidad y la anchura en la perplejidad.
-- Estudio de escalado controlado: al fijar 532 millones de tokens, sirve para analizar curvas de aprendizaje y estabilidad del entrenamiento en modelos pequeños con corpus web.
-- Validación de pipelines de evaluación de perplejidad: útil para comprobar que un arnés de evaluación (tokenizador, longitud de bloque, promediado de las últimas evaluaciones) reproduce cifras publicadas antes de aplicarlo a modelos mayores.
-- Análisis de metodología pre-registrada: el ecosistema de la escalera (cinco brazos con enlaces cruzados) es un caso de estudio sobre cómo documentar predicciones, resultados y correcciones posteriores en investigación abierta.
-- Generación de texto de baja exigencia en inglés: puede emplearse para pruebas de humo de infraestructura de inferencia (carga de checkpoints PyTorch, generación con temperatura, decodificación greedy), sin expectativas de calidad conversacional.
+- **Referencia de control en experimentos de ablacion**: el modelo sirve como linea base para medir el coste en perplejidad de sustituir el transformer por mecanismos fisico-informados (Fock-PARFLM). Cualquier investigador que reproduzca la escalera debe comparar contra este checkpoint con el mismo presupuesto de tokens.
+- **Reproduccion de estudios pre-registrados**: al estar entrenado con un presupuesto fijo y documentado (532.480.000 tokens), permite verificar predicciones registradas antes del entrenamiento sobre el ordenamiento de perplejidades entre brazos.
+- **Validacion de metodologias de atribucion de mecanismos**: se usa para comprobar que las diferencias observadas entre variantes se deben al mecanismo eliminado y no a diferencias de datos, tokenizador o lotes de validacion.
+- **Punto de partida para experimentos de escalado de arquitectura**: con d=384 y L=2, el modelo es lo bastante pequeno (repo de 0,3 GB) para iterar rapidamente en entornos de investigacion con recursos limitados.
+- **Evaluacion de perplejidad en OpenWebText**: permite medir perplejidad en bloques de 512 tokens sobre el split de validacion con un protocolo documentado (media de las tres ultimas evaluaciones de 500 pasos).
+- **Docencia y formacion en mecanica lagrangiana aplicada a modelos de lenguaje**: el modelo y su escalera ilustran como se disena un experimento controlado para aislar el efecto de un campo de intercambio no conservativo frente a un potencial escalar.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos disponibles son los declarados por el autor en el model-index, no verificados de forma independiente.
+Datos declarados por el autor en el model-index (no verificados):
 
-| Modelo (brazo de la escalera) | Mecanismo eliminado | Perplejidad de validación (bloque 512) | Ratio vs GPT-2 |
+| Tarea | Dataset | Metrica | Valor |
+|---|---|---|---|
+| text-generation | OpenWebText (validation) | Perplejidad en bloque 512, estabilizada (media de las tres ultimas evaluaciones de 500 pasos) | 49,81 |
+
+Comparacion dentro de la escalera de la Generacion 2 (mismo presupuesto de 532.480.000 tokens):
+
+| Brazo | Mecanismo eliminado | PPL estabilizada | vs GPT-2 |
 |---|---|---:|---:|
-| Matched GPT-2 baseline (este modelo) | arquitectura de referencia | 49,81 | 1,000× |
-| Fock-PARFLM, campo de intercambio activo | el transformer | 63,51 | 1,275× |
-| Fock-PARFLM, campo de intercambio como potencial | parte no conservativa del campo | 80,90 | 1,624× |
-| Fock-PARFLM, sin campo de intercambio | el campo de intercambio | 66,98 | 1,345× |
-| Control solo conservativo, mecanismo de Fock desactivado | mecanismo de Fock (ruta registro-a-token) | 87,93 | 1,765× |
+| Matched GPT-2 baseline (este modelo) | la arquitectura de referencia | 49,81 | 1,000x |
+| Fock-PARFLM, campo de intercambio activo | el transformer | 63,51 | 1,275x |
+| Fock-PARFLM, campo de intercambio como potencial | la parte no conservativa del campo | 80,90 | 1,624x |
+| Fock-PARFLM, sin campo de intercambio | el campo de intercambio | 66,98 | 1,345x |
+| Control solo conservativo (Fock apagado) | el mecanismo Fock | 87,93 | 1,765x |
 
-Gaps medidos entre brazos según la model card:
-
-| Comparación | Valor |
-|---|---|
-| Baseline GPT-2 → Fock-PARFLM con campo de intercambio | 49,81 → 63,51: +13,70 PPL (+27,5%) |
-| Campo de intercambio activo → campo como potencial | 63,51 → 80,90: +17,39 PPL (+27,4%) |
-| Campo de intercambio activo → sin campo de intercambio | 63,51 → 66,98: +3,47 PPL (+5,5%) |
-| Sin campo de intercambio → campo conservativo | 66,98 → 80,90: +13,92 PPL (+20,8%) |
-| Sin campo de intercambio → control solo conservativo | 66,98 → 87,93: +20,95 PPL (+31,3%) |
-
-Corrección posterior documentada: con el mismo campo conservativo escrito sobre tensores vivos (sin detach), el brazo `attention_potential` baja a 61,11 de perplejidad, por debajo de los 63,51 del brazo con campo de intercambio, con una tasa de clip-hit del 0,8 % frente al 29,2 % (una sola semilla). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+El autor senala que la variante con campo de intercambio conservativo (80,90) empeoro por la senal de entrenamiento (detach de fuentes y enrutamiento), no por la conservatividad: con la misma fuerza forward sobre tensores vivos, ese brazo alcanzo 61,11 con una tasa de clip-hit del 0,8% frente al 29,2% del brazo `attention` (semilla unica).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con un repo de 0,3 GB y una arquitectura de 2 capas y 384 dimensiones, la inferencia en FP32 cabe holgadamente en cualquier GPU consumer con 4 GB o más.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es sobradamente suficiente; también funciona en CPU para pruebas puntuales.
-- Cabe en GPU consumer: sí, con margen amplio; incluso en iGPU o CPU para generación de baja exigencia.
-- Opciones de despliegue: al ser un checkpoint PyTorch sin versiones GGUF ni safetensors publicadas, el despliegue requiere cargar los pesos con PyTorch y un script de generación propio; no hay integración directa documentada con vLLM, llama.cpp, Ollama o TGI. La conversión a GGUF sería posible pero no está publicada.
-- Latencia y throughput estimados: no disponibles; por el tamaño del modelo, la latencia por token debería ser de milisegundos en GPU consumer, pero no se aportan mediciones.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. El repositorio ocupa 0,3 GB, lo que sugiere que el checkpoint cabe con holgura en cualquier GPU consumer, pero no se documenta el numero de parametros ni el formato de pesos.
+- GPU recomendadas: no disponibles.
+- Cabe en GPU consumer: previsiblemente si, dado el tamano del repo (0,3 GB), aunque no se confirma en la model card.
+- Opciones de despliegue: no se documentan (libreria PyTorch; no se mencionan vLLM, llama.cpp, Ollama ni TGI).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Perplejidad OpenWebText | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | PPL OpenWebText (bloque 512) | Licencia | Disponibilidad |
 |---|---|---|---:|---|---|
-| semsimula-ladder-owt-d384-l2-gpt2-matched (este) | no declarados (d=384, L=2) | 512 | 49,81 | CC-BY-4.0 | Hugging Face |
-| GPT-2 small (referencia de la familia) | 124 M | 1.024 | no disponible en esta ficha | MIT | Hugging Face |
-| Fock-PARFLM, campo de intercambio activo (mismo estudio) | no declarados (d=384, L=2) | 512 | 63,51 | CC-BY-4.0 | Hugging Face |
-| Fock-PARFLM, sin campo de intercambio (mismo estudio) | no declarados (d=384, L=2) | 512 | 66,98 | CC-BY-4.0 | Hugging Face |
+| `semsimula-ladder-owt-d384-l2-gpt2-matched` (este modelo) | no disponible (d=384, L=2) | no disponible | 49,81 | CC-BY-4.0 | Hugging Face |
+| `semsimula-ladder-owt-d384-l2-attention` | no disponible (d=384, L=2) | no disponible | 63,51 | no disponible | Hugging Face |
+| `semsimula-ladder-owt-d384-l2-attention-potential` | no disponible (d=384, L=2) | no disponible | 80,90 | no disponible | Hugging Face |
+| `semsimula-ladder-owt-d384-l2-none` | no disponible (d=384, L=2) | no disponible | 66,98 | no disponible | Hugging Face |
+| `semsimula-ladder-owt-d384-l2-none-norc` | no disponible (d=384, L=2) | no disponible | 87,93 | no disponible | Hugging Face |
 
-La comparación con GPT-2 small no es directa: este modelo usa d=384 y L=2, por debajo de la configuración de GPT-2 small (d=768, L=12), y un presupuesto de tokens fijado en 532 millones. Los datos de perplejidad de GPT-2 small sobre OpenWebText en las mismas condiciones no están disponibles en la información proporcionada.
+No se dispone de comparacion con modelos GPT-2 publicos de referencia en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación: no está diseñado ni validado para uso en producción, atención al cliente ni generación de contenido de calidad.
-- Tamaño muy reducido (d=384, L=2): la calidad de generación será notablemente inferior a la de modelos de mayor escala; la perplejidad de 49,81 es alta en términos absolutos.
-- Contexto limitado a 512 tokens, insuficiente para conversaciones multi-turno o documentos largos.
-- Solo inglés; no se han evaluado capacidades en otros idiomas.
-- Riesgo elevado de alucinación y de generar texto incoherente o repetitivo, inherente a un modelo pequeño entrenado sobre corpus web sin ajuste posterior documentado.
-- No se documentan sesgos específicos, pero OpenWebText es un corpus web con los sesgos propios de ese origen; no se ha realizado auditoría de sesgos.
-- Licencia CC-BY-4.0: permite uso comercial con atribución, pero el modelo no ofrece garantías de calidad para ese fin.
-- Pesos solo en formato PyTorch; la ausencia de GGUF o safetensors complica el despliegue en herramientas estándar de inferencia.
-- Los resultados de benchmarks son declarados por el autor y no están verificados de forma independiente (`verified: false`).
-- La model card documenta correcciones metodológicas posteriores (retirada de dos interpretaciones y del brazo `attention_potential` como resultado válido), lo que exige leer la ficha completa antes de citar cifras.
-- Entrenado con una sola semilla en los brazos corregidos; las diferencias pequeñas de perplejidad pueden no ser estadísticamente significativas.
+- Modelo de investigacion: no esta disenado ni validado para uso en produccion.
+- Solo soporta ingles; no hay capacidades multilingues documentadas.
+- La perplejidad declarada (49,81) no esta verificada (`verified: false` en el model-index).
+- La model card advierte de que la coleccion esta "superseded" (reemplazada) por la Generacion 3: el mismo detach aplicado a V-phi y xi en todos los brazos de la coleccion motivó no corregirla in situ.
+- Varias lecturas previas de los resultados (el "precio de la conservatividad" y el "precio del mecanismo Fock") fueron retiradas por el propio autor; no deben citarse como conclusiones.
+- El modelo no incluye mecanismos de seguridad, filtrado ni alineacion documentados.
+- Licencia CC-BY-4.0: permite uso comercial con atribucion, pero no se documentan restricciones adicionales ni terminos de uso aceptable.
+- Riesgo de alucinacion: no evaluado en la informacion disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-gpt2-matched
-- Brazo Fock-PARFLM con campo de intercambio: https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-attention
-- Brazo Fock-PARFLM con campo como potencial: https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-attention-potential
-- Brazo Fock-PARFLM sin campo de intercambio: https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-none
-- Brazo control solo conservativo: https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-none-norc
+- Hugging Face: https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-gpt2-matched
+- Brazo `attention`: https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-attention
+- Brazo `attention_potential`: https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-attention-potential
+- Brazo `no-exchange`: https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-none
+- Control solo conservativo: https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-none-norc
 - Dataset OpenWebText: https://huggingface.co/datasets/Skylion007/openwebtext
-- Perfil del autor: https://huggingface.co/dimitarpg13

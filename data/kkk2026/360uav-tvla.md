@@ -2,83 +2,112 @@
 
 ## Resumen
 
-360UAV-TVLA es un modelo publicado en Hugging Face por el usuario kkk2026 bajo licencia MIT. Por la nomenclatura del identificador (UAV, TVLA) y el contexto de publicacion, el modelo se presenta como un trabajo orientado a tareas de vision-lenguaje-accion (VLA) aplicadas a vehiculos aereos no tripulados (UAV), presumiblemente con capacidad de representacion omnidireccional o de 360 grados. Se trata, no obstante, de una inferencia a partir del nombre del repositorio, ya que la model card publicada no contiene descripcion tecnica alguna.
+360UAV-TVLA es un modelo de vision-language-action (VLA) orientado a robótica aérea, desarrollado por Bingyu Li, Wu Du, Zhiyuan Zhao, Junyu Gao y Xuelong Li, y publicado en el repositorio `kkk2026/360UAV-TVLA` como release de reproducibilidad del trabajo "Towards 360° Embodied UAV Tracking Without Turning" (arXiv:2611.33934). Su objetivo es controlar un UAV (dron) para seguimiento de objetivos en 360 grados sin necesidad de girar el vehículo, prediciendo velocidades translacionales a partir de observaciones visuales panorámicas (ERP), historial de observaciones y comandos en lenguaje natural.
 
-El repositorio no incluye informacion sobre arquitectura, numero de parametros, longitud de contexto, datos de entrenamiento ni resultados de evaluacion. La model card se limita a declarar la licencia MIT. El modelo registra cero descargas y cero likes en el momento de la consulta, y fue creado y actualizado en la misma fecha (4 de diciembre de 2026), lo que sugiere una publicacion reciente y sin validacion por parte de la comunidad.
+El modelo se construye sobre dos backbones de la familia OpenPI (π₀ y π₀․₅), ajustados con datos del dataset `kkk2026/360UAV-ETrack`, y se distribuye junto con checkpoints de líneas base (π₀ fine-tuned, π₀․₅ fine-tuned, Temporal BC, D-VAT-BC y Fast-WAM fine-tuned). La salida son diez velocidades translacionales XYZ en m/s expresadas en el marco de orientación inicial del dron.
 
-Dada la ausencia de documentacion, esta ficha recoge los datos disponibles y marca explicitamente como "no disponible" todo aquello que el autor no ha hecho publico. Cualquier evaluacion de idoneidad para produccion requiere inspeccionar directamente los pesos y los ficheros del repositorio.
+Es relevante porque aborda un problema poco cubierto en la literatura VLA: el seguimiento embebido con cámaras de campo de visión completo en UAVs, donde la política debe razonar sobre imágenes panorámicas y lenguaje sin depender de rotaciones físicas del vehículo. El release incluye checkpoints seleccionados por validación, definiciones de modelo congeladas, normalización, checksums y puntos de entrada de inferencia portables, sin necesidad de reentrenamiento ni de descargar pesos base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica si es MoE) |
-| Longitud de contexto | no disponible |
+| Arquitectura | Vision-language-action sobre backbones OpenPI (π₀ y π₀․₅), con módulos PVR + CTM + GTS en las variantes TVLA |
+| Parametros totales | no disponible (checkpoints de 11,195 GiB y 11,592 GiB para π₀ y π₀․₅ respectivamente) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (entrada: dos observaciones pasadas más la imagen ERP actual, máscaras y offsets de historial, velocidad medida del UAV y lenguaje) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | no disponible |
+| Idiomas soportados | inglés y chino (`en`, `zh`) |
+| Licencia | `other` / `mixed-upstream-licenses` (ver LICENSES.md) |
+| Formato de pesos | JAX/Orbax (checkpoints OpenPI); no son checkpoints `from_pretrained` de Transformers |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. El identificador "TVLA" sugiere una arquitectura de vision-lenguaje-accion (VLA), un paradigma en el que un modelo multimodal recibe observaciones visuales y texto y emite acciones o comandos de control, habitual en robotica y en pilotaje autonomo de UAV. El termino "360" podria referirse a percepcion omnidireccional o a un conjunto de datos de imagenes esfericas, pero el autor no lo confirma en ningun documento accesible.
+El modelo es un VLA multimodal que combina un backbone de política OpenPI (π₀ o π₀․₅) con módulos específicos denominados PVR, CTM y GTS en las dos variantes TVLA. La entrada consiste en dos observaciones pasadas más la imagen ERP actual, junto con una referencia fija de primer fotograma, la velocidad medida del UAV, máscaras y offsets de historial, y una instrucción en lenguaje natural. La salida son diez velocidades translacionales XYZ en m/s en el marco de orientación inicial (+x hacia delante, +y hacia la derecha, +z hacia arriba), y solo se ejecuta el primer comando antes de replanificar.
 
-Tampoco hay datos sobre el corpus de entrenamiento (numero de tokens, composicion, proporción de datos multimodales o de trayectorias de vuelo), sobre si se aplicaron tecnicas de ajuste supervisado, RLHF o DPO, ni sobre innovaciones tecnicas como decodificacion especulativa o mecanismos de atencion lineal. Toda esta seccion queda pendiente de que el autor publique una model card completa.
+El entrenamiento se realizó sobre el dataset auditado `kkk2026/360UAV-ETrack`, con splits inmutables documentados en `docs/DATA.md`. El release incluye checkpoints seleccionados por validación en los pasos 19000 (π₀) y 20000 (π₀․₅), con MAE de validación de 0,05247660 m/s y 0,05033682 m/s respectivamente. No se especifica en la información disponible el número de tokens de entrenamiento, la composición detallada del dataset ni si se emplearon técnicas de RLHF o DPO. Los checkpoints JAX/Orbax deben cargarse con las definiciones OpenPI proporcionadas; el release también incluye variantes en PyTorch para las líneas base.
 
 ## Capacidades
 
-- No se documentan capacidades explicitas en la informacion disponible.
-- Por el nombre del repositorio, cabe esperar procesamiento de vision y texto orientado a la toma de decisiones o generacion de acciones en entornos UAV, pero no esta confirmado.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles.
-- Modo de razonamiento explicito (etiquetas think), vision, audio u otras modalidades especiales: no disponible.
+- Predicción de comandos de velocidad translacional XYZ (diez valores en m/s) para control de UAV en tareas de seguimiento.
+- Procesamiento de observaciones visuales panorámicas en proyección ERP (equirectangular).
+- Integración de historial temporal mediante dos observaciones pasadas, máscaras y offsets.
+- Comprensión de instrucciones en lenguaje natural en inglés y chino.
+- Razonamiento multimodal visión-lenguaje-acción en un único paso de inferencia.
+- Soporte de inferencia portable mediante scripts (`infer.py`, `infer_baseline.py`) y verificación de pesos (`verify_weights.py`).
+- Compatibilidad con backbones π₀ y π₀․₅ de OpenPI, así como con líneas base Temporal BC, D-VAT-BC y Fast-WAM fine-tuned.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso ni modos de razonamiento extendido (thinking) en la información disponible.
 
 ## Casos de uso
 
-Los siguientes escenarios son hipotesis de aplicacion coherentes con la categoria sugerida por el nombre del modelo; no estan respaldados por documentacion del autor y requieren validacion empirica antes de cualquier uso real.
-
-- Navegacion autonoma de drones: un modelo VLA podria recibir imagenes de camara y una instruccion en lenguaje natural ("avanza hasta el edificio y rodealo") y emitir comandos de bajo nivel o waypoints. La idoneidad depende de la frecuencia de inferencia y de la latencia, datos no publicados.
-- Inspeccion de infraestructuras: uso de percepcion 360 grados para detectar defectos en torres, puentes o tendidos electricos, combinando deteccion visual con informes en lenguaje natural.
-- Busqueda y rescate: interpretacion de escenas aereas y generacion de trayectorias de exploracion a partir de descripciones textuales de la zona o de la persona buscada.
-- Agricultura de precision: analisis de cultivos desde dron con generacion de recomendaciones textuales y rutas de vuelo de muestreo.
-- Interaccion en lenguaje natural con el operador: conversion de ordenes verbales en secuencias de accion verificables, util en estaciones de control con operadores no expertos.
-- Investigacion en robotica y VLA: base para experimentos academicos de imitation learning o evaluacion de politicas de control, siempre que los pesos y la licencia MIT se confirmen en el repositorio.
+- Seguimiento de objetivos con drones de campo de visión completo: el modelo predice velocidades translacionales a partir de imágenes ERP y lenguaje, permitiendo seguir un objetivo sin girar físicamente el UAV, lo que reduce el desgaste mecánico y las maniobras bruscas.
+- Investigación en VLA para robótica aérea: el release de reproducibilidad con checkpoints seleccionados por validación, checksums y datos auditados sirve como base para comparar nuevas políticas de control sobre el mismo protocolo de evaluación.
+- Evaluación comparativa de políticas: el repositorio incluye líneas base (π₀ fine-tuned, π₀․₅ fine-tuned, Temporal BC, D-VAT-BC, Fast-WAM) con MAE de validación, lo que permite reproducir comparativas controladas en el mismo entorno.
+- Control en bucle cerrado con replanificación: al ejecutarse solo el primer comando antes de replanificar, el modelo encaja en arquitecturas de control donde un controlador externo aplica el límite de velocidad de evaluación.
+- Integración en pipelines de simulación y validación offline: el script `infer.py` con entrada `.npz` y salida JSON permite ejecutar inferencia sobre observaciones reales de validación sin necesidad de reentrenar.
+- Desarrollo de asistentes de navegación con instrucciones en lenguaje natural para operadores de UAV en inglés o chino, traduciendo comandos textuales en consignas de velocidad ejecutables.
+- Reproducibilidad científica: el paquete incluye definiciones de modelo congeladas, normalización, procedencia y una observación real de validación sin etiquetas de acción, útil para auditorías y verificación de resultados publicados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los únicos datos de rendimiento publicados en la información disponible son los MAE de validación de los checkpoints incluidos en el release:
+
+| Modelo | Directorio | Paso | Checkpoint (GiB) | Val MAE (m/s) |
+|---|---|---:|---:|---:|
+| 360UAV-TVLA (π₀) | `pi0` | 19000 | 11,195 | 0,05247660 |
+| 360UAV-TVLA (π₀․₅) | `pi05` | 20000 | 11,592 | 0,05033682 |
+| π₀ fine-tuned | `baselines/pi0_ft` | 20000 | 11,189 | 0,05264194 |
+| π₀․₅ fine-tuned | `baselines/pi05_ft` | 18000 | 11,586 | 0,05404269 |
+| Temporal BC | `baselines/temporal_bc` | 15000 | 0,004 | 0,08915947 |
+| D-VAT-BC | `baselines/dvat_bc` | 7000 | 0,049 | 0,10212998 |
+| Fast-WAM fine-tuned | `baselines/fastwam` | 19000 | 23,109 | 0,07558573 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende del numero de parametros, que no se ha publicado).
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no se conoce el formato de pesos ni si existe compatibilidad con estos runtimes.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; los checkpoints TVLA ocupan 11,195 GiB (π₀) y 11,592 GiB (π₀․₅), y Fast-WAM fine-tuned 23,109 GiB, lo que da una cota inferior del orden de decenas de GB en función de la precisión y del runtime.
+- GPU recomendadas: el release fue probado en NVIDIA H100 80GB; no se establece compatibilidad con GPUs más pequeñas.
+- Cabe en GPU de consumo: no establecido por este release.
+- Opciones de despliegue: scripts propios del repositorio (`infer.py`, `infer_baseline.py`, `download_weights.py`, `verify_weights.py`) sobre Linux, Python 3.11 y CUDA; los checkpoints JAX/Orbax requieren las definiciones OpenPI proporcionadas. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
+- Nota de ejecución: las variantes deben ejecutarse en procesos separados porque los árboles de proveedor comparten el espacio de nombres `openpi`.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable sin conocer el tamano, la arquitectura y el rendimiento del modelo. A modo de referencia de categoria, existen proyectos abiertos de vision-lenguaje-accion y de pilotaje autonomo de UAV (por ejemplo, familias de modelos VLA para robotica y simuladores de vuelo), pero ninguno de ellos puede compararse con 360UAV-TVLA sin datos publicados de este ultimo.
+| Modelo | Parámetros | Contexto | Rendimiento (Val MAE, m/s) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| 360UAV-TVLA (π₀) | no disponible (checkpoint 11,195 GiB) | no disponible | 0,05247660 | mixed-upstream-licenses | Hugging Face `kkk2026/360UAV-TVLA` |
+| 360UAV-TVLA (π₀․₅) | no disponible (checkpoint 11,592 GiB) | no disponible | 0,05033682 | mixed-upstream-licenses | Hugging Face `kkk2026/360UAV-TVLA` |
+| π₀ fine-tuned (línea base) | no disponible (checkpoint 11,189 GiB) | no disponible | 0,05264194 | mixed-upstream-licenses | Hugging Face `kkk2026/360UAV-TVLA` |
+| π₀․₅ fine-tuned (línea base) | no disponible (checkpoint 11,586 GiB) | no disponible | 0,05404269 | mixed-upstream-licenses | Hugging Face `kkk2026/360UAV-TVLA` |
+| Temporal BC | no disponible (checkpoint 0,004 GiB) | no disponible | 0,08915947 | mixed-upstream-licenses | Hugging Face `kkk2026/360UAV-TVLA` |
+| D-VAT-BC | no disponible (checkpoint 0,049 GiB) | no disponible | 0,10212998 | mixed-upstream-licenses | Hugging Face `kkk2026/360UAV-TVLA` |
+| Fast-WAM fine-tuned | no disponible (checkpoint 23,109 GiB) | no disponible | 0,07558573 | mixed-upstream-licenses | Hugging Face `kkk2026/360UAV-TVLA` |
 
-| Modelo | Parametros | Contexto | Licencia | Datos publicados |
-|---|---|---|---|---|
-| 360UAV-TVLA | no disponible | no disponible | MIT | solo licencia |
-| Alternativas VLA de robotica | variable | variable | variable | fichas tecnicas completas |
-| Modelos de pilotaje UAV open source | variable | variable | variable | variable |
+No se dispone de datos de modelos externos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no hay informacion sobre arquitectura, entrenamiento, datos ni evaluacion, lo que impide auditar sesgos o calidad.
-- Riesgo elevado de alucinacion y de comportamiento impredecible en dominios de control fisico, donde un error puede tener consecuencias materiales.
-- Cero descargas y cero likes: no existe evidencia de uso ni de validacion por terceros.
-- Idiomas soportados desconocidos; no se puede garantizar un comportamiento correcto en castellano.
-- La licencia MIT permite uso comercial y modificacion, pero el autor no ofrece garantias ni asume responsabilidad; en aplicaciones de aviacion o robotica conviene verificar el cumplimiento normativo local.
-- Fecha de creacion y actualizacion identicas: el repositorio podria estar incompleto o en estado de borrador.
-- No debe desplegarse en produccion sin una evaluacion propia de pesos, ficheros y comportamiento.
+- Sesgos conocidos: no disponibles en la información del release.
+- Riesgo de alucinación: no evaluado en la información disponible; el modelo genera comandos de velocidad, no texto libre, pero puede producir predicciones erróneas ante observaciones fuera de distribución.
+- Limitaciones de contexto e idioma: solo se declaran inglés y chino; no se especifica longitud de contexto ni número máximo de observaciones de historial más allá de las dos observaciones pasadas indicadas.
+- Restricciones de licencia: la licencia es `other` con nombre `mixed-upstream-licenses`; es imprescindible revisar `LICENSES.md` antes de cualquier uso comercial, ya que los componentes upstream pueden tener condiciones distintas.
+- Formato de pesos no estándar: los checkpoints JAX/Orbax no son compatibles con `from_pretrained` de Transformers y requieren las definiciones OpenPI del release.
+- Requisitos de ejecución: probado únicamente en H100 80GB; el ajuste en GPUs más pequeñas no está establecido.
+- Aislamiento de procesos: las variantes comparten el espacio de nombres `openpi` y deben ejecutarse en procesos separados.
+- Protocolo de ejecución: solo debe ejecutarse el primer comando antes de replanificar; el límite de velocidad de evaluación lo aplica el controlador, no el archivo de predicción.
+- Alcance de la evaluación: los resultados publicados corresponden a MAE de validación en el protocolo del paper; no se han publicado benchmarks estándar de lenguaje o razonamiento.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/kkk2026/360UAV-TVLA
+- Hugging Face (modelo): https://huggingface.co/kkk2026/360UAV-TVLA
+- Dataset auditado: https://huggingface.co/datasets/kkk2026/360UAV-ETrack
+- Paper (arXiv): https://arxiv.org/abs/2611.33934
+- Repositorio del proyecto: https://github.com/LiBingyu01/360UAV-ETrack_360UAV-TVLA
+- Licencias y atribución: https://huggingface.co/kkk2026/360UAV-TVLA/blob/main/LICENSES.md
+- Guía de reproducción en chino: docs/REPRODUCE_zh.md (en el repositorio del modelo)
+- Documentación de datos: docs/DATA.md
+- Pesos upstream originales: docs/UPSTREAM_WEIGHTS.md
+- Protocolo online: docs/ONLINE_PROTOCOL.md
+- Resultados de verificación: verification/README.md

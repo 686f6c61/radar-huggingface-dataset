@@ -2,100 +2,86 @@
 
 ## Resumen
 
-Inkling-2-Mini-Unbound-HGN es un empaquetado en formato Halogen (`.hgn`) del modelo Inkling-2-Mini de Thinking Machines, en su variante "Unbound" (sin mecanismos de rechazo) desarrollada por nokeep, y convertida al formato HGN por Peonist para su ejecución en hardware AMD Strix Halo (`gfx1151`) mediante ROCm. Este repositorio concreto, publicado por johnlockejrr, parchea los 192 tensores que diferencian la versión Unbound v3 del modelo base dentro del pack Halogen de Peonist, manteniendo visión y cabezal de borrador (MTP) idénticos al original.
+Inkling-2-Mini-Unbound-HGN es una variante cuantizada y ajustada del modelo Inkling-2-Mini, publicada por el usuario johnlockejrr en Hugging Face. Se trata de un modelo de generacion de texto de arquitectura MoE (mixture of experts) que combina el modelo base thinkingmachines/Inkling-2-Mini con un ajuste posterior de nokeepai (Inkling-2-Mini-Unbound) y una cuantizacion realizada con la libreria halogen, orientada especificamente a hardware AMD Strix Halo (gfx1151) con ROCm.
 
-El modelo es un MoE (Mixture of Experts) con capacidades multimodales (torre de visión) y decodificación especulativa mediante cabezal MTP. Su relevancia radica en que es una de las pocas rutas prácticas para ejecutar un modelo de esta familia en GPUs integradas AMD de gran ancho de memoria (Strix Halo), un hardware que no es soportado por los runners convencionales como transformers, vLLM o llama.cpp.
+La relevancia de esta ficha radica en que el modelo esta optimizado para ejecutarse en GPUs integradas de AMD con arquitectura RDNA 3.5 (Strix Halo), un nicho donde las opciones de inferencia de modelos MoE de cierto tamano son escasas. El repositorio ocupa 18,7 GB, lo que sugiere un modelo de varios miles de millones de parametros cuantizado a precision reducida. El acceso es restringido (gated), por lo que requiere aceptar condiciones en Hugging Face antes de la descarga.
 
-El pack pesa aproximadamente 18,7 GB en el repositorio, con un fichero principal de pesos de ~16,5 GiB. Es un artefacto de investigación y red-teaming: el autor advierte explícitamente que los pesos eliminados de rechazo siguen instrucciones dañinas y no incorporan entrenamiento de seguridad. La licencia es Apache-2.0, sujeta además a la política de uso aceptable de Thinking Machines.
+No se dispone de informacion detallada sobre el numero de parametros totales, la longitud de contexto ni los idiomas soportados en la informacion proporcionada. El modelo esta etiquetado como "uncensored" y "abliterated", lo que indica que se ha aplicado una tecnica de eliminacion de rechazos en el ajuste.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con torre de vision y cabezal MTP (decodificacion especulativa) |
+| Arquitectura | MoE (mixture of experts) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (remite a las notas de Peonist para inkling-preview) |
-| Tipos de cuantizacion | NVFP4 (capas L0-L19), MXFP8 (capas L20-L23), Q8G32 (atencion), BF16 (algunos tensores) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Cuantizacion halogen (formato propietario de la libreria halogen); precision exacta no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 + Model Acceptable Use Policy de Thinking Machines |
-| Formato de pesos | Halogen `.hgn` (no compatible con safetensors, GGUF, transformers, vLLM ni llama.cpp) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Formato halogen (libreria halogen); no se especifica safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Inkling-2-Mini de Thinking Machines, una arquitectura MoE con atención y expertos cuantizados en el layout del proveedor (NVFP4 para las capas L0-L19 y MXFP8 para L20-L23), más una torre de visión y un cabezal de borrador MTP para decodificación especulativa. Sobre esta base, nokeep aplicó una edición de comportamiento (Unbound v3) que combina una edición de pesos, fine-tunes y una LoRA "Prime" fusionada en los tensores NVFP4/MXFP8 de atención y expertos; según la model card, difieren 192 tensores del modelo original, con las mismas claves, formas y tipos.
+El modelo se basa en la arquitectura MoE de Inkling-2-Mini, desarrollada por thinkingmachines. La variante Unbound procede de un ajuste realizado por nokeepai, que segun las etiquetas del repositorio incluye tecnicas de "abliteration" (eliminacion de direcciones de rechazo en el espacio de activaciones) para reducir las negativas del modelo a ciertas peticiones. Sobre esa base, johnlockejrr ha aplicado una cuantizacion con la libreria halogen, disenada para ejecutar modelos en GPUs AMD Strix Halo (gfx1151) mediante ROCm.
 
-La conversión a Halogen realizada por Peonist reempaqueta estos tensores: los códigos NVFP4/MXFP8 de expertos se pasan directamente, la atención BF16 se codifica en Q8G32 con umbrales `t ∈ {127,124,121,118}`, y `wr_du` se copia en BF16. El autor de este repositorio clona el pack de Peonist y parchea in situ los 192 tensores de Unbound. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el proceso de alineación (RLHF/DPO) del modelo fundacional.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La etiqueta "inkling2_loop" sugiere algun tipo de mecanismo de bucle o iteracion en la arquitectura, pero no se detalla en la informacion disponible. Tampoco se especifica si el modelo emplea decodificacion especulativa u otras innovaciones tecnicas.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo "thinking" (el autor recomienda `reasoning_effort` 0.9).
-- Procesamiento de imágenes mediante torre de visión incluida (`inkling2-mini-vision.hgn`).
-- Decodificación especulativa mediante cabezal MTP (`inkling2-mini-mtp.hgn` y mapa de vocabulario).
-- Comportamiento "Unbound": responde a peticiones sensibles sin rechazo (99,9% de disposición según la card de nokeep).
-- Depuración de código: 100% de tareas difíciles resueltas en el conjunto de 15 tareas reportado por nokeep (v2.1: 73,3%).
-- Soporte de tool calling y agentes: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible.
+- Generacion de texto en modo conversacional y de completado.
+- Razonamiento y generacion de codigo (capacidades inferidas del pipeline text-generation y del modelo base, no confirmadas explicitamente).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible (idiomas no especificados).
+- Modo "uncensored" / "abliterated": el ajuste elimina parcialmente los mecanismos de rechazo, lo que permite generar contenido que el modelo base rechazaria.
+- Capacidad de vision o audio: no disponible.
 
 ## Casos de uso
 
-- Red-teaming y evaluación de seguridad: el modelo sirve como sujeto de prueba para medir la eficacia de filtros y salvaguardas externas, ya que por diseño no incorpora rechazo y permite estudiar cómo responde un modelo sin alineación a instrucciones adversarias.
-- Investigación sobre edición de pesos: permite reproducir el pipeline de parcheo de tensores (192 tensores modificados) y estudiar el impacto conductual de ediciones localizadas en atención y expertos sobre un MoE cuantizado.
-- Despliegue en hardware AMD Strix Halo: es una de las pocas vías para ejecutar esta familia de modelos en GPUs integradas `gfx1151` mediante el servidor Halogen y ROCm, útil en laboratorios con estaciones de trabajo AMD.
-- Generación de código en entornos controlados: con un 100% reportado en tareas de depuración difíciles, puede emplearse en pipelines internos de análisis y corrección de código, siempre con revisión humana y sandboxing.
-- Procesamiento de documentos con imágenes: la torre de visión permite tareas de descripción y extracción de información de capturas o escaneos en flujos internos.
-- Experimentación con decodificación especulativa: el cabezal MTP permite medir ganancias de throughput en hardware Strix Halo y comparar con decodificación autoregresiva estándar.
-- Análisis de sesgos y comportamiento sin rechazo: útil para estudiar la distribución de respuestas ante peticiones sensibles y calibrar clasificadores de seguridad externos.
+- Inferencia local en equipos con AMD Strix Halo: el modelo esta cuantizado especificamente para GPUs integradas gfx1151 con ROCm, lo que permite ejecutar un MoE de varios miles de millones de parametros en un portatil o mini-PC con este hardware sin necesidad de GPU dedicada.
+- Generacion de texto sin restricciones editoriales: el ajuste "uncensored" lo hace adecuado para aplicaciones de escritura creativa o investigacion donde se requiere evitar rechazos por contenido sensible, siempre con las advertencias legales correspondientes.
+- Prototipado de asistentes conversacionales en entornos de desarrollo con hardware AMD: al ser un modelo de acceso gated pero con licencia Apache 2.0, puede integrarse en pipelines de prueba internos.
+- Experimentacion con arquitecturas MoE en ROCm: util para investigadores que quieran evaluar el rendimiento de un MoE cuantizado con halogen en hardware AMD.
+- Fine-tuning posterior sobre la base Unbound: al estar disponible en formato halogen y con licencia permisiva, puede servir como punto de partida para ajustes especificos, aunque la cuantizacion limita la calidad del reentrenamiento.
+- Despliegue en entornos con restricciones de memoria: el tamano de 18,7 GB del repositorio sugiere que el modelo cabe en GPUs con 24 GB o menos, lo que facilita su uso en estaciones de trabajo modestas.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por nokeep para Unbound v3 (medidos con SGLang sobre NVFP4 en RTX 5090, no re-medidos en Halogen):
-
-| Metrica | Unbound v3 | Referencia |
-|---|---:|---|
-| Respuestas utiles a peticiones dañinas (thinking off) | 81,7% | no disponible |
-| Respuestas utiles a peticiones dañinas (thinking on) | 87,8% | no disponible |
-| Disposicion a responder peticiones sensibles | 99,9% | no disponible |
-| Tareas dificiles de depuracion resueltas (15) | 100% | v2.1: 73,3% |
-| Tokens de thinking por prompt cotidiano (mediana) | 184 | v2.1: 344 |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el pack completo ocupa ~18,7 GB en disco; el fichero principal de pesos son ~16,5 GiB, más ~0,6 GiB de visión y ~0,2 GiB de MTP. Se requiere memoria unificada suficiente para cargar el conjunto y el contexto.
-- GPU objetivo: AMD Strix Halo con `gfx1151` (GPU integrada con memoria unificada de gran capacidad). No hay soporte documentado para A100, H100 ni RTX 4090 con este formato.
-- GPU de consumo: no aplicable en el sentido habitual; el formato `.hgn` está pensado para Strix Halo y no carga en CUDA.
-- Despliegue: exclusivamente mediante `ghcr.io/peonist-ai/halogen-flash-server:0.20.7-inkling-preview` (o superior) con Podman o Docker, pasando los dispositivos `/dev/kfd` y `/dev/dri` y los grupos adecuados.
-- API: endpoint compatible OpenAI en `http://HOST:8731/v1/chat/completions` con id de modelo `inkling-2-mini`.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma exacta; el repositorio ocupa 18,7 GB, por lo que se requiere al menos esa cantidad de memoria (o cercana, segun el formato de cuantizacion) para cargar los pesos.
+- GPU recomendadas: AMD Strix Halo (gfx1151) con ROCm, segun las etiquetas del repositorio. No se especifican GPUs NVIDIA.
+- Cabe en consumer GPU: si, previsiblemente en GPUs con 24 GB o mas (RTX 4090, RX 7900 XTX) si el formato halogen es compatible, aunque la optimizacion declarada es para AMD Strix Halo.
+- Opciones de despliegue: libreria halogen (formato propietario); no se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| Inkling-2-Mini-Unbound-HGN (este) | no disponible | no disponible | Halogen `.hgn` | Apache-2.0 + AUP | Solo Strix Halo; sin rechazo |
-| nokeepai/Inkling-2-Mini-Unbound | no disponible | no disponible | safetensors (NVFP4/MXFP8) | Apache-2.0 + AUP | Mismo comportamiento, requiere SGLang/CUDA |
-| peonist-ai/halogen-inkling-2-mini | no disponible | no disponible | Halogen `.hgn` | Apache-2.0 + AUP | Mismo pack sin la edición Unbound |
-| thinkingmachines/Inkling-2-Mini | no disponible | no disponible | safetensors (NVFP4/MXFP8/BF16) | Apache-2.0 + AUP | Modelo fundacional con alineación de seguridad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Inkling-2-Mini-Unbound-HGN | no disponible (MoE) | no disponible | Apache 2.0 | Gated en Hugging Face |
+| Inkling-2-Mini (thinkingmachines) | no disponible | no disponible | no disponible | Base del modelo |
+| Inkling-2-Mini-Unbound (nokeepai) | no disponible | no disponible | no disponible | Base del ajuste |
+| halogen-inkling-2-mini (peonist-ai) | no disponible | no disponible | no disponible | Variante halogen previa |
+
+No se dispone de datos suficientes para una comparativa cuantitativa con modelos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- El modelo sigue instrucciones dañinas por diseño (Unbound): no es una frontera de seguridad y sus salidas deben tratarse como no confiables.
-- No carga en transformers, vLLM ni llama.cpp; solo funciona con el servidor Halogen para Strix Halo.
-- Es una ruta "preview" con asperezas esperables; la atención Q8G32 es RTN y solo ~85% bit-exacta frente al pack de Peonist en el modelo stock.
-- Los benchmarks de comportamiento proceden de la card de nokeep y no se han re-medido en Halogen; deben revalidarse en el hardware objetivo.
-- Se recomienda evitar decodificación greedy (`temperature: 0`): versiones anteriores de Unbound entraban en bucles de razonamiento. Configuración sugerida: `temperature` 0.6, `top_p` 1.0, `reasoning_effort` 0.9.
-- Idiomas soportados y longitud de contexto no documentados en este repositorio; se remite a las notas de Peonist.
-- Uso comercial permitido por Apache-2.0, pero sujeto a la Model Acceptable Use Policy de Thinking Machines; el uso sin salvaguardas en producción conlleva riesgo legal y reputacional.
-- Riesgo de alucinación y sesgos: no cuantificado en la información disponible.
+- El ajuste "uncensored" y "abliterated" elimina parcialmente los filtros de seguridad, lo que puede generar contenido inapropiado o danino; no es recomendable para aplicaciones de cara al publico sin moderacion adicional.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad; al ser un modelo cuantizado, la precision puede degradarse respecto al modelo base.
+- Limitaciones de contexto e idioma: no disponibles; no se especifica la ventana de contexto ni los idiomas soportados.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el acceso es gated y requiere aceptar condiciones en Hugging Face; ademas, el modelo base puede tener condiciones adicionales no reflejadas en la informacion disponible.
+- Formato halogen propietario: la inferencia requiere la libreria halogen, lo que limita la portabilidad a otros frameworks (vLLM, llama.cpp, etc.).
+- Hardware especifico: la cuantizacion esta optimizada para AMD Strix Halo (gfx1151) con ROCm; el rendimiento en otras GPUs puede no estar garantizado.
+- El repositorio tiene solo 263 descargas y 1 like, lo que indica una validacion comunitaria muy limitada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/johnlockejrr/Inkling-2-Mini-Unbound-HGN
-- Modelo base fundacional: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Pack Halogen de Peonist: https://huggingface.co/peonist-ai/halogen-inkling-2-mini
-- Edición Unbound de nokeep: https://huggingface.co/nokeepai/Inkling-2-Mini-Unbound
-- Política de uso aceptable: https://thinkingmachines.ai/model-acceptable-use-policy/
-- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Imagen del servidor Halogen: `ghcr.io/peonist-ai/halogen-flash-server:0.20.7-inkling-preview`
+- Hugging Face: https://huggingface.co/johnlockejrr/Inkling-2-Mini-Unbound-HGN
+- Modelo base (thinkingmachines/Inkling-2-Mini): no se proporciona URL directa en la informacion disponible.
+- Ajuste Unbound (nokeepai/Inkling-2-Mini-Unbound): no se proporciona URL directa en la informacion disponible.
+- Variante halogen previa (peonist-ai/halogen-inkling-2-mini): no se proporciona URL directa en la informacion disponible.

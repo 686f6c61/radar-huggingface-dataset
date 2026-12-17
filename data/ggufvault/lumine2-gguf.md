@@ -2,94 +2,90 @@
 
 ## Resumen
 
-Lumine2 es un modelo multimodal de tipo imagen-texto-a-texto desarrollado por LumineResearch, orientado a tareas de agente generalista y, de forma destacada, a la interaccion en tiempo real con entornos de videojuego mediante control de teclado y raton. Esta ficha cubre la version cuantizada en GGUF publicada por ggufvault, que permite ejecutar el modelo en local con llama.cpp, Ollama, LM Studio, Jan o KoboldCpp sin necesidad de GPU de datacenter.
+Lumine2-GGUF es la distribucion cuantizada en formato GGUF del modelo multimodal LumineResearch/Lumine2, generada por el usuario ggufvault mediante llama.cpp. El modelo base es un image-text-to-text de 9.197.093.888 parametros (etiquetado como 9,65B en la model card) construido sobre la arquitectura Qwen3_5ForConditionalGeneration, con linaje declarado en Qwen/Qwen3.5-9B. Esta orientado a tareas de agente generalista y, de forma destacada, a agentes de juego con control de teclado y raton en tiempo real.
 
-El modelo base cuenta con 9.650 millones de parametros segun la model card del cuantizador (los metadatos del Hub indican 9.197.093.888 pesos), y deriva de la arquitectura Qwen3.5-9B de Alibaba, concretamente de la clase `Qwen3_5ForConditionalGeneration`. Esa herencia implica un transformer denso con modulo de vision integrado y soporte nativo de tool calling mediante formato ChatML con etiquetas `tool_call`.
+La relevancia de esta ficha radica en que ofrece una via de despliegue local (Ollama, llama.cpp, LM Studio, Jan, Open WebUI) de un modelo multimodal de ~9B con licencia Apache 2.0, algo poco habitual en modelos de vision-lenguaje de este tamano. El repositorio incluye ficheros mmproj para el proyector de vision y una plantilla de chat ChatML compatible con modo thinking y con llamada a herramientas.
 
-La relevancia actual del modelo radica en su orientacion a agentes que operan en tiempo real sobre interfaces graficas: no solo procesa texto e imagenes, sino que esta disenado para emitir acciones de teclado y raton, lo que lo situa en la categoria de modelos para automatizacion de escritorio y agentes de juego. La licencia Apache 2.0 y la disponibilidad de cuantizaciones K-quant ligeras (desde 6,59 GB en Q4_K_M) facilitan su adopcion tanto en investigacion como en prototipos de produccion.
+El modelo soporta ingles y chino, se distribuye en cuantizaciones estaticas K-quant (Q8_0, Q6_K, Q5_K_M, Q4_K_M) y declara compatibilidad con endpoints. El repositorio ocupa 31,7 GB y acumula 2.214 descargas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForConditionalGeneration (transformer denso multimodal, linaje Qwen3.5-9B) |
-| Parametros totales | 9,65B (model card); 9.197.093.888 pesos segun metadatos del Hub |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (los ejemplos de ejecucion usan `-c 8192`) |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-quants estaticos via llama.cpp) |
-| Idiomas soportados | ingles (en), chino (zh) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (transformers como libreria declarada; pesos originales en safetensors en el repo base) |
+| Arquitectura | Qwen3_5ForConditionalGeneration (transformer multimodal, vision-lenguaje) |
+| Parametros totales | 9.197.093.888 (9,65B segun la model card) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (estaticas K-quant); IQ4_NL, IQ4_XS, IQ3_M en repositorio separado i1-GGUF |
+| Idiomas soportados | en, zh |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (con ficheros mmproj para vision) |
 
 ## Arquitectura y entrenamiento
 
-Lumine2 se construye sobre la arquitectura Qwen3.5, un transformer denso con encoder de vision acoplado para entrada imagen-texto. La clase declarada, `Qwen3_5ForConditionalGeneration`, confirma que el modelo acepta imagenes y texto como entrada y genera texto, lo que habilita su uso como agente visual que interpreta capturas de pantalla y emite acciones. El modelo incorpora un formato de prompt ChatML con soporte explicito de herramientas mediante el bloque `<tools>` y respuestas estructuradas en `<tool_call>`, lo que indica un entrenamiento orientado a function calling y a la emision de acciones estructuradas.
+El modelo sigue la arquitectura Qwen3_5ForConditionalGeneration, un transformer multimodal de tipo image-text-to-text con un proyector de vision separado (mmproj en la distribucion GGUF). La plantilla de chat es ChatML con soporte de modo thinking, y la model card indica que el checkpoint se entreno con `add_non_thinking_prefix=False`, es decir, sin prefijo implicito de razonamiento. La plantilla incluye tokens especiales de vision (`<|vision_start|>`, `<|image_pad|>`, `<|vision_end|>`) y de video (`<|video_pad|>`), lo que confirma soporte de entrada de imagenes y, al menos a nivel de plantilla, de video.
 
-No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni las etapas de alineacion (RLHF/DPO) en la informacion proporcionada. El dataset asociado es `LumineResearch/Lumine2-data`, y las etiquetas del repositorio (`game-agent`, `generalist-agent`, `keyboard-and-mouse`, `real-time`) sugieren un entrenamiento centrado en trayectorias de interaccion con entornos de juego y tareas de agente generalista. La innovacion tecnica mas destacable es precisamente esa orientacion a la accion en tiempo real sobre interfaces de teclado y raton, combinada con perception multimodal.
+No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO en el modelo base. La informacion disponible sobre calibracion corresponde unicamente al proceso de cuantizacion: corpus `bartowski_v6` (mezcla hibrida de chat, tool calling, codigo y cadena de pensamiento) compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, con 40 chunks de 512 tokens (~20.480 tokens de calibracion). El dataset declarado del modelo base es LumineResearch/Lumine2-data.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con formato ChatML.
-- Razonamiento y respuesta a instrucciones generales (hereda las capacidades del linaje Qwen3.5-9B).
-- Comprension de imagenes (image-text-to-text): interpretacion de capturas de pantalla y entradas visuales.
-- Emision de acciones de teclado y raton para control de entornos de juego y aplicaciones de escritorio.
-- Tool calling / function calling nativo con bloques `<tools>` y `<tool_call>`.
-- Comportamiento como agente generalista y razonamiento multi-paso orientado a tareas.
-- Capacidades multilingues limitadas a ingles y chino.
-- Operacion en tiempo real (etiqueta `real-time`), adecuada para bucles de decision de baja latencia.
+- Generacion de texto conversacional multi-turno con plantilla ChatML.
+- Comprension de imagenes (pipeline image-text-to-text) mediante proyector mmproj.
+- Soporte de video a nivel de plantilla de chat (tokens `<|video_pad|>`).
+- Llamada a herramientas y funciones mediante formato `<tool_call>` con argumentos JSON.
+- Modo thinking (razonamiento explicito) segun la plantilla "Thinking-Ready".
+- Capacidades de agente generalista y de agente de juego con control de teclado y raton en tiempo real (segun los tags del repositorio).
+- Razonamiento matematico y generacion de codigo (el dataset de calibracion incluye GSM8K y codigo Python, lo que sugiere cobertura de estas areas).
+- Multilingue limitado a ingles y chino.
 
 ## Casos de uso
 
-- Agentes de juego automatizados: el modelo interpreta el estado visual del juego y emite secuencias de teclado y raton, lo que permite construir bots de investigacion o entornos de evaluacion de agentes sin intervencion humana.
-- Automatizacion de escritorio guiada por vision: dado que procesa capturas de pantalla y emite acciones de raton y teclado, puede pilotar aplicaciones legacy sin API para tareas repetitivas de RPA.
-- Testing de interfaces de usuario: un agente que navega por la UI, detecta estados visuales y verifica flujos de interaccion de forma autonoma en pipelines de QA.
-- Asistente multimodal local: despliegue en Ollama o LM Studio para responder preguntas sobre imagenes y documentos en un equipo de sobremesa, con Q4_K_M en GPUs de 8-12 GB.
-- Prototipado de agentes con tool calling: uso del formato `<tool_call>` para orquestar funciones externas en entornos de investigacion con llama-server y `--jinja`.
-- Evaluacion comparativa de agentes visuales: al ser Apache 2.0 y ejecutable en local, sirve como baseline reproducible en experimentos de agentes multimodal.
-- Chat multilingue en ingles y chino: atencion o asistencia en esos dos idiomas con despliegue on-premise y sin dependencia de API externa.
+- Agente de juego automatizado: el modelo esta etiquetado como game-agent con control de teclado y raton en tiempo real, por lo que puede integrarse en bucles de observacion de pantalla (entrada de imagen) y emision de acciones de entrada, con la latencia de un modelo de 9B cuantizado en Q4_K_M o Q5_K_M.
+- Atencion al cliente multimodal: permite recibir capturas o imagenes del usuario junto con texto y responder en ingles o chino, con soporte de tool calling para consultar sistemas internos.
+- Asistente de escritorio local con vision: desplegado en Ollama o LM Studio, puede analizar capturas de pantalla y responder preguntas sobre el contenido, sin salida a la nube.
+- Automatizacion de tareas con herramientas: la plantilla ChatML con `<tool_call>` permite orquestar funciones externas (APIs, busquedas, ejecucion de comandos) en pipelines de agentes.
+- Analisis de documentos con imagenes: extraccion de informacion de capturas, diagramas o formularios en flujos de revision documental.
+- Generacion y revision de codigo asistida: el modelo base procede de la familia Qwen3.5 y el corpus de calibracion incluye instrucciones de codigo Python, por lo que es adecuado para autocompletado y explicacion de codigo en entornos locales.
+- Prototipado de agentes de investigacion: el modo thinking y el soporte de tool calling permiten construir agentes multi-paso para tareas de razonamiento con acceso a herramientas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni metricas comparativas del modelo base ni de las cuantizaciones.
 
 ## Requisitos de hardware
 
-- VRAM/RAM minima estimada segun cuantizacion (datos de la model card del cuantizador):
-  - Q8_0: 9,79 GB de archivo, ~12,0 GB de VRAM/RAM.
-  - Q6_K: 8,05 GB de archivo, ~9,9 GB de VRAM/RAM.
-  - Q5_K_M: 7,30 GB de archivo, ~8,9 GB de VRAM/RAM.
-  - Q4_K_M: 6,59 GB de archivo, ~8,0 GB de VRAM/RAM (recomendado como equilibrio).
-- GPU recomendadas: no especificadas en la informacion; por tamano, una RTX 4090 (24 GB) permite Q8_0 con offload completo, y GPUs de 12-16 GB (RTX 4070 Ti, RTX 4080, A4000) cubren Q6_K y Q5_K_M con margen para KV-cache.
-- Cabe en GPU de consumo: si, con Q4_K_M en GPUs de 8 GB o superiores (con offload parcial si el margen es ajustado) y con Q5_K_M/Q6_K en GPUs de 10-12 GB o mas.
-- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), Ollama, LM Studio, Jan, KoboldCpp y Open WebUI mediante endpoint compatible con OpenAI (`--jinja` para tool calling nativo).
-- Latencia y throughput: no disponibles en la informacion proporcionada. Los ejemplos de la model card usan contexto de 8192 tokens (`-c 8192`), lo que sugiere un uso previsto con ventanas moderadas en local.
+- VRAM estimada para inferencia (9,2B parametros, solo pesos): Q8_0 ~9,8 GB; Q6_K ~7,5 GB; Q5_K_M ~6,5 GB; Q4_K_M ~5,5 GB. A esto hay que sumar el proyector mmproj y la cache KV, que dependen de la longitud de contexto (no disponible).
+- GPU recomendadas: para Q8_0, GPU con 16 GB o mas (RTX 4080/4090, A100 40GB, H100). Para Q4_K_M, GPU consumer de 8-12 GB (RTX 3060 12GB, RTX 4070) puede ser suficiente segun contexto.
+- Cabe en GPU consumer: si, en configuraciones Q4_K_M y Q5_K_M con GPUs de 8-12 GB; Q8_0 requiere 16 GB o mas.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI (mencionados en la model card); tambien transformers con los ficheros GGUF via llama-cpp-python.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Lumine2 (esta ficha) | 9,65B | no disponible (ejemplos con 8192) | imagen-texto + acciones teclado/raton | Apache 2.0 | HF (base + GGUF) |
-| Qwen3.5-9B (linaje) | ~9B | no disponible | texto (segun linaje declarado) | no disponible en esta ficha | HF |
-| Alternativas de agente visual de ~7-10B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Lumine2-GGUF (este) | 9,2B | no disponible | Apache 2.0 | GGUF + mmproj | Multimodal, agente de juego, en/zh |
+| Qwen3.5-9B (linaje declarado) | ~9B | no disponible | no disponible | safetensors | Modelo base del que deriva Lumine2 |
+| LumineResearch/Lumine2 | 9,2B | no disponible | Apache 2.0 | safetensors | Modelo base sin cuantizar |
+| ggufvault/Lumine2-i1-GGUF | 9,2B | no disponible | Apache 2.0 | GGUF (iQuants) | Misma base, cuantizaciones ponderadas IQ |
 
-No se dispone de datos de benchmarks ni de modelos comparables documentados en la informacion proporcionada; la comparativa se limita al linaje declarado por el autor.
+La comparativa con alternativas de otras familias (por ejemplo, modelos vision-lenguaje de ~7-9B) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Idiomas: solo ingles y chino; el rendimiento en castellano no esta documentado y previsiblemente sera inferior.
-- Alucinacion: como todo modelo generativo, puede emitir acciones o afirmaciones incorrectas; en agentes de juego o escritorio esto puede provocar secuencias de control erroneas, por lo que se recomienda validacion y limites de accion.
-- Contexto: la longitud de contexto no esta confirmada en la informacion; los ejemplos usan 8192 tokens, asi que no conviene asumir ventanas mayores sin verificacion.
-- Sesgos: no documentados en la informacion proporcionada; al entrenarse con datos de juego y agente, puede presentar sesgos hacia esos dominios y menor robustez en tareas genericas.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base y del dataset `LumineResearch/Lumine2-data` antes de produccion.
-- Cuantizacion: las K-quants introducen perdida de precision; Q4_K_M (~4,85 bpw) es el minimo recomendado y Q8_0 es practicamente indistinguible de BF16.
-- Tool calling: requiere `--jinja` en llama-server para el formato nativo; sin esa bandera el parseo de `<tool_call>` puede fallar.
-- Madurez: el repositorio GGUF tiene 0 descargas y 0 likes en el momento de la consulta; validar la integridad de los pesos antes de usarlo en produccion.
+- Sesgos conocidos: no disponible; no se documentan sesgos en la model card.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fiabilidad; como modelo de 9B cuantizado, el riesgo de alucinacion en tareas de vision y agentes es relevante y debe mitigarse con verificacion externa.
+- Limitaciones de contexto o idioma: solo ingles y chino; la longitud de contexto no esta documentada, lo que impide planificar tareas de contexto largo.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion y sin restricciones copyleft, pero conviene verificar la licencia del modelo base LumineResearch/Lumine2 y del linaje Qwen3.5-9B.
+- Caveats para produccion: las cuantizaciones Q4_K_M y Q5_K_M degradan la precision respecto al modelo base; el soporte de video solo esta confirmado a nivel de plantilla, no de capacidades efectivas; el repositorio tiene solo 1 like y 2.214 descargas, por lo que la validacion comunitaria es escasa.
+- La cuantizacion se realizo con un corpus de calibracion generico (bartowski_v6), no especifico para tareas de agente de juego, lo que puede afectar el rendimiento en ese dominio concreto.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/ggufvault/Lumine2-GGUF
 - Modelo base: https://huggingface.co/LumineResearch/Lumine2
 - Linaje declarado: https://huggingface.co/Qwen/Qwen3.5-9B
-- Dataset: https://huggingface.co/datasets/LumineResearch/Lumine2-data
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Repositorio i1-GGUF (iQuants): https://huggingface.co/ggufvault/Lumine2-i1-GGUF
 - Perfil del cuantizador: https://huggingface.co/ggufvault
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Dataset del modelo base: https://huggingface.co/datasets/LumineResearch/Lumine2-data

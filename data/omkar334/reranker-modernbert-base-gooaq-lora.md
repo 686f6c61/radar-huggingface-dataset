@@ -2,97 +2,102 @@
 
 ## Resumen
 
-El modelo `omkar334/reranker-ModernBERT-base-gooaq-lora` es un reranker de tipo cross-encoder construido sobre `answerdotai/ModernBERT-base` mediante un adaptador LoRA. Lo desarrolla el usuario de Hugging Face omkar334 y su funcion es puntuar la relevancia de pares consulta-documento para reordenar los resultados de un sistema de recuperacion de informacion. Se trata de un experimento comparativo: el autor entrena dos variantes (LoRA y fine-tuning completo) con la misma receta sobre GooAQ y publica ambas para contrastar el equilibrio entre coste de entrenamiento y rendimiento final.
+`omkar334/reranker-ModernBERT-base-gooaq-lora` es un reranker de tipo cross-encoder construido mediante un adaptador LoRA sobre el modelo base `answerdotai/ModernBERT-base` (159 M de parametros). Lo desarrolla el usuario omkar334 y su proposito es reordenar candidatos recuperados por un sistema de busqueda (por ejemplo, los 100 primeros resultados de BM25) en tareas de respuesta a preguntas y recuperacion de informacion en ingles. El adaptador entrenable son 9,8 M de parametros (el 6,1 % del total) y el repositorio solo almacena el adaptador y la cabeza de clasificacion (39 MB), descargando el backbone al cargar.
 
-La relevancia del modelo es metodologica mas que de rendimiento. Con solo 9,8 millones de parametros entrenables de los 159 millones totales (un 6,1 %), el adaptador LoRA alcanza un nDCG@10 medio de 0,5205 en tres subconjuntos de NanoBEIR, frente al 0,4047 del fine-tuning completo. El autor advierte explicitamente de que el checkpoint no es un reranker de ultima generacion: queda por debajo de `cross-encoder/ms-marco-MiniLM-L6-v2` (0,6072 de media) en esas mismas pruebas.
+El modelo se entreno exclusivamente sobre los primeros 100.000 pares del dataset GooAQ, con cinco negativos duros minados por pregunta y perdida `BinaryCrossEntropyLoss(pos_weight=5)`. Su relevancia es metodologica: demuestra que un ajuste fino con LoRA iguala en recuperacion a un ajuste fino completo sobre el mismo backbone con solo un 6 % de parametros entrenables, aunque pierde aproximadamente 0,01 nDCG@10 en el conjunto de desarrollo de GooAQ.
 
-El modelo esta pensado para ingles, se distribuye bajo licencia Apache 2.0 y se integra en el ecosistema sentence-transformers. Solo se almacenan el adaptador y la cabeza de clasificacion; el modelo base se descarga al cargar. Es, por tanto, una pieza util para quien quiera reproducir el flujo PEFT aplicado a reranking o partir de un adaptador ligero sobre ModernBERT.
+Conviene leerlo como una receta reproducible y un punto de partida, no como un reranker de proposito general: mejora a BM25 en los tres conjuntos de NanoBEIR usados en la receta (MSMARCO, NFCorpus, NQ), pero es peor que BM25 en la media de los 11 conjuntos de NanoBEIR.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cross-encoder sobre ModernBERT-base (transformer encoder bidireccional) con adaptador LoRA y cabeza de clasificacion |
-| Parametros totales | 159 M (modelo base); 9,8 M entrenables en el adaptador (6,1 %) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (ModernBERT-base soporta hasta 8192 tokens, pero el autor no lo declara en esta ficha) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles (`en`) |
+| Arquitectura | Cross-encoder basado en ModernBERT-base con adaptador LoRA y cabeza de clasificacion |
+| Parametros totales | 159 M (backbone ModernBERT-base) |
+| Parametros activos | 9,8 M entrenables en el adaptador LoRA (6,1 %) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada de ModernBERT-base) |
+| Tipos de cuantizacion | No disponible (el checkpoint se evalua en fp32; entrenamiento en bf16) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador LoRA + cabeza); el modelo base se descarga por separado |
+| Formato de pesos | safetensors (adaptador PEFT + cabeza de clasificacion) |
+| Libreria | sentence-transformers (CrossEncoder) |
+| Tamano del repositorio | 0,1 GB (39 MB de adaptador y cabeza) |
+| Modelo base | answerdotai/ModernBERT-base |
+| Requisito de carga | transformers >= 5.18.0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un cross-encoder: recibe el par (consulta, documento) de forma conjunta y produce una puntuacion de relevancia, en lugar de generar embeddings independientes como haria un bi-encoder. La base es ModernBERT-base, un encoder transformer con atencion bidireccional completa optimizado para secuencias largas. Sobre esa base se aplica un adaptador LoRA con `r=64`, `lora_alpha=128`, `lora_dropout=0.1` y modulos objetivo `Wqkv` y `Wo`, ademas de guardar la cabeza de clasificacion (`classifier`, `head`). El entrenamiento usa `BinaryCrossEntropyLoss` con `pos_weight=5`.
+El modelo es un cross-encoder: recibe un par (consulta, documento) y produce una puntuacion de relevancia mediante una cabeza de clasificacion. El backbone es ModernBERT-base, un transformer encoder de 159 M de parametros. Sobre el se aplica un adaptador LoRA con `r=64`, `lora_alpha=128`, `lora_dropout=0.1` y modulos objetivo `Wqkv` y `Wo`, dejando entrenables tambien `classifier` y `head` via `modules_to_save`. El resultado son 9,8 M de parametros entrenables.
 
-Los datos de entrenamiento son los primeros 100 000 pares del dataset `sentence-transformers/gooaq`, con 1000 pares reservados para validacion y 5 negativos duros minados por pregunta mediante `static-retrieval-mrl-en-v1`. Se entrena una sola epoca, con batch de 64, precision bf16, semilla 12 y una unica ejecucion, con tasa de aprendizaje de 2e-4. Los scripts de entrenamiento (LoRA y fine-tuning completo) estan publicados en el repositorio de sentence-transformers. No se documenta uso de RLHF ni DPO; el entrenamiento es supervisado con pares positivos y negativos minados.
+El entrenamiento usa los primeros 100.000 pares de `sentence-transformers/gooaq` (1.000 reservados para desarrollo), con cinco negativos duros minados por pregunta mediante `static-retrieval-mrl-en-v1` y perdida `BinaryCrossEntropyLoss(pos_weight=5)`. Se entrena 1 epoca con batch size 64, precision bf16, learning rate 2e-4 y semilla 3. Los scripts de entrenamiento son `examples/cross_encoder/training/peft/training_gooaq_lora.py` (LoRA) y `examples/cross_encoder/training/rerankers/training_gooaq_bce.py` (ajuste completo) del repositorio de sentence-transformers.
 
 ## Capacidades
 
-- Puntuacion de relevancia consulta-documento para reranking en pipelines de recuperacion (retrieve-and-rerank).
-- Reordenacion de candidatos recuperados por un retriever de primera etapa (el autor evalua con top-100 y con 30 candidatos minados).
-- Clasificacion binaria de relevancia mediante la cabeza entrenada con BinaryCrossEntropyLoss.
-- Integracion directa con `sentence_transformers.CrossEncoder` y su API `predict`.
-- Entrenamiento eficiente en parametros: el adaptador ocupa una fraccion minima del modelo y permite reutilizar la base congelada.
-- No se declaran capacidades de tool calling, agentes, vision, audio ni modo de razonamiento extendido.
-- Capacidad multilingue limitada al ingles segun la model card.
+- Puntuacion de relevancia de pares (consulta, documento) para reordenamiento en pipelines de recuperacion.
+- Integracion directa con `sentence_transformers.CrossEncoder` mediante `model.predict([(query, doc), ...])`.
+- Uso como segunda etapa de un pipeline retrieve-then-rerank sobre candidatos BM25.
+- Entrenamiento en ingles para tareas de respuesta a preguntas y busqueda documental.
+- Soporte de carga via PEFT: requiere `transformers>=5.18.0`.
+- No dispone de generacion de texto, tool calling, modo de razonamiento ni capacidades multimodales: es un modelo discriminativo de ranking.
 
 ## Casos de uso
 
-- Segunda etapa de un pipeline RAG: tras recuperar los 50-100 documentos mas similares con un bi-encoder, el cross-encoder reordena y se conservan los 3-5 mejores para el prompt del LLM generador. El modelo es adecuado por su bajo coste de adaptador y su integracion nativa con sentence-transformers.
-- Busqueda documental interna en ingles: reordenar resultados de un buscador corporativo sobre articulos o FAQs, aprovechando la cabeza de clasificacion entrenada con pares pregunta-respuesta de GooAQ.
-- Filtrado de candidatos en sistemas de pregunta-respuesta: dado un conjunto de pasajes candidatos, puntuar cada par pregunta-pasaje y descartar los que queden por debajo de un umbral, reduciendo el ruido antes de la generacion.
-- Base para experimentos de PEFT en reranking: sirve como punto de partida reproducible para comparar LoRA frente a fine-tuning completo con la misma receta, semilla y datos, tal como hace el autor.
-- Prototipado rapido en entornos con recursos limitados: al almacenar solo el adaptador, el repositorio es muy ligero y el modelo base se descarga una vez y se reutiliza entre variantes.
-- Evaluacion de estrategias de minado de negativos: el checkpoint permite medir como afectan los negativos duros minados con `static-retrieval-mrl-en-v1` al rendimiento final en un conjunto de validacion propio.
-- Docencia y formacion: ejemplo completo y documentado de entrenamiento de un cross-encoder con LoRA, con scripts publicados y metricas de referencia.
+- Reordenamiento de resultados de busqueda interna: recuperar los 100 primeros candidatos con BM25 o un retriever disperso y reordenarlos con el cross-encoder para mejorar el top-10 en consultas en ingles; es el escenario exacto para el que se entreno.
+- Preguntas frecuentes en ingles: dado un banco de respuestas, puntuar cada par pregunta-respuesta y devolver la mas relevante, aprovechando el entrenamiento sobre GooAQ, un dataset de pares pregunta-respuesta.
+- Filtrado previo en pipelines RAG: descartar pasajes poco relevantes antes de pasarlos a un modelo generador, reduciendo el contexto enviado y el coste de inferencia.
+- Evaluacion comparativa de tecnicas de ajuste: servir como referencia reproducible para medir LoRA frente a ajuste completo con el mismo backbone y los mismos datos.
+- Clasificacion de pares en anotacion asistida: priorizar pares candidatos para revision humana en tareas de construccion de datasets de QA.
+- Base para adaptacion a dominio: partir del adaptador y reentrenarlo con datos propios en ingles para un dominio concreto (soporte tecnico, documentacion legal, catalogos), manteniendo el coste de entrenamiento bajo.
+- Prototipado en entornos con recursos limitados: el repositorio ocupa 0,1 GB y el adaptador se puede cargar sobre una GPU consumer para experimentos rapidos.
 
 ## Benchmarks y rendimiento
 
-NanoBEIR nDCG@10 con reranking sobre top-100:
+Resultados publicados en la model card. Las cifras de recuperacion son nDCG@10 reordenando los 100 primeros candidatos de BM25 de NanoBEIR, con el checkpoint guardado recargado en fp32. La media se calcula sobre 5 semillas; este checkpoint es la semilla mediana de su configuracion.
 
-| Modelo | MSMARCO | NFCorpus | NQ | Media |
-|---|---|---|---|---|
-| ModernBERT-base LoRA (este modelo) | 0,6209 | 0,4004 | 0,5404 | 0,5205 |
-| ModernBERT-base fine-tuning completo (`omkar334/reranker-ModernBERT-base-gooaq-bce`) | 0,4447 | 0,3749 | 0,3946 | 0,4047 |
+| Modelo | GooAQ dev | NanoBEIR, 3 datasets | NanoBEIR, 11 datasets |
+|---|---|---|---|
+| BM25 sin reranker | - | 0,455 | 0,572 |
+| Ajuste completo, lr 2e-5 | 0,7736 ± 0,0019 | 0,447 ± 0,063 | 0,456 ± 0,064 |
+| Ajuste completo, lr 5e-5 | 0,7760 ± 0,0029 | 0,498 ± 0,038 | 0,501 ± 0,039 |
+| LoRA, lr 2e-4 (este checkpoint) | 0,7663 ± 0,0019 | 0,498 ± 0,029 | 0,508 ± 0,022 |
 
-GooAQ held-out dev nDCG@10 (reranking de 30 candidatos minados, medido al final del entrenamiento): LoRA 0,7663; fine-tuning completo 0,7740.
-
-El autor senala que las cifras de NanoBEIR proceden de una recarga en fp32 del checkpoint guardado y que la reevaluacion de los mismos pesos varia ligeramente: la media del fine-tuning completo oscilo entre 0,3957 y 0,4067, y la del modelo LoRA entre 0,5205 y 0,5209. Como referencia externa, `cross-encoder/ms-marco-MiniLM-L6-v2` obtiene 0,6072 de media en las mismas pruebas.
+Rendimiento de este checkpoint concreto: GooAQ dev 0,7646; NanoBEIR 3 datasets 0,510 (MSMARCO 0,596, NFCorpus 0,366, NQ 0,570); NanoBEIR 11 datasets 0,506. Los tres conjuntos de la receta son NanoMSMARCO, NanoNFCorpus y NanoNQ.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo completo en fp32 ronda los 0,64 GB de pesos (159 M de parametros); en fp16 aproximadamente 0,32 GB. El adaptador anade solo 9,8 M de parametros. La VRAM real dependera del tamano de batch y de la longitud de las secuencias de entrada.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente para inferencia en fp16 o fp32; una RTX 4090 o una A100/H100 permiten lotes grandes y mayor throughput, pero no son necesarias para uso individual.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU con 4 GB o mas de VRAM, incluso con lotes moderados.
-- Opciones de despliegue: `sentence_transformers.CrossEncoder` es la via documentada por el autor; tambien es posible cargarlo con `transformers` y `peft` para integrarlo en servicios propios. No se documenta soporte especifico para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- Inferencia en fp32 sobre 159 M de parametros: aproximadamente 0,6-0,7 GB de pesos mas overhead de activaciones; cabe holgadamente en cualquier GPU consumer con 4 GB o mas de VRAM.
+- Tambien es viable en CPU para lotes pequenos, aunque con mayor latencia.
+- GPU recomendadas: cualquier RTX 3060/4060 o superior para uso interactivo; A100/H100 solo tienen sentido para procesar lotes muy grandes.
+- Despliegue: `sentence-transformers` (CrossEncoder) es la via documentada. No hay informacion sobre soporte en vLLM, TGI, llama.cpp u Ollama; al ser un cross-encoder de ranking, las opciones habituales son sentence-transformers o un servidor de inferencia de embeddings/reranking.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | NanoBEIR nDCG@10 medio | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `omkar334/reranker-ModernBERT-base-gooaq-lora` (este modelo) | 159 M (9,8 M entrenables) | no disponible | 0,5205 | Apache 2.0 | Hugging Face |
-| `omkar334/reranker-ModernBERT-base-gooaq-bce` | 159 M (todos entrenables) | no disponible | 0,4047 | Apache 2.0 | Hugging Face |
-| `cross-encoder/ms-marco-MiniLM-L6-v2` | no disponible | no disponible | 0,6072 | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | GooAQ dev | NanoBEIR 11 datasets | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Este modelo (LoRA sobre ModernBERT-base) | 159 M (9,8 M entrenables) | No disponible | 0,7646 (checkpoint) | 0,506 (checkpoint) | Apache 2.0 | Hugging Face |
+| reranker-ModernBERT-base-gooaq-bce (ajuste completo, lr 5e-5) | 159 M | No disponible | 0,7760 ± 0,0029 | 0,501 ± 0,039 | Apache 2.0 | Hugging Face |
+| Ajuste completo, lr 2e-5 (repo default) | 159 M | No disponible | 0,7736 ± 0,0019 | 0,456 ± 0,064 | Apache 2.0 | Hugging Face |
+| BM25 sin reranker (linea base) | No aplica | No aplica | - | 0,572 | No aplica | No aplica |
 
-La comparativa se limita a los modelos citados en la model card. No se dispone de datos de otros rerankers comparables en la informacion proporcionada.
+Frente al ajuste completo con lr 5e-5, el LoRA iguala en recuperacion (0,498 en los 3 datasets, 0,508 frente a 0,501 en los 11) con un 6 % de parametros entrenables, pero pierde unos 0,01 nDCG@10 en GooAQ dev. No se han proporcionado comparaciones con otros rerankers de terceros (por ejemplo, modelos de la familia BGE o MiniLM) en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- El propio autor declara que el checkpoint no es un reranker de ultima generacion: queda por debajo de `cross-encoder/ms-marco-MiniLM-L6-v2` en la media de NanoBEIR.
-- Entrenamiento con una unica semilla y una sola ejecucion, lo que limita la robustez estadistica de las conclusiones.
-- Entrenado exclusivamente con GooAQ y evaluado en tres subconjuntos de NanoBEIR; la generalizacion a otros dominios no esta medida.
-- Solo soporta ingles segun la model card; el rendimiento en otros idiomas no esta documentado.
-- Riesgo de alucinacion no aplica directamente al ser un modelo de puntuacion, pero si puede producir puntuaciones poco calibradas fuera de la distribucion de entrenamiento.
-- El adaptador requiere descargar el modelo base `answerdotai/ModernBERT-base` al cargar; no es un checkpoint autonomo.
-- No se han documentado sesgos especificos; al entrenarse sobre GooAQ puede heredar los sesgos de ese corpus de preguntas y respuestas.
-- Licencia Apache 2.0, que permite uso comercial, pero conviene verificar las condiciones del modelo base y del dataset de entrenamiento antes de desplegarlo en produccion.
+- Entrenado solo con GooAQ y un unico backbone; no es un reranker de proposito general.
+- Es peor que BM25 en la media de los 11 conjuntos de NanoBEIR (0,506 frente a 0,572), incluidos SciFact, ClimateFEVER y HotpotQA.
+- Solo ingles; no hay soporte multilingue.
+- El checkpoint publicado es la semilla mediana de su configuracion, no la mejor; la variabilidad entre semillas es del orden de 0,02-0,06 nDCG@10 segun el conjunto.
+- Riesgo de sobreajuste al dominio de preguntas y respuestas de GooAQ; el rendimiento en dominios tecnicos o legales puede degradarse.
+- La carga del adaptador exige `transformers>=5.18.0`; versiones anteriores fallaran.
+- Licencia Apache 2.0: uso comercial permitido con las obligaciones habituales de atribucion y aviso de cambios.
+- Al ser un cross-encoder, el coste de inferencia escala con el numero de pares a puntuar; para catalogos grandes conviene limitar la etapa de reranking a los 50-100 primeros candidatos.
+- No se han publicado datos de sesgos, tasas de alucinacion (no aplica a un modelo discriminativo) ni evaluaciones de robustez fuera de los conjuntos citados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/omkar334/reranker-ModernBERT-base-gooaq-lora
 - Modelo base: https://huggingface.co/answerdotai/ModernBERT-base
-- Variante con fine-tuning completo: https://huggingface.co/omkar334/reranker-ModernBERT-base-gooaq-bce
+- Variante de ajuste completo (lr 5e-5): https://huggingface.co/omkar334/reranker-ModernBERT-base-gooaq-bce
 - Dataset de entrenamiento: https://huggingface.co/datasets/sentence-transformers/gooaq
-- Documentacion de CrossEncoder en sentence-transformers: https://sbert.net/docs/cross_encoder/usage/usage.html
+- Documentacion de CrossEncoder: https://sbert.net/docs/cross_encoder/usage/usage.html

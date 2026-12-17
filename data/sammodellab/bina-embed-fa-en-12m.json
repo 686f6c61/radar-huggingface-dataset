@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 3,
-  "downloads_30d": 0,
+  "downloads_30d": 18,
   "trending_score": 0,
   "parameters": 12288000,
   "parameters_human": "12.3M",
@@ -45,31 +45,6 @@
   "removal_pattern": null,
   "renamed_to": "SamModelLab/bina-embed-fa-12m",
   "renamed_at": "2026-12-16T06:27:09.578Z",
-  "benchmarks": [
-    {
-      "task": null,
-      "dataset": "MTEB WikipediaRetrievalMultilingual (fa)",
-      "metric": null,
-      "value": 77.28
-    },
-    {
-      "task": null,
-      "dataset": "FaMTEB SciFact-Fa",
-      "metric": null,
-      "value": 49.62
-    },
-    {
-      "task": null,
-      "dataset": "MTEB NanoNQRetrieval (en)",
-      "metric": null,
-      "value": 49.61
-    },
-    {
-      "task": null,
-      "dataset": "MTEB Tatoeba (pes-eng)",
-      "metric": null,
-      "value": 82.22
-    }
-  ],
+  "benchmarks": [],
   "sources": []
 }

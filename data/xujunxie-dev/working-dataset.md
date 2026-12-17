@@ -2,83 +2,90 @@
 
 ## Resumen
 
-WorkIng-Dataset es un repositorio publicado en Hugging Face por el usuario XujunXie-dev bajo licencia MIT. El identificador del repositorio y la ausencia de cualquier contenido en la model card sugieren que se trata de un dataset (conjunto de datos) y no de un modelo de lenguaje con pesos entrenados, aunque la informacion disponible no permite confirmarlo con certeza.
+WorkIng-Dataset es el repositorio de checkpoints base (baselines) asociados al benchmark WorkIng, un conjunto de datos real y sintetico de zonas de obra en autopistas para navegacion autonoma, presentado en el articulo arXiv:2610.41772 (aceptado en WACV 2027). Lo publica XujunXie-dev y el codigo y los datos acompanan al proyecto del grupo Computer Vision and Imaging (cvims). No es un modelo de lenguaje: es un paquete de pesos preentrenados de vision por computador para deteccion 3D de objetos y segmentacion de instancias en escenarios de obra vial.
 
-La model card asociada unicamente contiene el campo de licencia (`license: mit`), sin descripcion, sin estructura de datos documentada, sin idiomas declarados y sin pipeline asociado. El repositorio no registra descargas ni interacciones (likes) en el momento de la consulta, y las fechas de creacion y actualizacion son identicas, lo que apunta a una publicacion sin mantenimiento posterior.
+El repositorio incluye seis checkpoints de deteccion 3D en formato estilo nuScenes (CenterPoint con LiDAR, BEVFusion con LiDAR y camara, y PETR solo con camara), cada uno con variantes de dia y noche, y dos checkpoints de segmentacion 2D de instancias (Mask R-CNN R50-FPN en MMDetection y MaskDINO Swin-L en Detectron2). Su relevancia radica en que proporciona puntos de partida reproducibles para investigacion en conduccion autonoma en zonas de obra, un dominio poco cubierto por los benchmarks habituales como nuScenes o Waymo.
 
-Dado que no se dispone de arquitectura, parametros, contexto ni datos de entrenamiento, esta ficha documenta exclusivamente lo verificable y marca como "no disponible" todo aquello que la informacion proporcionada no cubre. No debe interpretarse como una evaluacion de calidad del contenido del repositorio, que no ha podido inspeccionarse.
+El repositorio ocupa 2,1 GB y se distribuye bajo licencia MIT para los pesos y CC0 1.0 para el conjunto de datos. La libreria declarada es mmdetection3d y el pipeline es object-detection.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | no disponible |
+| Arquitectura | Multiples: CenterPoint (LiDAR, voxel 0.075), BEVFusion (LiDAR + camara), PETR (camara, VoVNet, 960x384), Mask R-CNN R50-FPN, MaskDINO Swin-L |
+| Parametros totales | No disponible (no se reportan recuentos de parametros) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelos de vision, no de lenguaje) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (no aplica) |
+| Licencia | MIT (pesos y codigo); dataset CC0 1.0 |
+| Formato de pesos | Checkpoints PyTorch (.pth) para MMDetection3D, MMDetection y Detectron2 |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La informacion proporcionada no incluye arquitectura, numero de tokens de entrenamiento, composicion del dataset ni procesos de alineacion (RLHF, DPO u otros). El nombre del repositorio sugiere que podria tratarse de un conjunto de datos y no de un modelo con pesos, pero no hay documentacion que lo confirme ni que describa su contenido, formato o procedencia.
+Los modelos de deteccion 3D siguen tres enfoques distintos. CenterPoint emplea una representacion en voxeles de 0,075 m sobre nubes de puntos LiDAR con backbone SECOND y FPN, y deteccion de centros en el plano bird's-eye view. BEVFusion fusiona LiDAR y camara en un espacio BEV compartido, tambien con voxel de 0,075 m y backbone SECOND/FPN. PETR proyecta caracteristicas de imagen de un backbone VoVNet a un espacio 3D mediante rayos de camara, sin LiDAR. Cada familia se entrena por separado para los splits de dia y noche del dataset WorkIng, en formato nuScenes.
 
-Tampoco se dispone de informacion sobre innovaciones tecnicas, tecnicas de decodificacion ni detalles de tokenizacion.
+Los modelos 2D son Mask R-CNN con backbone ResNet-50 y FPN (MMDetection) y MaskDINO con backbone Swin-L (Detectron2), este ultimo ajustado fino desde el checkpoint oficial de MaskDINO Swin-L entrenado en COCO. El entrenamiento se realizo sobre el dataset WorkIng, que combina datos reales y sinteticos de zonas de obra en autopista; no se detallan en la informacion disponible el numero de imagenes, el volumen de tokens o la composicion exacta del dataset. Los checkpoints publicados corresponden a la mejor epoca segun la metrica NDS de WorkIng (epocas 24, 12, 9, 93 y 66 segun el modelo) o a epocas finales en los modelos 2D.
 
 ## Capacidades
 
-- No disponible. No se ha publicado ninguna descripcion de capacidades del modelo o del contenido del dataset.
-- No hay evidencia de soporte de generacion de texto, razonamiento, codigo, matematicas o vision.
-- No hay evidencia de soporte de tool calling o function calling.
-- No hay evidencia de capacidades de agente o razonamiento multi-paso.
-- No hay informacion sobre capacidades multilingues.
-- No hay informacion sobre modos especiales (thinking mode, vision, audio).
+- Deteccion 3D de objetos en escenarios de obra vial a partir de LiDAR (CenterPoint), LiDAR + camara (BEVFusion) o solo camara (PETR).
+- Segmentacion de instancias 2D en imagenes de obras viales (Mask R-CNN y MaskDINO).
+- Operacion diferenciada en condiciones de dia y noche, con checkpoints especificos por split.
+- Evaluacion con la metrica NDS del formato nuScenes adaptada al dataset WorkIng (clase y metrica `NuScenesWorkIng`).
+- Integracion con los ecosistemas MMDetection3D, MMDetection y Detectron2.
+- No dispone de capacidades de lenguaje, tool calling, agentes ni procesamiento multimodal generativo.
 
 ## Casos de uso
 
-No es posible enumerar casos de uso concretos sin informacion sobre la naturaleza del repositorio. A continuacion se indican los escenarios que requeririan verificacion previa:
-
-- Inspeccion del contenido del repositorio: descargar los archivos y revisar su estructura para determinar si contiene un dataset, pesos de modelo o artefactos auxiliares.
-- Evaluacion de licencia: la licencia MIT permite uso comercial y modificacion, pero debe confirmarse que se aplica al contenido real y no solo a la metadata.
-- Integracion en pipelines de datos: solo si se confirma que es un dataset y se documenta su esquema, volumen y calidad.
-- Fine-tuning: no aplicable hasta confirmar que existen pesos de modelo.
-- Despliegue en produccion: no recomendable sin documentacion tecnica, benchmarks ni especificaciones de hardware.
-- Uso como referencia de formato: unicamente tras inspeccion manual del contenido.
+- Investigacion en conduccion autonoma: punto de partida reproducible para comparar metodos de deteccion 3D en zonas de obra, usando los checkpoints de CenterPoint, BEVFusion y PETR como baseline frente a nuevos modelos.
+- Percepcion LiDAR en vehiculos de obra o flotas industriales: CenterPoint ofrece deteccion 3D robusta con un unico sensor LiDAR, adecuado para entornos donde la camara tiene poca visibilidad.
+- Fusion sensorial para ADAS: BEVFusion combina LiDAR y camara para mejorar la deteccion en condiciones de iluminacion variable, con checkpoints separados para dia y noche.
+- Percepcion basada solo en camara: PETR permite deteccion 3D con un coste de sensores menor, util en vehiculos o robots con presupuesto de hardware reducido.
+- Segmentacion de zonas de obra en imagenes: Mask R-CNN R50-FPN y MaskDINO Swin-L permiten delimitar instancias de conos, barreras y senalizacion en imagenes de carretera para analisis de seguridad vial o auditoria de infraestructuras.
+- Generacion de datasets sinteticos y aumentacion: los modelos pueden emplearse para preetiquetar imagenes o nubes de puntos en pipelines de anotacion semi-automatica de nuevos datos de obra.
+- Monitorizacion de carreteras con camaras fijas: la segmentacion 2D de MaskDINO puede aplicarse a imagenes de trafico para detectar y clasificar elementos de obra en tiempo casi real.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al repositorio de GitHub del proyecto para consultar los resultados de todos los modelos, pero las cifras concretas (NDS, mAP, AP de mascara) no aparecen en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita. Como referencia orientativa, los modelos de deteccion 3D con voxel 0,075 m y backbone SECOND/FPN suelen requerir entre 4 y 8 GB de VRAM en inferencia; PETR con VoVNet a 960x384 y MaskDINO Swin-L son mas exigentes, tipicamente 8-16 GB.
+- GPU recomendadas: no se especifican en la informacion. Por el tipo de modelos, se espera que funcionen en GPUs de datacenter (A100, H100) y en GPUs consumer de gama alta (RTX 3090, RTX 4090) para inferencia; el entrenamiento completo probablemente requiera GPUs de datacenter.
+- Compatibilidad con GPU consumer: probable en inferencia para CenterPoint y Mask R-CNN R50-FPN; PETR y MaskDINO Swin-L pueden requerir reducir el batch o la resolucion.
+- Opciones de despliegue: MMDetection3D (`tools/test.py`), MMDetection y Detectron2 (`train_net.py --eval-only`); no se mencionan exportaciones a TensorRT, ONNX ni otros runtimes.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion suficiente para identificar la categoria del repositorio ni para establecer comparaciones con alternativas.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Sensores | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| WorkIng-Dataset | no disponible | no disponible | MIT | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+| WorkIng CenterPoint | Deteccion 3D | LiDAR | MIT | Checkpoint publico en este repo |
+| WorkIng BEVFusion | Deteccion 3D | LiDAR + camara | MIT | Checkpoint publico en este repo |
+| WorkIng PETR | Deteccion 3D | Camara | MIT | Checkpoint publico en este repo |
+| WorkIng Mask R-CNN R50-FPN | Segmentacion 2D | Camara | MIT | Checkpoint publico en este repo |
+| WorkIng MaskDINO Swin-L | Segmentacion 2D | Camara | MIT | Checkpoint publico en este repo |
+
+No se dispone de datos comparativos de rendimiento frente a otros modelos de la misma categoria en la informacion proporcionada. Como alternativas conceptuales del mismo dominio cabria citar los baselines oficiales de nuScenes (CenterPoint, BEVFusion, PETR) y los checkpoints COCO de Mask R-CNN y MaskDINO, pero no se aportan cifras comparativas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card solo declara la licencia, sin descripcion, esquema ni instrucciones de uso.
-- Naturaleza incierta: el identificador sugiere un dataset, pero no se confirma; tratarlo como modelo de lenguaje seria un error.
-- Sin senales de uso: cero descargas y cero likes, lo que impide inferir validacion por parte de la comunidad.
-- Riesgo de sesgos y alucinaciones: no evaluable sin contenido inspeccionable.
-- Licencia MIT: permite uso comercial, pero debe verificarse que cubre todos los archivos del repositorio y las dependencias de terceros que pudieran incluirse.
-- Fechas de creacion y actualizacion identicas: no hay evidencia de mantenimiento o correccion de errores.
-- No apto para produccion sin una auditoria previa del contenido y de su procedencia.
+- Los modelos estan especializados en el dominio de zonas de obra en autopista; su rendimiento fuera de ese dominio (trafico urbano general, otras clases de objetos) no esta garantizado.
+- Los checkpoints de dia y noche son independientes: es necesario seleccionar el adecuado segun las condiciones de iluminacion o combinar ambos en un pipeline.
+- Los modelos 2D (Mask R-CNN, MaskDINO) no proporcionan profundidad ni posicion 3D; para localizacion espacial hay que usar los modelos 3D.
+- El codigo de evaluacion depende de codigo personalizado del repositorio WorkIng (`NuScenesWorkIng`, `projects.BEVFusion`, `projects.PETR`, registro `roadwork_gps_*`), por lo que no funcionan con un checkout estandar de MMDetection3D sin esas modificaciones.
+- Los configs esperan los datos en rutas concretas (`data/nuscenes-working/{day,night}/` y `data/roadwork-dataset/`), lo que anade friccion al despliegue.
+- No se reportan sesgos, tasas de alucinacion ni metricas de robustez en la informacion disponible.
+- La licencia MIT permite uso comercial de los pesos; el dataset WorkIng es CC0 1.0. Debe verificarse la licencia de los checkpoints base de los que derivan (por ejemplo, MaskDINO Swin-L COCO) si se redistribuyen.
+- El articulo esta aceptado en WACV 2027 y el identificador arXiv (2610.41772) corresponde a una fecha futura respecto a la informacion habitual; conviene verificar la version final del paper antes de citarlo en produccion.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/XujunXie-dev/WorkIng-Dataset
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.
+- Codigo: https://github.com/cvims/WorkIng
+- Paper: https://arxiv.org/abs/2610.41772
+- Dataset: https://doi.org/10.7910/DVN/PD1SGT
+- Licencia del codigo: https://github.com/cvims/WorkIng/blob/main/LICENSE
+- Licencia CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/

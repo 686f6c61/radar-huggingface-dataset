@@ -2,98 +2,103 @@
 
 ## Resumen
 
-Qwen3.5-9B-Answer-Only-Coding-Adapter es un adaptador de pesos publicado por el desarrollador independiente groxaxo sobre el modelo base Qwen/Qwen3.5-9B. No se trata de un modelo completo, sino de un conjunto de 2.097.152 parámetros FP32 distribuidos en ocho tensores que se conectan al modelo base en BF16 mediante hooks MLP no lineales de 64 canales en las capas 15, 19, 20 y 29, con un límite del 8 % sobre la RMS residual. El adaptador activa una ruta de codigo bajo demanda ("coding switch") para la peticion en curso.
+Qwen3.5-9B-Answer-Only-Coding-Adapter es un adaptador de pesos publicado por el usuario groxaxo sobre el modelo base Qwen/Qwen3.5-9B. No es un modelo completo, sino un conjunto de 2.097.152 parametros FP32 en ocho tensores que se inyectan mediante hooks MLP no lineales de 64 canales en las capas 15, 19, 20 y 29 del transformer base, con un limite del 8 % de RMS residual. Su proposito es activar una ruta de generacion orientada a codigo (sintesis y reparacion de Python autocontenido) sin modificar los pesos originales del modelo.
 
-El objetivo declarado es mejorar la sintesis y reparacion de codigo Python autocontenido mediante transferencia de activaciones desde un modelo profesor (estudio denominado Qwen4). En la comparacion de 400 tareas, el checkpoint resolvio 66 de 100 tareas de codigo frente a 55 de 100 del 9B congelado, una mejora pareada de +11 puntos con intervalo del 95 % de +2 a +20. El autor advierte que esta mejora es una estimacion post-seleccion y que la evidencia de ganancias en matematicas o razonamiento es escasa.
+El adaptador se entrena a partir de datos derivados de nvidia/OpenCodeInstruct (CC BY 4.0) y se evalua en una comparativa de 400 tareas de anchura, donde el checkpoint seleccionado resuelve 66/100 tareas de codigo frente a 55/100 del modelo base congelado, una mejora emparejada de +11 puntos (intervalo del 95 %: +2 a +20). El autor advierte de que esta mejora es una estimacion post-seleccion y que la evidencia de mejoras en matematicas o razonamiento general es escasa.
 
-La relevancia del artefacto es metodologica: documenta un experimento de transferencia en espacio de pesos con codigo de reproduccion, manifiesto de hashes y verificacion en una unica RTX 3090. Es un adaptador de nicho, en ingles, con cero descargas en el momento de la consulta, y su uso esta pensado para investigacion sobre activaciones mas que para despliegue de produccion.
+Es relevante porque propone una tecnica alternativa al ajuste fino clasico: adaptacion en espacio de activaciones mediante hooks especificos por capa, con un coste de almacenamiento de apenas 0,2 GB y sin necesidad de reentrenar el modelo de 9B. La licencia es Apache 2.0 y el idioma declarado es unicamente ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador de pesos (hooks MLP no lineales de 64 canales) sobre transformer Qwen3.5-9B |
-| Parametros totales | 2.097.152 parametros del adaptador (FP32, ocho tensores); el modelo base Qwen3.5-9B no se incluye en el repo |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base Qwen3.5-9B, no especificada en la model card) |
-| Tipos de cuantizacion | no disponible; el adaptador se distribuye en FP32 y el base se carga en BF16 |
-| Idiomas soportados | ingles (en) |
-| Licencia | Apache 2.0 (pesos y codigo); datos de codigo derivados de nvidia/OpenCodeInstruct bajo CC BY 4.0 |
-| Formato de pesos | safetensors (w64_answer_only.safetensors) + scripts Python (adapter.py, run_adapter.py, requirements.txt) |
+| Arquitectura | Adaptador de activaciones sobre transformer Qwen3.5-9B (hooks MLP no lineales de 64 canales en capas 15, 19, 20 y 29) |
+| Parametros totales | 2.097.152 parametros FP32 en el adaptador (8 tensores); el modelo base Qwen3.5-9B no se incluye en el repo |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible (heredada del modelo base Qwen3.5-9B; no se especifica en la informacion) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (w64_answer_only.safetensors, FP32) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador no modifica los pesos del transformer base: inserta hooks en cuatro capas concretas (15, 19, 20 y 29) que transforman las activaciones mediante un MLP no lineal de 64 canales, con un cap del 8 % sobre la RMS residual para limitar la desviacion respecto al comportamiento original. El checkpoint se selecciono a partir de un barrido de anchura dentro de un estudio de transferencia de activaciones desde un profesor (Qwen4) a un estudiante Qwen3.5-9B.
+El adaptador no modifica los pesos del modelo base. En su lugar, el script de carga (adapter.py) registra hooks MLP no lineales de 64 canales en las capas 15, 19, 20 y 29 de Qwen3.5-9B (revision c202236235762e1c871ad0ccb60c8ee5ba337b9a) y aplica una correccion residual con un limite del 8 % de RMS. El checkpoint se activa mediante una bandera explicita (--coding) que habilita la ruta de codigo para la peticion actual, manteniendo ademas una ruta ordinaria probada con una unica configuracion por condicion.
 
-El entrenamiento usa el dataset nvidia/OpenCodeInstruct (adaptado bajo CC BY 4.0) y se evalua sobre tareas de sintesis y reparacion de codigo Python autocontenido. El experimento de profesor midio activaciones y las probo causalmente con reemplazo de medias; segun el autor, los canales seleccionados no superaron la puerta de confirmacion causal. En una comparacion separada de 40.000 tareas entre los dos checkpoints piloto originales, la supervision de activaciones movio el marcador global de 13.771 a 13.812 aciertos, con intervalo pareado del 95 % de -0,030 a +0,235 puntos. El checkpoint de este release se selecciono despues del barrido de anchura. La ruta "detached" reprodujo las 84 respuestas ordinarias archivadas y una perplejidad de texto generico de 7,320608591174246.
+El entrenamiento parte de un estudio de transferencia de activaciones denominado Qwen4 activation-transfer study, en el que se midieron activaciones de un modelo profesor y se probaron causalmente mediante sustitucion por media. Segun la model card, los canales seleccionados no superaron la puerta de confirmacion causal. En una comparativa separada de 40.000 tareas entre los dos checkpoints piloto originales, la supervision de activaciones movio la puntuacion global de 13.771 a 13.812 aciertos, con un intervalo del 95 % emparejado de -0,030 a +0,235 puntos. El checkpoint de barrido de anchura incluido en esta release se selecciono posteriormente y su mejora reportada proviene de la porcion de codigo de la evaluacion de 400 tareas.
+
+Los datos de codigo adaptan nvidia/OpenCodeInstruct bajo licencia CC BY 4.0. El autor indica que la ruta separada (detached route) reprodujo las 84 respuestas ordinarias archivadas y una perplejidad de texto generico de 7,320608591174246. El entrenamiento se ejecuto con torch 2.13.0+cu130 y Transformers 5.5.3.
 
 ## Capacidades
 
-- Generacion de codigo Python autocontenido: sintesis de funciones y reparacion de fragmentos, con activacion explicita de la ruta de codigo mediante el flag `--coding`.
-- Ruta ordinaria de texto: el adaptador soporta una ruta "ordinary" probada, con una unica configuracion de ajuste por condicion.
-- Transferencia de activaciones verificable: incluye manifiesto con SHA-256 y conteo de bytes para reproducir el checkpoint.
-- Reproduccion en hardware de consumo: el autor reporta que una RTX 3090 reprodujo los 100 veredictos de codigo con el codigo de release.
-- Capacidades del modelo base (Qwen3.5-9B): no documentadas en esta model card; el adaptador no anade tool calling, agentes, vision ni audio de forma explicita.
-- Multilingue: limitado a ingles segun la etiqueta de idioma del repo.
-- Sin soporte declarado de thinking mode ni etiquetas think en la informacion disponible.
+- Generacion de codigo Python autocontenido: sintesis de funciones y reparacion de fragmentos, segun el alcance declarado por el autor.
+- Ruta de codigo explicita activable por peticion mediante la bandera --coding del script de carga.
+- Ruta ordinaria de generacion de texto generico, validada en 84 respuestas archivadas y en perplejidad de texto generico.
+- Generacion de texto en ingles (unico idioma declarado).
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta modo de razonamiento (etiquetas think), vision ni audio.
+- No se documentan mejoras significativas en matematicas o razonamiento general; el autor indica que la evaluacion aporta poca evidencia al respecto.
 
 ## Casos de uso
 
-- Investigacion sobre transferencia de activaciones: el adaptador sirve como artefacto reproducible para estudiar como hooks en capas intermedias alteran el comportamiento de un transformer de 9B, con codigo, hashes y veredictos pareados incluidos.
-- Generacion de funciones Python en cuadernos de experimentacion: activando `--coding`, el modelo produce funciones autocontenidas (por ejemplo, fusion de intervalos solapados) adecuadas para prototipado rapido.
-- Reparacion de fragmentos de codigo: la ruta de codigo esta orientada a sintesis y repair de Python, util en tareas de autocompletado o correccion en entornos de desarrollo locales.
-- Validacion de pipelines de evaluacion: los graders exactos y las entradas congeladas permiten reutilizar el release para comparar metodologias de evaluacion de codigo en modelos de 9B.
-- Estudio de robustez y seleccion de checkpoints: el intervalo pareado y la advertencia de estimacion post-seleccion lo convierten en un caso practico para analizar sesgos de seleccion en experimentos de adaptadores.
-- Docencia y formacion tecnica: el repositorio incluye comandos de descarga, requisitos y manifiesto, lo que facilita demostrar el flujo completo de carga de un adaptador sobre un base BF16 en una GPU de consumo.
-- Refit sin profesor: el fichero reproduction/donor.safetensors permite reentrenar el estudiante sin ejecutar el modelo profesor Qwen4, util para replicas en entornos con recursos limitados.
+- Sintesis de funciones Python autocontenidas: el adaptador activa la ruta de codigo y genera funciones completas a partir de una descripcion, como el ejemplo de la model card ("Write a Python function to merge overlapping intervals"). Es adecuado porque el entrenamiento se ha orientado especificamente a este tipo de tareas.
+- Reparacion de fragmentos de codigo: la ruta de codigo puede emplearse para corregir funciones defectuosas en pipelines de revision automatizada, dado que el alcance declarado incluye reparacion de codigo Python.
+- Asistente de programacion en IDE o CLI: la carga mediante adapter.py permite integrar el adaptador sobre una instancia de Qwen3.5-9B ya desplegada, anadiendo la ruta de codigo sin sustituir el modelo base.
+- Evaluacion de tecnicas de adaptacion en espacio de activaciones: el repositorio incluye codigo de reproduccion, manifiesto de release y archivo de reproduccion, por lo que sirve como referencia reproducible para investigadores que estudien hooks MLP como alternativa al ajuste fino.
+- Experimentos de transferencia de conocimiento entre modelos: el archivo reproduction/donor.safetensors contiene los objetivos del profesor original, lo que permite reentrenar el estudiante sin ejecutar el modelo profesor.
+- Generacion de texto generico en ingles: la ruta ordinaria, validada con perplejidad 7,320608591174246, permite usar el adaptador en tareas de texto no relacionadas con codigo.
+- Reproduccion de resultados en hardware de consumo: el autor indica que una RTX 3090 reprodujo los 100 veredictos de codigo con el codigo de la release, lo que facilita validaciones independientes en GPU consumer.
 
 ## Benchmarks y rendimiento
 
-| Evaluacion | Adaptador | Qwen3.5-9B congelado | Diferencia |
+| Evaluacion | Resultado | Referencia | Diferencia |
 |---|---|---|---|
-| 400 tareas, porcion de codigo (100 tareas) | 66/100 | 55/100 | +11 puntos (IC 95 %: +2 a +20) |
-| Comparacion de 40.000 tareas (pilotos, aciertos globales) | 13.812 | 13.771 | +41 aciertos (IC 95 %: -0,030 a +0,235 puntos) |
-| Perplejidad de texto generico (ruta detached) | 7,320608591174246 | no disponible | no disponible |
-| Respuestas ordinarias archivadas reproducidas | 84/84 | no disponible | no disponible |
+| Tareas de codigo (comparativa de 400 tareas, porcion de 100) | 66/100 resueltas | 55/100 con Qwen3.5-9B congelado | +11 puntos (IC 95 %: +2 a +20) |
+| Comparativa de 40.000 tareas (checkpoints piloto) | 13.812 aciertos | 13.771 aciertos | IC 95 %: -0,030 a +0,235 puntos |
+| Perplejidad de texto generico (ruta separada) | 7,320608591174246 | No disponible | No disponible |
+| Respuestas ordinarias archivadas reproducidas | 84/84 | No disponible | No disponible |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
+El autor senala que la mejora de +11 puntos es una estimacion post-seleccion y que la puerta de confirmacion causal de los canales seleccionados no se supero. No se publican resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: suficiente para cargar Qwen3.5-9B en BF16 (aproximadamente 18 GB de pesos mas overhead de activaciones y KV cache); el adaptador anade solo 2,1 M de parametros FP32 (unos 8 MB).
-- GPU recomendadas: RTX 3090 (verificada por el autor), o cualquier GPU CUDA con memoria suficiente para BF16 9B; no se documentan A100, H100 ni RTX 4090 en la model card.
-- Cabe en GPU de consumo: si, en RTX 3090; en GPUs con menos de 24 GB requeriria cuantizacion del base, no documentada para este adaptador.
-- Opciones de despliegue: script Python incluido (run_adapter.py) con PyTorch CUDA; el autor uso torch 2.13.0+cu130 y Transformers 5.5.3. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma explicita; el adaptador ocupa 0,2 GB y requiere cargar Qwen3.5-9B en BF16, por lo que la memoria dominante es la del modelo base.
+- GPU recomendadas: el autor indica una RTX 3090 o hardware CUDA comparable con memoria suficiente para Qwen3.5-9B en BF16.
+- GPU consumer: si, una RTX 3090 reproduce los 100 veredictos de codigo segun el autor.
+- Opciones de despliegue: carga mediante los scripts incluidos adapter.py y run_adapter.py con PyTorch CUDA; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Entorno: torch 2.13.0+cu130 y Transformers 5.5.3 en la ejecucion original.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento en codigo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-9B-Answer-Only-Coding-Adapter | 2,1 M de adaptador sobre 9B | no disponible | 66/100 en 400 tareas (porcion de codigo) | Apache 2.0 | Hugging Face (0 descargas) |
-| Qwen/Qwen3.5-9B (base) | 9B | no disponible | 55/100 en la misma evaluacion | no disponible en la informacion | Hugging Face (referencia del autor) |
-| Adaptadores LoRA genericos para codigo | no disponible | no disponible | no disponible | variable | no disponible |
+| Qwen3.5-9B-Answer-Only-Coding-Adapter (este) | 2.097.152 parametros de adaptador + base 9B | No disponible | 66/100 en la comparativa de 400 tareas | Apache 2.0 | Hugging Face |
+| Qwen3.5-9B (base congelado) | 9B | No disponible | 55/100 en la misma comparativa | Apache 2.0 | Hugging Face |
+| Adaptadores LoRA tipicos sobre modelos de 9B | No disponible | No disponible | No disponible | Variable | Hugging Face |
 
-No se dispone de datos de benchmarks estandar ni de comparaciones con alternativas de la misma categoria en la informacion proporcionada.
+No se dispone de datos de benchmarks de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La mejora de +11 puntos es una estimacion post-seleccion: el checkpoint se eligio despues del barrido de anchura, lo que puede inflar el resultado.
-- Los canales seleccionados no superaron la puerta de confirmacion causal en el experimento de profesor.
-- La evidencia de ganancias en matematicas o razonamiento es escasa; el alcance se limita a sintesis y reparacion de Python autocontenido.
-- El adaptador solo soporta ingles segun la etiqueta de idioma; no se documenta comportamiento multilingue.
-- No se especifican sesgos conocidos ni tasas de alucinacion; al ser un adaptador de investigacion sin despliegue, no hay evaluaciones de seguridad.
-- La licencia Apache 2.0 cubre pesos y codigo, pero los datos de codigo derivan de OpenCodeInstruct bajo CC BY 4.0, lo que exige atribucion en usos derivados.
-- Requiere hardware CUDA con memoria para BF16 9B; no hay soporte documentado para cuantizacion ni para motores de inferencia de alto rendimiento.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta: no hay validacion comunitaria independiente.
-- No se documenta tool calling, agentes, vision ni audio; no debe asumirse ninguna de estas capacidades.
+- La mejora reportada de +11 puntos en codigo es una estimacion post-seleccion, no una validacion causal confirmada; el autor indica que los canales seleccionados no superaron la puerta de confirmacion causal.
+- El alcance es sintesis y reparacion de Python autocontenido; la evidencia de mejoras en matematicas o razonamiento general es escasa.
+- El idioma declarado es unicamente ingles.
+- No se documenta soporte de tool calling, agentes, modo de razonamiento, vision ni audio.
+- Riesgo de alucinacion: no se documenta de forma especifica, pero el adaptador no modifica los pesos base y hereda el comportamiento de Qwen3.5-9B.
+- Sesgos conocidos: no disponible en la informacion proporcionada.
+- Restricciones de licencia: el codigo y los pesos del adaptador son Apache 2.0; los datos de codigo adaptan nvidia/OpenCodeInstruct bajo CC BY 4.0, por lo que su uso debe respetar esa atribucion.
+- Requiere instalar el modelo base Qwen3.5-9B por separado y fijar la revision c202236235762e1c871ad0ccb60c8ee5ba337b9a para reproducir los resultados.
+- No se documenta compatibilidad con motores de inferencia estandar (vLLM, llama.cpp, Ollama, TGI), lo que limita su integracion en produccion sin trabajo adicional.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el autor lo describe como un checkpoint de estudio experimental.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/groxaxo/Qwen3.5-9B-Answer-Only-Coding-Adapter
+- Modelo en Hugging Face: https://huggingface.co/groxaxo/Qwen3.5-9B-Answer-Only-Coding-Adapter
+- Modelo base Qwen3.5-9B (revision fijada): https://huggingface.co/Qwen/Qwen3.5-9B/tree/c202236235762e1c871ad0ccb60c8ee5ba337b9a
 - Checkpoint seleccionado: https://huggingface.co/groxaxo/Qwen3.5-9B-Answer-Only-Coding-Adapter/resolve/main/w64_answer_only.safetensors
 - Manifiesto de release: https://huggingface.co/groxaxo/Qwen3.5-9B-Answer-Only-Coding-Adapter/release_manifest.json
 - Archivo de reproduccion: https://huggingface.co/groxaxo/Qwen3.5-9B-Answer-Only-Coding-Adapter/resolve/main/reproduction/qwen35-9b-reproduction.tar.gz
-- Modelo base Qwen3.5-9B (revision fijada): https://huggingface.co/Qwen/Qwen3.5-9B/tree/c202236235762e1c871ad0ccb60c8ee5ba337b9a
 - Estudio y codigo en GitHub: https://github.com/groxaxo/qwen35-weight-space-knowledge-transfer/tree/37cf357a7b3bdcccb95ea299cc1bc9dfea5f4a75/experiments/qwen35-9b-adapter-study
-- Dataset nvidia/OpenCodeInstruct: no disponible como enlace directo en la informacion proporcionada
+- Dataset nvidia/OpenCodeInstruct: https://huggingface.co/datasets/nvidia/OpenCodeInstruct

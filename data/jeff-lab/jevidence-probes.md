@@ -2,93 +2,94 @@
 
 ## Resumen
 
-Jevidence probes es un conjunto de pesos de sondas lineales (linear probes) publicado por el equipo de jeff-lab (Andrew Cheng, Jonathan Geuter, David Alvarez-Melis y Adityanarayanan Radhakrishnan). No se trata de un modelo de lenguaje: cada fichero contiene unos pocos cientos de numeros que, aplicados sobre los mapas de atencion de un modelo de decision concreto, generan una puntuacion de evidencia para cada frase, linea o fila de tabla del contexto de entrada. El objetivo es hacer trazable y auditable la decision de un modelo sobre que parte de un documento respalda una afirmacion.
+Jevidence linear probe weights es un repositorio de pesos de sondas lineales (linear probes) desarrollado por Andrew Cheng, Jonathan Geuter, David Alvarez-Melis y Adityanarayanan Radhakrishnan. No contiene un modelo de lenguaje: cada fichero almacena unos pocos cientos de numeros que convierten la atencion de un modelo concreto en una puntuacion de evidencia para cada frase, linea o fila de tabla del contexto. El objetivo es la recuperacion de evidencia y la atribucion de decisiones: dado un modelo que responde a una pregunta de opcion multiple sobre un contexto, las sondas indican que unidades del contexto sustentan esa respuesta.
 
-El repositorio agrupa doce sondas, una por modelo de decision, con pesos de entre 256 y 768 dimensiones (2H) segun el numero de cabezas leidas. Cada sonda esta ligada de forma estricta a un modelo y a una revision concreta: no es transferible entre modelos. La propuesta es relevante porque permite anadir atribucion de evidencia a pipelines de respuesta a preguntas, verificacion de afirmaciones o RAG sin reentrenar el modelo base, leyendo directamente sus patrones de atencion.
+El repositorio incluye doce sondas, cada una vinculada a un modelo de decision distinto (Jeff-1.1-Large, Jeff-1.1-Medium, Jeff-1.1-Qwen-27B, Jeff-1.1-Qwen-4B, Gemma-4-31B-it, Gemma-4-12B-it, Qwen3.6-27B, Qwen3.5-4B, pplx-decider-flash-v1.3, d3, basal-omni-1.0-ultra y StartLux-Decision-v1.1-27B-Instant). Es relevante ahora porque ofrece una alternativa ligera y entrenable a los metodos de atribucion basados en gradientes o en perturbaciones, con un coste de inferencia practicamente nulo: una suma ponderada sobre las matrices de atencion ya calculadas durante el forward pass.
 
-La licencia es MIT y los pesos se distribuyen como ficheros JSON ligeros. Para cuatro de los doce modelos (los marcados como "weights only") el codigo publicado no incluye cargador, por lo que es necesario ejecutar el modelo con su propio stack y capturar la atencion manualmente.
+La arquitectura subyacente es un clasificador lineal sin sesgo sobre caracteristicas de atencion (2H caracteristicas por unidad, donde H es el numero de cabezas leidas), con una ventana K de posiciones anteriores promediadas. La licencia es MIT y el idioma de los datos y la documentacion es ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Sondas lineales sobre mapas de atencion de modelos transformer; no es un modelo generativo |
-| Parametros totales | No aplica; cada sonda contiene entre 256 y 768 pesos (2H) |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible; depende del modelo de decision asociado |
-| Tipos de cuantizacion | No disponible (pesos en JSON, precision nativa float32 al cargar) |
+| Arquitectura | Sonda lineal (regresion lineal sin sesgo) sobre caracteristicas de atencion; no es un modelo de lenguaje |
+| Parametros totales | Entre 256 y 768 pesos por sonda (2H, segun el modelo asociado) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (depende del modelo de decision subyacente) |
+| Tipos de cuantizacion | No aplica (pesos en JSON de precision completa) |
 | Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
 | Formato de pesos | JSON (un fichero por modelo de decision) |
 
 ## Arquitectura y entrenamiento
 
-Cada sonda es un clasificador lineal sin sesgo. Para cada unidad del contexto (frase, linea o fila de tabla) se construye un vector de caracteristicas de atencion de dimension 2H: las H primeras corresponden a la atencion desde la ultima posicion del prompt (T) hacia los tokens de la unidad, y las H restantes son la media de la atencion desde las K posiciones anteriores (T-K a T-1). La puntuacion de evidencia se calcula como el producto escalar entre ese vector y el vector de pesos theta. Las puntuaciones no estan normalizadas: solo su orden dentro de una misma pregunta tiene significado.
+Cada sonda es un vector theta de 2H pesos sin termino de sesgo. Para una unidad j del contexto (frase, linea o fila de tabla), se construye el vector de caracteristicas b_j concatenando la atencion desde la ultima posicion del prompt A_T[j, :] con la media de la atencion desde las K posiciones anteriores A_(T-k)[j, :], leidas en H cabezas de una capa concreta. La puntuacion es s_j = theta · b_j. Las puntuaciones no estan normalizadas y solo su orden dentro de una misma pregunta tiene significado.
 
-Las sondas se ajustan sobre un modelo de decision concreto (Jeff-1.1, Gemma 4, Qwen 3.5/3.6, entre otros) en una revision fijada. La model card no detalla el numero de ejemplos de entrenamiento, la composicion del dataset ni si hubo ajuste supervisado adicional; esa informacion remite al paper. La innovacion tecnica es el uso directo de la atencion de las ultimas posiciones del prompt como senal de relevancia, sin necesidad de modificar ni reentrenar el modelo base.
+Las sondas se entrenan por modelo y por revision fijada: no transfieren entre modelos distintos. El numero de capas leidas, cabezas H y ventana K varia por sonda (por ejemplo, Jeff-1.1-Large lee la capa 10 con H=320 y K=11; Qwen3.5-4B lee la capa 8 con H=128 y K=11; Gemma-4-31B-it lee la capa 10 con H=320 y K=3). El paper asociado es arXiv:2611.36493. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO; al tratarse de sondas lineales, el entrenamiento es supervisado sobre etiquetas de evidencia y no requiere ajuste fino del modelo base.
 
 ## Capacidades
 
-- Puntuacion de evidencia por unidad de contexto (frase, linea o fila de tabla) para una pregunta y un conjunto de opciones dadas.
-- Ranking de las unidades del contexto por relevancia respecto a la decision del modelo.
-- Decodificacion de la decision del modelo entre opciones predefinidas (por ejemplo, verdadero/falso).
-- Integracion con doce modelos de decision distintos, incluyendo Jeff-1.1 (Large, Medium, Qwen-27B, Qwen-4B), Gemma 4 (31B, 12B), Qwen 3.6-27B, Qwen 3.5-4B, pplx-decider-flash-v1.3, vllm-sr/d3, basal-omni-1.0-ultra y StartLux-Decision-v1.1-27B.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: limitadas al ingles.
-- Capacidad especial: atribucion interpretable de evidencia sin reentrenamiento del modelo base.
+- Puntuacion de evidencia por unidad de contexto (frase, linea o fila de tabla) mediante una suma ponderada de la atencion.
+- Seleccion de las k unidades mas relevantes para una decision (metodo `result.top(k)` en la API de ejemplo).
+- Clasificacion de opciones multiples con probabilidades asociadas (`result.decision`, `result.probs`).
+- Funciona en un unico forward pass del modelo de decision, sin pasos adicionales de atribucion.
+- Soporte para doce modelos de decision distintos, con carga integrada en el codigo de Jevidence para ocho de ellos y modo "weights only" para los cuatro restantes.
+- Capacidad multilingue: limitada al ingles segun la model card.
+- No dispone de tool calling, modo thinking, vision ni audio: no es un modelo generativo.
 
 ## Casos de uso
 
-- Verificacion de afirmaciones (fact-checking): dado un documento y una afirmacion con opciones verdadero/falso, la sonda senala que frases del documento sustentan la decision, lo que permite auditar el veredicto de forma automatica.
-- RAG con atribucion: en un pipeline de recuperacion aumentada, la sonda identifica que fragmentos recuperados fueron realmente utilizados por el modelo para responder, mejorando la trazabilidad de las citas.
-- Revision de documentos legales o clinicos: sobre tablas y parrafos extensos, la sonda ordena las lineas por relevancia respecto a una pregunta concreta, facilitando la revision humana de las secciones decisivas.
-- Evaluacion de modelos de decision: la sonda permite comparar como distintos modelos (Gemma 4, Qwen, Jeff) atienden a la evidencia en la misma tarea, util para seleccionar el modelo mas fiable en una tarea de clasificacion.
-- Investigacion en interpretabilidad: los pesos permiten estudiar que cabezas y capas concentran la senal de evidencia, al ser ficheros JSON ligeros y legibles directamente.
-- Deteccion de respuestas mal fundamentadas: si las puntuaciones de evidencia son bajas o se concentran en unidades irrelevantes, el sistema puede marcar la respuesta como no respaldada por el contexto.
+- Auditoria de respuestas en sistemas de QA sobre documentos: dado un modelo que responde a una pregunta de opcion multiple sobre un contexto largo, las sondas identifican que frases sustentan la respuesta, lo que permite mostrar al usuario la evidencia citada y detectar respuestas sin respaldo en el contexto.
+- Verificacion de afirmaciones en dominios regulados (sanidad, finanzas, legal): el ejemplo de la model card muestra un ensayo clinico en el que la sonda puntua la frase de resultados con 2,71 frente a 0,91 de la siguiente, facilitando la trazabilidad de la decision.
+- RAG con atribucion de citas: tras recuperar pasajes y generar una respuesta, las sondas puntuan las unidades del contexto recuperado y permiten filtrar o reordenar los pasajes que realmente influyeron en la decision del modelo.
+- Evaluacion de modelos de decision: comparar que modelos atienden a la evidencia relevante frente a distractores, usando las puntuaciones de sonda como metrica diagnostica en benchmarks de opcion multiple.
+- Analisis de tablas y documentos estructurados: al puntuar filas de tabla como unidades, se puede localizar la fila que sustenta una respuesta numerica en informes financieros o tecnicos.
+- Investigacion en interpretabilidad: las sondas sirven como baseline ligero frente a metodos de atribucion por gradientes o perturbaciones, con coste computacional minimo y sin modificar el modelo base.
+- Deteccion de respuestas alucinadas: si la unidad mejor puntuada no contiene informacion relacionada con la pregunta, es una senal de que el modelo puede estar respondiendo sin evidencia en el contexto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card enlaza a un leaderboard externo (https://huggingface.co/spaces/jevidence-lab/jevidence-leaderboard) y a un visor de ejemplos (https://huggingface.co/spaces/jevidence-lab/jevidence-viewer), pero no se incluyen cifras en el material proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM: depende enteramente del modelo de decision asociado; la sonda en si ocupa unos pocos kilobytes.
-- El modelo de decision mas pequeno referenciado (Qwen 3.5-4B) descarga aproximadamente 9 GB en el primer uso, segun la model card.
-- GPU recomendadas: las del modelo de decision correspondiente (A100, H100 para los modelos de 27B-31B; RTX 4090 o similar para los de 4B-12B).
-- Cabe en GPU de consumo para los modelos de decision de 4B y 12B con cuantizacion adecuada; no para los de 27B-31B en precision completa.
-- Opciones de despliegue: el paquete `jevidence` incluye los ficheros y el cargador para ocho de los doce modelos; para los cuatro "weights only" hay que ejecutar el modelo con su propio stack y capturar la atencion.
-- Latencia y throughput: no disponibles.
+- VRAM para las sondas: despreciable; cada fichero JSON contiene entre 256 y 768 numeros.
+- VRAM para el modelo de decision subyacente: depende del modelo elegido. El ejemplo de la model card usa Qwen3.5-4B, que descarga 9 GB en el primer uso; los modelos de 27B y 31B requieren aproximadamente 54-62 GB en precision bf16 o 16-20 GB con cuantizacion de 4 bits.
+- GPU recomendadas: para los modelos de 4B, una RTX 4090 (24 GB) o A10G; para los de 27B-31B, A100 80 GB, H100 o dos RTX 4090 con tensor parallelism.
+- Cabe en GPU consumer: si, con los modelos de 4B (Qwen3.5-4B, Jeff-1.1-Qwen-4B, Gemma-4-12B-it en cuantizacion) en GPUs de 16-24 GB.
+- Opciones de despliegue: el paquete `jevidence` incluye la carga de las sondas y ejecuta el modelo de decision; para servir los modelos base se puede usar vLLM, TGI o llama.cpp, aunque la captura de atencion requiere acceso a las matrices de atencion del modelo.
+- Latencia y throughput: no disponibles. La sonda anade una suma ponderada por unidad de contexto, por lo que el coste adicional es minimo frente al forward pass del modelo base.
 
 ## Comparativa con modelos similares
 
-| Aspecto | Jevidence probes | Sondas de atribucion genericas | Metodos de atencion post-hoc (p. ej. attention rollout) |
+| Aspecto | Jevidence probes | Metodos de atribucion por gradientes (p. ej. saliencia) | Metodos por perturbacion (p. ej. leave-one-out) |
 |---|---|---|---|
-| Naturaleza | Pesos lineales por modelo | Requieren entrenamiento propio | Sin entrenamiento, heuristicos |
-| Transferibilidad | No (ligada a modelo y revision) | Variable | Si |
-| Coste de inferencia | Despreciable (producto escalar) | Bajo | Bajo |
-| Interpretabilidad | Alta (ranking de unidades) | Media | Media |
-| Licencia | MIT | Variable | Variable |
+| Parametros | 256-768 pesos por sonda | No aplica (usa el modelo base) | No aplica (usa el modelo base) |
+| Coste de inferencia | Un forward pass + suma ponderada | Requiere gradientes (varios backward passes) | Requiere N forward passes (uno por unidad) |
+| Entrenamiento | Supervisado sobre etiquetas de evidencia | Sin entrenamiento | Sin entrenamiento |
+| Transferencia entre modelos | No (una sonda por modelo y revision) | Si | Si |
+| Licencia | MIT | Depende de la implementacion | Depende de la implementacion |
+| Disponibilidad | Hugging Face, JSON | Multiples librerias | Multiples librerias |
 
-No se dispone de datos cuantitativos de comparacion en la informacion proporcionada.
+No se dispone de datos comparativos de rendimiento numerico en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto ni responde preguntas por si mismo; solo puntua unidades de contexto para un modelo de decision dado.
-- Cada sonda esta ligada a un modelo y a una revision concreta y no se transfiere a otro modelo.
-- Las puntuaciones no estan normalizadas; solo el orden dentro de una misma pregunta es interpretable.
-- Solo soporta ingles.
-- Cuatro de los doce modelos no tienen cargador en el codigo publicado; requieren captura manual de la atencion.
-- Riesgo de que la atencion no refleje causalmente la decision del modelo (la sonda es correlacional, no causal).
-- Licencia MIT permite uso comercial, pero conviene verificar las licencias de los modelos de decision subyacentes (Gemma, Qwen, etc.), que pueden tener restricciones propias.
-- No se han publicado benchmarks en la informacion disponible, por lo que el rendimiento real de las sondas no esta cuantificado aqui.
+- Las sondas no son modelos de lenguaje y no generan texto; solo puntuan unidades de contexto.
+- Cada sonda pertenece a un unico modelo en una revision fijada y no transfiere a otros modelos ni a otras revisiones.
+- Las puntuaciones no estan normalizadas: solo su orden dentro de una misma pregunta es interpretable; no se pueden comparar valores absolutos entre preguntas.
+- Para cuatro de los doce modelos (pplx-decider-flash-v1.3, d3, basal-omni-1.0-ultra y StartLux-Decision-v1.1-27B-Instant) el codigo liberado no incluye loader; hay que ejecutar el modelo con su propio codigo y capturar la atencion manualmente.
+- El idioma soportado es unicamente el ingles; el rendimiento en otros idiomas no esta documentado.
+- La licencia MIT permite uso comercial, pero el uso de las sondas esta condicionado a la licencia del modelo de decision subyacente, que puede ser distinta.
+- Requiere acceso a las matrices de atencion del modelo de decision en la capa y cabezas especificadas; los servidores de inferencia que no exponen atenciones (p. ej. APIs cerradas) no son compatibles.
+- Riesgo de alucinacion: las sondas miden atencion, no veracidad; una puntuacion alta indica que el modelo atendio a esa unidad, no que la respuesta sea correcta.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/jeff-lab/jevidence-probes
+- Repositorio en Hugging Face: https://huggingface.co/jeff-lab/jevidence-probes
 - Paper: https://arxiv.org/abs/2611.36493
 - Codigo: https://github.com/andrewncheng/jevidence
-- Leaderboard: https://huggingface.co/spaces/jeff-lab/jevidence-leaderboard
-- Ejemplos: https://huggingface.co/spaces/jeff-lab/jevidence-viewer
-- Datos: https://huggingface.co/datasets/jeff-lab/jevidence-data
-- Resultados: https://huggingface.co/datasets/jeff-lab/jevidence-results
+- Leaderboard: https://huggingface.co/spaces/jevidence-lab/jevidence-leaderboard
+- Ejemplos: https://huggingface.co/spaces/jevidence-lab/jevidence-viewer
+- Dataset: https://huggingface.co/datasets/jevidence-lab/jevidence-data
+- Modelos de decision referenciados: https://huggingface.co/jgeuter/Jeff-1.1-Large, https://huggingface.co/jgeuter/Jeff-1.1-Medium, https://huggingface.co/jgeuter/Jeff-1.1-Qwen-27B, https://huggingface.co/jgeuter/Jeff-1.1-Qwen-4B, https://huggingface.co/google/gemma-4-31B-it, https://huggingface.co/google/gemma-4-12B-it, https://huggingface.co/Qwen/Qwen3.6-27B, https://huggingface.co/Qwen/Qwen3.5-4B, https://huggingface.co/perplexity-ai/pplx-decider-flash-v1.3, https://huggingface.co/vllm-sr/d3, https://huggingface.co/Remek/basal-omni-1.0-ultra, https://huggingface.co/startlux-models/StartLux-Decision-v1.1-27B-Instant

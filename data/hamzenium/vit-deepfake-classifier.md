@@ -2,11 +2,9 @@
 
 ## Resumen
 
-ViT-Deepfake-Classifier es un clasificador binario de imagenes desarrollado por el usuario hamzenium (no vinculado a una organizacion de investigacion reconocida) que distingue entre imagenes autenticas e imagenes manipuladas o generadas por IA. Se construye mediante fine-tuning supervisado del checkpoint preentrenado `google/vit-base-patch16-224-in21k` sobre el conjunto de datos OpenForensics, con 16.000 imagenes de entrenamiento, 2.000 de validacion y 2.000 de test.
+ViT-Deepfake-Classifier es un modelo de clasificacion de imagenes basado en Vision Transformer (ViT-Base) desarrollado por el usuario hamzenium. Se trata de un fine-tuning de `google/vit-base-patch16-224-in21k` sobre el dataset OpenForensics, orientado a una tarea binaria: distinguir imagenes autenticas de imagenes generadas por IA o manipuladas. El modelo resuelve el problema de la deteccion automatica de contenido visual sintetico, un area de creciente relevancia para la verificacion de medios, la moderacion de contenido y la forense digital.
 
-El modelo emplea la arquitectura Vision Transformer en su variante Base, con 85,8 millones de parametros totales y entrada de 224x224 pixeles dividida en parches de 16x16. La salida es una distribucion softmax sobre dos clases (Real / Fake). Su interes practico radica en que ofrece un detector de deepfakes ligero, con licencia MIT y compatible con el ecosistema `transformers`, lo que facilita su integracion en pipelines de verificacion de contenido sin requerir infraestructura de GPU de gama alta.
-
-El autor reporta una precision del 96,56% en el conjunto de test. El repositorio ocupa 0,3 GB y el modelo se distribuye en formato safetensors. Es relevante ahora por el aumento de contenido sintetico generado por modelos de difusion y la necesidad de herramientas de forensia de imagen accesibles y desplegables en produccion.
+Con 85,8 millones de parametros y una resolucion de entrada de 224x224, el modelo reporta una precision de test del 96,56% sobre un conjunto de 2.000 imagenes. Su licencia MIT y su integracion directa con Hugging Face Transformers lo hacen accesible para prototipado rapido y despliegue en pipelines de vision por computador. Es relevante ahora porque la proliferacion de imagenes generadas por modelos de difusion ha aumentado la demanda de clasificadores ligeros y faciles de integrar para tareas de autenticidad de medios.
 
 ## Especificaciones tecnicas
 
@@ -14,96 +12,95 @@ El autor reporta una precision del 96,56% en el conjunto de test. El repositorio
 |---|---|
 | Arquitectura | Vision Transformer (ViT-Base, patch 16, resolucion 224) |
 | Parametros totales | 85.800.194 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision; entrada 224x224 px, 196 parches) |
-| Tipos de cuantizacion | no disponible (entrenado en FP16; no se documentan variantes GGUF/ONNX) |
-| Idiomas soportados | en (etiquetas y documentacion en ingles) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision; entrada de 224x224 pixeles en 196 parches de 16x16) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; se puede cuantizar externamente a FP16, INT8, INT4) |
+| Idiomas soportados | en (etiquetas de clase en ingles) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (repositorio de 0,3 GB) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura ViT estandar: la imagen de entrada se redimensiona a 224x224 y se divide en 196 parches de 16x16 pixeles. Cada parche se proyecta linealmente a un embedding, se le suma codificacion posicional y la secuencia resultante atraviesa 12 capas de encoder Transformer con atencion multi-cabeza (12 cabezas, dimension oculta 768). Sobre el token de clasificacion se aplica una cabeza lineal que mapea a dos logits (Real / Fake), convertidos a probabilidades mediante softmax.
+El modelo emplea la arquitectura ViT-Base de Google, que divide la imagen de entrada en parches de 16x16 pixeles (196 parches para 224x224), los proyecta a embeddings y los procesa mediante un encoder de Transformer con capas de self-attention. La cabeza de clasificacion se reemplaza por una capa lineal de dos salidas (Real / Fake) y se aplica softmax para obtener probabilidades de confianza.
 
-El fine-tuning se realizo sobre OpenForensics con los siguientes hiperparametros: optimizador AdamW, learning rate 3e-5, batch size 24, 10 epocas, weight decay 0,02, warmup ratio 0,08, scheduler coseno, label smoothing 0,05 y precision mixta FP16. El entrenamiento se ejecuto en una NVIDIA Tesla T4 y duro aproximadamente 14 minutos. No se documenta el uso de RLHF, DPO ni tecnicas de aumento de datos especificas. La mejor validacion se alcanzo en la epoca 5 (96,22% de accuracy). El preprocesamiento utiliza `ViTImageProcessor` con la normalizacion estandar de ViT.
+El fine-tuning se realizo sobre el dataset OpenForensics con 16.000 imagenes de entrenamiento, 2.000 de validacion y 2.000 de test. La configuracion de entrenamiento incluye optimizador AdamW, learning rate de 3e-5, batch size de 24, 10 epocas, weight decay de 0.02, warmup ratio de 0.08, scheduler coseno, label smoothing de 0.05 y precision mixta FP16. El entrenamiento se ejecuto en una NVIDIA Tesla T4 durante aproximadamente 14 minutos. El mejor epoch de validacion fue el 5, con 96,22% de accuracy y F1. No se menciona el uso de RLHF, DPO ni tecnicas de aumentacion de datos en la informacion disponible.
 
 ## Capacidades
 
-- Clasificacion binaria de imagenes en las clases Real y Fake.
-- Deteccion de imagenes manipuladas o generadas por IA a partir de patrones visuales aprendidos.
-- Salida de probabilidades calibradas por softmax, lo que permite umbralizar la decision segun el caso de uso.
-- Procesamiento por lotes mediante el pipeline `image-classification` de Hugging Face.
-- Inferencia en CPU y GPU; el tamano reducido permite ejecucion en hardware modesto.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generacion de texto.
-- No dispone de capacidades multilingues ni de vision mas alla de la clasificacion (no genera descripciones ni responde preguntas sobre la imagen).
-- No incluye modo de razonamiento explicito ni salida de mapas de atencion documentados por el autor.
+- Clasificacion binaria de imagenes en dos clases: Real y Fake.
+- Deteccion de imagenes generadas por IA y contenido visual manipulado.
+- Inferencia sobre imagenes individuales o en lote mediante la API `pipeline` de Transformers.
+- Salida con probabilidades softmax para estimar confianza en la prediccion.
+- Integracion con PyTorch y Hugging Face Transformers.
+- Procesamiento de imagenes RGB a resolucion 224x224 con normalizacion estandar de ViT.
+- No soporta tool calling, agentes, razonamiento multi-paso ni generacion de texto.
+- No dispone de capacidades multilingues ni de vision mas alla de la clasificacion.
 
 ## Casos de uso
 
-- Moderacion de contenido en plataformas: integrado como paso previo al envio a revision humana, el modelo puede filtrar imagenes sospechosas de manipulacion en colas de publicacion, reduciendo la carga de moderadores con una inferencia de bajo coste en CPU.
-- Verificacion periodistica: un medio puede ejecutar el clasificador sobre imagenes recibidas de agencias o redes sociales para marcar candidatas a verificacion, usando la probabilidad softmax como indicador de prioridad.
-- Forensia digital en investigaciones: como herramienta de triaje en analisis pericial, el modelo senala imagenes que requieren analisis mas profundo (ELA, analisis de metadatos, deteccion de inconsistencias de compresion).
-- Deteccion de imagenes sinteticas en datasets: durante la curacion de corpus de entrenamiento, el clasificador permite descartar imagenes generadas por IA que contaminarian conjuntos de datos de vision.
-- Automatizacion de pipelines de confianza y seguridad: integrado en un servicio REST o por lotes con el pipeline de `transformers`, puede procesar volumenes altos de imagenes en entornos con GPU T4 o incluso CPU.
-- Investigacion en forensia de imagen: sirve como linea base reproducible (licencia MIT, checkpoint publico) para comparar nuevas tecnicas de deteccion de deepfakes o para experimentar con fine-tuning sobre dominios especificos.
-- Filtrado en marketplaces y redes sociales: deteccion de fotos de perfil o productos potencialmente generadas por IA para aplicar politicas de plataforma.
+- Forense digital de imagenes: el modelo puede analizar imagenes sospechosas y emitir una probabilidad de manipulacion, sirviendo como primera capa de triaje en investigaciones de autenticidad de medios.
+- Moderacion de contenido en plataformas: integrado en un pipeline de subida de imagenes, permite filtrar contenido generado por IA antes de su publicacion, con una latencia baja gracias a sus 85,8M de parametros.
+- Verificacion de medios en redaccion: periodistas y verificadores pueden pasar imagenes candidatas por el clasificador para obtener una senal adicional antes de validar una noticia.
+- Deteccion de fraude en seguros o reclamaciones: el modelo puede marcar imagenes de siniestros potencialmente sinteticas para revision humana.
+- Investigacion en deteccion de deepfakes: sirve como baseline reproducible (licencia MIT, pesos abiertos) para comparar con otros clasificadores o para experimentar con tecnicas de aumentacion y cuantizacion.
+- Automatizacion de auditorias de datasets: al procesar lotes de imagenes con la API `pipeline`, se puede estimar la proporcion de contenido sintetico en un corpus antes de usarlo para entrenamiento.
+- Screening en marketplaces: clasificacion rapida de imagenes de producto para detectar renders o imagenes generadas que no correspondan al articulo real.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| Accuracy en test (2.000 imagenes) | 96,56% |
-| Accuracy en validacion | 96,22% |
-| F1 en validacion | 96,22% |
-| Precision en validacion | 96,30% |
-| Recall en validacion | 96,22% |
+| Metrica | Validacion (epoch 5) | Test |
+|---|---|---|
+| Accuracy | 96,22% | 96,56% |
+| F1 Score | 96,22% | no disponible |
+| Precision | 96,30% | no disponible |
+| Recall | 96,22% | no disponible |
 
-Evolucion del entrenamiento reportada por el autor:
+Progreso de entrenamiento reportado por el autor:
 
-| Epoca | Training loss | Validation loss | Accuracy |
-|---|---:|---:|---:|
-| 1 | 0,2259 | 0,2567 | 92,89% |
-| 2 | 0,2002 | 0,2360 | 93,44% |
-| 3 | 0,1388 | 0,1925 | 96,11% |
-| 4 | 0,1322 | 0,2161 | 95,67% |
-| 5 | 0,1182 | 0,2208 | 96,22% |
+| Epoch | Training Loss | Validation Loss | Accuracy | F1 Score |
+|---|---:|---:|---:|---:|
+| 1 | 0,2259 | 0,2567 | 92,89% | 92,88% |
+| 2 | 0,2002 | 0,2360 | 93,44% | 93,43% |
+| 3 | 0,1388 | 0,1925 | 96,11% | 96,11% |
+| 4 | 0,1322 | 0,2161 | 95,67% | 95,67% |
+| 5 | 0,1182 | 0,2208 | 96,22% | 96,22% |
+| 6-10 | 0,1170-0,1171 | 0,2132-0,2142 | 95,67-95,78% | 95,67-95,78% |
 
-No se han publicado comparaciones con otros detectores de deepfakes en la informacion disponible.
+No se han publicado resultados de benchmarks comparativos con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16: aproximadamente 0,35 GB para los pesos (85,8 M de parametros) mas activaciones; en la practica cabe en cualquier GPU con 1 GB o mas.
-- VRAM estimada en FP32: aproximadamente 0,7 GB para los pesos.
-- GPU recomendadas: NVIDIA T4, RTX 3060, RTX 4090, A100 o H100; el modelo no requiere GPU de gama alta y funciona correctamente en T4.
-- Cabe en GPU de consumo: si, en cualquier GPU consumer con al menos 2 GB de VRAM, e incluso en CPU para inferencia por lotes de baja frecuencia.
-- Opciones de despliegue: `transformers` (PyTorch), pipeline `image-classification`, exportacion a ONNX o TorchScript (no documentada por el autor pero viable), integracion en servicios FastAPI o similares.
-- Latencia y throughput: no disponibles en la informacion proporcionada. El entrenamiento completo en una T4 duro unos 14 minutos para 10 epocas con 16.000 imagenes, lo que sugiere una inferencia del orden de milisegundos por imagen en GPU, pero no se aportan cifras oficiales.
+- VRAM estimada para inferencia en FP32: aproximadamente 350 MB para los pesos (85,8M de parametros) mas overhead de activaciones; en FP16 se reduce a unos 175 MB.
+- VRAM estimada en cuantizacion INT8: alrededor de 90 MB; en INT4, en torno a 45 MB (cuantizacion no oficial, requiere herramientas externas).
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el modelo se entreno en una NVIDIA Tesla T4, por lo que una RTX 3060, RTX 4090 o incluso una GPU integrada con suficiente memoria pueden ejecutar inferencia.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con al menos 1 GB de VRAM; tambien puede ejecutarse en CPU con latencia mayor.
+- Opciones de despliegue: Hugging Face Transformers (nativo), pipeline de image-classification, exportacion a ONNX para inferencia optimizada; no hay soporte oficial documentado para vLLM, llama.cpp, Ollama ni TGI (son herramientas orientadas a LLM).
+- Latencia y throughput estimados: no disponible en la informacion proporcionada; el entrenamiento de 10 epocas sobre 16.000 imagenes en una T4 duro aproximadamente 14 minutos, lo que sugiere inferencia del orden de milisegundos por imagen en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada | Tarea | Licencia | Datos de rendimiento |
+| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| hamzenium/ViT-Deepfake-Classifier | 85,8 M | 224x224 | Clasificacion binaria Real/Fake | MIT | 96,56% accuracy en test |
-| google/vit-base-patch16-224-in21k | 86 M | 224x224 | Clasificacion generica ImageNet-21k | Apache 2.0 | No aplica (modelo base) |
-| Detectores de deepfake basados en CNN (p. ej. XceptionNet fine-tuned) | variable | variable | Clasificacion Real/Fake | variable | no disponible en esta ficha |
+| hamzenium/ViT-Deepfake-Classifier | 85,8M | 224x224 | 96,56% accuracy en test (OpenForensics) | MIT | Hugging Face |
+| google/vit-base-patch16-224-in21k | 86M | 224x224 | Modelo base preentrenado en ImageNet-21k; no especifico de deepfakes | Apache 2.0 | Hugging Face |
+| Modelos de deteccion de deepfakes basados en CNN (p. ej. EfficientNet) | variable | variable | no disponible en esta ficha | variable | variable |
 
-La comparativa con detectores especializados de deepfakes no esta disponible en la informacion proporcionada. El modelo base `google/vit-base-patch16-224-in21k` es el punto de partida directo y comparte arquitectura y numero de parametros.
+No se dispone de datos comparativos publicados en la informacion proporcionada para establecer una comparativa cuantitativa con alternativas especificas de deteccion de deepfakes.
 
 ## Limitaciones y advertencias
 
-- El conjunto de evaluacion procede del mismo dataset (OpenForensics) que el de entrenamiento; no hay evidencia de generalizacion a otros generadores de imagenes (Stable Diffusion, Midjourney, DALL-E) ni a otros tipos de manipulacion.
-- No se documentan analisis de sesgo por demografia, etnia, genero o tipo de imagen; el rendimiento puede degradarse en dominios no representados en OpenForensics.
-- Riesgo de falsos positivos y falsos negativos: un 3,44% de error en test implica decisiones erroneas en produccion; debe usarse como senal de triaje, no como veredicto definitivo.
-- Modelo entrenado y documentado en ingles; las etiquetas y la documentacion estan en ingles, aunque la clasificacion de imagenes es independiente del idioma.
-- Resolucion de entrada fija de 224x224: imagenes de alta resolucion se reescalan, lo que puede eliminar artefactos de manipulacion de alta frecuencia relevantes para la deteccion.
-- Licencia MIT: permite uso comercial y modificacion, pero el autor no ofrece garantias ni soporte; conviene revisar los terminos del dataset OpenForensics para usos derivados.
-- No se publican curvas de calibracion ni umbrales recomendados; la probabilidad softmax no debe interpretarse como probabilidad calibrada sin validacion adicional.
-- El autor no documenta el proceso de seleccion de datos ni posibles solapamientos entre splits, lo que limita la reproducibilidad del 96,56% reportado.
+- El modelo se entreno exclusivamente sobre el dataset OpenForensics; su generalizacion a otros generadores de imagenes (difusion, GANs no representados) o a tecnicas de manipulacion distintas no esta documentada.
+- No se han publicado analisis de sesgos por demografia, tipo de imagen o dominio; existe riesgo de falsos positivos y falsos negativos en imagenes fuera de distribucion.
+- La resolucion fija de 224x224 puede perder artefactos de manipulacion de alta frecuencia que solo son visibles a resolucion completa.
+- El modelo devuelve una probabilidad softmax, pero no se ha documentado calibracion; las confianzas no deben interpretarse como probabilidades calibradas en produccion.
+- Licencia MIT: permite uso comercial, modificacion y redistribucion, pero no se ofrece ninguna garantia ni se asume responsabilidad por decisiones tomadas a partir de sus predicciones.
+- El modelo no debe usarse como unica fuente de verdad en contextos legales o de verificacion periodistica; se recomienda combinarlo con revision humana y otras senales.
+- Solo soporta etiquetas en ingles; no hay capacidades multilingues ni de generacion.
+- La model card del autor referencia el identificador `hamzenium/vit-deepfake-detector` en los ejemplos de codigo, distinto del ID del repositorio `hamzenium/ViT-Deepfake-Classifier`; conviene verificar el identificador correcto al cargar el modelo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/hamzenium/ViT-Deepfake-Classifier
+- Hugging Face: https://huggingface.co/hamzenium/ViT-Deepfake-Classifier
 - Modelo base: https://huggingface.co/google/vit-base-patch16-224-in21k
-- Dataset OpenForensics: no disponible enlace directo en la informacion proporcionada
-- Paper de ViT (An Image is Worth 16x16 Words): no disponible enlace directo en la informacion proporcionada
-- Repositorio de `transformers`: https://github.com/huggingface/transformers
+- Dataset OpenForensics (referenciado por el autor): no se proporciona enlace directo en la informacion disponible
+- Repositorio o paper del autor: no disponible en la informacion proporcionada

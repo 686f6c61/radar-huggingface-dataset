@@ -2,49 +2,50 @@
 
 ## Resumen
 
-Onoai Basalt 2.6 Pro es un ajuste fino (fine-tuning) del modelo Qwen2.5-Coder-7B-Instruct, desarrollado por el usuario onocloud y publicado en Hugging Face bajo licencia Apache 2.0. Se trata de un modelo de generacion de texto orientado a conversacion, derivado especificamente de la version cuantizada en 4 bits de Unsloth (unsloth/Qwen2.5-Coder-7B-Instruct-bnb-4bit), lo que lo vincula directamente a la familia Qwen2.5 de Alibaba.
+OnoAI Basalt 2.6 Pro es un modelo de generacion de texto de 7.615.616.512 parametros (~7,6 B) desarrollado por onocloud, derivado del modelo base unsloth/Qwen2.5-Coder-7B-Instruct-bnb-4bit. Se presenta como un modelo de proposito especifico orientado a codigo y ERP, con enfasis en dominios como ZATCA (facturacion electronica de Arabia Saudi) y FlowCode, y con las etiquetas "sovereign" y "onospark" que sugieren un enfoque de despliegue controlado o soberano.
 
-El modelo hereda la arquitectura transformer decoder-only de Qwen2.5-Coder, con 7.000 millones de parametros y una ventana de contexto de 32.768 tokens en su version original. Su proposito declarado es la generacion de texto conversacional, aunque al partir de un modelo especializado en codigo conserva capacidades de programacion. El ajuste se realizo con Unsloth y la libreria TRL de Hugging Face, segun indica la model card.
+El modelo se distribuye en formato safetensors bajo una licencia propia denominada onocloud-sovereign-license, con acceso restringido (gated) que exige aceptar condiciones en Hugging Face. Su relevancia actual es limitada pero identificable: cubre un nicho muy concreto de automatizacion de codigo y procesos ERP en un contexto regulatorio especifico, con una ventana de idiomas declarada de ingles (aunque las etiquetas incluyen tambien "ar" para arabe).
 
-La relevancia de este modelo es limitada en el momento de su publicacion: cuenta con cero descargas y cero likes, el repositorio tiene un tamano de 0.0 GB (lo que sugiere que los pesos no estan subidos o el repositorio esta vacio) y la model card es generica, sin documentacion tecnica detallada. Debe evaluarse con cautela antes de cualquier uso en produccion.
+La informacion publica disponible es escasa: el modelo tiene 0 descargas y 1 like en el momento de la consulta, y no se han publicado datos de benchmarks, arquitectura detallada ni composicion del dataset de entrenamiento en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2) |
-| Parametros totales | 7.000 millones (heredados del modelo base) |
+| Arquitectura | Transformer tipo Qwen2 (derivado de Qwen2.5-Coder-7B-Instruct) |
+| Parametros totales | 7.615.616.512 (~7,6 B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen2.5-Coder-7B-Instruct soporta 32.768 tokens) |
-| Tipos de cuantizacion | no disponible (el modelo base de partida esta en 4 bits, bnb-4bit) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (el modelo base de partida esta en bnb-4bit; el repo pesa 15,2 GB en safetensors) |
+| Idiomas soportados | en (ingles); las etiquetas incluyen tambien ar (arabe) |
+| Licencia | onocloud-sovereign-license (licencia propia, acceso restringido) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino del Qwen2.5-Coder-7B-Instruct, un transformer decoder-only con atencion causal, normalizacion RMSNorm, activacion SwiGLU y embeddings rotatorios (RoPE). El modelo base incorpora atencion con query-key normalization y sesgo de atencion (QKV bias), caracteristicas propias de la familia Qwen2. La version de partida concreta es la cuantizada en 4 bits mediante bitsandbytes (bnb-4bit) publicada por Unsloth.
+La arquitectura corresponde a la familia Qwen2, segun la etiqueta "qwen2" y el modelo base declarado unsloth/Qwen2.5-Coder-7B-Instruct-bnb-4bit. Se trata por tanto de un transformer decoder-only de ~7,6 B de parametros, afinado a partir de una version cuantizada en 4 bits del Qwen2.5-Coder-7B-Instruct. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o SFT especificas.
 
-El entrenamiento se realizo con Unsloth y TRL, segun la model card, que afirma que el modelo se entreno "2x mas rapido" gracias a estas herramientas. No se especifica el numero de tokens de entrenamiento, la composicion del dataset, si hubo RLHF, DPO o alguna tecnica de alineacion adicional, ni hiperparametros como la tasa de aprendizaje o el numero de epocas. Tampoco se documenta ninguna innovacion tecnica propia mas alla del uso de las herramientas mencionadas.
+Las etiquetas del modelo ("code", "erp", "zatca", "flowcode", "sovereign", "onospark") apuntan a un ajuste fino orientado a dominios de codigo y gestion empresarial, con posible especializacion en el estandar ZATCA (Autoridad de Impuestos y Aduanas de Arabia Saudi) para facturacion electronica y en un sistema denominado FlowCode. No se han documentado innovaciones tecnicas destacables como decodificacion especulativa, atencion lineal o modos de razonamiento extendido en la informacion disponible.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, segun el tag `conversational` y el idioma declarado.
-- Generacion de codigo y asistencia en programacion, heredadas del modelo base Qwen2.5-Coder-7B-Instruct.
-- Razonamiento matematico y logico basico, heredado del modelo base.
-- Soporte de tool calling / function calling: no documentado en la model card, aunque el modelo base Qwen2.5-Coder-Instruct lo soporta.
-- Capacidades de agente y razonamiento multi-paso: no documentadas.
-- Capacidades multilingues: limitadas al ingles segun la model card; el modelo base soporta varios idiomas, pero este ajuste declara solo `en`.
-- Capacidades especiales (thinking mode, vision, audio): no disponibles.
+- Generacion de texto conversacional y de codigo, segun el pipeline declarado (text-generation) y las etiquetas "code" y "conversational".
+- Especializacion declarada en dominios ERP y en el estandar ZATCA, segun las etiquetas del repositorio.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: ingles declarado como idioma principal; el arabe aparece en las etiquetas pero no se detalla el nivel de soporte.
+- Capacidades especiales (modo thinking, vision, audio): no disponible en la informacion proporcionada.
+- Etiquetas think: no se mencionan en la informacion disponible.
 
 ## Casos de uso
 
-- Asistencia conversacional en ingles: el modelo puede mantener dialogos multi-turno en ingles, aunque se desconoce la longitud de contexto efectiva tras el ajuste.
-- Generacion de codigo en entornos de desarrollo: al derivar de Qwen2.5-Coder, puede emplearse para autocompletar funciones, generar tests unitarios o explicar fragmentos de codigo en ingles.
-- Prototipado rapido de chatbots: su naturaleza conversacional permite integrarlo en demos y pruebas de concepto de asistentes, siempre que se valide su calidad previamente.
-- Educacion y tutoria tecnica: puede explicar conceptos de programacion o resolver dudas de sintaxis en ingles.
-- Generacion de documentacion tecnica: redaccion de comentarios de codigo y documentacion en ingles a partir de fragmentos de codigo.
-- Experimentacion e investigacion: sirve como ejemplo de fine-tuning con Unsloth y TRL para estudiar el proceso, dado que su model card documenta la cadena de herramientas utilizada.
+- Generacion y revision de codigo en pipelines de ERP: el modelo, derivado de Qwen2.5-Coder-7B-Instruct, puede asistir en la escritura de modulos de integracion y scripts de automatizacion dentro de sistemas de gestion empresarial, aprovechando su ajuste declarado en dominios "code" y "erp".
+- Cumplimiento de facturacion electronica ZATCA: dado el etiquetado especifico "zatca", el modelo puede emplearse para generar o validar estructuras de facturas electronicas conformes al estandar de la autoridad tributaria saudita, aunque no se detalla el alcance exacto del ajuste.
+- Automatizacion de flujos con FlowCode: la etiqueta "flowcode" sugiere uso en generacion o interpretacion de flujos de trabajo codificados; seria adecuado en entornos donde se requiera asistencia sobre ese formato concreto.
+- Asistente conversacional tecnico en ingles: con el pipeline text-generation y la etiqueta "conversational", puede desplegarse como chatbot de soporte tecnico en ingles para consultas sobre codigo y procesos internos.
+- Despliegue en entornos con requisitos de soberania de datos: la licencia "onocloud-sovereign-license" y la etiqueta "sovereign" apuntan a escenarios donde la organizacion necesita control estricto sobre el modelo y los datos, con acceso restringido al repositorio.
+- Prototipado de herramientas internas de codigo: al ser un modelo de ~7,6 B, es viable ejecutarlo en hardware modesto para asistencia de codigo en desarrollo interno, siempre que se acepten las condiciones de la licencia.
+- Integracion en flujos de atencion al cliente en arabe: si el soporte de arabe es efectivo (no confirmado), podria usarse en conversaciones multi-turno en ese idioma, aunque la longitud de contexto no esta documentada.
 
 ## Benchmarks y rendimiento
 
@@ -52,38 +53,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma especifica para este ajuste. Como referencia, un modelo de 7.000 millones de parametros en FP16 requiere aproximadamente 14-16 GB de VRAM; en cuantizacion de 4 bits, alrededor de 4-5 GB.
-- GPU recomendadas: no documentadas. Por tamano, cabria en GPUs con 16 GB o mas en FP16 (RTX 4090, A100 40GB, H100) y en GPUs de 8 GB en cuantizacion de 4 bits.
-- Cabe en GPU consumer: probablemente si, en tarjetas con 8 GB o mas segun cuantizacion, aunque no esta verificado para este ajuste concreto.
-- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag presente), llama.cpp u Ollama si se generan pesos GGUF (no disponibles en el repositorio).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia por tamano (~7,6 B en safetensors, repo de 15,2 GB), la inferencia en FP16 requeriria del orden de 15-16 GB de VRAM; en cuantizacion de 8 bits, alrededor de 8-9 GB; en 4 bits, alrededor de 5-6 GB. Estas cifras son estimaciones por tamano y no datos publicados del modelo.
+- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano, cabria en GPUs de consumo como RTX 4090 (24 GB) en FP16 o cuantizado, y en GPUs de datacenter como A100 o H100 para despliegues de mayor throughput.
+- Cabe en GPU de consumo: previsiblemente si en RTX 4090 y GPUs con 16 GB o mas en cuantizacion; no confirmado por el autor.
+- Opciones de despliegue: no disponible en la informacion proporcionada. Al ser un modelo Qwen2 en safetensors, seria compatible en principio con frameworks habituales como vLLM, TGI o llama.cpp tras conversion a GGUF, pero no hay confirmacion del autor.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Onoai Basalt 2.6 Pro | 7.000 M | no disponible | Apache 2.0 | Repositorio sin pesos aparentes (0.0 GB) |
-| Qwen2.5-Coder-7B-Instruct | 7.000 M | 32.768 tokens | Apache 2.0 | Publico en Hugging Face, documentado y con benchmarks |
-| Qwen2.5-7B-Instruct | 7.000 M | 32.768 tokens | Apache 2.0 | Publico en Hugging Face, documentado y con benchmarks |
-| Mistral-7B-Instruct-v0.3 | 7.000 M | 32.768 tokens | Apache 2.0 | Publico en Hugging Face, ampliamente utilizado |
+| OnoAI Basalt 2.6 Pro | ~7,6 B | no disponible | onocloud-sovereign-license | Acceso restringido (gated) |
+| Qwen2.5-Coder-7B-Instruct (modelo base de referencia) | ~7,6 B | no disponible en esta ficha | Apache 2.0 (segun el modelo base de Qwen) | Publico en Hugging Face |
+| unsloth/Qwen2.5-Coder-7B-Instruct-bnb-4bit (base declarado) | ~7,6 B | no disponible en esta ficha | Apache 2.0 (segun el modelo base de Qwen) | Publico en Hugging Face |
 
-El modelo comparado mas directo es su propio modelo base, Qwen2.5-Coder-7B-Instruct, que ofrece documentacion completa, benchmarks publicados y pesos verificables. Cualquier uso en produccion deberia considerar el modelo base antes que este ajuste sin documentar.
+No se dispone de datos de rendimiento comparativo ni de benchmarks publicados para OnoAI Basalt 2.6 Pro, por lo que la comparativa se limita a parametros, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Repositorio con 0.0 GB de tamano: los pesos pueden no estar disponibles o el repositorio esta incompleto; verificar antes de descargar.
-- Cero descargas y cero likes: no hay evidencia de uso ni validacion por parte de la comunidad.
-- Model card generica: no documenta datos de entrenamiento, hiperparametros, evaluacion ni limitaciones.
-- Idioma declarado unicamente ingles: no se garantiza un rendimiento adecuado en castellano ni en otros idiomas.
-- Riesgo de alucinacion inherente a los modelos de lenguaje de 7.000 millones de parametros, agravado por la falta de evaluacion del ajuste.
-- Sesgos conocidos: no documentados; el modelo base Qwen2.5 puede presentar sesgos de sus datos de entrenamiento.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias ni soporte.
-- El ajuste parte de una version cuantizada en 4 bits, lo que puede degradar la calidad respecto al modelo base en precision completa.
-- No apto para produccion sin una evaluacion independiente previa.
+- Sesgos conocidos: no disponible en la informacion proporcionada; al derivar de Qwen2.5-Coder-7B-Instruct hereda previsiblemente los sesgos del modelo base, no documentados aqui.
+- Riesgo de alucinacion: no evaluado ni documentado por el autor; en tareas de cumplimiento regulatorio como ZATCA conviene validar las salidas con reglas deterministicas.
+- Limitaciones de contexto o idioma: la longitud de contexto no esta documentada; el idioma declarado es ingles, con arabe solo presente en etiquetas y sin nivel de soporte confirmado.
+- Restricciones de licencia: la licencia onocloud-sovereign-license es propia y el acceso es restringido (gated), por lo que el uso comercial requiere revisar y aceptar las condiciones del autor antes de cualquier despliegue en produccion.
+- Caveat de produccion: el modelo tiene 0 descargas y 1 like en el momento de la consulta, sin benchmarks ni documentacion tecnica publicada; se recomienda evaluacion propia antes de adoptarlo.
+- El modelo parte de una version cuantizada en 4 bits del base (bnb-4bit), lo que puede afectar a la calidad respecto al modelo original en precision completa; no se detalla el proceso de recuperacion o ajuste.
+- No se documenta soporte de tool calling ni de agentes, lo que limita su uso en pipelines automatizados complejos sin validacion adicional.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/onocloud/onoai-basalt-2.6-pro
-- Modelo base en Hugging Face: https://huggingface.co/unsloth/Qwen2.5-Coder-7B-Instruct-bnb-4bit
-- Repositorio de Unsloth: https://github.com/unslothai/unsloth
-- Repositorio de TRL: https://github.com/huggingface/trl
+- Hugging Face: https://huggingface.co/onocloud/onoai-basalt-2.6-pro
+- Modelo base declarado: https://huggingface.co/unsloth/Qwen2.5-Coder-7B-Instruct-bnb-4bit
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.

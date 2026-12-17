@@ -2,109 +2,80 @@
 
 ## Resumen
 
-ScooBDoob es un repositorio de codigo Python publicado por el laboratorio ChatterjeeLab en Hugging Face. No se trata de un modelo de lenguaje: la model card describe un paquete cientifico (`scoobdoob/`) con funciones de *conditioning*, construccion de modelos de estados de Markov (MSM) y analisis, acompanado de scripts de figura para articulo (`make_*.py`, `paper_figures/`), analisis de sensibilidad (`analysis/`) y comprobaciones de correctitud numerica (`tests/`). El repositorio no contiene pesos, no declara pipeline y ocupa 0,0 GB.
+ScooBDoob no es un modelo de lenguaje, sino un paquete de software cientifico publicado en el repositorio ChatterjeeLab de Hugging Face. Implementa un metodo para muestrear trayectorias en un modelo de estados de Markov (MSM, por sus siglas en ingles) ajustado, de forma que las trayectorias terminen en un ensamble conformacional concreto en un tiempo especificado. Variando los pesos sobre estados intermedios se pueden comparar rutas alternativas hacia un mismo punto final.
 
-El contenido del README indica que el paquete da soporte a tres estudios concretos: comparativas de muestreo sobre el potencial de Muller-Brown (12 trayectorias de Langevin sobreamortiguado de 250.000 pasos, con paso temporal 0,0002 y temperatura inversa 0,06), robustez de muestreo sobre el peptido Aib9 (trayectoria de aproximadamente 223 ns a 500 K con paso de 2 fs, registrando nueve angulos phi/psi con PLUMED) y analisis de descubrimiento y preferencia de docking para p53 Y220C. El nombre del paquete sugiere una relacion con el *conditioning* de Doob para procesos estocasticos, aunque el README no lo explicita.
+El paquete incluye modulos de condicionamiento, construccion de MSM y analisis, junto con scripts de reproduccion de las figuras de un articulo cientifico (analisis de Muller-Brown, robustez de Aib9 y p53 Y220C), pruebas numericas y resultados guardados. El repositorio ocupa 0,0 GB y no contiene pesos de red neuronal, tokenizador ni configuracion de inferencia.
 
-Su relevancia es por tanto la de un artefacto de reproducibilidad computacional en quimica teorica y biofisica, no la de un modelo generativo evaluable con benchmarks de lenguaje. Cualquier evaluacion de capacidades, contexto o cuantizacion carece de sentido aqui; lo que se puede evaluar es la calidad del codigo, la disponibilidad de datos y la claridad de la licencia, y en los tres casos la informacion disponible es escasa.
+Aunque aparece indexado en Hugging Face con el tag `region:us`, no es un modelo base ni un modelo ajustado: no hay pipeline, no hay licencia declarada y no hay idiomas declarados. Su relevancia es para investigacion en dinamica molecular y muestreo conformacional, no para tareas de procesamiento de lenguaje natural.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo de aprendizaje automatico; es un paquete de codigo Python para MSM y analisis de trayectorias) |
-| Parametros totales | no disponible (no se declara ningun recuento de parametros) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (no aplica a un paquete de analisis) |
-| Tipos de cuantizacion | no disponible (el repositorio no contiene pesos ni artefactos cuantizables) |
-| Idiomas soportados | no disponible (el codigo y la documentacion estan en ingles) |
-| Licencia | no disponible (la model card no indica licencia) |
-| Formato de pesos | no disponible (el repositorio no distribuye pesos) |
-| Tipo de artefacto | repositorio de codigo fuente y resultados numericos |
-| Version de Python requerida | 3.10 o superior |
-| Dependencias | `requirements.txt` (contenido no disponible) |
-| Suite de pruebas | `pytest tests -q` (comprobaciones de correctitud numerica) |
-| Tamano del repositorio | 0,0 GB |
-| Datos incluidos | resultados numericos pequenos y puntuaciones de docking; trayectorias MD no distribuidas |
-| Entradas externas requeridas | listadas en `INPUTS.tsv` (contenido no disponible) |
-| Descargas / likes en Hugging Face | 0 / 0 |
-| Fechas | creado 2026-07-31, actualizado 2026-10-20 |
+| Arquitectura | No aplica: paquete de software de analisis (MSM y muestreo de trayectorias), no una red neuronal |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | no disponible (el repositorio contiene codigo Python, resultados numericos y scripts de figuras) |
 
 ## Arquitectura y entrenamiento
 
-No existe entrenamiento ni arquitectura de red neuronal que describir. La "arquitectura" del artefacto es la de un paquete Python organizado en modulos: `scoobdoob/` agrupa las funciones de *conditioning*, construccion de MSM y analisis; los scripts de nivel superior (`make_mb_panels.py`, `make_mb_unconditional.py`, `make_aib9_method_figure.py`, `validate_aib9.py`, `aib9_kappa_sweep.py`, `trajectory_cv_tilt.py`, `summarize_trajectory_cv_tilt.py`) implementan las figuras y validaciones del articulo; `analysis/mb_floor_sensitivity/` contiene el barrido de sensibilidad del suelo de densidad; `data/` guarda resultados numericos ya calculados y `tests/` verifica su correctitud.
+No hay arquitectura de red neuronal ni proceso de entrenamiento en el sentido habitual de un modelo de IA. El nucleo del paquete es un algoritmo de muestreo condicionado sobre un modelo de estados de Markov ajustado a datos de dinamica molecular. El directorio `scoobdoob/` agrupa las funciones de condicionamiento, construccion de MSM y analisis; `make_*.py` y `paper_figures/` contienen los analisis y graficas del articulo; `analysis/` y `data/` guardan analisis de sensibilidad y resultados numericos; y `tests/` contiene comprobaciones de correccion numerica.
 
-El flujo de datos previsto es: (1) generar o preparar trayectorias de dinamica molecular, (2) construir un MSM sobre caracteristicas derivadas, (3) analizar poblaciones, sensibilidades y preferencias de docking. Para Muller-Brown se incluye un generador propio de trayectorias (`python -m scoobdoob.validation.mb_data`) con los parametros del articulo. Para Aib9 se delega en un workflow externo de OpenMM publicado por Mehdi et al. (2022) y se cargan ficheros `COLVAR_phi` y `COLVAR_psi` con tiempo mas nueve angulos, tomando una de cada cinco muestras para obtener espaciado de 1 ps. Para p53 Y220C los resultados numericos acompanan al repositorio, pero los reajustes de MSM requieren ficheros de caracteristicas y observables de bolsillo que no se distribuyen.
+El flujo de trabajo documentado incluye la generacion de trayectorias de Langevin sobreamortiguado para el potencial de Muller-Brown (12 trayectorias, 250.000 pasos cada una, paso temporal 0,0002, temperatura inversa 0,06, guardando cada cinco pasos), la preparacion de la trayectoria de Aib9 mediante el flujo de OpenMM publicado por Mehdi et al. (2022) (aproximadamente 223 ns continuos a 500 K con paso de 2 fs, registrando los nueve angulos phi y psi de esqueleto cada 0,2 ps con PLUMED) y el analisis de p53 Y220C con validacion cruzada de trayectorias retenidas. Los datos brutos de trayectorias MD no se distribuyen en el paquete; solo se incluyen resultados numericos pequenos y puntuaciones de docking, con los ficheros de entrada adicionales listados en `INPUTS.tsv`.
 
 ## Capacidades
 
-- Construccion y analisis de modelos de estados de Markov a partir de trayectorias de dinamica molecular.
-- Funciones de *conditioning* sobre trayectorias (el README no detalla la formulacion; el nombre del paquete apunta a *conditioning* de Doob, sin confirmacion explicita).
-- Generacion de trayectorias de Langevin sobreamortiguado para el potencial de Muller-Brown con los parametros del articulo (12 replicas, 250.000 pasos, dt 0,0002, temperatura inversa 0,06, guardado cada 5 pasos).
-- Carga y submuestreo de series temporales de angulos diedros procedentes de PLUMED (formato `COLVAR`, tiempo mas nueve angulos).
-- Analisis de robustez y barridos de parametros sobre Aib9 (`validate_aib9.py --robustness`, `aib9_kappa_sweep.py`).
-- Analisis de sensibilidad del suelo de densidad en MSM, con semillas 0 a 19 y paso de validacion de modelo finito (`--validate`).
-- Analisis de descubrimiento y preferencia de docking para p53 Y220C (`paper_figures/data/`, `paper_figures/plot/`).
-- Validacion cruzada reteniendo trayectorias completas, con `k` en {75, 100, 150} y semillas en {0, 1, 2}, y umbrales por observable: `site_drug`/0,5, `site_volume`/300,865, `site_apolar`/55,551.
-- Regeneracion de todas las figuras del articulo desde resultados en cache (`run_cached_figures.py`, con filtros `--only mb`, `--only aib9_robustness`, `--only p53`).
-- Comprobaciones de correctitud numerica automatizadas mediante `pytest`.
-- No soporta generacion de texto, vision, audio, tool calling ni razonamiento en el sentido de un LLM.
+- Muestreo de trayectorias condicionadas en un MSM ajustado, con punto final y tiempo de llegada especificados.
+- Comparacion de rutas alternativas hacia un mismo ensamble conformacional mediante reponderacion de estados intermedios.
+- Construccion y ajuste de modelos de estados de Markov a partir de caracteristicas conformacionales.
+- Analisis de sensibilidad, incluido un barrido de suelo de densidad (`analysis/mb_floor_sensitivity/analyze.py`) con comprobacion exacta de modelo finito (`--validate`).
+- Analisis de robustez y barrido de parametros kappa para Aib9 (`validate_aib9.py`, `aib9_kappa_sweep.py`).
+- Validacion cruzada retenida de trayectorias para p53 Y220C (`trajectory_cv_tilt.py`, `summarize_trajectory_cv_tilt.py`) con valores de `--k` de 75, 100 o 150 y semillas 0, 1 o 2.
+- Generacion de figuras del articulo a partir de resultados en cache (`run_cached_figures.py`, con filtros `--only mb`, `--only aib9_robustness`, `--only p53`).
+- No dispone de generacion de texto, razonamiento, codigo, vision, tool calling, capacidades de agente ni soporte multilingue.
 
 ## Casos de uso
 
-- Reproduccion de figuras sin re-simular: `run_cached_figures.py` regenera los paneles de Muller-Brown, la comparativa de metodos de Aib9 y los graficos de p53 a partir de los resultados numericos incluidos, lo que permite verificar las conclusiones del articulo en minutos y sin coste de computo de dinamica molecular.
-- Auditoria de sensibilidad de un MSM: el barrido `analysis/mb_floor_sensitivity/analyze.py --seed N` para semillas 0 a 19, seguido de `--summarize`, permite comprobar si las conclusiones sobre el potencial de Muller-Brown dependen del suelo de densidad impuesto, un control habitual en revision por pares.
-- Validacion de una implementacion propia de MSM: la suite `pytest tests -q` sirve como referencia de correctitud numerica para quien reimplemente la construccion de MSM o las funciones de *conditioning* en otro lenguaje.
-- Preparacion de un estudio de Aib9: el README documenta la ruta completa (workflow OpenMM externo de Mehdi et al., 223 ns a 500 K, paso de 2 fs, registro PLUMED cada 0,2 ps) para que un grupo genere sus propios `COLVAR_phi`/`COLVAR_psi` y los analice con el mismo pipeline.
-- Analisis de preferencia de ligando en p53 Y220C: los scripts de `paper_figures/` permiten recalcular rankings de preferencia por bolsillo a partir de las puntuaciones de docking suministradas y contrastarlos con las poblaciones del MSM.
-- Estimacion de robustez frente a particionado: `trajectory_cv_tilt.py` con `--k` 75, 100 o 150 y semillas 0 a 2, mas `summarize_trajectory_cv_tilt.py`, permite cuantificar cuanto depende un resultado de la asignacion de trayectorias de entrenamiento y prueba.
-- Docencia en metodos de muestreo: el ejemplo de Muller-Brown, con parametros fijados y bajo coste, es util como caso de laboratorio para explicar sesgo de muestreo y correccion por *conditioning*.
-- Integracion en CI cientifica: `python -m pip install -r requirements.txt && python -m pytest tests -q` encaja en un pipeline de integracion continua que verifique que los resultados numericos siguen siendo consistentes tras cambios en el codigo.
+- Analisis de rutas de plegamiento en potenciales de juguete: el script `make_mb_panels.py` permite comparar rutas condicionadas frente a muestreo incondicional en el potencial de Muller-Brown, util para validar metodos de muestreo antes de aplicarlos a sistemas reales.
+- Estudio de la dinamica conformacional de peptidos: con la trayectoria de Aib9 preparada mediante OpenMM y PLUMED, el paquete permite evaluar la robustez del muestreo condicionado y barrer el parametro kappa para medir sensibilidad.
+- Descubrimiento de sitios de union en p53 Y220C: los resultados incluidos y los scripts de preferencia de docking (`paper_figures/data/p53_preference_data.py --splits 400`) permiten analizar preferencias de union y comparar rutas hacia conformaciones con bolsillo abierto.
+- Validacion metodologica con datos retenidos: `trajectory_cv_tilt.py` con `--k` 75, 100 o 150 y semillas 0, 1 o 2 sirve para comprobar que el condicionamiento no sobreajusta a las trayectorias de entrenamiento, usando los pares observable/umbral `site_drug`/0,5, `site_volume`/300,865 y `site_apolar`/55,551.
+- Reproducibilidad de articulos cientificos: `run_cached_figures.py` regenera las figuras principales desde resultados guardados, lo que facilita la verificacion independiente de las conclusiones publicadas.
+- Integracion en pipelines de analisis de simulacion: las funciones de `scoobdoob/` se pueden importar como biblioteca Python 3.10 o superior para construir MSM y muestrear trayectorias dentro de flujos propios de investigacion.
+- Pruebas de regresion numerica: la suite `tests/` ejecutable con `pytest` sirve como referencia de correccion numerica al modificar o extender el codigo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-El README menciona `tests/` como "comprobaciones de correctitud numerica", no como benchmark comparativo, y no incluye cifras de precision, speedup ni comparaciones frente a otras herramientas.
+No se han publicado resultados de benchmarks en la informacion disponible. Al no tratarse de un modelo de lenguaje, no aplican metricas como MMLU, HumanEval o GSM8K. El paquete incluye resultados numericos de los analisis de Muller-Brown, Aib9 y p53, pero no se proporcionan cifras concretas de rendimiento en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Inferencia: no aplica; no hay modelo que inferir.
-- Ejecucion de las figuras en cache: `run_cached_figures.py` opera sobre resultados numericos ya calculados, por lo que se espera un requisito de CPU y memoria muy bajo, aunque el README no declara cifras de RAM ni de tiempo de ejecucion.
-- GPU: el README no especifica ningun requisito de GPU para el paquete. Las simulaciones de Aib9 se delegan en un workflow externo de OpenMM, cuyos requisitos no se detallan en la informacion disponible.
-- GPU consumer: no disponible; no se puede confirmar ni descartar que el paquete quepa o se beneficie de una GPU de consumo.
-- Despliegue: el unico metodo documentado es la ejecucion local con Python 3.10 o superior, `pip install -r requirements.txt` y ejecucion directa de scripts. No se mencionan contenedores, vLLM, llama.cpp, Ollama ni TGI, que no aplican.
+- VRAM estimada para inferencia: no aplica; es codigo Python de analisis numerico, no un modelo con pesos.
+- GPU recomendadas: no disponible. El paquete no declara requisitos de GPU; la generacion de trayectorias MD de Muller-Brown y el flujo de OpenMM para Aib9 son los pasos con mayor coste computacional y pueden beneficiarse de GPU, pero no se especifican modelos concretos.
+- Cabe en GPU de consumo: no disponible.
+- Opciones de despliegue: no aplica vLLM, llama.cpp, Ollama ni TGI. El despliegue es mediante Python 3.10 o superior con `python -m pip install -r requirements.txt` y ejecucion de scripts desde el directorio del repositorio.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Criterio | ScooBDoob | Alternativas comparables |
-|---|---|---|
-| Categoria | paquete de analisis de trayectorias y MSM | no disponible en la informacion proporcionada |
-| Parametros | no aplica | no disponible |
-| Contexto | no aplica | no disponible |
-| Rendimiento | no disponible | no disponible |
-| Licencia | no disponible | no disponible |
-| Disponibilidad | repositorio publico en Hugging Face, 0 descargas | no disponible |
-
-No se dispone de informacion sobre herramientas alternativas de la misma categoria en el material proporcionado, por lo que no es posible establecer una comparacion fundamentada.
+No disponible. No se identifican en la informacion proporcionada modelos comparables de la misma categoria; el paquete pertenece al ambito de metodos de muestreo conformacional sobre modelos de estados de Markov, y no se ofrecen alternativas ni datos comparativos.
 
 ## Limitaciones y advertencias
 
-- El repositorio ocupa 0,0 GB y no contiene pesos ni artefactos de modelo; no es utilizable como modelo generativo.
-- La licencia no esta declarada: no se puede asumir permiso de uso comercial, redistribucion ni creacion de obras derivadas. Es un bloqueo potencial para cualquier adopcion en produccion.
-- No se declaran idiomas soportados, pipeline ni etiquetas tematicas relevantes; el unico tag es `region:us`.
-- Las trayectorias de dinamica molecular no se distribuyen con el paquete, de modo que la reproducibilidad completa de los resultados requiere regenerar datos con herramientas externas (OpenMM, PLUMED) y parametros que solo se describen parcialmente.
-- Los reajustes de MSM para p53 requieren ficheros de caracteristicas y observables de bolsillo que no acompanan al repositorio; solo se incluyen resultados numericos y puntuaciones de docking.
-- Varios valores aparecen como constantes sin justificacion en el README (umbrales 0,5, 300,865 y 55,551; temperatura inversa 0,06; dt 0,0002). Su significado fisico y su rango de validez no se explican en el material disponible.
-- El contenido de `requirements.txt` y de `INPUTS.tsv` no esta disponible, por lo que no se puede verificar la cadena de dependencias ni su fijacion de versiones.
-- Ausencia total de senales de comunidad (0 descargas, 0 likes) y de validacion externa; el codigo no ha sido auditado de forma independiente segun la informacion disponible.
-- Riesgo de alucinacion: no aplica al no existir componente generativo. El riesgo equivalente es el de resultados no reproducibles por datos ausentes.
-- No se documentan sesgos, pero tampoco se documenta validacion frente a casos fuera de los tres sistemas estudiados (Muller-Brown, Aib9, p53 Y220C); la generalizacion a otros sistemas no esta respaldada.
-- Antes de reutilizar el codigo conviene contactar con el autor para aclarar la licencia y solicitar los ficheros de entrada omitidos.
+- No es un modelo de lenguaje: no debe evaluarse ni desplegarse como tal.
+- Licencia no disponible: no se declara licencia en el repositorio, por lo que el uso comercial o la redistribucion requieren contactar con el autor antes de cualquier explotacion.
+- Los datos brutos de trayectorias MD no se distribuyen con el paquete; para reproducir los analisis de Aib9 y p53 hay que regenerarlos o prepararlos segun `INPUTS.tsv` y los metodos del articulo.
+- El analisis de p53 requiere ficheros de caracteristicas y observables de bolsillo que no estan incluidos; solo se pueden reproducir las graficas y el analisis de preferencia de docking con los resultados guardados.
+- La generacion de trayectorias de Muller-Brown y las simulaciones de Aib9 con OpenMM implican coste computacional y tiempo de ejecucion no triviales (250.000 pasos por trayectoria en el primer caso; aproximadamente 223 ns a 500 K en el segundo).
+- El repositorio tiene un tamano de 0,0 GB y cero descargas y likes en el momento de la consulta, lo que indica un proyecto de investigacion reciente y sin validacion externa amplia.
+- No hay informacion sobre sesgos, alucinacion ni limitaciones de idioma porque no son categorias aplicables a este tipo de software.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/ChatterjeeLab/ScooBDoob
-- Workflow OpenMM de Aib9 (shams-mehdi/aib9_openmm): https://github.com/shams-mehdi/aib9_openmm
-- Mehdi et al. (2022), referencia metodologica de Aib9: https://doi.org/10.1021/acs.jctc.2c00058
+- Flujo OpenMM publicado para Aib9: https://github.com/shams-mehdi/aib9_openmm
+- Articulo de Mehdi et al. (2022): https://doi.org/10.1021/acs.jctc.2c00058

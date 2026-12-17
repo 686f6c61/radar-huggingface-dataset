@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Ling-3.2-air-GGUF",
   "created_at": "2026-11-24T12:38:00.000Z",
-  "updated_at": "2026-12-16T02:07:00.000Z",
+  "updated_at": "2026-12-16T12:55:10.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -30,7 +30,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 10986,
+  "downloads_30d": 11331,
   "trending_score": 0,
   "parameters": 127486405600,
   "parameters_human": "127.49B",
@@ -50,5 +50,16 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Blockchain Scaling Unveiled: Layer 1 vs. Layer 2 Solutions",
+      "url": "https://www.investopedia.com/what-are-layer-1-and-layer-2-blockchain-scaling-solutions-7104877",
+      "snippet": "Aug 21, 2026 · Explore Layer 1 and Layer 2 scaling solutions, including the differences between the two, so you can understand how …"
+    },
+    {
+      "title": "Blockchain Layer 1 vs. Layer 2 Scaling Solutions - Binance",
+      "url": "https://www.binance.com/en/academy/articles/blockchain-layer-1-vs-layer-2-scaling-solutions",
+      "snippet": "Jul 20, 2026 · Learn how Layer 1 and Layer 2 scaling solutions work, their key differences, why both are essential for blockchain …"
+    }
+  ]
 }

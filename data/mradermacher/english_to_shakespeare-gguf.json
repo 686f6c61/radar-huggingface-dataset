@@ -1,0 +1,47 @@
+{
+  "schema": 2,
+  "id": "mradermacher/english_to_shakespeare-GGUF",
+  "slug": "mradermacher-english_to_shakespeare-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/english_to_shakespeare-GGUF",
+  "created_at": "2024-12-31T13:15:56.000Z",
+  "updated_at": "2026-12-17T12:03:25.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:rrmansoor/english_to_shakespeare",
+    "base_model:quantized:rrmansoor/english_to_shakespeare",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 26,
+  "trending_score": 0,
+  "parameters": 222903552,
+  "parameters_human": "222.9M",
+  "storage_bytes": 2043606144,
+  "storage_human": "2.0 GB",
+  "context_length": 512,
+  "base_model": "rrmansoor/english_to_shakespeare",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

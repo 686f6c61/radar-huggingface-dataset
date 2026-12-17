@@ -2,56 +2,54 @@
 
 ## Resumen
 
-IntentLoc-Embodied-3B es un modelo de vision-lenguaje especializado en *referring-expression pointing* sobre imagenes naturales: recibe una imagen y una expresion en lenguaje natural ("pass me the glue stick") y devuelve un punto normalizado sobre el objeto referido. Lo desarrolla el autor independiente fansunqi como variante para imagenes naturales del modelo IntentLoc-GUI-7B, dentro del trabajo *IntentLoc: Reframing GUI Grounding as Intent-Level Object Detection*, actualmente en revision.
+IntentLoc-Embodied-3B es un modelo de vision-lenguaje (VLM) especializado en *referring-expression grounding* sobre imagenes naturales: dado un enunciado en lenguaje natural ("pass me the glue stick") y una imagen, devuelve un punto normalizado sobre el objeto al que se refiere la expresion. Lo desarrolla el autor fansunqi como variante para imagenes naturales de la familia IntentLoc, cuyo otro miembro es IntentLoc-GUI-7B, orientado a interfaces graficas. El modelo parte del backbone Qwen2.5-VL-3B-Instruct (3.905 millones de parametros totales, bfloat16) y le anade una cabeza detectora especifica.
 
-La arquitectura parte del backbone Qwen2.5-VL-3B-Instruct (3.905.208.334 parametros) y le anade una cabeza detectora compuesta por fusion visual dual con gating, un encoder de 3 capas y un decoder con Crosshair Attention de 3 capas y 8 cabezas de atencion, rematado por un modulo Direct Cross-Attention Readout (DCAR) que convierte los logits de atencion cruzada en una distribucion sobre parches cuya centroide es la prediccion final. El modelo se entrena en dos etapas sobre el split de entrenamiento de RoboRefIt (35.000 expresiones de referencia en escenas interiores desordenadas) y alcanza un 88,40 % de point-in-region accuracy en RoboRefIt 2K, superando a Embodied-R1 (85,58 %) y a Qwen2.5-VL-3B zero-shot (74,90 %).
+La relevancia tecnica reside en el enfoque: en lugar de tratar el grounding como generacion de coordenadas, lo reformula como deteccion de objetos a nivel de intencion. Un token marcador en el prompt se convierte en una *query* semantica que interactua con las caracteristicas visuales mediante un decodificador con Crosshair Attention, y una lectura por atencion cruzada directa (DCAR) produce una distribucion sobre parches cuyo centroide es la prediccion. Con esta receta alcanza un 88,40 % de acierto punto-en-region en el split de test oficial de RoboRefIt 2K, frente al 74,90 % del Qwen2.5-VL-3B en zero-shot.
 
-Su relevancia es concreta: propone reformular el grounding como deteccion de objetos a nivel de intencion en lugar de generacion de coordenadas, y demuestra que una cabeza ligera sobre un VLM de 3B puede superar a baselines mas grandes en una tarea de localizacion fina para robotica de mesa. La licencia es solo para investigacion.
+Es un modelo de nicho, de investigacion, con 20 descargas y sin likes en el Hub en el momento de la consulta, pensado para tareas de robotica encarnada y localizacion visual en escenas de interior.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLM Qwen2.5-VL-3B-Instruct + cabeza detectora (fusion dual con gating, encoder de 3 capas, decoder Crosshair Attention de 3 capas con 8 cabezas, DCAR) |
-| Parametros totales | 3.905.208.334 |
+| Arquitectura | VLM Qwen2.5-VL-3B-Instruct con cabeza detectora: fusion visual dual con gating, encoder de 3 capas, decoder Crosshair Attention de 3 capas y DCAR |
+| Parametros totales | 3.905.208.334 (metadatos del Hub) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada del backbone; `max_pixels` de 1.605.632 para entrada visual) |
+| Longitud de contexto | no disponible (heredada del backbone Qwen2.5-VL-3B-Instruct; el limite de pixeles del procesador es 1.605.632) |
 | Tipos de cuantizacion | no disponible (pesos publicados en bfloat16) |
 | Idiomas soportados | en |
-| Licencia | other (pesos solo para investigacion; el codigo es MIT; hereda terminos de Qwen2.5-VL-3B-Instruct) |
-| Formato de pesos | safetensors |
+| Licencia | other (pesos para uso en investigacion; codigo MIT; hereda los terminos de Qwen2.5-VL-3B-Instruct) |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo mantiene el transformer del VLM Qwen2.5-VL-3B-Instruct congelado en la primera etapa y anade un mecanismo de *placeholder token*: se insertan los tokens especiales `<|pointer_start|>`, `<|pointer_pad|>` y `<|pointer_end|>` en el prompt, y el estado oculto de la ultima capa del token de relleno se convierte en una *query* semantica a nivel de intencion. Esa query interactua con las caracteristicas visuales mediante una fusion dual con gating, pasa por un encoder de 3 capas y un decoder de Crosshair Attention de 3 capas que enfoca progresivamente el objetivo, y finalmente el modulo DCAR transforma los logits de atencion cruzada en una distribucion sobre parches cuyo centroide es el punto predicho. La inferencia es un unico forward pass; no se usa `generate()`.
+El backbone es Qwen2.5-VL-3B-Instruct. Sobre el se anade una cabeza con fusion visual dual con gating, un encoder de 3 capas, un decoder de Crosshair Attention de 3 capas con 8 cabezas de atencion y el modulo DCAR. Se introducen tres tokens especiales (pointer_start, pointer_pad y pointer_end) que actuan como marcador de posicion: el estado oculto de la ultima capa del token marcador se convierte en la query semantica de la instruccion. La supervision no es puntual sino una gaussiana isotropica con sigma = 1,5 parches centrada en el punto anotado; segun la model card, con una distribucion uniforme sobre la caja el mismo procedimiento solo llega al 71,4 % en RoboRefIt.
 
-El entrenamiento se realizo en dos etapas sobre 2x NVIDIA H20 con DeepSpeed ZeRO-3, sobre el split de entrenamiento de RoboRefIt (35.000 expresiones de referencia en escenas interiores). La etapa 1 (warm start) entrena solo la cabeza IntentLoc y los embeddings de los nuevos tokens con el VLM congelado: 2.188 pasos, learning rate 5e-5 con coseno y 3 % de warmup, perdida patch KL + 0,1 x crosshair. La etapa 2 (SFT conjunta) entrena todos los parametros: 2.188 pasos, learning rates de 5e-6 para el backbone, 1e-6 para la cabeza y 5e-5 para los modulos crosshair, con decaimiento lineal y 10 % de warmup, y perdida 1,0 x LM + 0,5 x patch + 0,1 x crosshair. El objetivo de entrenamiento es una gaussiana isotropa con sigma de 1,5 parches centrada en el punto anotado, en lugar de la distribucion uniforme sobre caja usada en la variante GUI; segun la model card, con el objetivo uniforme la misma receta solo alcanza un 71,4 % en RoboRefIt.
+El entrenamiento se hizo en dos etapas sobre 2 GPU NVIDIA H20 con DeepSpeed ZeRO-3, usando el split de entrenamiento de RoboRefIt (35.000 expresiones referenciales de escenas interiores con desorden). La etapa 1 (warm start) congela el VLM y entrena la cabeza IntentLoc y los embeddings de los tokens nuevos, 2.188 pasos, learning rate 5e-5 con coseno y 3 % de warmup, batch global 16, con perdida KL sobre parches mas 0,1 veces la perdida de crosshair. La etapa 2 (SFT conjunto) entrena todos los parametros, 2.188 pasos, batch global 16, con learning rates diferenciados (backbone 5e-6, cabeza 1e-6, modulos crosshair 5e-5, decaimiento lineal y 10 % de warmup) y perdida combinada 1,0 LM + 0,5 parches + 0,1 crosshair. La inferencia es un unico forward pass; la clase del modelo no soporta `generate()`, hay que usar `locate()`.
 
 ## Capacidades
 
-- Localizacion de objetos por expresion de referencia en imagenes naturales: devuelve un punto normalizado (0,0 en la esquina superior izquierda) sobre el objeto referido.
-- Grounding visual a nivel de intencion: interpreta frases de accion ("pass me the glue stick") como consultas semanticas, no solo como descripciones de categoria.
-- Deteccion de objetos orientada a robotica de mesa: 66 categorias de objetos en escenas interiores desordenadas (RoboRefIt).
-- Inferencia en un unico forward pass mediante la funcion `locate()`, sin generacion autoregresiva.
-- Procesamiento de imagenes a resolucion nativa, limitado por `max_pixels` = 1.605.632.
-- No soporta tool calling, function calling, razonamiento multi-paso ni agentes.
-- No soporta vision mas alla del grounding puntual: no describe la imagen ni responde preguntas sobre ella.
-- Capacidades multilingues limitadas al ingles.
-- No soporta enumeracion ni conteo de instancias.
+- Localizacion visual por expresion referencial: devuelve un punto normalizado (0,0 en la esquina superior izquierda) sobre el objeto al que se refiere la frase.
+- Grounding de intencion a nivel de objeto, con un objetivo por expresion.
+- Procesamiento de imagenes naturales a resolucion nativa, acotada por `max_pixels` del procesador (1.605.632 para este checkpoint).
+- Integracion con el ecosistema transformers y compatible con text-generation-inference y endpoints.
+- No soporta generacion de texto libre mediante `generate()`.
+- No hay soporte documentado de tool calling, function calling, agentes, modo de razonamiento, audio ni vision mas alla de la localizacion.
+- Capacidad multilingue limitada al ingles.
 
 ## Casos de uso
 
-- Manipulacion robotica guiada por lenguaje: dado un frame de camara y una orden como "coge el pegamento", el modelo devuelve el punto en pixeles que un brazo robotico puede usar como objetivo de agarre; es su caso de uso principal y para el que fue entrenado sobre RoboRefIt.
-- Asistencia a personas con movilidad reducida: un sistema de ayuda domestica puede recibir una peticion verbal y senalar el objeto correspondiente en la vista de camara para que un operador o un manipulador actue.
-- Anotacion y verificacion de datasets de grounding: el modelo puede preetiquetar puntos sobre objetos en imagenes de interiores para acelerar el etiquetado humano, con revision posterior dado que siempre devuelve una prediccion.
-- Evaluacion de pipelines de percepcion: sirve como referencia de point-in-region accuracy en escenas de mesa para comparar sistemas de grounding bajo el protocolo de Embodied-R1.
-- Prototipado de interfaces de seleccion por voz: en una aplicacion de escritorio o movil, el usuario describe un objeto visible en una foto y el modelo calcula la coordenada para resaltarlo o seleccionarlo.
-- Investigacion en embodied AI: como componente de localizacion en arquitecturas de agentes que necesitan convertir instrucciones en coordenadas de interaccion, sustituyendo a la generacion de coordenadas por texto.
-- Automatizacion de tareas de inventario en entornos de laboratorio o cocina: localizar un objeto concreto sobre una superficie desordenada para guiar una camara o un escaner.
+- Robotica de manipulacion en mesa: un brazo robotico recibe la instruccion verbal de un operario ("pass me the glue stick") y el modelo devuelve el punto en la imagen de la camara sobre el que debe dirigir la pinza; encaja con la naturaleza de RoboRefIt, escenas interiores con objetos apilados.
+- Asistencia a personas con movilidad reducida: un sistema de control por voz traduce ordenes cotidianas en coordenadas sobre la vista de una camara montada en silla o exoesqueleto, aprovechando que el modelo acepta resolucion nativa sin reescalado.
+- Automatizacion de picking en almacen de laboratorio o taller: dado un catalogo de expresiones por categoria de objeto, el modelo localiza el ejemplar solicitado en la bandeja capturada por una camara fija.
+- Anotacion asistida de datasets de grounding: el modelo propone puntos candidatos para expresiones referenciales y un revisor humano los valida, reduciendo el coste de etiquetado en escenas de interior.
+- Evaluacion comparativa de modelos de grounding: sirve como referencia de 3B parametros con un protocolo publico (punto-en-region sobre RoboRefIt 2K) para medir mejoras de otros VLM en la misma tarea.
+- Modulo de percepcion en un pipeline de agentes encarnados: se invoca como paso intermedio que traduce una subtarea en lenguaje natural a un punto de la escena, y el planificador de alto nivel decide la accion siguiente.
+- Demostraciones interactivas de grounding visual: con el codigo del repositorio y el ejemplo de `locate()`, se puede montar una demo que muestre el punto predicho sobre imagenes de cocina o escritorio.
 
 ## Benchmarks y rendimiento
 
-Point-in-region accuracy (%) en el split de test oficial RoboRefIt 2K, siguiendo el protocolo de Embodied-R1 (la prediccion es correcta si el punto cae dentro de la region objetivo):
+Precision punto-en-region (%) en el split de test oficial RoboRefIt 2K, siguiendo el protocolo de Embodied-R1 (la prediccion es correcta si el punto cae dentro de la region objetivo). Los valores de Qwen2.5-VL, Embodied-SFT y Embodied-R1 estan citados del paper de Embodied-R1; este checkpoint obtiene 1768/2000.
 
 | Modelo | RoboRefIt 2K |
 |---|---:|
@@ -60,45 +58,45 @@ Point-in-region accuracy (%) en el split de test oficial RoboRefIt 2K, siguiendo
 | Embodied-R1 | 85,58 |
 | IntentLoc-Embodied-3B | 88,40 |
 
-El checkpoint obtiene 1.768 aciertos sobre 2.000. Los valores de Qwen2.5-VL, Embodied-SFT y Embodied-R1 estan citados del paper de Embodied-R1. No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado en la informacion disponible resultados de otros benchmarks (MMLU, HumanEval, GSM8K, etc.).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: en torno a 8 GB solo para los pesos (3,9 mil millones de parametros), mas el coste de activaciones y del procesamiento visual a resolucion nativa; el repositorio ocupa 7,8 GB.
-- Entrenado en 2x NVIDIA H20 con DeepSpeed ZeRO-3; no se documentan requisitos minimos de entrenamiento.
-- Cabe en GPUs de consumo con al menos 12-16 GB de VRAM (por ejemplo RTX 4090, RTX 4080, RTX 3090) en bfloat16; en GPUs de 8 GB seria necesario cuantizar, aunque no se publican pesos cuantizados.
-- GPUs de datacenter recomendadas para produccion: A100, H100 o H20, por el coste de atencion sobre imagenes de alta resolucion.
-- Opciones de despliegue: la model card solo documenta la libreria `transformers` junto con el paquete `intentloc` del repositorio oficial; no se mencionan vLLM, llama.cpp, Ollama ni TGI, y `generate()` no esta soportado por esta clase de modelo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita. El repo ocupa 7,8 GB y los pesos estan en bfloat16 con 3.905 millones de parametros, lo que situa la carga de pesos en torno a 8 GB; el pico real depende de la resolucion de imagen procesada (hasta 1.605.632 pixeles), no cuantificada en la informacion disponible.
+- GPU de entrenamiento documentadas: 2 x NVIDIA H20 con DeepSpeed ZeRO-3.
+- GPU recomendadas para inferencia: no disponible. Por tamano de pesos, una GPU consumer de 16 GB o mas deberia poder cargar los pesos en bfloat16, aunque no hay confirmacion en la model card.
+- Opciones de despliegue: transformers con el paquete `intentloc` del repositorio; la model card indica compatibilidad con text-generation-inference y endpoints. No se mencionan llama.cpp, Ollama ni vLLM.
+- Latencia y throughput: no disponibles. La inferencia es un unico forward pass, pero no se publican medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tarea | RoboRefIt 2K | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | RoboRefIt 2K | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| IntentLoc-Embodied-3B | 3,9 B | Referring-expression pointing en imagenes naturales | 88,40 | other (solo investigacion) | Pesos en Hugging Face, codigo MIT |
-| Embodied-R1 | no disponible | Grounding y razonamiento encarnado | 85,58 | no disponible | no disponible |
-| Embodied-SFT | no disponible | Grounding encarnado por SFT | 83,85 | no disponible | no disponible |
-| Qwen2.5-VL-3B-Instruct (zero-shot) | 3,9 B | VLM generalista | 74,90 | licencia Qwen2.5-VL | Pesos en Hugging Face |
+| IntentLoc-Embodied-3B | 3.905 M | no disponible | 88,40 | other (investigacion) | Hugging Face, 20 descargas |
+| Qwen2.5-VL-3B-Instruct | 3B | no disponible | 74,90 (zero-shot) | licencia Qwen | Hugging Face |
+| Embodied-R1 | no disponible | no disponible | 85,58 | no disponible | no disponible en la informacion |
+| Embodied-SFT | no disponible | no disponible | 83,85 | no disponible | no disponible en la informacion |
+| IntentLoc-GUI-7B | 7B (por nombre) | no disponible | no aplica (GUI) | other | Hugging Face |
 
-La comparativa se limita al benchmark publicado por el autor; no hay datos de otros benchmarks ni de modelos de grounding con los que contrastar parametros, contexto o latencia.
+La comparativa se limita a los datos del paper de Embodied-R1 citados en la model card; no se dispone de especificaciones de contexto, licencia ni disponibilidad de Embodied-R1 y Embodied-SFT.
 
 ## Limitaciones y advertencias
 
-- Grounding de un unico objeto por expresion: no puede enumerar ni contar instancias.
-- Entrenado solo en escenas interiores de mesa (RoboRefIt, 66 categorias); imagenes de exterior, medicas o de documentos quedan fuera de distribucion.
-- Siempre devuelve un punto: no puede abstenerse cuando la expresion no corresponde a ningun objeto de la imagen, lo que genera falsos positivos silenciosos.
-- Los objetivos pequenos y muy ocluidos son el principal modo de fallo segun la model card.
-- Solo soporta ingles.
-- Licencia de pesos restringida a uso de investigacion; el uso comercial requiere revisar los terminos heredados de Qwen2.5-VL-3B-Instruct.
-- El codigo se distribuye bajo MIT, pero los datos de entrenamiento y evaluacion (RoboRefIt) los redistribuyen sus autores originales, no este repositorio.
-- No soporta `generate()`; la integracion debe hacerse a traves de la funcion `locate()` del paquete `intentloc`, lo que limita el uso con servidores de inferencia estandar.
-- Las imagenes no deben redimensionarse previamente: la entrada va a resolucion nativa acotada por `max_pixels`.
-- Riesgo de alucinacion de punto: al no poder abstenerse, en produccion conviene anadir un umbral de confianza externo basado en la distribucion de parches.
-- El paper esta en revision y la informacion de citacion esta incompleta; no hay resultados de benchmarks independientes.
+- Localiza un solo objeto por expresion; no enumera ni cuenta instancias.
+- Entrenado en escenas interiores de sobremesa (RoboRefIt, 66 categorias de objeto); no es un detector de proposito general y las imagenes exteriores, medicas o de documentos quedan fuera de distribucion.
+- Siempre devuelve un punto: no puede abstenerse cuando la expresion no corresponde a ningun objeto de la imagen.
+- Los objetivos pequenos y muy ocluidos son el principal modo de fallo.
+- No soporta `generate()`; hay que usar `locate()` y pasar `system_message=REG_SYSTEM_MESSAGE`. No se debe preescalar la imagen.
+- Licencia "other": los pesos son para uso en investigacion, el codigo es MIT y se heredan los terminos de Qwen2.5-VL-3B-Instruct. Conviene revisar las condiciones antes de cualquier uso comercial.
+- Los datos de entrenamiento y evaluacion (RoboRefIt) los redistribuyen sus autores originales, no este repositorio.
+- El paper y la informacion de citacion estan pendientes de publicacion ("under review"), por lo que no hay referencia revisada por pares.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; al devolver siempre un punto, existe el riesgo de senalar un objeto incorrecto con apariencia plausible.
+- El modelo solo declara soporte de ingles.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/fansunqi/IntentLoc-Embodied-3B
-- Repositorio de codigo: https://github.com/fansunqi/IntentLoc
+- Hugging Face: https://huggingface.co/fansunqi/IntentLoc-Embodied-3B
+- Codigo: https://github.com/fansunqi/IntentLoc
+- Pagina del proyecto: https://intentloc.vercel.app/
 - Modelo hermano (GUI): https://huggingface.co/fansunqi/IntentLoc-GUI-7B
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-VL-3B-Instruct
+- Backbone: https://huggingface.co/Qwen/Qwen2.5-VL-3B-Instruct

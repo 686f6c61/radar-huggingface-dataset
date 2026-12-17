@@ -2,92 +2,90 @@
 
 ## Resumen
 
-`rskill-playbook-stage_for_manipulation` es un artefacto de robótica publicado por OpenRAL en Hugging Face bajo el pipeline `robotics`. No es un modelo neural: es un `rSkill` de tipo `playbook`, es decir, un procedimiento de decisión simbólico en formato Markdown (`PLAYBOOK.md`) que el razonador del sistema OpenRAL inyecta en su prompt de sistema y ejecuta paso a paso. Su función concreta es llevar al robot hasta la pose de prensión (`pre-grasp` / `starting_pose`) declarada por una habilidad de manipulación y verificarla antes de que se ejecute la política de agarre.
+`rskill-playbook-stage_for_manipulation` es un artefacto de tipo playbook del proyecto OpenRAL, identificado como `rskill` con rol `s2` y `kind: playbook`. No es un modelo neuronal: no contiene pesos ni se entrena. Su contenido operativo es un documento `PLAYBOOK.md` que el razonador del sistema inyecta en su prompt de sistema y sigue como procedimiento operativo estandar (SOP).
 
-El problema que resuelve es acotado pero recurrente en manipulación robótica: los fallos de agarre provocados por una pose inicial incorrecta. El playbook compone herramientas que el sistema ya posee (`resolve_place`, `execute_rskill`, `query_scene`, `memory_write`) sobre una habilidad de aproximación con conciencia de colisiones (MoveGroup), opcionalmente desplazando una base móvil para situar el objetivo dentro del espacio de trabajo del brazo. No contiene pesos, no emite acciones y no tiene autoridad de actuación: toda orden de movimiento pasa por `execute_rskill`, el chunk de acciones y el kernel de seguridad en C++.
+El playbook resuelve un problema concreto de robótica manipulativa: antes de ejecutar una política de agarre, el robot debe situarse en la pose de pre-agarre (`starting_pose`) declarada por la skill de manipulación y verificar que efectivamente está en ella. De este modo se reducen los fallos de agarre causados por una pose inicial incorrecta. Para ello compone herramientas ya existentes del sistema (`resolve_place`, `execute_rskill`, `query_scene`, `memory_write`) y una skill de aproximación con conciencia de colisiones basada en MoveIt.
 
-Es relevante ahora porque ejemplifica una tendencia en robótica open source: separar la lógica de decisión de alto nivel (procedimientos legibles y versionables) de las políticas neuronales y del control de bajo nivel. Al ser agnóstico al embodiment (`embodiment_tags: ["any"]`) y estar bajo Apache-2.0, puede reutilizarse como plantilla de orquestación en stacks heterogéneos, siempre que el robot disponga de cámara.
+Es relevante porque ilustra un patrón de diseño en robótica basada en agentes: separar la lógica de decisión simbólica (contenido, editable y versionable) de la política neuronal y del kernel de seguridad de actuación. El playbook no tiene autoridad de actuación; todo movimiento que dispara pasa por `execute_rskill`, un chunk de acción y un kernel de seguridad en C++.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo neural; playbook simbólico en Markdown) |
-| Parametros totales | 0 (sin pesos) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (depende del contexto del razonador que lo inyecta) |
-| Tipos de cuantizacion | no disponible (sin pesos; `dtype: fp32` declarado en metadatos) |
-| Idiomas soportados | en |
-| Licencia | Apache-2.0 (contenido y código; sin pesos) |
-| Formato de pesos | no disponible (no hay pesos; el runtime es `PLAYBOOK.md`) |
+| Arquitectura | No aplica: playbook simbólico (documento `PLAYBOOK.md`), sin red neuronal |
+| Parametros totales | No disponible (sin pesos) |
+| Parametros activos | No aplica |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No aplica (sin pesos) |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | No aplica (sin pesos); el runtime es `PLAYBOOK.md` |
 
-Otros metadatos declarados: `kind: playbook`, `role: s2`, `actions: [plan]`, `chunk_size: 1`, `actuators_required: []`, `runtime: pytorch`, `latency_ms: 5000.0`, `min_vram_gb: null`, `embodiment_tags: ["any"]`, `capabilities_required: has_vision: true`, `playbook.max_steps: 8`.
+Datos adicionales del manifiesto: `kind: playbook`, `role: s2`, `actions: [plan]`, `chunk_size: 1`, `actuators_required: []`, `playbook.max_steps: 8`, `runtime: pytorch`, `dtype: fp32`, `latency_ms: 5000.0`, `min_vram_gb: null`, `embodiment_tags: ["any"]`, `capabilities_required: has_vision: true`.
 
 ## Arquitectura y entrenamiento
 
-No hay arquitectura de red ni entrenamiento. El artefacto es un documento de procedimiento escrito a mano; la model card indica explícitamente "hand-authored, not trained, so no weights and no upstream model". El autor modifica el comportamiento editando `PLAYBOOK.md` y subiendo la `version`, y la trazabilidad se apoya en un registro de decisión de autoría enlazado mediante `paper_url`.
+No hay arquitectura neuronal ni entrenamiento. El artefacto es un procedimiento de decisión simbólico escrito a mano; su procedencia es el registro de decisión de autoría enlazado mediante `paper_url`, y no existe modelo upstream. Para modificar su comportamiento se edita `PLAYBOOK.md` y se incrementa la versión.
 
-El mecanismo de ejecución es una inyección en el prompt de sistema del razonador, que sigue el SOP y compone herramientas preexistentes. El contrato observación-acción es nulo: un playbook no emite chunks de `Action`, no requiere actuadores y su salida es la secuencia de llamadas a herramientas acotada por `playbook.max_steps: 8`. Las condiciones de disparo y finalización están declaradas en el manifiesto: se activa cuando una habilidad de manipulación declara una `starting_pose` o `pre-grasp` en la que el robot no se encuentra, y se considera terminado cuando el robot está en esa pose, verificada y listo para despachar la manipulación. El rol `s2` implica que nunca se despacha mediante `ExecuteRskill`.
+El flujo que describe el playbook es el siguiente: lee la `starting_pose` de la skill de manipulación objetivo, opcionalmente navega una base móvil para situar el objetivo dentro del espacio de trabajo del brazo, lleva el brazo al pre-agarre mediante la skill de aproximación con conciencia de colisiones de MoveGroup, confirma la pose con `query_scene` y solo entonces devuelve el control. El disparador (`playbook.trigger`) es que una skill de manipulación declare una `starting_pose` o pre-agarre en la que el robot no se encuentra; el predicado de finalización (`playbook.done_predicate`) es que el robot esté en esa pose verificada y listo para despachar la manipulación.
+
+Un detalle de diseño destacable es que el playbook es `role: s2` y nunca se despacha mediante `ExecuteRskill`. No emite chunks de acción y no requiere actuadores (`actuators_required: []`, `chunk_size: 1`). Su salida es la secuencia de llamadas a herramientas que el razonador realiza siguiendo el SOP, acotada por `playbook.max_steps` (8 pasos). Está condicionado por `capabilities_required` con `has_vision: true`, de modo que el cargador lo filtra en robots sin cámara, ya que la verificación del pre-agarre requiere visión; el movimiento del brazo y la navegación se controlan en tiempo de ejecución mediante las herramientas compuestas.
 
 ## Capacidades
 
-- Orquestación de movimiento hacia una pose de prensión declarada por otra habilidad, con verificación previa a la ejecución de la política de manipulación.
-- Navegación opcional de base móvil para colocar el objetivo dentro del espacio de trabajo del brazo antes de la aproximación.
-- Aproximación al pre-grasp mediante una habilidad de aproximación con conciencia de colisiones (MoveGroup).
-- Verificación de pose mediante `query_scene` antes de ceder el control.
-- Composición de herramientas: `resolve_place`, `execute_rskill`, `query_scene`, `memory_write`.
-- Registro en memoria del estado alcanzado (`memory_write`) para pasos posteriores del razonador.
-- Agnóstico al embodiment: declaración explícita del comodín `embodiment_tags: ["any"]`, con filtrado en carga para robots sin cámara.
-- Sin soporte de tool calling propio, agentes autónomos, multilingüismo ni modos de razonamiento extendido más allá de lo que aporte el razonador anfitrión.
+- Planificación simbólica de una secuencia de pasos para llevar el robot a una pose de pre-agarre declarada.
+- Composición de herramientas existentes: `resolve_place`, `execute_rskill`, `query_scene` y `memory_write`.
+- Navegación opcional de base móvil para colocar el objetivo dentro del espacio de trabajo del brazo.
+- Aproximación del brazo mediante una skill de MoveGroup con conciencia de colisiones.
+- Verificación de pose mediante `query_scene` antes de ceder el control a la política de manipulación.
+- Escritura de memoria (`memory_write`) para registrar el estado o el resultado de la verificación.
+- Agnóstico al embodiment: declara explícitamente el comodín `embodiment_tags: ["any"]`.
+- Requiere visión (`has_vision: true`) para la verificación del pre-agarre.
+- No soporta tool calling genérico fuera del conjunto de herramientas del sistema OpenRAL, ni generación de texto libre, ni capacidades multimodales propias.
 
 ## Casos de uso
 
-- Recogida de objetos en mesa con brazo fijo: el playbook lee la `starting_pose` de la habilidad de agarre, aproxima el brazo por la ruta libre de colisiones y verifica con `query_scene` antes de lanzar la política, reduciendo fallos por pose inicial desalineada.
-- Manipulación con base móvil en almacén: antes de agarrar, desplaza la base para que el objetivo entre en el espacio de trabajo del brazo, evitando agarres al límite de alcance que degradan la precisión.
-- Recuperación tras fallo de agarre: al reintentar una habilidad que declara pre-grasp, el playbook reubica el robot en la pose correcta en lugar de repetir la política desde una posición arbitraria.
-- Encadenado de habilidades heterogéneas: en una secuencia pick-and-place con varias habilidades de distintos proveedores, normaliza la transición entre ellas garantizando que cada una arranca desde su pose declarada.
-- Puesta a punto de nuevas políticas de manipulación: sirve como capa de staging reproducible para evaluar políticas aisladas del error de posicionamiento inicial.
-- Estandarización en flotas multirobot: con `embodiment_tags: ["any"]`, un mismo procedimiento de staging se reutiliza en brazos de distintos fabricantes siempre que dispongan de cámara y de las herramientas compuestas.
-- Plantilla de autoría de nuevos playbooks: su estructura (trigger, done_predicate, max_steps, composición de herramientas) sirve de referencia para escribir procedimientos S2 adicionales.
+- Preparación de agarre en manipulación de laboratorio: antes de ejecutar una política de agarre sobre un objeto (por ejemplo, un cuenco negro, según el ejemplo de `PLAYBOOK.md`), el playbook sitúa el brazo en el pre-agarre declarado y verifica la pose, reduciendo fallos de agarre por pose inicial incorrecta.
+- Integración en un pipeline de razonador robótico: el sistema inyecta `PLAYBOOK.md` en el prompt de sistema y el razonador sigue el SOP llamando a las herramientas disponibles, con un límite de 8 pasos por ejecución.
+- Robots con base móvil y brazo: el playbook navega la base para que el objetivo quede dentro del espacio de trabajo del brazo antes de aproximarse, lo que permite manipular objetos fuera del alcance inicial.
+- Verificación previa a la ejecución de skills: como paso de control de calidad, `query_scene` confirma la pose antes de despachar la manipulación, evitando ejecutar políticas de agarre en condiciones no válidas.
+- Registro de estado para recuperación: mediante `memory_write`, el resultado de la verificación y la pose alcanzada quedan registrados para pasos posteriores del razonador o para depuración.
+- Estandarización de procedimientos entre robots: al ser agnóstico al embodiment (`embodiment_tags: ["any"]`) y estar condicionado solo por `has_vision`, el mismo playbook puede cargarse en distintos robots con cámara y las mismas herramientas disponibles.
+- Autoría y mantenimiento de procedimientos: al ser contenido editable (`PLAYBOOK.md`) y no código, un ingeniero puede ajustar el SOP y versionarlo sin reentrenar ninguna política.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente `Evaluation: N/A` y que un playbook no produce salida de política evaluable con benchmarks. El único dato cuantitativo declarado es `latency_ms: 5000.0` como estimación de latencia en los metadatos.
+No se han publicado resultados de benchmarks en la informacion disponible. La propia model card indica que no hay ficheros `eval/*.json` y que un playbook no produce salida de política evaluable con benchmarks. El único dato de rendimiento declarado en el manifiesto es `latency_ms: 5000.0`.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica al playbook en sí (`min_vram_gb: null`, sin pesos). El consumo lo determina el razonador que lo inyecta y las habilidades compuestas.
-- GPU: no disponible para este artefacto; depende del razonador anfitrión y de las políticas de manipulación ejecutadas.
-- GPU de consumo: irrelevante para el playbook; la viabilidad depende del stack completo de OpenRAL.
-- Despliegue: instalación como `rSkill` en el runtime de OpenRAL; carga mediante `RSkillManifest.from_yaml` y ejecución por el razonador con inyección de `PLAYBOOK.md` en el prompt de sistema. No se despliega con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: `latency_ms: 5000.0` declarada en el manifiesto; el throughput efectivo depende de las llamadas a herramientas y del movimiento físico del robot.
-- Requisito funcional: robot con cámara (`has_vision: true`); en caso contrario el loader descarta la habilidad.
+- VRAM: no disponible (`min_vram_gb: null`); el artefacto no tiene pesos y su tamaño de repositorio es de 0.0 GB.
+- GPU: no se requiere GPU específica para el playbook en sí; el runtime declarado es `pytorch` con `dtype: fp32`, pero el playbook es contenido inyectado en el prompt del razonador.
+- GPU de consumo: no aplica al playbook; los requisitos reales vendrán del modelo del razonador y de las herramientas compuestas (MoveIt, percepción).
+- Despliegue: carga mediante `RSkillManifest.from_yaml("rskills/stage-for-manipulation/rskill.yaml")` en el sistema OpenRAL; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: `latency_ms: 5000.0` declarada en el manifiesto; no se proporcionan datos de throughput.
+- Sensores: ninguno directo; las herramientas compuestas declaran sus propias necesidades. Se requiere `has_vision: true` en el robot.
 
 ## Comparativa con modelos similares
 
-| Artefacto | Tipo | Parametros | Contexto | Licencia | Estado |
-|---|---|---|---|---|---|
-| `OpenRAL/rskill-playbook-stage_for_manipulation` | Playbook S2 (sin pesos) | 0 | no disponible | Apache-2.0 | Publicado |
-| `OpenRAL/rskill-find-object` (referenciado en tests) | rSkill, presumiblemente playbook | 0 | no disponible | Apache-2.0 (segun repositorio) | En arbol del repositorio |
-| Políticas de manipulación neuronales (categoría genérica) | Política visuomotora | no disponible | no disponible | variable | no disponible |
-
-No se dispone de información sobre modelos comparables de la misma categoría con parámetros, contexto y rendimiento verificables; la comparación con políticas neuronales de manipulación no es homogénea porque este artefacto no ejecuta control.
+No disponible. La información proporcionada no incluye otros playbooks o skills de OpenRAL con los que comparar parámetros, contexto, rendimiento o disponibilidad.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no genera texto, no razona por sí mismo y no puede evaluarse con MMLU, HumanEval, GSM8K ni métricas equivalentes.
-- Depende por completo del razonador anfitrión y de la disponibilidad de las herramientas `resolve_place`, `execute_rskill`, `query_scene` y `memory_write`.
-- Requiere cámara en el robot; sin `has_vision` el loader lo filtra y la verificación de pre-grasp no puede completarse.
-- Acotado a `max_steps: 8`: escenarios que requieran más pasos de replanificación quedan fuera del procedimiento.
-- Solo en inglés (`language: en`); no hay versiones en otros idiomas.
-- Sin datos de sesgo ni de alucinación aplicables al no ser un modelo estadístico, pero la lógica simbólica puede quedar desalineada con escenas reales si `query_scene` devuelve información incompleta.
-- Sin autoridad de actuación: cualquier movimiento pasa por el kernel de seguridad en C++; el playbook no puede saltarse esas comprobaciones.
-- Sin métricas publicadas de tasa de éxito en agarre ni de reducción de fallos; la afirmación de mejora es cualitativa.
-- Licencia Apache-2.0 permite uso comercial del contenido, pero no cubre los pesos ni las licencias de las habilidades y políticas compuestas, que deben verificarse por separado.
-- Cero descargas y cero likes en el momento de la consulta: sin validación comunitaria ni informes de uso en producción.
+- No es un modelo neuronal: no genera texto ni acciones por sí mismo; su comportamiento depende íntegramente del razonador que lo ejecuta y de las herramientas disponibles.
+- Requiere visión (`has_vision: true`); el cargador lo filtra en robots sin cámara.
+- Acotado a un máximo de 8 pasos (`playbook.max_steps`), lo que limita la complejidad de las secuencias que puede orquestar.
+- Depende de que la skill de manipulación declare correctamente su `starting_pose`; una declaración errónea produce una preparación incorrecta.
+- No tiene autoridad de actuación: todo movimiento pasa por `execute_rskill`, chunks de acción y el kernel de seguridad en C++; no debe despacharse mediante `ExecuteRskill`.
+- Idioma único: inglés (`en`).
+- Licencia Apache-2.0 para código y contenido; sin pesos, por lo que no hay restricciones adicionales de pesos.
+- No se han publicado evaluaciones ni benchmarks; el rendimiento real en producción no está cuantificado más allá de la latencia declarada.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación comunitaria.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/OpenRAL/rskill-playbook-stage_for_manipulation
-- Repositorio del rSkill en GitHub: https://github.com/OpenRAL/openral/tree/master/rskills/stage-for-manipulation/
-- `PLAYBOOK.md` (incluido en el repositorio del modelo): https://huggingface.co/OpenRAL/rskill-playbook-stage_for_manipulation/blob/main/PLAYBOOK.md
+- `PLAYBOOK.md` (referenciado en la model card): https://huggingface.co/OpenRAL/rskill-playbook-stage_for_manipulation/blob/main/PLAYBOOK.md
+- Diagrama de vista previa (referenciado en la model card): https://huggingface.co/OpenRAL/rskill-playbook-stage_for_manipulation/blob/main/media/preview.png
+- Manifiesto de ejemplo (ruta citada en la model card): `rskills/stage-for-manipulation/rskill.yaml`
+- No se han encontrado en la información proporcionada otros enlaces a papers, blogs, repositorios o demos.

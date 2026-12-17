@@ -2,99 +2,82 @@
 
 ## Resumen
 
-BlazePose-rs es un repositorio de conversiones a ONNX de los modelos BlazePose de Google MediaPipe, publicadas por el desarrollador michele-xilo para su uso desde el crate de Rust `blazepose-rs`. No se trata de un modelo de lenguaje, sino de un conjunto de ocho redes neuronales especializadas en deteccion de puntos clave (keypoint detection): un detector de personas, tres variantes del estimador de landmarks corporales (lite, full y heavy), un detector de palmas, dos variantes del estimador de landmarks de mano (lite y full) y un modelo de recorte de mano.
+`michele-xilo/blazepose-rs` es un repositorio de conversiones a ONNX de los modelos BlazePose de Google MediaPipe, tanto para estimacion de pose corporal como para seguimiento de manos. No es un modelo de lenguaje ni una red neuronal entrenada por el autor: se trata de un empaquetado de pesos ya existentes en MediaPipe, redistribuidos en formato ONNX para su uso en entornos fuera del ecosistema TensorFlow Lite de Google. El repositorio incluye ocho ficheros: detector de persona, tres variantes del estimador de landmarks corporales (lite, full, heavy), detector de palma, dos variantes de landmarks de mano (lite, full) y un modelo de re-crop de mano.
 
-El paquete resuelve un problema de integracion: los modelos originales de MediaPipe se distribuyen habitualmente en formato TFLite y estan pensados para ejecutarse dentro del ecosistema MediaPipe. Estas conversiones permiten ejecutar el pipeline completo de pose corporal y hand tracking con el runtime ONNX Runtime desde Rust, sin depender de las dependencias nativas de MediaPipe. El repositorio ocupa aproximadamente 0,1 GB y esta publicado bajo licencia Apache 2.0, la misma que los modelos originales de Google.
-
-La relevancia es practica y de nicho: para desarrolladores que construyen aplicaciones de vision por computador en Rust (o en cualquier lenguaje con bindings a ONNX Runtime) y necesitan estimacion de pose en tiempo real sin incorporar MediaPipe como dependencia. No hay informacion publicada sobre el numero de parametros, la longitud de contexto (no aplica, al no ser un modelo generativo) ni los idiomas soportados.
+La relevancia de este paquete es practica: permite ejecutar el pipeline completo de BlazePose (deteccion, estimacion y refinamiento) en runtimes ONNX como ONNX Runtime, sin depender de MediaPipe ni de TFLite. El tamano total del repositorio es de aproximadamente 0,1 GB, lo que indica modelos ligeros orientados a inferencia en tiempo real. La licencia declarada es Apache 2.0, heredada de los modelos originales de Google.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Redes convolucionales especificas de tarea (detectores y estimadores de landmarks de BlazePose/MediaPipe), exportadas a ONNX |
+| Arquitectura | Redes convolucionales especificas de MediaPipe BlazePose (detector, estimador de landmarks, re-crop); arquitectura exacta no disponible en la informacion proporcionada |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no generativo) |
-| Tipos de cuantizacion | no disponible (los ficheros se distribuyen en ONNX; no se documentan variantes cuantizadas) |
-| Idiomas soportados | no disponible (no aplica; el modelo procesa imagenes, no texto) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (ficheros ONNX; el autor no detalla precisiones) |
+| Idiomas soportados | no disponible (modelo de vision, independiente del idioma) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`.onnx`) |
-
-Ficheros incluidos en el repositorio:
-
-| Fichero | Funcion |
-|---|---|
-| `blazepose_detector.onnx` | Detector de personas |
-| `blazepose_pose_estimator_lite.onnx` | Landmarks corporales, variante lite |
-| `blazepose_pose_estimator_full.onnx` | Landmarks corporales, variante full |
-| `blazepose_pose_estimator_heavy.onnx` | Landmarks corporales, variante heavy |
-| `palm_detection.onnx` | Detector de palmas |
-| `hand_landmark_lite.onnx` | Landmarks de mano, variante lite |
-| `hand_landmark_full.onnx` | Landmarks de mano, variante full |
-| `hand_recrop.onnx` | Recorte de mano |
+| Formato de pesos | ONNX (8 ficheros `.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-Los modelos son las redes originales de BlazePose dentro de MediaPipe, convertidas a ONNX. BlazePose emplea una arquitectura en dos etapas: primero un detector de region de interes (el detector de personas o el detector de palmas) localiza al sujeto en la imagen, y despues un estimador de landmarks predice las coordenadas de los puntos clave sobre el recorte. En el caso de las manos, el pipeline incluye ademas un modelo de recorte (`hand_recrop`) que refina la region de interes antes de la estimacion final. Las tres variantes del estimador corporal (lite, full, heavy) intercambian precision por coste computacional, de menor a mayor capacidad.
+El repositorio agrupa los componentes del pipeline BlazePose de MediaPipe: un detector de persona (`blazepose_detector.onnx`), tres estimadores de landmarks corporales con distintos compromisos de precision y coste computacional (`lite`, `full`, `heavy`), un detector de palma (`palm_detection.onnx`), dos estimadores de landmarks de mano (`hand_landmark_lite.onnx`, `hand_landmark_full.onnx`) y un modelo de re-crop (`hand_recrop.onnx`) que refina la region de interes de la mano antes de la estimacion final.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de ajuste como RLHF o DPO; estos datos corresponden a los modelos originales de Google y no se reproducen en la model card del repositorio. La innovacion tecnica del paquete es la propia conversion a ONNX, que habilita su ejecucion con ONNX Runtime y facilita el despliegue multiplataforma desde Rust mediante el crate `blazepose-rs`.
+No se dispone de informacion sobre el entrenamiento, el numero de tokens o muestras, la composicion del dataset ni el uso de tecnicas de ajuste como RLHF o DPO, ya que no aplica a este tipo de modelos y el autor no la documenta. La innovacion relevante es la conversion a ONNX de pesos originalmente distribuidos en TFLite por Google, lo que facilita su integracion en aplicaciones Rust, Python u otros lenguajes con soporte de ONNX Runtime.
 
 ## Capacidades
 
-- Deteccion de personas en imagen: el modelo `blazepose_detector` localiza la region del cuerpo antes de la estimacion.
-- Estimacion de landmarks corporales en tres niveles de calidad (lite, full, heavy), con puntos clave del cuerpo humano.
-- Deteccion de palmas de la mano mediante `palm_detection`.
-- Estimacion de landmarks de mano en dos variantes (lite, full), con refinamiento mediante `hand_recrop`.
-- Ejecucion sobre ONNX Runtime, lo que permite integrar el pipeline en aplicaciones Rust y en otros lenguajes con bindings a ONNX.
-- Procesamiento de imagenes y video frame a frame; no es un modelo generativo ni soporta texto.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: son modelos de vision puros.
+- Estimacion de pose corporal: deteccion de persona y prediccion de landmarks corporales en tres variantes de coste y precision.
+- Seguimiento de manos: deteccion de palma, estimacion de landmarks de mano y re-crop para refinamiento.
+- Inferencia en tiempo real: modelos ligeros (lite, full, heavy) pensados para ejecucion en CPU o GPU de consumo.
+- Independencia de framework: ejecutable con ONNX Runtime en multiples plataformas.
+- No soporta generacion de texto, razonamiento, codigo, tool calling ni agentes.
+- No dispone de modo de razonamiento ni capacidades de audio.
 
 ## Casos de uso
 
-- Analisis de movimiento deportivo: el pipeline detector + estimador corporal permite extraer la posicion de las articulaciones por fotograma en videos de entrenamiento, y la variante heavy se usaria cuando la precision del landmark prima sobre la latencia.
-- Control por gestos en aplicaciones de escritorio: el detector de palmas y los landmarks de mano permiten reconocer gestos en tiempo real con la variante lite, adecuada para bucles de captura de webcam con presupuesto de computo ajustado.
-- Aplicaciones de realidad aumentada o filtros: los landmarks corporales y de mano sirven para anclar elementos virtuales sobre el cuerpo o las manos del usuario, con el modelo de recorte refinando la region de la mano.
-- Ergonomia y prevencion de riesgos laborales: el estimador corporal puede monitorizar posturas en puestos de trabajo a partir de camaras fijas, detectando desviaciones posturales de forma continua.
-- Telemedicina y rehabilitacion: el seguimiento de landmarks permite registrar la amplitud de movimiento de un paciente durante ejercicios guiados, comparando la trayectoria de las articulaciones entre sesiones.
-- Herramientas de anotacion de datasets de vision: el pipeline puede preanotar automaticamente puntos clave en imagenes para que un anotador humano los corrija, acelerando la creacion de datasets de pose.
-- Integracion en aplicaciones Rust de vision embebida: al ser ficheros ONNX, el pipeline puede desplegarse con ONNX Runtime en dispositivos con recursos limitados usando las variantes lite.
+- Analisis de movimiento deportivo: el estimador de landmarks corporales `full` o `heavy` permite extraer articulaciones en video de entrenamiento para calcular angulos y posturas, con la variante `lite` como opcion para dispositivos con recursos limitados.
+- Control por gestos en interfaces: el pipeline de mano (deteccion de palma, landmarks y re-crop) permite reconocer gestos en tiempo real para aplicaciones de escritorio o web sin depender de MediaPipe.
+- Rehabilitacion y fisioterapia: el seguimiento de pose corporal en video permite monitorizar rangos de movimiento y comparar sesiones, usando ONNX Runtime para desplegar en hardware variado.
+- Realidad aumentada ligera: los landmarks de mano y cuerpo sirven para superponer elementos virtuales sobre el usuario en aplicaciones moviles o de escritorio.
+- Analisis ergonomico en entornos industriales: la variante `heavy` puede emplearse en estaciones de trabajo para estimar posturas y detectar riesgos ergonomicos en video.
+- Integracion en aplicaciones Rust: el nombre del repositorio (`blazepose-rs`) sugiere uso con el crate `ort` de ONNX Runtime para Rust, permitiendo pipelines de vision sin dependencias de Python.
+- Prototipado de investigacion en vision por computador: los ocho ficheros ONNX permiten reproducir el pipeline BlazePose en entornos de investigacion con control total sobre el runtime.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de precision, latencia ni comparaciones con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El repositorio ocupa 0,1 GB en total, lo que sugiere modelos de pocos megabytes cada uno, pero no se documenta el consumo de memoria en inferencia.
-- GPU recomendadas: no disponible. Al ejecutarse con ONNX Runtime, puede usar aceleracion por GPU (CUDA, DirectML, TensorRT) o CPU, pero no hay recomendaciones publicadas.
-- Cabe en GPU de consumo: probablemente si, dado el tamano reducido del repositorio y la naturaleza de los modelos BlazePose originales, pero no hay confirmacion en la informacion proporcionada.
-- Opciones de despliegue: ONNX Runtime (principal), y el crate de Rust `blazepose-rs` como envoltorio. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de vision de este tipo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; el tamano total del repositorio es de aproximadamente 0,1 GB, lo que sugiere huella de memoria muy reducida.
+- GPU recomendadas: no disponible; por el tamano de los modelos, cualquier GPU moderna (incluidas integradas) deberia ser suficiente.
+- Cabe en GPU de consumo: si, previsiblemente en cualquier GPU de consumo e incluso en CPU.
+- Opciones de despliegue: ONNX Runtime (Python, Rust via `ort`, C++, etc.); no se documentan otras opciones como vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Formato | Licencia | Contexto / entrada | Disponibilidad |
-|---|---|---|---|---|---|
-| BlazePose-rs (este repositorio) | Deteccion de pose y manos | ONNX | Apache 2.0 | Imagenes (no aplica contexto) | Hugging Face |
-| MediaPipe BlazePose original | Deteccion de pose y manos | TFLite | Apache 2.0 | Imagenes | Repositorio de Google MediaPipe |
-| MediaPipe Hands original | Landmarks de mano | TFLite | Apache 2.0 | Imagenes | Repositorio de Google MediaPipe |
+| Modelo | Tipo | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `michele-xilo/blazepose-rs` | BlazePose (cuerpo y mano) | ONNX | Apache 2.0 | Hugging Face |
+| MediaPipe BlazePose (Google) | BlazePose (cuerpo y mano) | TFLite | Apache 2.0 | GitHub MediaPipe |
+| YOLO-Pose (Ultralytics) | Estimacion de pose | PyTorch / ONNX | AGPL-3.0 (Ultralytics) | GitHub / Hugging Face |
+| OpenPose | Estimacion de pose multi-persona | Caffe / PyTorch | Licencia propia (uso no comercial) | GitHub |
 
-La comparativa se limita a los modelos originales de los que derivan estas conversiones, ya que no se dispone de datos de rendimiento ni de otros modelos comparables en la informacion proporcionada. La diferencia principal frente a los originales es el formato (ONNX frente a TFLite) y el ecosistema de ejecucion (ONNX Runtime y Rust frente a MediaPipe).
+La comparativa se limita a caracteristicas generales: el paquete de `michele-xilo/blazepose-rs` se distingue por ofrecer BlazePose en ONNX con licencia Apache 2.0, mientras que MediaPipe lo distribuye en TFLite y otras alternativas como YOLO-Pose u OpenPose tienen licencias mas restrictivas o arquitecturas distintas.
 
 ## Limitaciones y advertencias
 
-- No se han publicado evaluaciones de sesgo ni de equidad en el repositorio; la model card remite a las model cards de Google para conocer los usos previstos y la evaluacion de equidad de cada modelo original.
-- Riesgo de fallo en condiciones de oclusion, iluminacion adversa o poses atipicas, inherente a los modelos BlazePose originales; no se documenta en el repositorio.
-- No hay informacion sobre el rendimiento en distintos grupos demograficos, tipos de cuerpo o condiciones de captura.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar las model cards originales de Google antes de desplegar, tal como indica el autor.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en produccion ni validacion por parte de la comunidad.
-- No se documentan procesos de cuantizacion ni optimizaciones de latencia; el rendimiento real dependera del runtime y del hardware elegidos.
-- Al ser una conversion no oficial, no hay garantia de equivalencia numerica exacta con los modelos TFLite originales de MediaPipe.
+- Sesgos conocidos: no se documentan en la informacion proporcionada; el autor remite a las model cards de Google para evaluaciones de equidad.
+- Riesgo de alucinacion: no aplica (modelo de vision, no generativo).
+- Limitaciones de contexto o idioma: no aplica; el rendimiento puede degradarse en condiciones de oclusion, iluminacion pobre o poses atipicas, segun el comportamiento habitual de BlazePose.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor recomienda leer las model cards de Google antes de desplegar.
+- Caveat importante: el repositorio no documenta precisiones de los ficheros ONNX ni resultados de validacion; el uso en produccion deberia acompanarse de pruebas propias.
+- El nombre del repositorio en la URL de Hugging Face (`blazepose-rs`) difiere del comando de descarga de la model card (`blazepose-onnx`), lo que puede causar confusion.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/michele-xilo/blazepose-rs
-- Crate de Rust `blazepose-rs`: https://github.com/michele-xilo/blazepose-rs
-- MediaPipe (Google AI Edge): https://github.com/google-ai-edge/mediapipe
+- Hugging Face: https://huggingface.co/michele-xilo/blazepose-rs
+- MediaPipe (GitHub): https://github.com/google-ai-edge/mediapipe
 - Licencia Apache 2.0 de MediaPipe: https://github.com/google-ai-edge/mediapipe/blob/master/LICENSE

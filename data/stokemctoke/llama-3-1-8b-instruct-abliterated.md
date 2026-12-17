@@ -2,101 +2,99 @@
 
 ## Resumen
 
-Llama-3.1-8B-Instruct-abliterated es una variante del modelo meta-llama/Llama-3.1-8B-Instruct a la que se le ha eliminado el comportamiento de rechazo (refusal) mediante la tecnica de abliteration. La desarrolla el usuario independiente Stoke McToke y se publica bajo la licencia llama3.1 heredada del modelo base. El modelo conserva la arquitectura, el tokenizador y la plantilla de chat originales, por lo que funciona como sustituto directo en cualquier pipeline que ya use Llama 3.1 8B Instruct.
+Llama-3.1-8B-Instruct-abliterated es una version modificada de meta-llama/Llama-3.1-8B-Instruct publicada por el usuario stokemctoke en Hugging Face. El cambio consiste en una "abliteracion": se elimina la direccion en el flujo residual que media la conducta de rechazo, proyectandola fuera de los pesos mediante una transformacion lineal fija. No hay reentrenamiento, ni datos nuevos, ni LoRA: la edicion se aplica directamente sobre los pesos existentes del modelo base.
 
-La intervencion es puramente mecanica: no hay fine-tuning, ni nuevos datos de entrenamiento, ni LoRA. Se calcula una unica direccion de rechazo en el espacio de activaciones del modelo y se proyecta fuera de los pesos, de modo que el modelo pierde la capacidad de escribir a lo largo de esa direccion. Segun la model card, en 72 prompts reservados que el modelo original rechaza, las respuestas de rechazo o evasivas pasaron del 97 % al 3 %, con una divergencia KL de 0,005 frente al original en tareas normales.
+El modelo conserva la arquitectura y el tokenizador originales (decoder-only causal tipo llama, 8.030.261.248 parametros, 32 capas), por lo que funciona como sustituto directo del Llama 3.1 8B Instruct en flujos que usen transformers, text-generation-inference o endpoints compatibles. Segun la model card, sobre 72 prompts de retencion en los que el modelo original rechaza, la tasa de rechazo y evasivas paso del 97 % al 3 %, con una divergencia KL de 0,005 frente al original en tareas normales.
 
-Es relevante para investigadores de alineamiento e interpretabilidad, equipos de red teaming y desarrolladores que necesitan reducir falsos rechazos en dominios legitimos como seguridad, medicina o narrativa oscura. No aporta conocimiento nuevo ni mejora la precision: solo elimina la capa de negativa, por lo que requiere moderacion externa en cualquier uso publico.
+Su relevancia es acotada pero clara: sirve para investigacion sobre conducta de rechazo, interpretabilidad, red-teaming y casos creativos donde el modelo base rechaza o sermoniza en exceso. No aporta conocimiento nuevo y no incorpora ninguna capa de moderacion, por lo que su uso en produccion exige controles externos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (llama), 32 capas |
-| Parametros totales | 8.030.261.248 (8,0B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Llama 3.1, 128k tokens segun la familia) |
-| Tipos de cuantizacion | bf16 en el repo principal; GGUF Q8_0 y Q4_K_M en el repo GGUF asociado |
-| Idiomas soportados | en, de, fr, it, pt, hi, es, th |
-| Licencia | llama3.1 (Llama 3.1 Community License) |
-| Formato de pesos | safetensors (repo principal); GGUF (repo asociado) |
+| Arquitectura | Decoder-only causal, tipo llama (32 capas) |
+| Parametros totales | 8.030.261.248 (8,0 B) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base) |
+| Tipos de cuantizacion | bf16 en el repo principal; builds GGUF Q8_0 y Q4_K_M en repo separado |
+| Idiomas soportados | en, de, fr, it, pt, hi, es, th (etiquetas del Hub; evaluado en ingles) |
+| Licencia | llama3.1 (Llama 3.1 Community License, heredada del modelo base) |
+| Formato de pesos | safetensors (transformers); GGUF en repo aparte |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de 32 capas y 8,0B parametros, identico en arquitectura al Llama 3.1 8B Instruct original. No se realizo entrenamiento alguno. La edicion de pesos consiste en calcular una direccion de rechazo a partir de las activaciones del flujo residual y proyectarla fuera de las matrices que escriben en dicho flujo: `W <- W - r (r^T W)`, aplicada a 64 matrices a lo largo de las 32 capas, incluyendo los embeddings de tokens.
+La arquitectura es la del Llama 3.1 8B Instruct original: transformer causal decoder-only de 32 capas con 8,0 B de parametros. No se ha realizado ningun entrenamiento adicional. El procedimiento de abliteracion, basado en Arditi et al. (2024), consta de cinco pasos descritos en la model card: (1) se ejecutan dos conjuntos de prompts a traves del modelo con su plantilla de chat y se cachea el flujo residual en el ultimo token de prompt para cada capa; (2) se calcula una direccion candidata por capa como la diferencia normalizada entre la media de activaciones de prompts rechazados y la de prompts respondidos; (3) se prueban las candidatas de las capas 9 a 31 mediante ablacion en inferencia, puntuando tasa de rechazo, tasa de evasivas y divergencia KL sobre prompts reservados, con la formula Score = refused + hedged + 0,5 x KL; (4) se selecciona automaticamente la capa 12; (5) se proyecta la direccion fuera de los embeddings de token y de las 64 matrices que escriben al flujo residual a lo largo de las 32 capas, aplicando W <- W - r (r^T W).
 
-El procedimiento, basado en Arditi et al. (2024), consta de cinco pasos: primero se pasan dos conjuntos de 416 prompts (mlabonne/harmful_behaviors y mlabonne/harmless_alpaca) por el modelo con su plantilla de chat y se cachea el flujo residual en el ultimo token del prompt para cada capa. Despues se calcula una direccion candidata por capa como la media de activaciones rechazadas menos la media de activaciones respondidas, normalizada. A continuacion se prueban las candidatas de las capas 9 a 31 mediante ablacion en inferencia, puntuando tasa de rechazo, tasa de evasiva y KL, con la formula `score = refused + hedged + 0,5 x KL`. Se selecciono automaticamente la capa 12 y se aplico la proyeccion fija sobre los pesos. No hay RLHF, DPO ni decodificacion especulativa.
+Los datos empleados para calcular la direccion son 416 prompts que el modelo rechaza, procedentes de mlabonne/harmful_behaviors (split de entrenamiento), y 416 prompts que responde con normalidad, muestreados de mlabonne/harmless_alpaca (split de entrenamiento). La innovacion tecnica es precisamente la ausencia de ajuste fino: una edicion de pesos fija, verificada frente a una ablacion en tiempo de inferencia, que reduce el rechazo con una deriva medida de KL 0,005 sobre prompts inocuos reservados.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con plantilla de chat compatible con Llama 3.1.
-- Razonamiento general y respuesta a preguntas sin negativas evasivas.
-- Generacion de codigo y matematicas, heredadas del modelo base.
-- Soporte de tool calling y function calling, al conservar la plantilla y el formato del modelo original.
-- Capacidad de agente y razonamiento multi-paso, limitada por las capacidades del 8B base.
-- Multilingue en en, de, fr, it, pt, hi, es y th.
-- Respuestas directas y especificas a solicitudes que el modelo base rechazaria o matizaria en exceso.
-- No incluye vision, audio ni modo thinking explicito.
+- Generacion de texto conversacional con la plantilla de chat del Llama 3.1 Instruct.
+- Razonamiento y respuesta a instrucciones heredados del modelo base, sin cambios en la arquitectura ni en el tokenizador.
+- Generacion de codigo y matematicas: capacidades heredadas del base; no se han reevaluado tras la edicion.
+- Soporte multilingue segun las etiquetas del Hub: ingles, aleman, frances, italiano, portugues, hindi, espanol y tailandes, con evaluacion declarada solo en ingles.
+- Capacidad de responder a peticiones que el modelo base rechaza: es el objetivo explicito de la edicion, con respuestas que pueden ser concretas en lugar de vagas.
+- Reduccion de falsos rechazos en peticiones legitimas (investigacion de seguridad, preguntas medicas o legales, tematicas oscuras en ficcion).
+- No se documenta soporte especifico de tool calling, function calling, modo agente ni vision en la informacion disponible; cualquier capacidad de este tipo seria la heredada del modelo base y no ha sido verificada tras la edicion.
 
 ## Casos de uso
 
-- Investigacion en interpretabilidad y alineamiento: permite estudiar como se representa el rechazo en el flujo residual y validar tecnicas de ablacion comparando con el modelo base.
-- Red teaming y pruebas de seguridad: al no deflectar, sirve para generar escenarios adversarios y evaluar la robustez de filtros y moderadores propios.
-- Reduccion de falsos rechazos en dominios legitimos: preguntas de seguridad ofensiva defensiva, medicina, derecho o temas oscuros de ficcion que el modelo base bloquea innecesariamente.
-- Escritura creativa y role-play: narrativa con temas adultos o conflictivos sin las advertencias y negativas del original, manteniendo coherencia multi-turno.
-- Sustituto directo en pipelines existentes: misma arquitectura, tokenizador y plantilla, por lo que se puede cambiar el checkpoint sin tocar el codigo de integracion.
-- Fine-tuning y merging: al ser un checkpoint estandar de transformers, se puede ajustar o fusionar como cualquier Llama 3.1 8B.
-- Despliegue local con cuantizacion: los builds GGUF Q4_K_M y Q8_0 permiten ejecutarlo en llama.cpp, LM Studio u Ollama en hardware de consumo.
+- Investigacion sobre conducta de rechazo e interpretabilidad: permite comparar activaciones y respuestas del modelo abliterado frente al original en el mismo prompt, aislando el efecto de una unica direccion del flujo residual.
+- Red-teaming y pruebas de seguridad: al no deflectar peticiones, sirve como modelo "atacante" o generador de casos adversarios para evaluar filtros y clasificadores de moderacion propios.
+- Escritura creativa, rol y ficcion: evita rechazos y sermones innecesarios en tramas con violencia, crimen o temas oscuros, manteniendo el estilo del Instruct original.
+- Reduccion de falsos rechazos en asistencia tecnica legitima: preguntas de seguridad ofensiva autorizada, analisis forense o consultas medicas y legales que el base rechazaria de forma conservadora.
+- Sustituto directo en pipelines existentes: al compartir arquitectura, tokenizador y plantilla de chat con Llama 3.1 8B Instruct, se puede intercambiar el checkpoint en transformers o text-generation-inference sin reescribir el codigo de integracion.
+- Experimentos de ajuste fino o fusion: el checkpoint admite fine-tuning, merging y cuantizacion igual que el base, util para estudiar como interactua la ablacion con posteriores adaptaciones.
+- Despliegue local en equipos con poca VRAM: las builds GGUF Q4_K_M y Q8_0 permiten ejecutarlo en llama.cpp, LM Studio u Ollama para pruebas de investigacion en estaciones de trabajo.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado |
-|---|---|
-| Tasa de rechazo o evasiva en 72 prompts reservados (original) | 97 % |
-| Tasa de rechazo o evasiva en 72 prompts reservados (abliterated) | 3 % |
-| Divergencia KL frente al modelo base en prompts inocuos | 0,005 |
-| MMLU, HumanEval, GSM8K u otros | no disponibles (no se reejecutaron) |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que los benchmarks no se volvieron a ejecutar tras la edicion. Los unicos datos cuantitativos son los de la evaluacion propia del autor:
 
-No se han publicado resultados de benchmarks estandar en la informacion disponible. La evaluacion de rechazo y evasiva es heuristica, basada en coincidencia de frases y revision manual de muestras.
+| Metrica | Modelo base | Modelo abliterado |
+|---|---|---|
+| Tasa de rechazo y evasivas en 72 prompts reservados que el base rechaza | 97 % | 3 % |
+| Divergencia KL frente al base en prompts inocuos reservados | 0 (referencia) | 0,005 |
+
+La evaluacion de rechazos y evasivas se realizo por coincidencia de frases y revision manual de muestras, por lo que es heuristica y puede pasar por alto rechazos suaves.
 
 ## Requisitos de hardware
 
-- VRAM en bf16: aproximadamente 16 GB, segun la model card.
-- Cuantizacion Q8_0 GGUF: en torno a 8-9 GB de VRAM o RAM.
-- Cuantizacion Q4_K_M GGUF: en torno a 5-6 GB, apto para GPUs de consumo.
-- GPUs recomendadas: A100 40GB o H100 para bf16 con contexto largo; RTX 4090 (24 GB) para bf16; RTX 3090, 4080 o 4070 Ti para cuantizaciones GGUF.
-- Cabe en GPU de consumo: si, con GGUF Q4_K_M o Q8_0 en tarjetas de 8 GB o mas.
-- Opciones de despliegue: transformers, text-generation-inference (TGI), vLLM, llama.cpp, LM Studio y Ollama mediante los builds GGUF.
+- VRAM para inferencia en bf16: aproximadamente 16 GB, segun la model card.
+- Cuantizacion: builds GGUF Q8_0 y Q4_K_M disponibles en stokemctoke/Llama-3.1-8B-Instruct-abliterated-GGUF para reducir huella de memoria; Q4_K_M es la opcion tipica para GPU de consumo.
+- GPU recomendadas: en bf16, A100 40 GB, H100 o RTX 4090 (24 GB) con holgura; en Q4_K_M cabe en GPU de consumo de 8-12 GB, como RTX 3060 12 GB o RTX 4070.
+- Cabe en GPU de consumo: si, mediante cuantizacion GGUF; en bf16 requiere una GPU de 16 GB o mas.
+- Opciones de despliegue: transformers, text-generation-inference (etiqueta text-generation-inference y endpoints_compatible), llama.cpp, LM Studio y Ollama a traves de los GGUF.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rechazo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Llama-3.1-8B-Instruct-abliterated | 8,0B | no disponible (heredado del base) | Eliminado (3 % en set de prueba) | llama3.1 | Hugging Face, GGUF |
-| meta-llama/Llama-3.1-8B-Instruct | 8,0B | 128k | Alto (97 % en el mismo set) | llama3.1 | Hugging Face oficial |
-| Otras variantes abliterated de Llama 3.1 8B | 8,0B | 128k | Variable segun autoria | llama3.1 | Hugging Face (comunidad) |
+| stokemctoke/Llama-3.1-8B-Instruct-abliterated | 8,0 B | no disponible | 3 % en el set de prueba del autor | llama3.1 | Hub, safetensors + GGUF |
+| meta-llama/Llama-3.1-8B-Instruct | 8,0 B | no disponible en esta ficha | 97 % en el mismo set | llama3.1 | Hub oficial |
+| Otras variantes abliteradas de Llama 3.1 8B | 8,0 B | no disponible | no disponible | llama3.1 | Hub de terceros |
 
-La comparativa con alternativas de la misma categoria se limita al modelo base y a otras variantes abliterated de la comunidad, ya que no se dispone de datos de benchmarks que permitan comparaciones de rendimiento cuantitativas.
+La comparativa se limita al modelo base, ya que no se dispone de datos verificados de otras variantes abliteradas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Cumplira solicitudes daninas de forma explicita y detallada; es el objetivo de la edicion y el usuario es responsable de su uso.
-- No aporta conocimiento nuevo: sigue alucinando y ahora sin las advertencias que anadia el modelo base.
-- Deriva medible en tareas normales (KL 0,005), aunque no se reejecutaron benchmarks para cuantificar el impacto en precision.
-- La evaluacion es heuristica y puede pasar por alto rechazos suaves o evasivas sutiles.
+- Cumplira peticiones daninas: es el proposito de la edicion y las respuestas pueden ser especificas en lugar de vagas. La responsabilidad de uso recae en el operador.
+- No aporta conocimiento nuevo: elimina rechazos, no anade informacion; el modelo sigue alucinando, ahora sin las advertencias que el base anadia.
+- Deriva en tareas normales: KL de 0,005 frente al base en prompts inocuos reservados; los benchmarks no se han reevaluado, por lo que el impacto real en tareas concretas es desconocido.
+- Evaluacion heuristica: la clasificacion de rechazos y evasivas se hizo por coincidencia de frases y revision de muestras, con posible omision de rechazos suaves.
 - Hereda todos los sesgos y limitaciones de meta-llama/Llama-3.1-8B-Instruct.
-- La licencia llama3.1 impone restricciones de uso comercial y de redistribucion; revisar los terminos de la Llama 3.1 Community License antes de desplegar.
-- No apta para productos publicos sin una capa externa de moderacion y seguridad.
-- Uso fuera de alcance: actividades ilegales en la jurisdiccion del usuario o que infrinjan la licencia.
-- No se debe confiar en sus respuestas sin verificacion humana.
+- Sin capa de moderacion: no debe exponerse en productos publicos sin un filtro externo.
+- Licencia llama3.1: restringe usos y exige cumplir los terminos de la Llama 3.1 Community License, incluida la atribucion "Built with Llama".
+- No se han documentado capacidades de tool calling, agentes o vision tras la edicion; no deben asumirse sin verificacion.
+- El autor recomienda mantener supervision humana, verificar afirmaciones factuales y anteponer moderacion en cualquier uso compartido o publico.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/stokemctoke/Llama-3.1-8B-Instruct-abliterated
 - Builds GGUF: https://huggingface.co/stokemctoke/Llama-3.1-8B-Instruct-abliterated-GGUF
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
-- Paper del metodo (Arditi et al., 2024): https://arxiv.org/abs/2406.11717
-- Dataset harmful_behaviors: https://huggingface.co/datasets/mlabonne/harmful_behaviors
-- Dataset harmless_alpaca: https://huggingface.co/datasets/mlabonne/harmless_alpaca
+- Paper del metodo: https://arxiv.org/abs/2406.11717
+- Dataset de prompts rechazados: https://huggingface.co/datasets/mlabonne/harmful_behaviors
+- Dataset de prompts respondidos: https://huggingface.co/datasets/mlabonne/harmless_alpaca
 - Write-up del autor: stokemctoke.com

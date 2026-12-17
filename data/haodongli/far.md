@@ -2,49 +2,51 @@
 
 ## Resumen
 
-FAR es un modelo publicado en Hugging Face por el usuario haodongli bajo licencia Apache 2.0. El repositorio tiene un tamano de 21,8 GB, lo que sugiere un modelo de gran tamano (probablemente en el rango de decenas de miles de millones de parametros, dependiendo de la precision de los pesos), aunque la model card no proporciona ningun detalle sobre arquitectura, numero de parametros ni contexto. El modelo se creo el 30 de noviembre de 2026 y se actualizo el 1 de diciembre de 2026, con 0 descargas y 2 likes en el momento de la consulta.
+FAR (A Simple World Action Model) es un modelo de accion para robotica (world-action model) desarrollado por Haodong Li y colaboradores, con codigo asociado en el repositorio de Adobe Research. Su propuesta es una regresion directa de caracteristicas visuales preentrenadas a acciones (feature-to-action regression), lo que evita entrenar un modelo generativo de mundo completo y reduce el coste de inferencia. El pipeline declarado en Hugging Face es `robotics`.
 
-La informacion disponible es extremadamente limitada: la model card unicamente contiene la declaracion de licencia (Apache 2.0) y no incluye descripcion, arquitectura, datos de entrenamiento, idiomas ni resultados de evaluacion. No hay pipeline declarado en el Hub, no se especifican idiomas soportados y no se han publicado benchmarks.
+El repositorio publica checkpoints por separado para dos entornos de evaluacion, LIBERO y RoboTwin 2.0, y para siete extractores de caracteristicas distintos: DINOv3-7B, DINOv3-H, FLUX2Klein, I-JEPA-H, MiniMaxH3FL2VA, V-JEPA2-H y Wan2.2I2V. El tamano total del repo es de 21,8 GB, repartido entre esos catorce ficheros de pesos. La licencia es Apache 2.0.
 
-Por tanto, esta ficha se limita a documentar los datos verificables del repositorio y a marcar explicitamente como "no disponible" todo aquello que el autor no ha publicado. Cualquier evaluacion de capacidades, rendimiento o idoneidad para produccion requeriria inspeccionar los pesos y el codigo del repositorio, que no forman parte de la informacion proporcionada.
+Es relevante porque plantea una alternativa sencilla y barata frente a los world models generativos para politicas de robot: en lugar de predecir fotogramas futuros, proyecta caracteristicas visuales preentrenadas directamente sobre el espacio de acciones. La model card no incluye especificaciones de arquitectura, parametros ni contexto, por lo que esos datos figuran como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | No disponible (regresion de caracteristicas visuales a acciones; no se detalla la arquitectura interna) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica / no disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (modelo de robotica, no de lenguaje) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | Ficheros `.pt` (PyTorch), un checkpoint por entorno y extractor de caracteristicas |
+| Tamano del repositorio | 21,8 GB |
+| Entornos incluidos | LIBERO y RoboTwin 2.0 |
+| Extractores de caracteristicas | DINOv3-7B, DINOv3-H, FLUX2Klein, I-JEPA-H, MiniMaxH3FL2VA, V-JEPA2-H, Wan2.2I2V |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo (transformer, MoE, SSM o hibrida), el numero de parametros, la composicion del dataset de entrenamiento, el numero de tokens vistos ni si se aplicaron tecnicas de alineacion como RLHF o DPO. La model card no contiene ningun apartado tecnico mas alla de la licencia.
+La model card describe el enfoque como "feature-to-action regression": el modelo toma caracteristicas visuales producidas por un extractor preentrenado y las mapea directamente a acciones del robot. Los checkpoints se organizan por par (entorno, extractor), de modo que cada combinacion tiene su propio fichero de pesos: por ejemplo, `LIBERO/DINOv3-H.pt` o `RoboTwin2.0/Wan2.2I2V.pt`. Los extractores cubren familias muy distintas: auto-supervision visual (DINOv3, I-JEPA, V-JEPA2), modelos de difusion de imagen (FLUX2Klein) y modelos de video (MiniMaxH3FL2VA, Wan2.2I2V).
 
-El unico dato estructural disponible es el tamano del repositorio (21,8 GB), que es consistente con pesos de un modelo grande, pero sin informacion sobre la precision de almacenamiento (fp32, bf16, fp16) ni sobre si se incluyen multiples variantes o ficheros auxiliares, no es posible inferir el numero de parametros de forma fiable.
+No se proporcionan en la informacion disponible datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO ni innovaciones concretas de decodificacion. El unico dato tecnico explicito es la etiqueta "Efficient Inference" en los tags, que sugiere que el diseno busca reducir el coste computacional frente a world models generativos, pero sin cifras que lo respalden en la model card.
 
 ## Capacidades
 
-- No se ha documentado ninguna capacidad especifica en la informacion disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generacion de acciones para politicas de robot a partir de observaciones visuales (pipeline `robotics`).
+- Regresion de caracteristicas visuales preentrenadas a acciones, sin generacion de fotogramas intermedios.
+- Compatibilidad con multiples extractores de caracteristicas visuales, tanto de imagen como de video.
+- Evaluacion en dos suites de manipulacion robotica: LIBERO y RoboTwin 2.0.
+- Inferencia eficiente segun los tags del modelo (sin metricas publicadas en la model card).
+- No se documentan capacidades de lenguaje, tool calling, agentes, vision generativa ni modo de razonamiento.
 
 ## Casos de uso
 
-- Evaluacion interna de modelos: el modelo puede descargarse y probarse en un entorno controlado para determinar empiricamente sus capacidades, dado que no hay documentacion publica que las describa.
-- Investigacion sobre modelos no documentados: util para estudiar practicas de publicacion en el Hub y la trazabilidad de artefactos sin model card tecnica.
-- Experimentacion con licencia permisiva: al estar bajo Apache 2.0, permite uso comercial y modificacion sin restricciones adicionales, lo que facilita su incorporacion en prototipos una vez validado el comportamiento.
-- Fine-tuning exploratorio: si los pesos son compatibles con frameworks estandar, podria servir como base para ajuste fino, previa verificacion de la arquitectura real.
-- Benchmarking comparativo: puede incluirse en baterias de evaluacion propias para contrastar con modelos documentados de tamano similar.
-- Analisis de seguridad y reproducibilidad: util para auditar que tipo de artefactos se publican sin documentacion y que riesgos implica su despliegue.
-
-En todos los casos, el uso en produccion requeriria primero una evaluacion empirica completa, ya que no existe informacion publica sobre calidad, sesgos o comportamiento.
+- Politicas de manipulacion en LIBERO: usar los checkpoints `LIBERO/*.pt` para evaluar tareas de manipulacion en el benchmark LIBERO, seleccionando el extractor de caracteristicas que mejor se ajuste al presupuesto de computo disponible.
+- Politicas bimanuales en RoboTwin 2.0: emplear los checkpoints `RoboTwin2.0/*.pt` para tareas de manipulacion simulada en RoboTwin 2.0, aprovechando la separacion por extractor para comparar familias de caracteristicas.
+- Investigacion en world-action models: servir como linea base simple frente a enfoques generativos que predicen video futuro, gracias a que la regresion directa de caracteristicas a acciones reduce el coste de inferencia.
+- Seleccion de extractores visuales: comparar DINOv3, I-JEPA, V-JEPA2, FLUX2Klein, MiniMaxH3FL2VA y Wan2.2I2V sobre el mismo entorno para medir que representacion preentrenada transfiere mejor a acciones.
+- Prototipado rapido en robotica: integrar el checkpoint `.pt` en un bucle de control simulado para validar una politica antes de invertir en entrenamiento propio.
+- Reproduccion de resultados academicos: el repositorio de codigo en GitHub y el paper de arXiv permiten reproducir los experimentos de LIBERO y RoboTwin 2.0 con los pesos publicados.
 
 ## Benchmarks y rendimiento
 
@@ -52,32 +54,29 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamano del repositorio (21,8 GB) da una cota inferior aproximada del espacio en disco necesario, pero no permite estimar la VRAM sin conocer el numero de parametros y la precision.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no determinable con los datos actuales; un repositorio de 21,8 GB podria requerir cuantizacion para caber en GPUs de 24 GB como la RTX 4090, pero no hay confirmacion.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; depende de la arquitectura, que no se ha documentado.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible. El repositorio completo ocupa 21,8 GB, pero cada checkpoint individual es una fraccion de ese total; no se indica el tamano por fichero.
+- GPU recomendadas: no disponible. Los extractores incluyen DINOv3-7B, lo que sugiere requisitos de memoria considerables para esa variante, pero no hay cifras publicadas.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: no se documentan (no hay referencias a vLLM, llama.cpp, Ollama ni TGI; los pesos son `.pt` de PyTorch y el codigo de referencia esta en GitHub).
+- Latencia y throughput: no disponible, mas alla de la etiqueta "Efficient Inference".
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable porque se desconocen el tamano, la arquitectura y el rendimiento del modelo. La siguiente tabla recoge unicamente los datos verificables frente a la ausencia de datos de alternativas concretas:
-
-| Modelo | Parametros | Contexto | Licencia | Documentacion |
-|---|---|---|---|---|
-| haodongli/FAR | no disponible | no disponible | Apache 2.0 | Solo licencia |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento de alternativas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no hay informacion sobre arquitectura, entrenamiento, datos ni evaluacion, lo que impide validar su calidad o idoneidad.
-- Riesgo de alucinacion y sesgos: no evaluable sin documentacion ni pruebas empiricas.
-- Idiomas y contexto: no disponibles; no se puede garantizar soporte multilingue ni ventanas de contexto concretas.
-- Licencia Apache 2.0: permite uso comercial, modificacion y redistribucion, pero no exime de responsabilidades sobre el contenido generado ni sobre posibles infracciones de los datos de entrenamiento, que se desconocen.
-- Sin descargas ni adopcion registrada: 0 descargas y 2 likes indican que el modelo no ha sido validado por la comunidad.
-- Repositorio de 21,8 GB: requiere planificar almacenamiento y ancho de banda; el despliegue en produccion exigiria antes una auditoria de los ficheros y del codigo incluido.
-- Fechas de creacion y actualizacion en 2026: conviene verificar la integridad y procedencia de los artefactos antes de cualquier uso.
+- La model card no documenta sesgos, tasas de alucinacion ni limitaciones de dominio; al ser un modelo de robotica, no aplican las metricas habituales de modelos de lenguaje.
+- No se especifican los requisitos de observacion (resolucion, frecuencia, tipo de camara) ni el espacio de acciones esperado por cada checkpoint.
+- Los checkpoints estan atados a un entorno concreto (LIBERO o RoboTwin 2.0) y a un extractor concreto; no hay evidencia en la informacion disponible de generalizacion fuera de esas combinaciones.
+- El numero de descargas es 0 y el modelo es muy reciente (creado el 30 de noviembre de 2026), por lo que no hay validacion independiente de la comunidad.
+- La licencia Apache 2.0 permite uso comercial, pero el codigo y los pesos dependen de extractores de terceros (DINOv3, FLUX2Klein, Wan2.2I2V, MiniMaxH3FL2VA, entre otros) cuyas licencias propias deben verificarse antes de un despliegue comercial.
+- No hay informacion sobre cuantizacion ni sobre despliegue en entornos de produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/haodongli/FAR
-- No se han encontrado en la informacion proporcionada otros enlaces a papers, blogs, repositorios o demos.
+- Pagina del proyecto: https://haodong2000.github.io/FAR/
+- Paper (arXiv): https://arxiv.org/abs/2612.07966
+- Repositorio GitHub: https://github.com/adobe-research/ASimpleWAM
+- Video de demostracion: https://haodong2000.github.io/media/FAR.mp4

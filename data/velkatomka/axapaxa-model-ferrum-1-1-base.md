@@ -2,100 +2,98 @@
 
 ## Resumen
 
-Ferrum 1.1 Base es un modelo de lenguaje decoder-only de aproximadamente 107 millones de parámetros desarrollado por el usuario velkatomka bajo la denominación Guru1. Se trata de un checkpoint de *continued pretraining*: no es un modelo entrenado desde cero, sino la continuación del entrenamiento de Ferrum 1, que partía de 5.000 pasos y se extendió hasta los 10.000 pasos totales. Está especializado en checo, con soporte secundario de eslovaco y polaco.
+Axapaxa.Model-Ferrum-1.1-Base (denominado "Guru1 · Ferrum 1.1", rama `base`) es un modelo de lenguaje de tipo decoder-only Transformer desarrollado por el usuario velkatomka, orientado principalmente al checo con soporte secundario de eslovaco y polaco. Se trata de una continuación de entrenamiento (continued pretraining) del modelo Ferrum 1, no de un modelo entrenado desde cero: parte de los pesos de Ferrum 1 (5.000 pasos) y añade otros 5.000 pasos hasta alcanzar 10.000 pasos totales, lo que equivale a aproximadamente 1,31 mil millones de tokens de entrenamiento acumulados.
 
-El modelo emplea una arquitectura transformer con RoPE, GQA, RMSNorm, SwiGLU y QK-norm, con una ventana de contexto de 1.024 tokens y un vocabulario que combina 32.000 tokens textuales con 8.192 códigos de imagen codificados mediante VQ-VAE. Esta integración de tokens visuales en el mismo vocabulario permite, según el autor, generar imágenes además de texto, lo que lo convierte en un modelo multimodal de pequeño tamaño.
+Con unos 107 millones de parámetros (preset `small`) y una ventana de contexto de 1.024 tokens, es un modelo de escala reducida pensado como base para experimentación y para posteriores fases de ajuste (las ramas `chat` y `math` de la familia Guru1). Su rasgo más distintivo es la integración de un códec VQ-VAE: las imágenes se codifican como tokens dentro del mismo vocabulario (32.000 tokens de texto más 8.192 códigos de imagen), lo que permite al modelo generar tanto texto como imágenes con una única arquitectura.
 
-Es relevante como ejemplo de experimento de investigación abierto sobre modelos pequeños en lenguas eslavas occidentales, pero conviene subrayar que es exclusivamente un modelo base de predicción de siguiente token: no sigue instrucciones, no mantiene diálogo y sus continuaciones son con frecuencia incoherentes. El autor lo presenta explícitamente como un modelo de pretrain con limitaciones conocidas.
+Es relevante ahora como ejemplo de un enfoque multimodal unificado de bajo coste y como base abierta para el checo, un idioma con relativamente pocos modelos públicos de este tipo. El autor advierte explícitamente de que se trata únicamente de un modelo de pretrain: predice el siguiente token y no comprende instrucciones ni mantiene diálogo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con RoPE, GQA, RMSNorm, SwiGLU y QK-norm |
+| Arquitectura | Decoder-only Transformer con RoPE, GQA, RMSNorm, SwiGLU y QK-norm |
 | Parametros totales | ~107 millones (preset `small`) |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 1.024 tokens |
-| Tipos de cuantizacion | no disponible (pesos publicados en bf16) |
-| Idiomas soportados | checo (cs), eslovaco (sk), polaco (pl) |
-| Licencia | other (temporal; los datos incluyen fuentes CC BY-NC) |
-| Formato de pesos | `.pt` (PyTorch) con configuración y metadatos embebidos; tokenizer SentencePiece (`tok.model`) |
-| Vocabulario | 32.000 tokens de texto + 8.192 códigos de imagen (VQ-VAE) |
-| Precision de pesos | bf16 |
-| Pasos de entrenamiento | 10.000 totales (5.000 en Ferrum 1 + 5.000 adicionales) |
-| Tokens de entrenamiento | ~1,31 mil millones totales (~0,66 mil millones adicionales) |
+| Tipos de cuantizacion | No disponible (pesos en bf16; no se documentan formatos cuantizados) |
+| Idiomas soportados | Checo (cs), eslovaco (sk), polaco (pl) |
+| Licencia | Other (licencia personalizada; condiciones no detalladas en la información disponible) |
+| Formato de pesos | PyTorch (`ferrum1.pt`, con pesos, configuración y metadatos); tokenizer SentencePiece (`tok.model`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only de tipo GPT con atención por grupos (GQA), normalización RMSNorm, activación SwiGLU, normalización de queries y claves (QK-norm) y embeddings posicionales rotatorios (RoPE). El vocabulario unificado de 40.192 entradas mezcla tokens de texto y tokens de imagen producidos por un codificador VQ-VAE, lo que técnicamente habilita la generación de imágenes como secuencias de tokens del mismo espacio que el texto.
+El modelo emplea una arquitectura Transformer decoder-only con atención por grupos de consultas (GQA), codificación posicional rotatoria (RoPE), normalización RMSNorm, activación SwiGLU y QK-norm. El vocabulario combina 32.000 tokens de texto con 8.192 códigos de imagen procedentes de un códec VQ-VAE, de modo que el modelo procesa y genera secuencias de texto e imagen en el mismo espacio de tokens. La precisión de los pesos es bf16.
 
-El entrenamiento consistió en 5.000 pasos adicionales sobre los pesos de Ferrum 1 (que ya había completado 5.000 pasos), alcanzando 10.000 pasos totales y aproximadamente 1,31 mil millones de tokens vistos, con un tamaño de lote efectivo de 131.072 tokens por paso. La arquitectura y el tokenizer son idénticos a los de Ferrum 1; solo cambian los pesos. No se documenta el uso de RLHF, DPO ni ajuste por instrucciones: es un objetivo puro de modelado de lenguaje (predicción del siguiente token). Los datos de entrenamiento incluyen fuentes con licencia CC BY-NC, como ctu-aic y alpaca_czech_taco, según indica el autor.
+El entrenamiento es una continuación de Ferrum 1: se partió de los pesos de la versión anterior tras 5.000 pasos y se añadieron 5.000 pasos más, con un total de 10.000 pasos y aproximadamente 1,31 mil millones de tokens vistos (unos 0,66 mil millones en Ferrum 1 y otros 0,66 mil millones adicionales en la versión 1.1). La arquitectura y el tokenizer no cambiaron entre versiones; solo se actualizaron los pesos. No se documenta en la información disponible el uso de RLHF, DPO u otras fases de alineación, ni la composición detallada del corpus de entrenamiento.
 
 ## Capacidades
 
-- Generación de texto por continuación de *prompt* (next-token prediction) en checo, eslovaco y polaco.
-- Generación de imágenes mediante tokens VQ-VAE integrados en el vocabulario, según declara el autor (no se aportan ejemplos ni métricas de calidad de imagen).
-- Modelado de lenguaje base: útil para experimentos de perplejidad y evaluación de tokenizers.
-- No soporta *tool calling* ni *function calling*.
-- No soporta razonamiento multi-paso ni comportamiento agente.
-- No soporta modo de razonamiento explícito ni etiquetas think.
-- No soporta instrucciones ni diálogo multi-turno: es un modelo exclusivamente de pretrain.
-- Capacidad multilingüe limitada a las tres lenguas eslavas declaradas; no se documenta rendimiento en otras lenguas.
+- Generación de texto autoregresiva (next-token prediction) en checo, eslovaco y polaco.
+- Generación de imágenes mediante tokens VQ-VAE dentro del mismo vocabulario del modelo.
+- Procesamiento conjunto de texto e imagen en una única arquitectura multimodal.
+- Continuación de texto a partir de un prompt; no es un modelo de instrucciones.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta modo de razonamiento (thinking) ni capacidades de audio.
 
 ## Casos de uso
 
-- Investigación sobre modelos pequeños en checo: sirve como checkpoint de referencia para estudiar el efecto del *continued pretraining* (5.000 pasos extra) sobre la perplejidad en texto checo held-out, con una mejora documentada del 13,3 %.
-- Evaluación de tokenizers y pipelines de datos: al compartir tokenizer con Ferrum 1, permite comparar directamente el impacto de más datos frente a cambios de vocabulario en un entorno controlado.
-- Generación de texto experimental en checo: continuación de fragmentos literarios o periodísticos con `temperature` 0,7 y `repetition_penalty` 1,15–1,2, siempre con revisión humana por la incoherencia de las salidas.
-- Reproducción de experimentos académicos: el repositorio incluye `compare_ferrum.py` y `compare_gui.py` para replicar la comparación de perplejidad y distinct-3 sobre un corpus held-out propio.
-- Pruebas de concepto de multimodalidad de bajo coste: experimentar con la generación de imágenes como secuencias de tokens VQ-VAE en un modelo de 107 M de parámetros que cabe en CPU o en una GPU de consumo.
-- Docencia y formación: ejemplo didáctico de arquitectura transformer moderna (GQA, RoPE, SwiGLU, QK-norm) en un tamaño manejable, con código de inferencia incluido en la carpeta `guru/`.
-- Despliegue en Inference Endpoints: el repositorio incluye `handler.py` y un ejemplo de llamada vía API REST con curl para servir el modelo como endpoint de generación de texto.
+- Experimentación en investigación sobre modelos multimodales unificados: el modelo permite estudiar cómo un único Transformer decoder-only con vocabulario mixto (texto + códigos VQ-VAE) aprende a generar ambas modalidades, con un coste computacional reducido (107M parámetros) y código de inferencia incluido en el repositorio.
+- Base para ajuste fino (fine-tuning) en checo: al ser un modelo `base` de pretrain, es un punto de partida adecuado para entrenar clasificadores de texto, modelos de completado o ramas especializadas (como las ramas `chat` y `math` de la propia familia Guru1).
+- Generación de texto libre en checo con fines de prototipado: puede usarse para completar frases o párrafos en contextos de demostración, siempre con `repetition_penalty` de 1,15 a 1,2 y revisión manual del resultado.
+- Pruebas de concepto de generación de imágenes condicionada por texto: gracias a los códigos VQ-VAE integrados en el vocabulario, el modelo puede generar secuencias de tokens de imagen a partir de un prompt textual, útil para validar pipelines de decodificación VQ-VAE.
+- Evaluación comparativa de checkpoints: el repositorio incluye scripts (`compare_ferrum.py`, `compare_gui.py`) para medir perplejidad y diversidad (distinct-3) sobre texto held-out, lo que permite reproducir la comparación entre Ferrum 1 y Ferrum 1.1 en un entorno propio.
+- Despliegue como Inference Endpoint: el repositorio incluye `handler.py` como punto de entrada para Inference Endpoints de Hugging Face, lo que facilita servir el modelo como API de generación de texto para pruebas internas.
+- Docencia y formación: por su tamaño reducido y su código de inferencia autocontenido en la carpeta `guru/`, es útil para explicar el funcionamiento interno de un Transformer decoder-only con GQA, RoPE y tokenización SentencePiece.
 
 ## Benchmarks y rendimiento
 
-El autor publica una comparación interna (no estándar) entre Ferrum 1 y Ferrum 1.1 sobre un corpus held-out checo de 40 párrafos escritos a mano, con los mismos prompts, semillas y parámetros de generación:
+Los únicos datos publicados en la información disponible son métricas internas medidas con el script `compare_ferrum.py` sobre un texto held-out en checo (`eval_cs.txt`, 40 párrafos escritos a mano), con los mismos prompts, semillas y ajustes de generación:
 
 | Metrica | Ferrum 1 (5k pasos) | Ferrum 1.1 (10k pasos) |
 |---|---|---|
 | Perplejidad (held-out cs, menor es mejor) | 50,21 | 43,54 |
-| Distinct-3 (mayor es menos repetición) | 0,997 | 0,928 |
+| Distinct-3 (mayor es mejor) | 0,997 | 0,928 |
 
-La perplejidad mejora un 13,3 %, pero la diversidad léxica (distinct-3) empeora, lo que indica mayor tendencia a la repetición. El autor advierte que el corpus de evaluación es corto y no es un benchmark estándar, por lo que los resultados no son comparables con otros modelos. No se han publicado resultados en MMLU, HumanEval, GSM8K ni otros benchmarks convencionales.
+La perplejidad de Ferrum 1.1 es un 13,3 % inferior a la de Ferrum 1, lo que indica una mejor predicción del siguiente token en texto no visto durante el entrenamiento. Sin embargo, el distinct-3 baja de 0,997 a 0,928, lo que refleja una mayor tendencia a la repetición en las continuaciones generadas. El autor recomienda usar `repetition_penalty` entre 1,15 y 1,2 y revisar manualmente las continuaciones.
+
+El propio autor advierte de que estas métricas no son un benchmark estándar: el texto de evaluación es corto (40 párrafos), fue escrito a mano y los resultados no son comparables con los de otros modelos. La evaluación de continuaciones se realizó con una sola semilla y unos pocos prompts. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,25 GB en bf16 para los pesos (~107 M de parámetros), más el *overhead* del runtime y la caché KV para 1.024 tokens; en la práctica, menos de 1 GB.
-- Cabe holgadamente en cualquier GPU de consumo: RTX 3060, RTX 4060, RTX 4090, e incluso en CPU para inferencia interactiva.
-- GPU profesionales (A100, H100) innecesarias para este tamaño; solo tendrían sentido para entrenamiento o evaluación por lotes a gran escala.
-- Opciones de despliegue: el código propio del repositorio (`guru/`) con PyTorch en CUDA o CPU, y `handler.py` para Hugging Face Inference Endpoints. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, y el formato `.pt` no es directamente cargable por esas herramientas sin conversión.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita; con ~107 millones de parámetros en bf16, el peso del modelo ocupa aproximadamente 0,21 GB, por lo que la inferencia cabe holgadamente en cualquier GPU consumer actual (se estima un uso total de VRAM inferior a 1 GB incluyendo caché KV para 1.024 tokens).
+- GPU recomendadas: cualquier GPU con al menos ~1 GB de VRAM; el autor muestra en el ejemplo de uso la carga en `"cuda"` o `"cpu"`, sin especificar modelos concretos. No se documentan requisitos para A100, H100 ni RTX 4090.
+- Cabe en GPU consumer: sí, en cualquier GPU consumer moderna (por ejemplo, series RTX 20/30/40 o superiores) y también en CPU.
+- Opciones de despliegue: código de inferencia propio en la carpeta `guru/` (`load_model`, `generate_text`, `Tok`), `handler.py` para Inference Endpoints de Hugging Face, y librería PyTorch. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| Ferrum 1.1 Base (este) | ~107 M | 1.024 | cs, sk, pl | other (revisar fuentes CC BY-NC) | `.pt` (PyTorch) |
-| Ferrum 1 Base | ~107 M | 1.024 | cs, sk, pl | other | `.pt` (PyTorch) |
-| Alternativas comparables de ~100 M en lenguas eslavas | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Axapaxa.Model-Ferrum-1.1-Base | ~107M | 1.024 tokens | cs, sk, pl | Other | Multimodal (texto + VQ-VAE), solo pretrain |
+| Ferrum 1 (version anterior) | ~107M | 1.024 tokens | cs, sk, pl | Other | Misma arquitectura y tokenizer; perplejidad 50,21 frente a 43,54 |
+| Alternativas de la misma categoria | No disponible | No disponible | No disponible | No disponible | No se han identificado modelos comparables en la información proporcionada |
 
-La única comparación directa documentada es con su predecesor Ferrum 1, del mismo autor y con idéntica arquitectura y tokenizer. No se dispone de datos sobre otros modelos de tamaño similar entrenados específicamente para checo, eslovaco y polaco en la información proporcionada.
+La única comparación documentada es con la versión anterior del propio modelo (Ferrum 1), que comparte arquitectura, tokenizer y configuración de generación. No se dispone de datos sobre otros modelos de ~100M parámetros orientados al checo o a lenguas eslavas occidentales en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de pretrain puro: no entiende instrucciones, no responde preguntas de forma fiable y tiende a continuar el texto en lugar de contestar.
-- Las continuaciones son a menudo incoherentes y contienen hechos falsos, según reconoce el propio autor.
-- Tendencia a la repetición: el distinct-3 bajó de 0,997 a 0,928; se recomienda `repetition_penalty` entre 1,15 y 1,2 y revisión manual de las salidas.
-- La gramática y la veracidad factual no son fiables; duplicar los pasos de entrenamiento no elimina estas limitaciones.
-- Contexto muy corto (1.024 tokens), insuficiente para documentos largos o conversaciones multi-turno.
-- Sesgos: no documentados explícitamente, pero probables en un modelo entrenado con corpus web y datasets como alpaca_czech_taco y ctu-aic.
-- Licencia `other` de carácter temporal: los datos de entrenamiento incluyen fuentes CC BY-NC, por lo que el uso comercial requiere verificar la licencia de cada fuente antes de emplear el modelo en producción.
-- El formato de pesos `.pt` con código de inferencia propio limita la integración con ecosistemas estándar (Transformers, vLLM, llama.cpp) sin trabajo adicional de conversión.
-- La capacidad de generación de imágenes se declara en la model card, pero no se aportan ejemplos, métricas ni evaluación de calidad.
-- Cero descargas y cero *likes* en el momento de la consulta: no hay validación por parte de la comunidad.
+- Modelo únicamente de pretrain: no comprende instrucciones ni mantiene diálogos; ante preguntas responde de forma imprecisa o continúa el texto del prompt.
+- Repetición frecuente: el distinct-3 empeoró de 0,997 a 0,928 en la versión 1.1; el autor recomienda `repetition_penalty` de 1,15 a 1,2 y revisión manual.
+- Fiabilidad gramatical y factual baja: las continuaciones son a menudo incoherentes y contienen afirmaciones falsas; duplicar los pasos de entrenamiento no elimina esta limitación.
+- Contexto muy limitado: 1.024 tokens, insuficiente para documentos largos o conversaciones multi-turno extensas.
+- Cobertura lingüística restringida: checo, eslovaco y polaco; no se documenta rendimiento en otros idiomas.
+- Licencia "other": las condiciones de uso comercial no están detalladas en la información disponible; es necesario consultar los términos completos del repositorio antes de usarlo en producción.
+- Evaluación limitada: las métricas publicadas proceden de un texto held-out corto (40 párrafos escritos a mano) y de una única semilla, por lo que no son comparables con benchmarks estándar.
+- Riesgo de alucinación: al ser un modelo pequeño de pretrain, no se documenta ningún mecanismo de mitigación (RLHF, DPO, filtros de seguridad).
+- Soporte de despliegue limitado: no se documenta compatibilidad con motores de inferencia estándar como vLLM, llama.cpp u Ollama; el despliegue depende del código propio incluido en el repositorio.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/velkatomka/Axapaxa.Model-Ferrum-1.1-Base
+- Hugging Face: https://huggingface.co/velkatomka/Axapaxa.Model-Ferrum-1.1-Base
 - Modelo base (Ferrum 1): https://huggingface.co/velkatomka/Axapaxa.Model-Ferrum-1-Base
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.
+- Repositorio de código de inferencia: carpeta `guru/` dentro del repositorio de Hugging Face
+- Scripts de comparación: `compare_ferrum.py` y `compare_gui.py` dentro del repositorio de Hugging Face
+- Punto de entrada para Inference Endpoints: `handler.py` dentro del repositorio de Hugging Face

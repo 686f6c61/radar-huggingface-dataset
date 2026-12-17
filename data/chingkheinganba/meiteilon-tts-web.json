@@ -1,0 +1,47 @@
+{
+  "schema": 2,
+  "id": "Chingkheinganba/meiteilon-tts-web",
+  "slug": "chingkheinganba-meiteilon-tts-web",
+  "author": "Chingkheinganba",
+  "url": "https://huggingface.co/Chingkheinganba/meiteilon-tts-web",
+  "created_at": "2026-12-17T05:45:43.000Z",
+  "updated_at": "2026-12-17T05:46:05.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-to-speech",
+  "library": "onnxruntime",
+  "languages": [
+    "mni"
+  ],
+  "tags": [
+    "onnxruntime",
+    "onnx",
+    "meitei-mayek",
+    "manipuri",
+    "text-to-speech",
+    "mni",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 322434358,
+  "storage_human": "322 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

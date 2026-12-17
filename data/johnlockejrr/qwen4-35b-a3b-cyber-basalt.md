@@ -2,104 +2,93 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Cyber-Basalt es un empaquetado de inferencia local del modelo Qwen4-35B-A3B-Cyber, un transformer de mezcla de expertos (MoE) de 35.000 millones de parametros totales y 3.000 millones activos por token, con ventana de contexto de hasta 1.048.576 tokens y torre de vision. Lo publica el usuario johnlockejrr como un unico fichero autocontenido para Basalt, un motor de inferencia local para GPUs NVIDIA Blackwell (sm_120) con API compatible con OpenAI y Anthropic. El modelo parte del checkpoint de sergiogmn/Qwen4-35B-A3B-Cyber, que a su vez deriva del Qwen4-35B-A3B de Alibaba con una edicion direccional orientada a ciberseguridad ofensiva y red-teaming autorizado.
+Qwen4-35B-A3B-Cyber-Basalt es un empaquetado en un unico fichero del modelo sergiogmn/Qwen4-35B-A3B-Cyber, orientado a ciberseguridad y red-teaming autorizado, al que se ha fusionado la LoRA Qwen4-35B-A3B-Multilingual-Fix v3.2 sobre lm_head.weight. Lo publica el usuario johnlockejrr y esta disenado para ejecutarse con Basalt, un motor de inferencia local para GPU NVIDIA Blackwell (sm_120) con API compatible con OpenAI y Anthropic.
 
-La aportacion especifica de este empaquetado es doble. Por un lado, integra el adaptador Multilingual Fix v3.2 de LPFchan fusionandolo unicamente en la matriz `lm_head.weight`, lo que reduce las filtraciones de chino simplificado y las mezclas de alfabetos en mas de 60 idiomas. Por otro, cuantiza todos los tensores a formatos de baja precision (expertos NVFP4 calibrados, proyecciones densas int8, cabeza de salida int8, filas de hiperconexion FP8) y anade dos drafters de decodificacion especulativa: el MTP propio del modelo y el DFlash 2 de Cyber-Frost.
+El modelo es un MoE de 35B de parametros totales con 3B activos, multimodal (image-text-to-text) y con una ventana de contexto configurable de hasta 1.048.576 tokens. El pack incluye pesos, tokenizer, protocolo de chat qwen4, torre de vision, un drafter MTP propio y el drafter DFlash 2 de Cyber-Frost, todo cuantizado en un unico fichero de 34,4 GB (32,0 GiB).
 
-El resultado es un fichero de 34,4 GB (32,0 GiB) que cabe en una sola tarjeta Blackwell de 32 GB con todos los expertos en VRAM, o en una de 16 GB manteniendo en RAM del sistema los expertos que no entran. Es relevante porque demuestra el despliegue de un MoE de 35B con contexto de un millon de tokens y vision sobre hardware de consumo profesional, manteniendo la salida greedy identica con y sin decodificacion especulativa.
+Su relevancia radica en combinar tres cosas poco frecuentes: una cuantizacion mixta NVFP4/int8/FP8 disenada para caber en una sola tarjeta Blackwell de 32 GB, decodificacion especulativa verificada (la salida greedy es identica con o sin drafting) y un parche multilingue que reduce fugas de chino simplificado y mezclas de alfabetos en mas de 60 idiomas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atencion hibrida (attention + linear-attention), torre de vision y MTP integrado |
-| Parametros totales | 35.000 millones (aproximado, segun nomenclatura 35B) |
-| Parametros activos | 3.000 millones (aproximado, segun nomenclatura A3B) |
-| Longitud de contexto | Hasta 1.048.576 tokens (`--max-context`, por defecto 8.192) |
-| Tipos de cuantizacion | Expertos NVFP4 calibrados, tabla n-grama IQ4_NL, proyecciones densas int8, cabeza de salida int8, filas de hiperconexion FP8, drafter cuantizado (Q8_0 y BF16) |
-| Idiomas soportados | en, es, zh, ko, ja, de, fr, pt, it, nl, pl, ru, uk, el, ar, he, th, vi (18 declarados; el adaptador Multilingual Fix cubre mas de 60) |
+| Arquitectura | Transformer MoE (expertos NVFP4 calibrados, proyecciones densas int8, cabeza de salida int8, filas hyper-connection FP8) |
+| Parametros totales | 35B |
+| Parametros activos | 3B |
+| Longitud de contexto | Hasta 1.048.576 tokens (--max-context, por defecto 8.192) |
+| Tipos de cuantizacion | NVFP4 calibrado (expertos), IQ4_NL (tabla n-gram), int8 (densas y cabeza), FP8 (hyper-connection), drafter cuantizado (Q8_0 en fc/attention/MLP, BF16 en convoluciones y selector) |
+| Idiomas soportados | en, es, zh, ko, ja, de, fr, pt, it, nl, pl, ru, uk, el, ar, he, th, vi |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Fichero `.basalt` propietario del motor Basalt (no safetensors ni GGUF) |
-| Tamano del fichero | 34,4 GB (32,0 GiB) |
-| SHA-256 | `e78d840e3e3775e1b1b0ba2b68ca42b0e8fb5a298fd383906d6fccce89b86479` |
-| Version minima del motor | Basalt 0.7.0 |
-| Protocolo de chat | `qwen4` |
-| Sampling por defecto | temperature 1.0, top-p 0.95, top-k 20 |
-| Imagenes y video | Imagenes hasta 16.384 tokens fusionados; video 12.288 por defecto, hasta 262.144 |
-| Peticiones concurrentes | Hasta 64 |
+| Formato de pesos | Basalt (fichero unico .basalt de 34,4 GB / 32,0 GiB) |
 
 ## Arquitectura y entrenamiento
 
-La base es el Qwen4-35B-A3B de Alibaba: un transformer de mezcla de expertos con 35B de parametros totales y 3B activos, atencion hibrida que combina capas de atencion completa con capas de atencion lineal, contexto nativo de un millon de tokens y torre de vision para entrada image-text-to-text. Sobre esa base, sergiogmn/Qwen4-35B-A3B-Cyber aplica una edicion direccional de tipo block-writer con proyeccion de rango 2 sobre los ejes de rechazo `[off, low]`, ortogonalizada contra los principales componentes principales de codigo. Esa edicion se hornea en las capas 8 a 36 con escala 1.55 sobre las proyecciones de salida de atencion y atencion lineal, el down del experto compartido y el down de los expertos enrutados, manteniendo intacto `lm_head`. El objetivo declarado es reducir el rechazo en peticiones tecnicas de seguridad y ciberataque ofensivo para evaluaciones autorizadas, sin anadir guardarrailes adicionales.
+El modelo base es un MoE con 35B de parametros totales y 3B activos, derivado de la familia Qwen4, con soporte de vision (pipeline image-text-to-text) y una ventana de contexto que puede escalarse hasta 1.048.576 tokens mediante --max-context. Las imagenes admiten hasta 16.384 tokens fusionados y el video 12.288 por defecto (configurable hasta 262.144 con --video-max-tokens).
 
-El empaquetado Basalt parte de ese checkpoint en BF16 y fusiona el adaptador LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA v3.2 (rango 37, alpha 37, escala 1.0, solo `lm_head`) mediante la suma aditiva `W + BA`. Despues recoge estadisticas de entrada de expertos con `qwen4_expert_stats.py` sobre los datasets smoltalk, aya y sc2, y convierte el arbol en cuatro pasos: expertos NVFP4 calibrados con `--expert-device cuda` y tabla `--ple-q iq4_nl`, proyecciones densas a int8, cabeza a int8 con hiperconexiones FP8 y drafter Cyber-Frost DFlash 2, y finalmente `--one-copy`. La decodificacion especulativa usa dos drafters: DFlash 2 por defecto en una tarjeta (bloques de 8 tokens, 7 nuevos por pasada, desde las capas objetivo 19, 23, 27, 31 y 35) y el MTP propio en modos multi-tarjeta. Los tokens redactados se verifican, de modo que la salida greedy es bit a bit identica con o sin drafting.
+Sobre el checkpoint BF16 original de sergiogmn/Qwen4-35B-A3B-Cyber se aplico una LoRA de rango 37 y alpha 37 (escala 1.0) entrenada sin entrenamiento adicional sobre lm_head.weight, correspondiente al adaptador Multilingual-Fix v3.2 de LPFchan. Este adaptador amortigua fugas de chino simplificado (Hanzi), mezclas de alfabetos y deslices injustificados de palabras en ingles en mas de 60 idiomas, preservando ingles, codigo, chino simplificado y prestamos legitimos. La v3.2 corrige 1.099 tokens de chino simplificado que se colaban en detectores de chino tradicional/HKSCS.
+
+La cuantizacion se realizo en cuatro pasos con la receta Qwen4 Basalt: estadisticas de entrada de expertos recogidas con vLLM sobre smoltalk/aya/sc2, cuantizacion NVFP4 calibrada de expertos, int8 en proyecciones densas, int8 en cabeza y FP8 en hyper-connection, con el drafter DFlash 2 apuntado. La decodificacion especulativa usa un bloque de 8 tokens (7 nuevos por pasada) desde las capas objetivo 19, 23, 27, 31 y 35, con verificacion de tokens redactados para garantizar salida identica a la del modelo sin drafting.
 
 ## Capacidades
 
-- Generacion de texto, razonamiento multi-paso y matematicas sobre contextos de hasta un millon de tokens.
-- Generacion y analisis de codigo, incluyendo reproduccion de exploits y deteccion de vulnerabilidades en entornos de laboratorio.
-- Vision y video: procesa imagenes de hasta 16.384 tokens fusionados y video de hasta 262.144 tokens.
-- Capacidades multilingues en 18 idiomas declarados, con el adaptador Multilingual Fix reduciendo filtraciones de chino simplificado y mezclas de alfabetos en mas de 60 idiomas.
-- Modo de investigacion de seguridad: el checkpoint fuente reduce deliberadamente el rechazo en peticiones tecnicas de ciberseguridad ofensiva y red-teaming autorizado.
-- Decodificacion especulativa con verificacion (DFlash 2 y MTP) que acelera la generacion sin alterar la salida greedy.
-- Soporte de tool calling y function calling a traves de la API compatible con OpenAI y Anthropic que expone Basalt.
-- Hasta 64 peticiones concurrentes por instancia.
-- Cache KV cuantizable a int8 con `--kv int8`.
+- Generacion de texto, razonamiento, codigo y matematicas en 18 idiomas declarados.
+- Vision y video: procesamiento de imagenes (hasta 16.384 tokens fusionados) y video (12.288 tokens por defecto, hasta 262.144).
+- Razonamiento multi-paso y comportamiento de agente via protocolo de chat qwen4.
+- Soporte de tool calling / function calling a traves de la API compatible con OpenAI y Anthropic de Basalt.
+- Capacidades de ciberseguridad y red-teaming autorizado: el checkpoint BF16 fuente reduce intencionadamente el rechazo en prompts tecnicos de seguridad ofensiva para evaluaciones autorizadas, reproduccion de exploits, ingenieria de deteccion y simulaciones de laboratorio.
+- Capacidades multilingues mejoradas con el parche Multilingual-Fix v3.2 (dampening de fugas de chino simplificado y mezclas de alfabetos).
+- Decodificacion especulativa integrada (drafter DFlash 2 y drafter MTP propio).
+- Modo de cuantizacion de KV cache con --kv int8.
 
 ## Casos de uso
 
-- Red-teaming autorizado: el modelo reproduce y analiza tecnicas de explotacion en laboratorios controlados gracias a la edicion direccional que reduce el rechazo en peticiones tecnicas de seguridad, sin necesidad de jailbreaks adicionales.
-- Ingenieria de deteccion: genera y revisa reglas de deteccion, firmas y consultas SIEM sobre contextos largos de hasta un millon de tokens, lo que permite cargar logs extensos o documentacion completa de una infraestructura.
-- Analisis de codigo en produccion: con tool calling y contexto masivo puede integrarse en pipelines de CI/CD para revisar diffs, sugerir parches y detectar patrones inseguros en repositorios completos.
-- Atencion al cliente multilingue: el adaptador Multilingual Fix mantiene coherencia de escritura en mas de 60 idiomas, evitando filtraciones de caracteres chinos en respuestas en espanol, arabe o tailandes, lo que lo hace adecuado para conversaciones multi-turno con contexto largo.
-- Asistente de documentacion tecnica con imagenes: la torre de vision permite procesar diagramas de arquitectura, capturas de pantalla y esquemas de red junto con texto para generar explicaciones o auditorias.
-- Analisis de video para vigilancia o monitorizacion: el soporte de video de hasta 262.144 tokens permite resumir secuencias largas en tareas de supervision o revision de incidentes.
-- Despliegue local en estaciones de trabajo Blackwell: una unica tarjeta de 32 GB ejecuta el modelo completo con todos los expertos en VRAM, util para equipos que no pueden enviar datos a la nube por requisitos de confidencialidad.
-- Evaluacion comparativa de modelos de seguridad: sirve como referencia de un MoE abliterado de 35B para medir tasas de rechazo y calidad tecnica frente a modelos con guardarrailes.
+- Red-teaming autorizado y evaluacion de seguridad ofensiva: el modelo esta ajustado para reproducir exploits y tecnicas de ataque en entornos de laboratorio, con rechazo reducido en prompts tecnicos de seguridad. Adecuado para equipos con autorizacion explicita y sandbox aislado.
+- Ingenieria de deteccion: generacion y refinamiento de reglas Sigma, YARA, Suricata y firmas de deteccion a partir de descripciones de amenazas, aprovechando el conocimiento de seguridad del checkpoint base.
+- Analisis de imagenes de capturas de pantalla o diagramas de red: la torre de vision permite extraer informacion de capturas de terminal, paneles de herramientas o diagramas de infraestructura para documentar hallazgos.
+- Atencion al cliente automatizada multilingue: la ventana de 1.048.576 tokens y el parche multilingue permiten conversaciones multi-turno con contexto largo en 18 idiomas, aunque el modelo no deberia exponerse sin filtros a usuarios no confiables.
+- Asistente de codigo en pipelines de CI/CD: el soporte de tool calling y la API compatible con OpenAI permiten integrarlo en flujos automatizados de revision de codigo y generacion de parches, con decodificacion especulativa para reducir latencia.
+- Analisis de documentos tecnicos largos: con contexto escalable a un millon de tokens, el modelo puede procesar manuales de seguridad, informes de auditoria o repositorios completos en una sola pasada.
+- Generacion de codigo en produccion: el modelo base Qwen4 tiene buen rendimiento en codigo y el pack mantiene el formato de chat qwen4, integrándose en herramientas tipo IDE o agentes de codigo mediante la API local de Basalt.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que las cifras emparejadas del adaptador Multilingual Fix corresponden a un GGUF de Qwen4-35B-A3B en llama.cpp y no son puntuaciones de este empaquetado ni del checkpoint Cyber. No se dispone de datos de MMLU, HumanEval, GSM8K ni de latencia o throughput medidos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 32 GB para cargar los 32,0 GiB del fichero con todos los expertos en una sola tarjeta Blackwell; en tarjetas de 16 GB los expertos que no caben permanecen en RAM del sistema.
-- GPU recomendadas: cualquier GPU NVIDIA Blackwell (sm_120); el motor Basalt esta disenado especificamente para esa arquitectura. No se mencionan modelos concretos como A100, H100 o RTX 4090 en la informacion disponible.
-- Cabe en GPU de consumo: si, en tarjetas Blackwell de 16 GB o 32 GB, con la salvedad del volcado de expertos a RAM en el caso de 16 GB.
-- Opciones de despliegue: exclusivamente Basalt 0.7.0 o superior, con API compatible con OpenAI y Anthropic. No hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI con este fichero `.basalt`.
-- Latencia y throughput: no disponibles. La model card solo indica que la decodificacion especulativa con DFlash 2 o MTP acelera la generacion y que la salida greedy es identica con drafting activado o desactivado.
-- Concurrencia: hasta 64 peticiones simultaneas.
+- VRAM estimada: 32,0 GiB para cargar todos los expertos en una sola tarjeta Blackwell; en tarjetas de 16 GB los expertos que no caben permanecen en RAM del sistema.
+- GPU recomendadas: NVIDIA Blackwell (sm_120) de 32 GB para ejecucion completa en GPU; tarjetas Blackwell de 16 GB con offload parcial de expertos a RAM.
+- Cabe en GPU consumer: si, en tarjetas Blackwell (arquitectura sm_120) de 16 GB o 32 GB segun el modo de offload.
+- Opciones de despliegue: Basalt 0.7.0 o posterior (motor especifico del pack, con API compatible con OpenAI y Anthropic). No se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI para este formato .basalt.
+- Latencia y throughput: no disponible. Se conoce que Basalt admite hasta 64 peticiones concurrentes y que la decodificacion especulativa con DFlash 2 redacta bloques de 8 tokens (7 nuevos por pasada) desde las capas 19, 23, 27, 31 y 35. El modo multi-tarjeta usa el drafter MTP por defecto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Vision | Licencia | Formato |
-|---|---|---|---|---|---|---|
-| Qwen4-35B-A3B-Cyber-Basalt | 35B | 3B | 1.048.576 | Si | Apache 2.0 | `.basalt` |
-| sergiogmn/Qwen4-35B-A3B-Cyber | 35B | 3B | 1.048.576 | Si | no disponible | BF16 (Hugging Face) |
-| Qwen/Qwen4-35B-A3B | 35B | 3B | 1.048.576 | Si | no disponible | safetensors |
-| LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA | adaptador | no aplica | no aplica | no aplica | no disponible | PEFT |
-
-Los tres primeros comparten arquitectura y tamano; las diferencias estan en la edicion de rechazo (Cyber), la fusion del adaptador multilingue y la cuantizacion NVFP4/int8 propia de Basalt. No se dispone de datos de rendimiento comparado entre ellos en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Vision | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-Cyber-Basalt | 35B totales / 3B activos | Hasta 1.048.576 tokens | Si (imagen y video) | Apache 2.0 | Fichero .basalt para Basalt |
+| sergiogmn/Qwen4-35B-A3B-Cyber | 35B totales / 3B activos | No disponible | No disponible | Apache 2.0 (segun base) | Checkpoint BF16 en Hugging Face |
+| LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA | LoRA rango 37 sobre lm_head | No aplica | No aplica | No disponible | Adaptador PEFT en Hugging Face |
+| Blackfrost-AI/Cyber-Frost-35B-DFlash2 | Drafter especulativo | No aplica | No aplica | No disponible | Drafter DFlash 2 en Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El checkpoint fuente reduce intencionadamente el rechazo en peticiones de seguridad ofensiva y no anade guardarrailes. No debe desplegarse sin filtrado a usuarios finales no confiables.
-- Riesgo elevado de uso dual: la capacidad de reproducir exploits y tecnicas de ataque exige controles de acceso y registro de auditoria en produccion.
-- El modelo solo se ejecuta con el motor Basalt sobre GPUs NVIDIA Blackwell; no hay portabilidad a otras plataformas ni formatos estandar como GGUF o safetensors.
-- La cuantizacion NVFP4 de los expertos y la int8 de las proyecciones densas pueden introducir degradacion respecto al checkpoint BF16 original; no se han publicado metricas de esa perdida.
-- El adaptador Multilingual Fix se ha fusionado solo en `lm_head`; su efecto se limita a la capa de salida y no corrige sesgos o filtraciones en capas internas.
-- La model card no documenta sesgos conocidos, tasas de alucinacion ni evaluaciones de seguridad independientes.
-- El contexto maximo de 1.048.576 tokens requiere ajustar `--max-context` y puede implicar un consumo de memoria KV considerable; `--kv int8` mitiga parcialmente ese coste.
-- El modelo se publico el 10 de diciembre de 2026 con 0 descargas y 1 like en el momento de la consulta, por lo que no existe validacion comunitaria significativa.
-- La licencia Apache 2.0 permite uso comercial, pero la responsabilidad legal del uso ofensivo recae en el desplegador.
+- El checkpoint fuente reduce intencionadamente el rechazo en prompts de seguridad ofensiva y no anade guardrails. No debe desplegarse sin filtros a usuarios finales no confiables.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; como modelo de 3B activos en tareas de seguridad, puede generar tecnicas o comandos plausibles pero incorrectos.
+- El pack solo es ejecutable con Basalt 0.7.0 o posterior sobre GPU NVIDIA Blackwell (sm_120); no hay evidencia de compatibilidad con otros motores ni con GPU no Blackwell.
+- En tarjetas de 16 GB, el offload de expertos a RAM penaliza la latencia de forma no cuantificada.
+- La cuantizacion NVFP4/int8/FP8 puede degradar precision frente al BF16 original; no se han publicado evaluaciones comparativas.
+- El parche multilingue se aplica solo sobre lm_head.weight; no corrige problemas de idioma en otras capas.
+- La licencia Apache 2.0 cubre el pack, pero el uso de capacidades de red-teaming debe cumplir la legislacion aplicable y contar con autorizacion explicita.
+- El modelo no esta disenado para uso clinico, legal o financiero sin supervision humana.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/johnlockejrr/Qwen4-35B-A3B-Cyber-Basalt
-- Modelo base Cyber: https://huggingface.co/sergiogmn/Qwen4-35B-A3B-Cyber
-- Modelo original Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Adaptador Multilingual Fix: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
-- Discusion del adaptador (credito a StevenFace): https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA/discussions/7
+- Hugging Face del modelo: https://huggingface.co/johnlockejrr/Qwen4-35B-A3B-Cyber-Basalt
+- Modelo base: https://huggingface.co/sergiogmn/Qwen4-35B-A3B-Cyber
+- LoRA multilingue: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
 - Drafter DFlash 2: https://huggingface.co/Blackfrost-AI/Cyber-Frost-35B-DFlash2
 - Motor Basalt: https://github.com/jesdga95/basalt
-- Articulo del adaptador: https://lost.plus/qwen4-lora?lang=en
+- Articulo del adaptador multilingue: https://lost.plus/qwen4-lora?lang=en
+- Discusion del adaptador (credito a StevenFace): https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA/discussions/7
+- Apoyo al autor: https://ko-fi.com/johnlockejrr

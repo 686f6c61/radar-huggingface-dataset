@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "mradermacher/MM-HELIX-7B-Thinking-GGUF",
+  "slug": "mradermacher-mm-helix-7b-thinking-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/MM-HELIX-7B-Thinking-GGUF",
+  "created_at": "2025-09-29T15:33:50.000Z",
+  "updated_at": "2026-12-17T09:43:09.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:PhoenixZ/MM-HELIX-7B-Thinking",
+    "base_model:quantized:PhoenixZ/MM-HELIX-7B-Thinking",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 293,
+  "trending_score": 0,
+  "parameters": 7615616512,
+  "parameters_human": "7.62B",
+  "storage_bytes": 70357165056,
+  "storage_human": "70.4 GB",
+  "context_length": 128000,
+  "base_model": "PhoenixZ/MM-HELIX-7B-Thinking",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

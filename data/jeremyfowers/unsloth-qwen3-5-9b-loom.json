@@ -5,7 +5,7 @@
   "author": "jeremyfowers",
   "url": "https://huggingface.co/jeremyfowers/unsloth-Qwen3.5-9B-loom",
   "created_at": "2026-12-16T02:27:19.000Z",
-  "updated_at": "2026-12-16T02:27:20.000Z",
+  "updated_at": "2026-12-16T03:26:30.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 15,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

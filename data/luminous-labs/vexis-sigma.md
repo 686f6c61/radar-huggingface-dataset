@@ -2,96 +2,107 @@
 
 ## Resumen
 
-Vexis-Sigma es un modelo multimodal de tipo image-text-to-text publicado por Luminous-Labs en Hugging Face bajo licencia Apache 2.0. El repositorio, de 123 GB, se distribuye en formato Transformers y es compatible con endpoints estándar. La model card del autor identifica el modelo internamente como Qwen4-35B-A3B, lo que sugiere que se trata de una redistribución o empaquetado de los pesos de la familia Qwen4 con arquitectura híbrida de atención lineal y atención dispersa.
+Vexis-Sigma es un ajuste fino (finetune) del modelo multimodal Inkling 2 Mini Base, desarrollado por Thinking Machines Lab y publicado en Hugging Face por Luminous-Labs bajo licencia Apache 2.0. Se trata de un transformer autoregresivo con arquitectura de bucle ("looped transformer") y capas de mezcla de expertos (MoE) dispersa, disenado para aceptar entradas de texto e imagen y generar salidas de texto. El modelo esta orientado a casos de uso conversacionales, agentes, uso de herramientas y asistentes de codigo.
 
-El modelo emplea una arquitectura causal con codificador de visión, compuesta por 40 capas que combinan Gated DeltaNet (atención lineal) y Qwen Sparse Attention, junto con una capa MoE de 256 expertos (8 enrutados más 1 compartido por token). Los 35.000 millones de parámetros totales activan solo 3.000 millones por token, a los que se suman 20.000 millones de parámetros de embedding n-gram y 2.000 millones del módulo de predicción multi-token (MTP). El contexto nativo alcanza 1.048.576 tokens.
+La relevancia de este modelo radica en su eficiencia: con 26.400 millones de parametros totales y solo 3.400 millones activos (5.400 millones efectivos por token debido a las tres pasadas por las capas centrales), ofrece una ventana de contexto de hasta 1 millon de tokens y capacidades multimodales nativas. Su checkpoint de aproximadamente 20 GB en precisiones NVFP4 y MXFP8 permite ejecutarlo en hardware local como un DGX Spark o un Mac con 32 GB de memoria unificada.
 
-La relevancia del modelo radica en su eficiencia para despliegue local y autoalojado: al activar solo 3B de parámetros, el coste de inferencia es bajo pese al tamaño total, y la ventana de contexto de un millón de tokens lo sitúa en la categoría de modelos preparados para tareas agénticas de largo horizonte, generación de código visual y flujos de trabajo profesionales sostenidos.
+La ficha se basa en la informacion disponible del modelo base Inkling 2 Mini, ya que la model card de Vexis-Sigma no aporta detalles adicionales sobre el proceso de ajuste fino.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Causal LM con codificador de visión; híbrido Gated DeltaNet (atención lineal) + Qwen Sparse Attention + MoE |
-| Parametros totales | 35B (más 20B de embedding n-gram y 2B de MTP) |
-| Parametros activos | 3B por token (8 expertos enrutados + 1 compartido de 256) |
-| Longitud de contexto | 1.048.576 tokens nativos |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer decoder-only con MoE dispersa y bucle en capas centrales (looped transformer) |
+| Parametros totales | 26.400 millones |
+| Parametros activos | 3.400 millones (5.400 millones efectivos por token con 3 pasadas) |
+| Longitud de contexto | Hasta 1.000.000 tokens |
+| Tipos de cuantizacion | NVFP4 y MXFP8 (checkpoint nativo); versiones GGUF cuantizadas via llama.cpp y Unsloth |
+| Idiomas soportados | Ingles y soporte multilingue general |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (Transformers); compatible con vLLM, SGLang y TokenSpeed |
+| Formato de pesos | Safetensors (repo de 19,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un diseño de 40 capas con un patrón repetido de 10 bloques, cada uno compuesto por tres subcapas de Gated DeltaNet seguidas de una subcapa de Qwen Sparse Attention, todas ellas intercaladas con capas MoE. Gated DeltaNet emplea 32 cabezas de atención lineal para V y 16 para QK, con dimensión de cabeza 128. Qwen Sparse Attention usa 16 cabezas de consulta y 2 de clave-valor, con dimensión de cabeza 256, RoPE de dimensión 64 y un indexador MQA de 4 cabezas de consulta y 1 cabeza de clave compartida con presupuesto de 512 bloques o 2048 tokens. La dimensión oculta es 2048, el embedding de tokens es de 248.320 entradas (con padding) y el embedding n-gram alcanza 10 millones de entradas bigrama/trigrama en la capa 2. El bloque MoE cuenta con 256 expertos de dimensión intermedia 512, de los que se activan 8 enrutados más 1 compartido. Incorpora además un residual con compuerta de 4 ramas y rango de cuello de botella 256, y un módulo MTP de 1 capa entrenado con múltiples pasos para acelerar la generación.
+El modelo base Inkling 2 Mini emplea un transformer decoder-only de 24 capas con capas feed-forward de tipo Mixture-of-Experts dispersa. Las 12 capas centrales se ejecutan tres veces compartiendo pesos, lo que produce 48 aplicaciones de capa por token a partir de 24 capas de pesos. En cada capa, cada token se enruta a 8 de 128 expertos. La atencion es un hibrido de capas locales y globales. El modelo es nativamente multimodal: las imagenes se codifican mediante un vision transformer y las entradas de imagen y texto se proyectan a un espacio oculto compartido que procesa conjuntamente el decoder. Cada pasada adicional por las capas en bucle anade aproximadamente 1.000 millones de parametros activos efectivos.
 
-La model card indica que el modelo ha pasado por preentrenamiento y postentrenamiento, pero no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas concretas de RLHF o DPO. Tampoco se especifican los datos multimodales empleados para el codificador de visión. La innovación técnica principal es la combinación de atención lineal y atención dispersa, que reduce drásticamente la huella de caché KV y permite el contexto de un millón de tokens con mayor velocidad de inferencia, complementada por los embeddings n-gram que mejoran la calidad sin coste adicional de cómputo o memoria de acelerador.
+Los datos de entrenamiento incluyen texto, imagenes y video, procedentes de fuentes publicas, terceros, generacion interna y datos sinteticos o aumentados. El procesamiento incluye limpieza, deduplicacion y filtrado para eliminar contenido de baja calidad. No se especifica el numero total de tokens de entrenamiento ni si se emplearon tecnicas de RLHF o DPO. Tampoco se detalla el proceso concreto de ajuste fino aplicado por Luminous-Labs para producir Vexis-Sigma.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal: procesa imágenes y texto de entrada para producir respuestas de texto.
-- Comprensión de imágenes: pipeline image-text-to-text con codificador de visión integrado.
-- Razonamiento de largo horizonte: contexto de 1.048.576 tokens que permite mantener estado a lo largo de tareas agénticas prolongadas.
-- Capacidades agénticas: la model card subraya mejoras en tareas de agente multi-paso y flujos de trabajo profesionales sostenidos.
-- Generación de código: incluye desarrollo frontend, modelado 3D y desarrollo de videojuegos con herramientas profesionales.
-- Eficiencia de tokens: modo de pensamiento más conciso y niveles de esfuerzo claramente separados, según el autor.
-- Predicción multi-token (MTP): módulo dedicado a acelerar la generación.
-- Soporte de tool calling: no confirmado explícitamente en la información disponible.
-- Capacidades multilingües: no disponible.
-- Modo thinking: la model card menciona niveles de esfuerzo de razonamiento, aunque no se detallan las etiquetas concretas.
+- Generacion de texto y conversacion multi-turno con instrucciones.
+- Razonamiento multimodal: procesa imagenes junto con texto en un espacio compartido.
+- Generacion de codigo en multiples lenguajes de programacion.
+- Soporte de tool calling y function calling para sistemas agente.
+- Razonamiento multi-paso y uso en pipelines agenticos.
+- Capacidades multilingues generales, con ingles como idioma principal.
+- Ventana de contexto de hasta 1 millon de tokens para documentos extensos.
+- Compatible con endpoints y despliegue en multiples frameworks de inferencia.
 
 ## Casos de uso
 
-- Análisis de documentos extensos con imágenes: el contexto de un millón de tokens permite procesar informes, contratos o expedientes completos junto con sus figuras y tablas en una sola pasada, sin fragmentación.
-- Desarrollo frontend asistido: el modelo puede generar y revisar código de interfaces a partir de capturas de pantalla o maquetas, gracias a su codificador de visión y a su capacidad de generación de código.
-- Agentes de automatización de flujos profesionales: con contexto largo y capacidades agénticas, puede encadenar pasos de investigación, extracción de datos y redacción de entregables en tareas de conocimiento sostenidas.
-- Modelado 3D y desarrollo de videojuegos: la model card cita soporte para herramientas profesionales de creación visual, lo que permite asistir en la generación de assets y lógica de juego.
-- Asistencia sobre documentación técnica multimodal: interpretación de diagramas de arquitectura, manuales con capturas y código fuente en un mismo contexto para responder consultas de soporte.
-- Autoalojamiento en infraestructura propia: al activar solo 3B de parámetros, es viable desplegarlo con vLLM, SGLang o TokenSpeed en entornos con recursos moderados, manteniendo la ventana de contexto completa.
-- Procesamiento de historiales largos de conversación: atención al cliente o soporte técnico con conversaciones multi-turno muy extensas que requieren recordar detalles de interacciones previas.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto largo gracias a su ventana de hasta 1 millon de tokens, manteniendo el historial completo de la interaccion sin truncar.
+- Asistentes de codigo en produccion: soporta tool calling y generacion en multiples lenguajes, lo que permite integrarlo en pipelines de CI/CD para revision de codigo, generacion de tests o sugerencias contextuales.
+- Analisis de documentos con imagenes: al ser multimodal nativo, puede procesar facturas, capturas de pantalla o diagramas junto con texto para extraer informacion estructurada.
+- Sistemas RAG (retrieval-augmented generation): la ventana de 1M tokens permite inyectar grandes volumenes de contexto recuperado sin necesidad de tecnicas agresivas de compresion.
+- Agentes autonomos multi-paso: el soporte de function calling y razonamiento multi-paso lo hace adecuado para orquestar herramientas y ejecutar tareas encadenadas.
+- Despliegue en local para prototipado: su tamano de checkpoint (~20 GB) y las versiones GGUF permiten ejecutarlo en un Mac con 32 GB o en un DGX Spark para desarrollo y pruebas sin depender de la nube.
+- Clasificacion y descripcion de imagenes: puede generar descripciones textuales de imagenes para catalogacion o accesibilidad.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una imagen con resultados de benchmarks, pero no proporciona los valores numéricos en texto. Las referencias citadas incluyen Terminal Bench 4.1, FrontierCode-AA 2.0, AA-Briefcase v1.1, AutomationBench-AA, APEX-Agents v1.1, Work360 y ChartoGraphy, con fuentes en Artificial Analysis y el leaderboard de Mercor. No se han publicado los valores concretos en la información disponible, por lo que no se presentan cifras.
+La model card del modelo base incluye una tabla de evaluaciones comparativa, pero los datos numericos de la misma no estan disponibles en la informacion proporcionada. Los modelos de comparacion mencionados en la cabecera de la tabla son Gemma 4 31B, Muse Glimmer, Qwen3.8-27B y Nemotron 3.5 Super VL.
+
+No se han publicado resultados de benchmarks completos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. Con 35B parámetros totales, en precisión completa (BF16) los pesos ocuparían aproximadamente 70 GB, a los que se suman los 20B del embedding n-gram y 2B del MTP; el repositorio completo pesa 123 GB.
-- Cuantización: no se documentan formatos GGUF ni cuantizaciones oficiales; el despliegue recomendado es con los pesos originales en motores de serving.
-- GPU recomendadas: no especificadas por el autor. Por tamaño, un despliegue en BF16 requeriría GPUs de 80 GB (A100, H100) o múltiples aceleradores; la activación de solo 3B por token reduce el cómputo pero no la memoria de pesos.
-- GPU de consumo: no confirmado; probablemente inviable en RTX 4090 (24 GB) sin cuantización, que no está documentada.
-- Opciones de despliegue: SGLang, vLLM y TokenSpeed son los motores recomendados por el autor; también es compatible con Transformers. No se menciona soporte de llama.cpp u Ollama.
-- Latencia y throughput: no disponibles; el autor afirma mejoras de velocidad gracias a la atención híbrida y al módulo MTP actualizado, pero sin cifras.
+- VRAM estimada para inferencia: aproximadamente 20 GB para el checkpoint nativo en NVFP4/MXFP8; las versiones GGUF cuantizadas pueden reducir este requisito segun el nivel de cuantizacion.
+- GPU recomendadas: 1x NVIDIA DGX Spark; GPUs con 32 GB o mas de VRAM en general.
+- Apple Silicon: dispositivos con 32 GB o mas de memoria unificada (MacBook, Mac mini, Mac Studio).
+- Cabe en GPU de consumo: si, en GPUs con 32 GB o mas de VRAM; las versiones GGUF cuantizadas amplian la compatibilidad a GPUs con menos memoria.
+- Opciones de despliegue: Hugging Face Transformers, SGLang, vLLM, TokenSpeed, NVIDIA NIM y Dynamo, Unsloth, llama.cpp, Llama App, Ollama y Exo Labs en Apple Silicon.
+- Post-entrenamiento: Miles y SkyRL.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Vexis-Sigma (Qwen4-35B-A3B) | 35B (+20B n-gram, +2B MTP) | 3B | 1.048.576 | Apache 2.0 | Hugging Face |
-| Qwen4-Max | no disponible | no disponible | no disponible | no disponible | Blog de Qwen |
-| Qwen3.8-Flash-Next | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Vexis-Sigma (Inkling 2 Mini) | 26,4B totales / 3,4B activos | 1M tokens | Apache 2.0 | Hugging Face, Tinker |
+| Gemma 4 31B | 31B | no disponible | no disponible | no disponible |
+| Qwen3.8-27B | 27B | no disponible | no disponible | no disponible |
+| Nemotron 3.5 Super VL | no disponible | no disponible | no disponible | no disponible |
+| Muse Glimmer | no disponible | no disponible | no disponible | no disponible |
 
-La información disponible solo permite comparar con los modelos de la propia familia Qwen4 citados en la model card. No se dispone de datos de rendimiento ni de especificaciones completas de alternativas externas en la información proporcionada.
+Los modelos de comparacion aparecen en la tabla de evaluaciones de la model card del modelo base, pero no se dispone de sus especificaciones detalladas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos, por lo que se desconoce su comportamiento en dominios sensibles.
-- Riesgo de alucinación inherente a los modelos generativos; no se han publicado evaluaciones de fidelidad factual.
-- Idiomas soportados no especificados; no se garantiza un rendimiento uniforme fuera del inglés y el chino.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni indemnización por el uso del modelo.
-- El repositorio se presenta bajo la identidad "Luminous-Labs/Vexis-Sigma" mientras la model card describe "Qwen4-35B-A3B"; conviene verificar la procedencia y la integridad de los pesos antes de usarlos en producción.
-- No se documentan cuantizaciones oficiales, lo que limita el despliegue en hardware de consumo.
-- El tamaño del repositorio (123 GB) y la ausencia de datos de benchmarks numéricos dificultan una evaluación previa rigurosa.
-- El contexto de un millón de tokens puede degradar la calidad en el extremo superior de la ventana; no se han publicado evaluaciones de aguja en pajar.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; al entrenarse con datos de internet, es probable que herede sesgos presentes en esas fuentes.
+- Riesgo de alucinacion: como todo modelo generativo, puede producir informacion incorrecta o inventada, especialmente en tareas de conocimiento factual.
+- Limitaciones de contexto o idioma: el ingles es el idioma principal; el soporte multilingue es general pero no se detallan niveles de calidad por idioma. La ventana de 1M tokens puede degradar la precision en posiciones muy lejanas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base remite a una politica de uso aceptable de Thinking Machines Lab que debe consultarse.
+- Caveats para produccion: el ajuste fino realizado por Luminous-Labs no esta documentado en detalle; se recomienda validar el comportamiento en el dominio objetivo antes de desplegar. La model card de Vexis-Sigma no aporta informacion sobre el proceso de finetune ni sobre diferencias respecto al modelo base.
+- El recuento de parametros del repo no esta verificado y no debe usarse para inferir tamano de pesos ni VRAM.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Luminous-Labs/Vexis-Sigma
-- Blog de Qwen4-Max: https://qwen.ai/blog?id=qwen4-max
-- Qwen Cloud (modelo qwen4-35b-a3b): https://www.qwencloud.com/models/qwen4-35b-a3b
-- Qwen Cloud: https://www.qwencloud.com
-- SGLang: https://www.sglang.io/
-- Cookbook de SGLang para Qwen4-35B-A3B: https://docs.sglang.io/cookb
-- Artificial Analysis: https://artificialanalysis.ai/
-- Leaderboard APEX-Agents de Mercor: https://www.mercor.com/apex/apex-agents-leaderboard/
-- Imagen de benchmarks: https://qianwen-res.oss-cn-beijing.aliyuncs.com/qwen4-35ba3b/score.png
+- Hugging Face (Vexis-Sigma): https://huggingface.co/Luminous-Labs/Vexis-Sigma
+- Hugging Face (Inkling 2 Mini base): https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Playground Tinker: https://tinker.thinkingmachines.ai/playground
+- Tinker Cookbook: https://github.com/thinking-machines-lab/tinker-cookbook
+- Politica de uso aceptable: https://thinkingmachines.ai/model-acceptable-use-policy/
+- Blog Hugging Face: https://hf.co/blog/inkling2mini
+- Receta SGLang: https://docs.sglang.io/cookbook/autoregressive/ThinkingMachines/Inkling-2-Mini
+- Receta vLLM: https://recipes.vllm.ai/thinkingmachines/Inkling-2-Mini
+- TokenSpeed: https://lightseek.org/tokenspeed/recipes/models#inkling-2-mini
+- NVIDIA NIM: https://catalog.ngc.nvidia.com/orgs/nim/nvidia/resources/inkling-2-mini-recipe
+- NVIDIA Dynamo: https://docs.nvidia.com/dynamo/recipes/inkling-2-mini
+- Unsloth: https://unsloth.ai/docs/models/inkling-2-mini
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- GGUF: https://huggingface.co/ggml-org/Inkling-2-Mini-GGUF
+- Llama App: https://llama.app/
+- Ollama: https://ollama.com/library/inkling-2-mini
+- Miles: https://miles.radixark.com/docs/models/thinkingmachines/inkling-2-mini
+- SkyRL: https://docs.skyrl.ai/docs/models/inkling2
+- Paquete tml-renderers: https://pypi.org/project/tml-renderers/

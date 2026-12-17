@@ -2,91 +2,89 @@
 
 ## Resumen
 
-Huihui-Qwen3.8-Flash-Next-abliterated-HGN es una conversion comunitaria del modelo huihui-ai/Huihui-Qwen3.8-Flash-Next-abliterated al formato de pesos HGN v2, utilizado por el servidor de inferencia halogen-flash-server sobre hardware AMD Strix Halo (gfx1151). El modelo base es una version "abliterated" (sin censura, con el filtrado de seguridad reducido mediante la tecnica de abliteration) de Qwen/Qwen3.8-Flash-Next, un modelo de arquitectura MoE de la familia Qwen.
+Huihui-Qwen3.8-Flash-Next-abliterated-HGN es una cuantizacion en 4 bits de un modelo derivado de la familia Qwen3.8 Flash (arquitectura MoE), publicada por el usuario johnlockejrr. El modelo parte de la version abliterated de huihui-ai, que a su vez elimina las direcciones de rechazo del modelo original para reducir los filtros de seguridad conversacionales. Sobre esa base, esta ficha aplica una cuantizacion de 4 bits empaquetada en el formato HGN (halogen-flash), orientada especificamente a GPUs AMD Strix Halo con arquitectura gfx1151.
 
-La relevancia de esta ficha es doble: por un lado documenta un modelo sin censura orientado a investigacion, y por otro ilustra un formato de pesos propietario (.hgn) que no es compatible con transformers, vLLM ni llama.cpp, sino que requiere montarse en el contenedor halogen-flash-server. El repositorio ocupa 118,8 GB en total, con un checkpoint principal de 62,1 GiB, una tabla n-gram de 47,7 GiB y una torre de vision opcional de 0,84 GiB.
+El interes practico del modelo reside en su enfoque de despliegue: es una de las pocas publicaciones que combina un MoE de gran tamano cuantizado a 4 bits con un runtime y formato pensados para hardware AMD de consumo o semi-profesional (Strix Halo), un nicho tradicionalmente mal cubierto por las herramientas de inferencia dominantes. El repositorio ocupa 118,8 GB, lo que sugiere pesos de gran tamano incluso tras la cuantizacion, coherente con un MoE de cientos de miles de millones de parametros.
 
-Se trata de una conversion no cualificada por los autores de los proyectos upstream: la conversion y la verificacion se completaron, pero no hay registros de carga, generacion, velocidad ni calidad en el servidor de destino. Los pesos estan en formato de 4 bits (I4R para expertos enrutados) y el modelo solo declara soporte para ingles y chino.
+La ficha se publica bajo licencia qwen-community-1.0, con acceso restringido (gated) que exige aceptar condiciones en Hugging Face antes de la descarga. Los idiomas declarados son ingles y chino.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mezcla de expertos) con atencion y atencion lineal, cabezal MTP, torre de vision y tabla n-gram; derivada de Qwen3.8-Flash-Next |
-| Parametros totales | no disponible (la tabla n-gram asociada tiene 51B parametros) |
+| Arquitectura | MoE (Mixture of Experts) basada en transformer, familia Qwen3.8 Flash |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Formato HGN v2 de 4 bits: expertos enrutados I4R, mezcladores hyper-connection Q6G64, tabla n-gram FP8, torre de vision BF16, tensores de paso BF16/F32 |
+| Tipos de cuantizacion | 4-bit (formato HGN / halogen-flash) |
 | Idiomas soportados | en, zh |
-| Licencia | qwen-community-1.0 (Qwen Community License 1.0) |
-| Formato de pesos | .hgn (HGN v2, spec 1.1.0); no compatible con safetensors, GGUF ni transformers |
+| Licencia | qwen-community-1.0 (acceso restringido, gated) |
+| Formato de pesos | HGN (halogen-flash), libreria `halogen` |
+| Modelo base | huihui-ai/Huihui-Qwen3.8-Flash-Next-abliterated |
+| Tamano del repositorio | 118,8 GB |
+| Hardware objetivo | AMD Strix Halo (gfx1151) |
+| Descargas / likes | 354 / 2 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-Flash-Next es un transformer de mezcla de expertos (MoE) que incorpora atencion lineal, un cabezal MTP (multi-token prediction) para decodificacion especulativa, una torre de vision y una tabla de busqueda n-gram de 51B parametros en FP8. La version abliterated de huihui-ai elimina las direcciones de rechazo del modelo original mediante abliteration, reduciendo significativamente el filtrado de seguridad. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en la informacion proporcionada.
+La arquitectura subyacente es un transformer con mezcla de expertos (MoE) de la familia Qwen3.8 Flash, segun las etiquetas del repositorio (`moe`, `qwen3_8`, `qwen4_exp`). No se dispone de informacion detallada sobre el numero de expertos, la dimension de los mismos, el numero de capas ni la longitud de contexto nativa del modelo original en la informacion proporcionada.
 
-La conversion a HGN v2 se realizo con el conversor Quat3rnion/bf16-to-hgn, perfil v2, politica `bf16-hgn-v2-rtn-nf4-signed-rms-trellis-v1`, con `--ht-beam 128` y semilla 0, sobre una RTX 3090 (sm_86). El proceso convirtio 1.658 tensores de origen en 2.349 tensores de salida, procesando 231,2G valores en 23 minutos y 43 segundos. La verificacion reporta `provenance_attested: true` y ningun tensor supera el 5% de error relativo. El error de cuantizacion es del 0,939% en expertos enrutados, 0,75% en LM head, 0,62-0,69% en proyecciones de atencion, 0,61-0,62% en expertos compartidos y aproximadamente 0,07% en mezcladores hyper-connection y tabla n-gram.
+El proceso de entrenamiento del modelo base no esta documentado en esta ficha. Se conoce la cadena de derivacion: el modelo original de Qwen pasa por una tecnica de abliteration aplicada por huihui-ai (que identifica y elimina las direcciones de activacion asociadas al rechazo de peticiones), y posteriormente johnlockejrr aplica una cuantizacion de 4 bits en formato HGN orientada a la arquitectura gfx1151 de AMD. Las etiquetas `halogen`, `halogen-flash` y `strix-halo` indican que el formato y el runtime estan optimizados para el subsistema de GPU integrado de los APU Strix Halo de AMD.
 
 ## Capacidades
 
 - Generacion de texto en ingles y chino.
-- Razonamiento y decodificacion especulativa mediante el cabezal MTP incluido en el checkpoint.
-- Procesamiento de vision si se monta la torre de vision opcional (`qwen38-flash-next-vision.hgn`); sin ella el motor es solo texto.
-- Recuperacion aumentada mediante tabla n-gram de 51B parametros en FP8.
-- Modelo sin censura: el filtrado de seguridad esta significativamente reducido, lo que permite generar contenido que el modelo original rechazaria.
-- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
-- Capacidades multilingues: limitadas a ingles y chino segun los metadatos.
+- Razonamiento y conversacion multi-turno (capacidad inferida de la familia Qwen3.8; no se detallan modos de pensamiento en la informacion disponible).
+- Generacion de codigo y matematicas: capacidades propias de la familia Qwen, aunque no se documentan resultados especificos en esta ficha.
+- Comportamiento "uncensored": la abliteration reduce los rechazos del modelo original, lo que amplia el rango de respuestas generadas.
+- Inferencia en hardware AMD Strix Halo mediante el formato HGN y la libreria `halogen`.
+- No se documenta soporte de tool calling, function calling, agentes, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y seguridad: el modelo permite estudiar el comportamiento de un modelo sin censura frente a su version original, comparando respuestas ante prompts sensibles en entornos controlados.
-- Despliegue en hardware AMD Strix Halo: el formato HGN v2 esta disenado para el servidor halogen-flash-server sobre gfx1151, lo que permite ejecutar un MoE de gran tamano en un equipo de escritorio con GPU integrada de AMD.
-- Procesamiento de documentos en ingles y chino: la ventana de contexto (no disponible) y la tabla n-gram facilitan tareas de resumen y extraccion sobre corpus bilingues.
-- Analisis de imagenes con la torre de vision opcional: montando `qwen38-flash-next-vision.hgn` se habilita la descripcion de imagenes y el razonamiento visual en el mismo motor.
-- Generacion de texto creativo sin restricciones: util para escritura de ficcion o guiones donde el filtrado del modelo original resulta limitante, siempre con revision humana.
-- Evaluacion de formatos de cuantizacion: el repositorio documenta errores de cuantizacion por familia de tensores, lo que lo convierte en un caso de estudio para medir el impacto de I4R, Q6G64 y FP8 en la calidad de un MoE.
-- Pruebas de decodificacion especulativa: el cabezal MTP incluido permite experimentar con tecnicas de aceleracion de inferencia en el servidor halogen-flash-server.
+- Despliegue local en APUs AMD Strix Halo: el modelo esta cuantizado a 4 bits y empaquetado en formato HGN especificamente para gfx1151, lo que permite ejecutar un MoE de gran tamano en un equipo con memoria unificada en lugar de requerir GPUs discretas de datacenter.
+- Experimentacion con modelos abliterated: util para investigacion sobre alineacion, seguridad y comportamiento de modelos sin filtros de rechazo, en entornos controlados y con fines de estudio.
+- Generacion de texto en ingles y chino: tareas de redaccion, traduccion y resumen en ambos idiomas, aprovechando el soporte bilingue declarado.
+- Prototipado de asistentes conversacionales sin restricciones tematicas: escenarios de investigacion donde los rechazos del modelo base interfieren con la evaluacion.
+- Evaluacion de formatos de cuantizacion: el repositorio sirve como caso de estudio del formato HGN frente a GGUF o AWQ en hardware AMD.
+- Pruebas de rendimiento en gfx1151: benchmark de throughput y latencia de un MoE cuantizado a 4 bits sobre Strix Halo para comparar con llama.cpp u otras alternativas.
+- Uso en pipelines de generacion de codigo o texto tecnico, siempre que la licencia y las condiciones de acceso lo permitan.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que las pruebas de velocidad y calidad en halogen-flash-server no se han registrado, y que la salida CUDA no se ha comparado byte a byte con el backend CPU.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/residencia: aproximadamente 62 GiB para el checkpoint principal (`model.hgn`), mas la tabla n-gram mapeada en memoria de 47,7 GiB. Total del repositorio: unos 111 GiB.
-- GPU objetivo: AMD Strix Halo (gfx1151), segun el formato HGN v2 y el servidor halogen-flash-server.
-- La conversion se realizo en una RTX 3090 (sm_86), pero el conversor documenta CUDA como cualificado en sm_89; la comparacion byte a byte con el backend CPU no se realizo.
-- No cabe en GPUs de consumo convencionales por el tamano del checkpoint y la tabla n-gram; esta pensado para el ecosistema Strix Halo.
-- Opciones de despliegue: exclusivamente halogen-flash-server (contenedor). No es compatible con transformers, vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM/memoria: el repositorio ocupa 118,8 GB, por lo que se requiere memoria unificada o VRAM del orden de 120 GB para cargar los pesos completos; con memoria unificada de Strix Halo (hasta 128 GB en configuraciones altas) el modelo cabe ajustadamente.
+- GPU objetivo: AMD Strix Halo (gfx1151), segun las etiquetas del repositorio.
+- GPU discretas: no se documenta compatibilidad con NVIDIA (A100, H100, RTX 4090) ni con ROCm en GPUs discretas AMD.
+- Despliegue: libreria `halogen` (runtime asociado al formato HGN). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Hardware objetivo |
 |---|---|---|---|---|---|
-| Huihui-Qwen3.8-Flash-Next-abliterated-HGN (este) | no disponible (MoE) | no disponible | .hgn (HGN v2) | qwen-community-1.0 | Hugging Face, 436 descargas |
-| huihui-ai/Huihui-Qwen3.8-Flash-Next-abliterated | no disponible (MoE) | no disponible | safetensors BF16 | qwen-community-1.0 | Hugging Face (modelo base) |
-| peonist-ai/halogen-qwen3.8-flash-next | no disponible (MoE) | no disponible | .hgn (HGN v2) | no disponible | Hugging Face (version stock sin abliteration) |
-| Qwen/Qwen3.8-Flash-Next | no disponible (MoE) | no disponible | safetensors | qwen-community-1.0 | Hugging Face (modelo original) |
+| Huihui-Qwen3.8-Flash-Next-abliterated-HGN (este) | no disponible (MoE) | no disponible | 4-bit HGN | qwen-community-1.0 (gated) | AMD Strix Halo (gfx1151) |
+| huihui-ai/Huihui-Qwen3.8-Flash-Next-abliterated | no disponible (MoE) | no disponible | pesos originales | qwen-community-1.0 | GPU generica |
+| Qwen3.8 Flash (original) | no disponible (MoE) | no disponible | pesos originales | qwen-community-1.0 | GPU generica |
+
+La comparativa se limita a la cadena de derivacion conocida; no se dispone de datos de parametros, contexto ni rendimiento de los modelos alternativos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo sin censura: el filtrado de seguridad esta significativamente reducido; puede producir contenido sensible, controvertido o inapropiado. Los autores originales recomiendan uso de investigacion o controlado, monitorizacion de salidas y evitar su uso directo en aplicaciones comerciales de cara al publico.
-- Formato propietario: los pesos .hgn no cargan en transformers, vLLM ni llama.cpp; requieren el contenedor halogen-flash-server.
-- Conversion no cualificada: no hay registros de carga ni generacion en el servidor de destino, ni benchmarks de velocidad o calidad.
-- La comparacion byte a byte entre backend CUDA y CPU no se realizo; el conversor solo esta cualificado en sm_89 y esta conversion uso sm_86.
-- Sesgos conocidos: no disponible en la informacion proporcionada.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible.
-- Idiomas limitados a ingles y chino; no se declara soporte de castellano.
-- Restricciones de licencia: Qwen Community License 1.0, que debe acompanar a las copias de los pesos; revisar sus terminos para uso comercial.
-- El modelo depende de la tabla n-gram (`qwen38-flash-next-ngram.hgn`), que es obligatoria y debe mantenerse junto a `model.hgn`.
+- La abliteration elimina los mecanismos de rechazo del modelo original: el modelo puede generar contenido inapropiado, danino o ilegal sin filtros, lo que exige supervision y politicas de uso estrictas en produccion.
+- Riesgo de alucinacion no evaluado; no hay benchmarks publicados.
+- Soporte linguistico limitado a ingles y chino; no se declara castellano.
+- Licencia qwen-community-1.0 con acceso restringido: es necesario aceptar condiciones en Hugging Face y revisar los terminos de uso comercial antes de desplegar.
+- Compatibilidad de hardware muy restringida: el formato HGN y la libreria `halogen` estan orientados a gfx1151; no hay evidencia de funcionamiento en otras plataformas.
+- El modelo es una cuantizacion de terceros (johnlockejrr) sobre una abliteration de terceros (huihui-ai): la calidad y la fidelidad respecto al modelo original no estan verificadas.
+- Repositorio con muy poca traccion (354 descargas, 2 likes) y sin documentacion tecnica detallada: soporte comunitario limitado.
+- No se documentan capacidades de tool calling ni de agentes, lo que limita su uso en pipelines automatizados.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/johnlockejrr/Huihui-Qwen3.8-Flash-Next-abliterated-HGN
-- Modelo base (abliterated): https://huggingface.co/huihui-ai/Huihui-Qwen3.8-Flash-Next-abliterated
-- Modelo original: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Version stock en HGN: https://huggingface.co/peonist-ai/halogen-qwen3.8-flash-next
-- Servidor de inferencia: https://github.com/peonist-ai/halogen-flash-server
-- Conversor: https://github.com/Quat3rnion/bf16-to-hgn
-- Especificacion del formato: https://github.com/jtsylve/hgn-spec
+- Hugging Face: https://huggingface.co/johnlockejrr/Huihui-Qwen3.8-Flash-Next-abliterated-HGN
+- Modelo base: https://huggingface.co/huihui-ai/Huihui-Qwen3.8-Flash-Next-abliterated
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion proporcionada.

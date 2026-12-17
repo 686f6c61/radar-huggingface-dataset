@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "OxHazem/sabbora-whisper-turbo",
+  "slug": "oxhazem-sabbora-whisper-turbo",
+  "author": "OxHazem",
+  "url": "https://huggingface.co/OxHazem/sabbora-whisper-turbo",
+  "created_at": "2026-12-17T12:47:35.000Z",
+  "updated_at": "2026-12-17T12:49:23.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "peft",
+  "languages": [
+    "ar",
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "whisper",
+    "lora",
+    "code-switching",
+    "egyptian-arabic",
+    "base_model:adapter:openai/whisper-large-v3-turbo",
+    "automatic-speech-recognition",
+    "ar",
+    "en",
+    "base_model:openai/whisper-large-v3-turbo",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 111475752,
+  "storage_human": "111 MB",
+  "context_length": null,
+  "base_model": "openai/whisper-large-v3-turbo",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

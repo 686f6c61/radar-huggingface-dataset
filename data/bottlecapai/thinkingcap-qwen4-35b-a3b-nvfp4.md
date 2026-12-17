@@ -2,110 +2,101 @@
 
 ## Resumen
 
-ThinkingCap-Qwen4-35B-A3B-NVFP4 es la versión cuantizada en formato NVFP4 del modelo ThinkingCap-Qwen4-35B-A3B, un ajuste fino (finetune) desarrollado por BottleCap AI sobre el modelo base Qwen4-35B-A3B del equipo Qwen (2026). El modelo original está diseñado para razonar empleando menos tokens que sus competidores, una optimización relevante para reducir costes de inferencia en cargas de trabajo de razonamiento y agentes. Esta variante cuantizada reduce el peso de los pesos de 113,7 GB en bf16 a 45,7 GB, manteniendo la precisión prácticamente intacta según las mediciones del autor.
+ThinkingCap-Qwen4-35B-A3B-NVFP4 es la cuantizacion en formato NVFP4 (4 bits, W4A16) del modelo ThinkingCap-Qwen4-35B-A3B de BottleCap AI, un finetune de Qwen4-35B-A3B (Qwen Team, 2026) disenado para reducir el numero de tokens de salida un 29 % de media manteniendo una precision media del 76,7 % frente al 77,9 % del modelo base (ambas medidas sobre la version bf16). El modelo es multimodal (image-text-to-text) y usa una arquitectura MoE con atencion hibrida y un modulo de prediccion multi-token (MTP).
 
-La arquitectura es un transformer de tipo mezcla de expertos (MoE) denominado `qwen4_moe`, con capacidades multimodales de entrada imagen-texto (pipeline `image-text-to-text`). El checkpoint safetensors declara 56.823.261.843 parámetros totales, aunque la nomenclatura del modelo indica 35B de parámetros con 3B activos por token. Incorpora mecanismos destacables como atención lineal, hiper-conexiones, una tabla de embeddings n-gram y una cabeza MTP (multi-token prediction) para decodificación especulativa.
+La relevancia de esta variante concreta es practica: reduce el peso de los pesos de 113,7 GB en bf16 a 45,7 GB en NVFP4, lo que permite desplegar un modelo de 35B parametros totales con solo 3B activos en hardware Blackwell (B300, RTX PRO 6000) mediante vLLM. La cuantizacion es weight-only, manteniendo activaciones en bf16, y se apoya en el formato `nvfp4-pack-quantized` de compressed-tensors.
 
-La relevancia de esta ficha radica en que combina tres tendencias actuales: cuantización de precisión ultrabaja (FP4) para GPUs Blackwell, razonamiento eficiente en tokens y decodificación especulativa integrada. Está publicada bajo licencia Apache 2.0 y verificada para su despliegue con vLLM en hardware NVIDIA Blackwell (B300 y RTX PRO 6000).
+El modelo se publica bajo licencia Apache 2.0 y esta pensado para cargas de trabajo donde el coste por token de salida y la latencia importan, especialmente en razonamiento con modo thinking y en tareas que requieren eficiencia en la generacion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (`qwen4_moe`) con atención lineal, hiper-conexiones, tabla de embeddings n-gram y cabeza MTP |
-| Parámetros totales | 56.823.261.843 (según safetensors); nomenclatura del modelo: 35B totales, 3B activos |
-| Parámetros activos | 3B (según nomenclatura A3B) |
+| Arquitectura | Transformer MoE multimodal con atencion hibrida (atencion completa y linear attention), hyper-connections y MTP head |
+| Parametros totales | 35B (segun nombre del modelo; recuento sin verificar) |
+| Parametros activos | 3B (MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | NVFP4 (E2M1, 4 bits) para expertos enrutados; FP8 (E4M3) para tabla n-gram; bf16 para el resto. Esquema weight-only NVFP4A16 |
+| Tipos de cuantizacion | NVFP4 (W4A16) para expertos enrutados; FP8 E4M3 para tabla de embeddings n-gram; bf16 para el resto |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (compressed-tensors, `nvfp4-pack-quantized`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con atención lineal, hiper-conexiones y una tabla de embeddings n-gram de gran tamaño (41,0 GB en bf16, 20,5 GB en FP8). Dispone de una cabeza MTP (multi-token prediction) que habilita decodificación especulativa con `num_speculative_tokens` configurable, lo que acelera la generación. El ajuste fino de BottleCap AI se orienta a un razonamiento más eficiente en tokens ("efficient-thinking"), con niveles de esfuerzo de razonamiento configurables (`low`, `high`, `xhigh`).
+El modelo base es un transformer MoE con 35B parametros totales y 3B activos por token, que combina capas de atencion completa con capas de linear attention, ademas de hyper-connections y una cabeza de prediccion multi-token (MTP). El fine-tune ThinkingCap anade un objetivo de eficiencia en el numero de tokens de salida (etiquetas think), logrando reducir un 29 % los tokens generados de media con una perdida de precision media de 1,2 puntos porcentuales (76,7 % frente a 77,9 % en bf16).
 
-Esta variante concreta es una cuantización, no un reentrenamiento. Los expertos enrutados de todas las capas y de la cabeza MTP se almacenan en NVFP4 (valores de 4 bits E2M1 con escala FP8 por cada 16 pesos y una escala FP32 por proyección de experto); las proyecciones gate y up comparten una única escala FP32 por experto porque vLLM las ejecuta como una sola multiplicación de matrices. La tabla n-gram se guarda en FP8 con una escala por tensor. Permanecen en bf16 la atención y la atención lineal, los expertos compartidos y el router, los pesos de hiper-conexión, la torre de visión (0,9 GB), los embeddings y el `lm_head`. Las activaciones se mantienen en bf16 (weight-only). No se dispone de datos sobre el volumen de tokens de entrenamiento ni sobre el uso de RLHF/DPO en la información proporcionada.
+En esta variante NVFP4, la cuantizacion es weight-only (W4A16): los expertos enrutados de las 40 capas principales y de la MTP head se almacenan en NVFP4 (valores E2M1 de 4 bits con una escala FP8 por cada 16 pesos y una escala FP32 por proyeccion de experto). En las 40 capas principales los valores de 4 bits estan calibrados, no redondeados al mas cercano; en la MTP head se redondean al mas cercano. Las proyecciones gate y up de cada experto comparten una escala FP32 porque vLLM las ejecuta como una unica multiplicacion de matrices. La tabla de embeddings n-gram se cuantiza a FP8 E4M3 con una escala por tensor (y una escala por shard). El resto de componentes (atencion, linear attention, expertos compartidos, router, hyper-connections, vision tower, embeddings y `lm_head`) permanecen en bf16. Las activaciones se mantienen en bf16. El texto de calibracion es distinto del texto de evaluacion.
+
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso con niveles de esfuerzo configurables (`low`, `high`, `xhigh`).
-- Razonamiento matemático (evaluado en AIME 2026) y científico (GPQA-Diamond).
-- Comprensión de imágenes (pipeline image-text-to-text; evaluado en RealWorldQA y ERQA), gracias a la torre de visión en bf16.
-- Generación de código (evaluado en KodCode).
-- Decodificación especulativa mediante cabeza MTP, con aceleraciones de 1,25× a 1,51× según el tipo de prompt.
-- Razonamiento eficiente en tokens: el autor indica que el modelo "razona en menos tokens" que el base.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y multi-step reasoning: no disponible explícitamente, aunque el razonamiento multi-paso está implícito en los benchmarks.
-- Capacidades multilingües: no disponible.
+- Generacion de texto y razonamiento con modo thinking eficiente en tokens (etiquetas think).
+- Comprension de imagen y texto (pipeline image-text-to-text) mediante vision tower en bf16.
+- Generacion de codigo y matematicas (capacidades heredadas de Qwen4-35B-A3B; sin datos de benchmarks en la informacion disponible).
+- Soporte multilingue: no disponible en la informacion proporcionada.
+- Tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Prediccion multi-token (MTP head) para decodificacion especulativa.
+- Eficiencia en tokens de salida: reduccion media del 29 % respecto al modelo base.
 
 ## Casos de uso
 
-- Razonamiento científico asistido: el modelo obtiene un 78,85% en GPQA-Diamond en esta cuantización, por lo que es adecuado para responder preguntas de nivel posgrado en física, química y biología con cadenas de razonamiento verificables.
-- Resolución de problemas matemáticos competitivos: con un 82,2% en AIME 2026, puede emplearse en tutores automáticos o generadores de problemas con solución paso a paso.
-- Análisis de imágenes técnicas: al soportar entrada imagen-texto y obtener 81,73% en RealWorldQA y 61,92% en ERQA, sirve para inspección visual, descripción de diagramas o respuesta a preguntas sobre capturas y fotografías.
-- Generación de código en pipelines: evaluado en KodCode y con decodificación acelerada por MTP (hasta 245 tok/s), encaja en asistentes de programación o revisión automática de parches.
-- Despliegue de razonamiento de bajo coste: al ocupar 45,7 GB frente a 113,7 GB en bf16 y decodificar 1,5–1,7× más rápido con 64 peticiones paralelas, permite servir razonamiento a gran escala en una sola GPU Blackwell de 96 GB.
-- Servicio con vLLM y API compatible con OpenAI: el tag `endpoints_compatible` y el soporte de vLLM permiten integrarlo como backend en aplicaciones existentes sin reescribir la capa de inferencia.
-- Evaluación comparativa de cuantizaciones: útil para investigadores que midan la degradación de precisión de FP4 frente a bf16 en tareas de razonamiento y visión, dado que el autor publica intervalos de confianza por benchmark.
+- Razonamiento con presupuesto de tokens ajustado: el modelo reduce un 29 % los tokens de salida con una perdida media de 1,2 puntos de precision, lo que lo hace adecuado para pipelines donde el coste por token generado es el cuello de botella.
+- Despliegue en GPU Blackwell con memoria limitada: los pesos completos ocupan 45,7 GB en NVFP4 (frente a 113,7 GB en bf16), lo que permite servirlo en una RTX PRO 6000 o B300 con vLLM.
+- Asistentes multimodales: el pipeline image-text-to-text permite procesar imagenes junto con texto en tareas de descripcion, extraccion de informacion o respuesta a preguntas sobre documentos visuales.
+- Servicio de inferencia en produccion con vLLM: el formato `nvfp4-pack-quantized` de compressed-tensors esta soportado por vLLM, lo que facilita el despliegue con batching continuo y decodificacion especulativa via MTP.
+- Generacion de codigo asistida: el modelo hereda las capacidades de Qwen4-35B-A3B y el modo thinking eficiente permite razonar sobre problemas de programacion sin disparar el numero de tokens.
+- Evaluacion comparativa de tecnicas de eficiencia: util como referencia para medir el impacto de la cuantizacion NVFP4 frente a bf16, FP8, GGUF y Basalt en la misma familia de modelos.
 
 ## Benchmarks y rendimiento
 
-Precisión frente al checkpoint bf16 (vLLM, 2 × B300, tensor parallel 2, esfuerzo de razonamiento `low`):
+| Metrica | ThinkingCap (bf16) | Modelo base (bf16) | Diferencia |
+|---|---|---|---|
+| Precision media | 76,7 % | 77,9 % | -1,2 pp |
+| Tokens de salida | -29 % (media) | referencia | -29 % |
 
-| Benchmark | Preguntas × semillas | bf16 | NVFP4 | Cambio (puntos, IC 95%) | Longitud de salida vs bf16 |
-|---|---|---|---|---|---|
-| GPQA-Diamond | 198 × 8 | 78,35% | 78,85% | +0,5 [−1,5, +2,6] | +0,6% |
-| RealWorldQA | 765 × 8 | 81,67% | 81,73% | +0,1 [−0,6, +0,7] | −0,2% |
-| ERQA | 400 × 16 | 61,91% | 61,92% | +0,0 [−1,2, +1,2] | −5,7% |
-| AIME 2026 | 30 × 8 | 80,8% | 82,2% | +1,4 [−0,9, +3,8] | −2% |
-
-Velocidad de decodificación (RTX PRO 6000 Blackwell, 96 GB, una GPU por servidor, esfuerzo `low`):
-
-| Conjunto de prompts | Build | tok/s sin MTP | tok/s con MTP | Aceleración MTP |
-|---|---|---|---|---|
-| Razonamiento (GPQA-Diamond, 128) | NVFP4 | 176 | 232 | 1,36× [1,34, 1,39] |
-| Razonamiento (GPQA-Diamond, 128) | bf16 | 155 | 179 | 1,24× [1,21, 1,26] |
-| Código (KodCode, 64) | NVFP4 | 177 | 245 | 1,51× [1,48, 1,53] |
-| Código (KodCode, 64) | bf16 | 155 | 198 | 1,37× [1,34, 1,39] |
-| Prosa (Dolly, 64) | NVFP4 | 178 | 214 | 1,25× [1,22, 1,28] |
-| Prosa (Dolly, 64) | bf16 | 156 | 170 | 1,12× [1,11, 1,14] |
-
-Throughput con 64 peticiones paralelas (128 prompts GPQA-Diamond): NVFP4 alcanza 1.378–1.617 tok/s con MTP y 1.226–1.248 sin MTP; bf16 alcanza 886–913 con MTP y 789–834 sin MTP. El autor señala que una ejecución de AIME 2026 varía entre ~77% y ~87% para el mismo modelo, por lo que usa la media de varias ejecuciones.
+No se han publicado resultados de benchmarks por tarea (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los datos anteriores corresponden al modelo bf16, no a esta cuantizacion NVFP4.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 45,7 GB para el conjunto de pesos NVFP4; sin la tabla n-gram, la torre de visión ni la cabeza MTP, 23,8 GB. El checkpoint bf16 equivalente ocupa 113,7 GB.
-- GPU validadas por el autor: NVIDIA B300 (2 × B300 con tensor parallel 2 para evaluación) y RTX PRO 6000 Blackwell Server Edition (96 GB, una GPU por servidor). Requiere hardware Blackwell para NVFP4.
-- GPU de consumo: no disponible; el autor no reporta pruebas en RTX 4090 ni en GPUs no Blackwell. Dado el tamaño (45,7 GB) y el requisito de formato FP4, no se confirma su funcionamiento en GPUs de consumo.
-- Despliegue: vLLM (imagen `vllm/vllm-openai:qwen4`, digest `63a160da`), con soporte de `num_speculative_tokens` 3 para MTP. Soporte de llama.cpp, Ollama o TGI: no disponible.
-- Latencia y throughput: 176–178 tok/s en decodificación de una petición (NVFP4, sin MTP) y 214–245 tok/s con MTP; 1.226–1.617 tok/s con 64 peticiones paralelas. El autor advierte que los resultados en otras GPUs pueden diferir.
+- VRAM estimada para inferencia: pesos completos en NVFP4 45,7 GB; solo el language model 23,8 GB; tabla n-gram 20,5 GB; vision tower 0,9 GB. Hay que anadir la memoria de activaciones en bf16 y la cache KV.
+- GPU recomendadas: NVIDIA B300 y RTX PRO 6000 (Blackwell), unico hardware probado segun la model card.
+- Cabe en consumer GPU: no disponible; el formato NVFP4 requiere soporte de hardware Blackwell para ejecutarse de forma nativa.
+- Opciones de despliegue: vLLM (probado); el formato compressed-tensors `nvfp4-pack-quantized` no es compatible con llama.cpp ni Ollama.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Cuantizacion | Peso total | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ThinkingCap-Qwen4-35B-A3B-NVFP4 | 56,8B totales, 3B activos | no disponible | Apache 2.0 | Hugging Face (274 descargas) | Cuantización NVFP4, 45,7 GB, validada en Blackwell |
-| ThinkingCap-Qwen4-35B-A3B (bf16) | 56,8B totales, 3B activos | no disponible | Apache 2.0 | Hugging Face (modelo base) | 113,7 GB, referencia de precisión |
-| Qwen4-35B-A3B (Qwen Team, 2026) | 35B (3B activos) | no disponible | no disponible | Hugging Face | Modelo base sin el ajuste ThinkingCap |
+| ThinkingCap-Qwen4-35B-A3B-NVFP4 | 35B totales / 3B activos | NVFP4 (W4A16) | 45,7 GB | Apache 2.0 | Hugging Face |
+| ThinkingCap-Qwen4-35B-A3B (bf16) | 35B totales / 3B activos | bf16 | 113,7 GB | Apache 2.0 | Hugging Face |
+| ThinkingCap-Qwen4-35B-A3B-FP8 | 35B totales / 3B activos | FP8 | no disponible | Apache 2.0 | Hugging Face |
+| ThinkingCap-Qwen4-35B-A3B-GGUF | 35B totales / 3B activos | GGUF (varias) | no disponible | Apache 2.0 | Hugging Face |
+| ThinkingCap-Qwen4-35B-A3B-Basalt | 35B totales / 3B activos | Basalt | no disponible | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks de terceros ni de otros modelos comparables en la información proporcionada.
+No se dispone de datos de contexto, rendimiento ni requisitos de hardware de las variantes alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Requiere hardware NVIDIA Blackwell para aprovechar NVFP4; no se ha validado en GPUs Ampere, Ada ni en GPUs de consumo.
-- El autor no publica datos sobre sesgos, idiomas soportados ni contexto máximo, lo que dificulta evaluar su idoneidad multilingüe o para documentos largos.
-- Riesgo de alucinación inherente a los modelos de razonamiento; no se han publicado evaluaciones de factualidad.
-- La variabilidad en AIME 2026 (~77%–87% entre ejecuciones) implica que las comparaciones puntuales de precisión deben tratarse con cautela.
-- El rendimiento medido corresponde a vLLM sobre B300 y RTX PRO 6000; en otros entornos puede degradarse.
-- Aunque la licencia es Apache 2.0 y permite uso comercial, conviene verificar las condiciones del modelo base Qwen4-35B-A3B, cuya licencia no se detalla en la información disponible.
-- El repositorio tiene pocas descargas (274) y likes (8), por lo que la validación por la comunidad es todavía limitada.
+- La cuantizacion NVFP4 solo se ha probado con vLLM sobre GPU Blackwell (B300 y RTX PRO 6000); no hay garantia de funcionamiento en hardware anterior.
+- Los expertos enrutados de la MTP head se redondean al mas cercano en lugar de calibrarse, lo que puede introducir mayor error en la decodificacion especulativa.
+- El texto de calibracion es distinto del texto de evaluacion; el comportamiento en dominios alejados de la calibracion no esta caracterizado.
+- La precision media cae 1,2 puntos porcentuales respecto al modelo base en bf16; no hay datos de precision especificos para la version NVFP4.
+- No hay informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni longitud de contexto.
+- El recuento de parametros (35B totales, 3B activos) proviene del nombre del modelo y no esta verificado.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las obligaciones de atribucion y las condiciones del modelo base Qwen4-35B-A3B.
+- El tamano del repositorio (81,5 GB) es mayor que el peso total declarado (45,7 GB), probablemente por incluir ficheros adicionales; conviene verificar el contenido antes de descargar.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/bottlecapai/ThinkingCap-Qwen4-35B-A3B-NVFP4
-- Modelo base (bf16): https://huggingface.co/bottlecapai/ThinkingCap-Qwen4-35B-A3B
-- Modelo original Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Hugging Face (este modelo): https://huggingface.co/bottlecapai/ThinkingCap-Qwen4-35B-A3B-NVFP4
+- Modelo base bf16: https://huggingface.co/bottlecapai/ThinkingCap-Qwen4-35B-A3B
+- Variante FP8: https://huggingface.co/bottlecapai/ThinkingCap-Qwen4-35B-A3B-FP8
+- Variante GGUF: https://huggingface.co/bottlecapai/ThinkingCap-Qwen4-35B-A3B-GGUF
+- Variante Basalt: https://huggingface.co/bottlecapai/ThinkingCap-Qwen4-35B-A3B-Basalt
+- Modelo original Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Web de BottleCap AI: https://www.bottlecapai.com/
+- compressed-tensors: https://github.com/neuralmagic/compressed-tensors
 - Blog de NVIDIA sobre NVFP4: https://developer.nvidia.com/blog/introducing-nvfp4-for-efficient-and-accurate-low-precision-inference/
-- Repositorio compressed-tensors: https://github.com/neuralmagic/compressed-tensors

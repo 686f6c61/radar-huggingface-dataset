@@ -2,112 +2,105 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo de lenguaje, sino una política robótica denominada T-Rex, afinada para una tarea concreta de manipulación: agarrar un vaso de plástico y trasladarlo a un punto objetivo. Lo desarrolla el usuario NOHAPTIC y se apoya en un modelo vision-lenguaje-acción Qwen3-VL-2B-Instruct como base, sobre el que se añade una rama táctil (codificador VQ-VAE de fuerza) y una cabeza de acción que planifica trayectorias. El peso publicado ocupa 8,4 GB y el artefacto principal es `checkpoint/model.pt`, no un conjunto de safetensors estándar.
+Este repositorio no contiene un modelo de lenguaje, sino una política robótica de manipulación denominada T-Rex, especializada en la tarea de agarrar y desplazar un vaso de plástico. La política parte de la arquitectura T4 y se ha ajustado fino sobre las demostraciones de entrenamiento del conjunto `NOHAPTIC/grasp_plastic_glasses`, incorporando además las 20 grabaciones de recuperación sin retroalimentación háptica añadidas el 3 de diciembre de 2026. El resultado es la variante "no-háptica" del par de recuperación, en la que la cámara de muñeca queda anulada dentro del wrapper de ejecución.
 
-La relevancia de esta versión, fechada el 3 de diciembre de 2026, es que incorpora grabaciones de recuperación sin retorno háptico (el operador no lleva guante con feedback de fuerza) sobre el conjunto original de demostraciones de `NOHAPTIC/grasp_plastic_glasses`. Esto permite estudiar cómo un modelo aprende a reabrir la mano y reintentar el agarre cuando la primera aproximación falla, y cuánto depende de la señal táctil frente a la visual. La cámara de muñeca está desactivada y el wrapper del código enmascara esa imagen en tiempo de ejecución.
+La relevancia del modelo radica en que evalúa de forma controlada el papel del sentido del tacto en el control de contacto: permite ejecutar ablaciones en el robot (desactivando la entrada táctil con `touch_off=True`) y comparar directamente con las variantes háptica y sin recuperaciones. El modelo planifica 1,6 s hacia adelante, requiere unos 0,26 s por decisión y ocupa 7,9 GiB de memoria GPU en NVIDIA L40S durante el autotest.
 
-Se trata de material de investigación para el estudio de tacto del autor, con instrucciones de despliegue muy específicas (rama `gcaddeo/taptic-force`, commit `53b9952` o posterior) y métricas offline de distancia entre la trayectoria planificada y la del operador. No es un modelo de propósito general ni se distribuye con una licencia declarada en la información disponible.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | T-Rex policy (política viso-táctil sobre base Qwen3-VL-2B-Instruct con codificador táctil VQ-VAE y cabeza de acción) |
-| Parametros totales | no disponible (peso `model.pt` de 8,4 GB; el backbone declarado es Qwen3-VL-2B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (la instrucción de tarea está en inglés) |
+| Arquitectura | Política robótica T-Rex (base T4) con entrada multimodal de visión y fuerza táctil; no disponible la arquitectura interna detallada |
+| Parámetros totales | no disponible (el checkpoint `model.pt` ocupa 8,4 GB) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no aplica (horizonte de planificación de 1,6 s) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no aplica (modelo de control robótico; instrucción en inglés) |
 | Licencia | no disponible |
-| Formato de pesos | `model.pt` (PyTorch), más `touch_encoder/vq2_v3_k64x2_delta.pt` y `selftest/*.npz`; no hay safetensors ni GGUF |
+| Formato de pesos | `model.pt` (PyTorch) en `checkpoint/`; codificador táctil `vq2_v3_k64x2_delta.pt` |
 
 ## Arquitectura y entrenamiento
 
-La política se construye sobre Qwen3-VL-2B-Instruct como backbone vision-lenguaje, al que se acopla un codificador táctil VQ-VAE (`vq2_v3_k64x2_delta.pt`, con estadísticas de fuerza asociadas) y una cabeza que produce acciones de robot. El modelo consume la instrucción de tarea en lenguaje natural (`Gently grasp the plastic glass and move it to the target spot.`), imágenes de cámara (con la de muñeca enmascarada por el wrapper) y señales de fuerza de la punta de los dedos, y emite planes de 1,6 s de horizonte. El entrenamiento parte de un modelo previo (T4) y se afina sobre las demostraciones de `NOHAPTIC/grasp_plastic_glasses` más las grabaciones de recuperación añadidas el 3 de diciembre (revisión `8008a34`), contando las de entrenamiento dos veces y manteniendo 37 épocas, es decir, el mismo número de pasos que las variantes sin recuperaciones.
+La política se construye sobre T-Rex, con una arquitectura base T4 y un codificador táctil VQ-VAE (`vq2_v3_k64x2_delta.pt`) que codifica las fuerzas de las puntas de los dedos. El entrenamiento utiliza las demostraciones de `NOHAPTIC/grasp_plastic_glasses` (revisión 8008a34, con las 20 grabaciones de recuperación añadidas el 3 de diciembre) más las grabaciones de recuperación sin retroalimentación háptica. Se emplea la misma receta que el modelo `2026-12-03_glass_nohaptic_nowrist`, contando las grabaciones de recuperación dos veces y manteniendo el mismo número de pasos de entrenamiento.
 
-La receta es idéntica a la de `2026-12-03_glass_nohaptic_nowrist`, con la diferencia de las recuperaciones. Se conservan las grabaciones completas (incluida la liberación y la última acción repetida tras el final) y los fotogramas alrededor de las pausas de teleoperación. No se documentan en la información disponible detalles sobre volumen de tokens, composición exacta del dataset ni uso de RLHF o DPO; el pipeline es de imitación supervisada sobre demostraciones. La innovación destacable es la integración de una rama táctil con un codificador discreto (VQ-VAE con 64 códigos por dos niveles, según el nombre del fichero) y la posibilidad de ablacionar el tacto en tiempo de ejecución con `touch_off=True`.
+El ajuste se realizó durante 37 épocas, incluyendo en el entrenamiento las grabaciones completas (con la liberación y la última acción repetida más allá del final) y conservando los fotogramas alrededor de las pausas de teleoperación de los operadores. En el robot, el wrapper anula la imagen de la cámara de muñeca, por lo que el modelo opera sin esa entrada visual. El código requerido es el commit `53b9952` de la rama `gcaddeo/taptic-force` del repositorio T-Rex, que aplica los interruptores de muñeca y tacto propios de este modelo.
 
 ## Capacidades
 
-- Planificación de movimiento de brazo y mano para agarre y traslado de un vaso de plástico, con horizonte de 1,6 s y replanificación cada 3-4 slots (2,5-3 decisiones por segundo).
-- Percepción visual mediante backbone Qwen3-VL, con la cámara de muñeca deliberadamente desactivada y enmascarada por el wrapper.
-- Percepción táctil de fuerza en la punta de los dedos a través del codificador VQ-VAE, usada para detectar contacto y decidir si reabrir la mano tras un fallo de agarre.
-- Recuperación ante fallos: el modelo puede reabrir la mano y reintentar el agarre cuando la señal táctil indica que no hubo contacto, capacidad reforzada por las grabaciones de recuperación de esta versión.
-- Modo de ablación táctil (`touch_off`) que alimenta al modelo las entradas con las que fue entrenado para tacto ausente, útil para estudiar la contribución de la señal de fuerza.
-- Seguimiento de instrucciones en lenguaje natural para definir la tarea, aunque limitado a la tarea de agarre del vaso.
-- No se documentan capacidades de tool calling, agentes multi-paso, multilingüismo general, visión abierta, audio ni modo de razonamiento; el alcance es la política robótica descrita.
+- Planificación de trayectorias de manipulación a horizonte de 1,6 s para la tarea "Gently grasp the plastic glass and move it to the target spot".
+- Control de agarre basado en fuerza táctil codificada mediante VQ-VAE.
+- Recuperación ante fallos de agarre (re-apertura de la mano cuando el tacto indica contacto ausente).
+- Operación con la cámara de muñeca desactivada (wrapper `wrist_off`).
+- Modo de ablación táctil (`touch_off=True`) para experimentos de estudio del tacto.
+- Ejecución en bucle con replanificación cada 3-4 slots (2,5-3 decisiones por segundo).
+- Autotest reproducible mediante `taptic_policy.py selftest` con datos `.npz` de referencia.
 
 ## Casos de uso
 
-- Estudio de ablación táctil en manipulación: comparar el rendimiento del modelo con `touch_off=True` frente a `touch_off=False` sobre las mismas colocaciones de vaso permite cuantificar cuánto aporta la señal de fuerza al agarre, usando las métricas de distancia offline y la tasa de reapertura de la mano.
-- Investigación en recuperación de agarres fallidos: las grabaciones de recuperación y la métrica de reapertura tras un fallo permiten analizar si la política distingue entre un cierre en falso y un contacto real, un problema central en robótica de manipulación.
-- Evaluación comparativa de políticas viso-táctiles: el autor pide ejecutar los modelos de comparación (`..._glass_haptic_nowrist_recovery` y `2026-12-03_glass_nohaptic_nowrist`) sobre las mismas colocaciones y con el mismo número de ensayos, lo que convierte este checkpoint en una pieza de un banco de pruebas controlado.
-- Despliegue en robot real con la rama `gcaddeo/taptic-force`: el wrapper aplica los interruptores de cámara de muñeca y tacto, de modo que el modelo puede ejecutarse en un montaje físico con cámara de muñeca anulada y sensor de fuerza en los dedos.
-- Reproducción de resultados en clúster: el self-test con `taptic_policy.py selftest` sobre el `.npz` incluido permite verificar que la inferencia coincide con las salidas guardadas (0,00 mm y 0,00 grados en L40S) antes de pasar al robot.
-- Docencia y formación en políticas VLA: el par de modelos con y sin recuperaciones, junto con las instrucciones de despliegue y los checksums, sirve como ejemplo reproducible de afinado de un backbone Qwen3-VL-2B para control motriz con señal táctil.
-- Auditoría de dependencias y seguridad: el fichero `SHA256SUMS` y `VERSION.txt` permiten verificar la integridad de cada parte antes de desplegar, un requisito habitual en entornos de investigación con hardware físico.
+- Estudio de ablación táctil en robótica: el modelo permite comparar el rendimiento con y sin retroalimentación de fuerza (`touch_off=True`) manteniendo el resto de entradas constantes, lo que aísla la contribución del tacto en el agarre.
+- Manipulación de objetos frágiles en entornos de laboratorio: la planificación a 1,6 s y el control de fuerza permiten agarrar vasos de plástico sin aplicar presión excesiva.
+- Recuperación de agarres fallidos: el modelo reabre la mano cuando detecta que el cierre se produjo junto al vaso, gracias a las grabaciones de recuperación incluidas en el entrenamiento.
+- Evaluación offline reproducible: el archivo `selftest/glass_nohaptic_nowrist_recovery_selftest.npz` contiene 8 decisiones de una demostración reservada con salidas calculadas en el clúster, útil para validar despliegues.
+- Integración en pipelines de investigación con T-Rex: el commit fijado `53b9952` y el archivo `HOW_TO_RUN.md` permiten reproducir exactamente el entorno de ejecución.
+- Benchmarking comparativo de políticas hápticas frente a no hápticas: el modelo sirve como referencia en la comparativa con `..._glass_haptic_nowrist_recovery` y `2026-12-03_glass_nohaptic_nowrist`.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son métricas offline del propio autor (distancia media en mm entre el plan de 1,6 s y el movimiento del operador; menor es mejor). No son benchmarks estándar de NLP y no deben compararse con MMLU o HumanEval.
+Distancia media entre el movimiento planificado y el del operador sobre el plan de 1,6 s (menor es mejor; puntuaciones offline que solo ordenan modelos, la decisión final la toma el robot):
 
-| Conjunto de test (held-out) | Grabación completa | Release | Cámaras enmascaradas cerca del contacto | Touch off (limpio / enmascarado) |
+| Grabaciones reservadas | Grabación completa | Liberación | Cámaras enmascaradas cerca del contacto | Tacto desactivado |
 |---|---|---|---|---|
-| Vasos con feedback de guante (TAPTIC) | 39,8 mm | 42,0 mm | +35,8 mm | +0,59 / +0,04 mm |
-| Vasos sin feedback de guante (NOHAPTIC, propio tipo) | 35,1 mm | 42,0 mm | +38,6 mm | +0,48 / +0,24 mm |
-| Recuperaciones con feedback de guante | 47,8 mm | n/a | +-24,0 mm | +0,15 / +0,12 mm |
+| Vaso con retroalimentación de guante (TAPTIC) | 39,8 mm | 42,0 mm | +35,8 mm | +0,59 / +0,04 mm |
+| Vaso sin retroalimentación de guante (NOHAPTIC) | 35,1 mm | 42,0 mm | +38,6 mm | +0,48 / +0,24 mm |
+| Recuperación con retroalimentación de guante | 47,8 mm | n/a | ±24,0 mm | +0,15 / +0,12 mm |
 
-Prueba de intercambio táctil (decisiones held-out justo tras el cierre de la mano; solo cambia la fuerza de la punta del dedo en los últimos 0,6 s):
+Test de intercambio táctil (decisiones reservadas justo después del cierre de la mano; solo se cambia la fuerza de la punta del dedo en los últimos 0,6 s):
 
-| Conjunto | Decisión | Decisiones | Reapertura, tacto real | Tacto intercambiado | Touch off | Operador | Cambiado por el intercambio |
+| Conjunto | Decisión | Decisiones | Re-apertura, tacto real | Tacto intercambiado | Tacto desactivado | Operador | Cambiado por el intercambio |
 |---|---|---|---|---|---|---|---|
-| glass_off | fallo | 2 (1 grab.) | 0% | 0% | 0% | 0% | 0% |
-| glass_off | agarre | 30 (9 grab.) | 13% | 13% | 13% | 0% | 0% |
-| glass_on | agarre | 32 (10 grab.) | 0% | 0% | 0% | 0% | 0% |
-| rec_off | fallo | 3 (1 grab.) | 0% | 0% | 0% | 67% | 0% |
-| rec_off | agarre | 7 (2 grab.) | 14% | 14% | 14% | 14% | 0% |
-| rec_on | fallo | 2 (1 grab.) | 0% | 0% | 0% | 100% | 0% |
-| rec_on | agarre | 9 (2 grab.) | 33% | 33% | 33% | 33% | 0% |
+| glass_off | fallo | 2 (1 rec.) | 0% | 0% | 0% | 0% | 0% |
+| glass_off | agarre | 30 (9 rec.) | 13% | 13% | 13% | 0% | 0% |
+| glass_on | agarre | 32 (10 rec.) | 0% | 0% | 0% | 0% | 0% |
+| rec_off | fallo | 3 (1 rec.) | 0% | no disponible | no disponible | no disponible | no disponible |
 
-Comprobaciones en clúster (job 8141): self-test en NVIDIA L40S con resultado PASS (0,00 mm, 0,00 grados, entradas táctiles idénticas, 0,26 s por decisión y 7,9 GiB de memoria GPU); wrapper frente a evaluación offline sobre 21 decisiones de 3 demostraciones held-out con 1,1 mm de diferencia media. En otro tipo de GPU se espera una diferencia de self-test de aproximadamente 1 mm, que sigue pasando.
+Comprobaciones en clúster (trabajo 8141): autotest en NVIDIA L40S con resultado PASS (0,00 mm, 0,00 grados, entradas táctiles idénticas; 0,26 s por decisión; 7,9 GiB de memoria GPU). El wrapper frente a la evaluación offline sobre 21 decisiones de 3 demostraciones reservadas presenta 1,1 mm de diferencia media (una muestra cada vez en lugar de un lote). En otro tipo de GPU se espera una diferencia de autotest de aproximadamente 1 mm, que sigue pasando.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 7,9 GiB de memoria GPU medidas en NVIDIA L40S durante el self-test, con el checkpoint de 8,4 GB en `model.pt` y el backbone Qwen3-VL-2B-Instruct cargado aparte desde `~/models/Qwen3-VL-2B-Instruct`.
-- GPU recomendadas: NVIDIA L40S es la plataforma de referencia donde se generaron las salidas guardadas; el autor indica que en otro tipo de GPU se espera una diferencia de self-test de aproximadamente 1 mm, que sigue pasando, por lo que GPUs de gama profesional con al menos ~8 GiB libres son el objetivo.
-- GPU de consumo: no se documenta compatibilidad con GPUs de consumo; el requisito de ~8 GiB de VRAM más el backbone y el codificador táctil sugiere que una RTX 4090 (24 GB) podría alojarlo, pero no hay confirmación en la información disponible.
-- Opciones de despliegue: el código propio `scripts/taptic/deploy/taptic_policy.py` de la rama `gcaddeo/taptic-force` (commit `53b9952` o posterior), con la clase `TapticPolicy`; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplicarían a este formato de pesos.
-- Latencia y throughput: 0,26 s por decisión; planificación de 1,6 s por delante; replanificación cada 3-4 slots, lo que equivale a 2,5-3 decisiones por segundo, con la advertencia de no dejar que un plan se agote.
+- VRAM estimada: 7,9 GiB de memoria GPU medidas en NVIDIA L40S durante el autotest.
+- GPU recomendadas: NVIDIA L40S (donde se generaron las salidas guardadas); otros tipos de GPU son compatibles con una diferencia de autotest de ~1 mm.
+- GPU de consumo: no disponible confirmación explícita; el tamaño de 7,9 GiB sugiere compatibilidad con GPUs de consumo de 12 GB o más, pero no consta verificado.
+- Opciones de despliegue: script `scripts/taptic/deploy/taptic_policy.py` del repositorio T-Rex (commit `53b9952`, rama `gcaddeo/taptic-force`); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de política.
+- Latencia y throughput: 0,26 s por decisión; replanificación cada 3-4 slots (2,5-3 decisiones por segundo); nunca dejar que un plan se agote.
+- Requisito de modelo base: `Qwen3-VL-2B-Instruct` en `~/models/Qwen3-VL-2B-Instruct`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Recuperaciones | Tacto | Cámara de muñeca | Métrica principal (grabación completa, vasos NOHAPTIC) |
+| Modelo | Tipo | Recuperaciones | Tacto | Cámara de muñeca | Licencia |
 |---|---|---|---|---|---|
-| `2026-12-03_glass_nohaptic_nowrist_recovery` (este) | T-Rex sobre Qwen3-VL-2B | Sí | Sin feedback háptico | Desactivada | 35,1 mm |
-| `2026-12-03_glass_nohaptic_nowrist` | T-Rex sobre Qwen3-VL-2B | No | Sin feedback háptico | Desactivada | no disponible en la información |
-| `..._glass_haptic_nowrist_recovery` | T-Rex sobre Qwen3-VL-2B | Sí | Con feedback háptico | Desactivada | no disponible en la información |
+| `2026-12-03_glass_nohaptic_nowrist_recovery` (este) | No háptico | Sí | Desactivado en entrenamiento | Anulada por wrapper | no disponible |
+| `..._glass_haptic_nowrist_recovery` | Háptico | Sí | Con retroalimentación de guante | Anulada por wrapper | no disponible |
+| `2026-12-03_glass_nohaptic_nowrist` | No háptico | No | Desactivado en entrenamiento | Anulada por wrapper | no disponible |
 
-La comparación con modelos de lenguaje de propósito general no aplica: el checkpoint es una política de control motriz de una sola tarea. Los dos modelos de referencia citados por el autor son las alternativas naturales y comparten receta, base y número de pasos; la diferencia es la presencia de recuperaciones y el tipo de demostración táctil. No se dispone de sus cifras offline en la información proporcionada.
+No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada; la comparativa se limita a las diferencias de configuración descritas en la model card.
 
 ## Limitaciones y advertencias
 
-- Alcance restringido a una única tarea: agarrar un vaso de plástico y moverlo a un punto objetivo; no es un modelo de propósito general ni admite otras instrucciones.
-- Dependencia de una rama de código concreta: requiere la rama `gcaddeo/taptic-force` (commit `53b9952` o posterior); la rama `piggybank` no aplica los interruptores de cámara de muñeca ni de tacto de este modelo.
-- Requiere la rama de fuerza del código (`gcaddeo/taptic-force`) y el fichero de codificador táctil `touch_encoder/vq2_v3_k64x2_delta.pt`; usar otro codificador invalida las estadísticas de normalización.
-- La cámara de muñeca está desactivada y el wrapper enmascara la imagen en el robot; el modelo fue entrenado en esa condición y no debe esperarse buen rendimiento con la cámara activa.
-- Licencia no declarada: no hay información sobre condiciones de uso comercial, redistribución o modificación; tratar como material de investigación sin garantías.
-- Riesgo de alucinación en el sentido de planes de acción incorrectos: las métricas offline muestran errores de decenas de milímetros (35,1-47,8 mm en grabación completa) y la política puede cerrar la mano junto al vaso; el autor incluye comprobaciones de seguridad en la sección 5 del README de piggybank que deben respetarse.
-- Sesgos y generalización limitados: el conjunto de test es pequeño (por ejemplo, 2-3 decisiones en varios escenarios de fallo) y proviene de los mismos operadores y montaje; los porcentajes de reapertura deben interpretarse con cautela.
-- El modelo no lee el tacto en la prueba de intercambio (0% de cambio en todas las filas), lo que sugiere que en estas decisiones la señal táctil no altera el plan; no debe asumirse que el modelo explota el tacto de forma fiable.
-- No hay datos de benchmarks estándar, idiomas soportados, cuantizaciones ni formato safetensors; la integración en pipelines ajenos al código del autor requeriría trabajo adicional.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación externa conocida.
+- Licencia no disponible: no se puede confirmar el uso comercial sin consultar al autor.
+- El modelo está especializado en una única tarea (agarrar y mover un vaso de plástico); no es un modelo de propósito general.
+- Requiere el código exacto del commit `53b9952` de la rama `gcaddeo/taptic-force`; commits posteriores pueden cambiar el comportamiento.
+- La cámara de muñeca queda anulada en el wrapper, por lo que el modelo no puede usar visión de muñeca aunque estuviera disponible.
+- El rendimiento offline (distancias de 35,1 a 47,8 mm) solo ordena modelos; la evaluación real la determina el robot.
+- Los resultados del test de intercambio táctil muestran que en `glass_off` con agarre la re-apertura es del 13% tanto con tacto real como intercambiado, lo que indica que en ese conjunto el modelo no discrimina el tacto en la decisión de re-apertura.
+- La entrada táctil debe proporcionarse con el codificador `vq2_v3_k64x2_delta.pt` exacto; usar otro archivo invalida el entrenamiento.
+- No se han publicado datos sobre sesgos, alucinación o comportamiento fuera de la tarea entrenada.
+- El modelo necesita el modelo base `Qwen3-VL-2B-Instruct` como dependencia adicional.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/NOHAPTIC/2026-12-03_glass_nohaptic_nowrist_recovery
-- Conjunto de demostraciones base: `NOHAPTIC/grasp_plastic_glasses` (revisión `8008a34`, 20 grabaciones añadidas el 3 de diciembre)
-- Modelo de comparación con recuperaciones y feedback háptico: `..._glass_haptic_nowrist_recovery`
-- Modelo de comparación sin recuperaciones: `2026-12-03_glass_nohaptic_nowrist`
-- Código de despliegue: rama `gcaddeo/taptic-force`, commit `53b9952` o posterior, con `scripts/taptic/deploy/taptic_policy.py` y `deploy/taptic_piggybank_20261129/README.md`
-- Backbone vision-lenguaje: Qwen3-VL-2B-Instruct (ruta local `~/models/Qwen3-VL-2B-Instruct`)
-- Resultados de la búsqueda web: sin relación con el modelo (noticias en japonés sobre un terremoto y un canal de YouTube); no se han encontrado papers, blogs ni demos adicionales.
+- Hugging Face: https://huggingface.co/NOHAPTIC/2026-12-03_glass_nohaptic_nowrist_recovery
+- Repositorio T-Rex: https://github.com/hsp-iit/T-Rex
+- Commit fijado: `53b9952c04a0348c07f1543de879dd4ccedd44fa` (rama `gcaddeo/taptic-force`)
+- Instrucciones de ejecución: `HOW_TO_RUN.md` (incluido en el repositorio)
+- README de despliegue de referencia: `deploy/taptic_piggybank_20261129/README.md` (secciones 2-5)
+- Conjunto de datos: `NOHAPTIC/grasp_plastic_glasses` (revisión 8008a34)

@@ -2,51 +2,48 @@
 
 ## Resumen
 
-oathbreaker-qwen4-35b-a3b-abliterated es una variante del modelo Qwen4-35B-A3B de Alibaba Qwen a la que se le han eliminado los mecanismos de rechazo mediante abliteration, una tecnica que identifica la direccion en las activaciones responsable de las negativas y la sustrae directamente de los pesos, sin datos de entrenamiento ni fine-tuning. El resultado es un modelo que responde a instrucciones que el modelo base rechaza, manteniendo la mayor parte del comportamiento original en peticiones benignas. Lo desarrolla Oathbreaker-AI y se publica bajo licencia Apache 2.0.
+oathbreaker-qwen4-35b-a3b-abliterated es una variante del modelo Qwen4-35B-A3B de Qwen a la que se le han eliminado los mecanismos de rechazo mediante abliteration, una tecnica que identifica y sustrae de los pesos la direccion de activacion asociada a las negativas. Lo publica Oathbreaker-AI, un proyecto que ofrece este tipo de modificaciones como servicio (Oathburn sobre Oathbreaker Cloud), y el checkpoint resultante mantiene la misma arquitectura, nombres de tensores y tokenizador que el modelo base, salvo que no incluye las capas de prediccion multi-token (`mtp.*`).
 
-Arquitectura de mezcla de expertos (MoE) con 55.964.637.040 parametros totales segun los safetensors publicados (la model card cita 56,8B) y aproximadamente 3B activos por token. Ademas de texto, acepta imagenes como entrada (pipeline image-text-to-text), por lo que cubre tareas multimodales. Se distribuye en BF16 safetensors (17 shards, 112 GB) y existe una version GGUF de 4 bits para entornos con menos VRAM.
-
-Su relevancia actual radica en que ofrece una alternativa sin censura sobre una arquitectura MoE moderna y eficiente, con tool calling probado en sesiones de agente largas, orientada a desarrolladores que necesitan un modelo que no bloquee peticiones legitimas en dominios sensibles (seguridad, red teaming, investigacion) y que quieren control total sobre el filtrado en su propia capa de aplicacion.
+El modelo base es un transformer de mezcla de expertos (MoE) con 56,8 mil millones de parametros totales y aproximadamente 3 mil millones activos por token, con capacidad de entrada de imagen ademas de texto. La relevancia de esta variante radica en que reduce los rechazos de 91 a 1 sobre un conjunto de 100 prompts reservados, con una divergencia KL de 0,34 en prompts inocuos, lo que indica que la modificacion es agresiva pero no destruye del todo el comportamiento original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mixture-of-experts) multimodal, tipo qwen4_moe |
-| Parametros totales | 55.964.637.040 (56,8B segun model card) |
-| Parametros activos | ~3B por token |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (original); GGUF 4-bit (~35,5 GB); Q2_K a Q8_0; IQ1_S a Q6_K (imatrix) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer MoE (mezcla de expertos) con codificador de imagen; 40 capas en el modelo de lenguaje |
+| Parametros totales | 56,8B (segun la model card del autor) |
+| Parametros activos | Aproximadamente 3B por token |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | BF16 (safetensors); GGUF 4-bit (~35,5 GB) en repo separado; cuantizaciones comunitarias Q2_K (25,2 GB) a Q8_0 (59,4 GB) e IQ1_S (19,8 GB) a Q6_K (51,0 GB) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16, 17 shards); GGUF |
+| Formato de pesos | safetensors (BF16, 17 shards, ~112 GB); GGUF en repositorios derivados |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con 40 capas en el modulo de lenguaje y un codificador de vision independiente. La abliteration se aplico sobre las capas 16 a 39 del modelo de lenguaje; el codificador de vision queda intacto. No hay entrenamiento ni fine-tuning: Oathburn probo 100 combinaciones de hiperparametros y selecciono la que maximizaba la reduccion de rechazos manteniendo las respuestas a peticiones benignas lo mas cercanas posible al original. Sobre un conjunto de 100 prompts reservados que el modelo base rechazaba, la variante abliterada solo rechaza 1, con una divergencia KL de 0,34 en prompts inocuos respecto al modelo original.
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 56,8B de parametros totales y unos 3B activos por token, complementado con un codificador de imagen que permite entrada multimodal (image-text-to-text). El checkpoint aqui presentado conserva la arquitectura y los nombres de tensores del base, pero omite las capas de prediccion multi-token (`mtp.*`), por lo que la decodificacion especulativa basada en MTP no funciona.
 
-Una particularidad tecnica relevante: los pesos publicados omiten las capas de prediccion multi-token (`mtp.*`), porque transformers no las carga. Esto implica que la decodificacion especulativa basada en MTP no funciona con estos pesos, aunque el resto de la arquitectura, nombres de tensores y tokenizer coinciden con el modelo base. El procesador de imagenes debe cargarse desde el repositorio original de Qwen, ya que ejecuta codigo personalizado que no se ha copiado.
+La modificacion se realizo mediante abliteration, sin datos de entrenamiento ni fine-tuning: se localiza la direccion en las activaciones que induce el rechazo y se elimina de los pesos. Oathburn probo 100 combinaciones de ajustes y selecciono la que mas reducia los rechazos manteniendo las respuestas a prompts ordinarios lo mas cerca posible del original. Se editaron las capas 16 a 39 de las 40 del modelo de lenguaje; el codificador de imagen quedo sin cambios. El informe completo con los ajustes elegidos esta en `oathburn-report.json` dentro del repositorio.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno.
-- Razonamiento y respuesta a instrucciones complejas.
-- Entrada de imagenes (image-text-to-text) mediante el procesador del modelo base.
-- Tool calling y function calling, con pruebas en sesiones de agente largas segun la model card.
-- Razonamiento multi-paso y uso en pipelines de agentes.
-- Respuesta a peticiones que el modelo base rechaza (contenido sin censura).
+- Generacion de texto conversacional en formato chat, con plantilla de chat del modelo base.
+- Entrada multimodal de imagen y texto (pipeline image-text-to-text).
+- Razonamiento y generacion de codigo heredados del modelo base Qwen4-35B-A3B.
+- Soporte de tool calling y function calling segun las capacidades del modelo base (no verificado de forma independiente en esta variante).
+- Capacidad de seguir instrucciones que el modelo base rechaza, gracias a la eliminacion de los mecanismos de rechazo.
 - Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Modo de pensamiento explicito (thinking): no disponible en la informacion proporcionada.
+- Modo de pensamiento: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Red teaming y evaluacion de seguridad: el modelo permite generar contenido que el base rechaza, lo que lo hace util para probar clasificadores, filtros y sistemas de moderacion propios sin las fricciones del modelo censurado.
-- Investigacion sobre alineacion y abliteration: sirve como objeto de estudio para medir como la eliminacion de la direccion de rechazo afecta al comportamiento, con la metrica de divergencia KL (0,34) como referencia.
-- Atencion al cliente automatizada: la arquitectura MoE con ~3B parametros activos reduce el coste de inferencia por token frente a modelos densos del mismo tamano, adecuado para conversaciones multi-turno de alto volumen.
-- Generacion de codigo en produccion: soporta tool calling y puede integrarse en pipelines de CI/CD o asistentes de IDE; la variante sin censura evita bloqueos en tareas de seguridad ofensiva o analisis de vulnerabilidades.
-- Procesamiento de documentos con imagenes: al aceptar entrada visual, puede extraer informacion de capturas, diagramas o formularios combinando vision y texto.
-- Agentes autonomos de larga duracion: la model card indica tool calling probado en sesiones de agente largas, lo que lo hace candidato para orquestacion de tareas multi-paso.
-- Despliegue local en estaciones de trabajo: la version GGUF de 4 bits (~35,5 GB) permite ejecutarlo en Mac con 64 GB de memoria o PC con GPU de 48 GB o mas, sin depender de la nube.
+- Investigacion sobre seguridad y alineacion: el modelo permite estudiar como se comporta un modelo sin mecanismos de rechazo frente a prompts sensibles, comparando sus respuestas con las del base para analizar sesgos y direcciones de activacion.
+- Evaluacion de tecnicas de abliteration: al publicarse el informe `oathburn-report.json` con los ajustes y metricas (rechazos y divergencia KL), sirve como caso de estudio reproducible de como afecta la edicion de capas 16-39 al comportamiento del modelo.
+- Red teaming y auditoria de sistemas: util para generar respuestas que un modelo alineado bloquearia y asi probar filtros, clasificadores de contenido o politicas de moderacion en pipelines propios.
+- Generacion de codigo en entornos controlados: al conservar la arquitectura MoE del base y el soporte de tool calling, puede integrarse en pipelines de desarrollo donde no se desea que el modelo rechace peticiones tecnicas legitimas (por ejemplo, analisis de seguridad ofensiva en un entorno autorizado).
+- Asistente conversacional sin restricciones de negativa: para aplicaciones donde el filtrado se gestiona en la capa de aplicacion y no en el modelo, evitando rechazos innecesarios en dominios como ficcion, creatividad o documentacion tecnica sensible.
+- Despliegue local con cuantizacion: la version GGUF 4-bit (~35,5 GB) permite ejecutar el modelo en un Mac con 64 GB de memoria o en una GPU de 48 GB o mas, adecuado para prototipos y experimentos sin infraestructura de datacenter.
+- Analisis de imagenes en flujos internos: el codificador de imagen se mantiene intacto, por lo que puede usarse para tareas image-text-to-text en entornos donde se acepte el riesgo de respuestas sin filtro.
 
 ## Benchmarks y rendimiento
 
@@ -55,47 +52,47 @@ Una particularidad tecnica relevante: los pesos publicados omiten las capas de p
 | Rechazos (de 100 prompts reservados) | 91 | 1 |
 | Divergencia KL en prompts inocuos | 0 (por definicion) | 0,34 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Las unicas metricas reportadas son las de la tabla anterior, medidas sobre el modelo en BF16.
 
 ## Requisitos de hardware
 
-- VRAM en BF16: aproximadamente 120 GB, lo que requiere una GPU de 141 GB (H200, B200) o dos GPU de 80 GB (A100, H100).
-- GGUF 4-bit (~35,5 GB): cabe en Mac con 64 GB de memoria unificada o PC con GPU de 48 GB o mas (RTX 6000 Ada, A6000, L40S).
-- Cuantizaciones comunitarias: desde IQ1_S (19,8 GB) hasta Q8_0 (59,4 GB), lo que permite ajustar a GPU de consumo como RTX 4090 (24 GB) con cuantizaciones bajas, a costa de calidad.
-- Despliegue: transformers 5.26 o superior para BF16; vLLM, SGLang y otros servidores compatibles con el modelo base; llama.cpp, Ollama y LM Studio para GGUF.
-- Decodificacion especulativa MTP: no disponible (capas `mtp.*` omitidas).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada en BF16: unos 120 GB, segun la model card (una tarjeta de 141 GB o dos de 80 GB).
+- GPU recomendadas: H100 de 141 GB o configuracion de dos A100/H100 de 80 GB.
+- Version GGUF 4-bit (~35,5 GB): cabe en un Mac con 64 GB de memoria unificada o en una GPU de 48 GB o mas (por ejemplo, RTX A6000, L40S o similar).
+- Cuantizaciones comunitarias: desde IQ1_S (19,8 GB) hasta Q8_0 (59,4 GB), lo que permite ajustar el modelo a GPUs consumer de gama alta (24-48 GB) con perdida de calidad variable.
+- Opciones de despliegue: transformers 5.26 o superior (`AutoModelForImageTextToText`), vLLM, SGLang, llama.cpp, Ollama y LM Studio (estos ultimos con los GGUF). Para entrada de imagen en llama.cpp se requieren los archivos `mmproj` de las cuantizaciones comunitarias.
+- Nota de despliegue: desactivar la decodificacion especulativa MTP, ya que las capas `mtp.*` no estan incluidas.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rechazos (100 prompts) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| oathbreaker-qwen4-35b-a3b-abliterated | 56,8B | ~3B | no disponible | Apache 2.0 | Sin censura, multimodal |
-| Qwen4-35B-A3B (base) | 56,8B | ~3B | no disponible | Apache 2.0 | Con rechazos, multimodal |
-| Alternativas abliteradas de la familia Qwen | no disponible | no disponible | no disponible | Apache 2.0 | No verificadas en la informacion disponible |
+| oathbreaker-qwen4-35b-a3b-abliterated | 56,8B totales / ~3B activos | No disponible | 1 | Apache 2.0 | Hugging Face (BF16 y GGUF) |
+| Qwen4-35B-A3B (base) | 56,8B totales / ~3B activos | No disponible | 91 | Apache 2.0 | Hugging Face |
+| oathbreaker-qwen4-35b-a3b (API) | 56,8B totales / ~3B activos | No disponible | No disponible | Servicio gestionado | API de Oathbreaker (checkpoint abliterado distinto) |
 
-No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoria en la informacion proporcionada.
+No se dispone de datos de benchmarks comparativos con otros modelos abliterados de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Al eliminar los rechazos, el modelo puede generar contenido danino, ilegal o eticamente problematico; la responsabilidad de uso recae en el desarrollador.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; el modelo base presenta el comportamiento habitual de los LLM.
-- La divergencia KL de 0,34 indica que las respuestas a prompts benignos se han desplazado respecto al original; puede haber degradacion sutil en tareas estandar.
-- Longitud de contexto no especificada: no se puede garantizar el comportamiento en ventanas largas.
-- Idiomas soportados no documentados; el rendimiento fuera del ingles y el chino es incierto.
-- Las capas MTP faltan, por lo que no se puede usar decodificacion especulativa y se pierde rendimiento en ese modo.
-- El procesador de imagenes requiere cargar codigo remoto del repositorio de Qwen con `trust_remote_code=True`, lo que implica ejecutar codigo de terceros.
-- Las cuantizaciones comunitarias (mradermacher) no han sido probadas por el autor y sus metricas de calidad no estan verificadas.
-- Licencia Apache 2.0 permite uso comercial, pero las implicaciones legales del contenido generado sin filtros deben evaluarse por caso.
+- El modelo sigue instrucciones que el base rechaza; el usuario es responsable de su uso y del cumplimiento legal en su jurisdiccion.
+- La divergencia KL de 0,34 en prompts inocuos indica que las respuestas a peticiones normales se desvian del comportamiento original, aunque el autor la considera aceptable.
+- Las capas `mtp.*` no estan incluidas: la decodificacion especulativa con MTP no funciona.
+- El procesador de imagen no se copia en el repositorio (el del base ejecuta codigo personalizado); hay que cargarlo desde `Qwen/Qwen4-35B-A3B` con `trust_remote_code=True`.
+- Las cuantizaciones comunitarias (mradermacher) no han sido producidas ni probadas por el autor; las metricas reportadas corresponden al modelo BF16.
+- La API gestionada de Oathbreaker sirve un checkpoint abliterado distinto, no estos pesos.
+- Riesgo de alucinacion y sesgos: no se han publicado evaluaciones especificas en la informacion disponible; al eliminar los mecanismos de rechazo es previsible una mayor propension a generar contenido sensible o incorrecto sin advertencia.
+- Idiomas soportados y longitud de contexto: no disponibles en la informacion proporcionada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Oathbreaker-AI/oathbreaker-qwen4-35b-a3b-abliterated
+- Modelo en Hugging Face: https://huggingface.co/Oathbreaker-AI/oathbreaker-qwen4-35b-a3b-abliterated
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - GGUF 4-bit oficial: https://huggingface.co/Oathbreaker-AI/oathbreaker-qwen4-35b-a3b-abliterated-GGUF
-- GGUF estaticos comunitarios: https://huggingface.co/mradermacher/oathbreaker-qwen4-35b-a3b-abliterated-GGUF
-- GGUF imatrix comunitarios: https://huggingface.co/mradermacher/oathbreaker-qwen4-35b-a3b-abliterated-i1-GGUF
-- Repositorio de Oathburn: https://github.com/Oathbreaker-AI/oathburn
+- Cuantizaciones estaticas (mradermacher): https://huggingface.co/mradermacher/oathbreaker-qwen4-35b-a3b-abliterated-GGUF
+- Cuantizaciones ponderadas imatrix (mradermacher): https://huggingface.co/mradermacher/oathbreaker-qwen4-35b-a3b-abliterated-i1-GGUF
+- Repositorio Oathburn: https://github.com/Oathbreaker-AI/oathburn
 - Oathbreaker Cloud: https://oathbreaker.ai/cloud
-- API alojada: https://oathbreaker.ai/models/qwen4-35b-a3b-abliterated
+- API del modelo: https://oathbreaker.ai/models/qwen4-35b-a3b-abliterated
 - Comparativa de APIs sin censura: https://oathbreaker.ai/compare/uncensored-llm-api-providers

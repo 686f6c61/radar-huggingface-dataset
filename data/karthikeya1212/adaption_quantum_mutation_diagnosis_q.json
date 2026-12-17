@@ -5,7 +5,7 @@
   "author": "karthikeya1212",
   "url": "https://huggingface.co/karthikeya1212/adaption_quantum_mutation_diagnosis_q",
   "created_at": "2026-12-16T12:32:15.000Z",
-  "updated_at": "2026-12-16T12:32:27.000Z",
+  "updated_at": "2026-12-17T02:14:00.000Z",
   "license": "other",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -45,8 +45,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "karthikeya1212/Quantum-Intelligence",
+  "renamed_at": "2026-12-17T12:37:26.296Z",
   "benchmarks": [],
   "sources": []
 }

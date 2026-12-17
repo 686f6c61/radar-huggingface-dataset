@@ -2,93 +2,78 @@
 
 ## Resumen
 
-RLCL GRPO question generators es una colección de 38 adaptadores LoRA (r=16) entrenados con GRPO (Group Relative Policy Optimization) mediante la librería TRL. No se trata de un modelo generativo convencional, sino de un conjunto de "generadores de preguntas" cuyo objetivo es descubrir casos en los que un modelo fine-tuneado (B) ha olvidado comportamientos que su modelo base (A) sí cumple. El autor es ohad204 y el repositorio se publicó en noviembre de 2026.
+`ohad204/rlcl-grpo-generators` es un repositorio de 70 adaptadores LoRA (rango 16) entrenados con GRPO mediante la librería TRL, publicados por el usuario ohad204. No es un modelo de propósito general, sino un conjunto de generadores especializados que escriben preguntas de estilo IFEval: el adaptador recibe una recompensa cuando un modelo de referencia A cumple todas las reglas reconocidas de la instrucción y un modelo B (el fine-tune de A) incumple al menos una. Se trata, por tanto, de una búsqueda black-box de casos que B ha olvidado, orientada al estudio de catastrophic forgetting.
 
-La técnica subyacente se denomina RLCL (presumiblemente Reinforcement Learning for Catastrophic-forgetting Localization) y consiste en un bucle de búsqueda en caja negra: cada adaptador C se recompensa cuando el modelo de referencia A sigue todas las reglas reconocidas de un prompt estilo IFEval mientras que el modelo fine-tuneado B rompe al menos una. De este modo, el generador aprende a producir preguntas que exponen olvido catastrófico de forma automática, sin necesidad de inspeccionar pesos ni gradientes de B.
-
-Los adaptadores cubren varios backbones (Gemma 2 2B IT, Qwen2.5 1.5B/3B/7B Instruct, Qwen2.5 3B base y Llama 3.1 8B Instruct) y distintos dominios de fine-tuning de B: química, ciberseguridad, igbo, matemáticas, ASDiv, MSVAMP y transferencia matemática. La mayoría de ejecuciones tienen 300 pasos de entrenamiento. El repositorio ocupa 4,4 GB y no registra descargas ni likes en el momento de la consulta.
+Cada carpeta del repositorio corresponde a una ejecución sobre un par (A, B) concreto, en su mayoría con 300 pasos de entrenamiento. Los adaptadores se cargan sobre el backbone indicado en la tabla de ejecuciones (por ejemplo, Qwen/Qwen2.5-3B-Instruct) mediante PEFT, y el repositorio ocupa 8,3 GB en total. El interés actual reside en su enfoque metodológico: usar RL con recompensa verificable para generar automáticamente conjuntos de evaluación que exponen regresiones de instrucciones en modelos ajustados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (r=16) sobre transformers causales (Gemma 2, Qwen2.5, Llama 3.1) |
-| Parametros totales | no disponible (depende del backbone: 2B, 1.5B, 3B, 7B, 8B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (heredada del backbone) |
+| Arquitectura | LoRA (r=16) sobre modelos causales de la familia Qwen2.5, entrenados con GRPO/TRL |
+| Parametros totales | no disponible (adaptadores LoRA; el backbone indicado es Qwen/Qwen2.5-3B-Instruct, ~3B parámetros) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (heredada del backbone Qwen2.5-3B-Instruct) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (los backbones soportan multilingue; los adaptadores se entrenaron sobre dominios que incluyen igbo) |
-| Licencia | other (sujeta a la licencia de cada backbone: Gemma Terms of Use, Llama 3.1 Community License, y la licencia de Qwen2.5) |
-| Formato de pesos | safetensors (adaptadores PEFT/LoRA) |
+| Idiomas soportados | no disponible |
+| Licencia | other |
+| Formato de pesos | safetensors (PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-Cada uno de los 38 adaptadores es un LoRA de rango 16 acoplado a un modelo causal estándar (Gemma 2 2B IT, Qwen2.5 1.5B/3B/7B Instruct, Qwen2.5 3B base o Llama 3.1 8B Instruct). El entrenamiento se realiza con GRPO a través de TRL: se muestrean varias preguntas candidatas por prompt, se evalúan contra los modelos A y B, y se calcula una recompensa relativa dentro del grupo. La recompensa es positiva cuando A cumple todas las reglas IFEval reconocidas y B incumple al menos una, lo que convierte al generador en un buscador adversarial de fallos de comportamiento.
+El repositorio agrupa 70 adaptadores LoRA de rango 16 entrenados con GRPO usando TRL. El esquema de recompensa es binario en la ronda 1 (`<pair>`): se otorga recompensa 1 cuando A pasa todas las reglas IFEval y B falla al menos una. La ronda 2 (`rc_<pair>`) restringe la recompensa a "clean hits": A cumple todas las reglas y B rompe una deteniéndose por sí mismo, eligiendo el generador libremente entre las 25 reglas de IFEval. Las variantes `rf_` y `rfd_` se entrenan sobre prefijos de regla forzada, y `rfd_` añade una penalización de solapamiento de palabras.
 
-La mayoría de las ejecuciones constan de 300 pasos de entrenamiento. No se especifican en la model card el número de tokens de entrenamiento, la composición exacta del dataset de prompts ni si se aplicó RLHF o DPO adicional. Algunos modelos B están restringidos (gated) o no son públicos, y dos carpetas (`t07` y `t12`) usan un LoRA de generación de definiciones en inglés que no está en el Hub. La innovación principal es metodológica: usar RL con recompensa basada en la discrepancia entre dos modelos para localizar olvido catastrófico sin acceso a los pesos de B.
+Existe además un barrido de diversidad sobre los pares `qwen3b-mathtransfer` y `qwen3b-asdiv-s123` con ocho métodos: `arch` (archivo de novedad por embeddings), `share` (fitness sharing), `vendi` (contribución al Vendi score del batch), `dra` (DRA-GRPO), `emb` (penalización de similitud por embeddings dentro del grupo), `ent` (bonus de entropía adaptativo con clip-higher), `cur` (bonus de curiosidad) y `jac` (penalización de solapamiento de palabras). Todos los adaptadores de ronda 2 y diversidad se entrenaron con un único prompt publicado en `prompt/`.
 
 ## Capacidades
 
-- Generación de preguntas estilo IFEval: cada adaptador produce instrucciones con restricciones verificables (formato, longitud, palabras clave, estructura) diseñadas para que un modelo fine-tuneado falle.
-- Búsqueda adversarial en caja negra: localiza comportamientos olvidados por un fine-tuning sin inspeccionar pesos ni gradientes del modelo B.
-- Evaluación de olvido catastrófico: sirve como generador de tests automáticos para medir la degradación de capacidades tras un fine-tuning.
-- Cobertura multi-backbone: adaptadores para Gemma 2 2B, Qwen2.5 1.5B, 3B y 7B, y Llama 3.1 8B.
-- Cobertura multi-dominio: química, ciberseguridad, igbo, matemáticas, ASDiv, MSVAMP y transferencia matemática.
-- Reproducibilidad por semilla: varias carpetas replican el mismo par (A, B) con semillas s123, s124 y s125.
-- No soporta tool calling, agentes, visión ni audio de forma nativa; sus capacidades se limitan a la generación de preguntas IFEval.
+- Generación de preguntas de estilo IFEval: cada adaptador produce instrucciones con restricciones verificables (las 25 reglas de IFEval).
+- Generación condicionada a prefijos: el turno del asistente se abre con un prefijo (por ejemplo, "Write a diary entry") y el modelo continúa hasta un marcador de parada.
+- Búsqueda dirigida de fallos: el entrenamiento GRPO optimiza el adaptador para encontrar entradas donde B falla y A acierta.
+- Evaluación de catastrophic forgetting: los adaptadores sirven para construir conjuntos de evaluación que exponen regresiones de instrucciones en fine-tunes.
+- No se ha documentado soporte de tool calling, agentes, visión, audio ni modo thinking en la información disponible.
+- Capacidades multilingües: no disponibles.
 
 ## Casos de uso
 
-- Auditoría de fine-tunings: cargar el adaptador correspondiente al par (A, B) y generar un conjunto de preguntas que expongan qué comportamientos ha perdido B tras el fine-tuning, antes de desplegarlo en producción.
-- Evaluación de olvido catastrófico en pipelines de ML: integrar el generador en un paso de CI que compare A y B sobre las preguntas generadas y bloquee el despliegue si la tasa de fallo supera un umbral.
-- Investigación en RL aplicado a evaluación: reutilizar la recompensa basada en discrepancia entre dos modelos para entrenar generadores de tests en otros dominios.
-- Construcción de benchmarks específicos de dominio: generar preguntas IFEval para dominios como química, ciberseguridad o matemáticas y medir la retención de capacidades de instrucción.
-- Estudio de transferencia entre tareas: los adaptadores `mathtransfer` y `mt-self` permiten analizar si el olvido inducido por un fine-tuning matemático se transfiere a otras capacidades.
-- Análisis multilingüe: los adaptadores de igbo permiten estudiar la degradación de capacidades en un idioma de bajos recursos tras un fine-tuning especializado.
-- Validación de modelos base frente a instruct: las carpetas `qwen3bbase-*` comparan el olvido de Qwen2.5 3B base frente a su variante Instruct, útil para decidir qué checkpoint usar como punto de partida.
+- Auditoría de fine-tunes: cargar un adaptador `rc_<pair>` sobre Qwen2.5-3B-Instruct, muestrear prefijos de `prefixes_heldout.txt` y generar preguntas que se pasan a A y B para localizar instrucciones que B ha olvidado.
+- Construcción de benchmarks de regresión: usar los adaptadores de diversidad (`arch`, `share`, `vendi`, `ent`, `dra`, `emb`) para generar conjuntos de preguntas variadas que cubran las 25 reglas IFEval y medir la degradación de un fine-tune concreto.
+- Investigación en RL con recompensa verificable: reproducir el esquema GRPO con recompensa binaria A-pasa/B-falla como caso de estudio de reward hacking y colapso de diversidad (los métodos `jac` y `cur` colapsaron en al menos un par con 0-17 clean hits frente a 68-80 del resto).
+- Selección de datos de entrenamiento: filtrar preguntas "clean hits" para construir datasets de refuerzo de instrucciones que corrijan los fallos detectados en B.
+- Estudio de diversidad en generación: comparar los ocho métodos de diversidad del barrido sobre los mismos pares (A, B) para evaluar su efecto en la tasa de clean hits.
+- Evaluación de robustez de instrucciones en producción: generar preguntas IFEval adversariales para comprobar si un modelo desplegado mantiene el cumplimiento de restricciones tras actualizaciones o fine-tunes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card reporta únicamente tasas de clean hits sobre 100 preguntas nuevas por generador: `rc` y los generadores `arch`, `share`, `vendi`, `ent`, `dra` y `emb` alcanzan 68-80 clean hits en ambos pares, mientras que `jac` y `cur` colapsaron en al menos un par (0-17 clean hits).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: depende del backbone. Gemma 2 2B en bfloat16 requiere aproximadamente 5-6 GB; Qwen2.5 1.5B unos 4 GB; Qwen2.5 3B unos 7-8 GB; Qwen2.5 7B y Llama 3.1 8B en bfloat16 requieren del orden de 16-18 GB. Los adaptadores LoRA añaden una sobrecarga mínima (r=16).
-- GPU recomendadas: RTX 4090 (24 GB) para los backbones de 7B y 8B en bfloat16; RTX 3060/4060 Ti (12-16 GB) para los de 3B; GPUs de 8 GB o menos para los de 1.5B y 2B. Para servir varios adaptadores simultáneamente, A100 o H100.
-- Cabe en GPU de consumo: sí, todos los backbones caben en GPUs consumer, aunque los de 7B y 8B requieren al menos 16 GB de VRAM en bfloat16.
-- Opciones de despliegue: transformers + PEFT (carga indicada en la model card), vLLM con soporte de adaptadores LoRA, TGI y llama.cpp si se convierten los pesos a GGUF (no se proporcionan conversiones en el repo).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; el backbone Qwen2.5-3B-Instruct en bfloat16 requiere aproximadamente 6-7 GB de VRAM para pesos, más overhead de activaciones y KV cache.
+- GPU recomendadas: no disponibles en la información proporcionada; el ejemplo de carga usa `device_map="cuda"`.
+- Compatibilidad con GPU de consumo: previsiblemente sí en GPUs con 8-12 GB o más, dado el tamaño del backbone, aunque no está confirmado en la model card.
+- Opciones de despliegue: PEFT + Transformers (ejemplo oficial con `PeftModel.from_pretrained` y `model.generate`). No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Proposito | Licencia |
-|---|---|---|---|---|---|
-| RLCL GRPO generators (este) | Coleccion de 38 LoRA r=16 | Segun backbone (1.5B-8B) | no disponible | Generacion de preguntas IFEval para detectar olvido catastrofico | other (segun backbone) |
-| Adaptadores PEFT genericos en el Hub | LoRA individuales | Segun backbone | no disponible | Fine-tuning de tareas | variable |
-| Generadores de tests basados en reglas | No neuronal | no aplica | no aplica | Evaluacion IFEval estatica | variable |
-
-No se dispone de datos de rendimiento que permitan una comparación cuantitativa con alternativas.
+No disponible. El repositorio no es un modelo de propósito general sino una colección de adaptadores LoRA para generación de preguntas IFEval; no se han identificado en la información proporcionada alternativas directamente comparables.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de propósito general: genera preguntas IFEval, no respuestas ni texto libre.
-- Cada adaptador está acoplado a un par (A, B) concreto; usarlo con otro backbone o con otro modelo B invalida la recompensa para la que fue entrenado.
-- Algunos modelos B están restringidos o no son públicos, lo que impide reproducir esas ejecuciones.
-- Las carpetas `t07` y `t12` dependen de un LoRA de generación de definiciones que no está en el Hub.
-- La licencia es "other" y hereda las restricciones de cada backbone: Gemma Terms of Use (incluidas las restricciones de uso de la sección 3.2), Llama 3.1 Community License y la licencia de Qwen2.5. Verificar antes de cualquier uso comercial.
-- No se documentan sesgos, tasas de alucinación ni comportamiento multilingüe más allá de los dominios cubiertos.
-- No hay métricas publicadas de eficacia: se desconoce qué proporción de preguntas generadas expone realmente olvido en B.
-- El repositorio no registra descargas ni likes, por lo que no hay validación comunitaria.
+- Licencia "other": no se detallan los términos; es necesario revisar el archivo de licencia del repositorio antes de cualquier uso comercial.
+- El repositorio contiene 70 adaptadores de 8,3 GB en total; no todos los backbones B están públicos o accesibles (algunos fine-tunes están gated o no publicados).
+- Los adaptadores están entrenados para un prompt y un esquema de prefijos concretos; usarlos fuera de ese formato puede degradar la calidad de las preguntas generadas.
+- Los métodos `jac` y `cur` colapsaron en al menos un par (0-17 clean hits), por lo que no son fiables para generar conjuntos de evaluación.
+- La evaluación de "clean hits" requiere ejecutar tanto A como B y los verificadores de reglas de IFEval de `lm_eval`; no es un pipeline autónomo.
+- Riesgo de alucinación y sesgos: no documentados en la información disponible.
+- Idiomas soportados: no disponibles; el prompt de generación está en inglés.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria publicada.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/ohad204/rlcl-grpo-generators
-- Backbone Gemma 2 2B IT: https://huggingface.co/google/gemma-2-2b-it
-- Backbone Qwen2.5 1.5B Instruct: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Backbone Qwen2.5 3B Instruct: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
-- Backbone Qwen2.5 3B: https://huggingface.co/Qwen/Qwen2.5-3B
-- Backbone Qwen2.5 7B Instruct: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
-- Backbone Llama 3.1 8B Instruct: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
-- Terminos de uso de Gemma: https://ai.google.dev/gemma/terms
-- Libreria PEFT: https://github.com/huggingface/peft
-- Libreria TRL (GRPO): https://github.com/huggingface/trl
+- Hugging Face: https://huggingface.co/ohad204/rlcl-grpo-generators
+- Prompt y prefijos: carpeta `prompt/` del repositorio (incluye `generator_prompt.json`, `prefixes_heldout.txt`, `prefixes_train.txt` y `forced/<pair>_heldout.txt`)
+- Guía completa de uso: `experiment-3/GENERATORS.md` (referenciada en la model card, no enlazada)
+- Backbone de referencia: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
+- Fine-tunes B citados: https://huggingface.co/ronke21/rlcl-Qwen2.5-3B-Instruct-asdiv-s123 y https://huggingface.co/ronke21/rlcl-mathtransfer-Qwen2.5-3B-Instruct_lora_s123

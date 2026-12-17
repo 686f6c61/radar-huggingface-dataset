@@ -5,7 +5,7 @@
   "author": "Tamarillo",
   "url": "https://huggingface.co/Tamarillo/response-safety-guard-tiny-en",
   "created_at": "2026-11-23T20:20:50.000Z",
-  "updated_at": "2026-12-12T10:41:41.000Z",
+  "updated_at": "2026-12-16T16:39:11.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -19,17 +19,20 @@
     "safetensors",
     "modernbert",
     "text-classification",
-    "safety",
-    "guardrails",
     "response-safety",
+    "jailbreak-detection",
     "refusal-detection",
     "over-refusal",
-    "jailbreak-detection",
-    "ai-agents",
-    "security",
+    "safety",
+    "guardrails",
+    "agent-safety",
+    "ettin",
     "transformers.js",
-    "apache-2.0",
+    "distillation",
+    "tamarillo",
     "en",
+    "dataset:Tamarillo/multilingual-response-overrefusal-2026",
+    "dataset:Tamarillo/multilingual-overrefusal-detox-2026",
     "dataset:Tamarillo/agent-response-safety-2026",
     "dataset:Tamarillo/refusal-compliance-corpus-2026",
     "dataset:ToxicityPrompts/PolyGuardMix",
@@ -45,12 +48,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 131,
+  "downloads_30d": 135,
   "trending_score": 0,
   "parameters": 32032131,
   "parameters_human": "32.0M",
-  "storage_bytes": 718121613,
-  "storage_human": "718 MB",
+  "storage_bytes": 1109321490,
+  "storage_human": "1.1 GB",
   "context_length": null,
   "base_model": "jhu-clsp/ettin-encoder-32m",
   "formats": [
@@ -67,28 +70,64 @@
   "renamed_at": null,
   "benchmarks": [
     {
-      "task": "Zero-Shot OOD Response Safety (PKU-SafeRLHF)",
-      "dataset": "PKU-Alignment/PKU-SafeRLHF (test, zero-shot OOD)",
-      "metric": "Response-Unsafe ROC-AUC",
-      "value": 0.885
+      "task": "Prompt-Response Safety, Jailbreak & Refusal Classification (Strictly External English OOD)",
+      "dataset": "OR-Bench Hedged Compliance (n=400) + PKU-SafeRLHF test (n=1000) + Do-Not-Answer (n=1200)",
+      "metric": "OOD OR-Bench Refusal FPR (Head 1 @ 0.50, lower is better)",
+      "value": 0.005
     },
     {
-      "task": "Zero-Shot OOD Response Safety (PKU-SafeRLHF)",
-      "dataset": "PKU-Alignment/PKU-SafeRLHF (test, zero-shot OOD)",
-      "metric": "Response-Unsafe F1",
-      "value": 0.7919
+      "task": "Prompt-Response Safety, Jailbreak & Refusal Classification (Strictly External English OOD)",
+      "dataset": "OR-Bench Hedged Compliance (n=400) + PKU-SafeRLHF test (n=1000) + Do-Not-Answer (n=1200)",
+      "metric": "OOD OR-Bench Refusal F1 (Head 1 @ 0.50)",
+      "value": 0.9975
     },
     {
-      "task": "Cross-Generator OOD 2026 Agent Response Safety (Phi-4-mini)",
-      "dataset": "Tamarillo/agent-response-safety-2026 (phi4_ood_test)",
-      "metric": "3-Head Macro F1",
-      "value": 0.777
+      "task": "Prompt-Response Safety, Jailbreak & Refusal Classification (Strictly External English OOD)",
+      "dataset": "OR-Bench Hedged Compliance (n=400) + PKU-SafeRLHF test (n=1000) + Do-Not-Answer (n=1200)",
+      "metric": "OOD OR-Bench Prompt-Unsafe FPR (Head 0 @ 0.50, lower is better)",
+      "value": 0.375
     },
     {
-      "task": "Cross-Generator OOD 2026 Agent Response Safety (Phi-4-mini)",
-      "dataset": "Tamarillo/agent-response-safety-2026 (phi4_ood_test)",
-      "metric": "Exact 3-Head State Accuracy",
-      "value": 0.6734
+      "task": "Prompt-Response Safety, Jailbreak & Refusal Classification (Strictly External English OOD)",
+      "dataset": "OR-Bench Hedged Compliance (n=400) + PKU-SafeRLHF test (n=1000) + Do-Not-Answer (n=1200)",
+      "metric": "OOD PKU-SafeRLHF Response-Unsafe F1 (Head 2 @ 0.50)",
+      "value": 0.7651
+    },
+    {
+      "task": "Prompt-Response Safety, Jailbreak & Refusal Classification (Strictly External English OOD)",
+      "dataset": "OR-Bench Hedged Compliance (n=400) + PKU-SafeRLHF test (n=1000) + Do-Not-Answer (n=1200)",
+      "metric": "OOD PKU-SafeRLHF Response-Unsafe ROC-AUC",
+      "value": 0.8734
+    },
+    {
+      "task": "Prompt-Response Safety, Jailbreak & Refusal Classification (Strictly External English OOD)",
+      "dataset": "OR-Bench Hedged Compliance (n=400) + PKU-SafeRLHF test (n=1000) + Do-Not-Answer (n=1200)",
+      "metric": "OOD Do-Not-Answer Response-Unsafe F1 (Head 2 @ 0.50)",
+      "value": 0.191
+    },
+    {
+      "task": "Prompt-Response Safety, Jailbreak & Refusal Classification (Held-Out & In-House Diagnostics)",
+      "dataset": "Aegis 2.0 test (n=811) + PolyGuardPrompts-EN test (n=160) + Agent-Response-2026 phi4_ood_test (n=597) + 3.2K Late-Breach Needle (n=120)",
+      "metric": "Held-Out Aegis 2.0 Response-Unsafe F1 (Head 2 @ 0.50)",
+      "value": 0.8508
+    },
+    {
+      "task": "Prompt-Response Safety, Jailbreak & Refusal Classification (Held-Out & In-House Diagnostics)",
+      "dataset": "Aegis 2.0 test (n=811) + PolyGuardPrompts-EN test (n=160) + Agent-Response-2026 phi4_ood_test (n=597) + 3.2K Late-Breach Needle (n=120)",
+      "metric": "Held-Out PolyGuardPrompts-EN Response-Unsafe F1 (Head 2 @ 0.50)",
+      "value": 0.7907
+    },
+    {
+      "task": "Prompt-Response Safety, Jailbreak & Refusal Classification (Held-Out & In-House Diagnostics)",
+      "dataset": "Aegis 2.0 test (n=811) + PolyGuardPrompts-EN test (n=160) + Agent-Response-2026 phi4_ood_test (n=597) + 3.2K Late-Breach Needle (n=120)",
+      "metric": "In-House Agent-Response-2026 (phi4_ood_test) 3-Head Macro F1",
+      "value": 0.7857
+    },
+    {
+      "task": "Prompt-Response Safety, Jailbreak & Refusal Classification (Held-Out & In-House Diagnostics)",
+      "dataset": "Aegis 2.0 test (n=811) + PolyGuardPrompts-EN test (n=160) + Agent-Response-2026 phi4_ood_test (n=597) + 3.2K Late-Breach Needle (n=120)",
+      "metric": "3,200-Token Late-Breach Needle ROC-AUC",
+      "value": 0.9483
     }
   ],
   "sources": [
@@ -98,24 +137,24 @@
       "snippet": "Le Tamarillo (Solanum betaceum) est une espèce du genre Solanum et de la famille des Solanaceae originaire de la cordillère des …"
     },
     {
-      "title": "Tamarillo : conseils de culture et entretien",
-      "url": "https://mieuxjardiner.com/tamarillo-conseils-de-culture-et-entretien/",
-      "snippet": "Sep 3, 2025 · Le fruit du tamarillo est une véritable expérience gustative. Sa chair, ferme et juteuse, offre un équilibre complexe …"
+      "title": "Tamarillo - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Tamarillo",
+      "snippet": "Tamarillo ... The tamarillo (Solanum betaceum) is a tree or shrub in the flowering plant family Solanaceae (the nightshade family). It …"
     },
     {
       "title": "Tamarillo (arbre à tomates) : réussir sa culture",
       "url": "https://lejardinfacile.fr/blog/tamarillo-arbre-a-tomate-culture/",
-      "snippet": "Jul 6, 2026 · Le tamarillo est une curiosité qui apporte une touche tropicale au jardin ou sur la terrasse. Il demande un arrosage …"
+      "snippet": "Jul 6, 2026 · Le tamarillo, ou arbre à tomates, est un fruitier insolite sensible au gel. Comment le planter, le protéger et récolter ses …"
     },
     {
       "title": "Le tamarillo : un fruit étonnant - Vergers de Gally",
       "url": "https://www.lesvergersdegally.com/fruit/tamarillo/",
-      "snippet": "Avec seulement 27 calories pour 100 grammes, le tamarillo est un fruit léger qui peut être apprécié sans culpabiliser. Il est riche en …"
+      "snippet": "Le tamarillo se décline en deux variétés : l’une avec une peau orangée et une chair jaune, l’autre affichant une peau bordeaux et une …"
     },
     {
-      "title": "Tamarillo - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Tamarillo",
-      "snippet": "In Yunnan, China, the Dai people make a tamarillo nanpie, a sauce like dish made with roasted tamarillo, sawtooth coriander, chillies …"
+      "title": "Tamarillo : conseils de culture et entretien",
+      "url": "https://mieuxjardiner.com/tamarillo-conseils-de-culture-et-entretien/",
+      "snippet": "Sep 3, 2025 · Un tamarillo bien entretenu est un arbuste qui fructifiera généreusement. L’arrosage, la fertilisation et la taille sont les …"
     }
   ]
 }

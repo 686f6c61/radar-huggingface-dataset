@@ -5,7 +5,7 @@
   "author": "MIThridate",
   "url": "https://huggingface.co/MIThridate/Olala-v1.0-mini-7A1B-SAMI-AsymQ",
   "created_at": "2026-12-16T04:42:06.000Z",
-  "updated_at": "2026-12-16T05:01:19.000Z",
+  "updated_at": "2026-12-16T10:29:34.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -50,7 +50,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 28,
   "trending_score": 0,
   "parameters": 6775272608,
   "parameters_human": "6.78B",

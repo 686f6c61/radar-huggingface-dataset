@@ -2,92 +2,93 @@
 
 ## Resumen
 
-DDC onset es una conversión verificada a ONNX del modelo de detección de onsets (inicios de eventos sonoros) del proyecto Dance Dance Convolution de Chris Donahue. No se trata de un modelo de lenguaje ni de un modelo generativo de audio: es una CNN ligera especializada en detectar el instante en el que comienza un evento percusivo en una señal de audio musical. OpenMIRLab mantiene la conversión a ONNX, el exportador y un frontend JavaScript reutilizable que ejecuta el modelo íntegramente en el navegador mediante ONNX Runtime Web (WASM).
+`openmirlab/ddc-onset-onnx` es una conversión verificada a ONNX del modelo de detección de onsets (inicios de nota) de Dance Dance Convolution, una CNN ligera desarrollada originalmente por Chris Donahue. Lo mantiene OpenMIRLab, que además publica el frontend JavaScript reutilizable para ejecutarlo en navegador. No es un modelo de seguimiento de tempo ni de transcripción completa: su única tarea es producir una curva de saliencia de onsets a partir de audio.
 
-El artefacto principal es un grafo ONNX de 1.296.035 bytes (aproximadamente 1,3 MB) en FP32, opset 17, exportado con el exportador legacy de TorchScript. El modelo consume características log-mel de tres resoluciones (canónicas a 44,1 kHz) con forma `[frames, 80, 3]` y produce una curva de saliencia sigmoide por frame a 100 Hz. La ventana de análisis y el framerate están fijados por el frontend JavaScript, no por el grafo.
+El artefacto principal es un grafo ONNX de 1,3 MB en FP32 (opsets 17) que acepta características log-mel de forma dinámica `[frames, 80, 3]` y devuelve una saliencia por frame con valores en 0..1. El frontend JavaScript se encarga del preprocesado exacto a tres resoluciones sobre PCM mono float32 a 44,1 kHz y del peak picking nativo, con una tasa de frames de 100 Hz.
 
-La relevancia de esta ficha es doble: por un lado, documenta un modelo MIR (Music Information Retrieval) de tamaño muy reducido apto para despliegue en cliente; por otro, ejemplifica un flujo de conversión con verificación de paridad numérica frente al modelo nativo original, con hashes SHA256 publicados para cada artefacto. La licencia es MIT tanto para el código como para los pesos originales.
+Su relevancia es práctica: ofrece un pipeline de análisis musical en el navegador (CPU WASM con ONNX Runtime Web) con hashes verificables, licencia MIT y trazabilidad completa del código fuente. Está pensado para aplicaciones web de música, no para cargas de trabajo de IA generativa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN (red neuronal convolucional) para deteccion de onsets; exportada a grafo ONNX con contexto denso de siete frames expresado como Conv1d |
-| Parametros totales | no disponible (el grafo ONNX pesa 1.296.035 bytes en FP32) |
+| Arquitectura | CNN (Dance Dance Convolution onset CNN, exportada desde TorchScript) |
+| Parametros totales | no disponible (peso del ONNX: 1.296.035 bytes en FP32) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; ventana de analisis definida por el frontend JS, framerate de 100 Hz, numero de frames dinamico |
-| Tipos de cuantizacion | no disponible (el artefacto publicado es FP32; el exportador no cuantiza) |
-| Idiomas soportados | no aplica (modelo de audio, no linguistico) |
+| Longitud de contexto | no aplica; ventana de análisis por frame con contexto denso de 7 frames en la capa dense0 |
+| Tipos de cuantizacion | solo FP32 (la exportación no cuantiza) |
+| Idiomas soportados | no aplica (modelo de audio) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (opset 17, exportador legacy TorchScript, `dynamo=False`), FP32 |
-| Entrada | `features`: float32 `[frames, 80, 3]`, log-mel de tres resoluciones |
-| Salida | `salience`: float32 `[frames]`, sigmoide en 0..1 (no es confianza calibrada) |
-| Frecuencia de muestreo de entrada | 44100 Hz, PCM mono float32 finito (gestionado por el frontend JS) |
-| Framerate de salida | 100 Hz; frames de salida = `ceil((samples+512)/441)` |
-| Dificultad | fija CHALLENGE (one-hot plegado en el sesgo de la Conv1d) |
+| Formato de pesos | ONNX (opsets 17, exportador TorchScript legacy con `dynamo=False`); assets auxiliares `frontend.json`, `verification.json`, `source.tar.gz` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una CNN convolucional ligera del proyecto Dance Dance Convolution (Donahue, Lipton y McAuley, ICML 2017). El modelo original procesa audio en chunks y emplea una capa densa con contexto de siete frames; la conversión a ONNX vectoriza ese procesamiento por chunks y expresa el contexto denso como una `Conv1d`, plegando únicamente el one-hot fijo de dificultad CHALLENGE en el sesgo de dicha capa. Según la model card, la conversión no modifica los valores aprendidos ni aplica cuantización: es una reexpresión estructural del mismo cómputo.
+Es una red convolucional ligera originalmente implementada en PyTorch y entrenada por Chris Donahue sobre anotaciones de audio y colocación de pasos de Dance Dance Revolution, según la publicación de 2017 en ICML. La conversión vectoriza la CNN original por chunks, expresa el contexto de siete frames de la capa `dense0` como una `Conv1d` y pliega el one-hot fijo de dificultad CHALLENGE en el sesgo. No modifica los valores aprendidos ni aplica cuantización.
 
-El entrenamiento original se realizó sobre audio y anotaciones de colocación de pasos de Dance Dance Revolution, según la documentación de Chris Donahue. La model card advierte explícitamente que el rehosting de los pesos no redistribuye el audio de entrenamiento y que la publicación no incluye datos de entrenamiento ni grabaciones de test. La verificación de la conversión se apoya en fixtures de paridad de implementación (percusión sintética determinista y dos grabaciones con licencia a 6, 12 y 36 segundos, longitudes no enteras y cola de silencio), con error máximo de saliencia `<=1e-4` y frames de onset seleccionados idénticos a los del modelo nativo. La model card subraya que estos fixtures no constituyen un benchmark nuevo de precisión de detección de onsets.
-
-El exportador (`tools/export_onnx.py`) genera una copia de exportación separada, y el staging solo se promueve si todos los fixtures solicitados pasan. Los hashes de modelo, fuente y fixtures, junto con las herramientas, se registran en `verification.json`. El commit fuente de la conversión es `4c8d685103c91c9a129504638d5898b2e319ccc7` (historial Git privado), y se publica un `source.tar.gz` saneado y con licencia que contiene el código de inferencia, los checkpoints MIT originales, el exportador y la entrada JS.
+La entrada al grafo son características log-mel float32 de forma `[frames, 80, 3]` con número de frames dinámico; la salida es `salience` float32 de forma `[frames]`, con sigmoide en 0..1. El frontend JavaScript calcula el número de frames como `ceil((samples+512)/441)` para preservar los frames finales nativos. La verificación se realizó comparando contra una sesión DDC nativa sin parchear, con error máximo de saliencia ≤ 1e-4 e idénticos frames de onset seleccionados en fixtures de percusión generada y silencio, además de dos grabaciones con licencia a 6, 12 y 36 segundos. No se ha publicado una nueva evaluación de precisión de detección de onsets.
 
 ## Capacidades
 
-- Deteccion de onsets (inicios de eventos percusivos) en audio musical, no beat tracking.
-- Salida de saliencia por frame a 100 Hz en el rango 0..1, apta para peak picking nativo en el frontend.
-- Acepta PCM mono float32 finito a 44,1 kHz; el frontend JS gestiona el remuestreo y el cálculo exacto de las tres resoluciones log-mel.
-- Numero de frames dinamico: la longitud de entrada no está fijada en el grafo.
-- Ejecución en navegador mediante ONNX Runtime Web (WASM) en CPU; ruta verificada únicamente en Chromium con ORT-Web 1.23.2.
-- Umbral de música configurable en 0..1 (por defecto 0,20) en el frontend JS.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: no es un modelo de lenguaje.
+- Detección de onsets en audio musical: produce una saliencia por frame a 100 Hz.
+- Preprocesado de audio en el navegador: frontend JavaScript con tres resoluciones exactas sobre PCM mono float32 a 44,1 kHz.
+- Peak picking nativo incluido en el frontend JS, con umbral configurable (por defecto 0,20 en 0..1).
+- Ejecución en navegador mediante ONNX Runtime Web (ruta CPU WASM verificada en Chromium con ORT-Web 1.23.2).
+- Dificultad fija CHALLENGE integrada en el grafo.
+- No soporta tool calling, agentes, razonamiento multi-paso, visión, audio generativo ni capacidades multilingües: es un modelo de señal de audio especializado.
 
 ## Casos de uso
 
-- Anotación automática de onsets en herramientas DAW basadas en navegador: el modelo, de 1,3 MB, se ejecuta íntegramente en el cliente sin enviar audio a un servidor, lo que permite marcar inicios de golpes en una pista para su posterior edición.
-- Segmentación rítmica en aplicaciones de educación musical: detección de ataques para evaluar la precisión temporal de un intérprete en ejercicios de percusión, aprovechando la salida a 100 Hz y el peak picking nativo.
-- Preprocesado para transcripción de batería: la curva de saliencia sirve como entrada a un clasificador posterior de tipo de golpe, ejecutándose en el navegador dentro de un pipeline de MIR ligero.
-- Sincronización de visuales con audio en instalaciones web: los onsets detectados en tiempo de cliente pueden disparar animaciones o efectos en una página, sin backend ni latencia de red.
-- Herramientas de práctica para juegos rítmicos: generación de mapas de notas a partir de una canción subida por el usuario, usando la dificultad fija CHALLENGE del grafo.
-- Investigación reproducible en MIR: el paquete incluye exportador, fixtures de paridad y hashes SHA256, lo que permite auditar la conversión y comparar la salida ONNX con el modelo nativo en un entorno controlado.
-- Prototipado de frontends de audio en el navegador: el frontend JS y el `source.tar.gz` sirven como base para integrar modelos ONNX de audio con ONNX Runtime WASM en aplicaciones web.
+- Anotación de onsets en editores de música web: el frontend JS procesa PCM en el navegador y devuelve índices de frame que se convierten a segundos con `index/100`, útil para marcar inicios de nota en una línea de tiempo.
+- Juegos rítmicos y herramientas de creación de niveles: el modelo se entrenó con anotaciones de Dance Dance Revolution, por lo que encaja en pipelines de generación o validación de patrones de pasos a partir de audio.
+- Análisis offline en el cliente sin servidor: al ejecutarse en CPU WASM con un ONNX de 1,3 MB, permite procesar audio localmente sin enviar datos a un backend.
+- Sincronización de visualizaciones reactivas al ritmo: la saliencia a 100 Hz sirve para disparar efectos, partículas o cambios de escena en aplicaciones web.
+- Segmentación previa en pipelines de MIR: como etapa de detección de onsets antes de tareas posteriores (transcripción, alineación), con la ventaja de ser determinista y verificable por hash.
+- Integración en herramientas de edición de audio para navegador: el frontend JS y las instrucciones de instalación permiten incrustar el detector en una aplicación web existente sin publicar en npm.
+- Validación de reproducibilidad en entornos de investigación: los hashes SHA256 de `ddc.onnx`, `frontend.json` y `source.tar.gz` permiten auditar exactamente qué artefacto se ejecuta.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta métricas de paridad de implementación frente al modelo nativo (error máximo de saliencia `<=1e-4` y frames de onset seleccionados idénticos en los fixtures descritos), que no equivalen a una evaluación de precisión de detección de onsets.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que las pruebas realizadas son fixtures de paridad de implementación (error máximo de saliencia ≤ 1e-4 e idénticos frames de onset seleccionados), no una evaluación de precisión de detección de onsets.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en la ruta verificada, que es CPU WASM en navegador; el grafo ONNX ocupa 1,3 MB en FP32.
-- GPU recomendadas: no disponibles para la ruta verificada; WebGPU figura como no verificado en la model card.
-- Cabe en cualquier equipo capaz de ejecutar Chromium con ONNX Runtime Web 1.23.2; no se han verificado móviles ni otros navegadores.
-- Opciones de despliegue: ONNX Runtime Web (WASM) en Chromium, con los assets servidos desde `resolve/<commit>/<file>` de Hugging Face y configuración de assets fijada por commit. La publicación npm no es necesaria. Hugging Face aloja ficheros, no un servicio de inferencia HTTP.
-- Latencia y throughput: no disponibles; la model card no publica cifras de rendimiento.
+- VRAM estimada: no aplica; el modelo pesa 1,3 MB en FP32 y está pensado para ejecución en CPU.
+- GPU recomendadas: no disponible; la ruta verificada es CPU WASM en Chromium con ONNX Runtime Web 1.23.2.
+- Cabe en cualquier equipo con navegador moderno; no requiere GPU de consumo.
+- Opciones de despliegue: ONNX Runtime Web (WASM) en navegador, según el frontend JS del snapshot de código; ONNX Runtime nativo en servidor no está verificado en la documentación.
+- Latencia y throughput: no disponibles. La model card no publica mediciones de latencia ni de throughput.
+- Rutas no verificadas: móvil, otros navegadores, WebGPU, conversión de tasas de muestreo arbitrarias y streaming.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de deteccion de onsets ni datos de rendimiento que permitan una comparacion cuantitativa.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| openmirlab/ddc-onset-onnx | CNN de onsets en ONNX | no disponible (1,3 MB FP32) | ventana por frame con contexto de 7 frames | MIT | Hugging Face + snapshot de código |
+| DDC onset original (chrisdonahue/ddc_onset) | CNN de onsets en PyTorch | no disponible | igual que la conversión | MIT | GitHub |
+| Modelos de beat tracking (p. ej. madmom) | Redes de seguimiento de tempo/beat | no disponible | no disponible | varía | pip / GitHub |
+| Otros detectores de onsets en ONNX | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La comparación directa con alternativas concretas no está disponible en la información proporcionada. La diferencia principal frente al DDC original es el formato (ONNX frente a PyTorch) y la inclusión de un frontend JS verificado para navegador.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona y no soporta tool calling ni agentes.
-- La salida de saliencia no es una confianza calibrada; el umbral por defecto de 0,20 es un punto de partida histórico sobre un conjunto de datos pequeño, no un valor óptimo universal.
-- El modelo realiza detección de onsets, no beat tracking; no debe usarse para estimar tempo o compás.
-- La ventana de análisis no implica localización de eventos con precisión de muestra ni un retardo de evento garantizado.
-- Solo se reclama la ruta verificada en Chromium CPU WASM con ORT-Web 1.23.2; móvil, otros navegadores, WebGPU, conversión arbitraria de frecuencia de entrada y streaming quedan sin verificar.
-- El grafo usa dificultad fija CHALLENGE; no es configurable en el modelo exportado.
-- El entrenamiento original se basó en audio y anotaciones de Dance Dance Revolution; el rehosting no redistribuye ese audio, y la publicación no incluye datos de entrenamiento ni grabaciones de test.
-- El commit fuente de la conversión es privado; los usuarios anónimos no pueden inspeccionarlo directamente, aunque se publica un `source.tar.gz` saneado con hashes.
-- Licencia MIT: se debe preservar el LICENSE y la atribución a la fuente original (Chris Donahue) y a OpenMIRLab.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero la saliencia puede producir falsos positivos en pasajes con percusión ambigua; no se han publicado métricas de precisión para cuantificarlo.
+- Es detección de onsets, no seguimiento de beat ni transcripción; no debe usarse para tareas de tempo.
+- La salida `salience` no es una confianza calibrada, sino una sigmoide en 0..1.
+- El umbral por defecto de 0,20 en el frontend JS proviene de un conjunto de datos pequeño y no está optimizado universalmente.
+- Los índices de frame se mapean a segundos con `index/100`; la ventana de análisis no implica localización precisa de eventos ni un retardo garantizado.
+- Dificultad fija CHALLENGE; no se puede cambiar sin reexportar.
+- Solo está verificada la ruta CPU WASM en Chromium; móvil, otros navegadores, WebGPU, conversión de tasas y streaming no están verificados.
+- Los pesos se entrenaron con audio de Dance Dance Revolution; el repositorio no redistribuye ese audio ni grabaciones de test.
+- No se publican datos de sesgo, alucinación ni evaluación de precisión en onsets.
+- La licencia MIT exige preservar LICENSE y la atribución de la fuente; el uso comercial está permitido bajo esos términos.
+- La publicación en Hugging Face aloja ficheros, no un servicio de inferencia HTTP; hay que fijar el commit completo y verificar SHA256.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/openmirlab/ddc-onset-onnx
-- Repositorio upstream original: https://github.com/chrisdonahue/ddc_onset (commit `d02aad36297a90e00848c32f6492fad1b43b7912`)
-- Paper: Donahue, Lipton y McAuley, "Dance Dance Revolution", ICML 2017 (citado en la model card)
-- Snapshot de código fuente: `source.tar.gz` (1.282.706 bytes, SHA256 `07c78291e6229613fcac363a870eba0db6b2d5977a937ea7815c530d5e58f958`) publicado en el repositorio de Hugging Face
-- Documentación del frontend JS: `js/README.md` dentro del snapshot de código fuente
-- Verificación: `verification.json` en el repositorio de Hugging Face
+- Modelo en Hugging Face: https://huggingface.co/openmirlab/ddc-onset-onnx
+- Snapshot de código fuente: https://huggingface.co/openmirlab/ddc-onset-onnx/resolve/90989c84f4caf7167f5aa817eb825ad505c3b247/source.tar.gz
+- Repositorio de conversión: https://github.com/openmirlab/ddc-onset-infer
+- Guía de instalación JS: https://github.com/openmirlab/ddc-onset-infer/blob/243fc81f3b99d6cd99b3243bdb03c87b2a06c1c1/js/README.md
+- Commit de exportación: https://github.com/openmirlab/ddc-onset-infer/tree/4c8d685103c91c9a129504638d5898b2e319ccc7
+- Repositorio original de Chris Donahue: https://github.com/chrisdonahue/ddc_onset
+- Paper Dance Dance Convolution (ICML 2017): Donahue, Lipton, McAuley, ICML 2017

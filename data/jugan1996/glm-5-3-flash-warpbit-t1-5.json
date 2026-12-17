@@ -5,7 +5,7 @@
   "author": "Jugan1996",
   "url": "https://huggingface.co/Jugan1996/GLM-5.3-Flash-WarpBit-T1.5",
   "created_at": "2026-12-15T02:37:47.000Z",
-  "updated_at": "2026-12-16T02:58:58.000Z",
+  "updated_at": "2026-12-17T05:03:21.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 2,
+  "downloads_30d": 31,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

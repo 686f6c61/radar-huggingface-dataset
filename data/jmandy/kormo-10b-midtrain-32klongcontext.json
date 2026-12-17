@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "JMandy/KORMo-10B-midtrain-32klongcontext",
+  "slug": "jmandy-kormo-10b-midtrain-32klongcontext",
+  "author": "JMandy",
+  "url": "https://huggingface.co/JMandy/KORMo-10B-midtrain-32klongcontext",
+  "created_at": "2026-12-17T06:45:00.000Z",
+  "updated_at": "2026-12-17T06:47:18.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "ko",
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "kormo",
+    "text-generation",
+    "long-context",
+    "custom_code",
+    "ko",
+    "en",
+    "arxiv:2510.09426",
+    "base_model:kormo-lm/KORMo-10B-midtrain-longcontext",
+    "base_model:finetune:kormo-lm/KORMo-10B-midtrain-longcontext",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 10756624384,
+  "parameters_human": "10.76B",
+  "storage_bytes": 21513291128,
+  "storage_human": "21.5 GB",
+  "context_length": null,
+  "base_model": "kormo-lm/KORMo-10B-midtrain-longcontext",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

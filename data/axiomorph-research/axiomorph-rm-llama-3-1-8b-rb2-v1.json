@@ -31,12 +31,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 18,
+  "downloads_30d": 46,
   "trending_score": 0,
   "parameters": 7504961536,
   "parameters_human": "7.50B",
-  "storage_bytes": 30054334767,
-  "storage_human": "30.1 GB",
+  "storage_bytes": 15027167513,
+  "storage_human": "15.0 GB",
   "context_length": null,
   "base_model": "allenai/Llama-3.1-8B-Instruct-RM-RB2",
   "formats": [

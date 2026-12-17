@@ -2,104 +2,93 @@
 
 ## Resumen
 
-GPhyT-XL BatchTopK SAEs es un conjunto de tres autoencoders dispersos (sparse autoencoders, SAE) entrenados sobre las activaciones del modelo de fundacion fisica `gphyt-XL` (795,8 M de parametros), desarrollado por Libor "Burny" Burian (Hypercurious Lab). No es un modelo generativo, sino una herramienta de interpretabilidad mecanicista: descompone las activaciones internas del modelo fisico en caracteristicas dispersas y monitorizables, lo que permite analizar que representaciones aprende el transformer al procesar trayectorias de fluidodinamica y otros sistemas fisicos.
+GPhyT-XL BatchTopK SAEs es un conjunto de doce autoencoders dispersos (sparse autoencoders, SAE) de sobreexpresion 4x (5.120 a 20.480 caracteristicas) entrenados sobre las activaciones post-GELU de las capas MLP del modelo de base fisica GPhyT-XL (Wiesner et al., 2025). Lo desarrolla Libor "Burny" Burian (Hypercurious Lab) bajo licencia MIT, y su proposito no es generar texto ni resolver tareas, sino servir como herramienta de interpretabilidad mecanistica: descomponer las activaciones internas del modelo de fisica en caracteristicas dispersas y legibles.
 
-Los SAE se entrenaron sobre las activaciones post-GELU de las capas MLP de tres capas transformer concretas (temprana `L6`, intermedia `L16` y tardia `L27`), con una expansion 4x (de 5.120 a 20.480 caracteristicas) y una dispersion de k=32 atomos activos por token. Los datos de entrenamiento proceden de The Well, un conjunto de trayectorias multi-fisica de Polymathic AI.
+El repositorio se publica como linea base entrenada (H4) de un estudio preregistrado sobre interpretabilidad de neuronas nativas. Incluye SAEs para las capas 6, 16 y 27 con tres semillas cada una (k = 32) y un barrido de k en la capa 16 (k = 16, 32, 64). El autor advierte explicitamente de que los SAEs estan gravemente infraentrenados (32.768 tokens por SAE, muy por debajo de los presupuestos habituales), con entre un 92,7 % y un 97,1 % de latentes muertas, por lo que deben tratarse como una linea base debil y no como un diccionario de referencia.
 
-La relevancia de esta publicacion reside en que aplica tecnicas de interpretabilidad (BatchTopK SAE, Bussmann, Leask y Nanda, 2024) a un dominio cientifico como la fisica computacional, donde la trazabilidad de las representaciones es especialmente valiosa. El resultado es una coleccion de checkpoints con metricas de reconstruccion (FVU) y de sustituibilidad fisica verificadas sobre conjuntos de test separados, con un tamano de repositorio de 1,3 GB.
+Su relevancia actual es metodologica: documenta de forma transparente los fallos de un entrenamiento insuficiente de SAEs y corrige errores de la version anterior de la model card (no son JumpReLU sino BatchTopK con un unico umbral global calibrado en inferencia; la FVU reportada es de varianza total, no por caracteristica).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Sparse autoencoder (SAE) BatchTopK sobre activaciones post-GELU de capas MLP de un transformer |
-| Parametros totales | No disponible (el modelo base `gphyt-XL` tiene 795,8 M de parametros) |
-| Parametros activos | No aplica (no es MoE); 32 atomos activos por token en el SAE |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (modelo de dominio fisico, no linguistico) |
+| Arquitectura | Sparse autoencoder BatchTopK sobre activaciones post-GELU de capas MLP de GPhyT-XL |
+| Parametros totales | No disponible (12 SAEs de 5.120 a 20.480 latentes; tamano del repo 6,3 GB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (no es un modelo generativo) |
+| Tipos de cuantizacion | No disponible (pesos en punto flotante, formato .pt) |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | `.pt` (checkpoints PyTorch: `sae_XL_L6_exp4_k32_s0.pt`, `sae_XL_L16_exp4_k32_s0.pt`, `sae_XL_L27_exp4_k32_s0.pt`) |
-
-Parametros adicionales del SAE:
-
-| Parametro | Valor |
-|---|---|
-| Dimension de entrada (`d_in`) | 5.120 |
-| Dimension del SAE (`d_sae`) | 20.480 (expansion 4x) |
-| Dispersion (`k`) | 32 |
-| Capas cubiertas | L6, L16, L27 |
-| Modelo base | `flwi/Physics-Foundation-Model` (`gphyt-XL`) |
-| Dataset de entrenamiento | The Well (Polymathic AI) |
-| Tamano del repositorio | 1,3 GB |
+| Formato de pesos | PyTorch (.pt) |
 
 ## Arquitectura y entrenamiento
 
-Cada SAE es un autoencoder disperso con arquitectura BatchTopK, una variante que aplica una seleccion top-k a nivel de lote en lugar de por muestra individual, lo que estabiliza el entrenamiento y mejora la utilizacion de caracteristicas. La expansion es 4x (5.120 a 20.480 dimensiones latentes) con k=32 atomos activos por token, lo que fuerza representaciones altamente dispersas y por tanto mas interpretables. Los SAE se entrenaron sobre las activaciones post-GELU de las capas MLP de `gphyt-XL` en tres profundidades distintas, lo que permite comparar como evolucionan las representaciones a lo largo del transformer.
+Cada SAE es un autoencoder disperso de tipo BatchTopK (Bussmann, Leask y Nanda, 2024, seccion 3.1) con un unico umbral global calibrado en inferencia, no un JumpReLU con umbrales por latente (Rajamanoharan et al., 2024). La expansion es de 4x: 5.120 neuronas nativas del MLP se proyectan a 20.480 latentes. Se entrenaron doce SAEs en total: tres capas (6, 16 y 27) por tres semillas con k = 32, mas un barrido de k en la capa 16 con k = 16, 32 y 64. Existen ademas tres ficheros legacy (v1) de la primera ejecucion, superseded y conservados solo por reproducibilidad.
 
-El entrenamiento se realizo sobre trayectorias multi-fisica del dataset The Well, con tres semillas por capa y evaluacion sobre splits de test separados. Las metricas reportadas incluyen FVU (Fraction of Variance Unexplained), numero de atomos activos, similitud coseno maxima respecto a caracteristicas nativas, porcentaje de "near-copy" y NMSE de sustitucion fisica. La innovacion destacable es la metrica de "Live Physics Replacement NMSE", que mide si reemplazar las activaciones nativas por la reconstruccion del SAE degrada la prediccion fisica del modelo; valores cercanos a 1,0 indican que el SAE preserva la funcionalidad fisica del modelo base.
+Los datos de entrenamiento son activaciones del split de descubrimiento de los dominios `rayleigh_benard`, `shear_flow` y `euler_multi_quadrants_openBC`; el dominio fuera de distribucion `turbulent_radiative_layer_2D` se excluyo del entrenamiento. El presupuesto de entrenamiento fue de 32.768 tokens por SAE, muy inferior al estandar de la literatura, lo que explica el colapso de latentes. El modelo base es `flwi/Physics-Foundation-Model` (GPhyT-XL, Wiesner et al., 2025).
 
 ## Capacidades
 
-- Descomposicion de activaciones internas de `gphyt-XL` en 20.480 caracteristicas dispersas por capa.
-- Analisis de representaciones en tres profundidades (L6, L16, L27) para estudiar la jerarquia de caracteristicas.
-- Reconstruccion fiel de activaciones: FVU de 0,1338 (L6), 0,0994 (L16) y 0,0642 (L27).
-- Preservacion de la funcionalidad fisica: NMSE de sustitucion de 1,0008x (L6), 0,9962x (L16) y 1,0129x (L27).
-- Ausencia de "near-copy" (0,00 % en las tres capas), lo que indica que las caracteristicas aprendidas no son meras copias de las nativas.
-- Soporte para estudios de interpretabilidad mecanicista en dominios cientificos (fluidodinamica y multi-fisica).
-- No soporta generacion de texto, codigo, vision, tool calling ni agentes: es una herramienta de analisis, no un modelo generativo.
+- Interpretabilidad mecanistica: descomposicion de activaciones post-GELU de capas MLP de GPhyT-XL en caracteristicas dispersas.
+- Analisis de salud de SAEs: metricas de latentes muertas, fidelidad de reemplazo, FVU de varianza total y selectividad.
+- Comparacion con neuronas nativas: protocolo de ablacion de capa completa y seleccion de neuronas por gradiente o correlacion.
+- Barrido de hiperparametros k (16, 32, 64) en la capa 16 para estudiar el efecto de la dispersion.
+- Reproducibilidad multi-semilla (tres semillas por capa) para estimar varianza del entrenamiento.
+- No es un modelo generativo: no genera texto, codigo, matematicas ni vision, y no soporta tool calling, agentes ni capacidades multilingues.
 
 ## Casos de uso
 
-- Analisis de representaciones en modelos fisicos: cargar los checkpoints y proyectar activaciones de `gphyt-XL` sobre el diccionario de 20.480 caracteristicas para identificar que conceptos fisicos (vorticidad, presion, velocidad) codifica cada atomo.
-- Auditoria de modelos cientificos: usar la metrica de sustitucion fisica (NMSE ~1,0) para verificar que las explicaciones basadas en SAE no degradan la prediccion del modelo base antes de publicar hallazgos.
-- Estudio de jerarquia de caracteristicas: comparar los atomos activos en L6, L16 y L27 para determinar en que profundidad emerge cada fenomeno fisico y como se transforma entre capas.
-- Investigacion en interpretabilidad mecanicista: replicar el pipeline BatchTopK sobre otros modelos de fundacion cientifica (clima, materiales, biologia) usando este repositorio como referencia metodologica.
-- Docencia y divulgacion: emplear el Neuron Atlas interactivo para visualizar que caracteristicas fisicas aprende un transformer y como se distribuyen por capa.
-- Desarrollo de tecnicas de monitorizacion: integrar los SAE en pipelines de evaluacion continua para detectar deriva de representaciones cuando `gphyt-XL` se reentrena o se ajusta con nuevos datos fisicos.
+- Auditoria de interpretabilidad de modelos de fisica: usar los SAEs para inspeccionar que caracteristicas aprenden las capas 6, 16 y 27 de GPhyT-XL antes de disenar experimentos de interpretabilidad mas costosos.
+- Estudio de lineas base debiles: emplear estos SAEs como referencia negativa en articulos sobre SAEs, documentando explicitamente el efecto de un presupuesto de entrenamiento de 32.768 tokens sobre la fraccion de latentes muertas (92,7–97,1 %).
+- Reproduccion de resultados preregistrados: los ficheros v2 permiten replicar las metricas del estudio H4 (selectividad, fidelidad de reemplazo) con las tres semillas y el barrido de k.
+- Analisis de fidelidad de reemplazo: sustituir la capa MLP por el SAE completo y medir que fraccion del dano de la ablacion por media se recupera (67–84 %), para calibrar expectativas sobre SAEs infraentrenados.
+- Comparacion de metodos de seleccion de neuronas: contrastar neuronas nativas seleccionadas por gradiente frente a seleccionadas por correlacion con los latentes vivos del SAE (10/15 y 7/15 victorias respectivamente).
+- Docencia y divulgacion sobre SAEs: ilustrar de forma reproducible los sintomas de infraentrenamiento (latentes muertas, selectividad sesgada) sin necesidad de entrenar un SAE desde cero.
 
 ## Benchmarks y rendimiento
 
-Metricas reportadas por el autor (media de 3 semillas ± desviacion tipica, splits de test separados):
+No se han publicado resultados de benchmarks en la informacion disponible. Las metricas reportadas son de salud del SAE, no de tareas:
 
-| Capa | Checkpoint | Val FVU | Atomos activos / 20.480 | Max coseno medio a nativo | Near-copy (>0,80) | NMSE sustitucion fisica |
-| :---: | :--- | :---: | :---: | :---: | :---: | :---: |
-| L6 | `sae_XL_L6_exp4_k32_s0.pt` | 0,1338 ± 0,0011 | 2.733 | 0,0681 | 0,00 % | 1,0008x |
-| L16 | `sae_XL_L16_exp4_k32_s0.pt` | 0,0994 ± 0,0002 | 2.765 | 0,0668 | 0,00 % | 0,9962x |
-| L27 | `sae_XL_L27_exp4_k32_s0.pt` | 0,0642 ± 0,0027 | 1.228 | 0,0587 | 0,00 % | 1,0129x |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, ya que no se trata de un modelo linguistico.
+| Metrica | Valor |
+|---|---|
+| Presupuesto de entrenamiento | 32.768 tokens por SAE |
+| Latentes muertas | 92,7–97,1 % |
+| Latentes vivas | 588–1.497 por SAE (de 5.120 neuronas nativas) |
+| Fidelidad de reemplazo | 67–84 % del dano de la ablacion por media |
+| Selectividad (gradiente) | 10/15 pares ganados, p = 0,151 |
+| Selectividad (correlacion) | 7/15 pares ganados; especificidad media 0,25 nativa vs. 0,52 SAE |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio completo ocupa 1,3 GB; cada checkpoint individual es del orden de cientos de MB (no se detalla el desglose por fichero). Cabe holgadamente en cualquier GPU consumer con 8 GB o mas.
-- GPU recomendadas: cualquier GPU con soporte CUDA (RTX 3060 en adelante) es suficiente para cargar los SAE; para procesar lotes grandes de activaciones de `gphyt-XL` se recomienda RTX 4090, A100 o H100.
-- Cabe en GPU consumer: si, en modelos como RTX 3060, RTX 4060, RTX 4070 o superiores.
-- Opciones de despliegue: los checkpoints son ficheros `.pt` de PyTorch; se cargan con `torch.load`. No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de artefacto.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repo ocupa 6,3 GB en disco para los doce SAEs, por lo que cargar un subconjunto (por ejemplo, un SAE de una capa) requiere una fraccion de esa memoria.
+- GPU recomendadas: no disponible; al tratarse de inferencia sobre activaciones de GPhyT-XL, la memoria dominante la determina el modelo base, no el SAE.
+- Cabe en GPU consumer: previsiblemente si para los SAE aislados, aunque no hay datos publicados de VRAM pico; el modelo base GPhyT-XL condiciona el requisito real.
+- Opciones de despliegue: carga directa con PyTorch (.pt); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de artefacto.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye otros SAE entrenados sobre modelos de fundacion fisica con los que comparar directamente. Como referencia metodologica, el articulo de BatchTopK SAE (Bussmann, Leask y Nanda, 2024, arXiv:2412.06410) describe la tecnica base, pero no se aportan resultados comparables sobre el mismo modelo o dominio.
+No disponible. No se han proporcionado datos de otros conjuntos de SAEs comparables sobre GPhyT-XL ni sobre modelos de fisica similares.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no produce texto, codigo ni predicciones fisicas por si mismo; solo descompone activaciones de `gphyt-XL`.
-- Dependencia estricta del modelo base: los SAE solo son validos para `flwi/Physics-Foundation-Model` en las capas L6, L16 y L27; no se pueden aplicar a otras arquitecturas o pesos.
-- Cobertura limitada a tres capas: no se cubren todas las capas del transformer, por lo que el analisis de la jerarquia de representaciones es parcial.
-- FVU no nulo: entre el 6,4 % y el 13,4 % de la varianza de las activaciones no se explica por el SAE, lo que implica perdida de informacion en la reconstruccion.
-- Sesgos del dataset: el entrenamiento se limita a The Well (trayectorias multi-fisica), por lo que las caracteristicas aprendidas pueden no generalizar a otros regimenes fisicos o dominios cientificos.
-- Riesgo de interpretacion erronea: la baja similitud coseno con caracteristicas nativas (0,0587-0,0681) y la ausencia de near-copy indican que los atomos no son interpretables de forma trivial; requieren validacion adicional.
-- Licencia MIT: permite uso comercial y modificacion, pero el modelo base `gphyt-XL` puede tener sus propias condiciones que deben verificarse por separado.
-- Sin datos de benchmarks estandar ni de rendimiento en produccion; el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que refleja una validacion externa limitada.
+- Infraentrenamiento severo: 32.768 tokens por SAE frente a presupuestos estandar de la literatura; el autor lo califica como linea base debil, no como diccionario de referencia.
+- Latentes muertas del 92,7–97,1 %: solo 588–1.497 latentes vivas por SAE, menos que las 5.120 neuronas nativas de la capa.
+- Fidelidad de reemplazo limitada: recupera solo el 67–84 % del dano de la ablacion por media, lejos de ser "casi sin perdida".
+- Sesgo en la linea base de selectividad: las neuronas nativas "emparejadas por dispersion" se igualaron a la densidad de todos los latentes, resultando 14–35 veces mas dispersas que los latentes vivos del SAE.
+- Resultado H4 inconcluyente: la comparacion de steering entre neuronas nativas y SAEs no alcanza significacion estadistica (p = 0,151).
+- Correccion de la model card: no son JumpReLU sino BatchTopK con umbral global calibrado en inferencia; la FVU es de varianza total, no por caracteristica.
+- Ficheros legacy (v1) superseded: no deben usarse salvo para reproducir la version del 2026-12-05.
+- Licencia MIT: permite uso comercial y modificacion, pero el modelo base GPhyT-XL tiene su propia licencia que debe verificarse por separado.
+- No es un modelo generativo: no debe evaluarse con benchmarks de lenguaje ni desplegarse como servicio de inferencia de texto.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/BurnyCoder/gphyt-xl-batchtopk-saes
+- Codigo y paper: https://github.com/BurnyCoder/general-physics-transformer-neuron-interpretability
+- Dataset de resultados: https://huggingface.co/datasets/BurnyCoder/gphyt-xl-neuron-atlas
+- Tablas generadas: https://github.com/BurnyCoder/general-physics-transformer-neuron-interpretability/blob/main/reports/tables/generated_tables.md
 - Modelo base: https://huggingface.co/flwi/Physics-Foundation-Model
-- Codigo y estudio completo: https://github.com/BurnyCoder/general-physics-transformer-neuron-interpretability
-- Neuron Atlas interactivo: https://burnycoder.github.io/general-physics-transformer-neuron-interpretability/
-- Coleccion de investigacion: https://huggingface.co/collections/BurnyCoder/gphyt-neuron-interpretability-6b130297d026de0a1238f04c
-- Paper BatchTopK SAE: https://arxiv.org/abs/2412.06410
-- Paper gphyt-XL: https://arxiv.org/abs/2509.13805
-- Dataset The Well: https://huggingface.co/polymathic-ai
+- Paper GPhyT-XL (Wiesner et al., 2025): https://arxiv.org/abs/2509.13805
+- Paper BatchTopK SAEs (Bussmann, Leask y Nanda, 2024): https://arxiv.org/abs/2412.06410
+- Paper JumpReLU SAEs (Rajamanoharan et al., 2024): https://arxiv.org/abs/2407.14435

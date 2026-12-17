@@ -2,109 +2,101 @@
 
 ## Resumen
 
-shrew-ocr-preview es un modelo de vision-lenguaje especializado en inteligencia documental, desarrollado por el usuario independiente btbtyler09. Se trata de un fine-tune de Granite Vision 4.1 4B de IBM, con aproximadamente 4.000 millones de parametros, que transforma una imagen de pagina de documento en un objeto JSON estructurado que contiene metadatos, un resumen, fragmentos semanticos autocontenidos dimensionados para RAG, y figuras y tablas con cajas delimitadoras y representacion HTML. Dispone ademas de un modo texto que acepta HTML, Markdown o texto plano y devuelve el mismo esquema.
+shrew-ocr-preview v0.6 es un modelo de vision-lenguaje especializado en inteligencia documental, desarrollado por el usuario btbtyler09 como un fine-tune completo de ibm-granite/granite-vision-5.0-4b. Su proposito es convertir una imagen de pagina de documento en un unico objeto JSON estructurado que contiene metadatos, un resumen, fragmentos semanticos autocontenidos dimensionados para RAG, y figuras y tablas con sus cajas delimitadoras y representacion HTML. En modo texto, acepta HTML, Markdown o texto plano y devuelve el mismo esquema.
 
-El modelo resuelve un problema concreto en pipelines de recuperacion aumentada: la conversion de documentos heterogeneos (PDF, escaneos, formularios, articulos con formulas y tablas) en unidades semantizadas listas para indexacion, evitando el troceado ciego por caracteres. La version v0.5 introduce dos etapas adicionales de ajuste supervisado sobre un corte de entrenamiento revisado y una edicion de pesos contra bucles de repeticion, con una mejora sustancial en la estructura de tablas.
+El modelo tiene aproximadamente 4.000 millones de parametros (3.997.203.904 segun los metadatos del Hub), usa la arquitectura nativa `granite4_vision` de transformers y se distribuye con pesos en bf16 fusionados. Su relevancia actual radica en que resuelve un cuello de botella concreto de los pipelines de RAG documental: la extraccion estructurada y la segmentacion semantica de paginas complejas (tablas, formulas, figuras) sin necesidad de encadenar varios modelos de OCR, deteccion de layout y chunking.
 
-Su relevancia actual radica en la combinacion de tamano contenido (4B, desplegable en una sola GPU) con una salida orientada a produccion, licencia Apache 2.0 y un contrato de servidor de referencia documentado. La ventana de contexto entrenada es de 30.000 tokens, que incluye prompt, imagen y salida conjuntamente.
+La version v0.6 cambia de modelo base respecto a v0.5 y mejora los resultados en OmniDocBench de 83,39 a 85,04 puntos globales. La licencia es Apache-2.0, lo que facilita su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer vision-lenguaje (base Granite Vision 4.1 4B, familia granite4_vision) |
-| Parametros totales | 3.997.206.464 (aproximadamente 4B) |
+| Arquitectura | `granite4_vision` (vision-lenguaje, nativa de transformers) |
+| Parametros totales | 3.997.203.904 (~4B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 30.000 tokens de presupuesto entrenado (prompt + imagen + salida); servir con 32.768 |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos publicados en bf16) |
-| Idiomas soportados | en (ingles declarado; el mix de entrenamiento incluye varias lenguas) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (bf16 fusionado, requiere custom_code) |
+| Longitud de contexto | 32.768 tokens (configurado en el ejemplo de vLLM con `--max-model-len 32768`) |
+| Tipos de cuantizacion | no disponible (los pesos publicados estan en bf16) |
+| Idiomas soportados | ingles (declarado); chino simplificado evaluado con rendimiento inferior |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (bf16 fusionado) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Granite Vision 4.1 4B, una arquitectura transformer multimodal con torre de vision y proyectores que conectan las representaciones visuales con el modelo de lenguaje. Sobre esa base se aplicaron dos etapas de ajuste supervisado con LoRA (rango 512 en el modelo de lenguaje, rango 64 en la torre de vision), posteriormente fusionadas a pesos completos. La etapa 1 consistio en 3.000 pasos a 64 filas por paso; la etapa 2 continuo desde el adaptador de la etapa 1 sobre un corte de entrenamiento revisado de 480.513 filas (una pagina por fila, secuencia maxima de 30.000 tokens, sin truncamiento), detenida en el paso 1.500, aproximadamente 0,2 epocas del corte.
+El modelo es un fine-tune de pesos completos sobre ibm-granite/granite-vision-5.0-4b, fusionado a bf16. Utiliza la arquitectura `granite4_vision` nativa de transformers, por lo que no requiere `--trust-remote-code` al servirse con vLLM. El pipeline declarado es `image-text-to-text` y el modelo acepta una imagen de pagina por peticion (el ejemplo de despliegue limita a una imagen por prompt con `--limit-mm-per-prompt '{"image":1}'`).
 
-El mix de entrenamiento incluye renders sinteticos de documentos, paginas reales, escritura manuscrita, formulas, tablas y varias lenguas. La funcion de perdida se calcula unicamente sobre los tokens del asistente, y las cajas de tablas y figuras etiquetadas por el modelo se enmascararon de la perdida. La torre de vision y los proyectores cambiaron en este fine-tune, por lo que no son identicos byte a byte a los de v0.4.x. Sobre los pesos fusionados se aplica una edicion adicional contra bucles de repeticion, cuyo efecto en paginas reservadas no es estadisticamente significativo segun el autor.
+Los datos de entrenamiento incluyen renders sinteticos de documentos y paginas originales de libros de OpenStax (Rice University y coautores) bajo licencia CC BY 4.0, rasterizadas a 200 dpi. Los renders sinteticos usan pasajes re-tipografiados con tablas, layout y contenido circundante propios; las paginas originales se incluyen sin modificar salvo el rasterizado, con atribucion por fila. No se usaron fotografias ni figuras de terceros acreditadas. No se dispone de informacion sobre el numero total de tokens de entrenamiento, la composicion completa del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Extraccion estructurada de documentos: devuelve un unico objeto JSON por pagina con claves de metadatos, resumen, fragmentos semanticos y tablas.
-- Metadatos: titulo, lista de autores, organizacion, ano y tipo de documento, con valor nulo cuando no se conoce.
-- Segmentacion semantica para RAG: fragmentos autocontenidos con identificador, titulo, contenido, palabras clave y tipo de seccion dentro de una taxonomia fija entrenada.
-- Reconocimiento optico de caracteres con correccion de orden de lectura.
-- Conversion de tablas a HTML con estructura preservada y cajas delimitadoras en cuadrilateros de cuatro puntos sobre una rejilla 0-1000.
-- Deteccion y descripcion de figuras, con caja delimitadora y leyenda.
-- Procesamiento de formulas matematicas (metrica CDM).
-- Manejo de escritura manuscrita.
-- Modo texto: acepta HTML, Markdown o texto plano y produce el mismo esquema de salida.
-- Capacidad conversacional e image-text-to-text segun el pipeline declarado.
-- Soporte de tool calling y de agentes multi-paso: no disponible en la informacion proporcionada.
-- Modo de razonamiento explicito (etiquetas think): no disponible en la informacion proporcionada.
+- Extraccion estructurada de documentos: una imagen de pagina entra y sale un objeto JSON con metadatos, resumen, fragmentos semanticos para RAG, y figuras y tablas con cajas delimitadoras y HTML.
+- Modo texto: acepta HTML, Markdown o texto plano y devuelve el mismo esquema JSON.
+- OCR y reconocimiento de layout: deteccion de texto, tablas (TEDS 78,36) y formulas (CDM 84,80) segun OmniDocBench.
+- Deteccion de figuras y tablas con cajas delimitadoras (F1 de 0,742 en figuras y 0,819 en tablas).
+- Generacion de chunks semanticos autocontenidos dimensionados para RAG.
+- Capacidad conversacional (etiqueta `conversational` en el Hub).
+- Soporte multilingue limitado: ingles como idioma principal; chino simplificado evaluado con puntuacion inferior (90,45 frente a 94,63 en ingles).
+- No se declara soporte de tool calling, function calling ni modo de razonamiento extendido (thinking).
 
 ## Casos de uso
 
-- Indexacion de corpus normativo y contractual: el modelo convierte cada pagina de un PDF en fragmentos con titulo, palabras clave y tipo de seccion, de modo que el indice vectorial almacena unidades coherentes en lugar de cortes arbitrarios por caracteres, mejorando la precision del recuperador.
-- Atencion al cliente sobre documentacion tecnica: al disponer de un resumen por pagina y de metadatos estructurados, un asistente puede citar la seccion exacta y la pagina de origen, reduciendo respuestas sin respaldo documental.
-- Digitalizacion de facturas y formularios administrativos: la salida con cajas delimitadoras permite mapear cada campo extraido a su posicion en la imagen original, habilitando revision humana asistida sobre la region concreta.
-- Migracion de tablas a formatos editables: la representacion HTML de tablas con TEDS de estructura de 80,24 en OmniDocBench v1.6 permite reconstruir tablas de informes financieros ocientificos en hojas de calculo o bases de datos sin transcripcion manual.
-- Construccion de bases de conocimiento cientifico: el modelo procesa formulas y figuras ademas de texto, lo que resulta adecuado para articulos tecnicos donde la informacion critica esta fuera de los parrafos.
-- Enriquecimiento de repositorios documentales ya digitalizados en HTML o Markdown: el modo texto aplica el mismo esquema sin necesidad de rasterizar, lo que permite reprocesar contenido web y wikis internas con el mismo pipeline.
-- Verificacion de calidad documental en lote: la deteccion de figuras y tablas junto con las cajas permite auditar automaticamente si un documento contiene los elementos esperados (por ejemplo, si un informe incluye la tabla de resultados obligatoria).
+- Pipelines de RAG documental: el modelo genera directamente fragmentos semanticos autocontenidos con titulos, resumen y palabras clave, eliminando la necesidad de un paso separado de chunking y enriqueciendo cada fragmento con metadatos utiles para la recuperacion.
+- Digitalizacion de formularios y documentos administrativos: extrae texto, tablas y campos estructurados en JSON a partir de imagenes de pagina, con deteccion de tablas (F1 0,819) que permite reconstruir la estructura tabular en HTML.
+- Procesamiento de articulos cientificos y libros tecnicos: reconoce formulas (CDM 84,80) y tablas, y las devuelve en HTML, lo que facilita la conversion de PDFs academicos a formatos consultables.
+- Servidores de conversion de PDF a JSON: el proyecto shrew-server (version 0.6.0 o superior) usa el modelo servido en vLLM para exponer un endpoint `/v1/convert` que acepta un PDF y devuelve el JSON estructurado, ensamblando documentos multipagina aguas abajo.
+- Extraccion de figuras para analisis posterior: las cajas delimitadoras generadas permiten recortar figuras y tablas; el autor recomienda expandir las cajas hacia fuera al recortar porque provienen de etiquetas generadas por el modelo.
+- Indexacion de corpus heterogeneos: al aceptar tanto imagenes como HTML, Markdown o texto plano con el mismo esquema de salida, permite unificar la indexacion de documentos escaneados y nativos digitales en un unico pipeline.
+- Automatizacion de ingestion en sistemas de gestion documental: la salida JSON con metadatos y resumen reduce el trabajo manual de catalogacion de documentos escaneados.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre OmniDocBench v1.6, evaluador oficial, 1.651 paginas, CDM activado, pesos bf16. La columna final es el control sin la edicion contra bucles.
+| Benchmark | v0.6 | v0.5 |
+|---|---|---|
+| OmniDocBench (1.651 paginas) global | 85,04 | 83,39 |
+| OmniDocBench texto | 91,97 | 89,56 |
+| OmniDocBench tabla (TEDS) | 78,36 | 76,50 |
+| OmniDocBench formula (CDM) | 84,80 | 84,10 |
+| Deteccion de figuras F1 (541 paginas) | 0,742 | 0,681 |
+| Deteccion de tablas F1 (541 paginas) | 0,819 | 0,762 |
 
-| Metrica | v0.4 | v0.4.1 | v0.5 (este repo) | v0.5 sin edicion de bucles |
-|---|---|---|---|---|
-| Distancia de edicion de texto (menor es mejor) | 0,1457 | 0,1367 | 0,1084 | 0,1070 |
-| CDM de formulas | 84,18 | 84,24 | 85,94 | 85,01 |
-| TEDS de tablas, media por pagina | 61,41 | 60,79 | 75,25 | 75,52 |
-| TEDS de tablas, solo estructura, media por pagina | 65,32 | 64,61 | 80,24 | 80,50 |
-| TEDS de tablas, media por tabla | 56,72 | 57,04 | 70,10 | 69,66 |
-| TEDS de tablas, solo estructura, media por tabla | 60,40 | 60,64 | 75,36 | 74,29 |
-| Distancia de edicion de orden de lectura (menor es mejor) | 0,2275 | 0,2185 | 0,2058 | 0,2089 |
-| Global, TEDS media por pagina (formula oficial) | 77,01 | 77,12 | 83,45 | 83,28 |
-| Global, TEDS media por tabla | 75,44 | 75,87 | 81,74 | 81,33 |
-
-Nota del autor: las versiones v0.4.x se puntuaron en GPUs y build de servidor distintos a los de v0.5, por lo que la comparacion entre versiones no es estrictamente homogenea. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Condiciones de medida: pesos bf16, 4x AMD MI100, tensor parallel 4, vLLM 0.27.2 (build gfx908), shrew-server build de desarrollo ab857e2 con rotacion de pagina activada, temperatura 0,4, presence penalty 0,3, semilla fija y un reintento en paginas fallidas. El global es la media de 100 x (1 - distancia de edicion de texto), TEDS y CDM. La mejora en OmniDocBench de v0.6 sobre v0.5 es de +1,66 puntos (IC bootstrap pareado al 95 %: +0,14 a +3,10, 1.641 paginas puntuadas en ambas ejecuciones). En chino simplificado el texto puntua 90,45 frente a 94,63 en ingles (OmniDocBench, rotacion activada).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos publicados son bf16 con 3.997.206.464 parametros, lo que supone aproximadamente 8 GB solo en pesos; con cache KV y procesamiento de imagen para 32.768 tokens de contexto, el consumo real se situa por encima de esa cifra. No se proporcionan mediciones concretas de VRAM en la informacion disponible.
-- GPU recomendadas: el ejemplo oficial de despliegue usa vLLM con `--max-model-len 32768`, lo que encaja en A100 40 GB, H100 y L40S. Una RTX 4090 de 24 GB es plausible en bf16 para una sola imagen por prompt, aunque no esta confirmado por el autor.
-- Cabe en GPU de consumo: previsiblemente en RTX 4090 y RTX 3090 de 24 GB; en tarjetas de 16 GB requeriria cuantizacion, cuya disponibilidad no esta documentada.
-- Opciones de despliegue: vLLM es la via de referencia, con `--trust-remote-code`, `--limit-mm-per-prompt '{"image":1}'` y `--no-enable-prefix-caching`. Sobre ella se ejecuta shrew-server (version 0.5.0 o superior), instalado desde clonacion del repositorio con `pip install .[server,figures]`, no desde PyPI. No se documenta soporte de llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explicita; con ~4B parametros en bf16 los pesos ocupan aproximadamente 8 GB, mas la cache KV para un contexto de hasta 32.768 tokens.
+- GPU recomendadas: el autor probo con 4x AMD MI100 en tensor parallel 4; no se publican pruebas en GPU NVIDIA.
+- Cabe en GPU de consumo: no se confirma en la informacion disponible, aunque por tamano (~4B en bf16) seria viable en GPUs de consumo con VRAM suficiente; no hay datos de pruebas.
+- Opciones de despliegue: vLLM 0.27.2 (build gfx908, imagen `btbtyler09/vllm-rocm-gfx908:v0.28.0rc10.dev-q38fn`), con `--served-model-name shrew-ocr-preview --max-model-len 32768 --limit-mm-per-prompt '{"image":1}' --no-enable-prefix-caching`. No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
+- Parametros de generacion recomendados: temperatura 0,4 y presence_penalty 0,3.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| shrew-ocr-preview v0.5 | aproximadamente 4B | 30.000 tokens entrenados | Extraccion JSON estructurada para RAG, salida con esquema fijo | Apache 2.0 | Hugging Face, requiere shrew-server |
-| ibm-granite/granite-vision-4.1-4b | aproximadamente 4B | no disponible | Vision-lenguaje generalista | Apache 2.0 | Hugging Face |
-| Modelos OCR dedicados de gran tamano | no disponible | no disponible | OCR y layout | variable | variable |
+| shrew-ocr-preview v0.6 | ~4B | 32.768 | OCR y extraccion estructurada a JSON para RAG | Apache-2.0 | Hugging Face (59 descargas) |
+| ibm-granite/granite-vision-5.0-4b (modelo base) | ~4B | no disponible | Vision-lenguaje general | Apache-2.0 | Hugging Face |
+| Otros modelos OCR/VLM de ~4B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparacion cuantitativa con alternativas de la misma categoria no esta disponible en la informacion proporcionada. La diferencia funcional frente a su modelo base es el contrato de salida: Granite Vision 4.1 4B es un modelo generalista, mientras que shrew-ocr-preview impone un esquema JSON concreto y un presupuesto de contexto planificado por el servidor.
+No se dispone de datos de benchmarks de modelos comparables en la informacion proporcionada, por lo que no se puede establecer una comparacion cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Version preliminar: los pesos se actualizan en el mismo nombre de repositorio, por lo que es imprescindible fijar la etiqueta `v0.5` o una revision concreta mediante `revision=` para reproducir resultados.
-- Dependencia de servidor: el contrato completo de entrada y salida solo lo implementa shrew-server 0.5.0 o superior; servir los pesos con otra pila no reproduce el comportamiento documentado.
-- Regresion en figuras: la recall de figuras disminuye respecto a v0.4.x y aumentan los falsos positivos lejanos.
-- Fragmentacion de tablas: el modelo divide tablas grandes, y ocasionalmente figuras, en franjas apiladas con mas frecuencia que en versiones anteriores.
-- Efecto no significativo: el autor declara que el efecto de la edicion contra bucles en paginas reservadas no es estadisticamente significativo.
-- Comparacion entre versiones no homogenea: v0.4.x se evaluo con GPUs y build de servidor distintos, lo que limita la lectura directa de las diferencias.
-- Idioma: solo se declara ingles; el rendimiento en castellano no esta documentado pese a que el mix de entrenamiento incluya varias lenguas.
-- Riesgo de alucinacion: en campos de metadatos como autores, organizacion o ano el modelo puede generar valores plausibles; el esquema admite nulos, pero no garantiza su uso correcto.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero deben respetarse las condiciones heredadas del modelo base Granite Vision 4.1 4B de IBM.
-- Taxonomia cerrada: `section_type` solo toma valores de un conjunto fijo entrenado; los consumidores deben aceptar el conjunto completo que documenta el servidor para no rechazar salidas validas.
-- Formato de cajas cambiado: v0.5 devuelve cuadrilateros de cuatro puntos en rejilla 0-1000, frente a `[x0, y0, x1, y1]` de v0.4.x; el codigo cliente debe adaptarse.
-- Contexto: servir por debajo de 30.000 tokens hace que el endpoint `/health` del servidor informe `degraded`.
+- Fallos en paginas densas: en v0.6 con rotacion activada fallaron 19 de 1.651 paginas de OmniDocBench tras reintento (17 por salida repetida o truncada, 2 por otros errores). Cada pagina fallida se marca en la salida. La mayoria de fallos corresponden a escaneos densos de periodico y formularios administrativos densos.
+- Rendimiento inferior en chino simplificado: 90,45 frente a 94,63 en ingles.
+- Rotacion de pagina: una pagina vertical con un bloque lateral grande (por ejemplo, un bloque de firma) puede girarse incorrectamente.
+- Cirilico y arabe no evaluados: deben considerarse no soportados.
+- Escritura manuscrita: sin puntuacion publicada.
+- Cajas delimitadoras generadas por el modelo: deben expandirse hacia fuera al recortar figuras.
+- Una pagina por peticion: los documentos multipagina deben ensamblarse aguas abajo (shrew-server lo hace).
+- Riesgo de alucinacion en extraccion: no se publican tasas especificas; el autor documenta fallos de salida repetida o truncada en paginas complejas.
+- Restricciones de licencia: Apache-2.0 permite uso comercial; la atribucion de los libros OpenStax (CC BY 4.0) debe respetarse en los datos derivados.
+- Versionado: v0.6 usa un modelo base distinto de v0.5 y anteriores; para mantener v0.5 hay que fijar `--revision v0.5`.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/btbtyler09/shrew-ocr-preview
-- Modelo base Granite Vision 4.1 4B: https://huggingface.co/ibm-granite/granite-vision-4.1-4b
-- Servidor de referencia shrew-server: https://github.com/btbtyler09/shrew-server
+- Modelo base: https://huggingface.co/ibm-granite/granite-vision-5.0-4b
+- Repositorio shrew-server: https://github.com/btbtyler09/shrew-server
+- Licencia CC BY 4.0 (atribucion OpenStax): https://creativecommons.org/licenses/by/4.0/
+- Libros OpenStax citados: https://openstax.org/details/books/algebra-and-trigonometry, https://openstax.org/details/books/american-government, https://openstax.org/details/books/anatomy-and-physiology, https://openstax.org/details/books/astronomy, https://openstax.org/details/books/biology, https://openstax.org/details/books/chemistry, https://openstax.org/details/books/college-algebra

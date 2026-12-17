@@ -2,118 +2,124 @@
 
 ## Resumen
 
-MiniCPM5-2B-DSpark-Paretrix es una distribución de cuantizaciones GGUF del modelo MiniCPM5-2B de OpenBMB, publicada por el usuario Soulfate24 bajo la suite de cuantización Paretrix. No se trata de un modelo entrenado desde cero, sino de un paquete de pesos cuantizados con criterio empírico (Pareto) que busca dominar estrictamente a las cuantizaciones estándar de llama.cpp en la relación tamaño-calidad. El modelo base es un transformer denso de 2.516.756.480 parámetros (unos 2,5 mil millones) orientado a generación de texto, contexto largo, tool calling y despliegue en dispositivo (edge).
+MiniCPM5-2B-DSpark-Paretrix es una familia de cuantizaciones GGUF híbridas del modelo base openbmb/MiniCPM5-2B, publicada por el usuario Soulfate24 bajo la licencia Apache 2.0. No es un modelo entrenado desde cero: es un trabajo de cuantización empírica que aplica la metodología Paretrix, un enfoque que combina análisis de Pareto y programación de mochila (knapsack) para asignar bits de forma no uniforme por clase de tensor, midiendo el impacto real de cada movimiento contra los logits en BF16.
 
-La relevancia de esta ficha radica en dos elementos: por un lado, el modelo base MiniCPM5-2B está pensado para ejecución local con ventanas de contexto largas y capacidades de agente; por otro, la suite Paretrix aplica un plan de cuantización por clase de tensor (atención, MLP, embeddings, etc.) medido contra los logits BF16, con lo que consigue reducciones de tamaño notables sin degradar la perplejidad de forma lineal. Además, el paquete incluye el módulo de borrador (draft) DSpark para decodificación especulativa, lo que permite acelerar la inferencia en GPUs de consumo.
+El modelo base tiene 2.516.756.480 parámetros (aproximadamente 2,5 mil millones) y está orientado a generación de texto en inglés y chino, con soporte declarado de contexto largo, tool calling y despliegue en dispositivos de borde (edge AI) mediante llama.cpp. La familia incluye además un módulo draft (DSpark) cuantizado en modo Paretrix-Balanced para decodificación especulativa, lo que permite acelerar la inferencia entre 1,63x y 2,58x según el tipo de caché KV.
 
-El resultado es un conjunto de ficheros GGUF que van desde unos 1.071 MiB (Femto-21pc) hasta 2.309 MiB (Fidelity-48pc), más un draft de 217 MiB, todos bajo licencia Apache 2.0 y con soporte para llama.cpp. La información pública no detalla la arquitectura interna exacta del modelo base ni los resultados de benchmarks de razonamiento; esta ficha se limita a lo que la model card y los metadatos de Hugging Face permiten verificar.
+La relevancia actual del proyecto reside en su propuesta de cuantización "por rung": en lugar de ofrecer un único punto de compresión, publica una escalera de variantes (Fidelity-48pc, Precision-42pc, Quality-36pc, Compact-33pc, Mini-30pc, Nano-27pc, Pico-24pc) con métricas explícitas de perplejidad, KLD, RMS Δp y top-p, permitiendo al desarrollador elegir el punto de la curva de Pareto que mejor se ajuste a su presupuesto de VRAM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia MiniCPM5, base openbmb/MiniCPM5-2B); detalles internos de capas y atención no disponibles |
-| Parametros totales | 2.516.756.480 (2,52 mil millones) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada; la model card menciona pruebas con prefijo de 16.000 tokens y `-c 16384` |
-| Tipos de cuantizacion | GGUF: Q8_0, Q6_K-imx, Q5_K_M-imx, IQ4_XS-imx, IQ3_M-imx (stock) y escalones Paretrix: Fidelity-48pc, Precision-42pc, Quality-36pc, Compact-33pc, Mini-30pc, Nano-27pc, Pico-24pc, Femto-21pc |
-| Idiomas soportados | Ingles (en) y chino (zh) |
+| Arquitectura | Transformer (familia MiniCPM5, formato llama/GGUF); detalles internos no disponibles |
+| Parametros totales | 2.516.756.480 (~2,5B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible en la model card; el modelo base está etiquetado como long-context y los benchmarks se ejecutan con ctx 4096×8 |
+| Tipos de cuantizacion | GGUF híbridos Paretrix (Fidelity-48pc, Precision-42pc, Quality-36pc, Compact-33pc, Mini-30pc, Nano-27pc, Pico-24pc) más referencias stock Q8_0, Q6_K-imx, Q5_K_M-imx, IQ4_XS-imx, IQ3_M-imx, IQ2_M-imx |
+| Idiomas soportados | en, zh |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); el repo tambien declara `transformers` y safetensors para el modelo base, con un tamano total de repo de 44,6 GB |
-| Modelo base | openbmb/MiniCPM5-2B y openbmb/MiniCPM5-2B-DSpark (relacion: quantized) |
-| Suite de cuantizacion | Paretrix Quantization Suite (Soulfate24), motor llama.cpp / gguf-py |
-| Draft especulativo | DSpark oficial cuantizado Paretrix-Balanced, 217 MiB |
+| Formato de pesos | GGUF (cuantizado); el modelo base original está en safetensors bajo transformers |
+| Tamano del repo | 57,6 GB (incluye todas las variantes publicadas) |
+| Modelo base | openbmb/MiniCPM5-2B y openbmb/MiniCPM5-2B-DSpark |
+| Libreria | transformers (metadatos); inferencia vía llama.cpp |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es MiniCPM5-2B de OpenBMB, un transformer denso de 2,52 mil millones de parámetros. La model card de esta distribución no describe la arquitectura interna (número de capas, tipo de atención, uso de RMSNorm o SwiGLU, etc.), por lo que esos detalles deben consultarse en la ficha del modelo base. Lo que sí queda documentado es el proceso de cuantización: Paretrix parte de cuatro bases (Q8_0, Q6_K-imx, IQ4_XS-imx y Q4_K-pure), mueve cada clase de tensor de forma aislada a cada tipo de cuantización y mide la respuesta contra los logits BF16. Con esas celdas, un problema de mochila exacto planifica cada escalón y un duelo en el régimen de veredicto (contexto 4096) decide si el plan sustituye al campeón. La suite declara 27 dominaciones estrictas de Pareto.
+La arquitectura subyacente corresponde a MiniCPM5-2B, un transformer de aproximadamente 2,5 mil millones de parámetros desarrollado por OpenBMB. La model card de esta variante no documenta la arquitectura interna (número de capas, dimensiones, mecanismo de atención), por lo que esos datos deben consultarse en la ficha del modelo base. Los datos de entrenamiento declarados en los metadatos son los del modelo original: Ultra-FineWeb, UltraX-Preview, Ultra-FineWeb-L3, UltraData-Math, UltraData-Code, UltraData-SFT-2605, UltraData-SFT-Agent-2609 y UltraData-RL-2609. No se especifica el número total de tokens ni si hubo fases de RLHF o DPO.
 
-Los datos de entrenamiento del modelo base, según los metadatos, incluyen openbmb/Ultra-FineWeb, UltraX-Preview, Ultra-FineWeb-L3, UltraData-Math, UltraData-Code, UltraData-SFT-2605, UltraData-SFT-Agent-2609 y UltraData-RL-2609, lo que sugiere un pipeline con preentrenamiento en web, matemáticas y código, seguido de SFT y RL para agentes. No se especifica el número de tokens ni la composición exacta del dataset. La innovación técnica destacable de esta distribución es doble: la cuantización híbrida guiada por medición (Paretrix) y la integración del draft DSpark para decodificación especulativa, con un modo `--spec-type draft-dspark` en llama-server.
+La innovación técnica de esta publicación es la metodología Paretrix: alrededor de cuatro bases (Q8_0, Q6_K-imx, IQ4_XS-imx y Q4_K-pure), cada clase de tensor se mueve individualmente a cada tipo de cuantización y se mide contra los logits en BF16. Después, un algoritmo exacto de mochila planifica cada rung a partir de esas celdas, y un duelo en el régimen de veredicto (ctx 4096×8 sobre wiki.test.raw, caché KV q8_0, build 13145 de llama.cpp) decide si el plan sustituye al campeón anterior. El resultado es una asignación de bits no uniforme que, según el autor, domina estrictamente en 33 ocasiones a las cuantizaciones uniformes de referencia. Adicionalmente, se publica un módulo draft DSpark cuantizado para decodificación especulativa con `--spec-type draft-dspark --spec-draft-n-max 5`.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y chino, con plantilla de chat aplicada en todas las pruebas documentadas.
-- Contexto largo: la model card reporta pruebas con prefijos de 16.000 tokens, lo que indica manejo de ventanas amplias (la longitud máxima exacta no está confirmada).
-- Tool calling y function calling, según las etiquetas del repositorio (`tool-calling`).
-- Capacidades de agente y razonamiento multi-paso, respaldadas por los datasets UltraData-SFT-Agent y UltraData-RL.
-- Despliegue en dispositivo (edge-ai, on-device): los escalones de cuantización permiten ejecución en hardware modesto.
-- Decodificación especulativa con el draft DSpark: aceleraciones de ×2,05 (KV q8_0) y ×2,52 (KV q5_1) medidas en una RTX 4060 de 8 GB.
-- No se declaran capacidades de visión, audio ni modo de razonamiento explícito (etiquetas think) en la información disponible.
+- Generación de texto conversacional en inglés y chino.
+- Soporte declarado de tool calling / function calling (etiqueta `tool-calling`).
+- Capacidad de contexto largo (etiqueta `long-context`), aunque la longitud exacta no está documentada en esta ficha.
+- Orientado a despliegue on-device y edge AI mediante llama.cpp.
+- Decodificación especulativa mediante el módulo draft DSpark, con aceleraciones medidas de 1,63x (KV q8_0) y 2,58x (KV q5_1) frente al modelo objetivo solo.
+- Compatible con endpoints (etiqueta `endpoints_compatible`) y con el pipeline de transformers.
+- No se declaran capacidades de visión, audio ni modo de razonamiento extendido con etiquetas think.
 
 ## Casos de uso
 
-- Asistente local en portátil o mini-PC: con el escalón Mini-30pc (1.484 MiB) el modelo cabe en equipos con 8 GB de RAM y ofrece conversación multi-turno con contexto de miles de tokens, adecuado para asistentes personales sin conexión.
-- Agente de automatización con tool calling: el modelo puede invocar funciones y encadenar pasos gracias a su entrenamiento con UltraData-SFT-Agent; se integraría en un orquestador que exponga herramientas vía API y use el modelo como planificador.
-- Generación de código en entornos con recursos limitados: con los escalones Quality-36pc o Compact-33pc (1.758 y 1.621 MiB) se obtiene un modelo de código ligero para autocompletado o revisión en IDE, sin depender de la nube.
-- Atención al cliente en chino e inglés: la ventana de contexto larga permite mantener historiales de conversación extensos y el soporte bilingüe cubre mercados asiáticos y anglosajones.
-- Servicio de inferencia de bajo coste con llama.cpp: usando `llama-server` con el draft DSpark y KV en q5_1 se logra un throughput de ~140 t/s en una RTX 4060, suficiente para un pequeño servicio interno.
-- Prototipado de investigación en cuantización: los escalones Paretrix y sus métricas (PPL, KLD, RMS Δp, top-p) sirven como banco de pruebas para estudiar el impacto de la cuantización híbrida en modelos de ~2,5B.
-- Despliegue en dispositivos edge con requisitos de latencia: el escalón Femto-21pc (1.071 MiB) permite ejecutar el modelo en hardware con poca memoria, a costa de una perplejidad más alta (ΔPPL +2,18).
+- Asistente conversacional en dispositivo: el modelo cabe en GPUs de consumo (desde 811 MiB en IQ2_M hasta 2280 MiB en Q8_0), lo que permite ejecutar un chatbot local en un portátil con RTX 4060 8 GB usando la variante Compact-33pc (1448 MiB en GPU) con calidad cercana a Q8_0 (top-p 92,2% frente a 97,7%).
+- Generación de código asistida en IDE local: el soporte de tool calling y el entrenamiento sobre UltraData-Code lo hacen adecuado para autocompletado y llamadas a herramientas en entornos sin conexión, donde la latencia importa más que la calidad máxima.
+- Automatización de agentes multi-paso: las etiquetas de tool calling y los datasets UltraData-SFT-Agent-2609 y UltraData-RL-2609 indican ajuste para flujos de agente; el módulo draft DSpark reduce la latencia en bucles de razonamiento iterativo.
+- Servicio de atención al cliente multilingüe inglés-chino: el modelo cubre ambos idiomas y puede desplegarse con llama-server para gestionar conversaciones multi-turno con contexto moderado.
+- Inferencia en Raspberry Pi o mini-PC con GPU integrada: las variantes Nano-27pc (1203 MiB) y Pico-24pc (1081 MiB) permiten ejecutar el modelo en hardware de bajo consumo, aceptando una degradación controlada (top-p 87,7% y 83,2% respectivamente).
+- Evaluación comparativa de cuantizaciones: el repositorio sirve como banco de pruebas reproducible para investigadores que quieran validar la metodología Paretrix frente a cuantizaciones uniformes en un modelo de 2,5B.
+- Despliegue en pipelines de CI/CD para tareas de clasificación o resumen de texto corto: la variante Quality-36pc (1570 MiB, KLD 0,0116) ofrece un equilibrio razonable para cargas por lotes en GPUs modestas.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de benchmarks de razonamiento (MMLU, HumanEval, GSM8K). Lo que sí aporta son métricas de calidad de cuantización medidas contra los logits BF16, en régimen de contexto 4096:
+La model card no publica benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.). Sí publica métricas de fidelidad de cuantización frente a los logits en BF16, medidas sobre wiki.test.raw con ctx 4096×8, caché KV q8_0 y build 13145 de llama.cpp:
 
-| Modelo | MiB | PPL | ΔPPL | KLD | RMS Δp | top-p |
-|---|---:|---:|---:|---:|---:|---:|
-| Q8_0 (stock) | 2556 | 11,9747 | +0,0145 | 0,0015 | 1,02% | 97,8% |
-| Fidelity-48pc | 2309 | 11,9815 | +0,0213 | 0,0025 | 1,29% | 97,3% |
-| Precision-42pc | 2032 | 11,9826 | +0,0224 | 0,0043 | 1,70% | 96,5% |
-| Q6_K-imx (stock) | 1974 | 12,0129 | +0,0526 | 0,0059 | 1,92% | 95,8% |
-| Quality-36pc | 1758 | 12,0520 | +0,0918 | 0,0106 | 2,61% | 94,5% |
-| Q5_K_M-imx (stock) | 1724 | 12,1174 | +0,1571 | 0,0171 | 3,41% | 93,3% |
-| Compact-33pc | 1621 | 12,1503 | +0,1901 | 0,0169 | 3,38% | 93,2% |
-| Mini-30pc | 1484 | 12,3077 | +0,3474 | 0,0342 | 4,77% | 90,9% |
-| IQ4_XS-imx (stock) | 1358 | 12,4567 | +0,4965 | 0,0712 | 6,72% | 87,0% |
-| Nano-27pc | 1348 | 12,4412 | +0,4810 | 0,0521 | 5,88% | 88,9% |
-| Pico-24pc | 1210 | 12,7422 | +0,7820 | 0,0957 | 7,82% | 84,7% |
-| IQ3_M-imx (stock) | 1169 | 13,9382 | +1,9779 | 0,2027 | 11,87% | 78,5% |
-| Femto-21pc | 1071 | 14,1412 | +2,1810 | 0,2043 | 11,80% | 77,0% |
+| Variante | GPU MiB | File MiB | PPL | ΔPPL | KLD | RMS Δp | top-p |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Q8_0 (stock) | 2280 | 2556 | 11,9763 | +0,0185 | 0,0016 | 1,06% | 97,7% |
+| Fidelity-48pc | 2059 | 2335 | 11,9937 | +0,0358 | 0,0028 | 1,32% | 97,0% |
+| Precision-42pc | 1812 | 2088 | 11,9797 | +0,0218 | 0,0046 | 1,73% | 96,4% |
+| Q6_K-imx (stock) | 1760 | 1974 | 12,0107 | +0,0529 | 0,0060 | 1,90% | 95,8% |
+| Quality-36pc | 1570 | 1846 | 12,0490 | +0,0911 | 0,0116 | 2,70% | 94,4% |
+| Q5_K_M-imx (stock) | 1544 | 1724 | 12,1187 | +0,1608 | 0,0172 | 3,42% | 93,3% |
+| Compact-33pc (recomendada) | 1448 | 1723 | 12,1691 | +0,2112 | 0,0226 | 3,92% | 92,2% |
+| Mini-30pc | 1325 | 1601 | 12,3416 | +0,3838 | 0,0382 | 4,95% | 89,8% |
+| IQ4_XS-imx (stock) | 1217 | 1358 | 12,4639 | +0,5060 | 0,0716 | 6,73% | 86,8% |
+| Nano-27pc | 1203 | 1479 | 12,4292 | +0,4713 | 0,0593 | 6,22% | 87,7% |
+| Pico-24pc | 1081 | 1357 | 12,9015 | +0,9436 | 0,1173 | 8,71% | 83,2% |
+| IQ3_M-imx (stock) | 1055 | 1169 | 13,9430 | +1,9852 | 0,2029 | 11,88% | 78,6% |
+| IQ2_M-imx (stock) | 811 | 926 | 25,6504 | +13,6925 | 0,8777 | 25,20% | 58,5% |
 
-Rendimiento de decodificación especulativa (RTX 4060 8 GB, prefijo de 16.000 tokens, `--spec-draft-n-max 5`, media de dos barridos):
+Rendimiento de decodificación especulativa con el módulo DSpark (objetivo Compact-33pc, draft Paretrix-Balanced, RTX 4060 8 GB, prefijo de 16.000 tokens, `--spec-draft-n-max 5`):
 
-| Objetivo | Draft | Modulo | KV q8_0 | KV q5_1 |
+| Objetivo | Draft | Módulo | KV q8_0 | KV q5_1 |
 |---|---|---:|---:|---:|
-| MiniCPM5-2B Mini-30pc | oficial | 217 MiB | 149,9 t/s · ×2,05 | 139,9 t/s · ×2,52 |
+| Compact-33pc | oficial | 217 MiB | 142,4 t/s · ×1,63 | 131,9 t/s · ×2,58 |
+
+El modelo objetivo solo alcanza 87,6 t/s en build 13145, frente a 73,1 t/s en build 13024.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre ~1,1 GB (Femto-21pc) y ~2,3 GB (Fidelity-48pc) solo para los pesos; hay que sumar la caché KV, que depende del contexto y del tipo de KV (q8_0 o q5_1).
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para los escalones pequeños; una RTX 4060 de 8 GB es suficiente para el escalón Mini-30pc con draft y contexto de 16.000 tokens, según la medición reportada.
-- Cabe en GPU de consumo: sí, en RTX 3060/4060 y superiores; también en iGPU y CPU mediante llama.cpp.
-- Opciones de despliegue: llama.cpp (`llama-server`, `llama-cli`), Ollama (importando el GGUF), y el ecosistema transformers para los pesos safetensors del modelo base. vLLM y TGI no están documentados para estos ficheros GGUF en la información disponible.
-- Latencia y throughput: 149,9 t/s con KV q8_0 y 139,9 t/s con KV q5_1 en RTX 4060 8 GB usando el draft DSpark; sin draft, el throughput no se reporta.
+- VRAM estimada para inferencia: entre 811 MiB (IQ2_M-imx, calidad muy degradada) y 2280 MiB (Q8_0). La variante recomendada Compact-33pc requiere 1448 MiB en GPU (1723 MiB en archivo).
+- GPU recomendadas: RTX 4060 8 GB es la plataforma de referencia usada por el autor. Cualquier GPU con al menos 2 GB de VRAM puede ejecutar las variantes más comprimidas; para Q8_0 se recomienda 3 GB o más.
+- Cabe en GPU de consumo: sí, desde GTX 1050 Ti / RTX 3050 4 GB en adelante para las variantes medias; en iGPU y hardware integrado para las variantes Nano-27pc y Pico-24pc.
+- Opciones de despliegue: llama.cpp (build 13145 recomendado, con PR #31372 y PR #31802), llama-server con soporte de decodificación especulativa DSpark. La librería transformers figura en los metadatos para el modelo base, no necesariamente para los GGUF.
+- Latencia y throughput: 87,6 t/s en solitario con Compact-33pc en RTX 4060 8 GB; 142,4 t/s con draft KV q8_0 y 131,9 t/s con draft KV q5_1.
+- Tamaño del repositorio completo: 57,6 GB, por lo que conviene descargar solo la variante deseada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| MiniCPM5-2B-DSpark-Paretrix | 2,52B | no disponible (pruebas a 16k) | Apache 2.0 | GGUF | Cuantizacion hibrida Paretrix y draft DSpark |
-| MiniCPM5-2B (base) | 2,52B | no disponible | Apache 2.0 | safetensors | Modelo original de OpenBMB, sin cuantizar |
-| Qwen2.5-1.5B | 1,54B | 32.768 tokens | Apache 2.0 | safetensors, GGUF | Alternativa de tamano similar, contexto documentado |
-| Llama 3.2 1B | 1,24B | 128.000 tokens | Llama 3.2 Community License | safetensors, GGUF | Menor, contexto mayor, licencia no Apache |
+La model card no incluye comparativas con otros modelos de la misma categoría. Como referencia estructural, se puede comparar con el propio modelo base sin cuantizar:
 
-La comparación con Qwen2.5-1.5B y Llama 3.2 1B es orientativa: no se dispone de benchmarks comunes en la información proporcionada, por lo que no se puede afirmar superioridad en razonamiento o código. La ventaja diferencial de esta distribución es el ecosistema de cuantización medido y el draft especulativo, no el rendimiento bruto del modelo base.
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MiniCPM5-2B (base) | ~2,5B | no disponible | safetensors | Apache 2.0 | Hugging Face |
+| MiniCPM5-2B-DSpark | ~2,5B + draft | no disponible | safetensors | Apache 2.0 | Hugging Face |
+| MiniCPM5-2B-DSpark-Paretrix | ~2,5B cuantizado | no disponible | GGUF | Apache 2.0 | Hugging Face |
+
+No se dispone de datos de benchmarks de tareas para comparar con alternativas de otros desarrolladores (por ejemplo, Qwen2.5-3B o Llama-3.2-3B); no disponible.
 
 ## Limitaciones y advertencias
 
-- Solo se declaran inglés y chino; el rendimiento en castellano no está verificado y probablemente sea inferior.
-- No hay benchmarks de razonamiento, matemáticas o código publicados para esta distribución; las métricas disponibles miden fidelidad de cuantización, no capacidad.
-- Los escalones agresivos (Femto-21pc, Pico-24pc) degradan la perplejidad de forma notable (ΔPPL +2,18 y +0,78 respectivamente) y pueden aumentar la tasa de alucinación y errores factuales.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base y de los datasets de entrenamiento (UltraData, Ultra-FineWeb) por si imponen restricciones adicionales.
-- El repositorio tiene 44,6 GB, lo que incluye todos los escalones y posiblemente los pesos safetensors; la descarga completa no es necesaria si solo se usa un GGUF.
-- El soporte de decodificación especulativa requiere una build reciente de llama.cpp (se menciona b13024 con el PR #31372); versiones anteriores pueden no reconocer `--spec-type draft-dspark`.
-- La información sobre la arquitectura interna y la longitud máxima de contexto del modelo base no está disponible en esta ficha; debe consultarse la model card de openbmb/MiniCPM5-2B.
+- La model card no documenta sesgos conocidos del modelo base; deben consultarse las limitaciones de openbmb/MiniCPM5-2B.
+- Riesgo de alucinación no cuantificado en esta ficha; el modelo es de 2,5B parámetros y no se han publicado evaluaciones de veracidad.
+- Idiomas limitados a inglés y chino; no se declara soporte de español ni de otros idiomas.
+- La longitud de contexto exacta no está documentada en esta ficha, aunque el modelo está etiquetado como long-context y los benchmarks usan 4096 tokens por secuencia.
+- Las variantes por debajo de Compact-33pc (Mini-30pc, Nano-27pc, Pico-24pc) muestran degradaciones notables: top-p por debajo del 90% y KLD superior a 0,038. No se recomiendan para producción sensible a calidad.
+- IQ2_M-imx presenta una perplejidad de 25,65 frente a 11,98 de Q8_0: es prácticamente inutilizable para tareas que requieran coherencia.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y los datasets de entrenamiento deben verificarse por separado.
+- El repositorio ocupa 57,6 GB; descargar el repo completo es innecesario y costoso en ancho de banda.
+- La decodificación especulativa requiere llama.cpp build 13145 o superior con los PR #31372 y #31802 fusionados; versiones anteriores no soportan `--spec-type draft-dspark`.
+- El autor es un usuario individual (Soulfate24), no OpenBMB; la reproducibilidad de las métricas Paretrix depende de la documentación de su suite, no de una revisión independiente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Soulfate24/MiniCPM5-2B-DSpark-Paretrix
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-2B
-- Draft DSpark: https://huggingface.co/openbmb/MiniCPM5-2B-DSpark
+- Módulo draft DSpark: https://huggingface.co/openbmb/MiniCPM5-2B-DSpark
 - Suite de cuantización Paretrix: https://huggingface.co/Soulfate24/Paretrix_Quantization_Suite
+- Regla del ladder mod 3: https://huggingface.co/Soulfate24/Paretrix_Quantization_Suite#-the-mod-3-ladder
+- Benchmarks de la suite: https://huggingface.co/Soulfate24/Paretrix_Quantization_Suite#-benchmarks
+- Dominaciones de Pareto: https://huggingface.co/Soulfate24/Paretrix_Quantization_Suite#summary--strict-pareto-dominations
 - Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
-- Dataset Ultra-FineWeb: https://huggingface.co/datasets/openbmb/Ultra-FineWeb
-- Dataset UltraData-Math: https://huggingface.co/datasets/openbmb/UltraData-Math
-- Dataset UltraData-Code: https://huggingface.co/datasets/openbmb/UltraData-Code
-- Dataset UltraData-SFT-Agent: https://huggingface.co/datasets/openbmb/UltraData-SFT-Agent-2609
-- Dataset UltraData-RL: https://huggingface.co/datasets/openbmb/UltraData-RL-2609

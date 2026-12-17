@@ -2,119 +2,118 @@
 
 ## Resumen
 
-Marimba quant GGUF es un paquete de cuantizaciones en formato GGUF del codificador de audio que consume el modelo Marimba, desarrollado por charcot-ai. No se trata de un modelo de lenguaje generativo, sino del codificador de audio de Qwen/Qwen3-ASR-0.6B (revision `5eb144179a02acc5e5ba31e748d22b0cf3e303b0`) empaquetado para su uso con un runtime ggml minimo que devuelve los estados ocultos que consumen los readouts de Marimba. El repositorio incluye ocho variantes de cuantizacion, desde F32 hasta Q4_0, con pesos almacenados en tipos de bloque ggml.
+`charcot-ai/marimba-quant-gguf` es un conjunto de ficheros GGUF del codificador de audio que consume Marimba, el proyecto de evaluación de audio de charcot-ai. Los ficheros contienen únicamente el codificador de audio de `Qwen/Qwen3-ASR-0.6B` (los pesos del decodificador no están incluidos) y se distribuyen en cuantizaciones que van de F32 a Q4_0, junto con un runtime ggml mínimo que devuelve los estados ocultos de las capas 9, 12 y 18.
 
-El modelo resuelve un problema concreto: permitir ejecutar el front-end de audio de Marimba (deteccion de turno de palabra, actividad de voz, cambio de hablante y recuento de hablantes) sobre infraestructura ggml, con backend CUDA o CPU, sin necesidad de cargar el checkpoint completo de Qwen3-ASR-0.6B (1,88 GB) en PyTorch. El codificador aislado ocupa 373 MB en bfloat16 dentro del checkpoint original, y estas cuantizaciones lo reducen hasta 111 MB en Q4_0.
+La relevancia práctica está en el tamaño y en la reproducibilidad: el fichero Q8_0 ocupa 201 MB frente a los 739 MB de la referencia F32, y las métricas de decisión binaria (AUROC) se mantienen casi idénticas a la referencia PyTorch en todas las cuantizaciones. Es, por tanto, un artefacto pensado para ejecutar el codificador en entornos con recursos limitados o para integrarlo en pipelines propios con ggml, no un modelo generativo de uso general.
 
-La relevancia actual del paquete es practica: ofrece una ruta de despliegue ligera para tareas de diarizacion y segmentacion de audio en produccion, con evaluacion empirica sobre 1.170 ventanas publicas de 8 segundos y comparacion contra la referencia float32 en PyTorch. La licencia Apache 2.0 facilita su integracion comercial.
+La cuantización es solo de pesos y no emplea datos de calibración. El repositorio ocupa 2,4 GB en total y se publica bajo licencia Apache-2.0, heredada de los pesos originales de Qwen3-ASR-0.6B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador de audio de Qwen3-ASR-0.6B: stem de tres convoluciones, `conv_out`, 18 capas transformer y banco de filtros mel |
-| Parametros totales | 184.677.888 (codificador de audio) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (ventanas de audio de 8 segundos, 16 kHz mono, en la evaluacion) |
+| Arquitectura | Codificador de audio de Qwen/Qwen3-ASR-0.6B (extracción de características; salida de estados ocultos de las capas 9, 12 y 18) |
+| Parametros totales | No disponible (el recuento del repositorio no está verificado; el tamaño del repo es de 2,4 GB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible; la ventana de audio de entrada es de 8 segundos a 16 kHz mono (128.000 muestras), con 104 posiciones de salida y dimensión 896 |
 | Tipos de cuantizacion | F32, F16, BF16, Q8_0, Q6_K, Q5_K, Q5_0, Q4_K, Q4_0 |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (tipos de bloque ggml) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (ggml); runtime propio en C++ con backend CPU y CUDA |
 
 ## Arquitectura y entrenamiento
 
-El codificador sigue la arquitectura del encoder de audio de Qwen3-ASR-0.6B: un stem de tres convoluciones, una capa `conv_out`, 18 capas transformer y un banco de filtros mel. El paquete no incluye el decodificador de texto ni la proyeccion de salida del codificador, porque los readouts de Marimba leen los estados ocultos tras las capas 9, 12 y 18. Los readouts que convierten esos estados en decisiones no estan en este repositorio y provienen de charcot-ai/marimba.
+El modelo es exclusivamente un codificador de audio: los pesos proceden del codificador de `Qwen/Qwen3-ASR-0.6B` y producen estados ocultos en tres puntos de la red (capas 9, 12 y 18) con forma `(batch, 104, 896)` para ventanas de 8 segundos. El runtime permite detener el cálculo en la capa 12 (`last_layer=12`) para reducir latencia. No se publica información sobre datos de entrenamiento, número de tokens, composición del dataset ni fases de ajuste (RLHF/DPO).
 
-La cuantizacion es weight-only y no emplea datos de calibracion. Los pesos fuente estan en bfloat16. Los pesos 2-D de las proyecciones de atencion, las capas feed-forward y `conv_out` adoptan el tipo del fichero; los kernels de convolucion permanecen en F16; los sesgos, parametros de LayerNorm y el banco de filtros mel permanecen en F32. Los K-quants de ggml requieren filas de longitud multiplo de 256; solo `fc2` y `conv_out` cumplen (filas de 3.584 y 7.680), mientras que el resto de pesos lineales tienen filas de 896 y caen a un tipo no-K: Q4_K a Q5_0, Q5_K a Q5_1, Q6_K a Q8_0. El repositorio incluye ademas un runtime ggml minimo que devuelve los estados ocultos.
+La innovación técnica del artefacto está en la cuantización: es weight-only, sin datos de calibración, y mantiene los kernels de convolución en F16 mientras que sesgos, parámetros de LayerNorm y el banco de filtros mel permanecen en F32. Como los K-quants de ggml requieren filas de longitud múltiplo de 256, las matrices lineales con filas de 896 recurren a tipos no-K, igual que hace llama.cpp; por eso los ficheros Q6_K, Q5_K y Q4_K mezclan dos tipos (por ejemplo, Q8_0 al 64 % y Q6_K al 36 % en el caso de Q6_K). El backend CPU de ggml reproduce exactamente la referencia para F32 y F16.
 
 ## Capacidades
 
-- Extraccion de estados ocultos de audio a partir de ventanas de 8 segundos, 16 kHz mono.
-- Deteccion de fin de turno de palabra (turn_end), mediante readouts externos.
-- Deteccion de actividad de voz (voice_activity) con ventana de 1 segundo y de 8 segundos.
-- Deteccion de mismo hablante (same_speaker).
-- Deteccion de cambio de hablante (speaker_change).
-- Recuento de hablantes (speaker_count).
-- Ejecucion en backend ggml CUDA y CPU.
-- No incluye generacion de texto, tool calling, agentes ni capacidades multilingues propias: es un componente de codificacion de audio.
+- Extracción de características de audio: devuelve los estados ocultos de las capas 9, 12 y 18 para ventanas de 8 segundos a 16 kHz mono.
+- Soporte de parada temprana en la capa 12 mediante el parámetro `last_layer`.
+- Ejecución en CPU y en GPU CUDA a través del runtime ggml incluido.
+- Preguntas binarias de evaluación (fin de turno, mismo hablante, cambio de hablante) y recuento de hablantes, según las métricas reportadas en la model card.
+- No incluye decodificador de lenguaje: las preguntas de idioma y de términos requieren el decodificador de Qwen3-ASR, que no está en el repositorio.
+- No dispone de API de streaming; el grafo de cómputo se reconstruye en cada llamada.
+- No hay soporte de tool calling, agentes ni capacidades multilingües documentadas.
 
 ## Casos de uso
 
-- Deteccion de fin de turno en asistentes conversacionales: el codificador alimenta el readout de turn_end para decidir cuando el usuario ha terminado de hablar, con AUROC de 0,9310 en la referencia fp32 y 0,9345 en Q5_K sobre CUDA.
-- Diarizacion en tiempo real: los readouts de same_speaker y speaker_change permiten segmentar reuniones por hablante; la variante Q8_0 mantiene AUROC de 0,9931 en same_speaker con solo 201 MB.
-- Recuento de participantes en llamadas: speaker_count alcanza 0,7862 de exactitud en la referencia fp32 y 0,7908 en Q6_K, util para metadatos automaticos de reunion.
-- Filtrado de actividad de voz en pipelines de transcripcion: voice_activity con AUROC de 0,9969 (ventana de 1 s) permite descartar silencios antes de invocar un modelo ASR mayor, ahorrando computo.
-- Despliegue en CPU sin GPU: la tabla de backend CPU muestra que F32 y F16 reproducen exactamente la referencia (0 decisiones cambiadas), y Q8_0 cambia solo 24 decisiones sobre 1.170 ventanas, lo que permite servir el codificador en servidores sin acelerador.
-- Integracion en dispositivos con VRAM limitada: Q4_0 ocupa 111 MB y puede cargarse junto a otros componentes en GPUs de consumo, a costa de 283 decisiones cambiadas y una diferencia maxima de probabilidad de 0,810.
-- Prototipado de pipelines de audio en Python con el paquete `marimba-audio`: las variantes de pesos desquantizados al cargar permiten usar el mismo fichero GGUF como formato de almacenamiento y ejecutar en PyTorch bfloat16.
+- Segmentación de turnos en diarización: el codificador permite clasificar si una ventana de 8 segundos termina un turno (AUROC 0,9293 en Q8_0) y si el siguiente fragmento pertenece al mismo hablante (0,9931), lo que sirve para construir pipelines de transcripción con separación de interlocutores.
+- Detección de cambio de hablante en grabaciones de reuniones: con AUROC de 0,9557 en Q8_0 y un coste de 201 MB de pesos, se puede desplegar en servidores sin GPU dedicada para preprocesar audio antes de un sistema ASR completo.
+- Recuento de hablantes en audio corto: la exactitud de 0,7897 en Q8_0 permite estimar el número de participantes en ventanas de 8 segundos como paso previo a la asignación de etiquetas.
+- Detección de actividad de voz: el AUROC de 0,9968-0,9969 en todas las cuantizaciones lo hace adecuado como VAD de alta precisión en un pipeline de troceado de audio.
+- Evaluación reproducible de cuantizaciones: el conjunto de ficheros y el protocolo de evaluación permiten comparar el impacto de F32 a Q4_0 sobre las mismas tareas, útil para decidir el compromiso tamaño/precisión en un despliegue propio.
+- Integración en aplicaciones C++/ggml: el runtime `mqenc` expone una API mínima (`Encoder` con `device`, `threads` y `last_layer`) que se puede enlazar en herramientas nativas sin dependencia de PyTorch, siempre que se compile contra el commit concreto de ggml indicado.
+- Prototipado en CPU: con 522 ms por ventana hasta la capa 12 en un AMD EPYC 9254 con 4 hilos (Q8_0), es viable procesar lotes pequeños en entornos sin GPU para pruebas y validación.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre 1.170 ventanas publicas de 8 segundos (16 kHz mono) de Smart Turn v3.2 test, VoxConverse test, AMI ihm test, ESC-50 sin clases de sonidos humanos y FLEURS pt_br validation. Referencia: codificador PyTorch float32 en CPU.
+Métricas de la model card (AUROC para preguntas binarias, exactitud para recuento de hablantes), medidas con el backend CUDA de ggml en una NVIDIA A40:
 
-Backend ggml CUDA, pesos en el tipo del fichero:
+| Fichero | Pesos lineales | MB | Turn end | Same speaker | Speaker change | Speaker count | Decisiones cambiadas |
+|---|---|---:|---:|---:|---:|---:|---:|
+| fp32 referencia (PyTorch) | - | - | 0,9310 | 0,9926 | 0,9557 | 0,7862 | 0 |
+| `marimba-encoder-F32.gguf` | F32 (100 %) | 739 | 0,9314 | 0,9926 | 0,9558 | 0,7862 | 2 |
+| `marimba-encoder-F16.gguf` | F16 (100 %) | 370 | 0,9312 | 0,9927 | 0,9557 | 0,7862 | 5 |
+| `marimba-encoder-BF16.gguf` | BF16 (100 %) | 370 | 0,9312 | 0,9926 | 0,9557 | 0,7862 | 4 |
+| `marimba-encoder-Q8_0.gguf` | Q8_0 (100 %) | 201 | 0,9293 | 0,9931 | 0,9557 | 0,7897 | 19 |
+| `marimba-encoder-Q6_K.gguf` | Q8_0 (64 %), Q6_K (36 %) | 185 | 0,9283 | 0,9926 | 0,9559 | 0,7908 | 25 |
+| `marimba-encoder-Q5_K.gguf` | Q5_1 (64 %), Q5_K (36 %) | 140 | 0,9345 | 0,9937 | 0,9560 | 0,7839 | 137 |
+| `marimba-encoder-Q5_0.gguf` | Q5_0 (100 %) | 133 | 0,9276 | 0,9912 | 0,9554 | 0,7655 | 132 |
+| `marimba-encoder-Q4_K.gguf` | Q5_0 (64 %), Q4_K (36 %) | 125 | 0,9188 | 0,9922 | 0,9552 | 0,7724 | 167 |
+| `marimba-encoder-Q4_0.gguf` | Q4_0 (100 %) | 111 | 0,9241 | 0,9943 | 0,9568 | 0,7644 | 283 |
 
-| Variante | turn_end AUROC | voice_activity (1 s) | voice_activity (8 s) | same_speaker | speaker_change | speaker_count acc | Max prob diff | Decisiones cambiadas |
-|---|---|---|---|---|---|---|---|---|
-| fp32 ref (PyTorch CPU) | 0,9310 | 0,9969 | 0,9999 | 0,9926 | 0,9557 | 0,7862 | - | - |
-| F32 | 0,9314 | 0,9969 | 0,9999 | 0,9926 | 0,9558 | 0,7862 | 0,058 | 2 |
-| F16 | 0,9312 | 0,9969 | 0,9999 | 0,9927 | 0,9557 | 0,7862 | 0,070 | 5 |
-| BF16 | 0,9312 | 0,9969 | 0,9999 | 0,9926 | 0,9557 | 0,7862 | 0,055 | 4 |
-| Q8_0 | 0,9293 | 0,9969 | 0,9999 | 0,9931 | 0,9557 | 0,7897 | 0,102 | 19 |
-| Q6_K | 0,9283 | 0,9969 | 0,9999 | 0,9926 | 0,9559 | 0,7908 | 0,149 | 25 |
-| Q5_K | 0,9345 | 0,9969 | 0,9999 | 0,9937 | 0,9560 | 0,7839 | 0,354 | 137 |
-| Q5_0 | 0,9276 | 0,9969 | 0,9999 | 0,9912 | 0,9554 | 0,7655 | 0,372 | 132 |
-| Q4_K | 0,9188 | 0,9968 | 0,9999 | 0,9922 | 0,9552 | 0,7724 | 0,459 | 167 |
-| Q4_0 | 0,9241 | 0,9968 | 0,9999 | 0,9943 | 0,9568 | 0,7644 | 0,810 | 283 |
+El AUROC de actividad de voz es de 0,9968 o 0,9969 en todas las filas.
 
-Backend ggml CPU, pesos en el tipo del fichero:
+Latencia y rendimiento (una NVIDIA L4 con 4 hilos de CPU):
 
-| Variante | turn_end AUROC | voice_activity (1 s) | voice_activity (8 s) | same_speaker | speaker_change | speaker_count acc | Max prob diff | Decisiones cambiadas |
-|---|---|---|---|---|---|---|---|---|
-| fp32 ref (PyTorch CPU) | 0,9310 | 0,9969 | 0,9999 | 0,9926 | 0,9557 | 0,7862 | - | - |
-| F32 | 0,9310 | 0,9969 | 0,9999 | 0,9926 | 0,9557 | 0,7862 | 0,000 | 0 |
-| F16 | 0,9310 | 0,9969 | 0,9999 | 0,9926 | 0,9557 | 0,7862 | 0,000 | 0 |
-| Q8_0 | 0,9305 | 0,9969 | 0,9999 | 0,9924 | 0,9558 | 0,7908 | 0,083 | 24 |
-| Q5_K | 0,9353 | 0,9968 | 0,9999 | 0,9939 | 0,9560 | 0,7862 | 0,357 | 124 |
-| Q4_K | 0,9212 | 0,9967 | 0,9999 | 0,9921 | 0,9552 | 0,7736 | 0,452 | 156 |
+| Runtime | Capas 1-12, batch 1 (ms) | Capas 1-12, batch 16 (ventanas/s) | Capas 1-18, batch 16 (ventanas/s) |
+|---|---:|---:|---:|
+| PyTorch bf16 | 7,4 | 467 | 400 |
+| ggml CUDA, `F16` | 7,7 | 156 | 137 |
+| ggml CUDA, `Q8_0` | 8,1 | 153 | 137 |
+| ggml CUDA, `Q5_K` | 8,1 | 152 | 134 |
 
-En estas dos tablas ggml multiplica los pesos en su tipo almacenado y, para tipos cuantizados, convierte las activaciones de cada producto matricial a bloques de 8 bits, reflejando redondeo de pesos y activaciones. La tabla de pesos desquantizados al cargar queda truncada en la informacion disponible.
+En CPU (AMD EPYC 9254, 4 hilos), una ventana hasta la capa 12 tarda 305 ms en PyTorch fp32 y 522 ms en ggml `Q8_0`.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 111 MB (Q4_0) y 739 MB (F32) solo para los pesos del codificador.
-- GPU recomendadas: cualquier GPU compatible con el backend ggml CUDA; no se especifican modelos concretos en la informacion disponible.
-- Cabe en GPU de consumo: si, dado el tamano de 111-201 MB en Q4_0-Q8_0.
-- Opciones de despliegue: runtime ggml incluido en el repositorio (backend CUDA y CPU); el paquete `marimba-audio` para ejecucion en PyTorch bfloat16 con pesos desquantizados al cargar.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible como cifra publicada; el peso del fichero va de 111 MB (Q4_0) a 739 MB (F32), a lo que hay que sumar activaciones y el grafo de cómputo, que se reconstruye en cada llamada.
+- GPU recomendadas: la model card reporta mediciones en NVIDIA A40 (evaluación de calidad) y NVIDIA L4 (latencia); el backend CUDA de ggml es el soportado.
+- Cabe en GPU de consumo: no hay datos publicados para RTX 4090 u otras GPU de consumo, pero el tamaño de los ficheros (111-201 MB en Q4_0/Q8_0) es compatible con cualquier GPU con soporte CUDA de ggml.
+- Despliegue: runtime ggml propio (`runtime/mqenc.cpp`, compilado con CMake y `-DGGML_CUDA=ON` para CUDA) y `runtime/torch_loader.py`, que expande el fichero al codificador PyTorch de `marimba-audio` (requiere descargar el checkpoint completo de Qwen3-ASR-0.6B). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ver la tabla de la sección de benchmarks (7,7-8,1 ms por ventana en batch 1 con CUDA; 134-156 ventanas/s en batch 16 con CUDA; 522 ms por ventana en CPU con Q8_0 hasta la capa 12).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| charcot-ai/marimba-quant-gguf | 184.677.888 (codificador) | no disponible | GGUF | Apache 2.0 | Cuantizaciones del codificador de audio de Qwen3-ASR-0.6B |
-| charcot-ai/marimba | no disponible | no disponible | no disponible | no disponible | Modelo base con los readouts de decision |
-| Qwen/Qwen3-ASR-0.6B | 0,6B (checkpoint completo) | no disponible | safetensors | no disponible en la informacion | Checkpoint original; codificador de 373 MB en bfloat16, total 1,88 GB |
+No se dispone de datos de modelos comparables en la información proporcionada. La comparación más directa es interna, entre las propias cuantizaciones del repositorio:
 
-No se dispone de datos de benchmarks de los modelos comparables en la informacion proporcionada para una comparacion cuantitativa.
+| Variante | Tamano (MB) | Turn end (AUROC) | Speaker count (acc.) | Decisiones cambiadas |
+|---|---:|---:|---:|---:|
+| F32 | 739 | 0,9314 | 0,7862 | 2 |
+| Q8_0 | 201 | 0,9293 | 0,7897 | 19 |
+| Q4_0 | 111 | 0,9241 | 0,7644 | 283 |
+
+Frente a la referencia PyTorch fp32 (0,9310 / 0,7862), Q8_0 reduce el tamaño un 73 % con una caída de 0,0017 en AUROC de fin de turno y sin pérdida en recuento de hablantes; Q4_0 reduce el tamaño un 85 % con una caída de 0,0069 en AUROC y de 0,0218 en exactitud de recuento de hablantes.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: solo produce estados ocultos de audio; las decisiones dependen de readouts externos de charcot-ai/marimba.
-- Las cuantizaciones bajas degradan la fidelidad: Q4_0 cambia 283 decisiones sobre 1.170 ventanas y alcanza una diferencia maxima de probabilidad de 0,810 en CUDA.
-- Q5_K y Q5_0 muestran un comportamiento no monotono en CUDA (137 y 132 decisiones cambiadas respectivamente) frente a Q6_K (25), lo que desaconseja asumir una relacion lineal entre bits y fidelidad.
-- La evaluacion se limita a ventanas de 8 segundos, 16 kHz mono, y a los conjuntos indicados; no hay datos sobre otros dominios, idiomas o duraciones.
-- No se especifican sesgos conocidos ni riesgos de alucinacion en la informacion disponible; al ser un codificador, el riesgo se traslada a los readouts externos.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3-ASR-0.6B tiene su propia licencia no detallada en la informacion disponible.
-- El repositorio no incluye el decodificador de texto ni la proyeccion de salida del codificador, por lo que no puede usarse para transcripcion ASR directa.
+- Solo codificador: las preguntas de idioma y de términos necesitan el decodificador de Qwen3-ASR, que no está incluido en el repositorio.
+- El runtime acepta únicamente ventanas completas de 8 segundos y no reproduce la máscara de validez de `marimba-audio`, por lo que audio de duración distinta requiere troceado previo.
+- El runtime es un artefacto de investigación: no hay API de streaming y el grafo de cómputo se reconstruye en cada llamada, lo que penaliza el throughput frente a PyTorch (156 frente a 467 ventanas/s en batch 16 con L4).
+- Las mediciones de latencia corresponden al hardware indicado (A40, L4, EPYC 9254) y no se han publicado datos para otras configuraciones.
+- La compilación depende de un commit concreto de ggml (`ef4555b7aede4467a5de803b103615e0a5f30dd8`) que no está en ninguna rama y debe descargarse por hash.
+- Las cuantizaciones de 4 bits (Q4_K, Q4_0) cambian entre 167 y 283 decisiones respecto a la referencia, con impacto apreciable en el recuento de hablantes (0,7644 en Q4_0 frente a 0,7862 en F32).
+- No se han documentado sesgos, cobertura de idiomas ni riesgos de alucinación del codificador en la información disponible.
+- Licencia Apache-2.0 para los pesos (heredada de Qwen3-ASR-0.6B); el runtime usa ggml (MIT) y `mqenc.cpp` está adaptado de `qwenasr.cpp` (MIT, licencia en `runtime/LICENSE.qwenasr.cpp`). Verificar el cumplimiento de las atribuciones al redistribuir.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/charcot-ai/marimba-quant-gguf
+- Repositorio Hugging Face: https://huggingface.co/charcot-ai/marimba-quant-gguf
 - Modelo base Marimba: https://huggingface.co/charcot-ai/marimba
-- Checkpoint original Qwen3-ASR-0.6B: https://huggingface.co/Qwen/Qwen3-ASR-0.6B
-- Dataset Smart Turn v3.2 test: https://huggingface.co/datasets/pipecat-ai/smart-turn-data-v3.2-test
-- Dataset VoxConverse: https://huggingface.co/datasets/diarizers-community/voxconverse
-- Dataset AMI: https://huggingface.co/datasets/diarizers-community/ami
-- Dataset ESC-50: https://huggingface.co/datasets/ashraq/esc50
-- Dataset FLEURS: https://huggingface.co/datasets/google/fleurs
+- Protocolo de evaluación de codificadores cuantizados: https://huggingface.co/charcot-ai/marimba#quantized-encoders
+- Codificador original Qwen3-ASR-0.6B: https://huggingface.co/Qwen/Qwen3-ASR-0.6B/tree/5eb144179a02acc5e5ba31e748d22b0cf3e303b0
+- ggml (fork con el commit requerido): https://github.com/ServeurpersoCom/ggml
+- qwenasr.cpp: https://github.com/ServeurpersoCom/qwenasr.cpp
+- ggml upstream: https://github.com/ggml-org/ggml

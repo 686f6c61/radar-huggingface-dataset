@@ -1,0 +1,78 @@
+{
+  "schema": 2,
+  "id": "unsloth/Qwen4-35B-A3B-unsloth-bnb-4bit",
+  "slug": "unsloth-qwen4-35b-a3b-unsloth-bnb-4bit",
+  "author": "unsloth",
+  "url": "https://huggingface.co/unsloth/Qwen4-35B-A3B-unsloth-bnb-4bit",
+  "created_at": "2026-12-17T12:17:39.000Z",
+  "updated_at": "2026-12-17T12:17:40.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen4_moe",
+    "image-text-to-text",
+    "unsloth",
+    "qwen",
+    "bnb-4bit",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "base_model:quantized:Qwen/Qwen4-35B-A3B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "4-bit",
+    "bitsandbytes",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 56823261843,
+  "parameters_human": "56.82B",
+  "storage_bytes": 45377350373,
+  "storage_human": "45.4 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Unsloth - Run and Train Models Locally",
+      "url": "https://unsloth.ai/",
+      "snippet": "Unsloth is an open-source, no-code deskop UI for training and running open models on your local hardware."
+    },
+    {
+      "title": "GitHub - unslothai/unsloth: Run and train LLMs and diffusion models ...",
+      "url": "https://github.com/unslothai/unsloth",
+      "snippet": "Unsloth is the first desktop app to run and train models. Features • Quickstart • Notebooks • Documentation"
+    },
+    {
+      "title": "Introducing Unsloth Desktop | Unsloth Documentation",
+      "url": "https://unsloth.ai/docs/desktop",
+      "snippet": "Whether your model is running through Unsloth’s inference or your own remote OpenAI-compatible endpoint, you can give it access …Read more"
+    },
+    {
+      "title": "GitHub - unslothai/unsloth: Local UI to run and train LLMs and ...",
+      "url": "https://github.com/unslothai/unsloth?tab=readme-ov-file",
+      "snippet": "The core Unsloth package remains licensed under Apache 2.0, while certain optional components, such as the Unsloth Studio UI are …Read more"
+    },
+    {
+      "title": "unsloth (Unsloth) – Models - Hugging Face",
+      "url": "https://huggingface.co/unsloth/models",
+      "snippet": "Team members 3 unsloth 's models 1,507 Sort: Recently updated unsloth/Qwen4-35B-A3B-GGUF ... unsloth/Qwen4-35B-A3B-FP8"
+    }
+  ]
+}

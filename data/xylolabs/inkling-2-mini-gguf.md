@@ -2,103 +2,101 @@
 
 ## Resumen
 
-Inkling-2-Mini-GGUF es la distribucion en formato GGUF del modelo multimodal Inkling-2-Mini, desarrollado originalmente por Thinking Machines y convertido y cuantizado por Xylolabs. Se trata de un modelo de arquitectura MoE (mixture of experts) con 26.070.390.272 parametros totales segun los metadatos del Hub, capaz de procesar entradas de imagen y texto (pipeline image-text-to-text) y disenado para ejecutarse en llama.cpp con un proyector de vision separado. El repositorio ofrece ocho variantes de cuantizacion con tamanos que van de 8,49 GB a 22,92 GB, lo que lo hace desplegable desde GPUs de consumo de 24 GB hasta aceleradores de centro de datos.
+Inkling-2-Mini-GGUF es la versión cuantizada en formato GGUF del modelo multimodal Inkling-2-Mini, desarrollado por Thinking Machines y convertido por Xylolabs. Se trata de un modelo de arquitectura Mixture of Experts (MoE) con aproximadamente 26.070 millones de parámetros totales, pensado para tareas de imagen-texto-a-texto (image-text-to-text) y conversación, que puede ejecutarse localmente mediante llama.cpp con un proyector de visión independiente.
 
-La relevancia de esta publicacion radica en que permite ejecutar localmente un modelo MoE multimodal de aproximadamente 26.000 millones de parametros con perdida de calidad medida y documentada frente a F32. Xylolabs publica tablas de divergencia KL y acuerdo top-1 sobre WikiText-2, un conjunto de chat y un conjunto held-out, lo que permite elegir la cuantizacion en funcion del hardware y del margen de degradacion aceptable. Ademas, la model card incluye una guia explicita de que fichero usar segun la memoria disponible, con contextos declarados de hasta 1M tokens.
+La relevancia de esta ficha radica en que ofrece una familia completa de cuantizaciones (desde NVFP4 de 22,92 GB hasta IQ2_XXS de 8,49 GB) con métricas de degradación medidas frente a F32, lo que permite desplegar un modelo MoE multimodal de gran tamaño en GPUs de consumo de 24 GB o incluso en configuraciones más modestas, manteniendo una fidelidad alta (top-1 superior al 97 % en las cuantizaciones de 4 bits).
 
-La licencia es Apache 2.0, aunque el uso queda sujeto a la Model Acceptable Use Policy de Thinking Machines. El modelo base es thinkingmachines/Inkling-2-Mini y esta version se distribuye unicamente como pesos GGUF cuantizados, sin los pesos originales en safetensors dentro de este repositorio.
+El repositorio ocupa 118,1 GB e incluye múltiples archivos GGUF, matrices de importancia (imatrix) y sidecars para el proyector de visión. La licencia es Apache 2.0, sujeta a la política de uso aceptable de Thinking Machines.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts), transformer multimodal con proyector de vision |
-| Parametros totales | 26.070.390.272 |
-| Parametros activos | no disponible |
-| Longitud de contexto | hasta 1M tokens segun hardware (32K en 24 GB, 64K en 32 GB, 512K en 48 GB, 1M en 80 GB o mas) |
-| Tipos de cuantizacion | NVFP4, NVFP4-Lite, NVFP4-XL, IQ4_XS, Q3_K_M, IQ3_XXS, Q2_K, IQ2_XXS (mas proyector de vision en BF16 y Q8_0) |
+| Arquitectura | Mixture of Experts (MoE), transformer multimodal con proyector de visión |
+| Parámetros totales | 26.070.390.272 (aproximadamente 26,07 mil millones) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | 32K (con 24 GB de memoria) / 64K (con 32 GB de memoria) según la tabla de hardware de la model card |
+| Tipos de cuantización | NVFP4, NVFP4-Lite, NVFP4-XL, IQ4_XS, Q3_K_M, IQ3_XXS, Q2_K, IQ2_XXS (mezcla de tipos por tensor con imatrix; block GPTQ en IQ3_XXS) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 (sujeta a la Model Acceptable Use Policy de Thinking Machines) |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (llama.cpp), con proyector de visión separado en GGUF (mmproj) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE multimodal de Thinking Machines con 26.070 millones de parametros totales, segun los metadatos del Hub. La distribucion GGUF conserva la arquitectura MoE y anade un proyector de vision independiente (mmproj) para el procesamiento de imagenes; el drafter MTP (multi-token prediction) del modelo original se omite en esta conversion, por lo que no se dispone de decodificacion especulativa integrada en estos ficheros.
+El modelo base es Inkling-2-Mini de Thinking Machines, una arquitectura Mixture of Experts (MoE) con capacidades multimodales de imagen-texto-a-texto. La versión GGUF mantiene la arquitectura MoE y se ejecuta en llama.cpp con un proyector de visión separado; el drafter MTP (multi-token prediction) se omite en esta conversión. Los archivos IQ4_XS, Q3_K_M, IQ3_XXS, Q2_K e IQ2_XXS se cuantizan a partir del archivo NVFP4 con tipos mixtos por tensor y una matriz de importancia (imatrix) propia de Xylolabs, aplicando además block GPTQ en IQ3_XXS.
 
-El proceso de cuantizacion lo realiza Xylolabs a partir del fichero NVFP4, aplicando tipos mixtos por tensor y una importance matrix propia. La variante IQ3_XXS se recuantizo con block GPTQ y dicha importance matrix (actualizacion del 2026-12-01). Se incluyen cuatro ficheros imatrix en el repositorio (IQ3_XXS, chat3, mixed y chat2-full) que documentan el proceso. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base uso RLHF o DPO.
+No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base. La model card indica que es necesario llama.cpp release `b12611` o posterior, ya que las builds anteriores omiten las escalas NVFP4 por experto y producen salidas incorrectas con estos archivos.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno (tag conversational en el Hub).
-- Procesamiento de imagen y texto combinados (image-text-to-text) mediante el proyector de vision mmproj.
-- Inferencia en llama.cpp con soporte de plantillas Jinja (flag --jinja).
-- Uso solo de texto omitiendo el proyector de vision.
-- Compatibilidad con endpoints (tag endpoints_compatible).
-- Capacidades de razonamiento, codigo, matematicas, tool calling o agentes: no disponibles en la informacion proporcionada.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generación de texto y conversación multi-turno (pipeline image-text-to-text y tag `conversational`).
+- Comprensión de imágenes mediante el proyector de visión (`mmproj-Inkling-2-Mini-BF16.gguf` o `mmproj-Inkling-2-Mini-Q8_0.gguf`).
+- Razonamiento y generación de código: no confirmado explícitamente en la información disponible.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible (los idiomas no están listados en los metadatos del Hub).
+- Modo de razonamiento con etiquetas think: no disponible en la información proporcionada.
+- Ejecución local en llama.cpp con soporte de plantilla de chat (`--jinja`).
 
 ## Casos de uso
 
-- Asistente conversacional local con contexto largo: en una GPU de 24 GB se puede ejecutar la variante NVFP4-XL con 32K tokens de contexto, suficiente para sesiones de chat prolongadas o analisis de documentos extensos sin salir del equipo.
-- Analisis de imagenes y documentos escaneados: el proyector mmproj permite enviar imagenes junto al texto, util para extraer informacion de capturas, diagramas o formularios en flujos de trabajo internos.
-- Procesamiento de corpus extensos en un solo paso: con una H100 de 80 GB o un Mac Studio de memoria unificada se declara contexto de hasta 1M tokens, lo que permite resumir o consultar libros completos o bases de codigo sin fragmentacion.
-- Despliegue en estaciones de trabajo con GPU de consumo: la variante Q3_K_M (13,63 GB) o IQ4_XS (15,73 GB) cabe en tarjetas de 16-24 GB, habilitando prototipos de IA generativa en equipos de desarrollo sin infraestructura dedicada.
-- Servicio de inferencia autohospedado: llama-server con --jinja expone una API compatible con endpoints, adecuada para integrar el modelo en aplicaciones internas con requisitos de privacidad de datos.
-- Evaluacion comparativa de cuantizaciones: las tablas de KL y top-1 permiten seleccionar la variante con el mejor compromiso tamano-calidad para un pipeline concreto, por ejemplo IQ4_XS cuando se prioriza fidelidad y Q2_K cuando prima el ahorro de memoria.
-- Experimentacion en hardware Apple Silicon: las variantes NVFP4 se declaran compatibles con Mac Studio M5 Max, M5 Ultra y DGX Spark con memoria unificada, lo que facilita pruebas de modelos MoE multimodales fuera del ecosistema CUDA.
+- Asistente multimodal local en estación de trabajo: con la cuantización NVFP4-XL (17,6 GB) y 24 GB de VRAM se puede servir un modelo MoE de 26 mil millones de parámetros con contexto de 32K, suficiente para analizar capturas de pantalla, documentos escaneados o fotografías junto con texto de acompañamiento.
+- Análisis de documentos con imágenes en entorno privado: el despliegue con llama-server y `--mmproj` permite procesar facturas, formularios o diagramas sin enviar datos a servicios externos, algo relevante en sectores con requisitos de confidencialidad.
+- Generación de descripciones y etiquetado de imágenes a escala: la cuantización IQ4_XS (15,73 GB) mantiene un top-1 del 97,4 % frente a F32 en WikiText-2, lo que la hace adecuada para pipelines de etiquetado automático con buena relación calidad/tamaño.
+- Despliegue en GPU de consumo de 24 GB: la tabla de hardware de la model card recomienda explícitamente el archivo NVFP4-XL para 24 GB con contexto de 32K, lo que habilita prototipado e investigación en una RTX 4090 o similar.
+- Servidor de chat multimodal con contexto extendido: con 32 GB de memoria (por ejemplo, A6000 o dos GPUs de 24 GB) se puede usar NVFP4 (22,9 GB) con 64K de contexto para conversaciones largas con múltiples imágenes intercaladas.
+- Evaluación comparativa de cuantizaciones: el repositorio incluye métricas de KL y top-1 frente a F32 para cada cuantización, útil para investigadores que necesiten elegir el punto de compromiso entre tamaño y fidelidad en sus propios benchmarks.
+- Integración en aplicaciones de escritorio con llama.cpp: al ser GGUF y funcionar con llama-server, se puede incrustar en herramientas locales que ya usen la librería, aprovechando el soporte de plantilla de chat con `--jinja`.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados miden la fidelidad de la cuantizacion frente a F32, no el rendimiento en tareas estandar (MMLU, HumanEval, GSM8K no estan disponibles).
+La model card publica métricas de fidelidad de cada cuantización frente a F32 (KL divergence y top-1 agreement) en WikiText-2, un conjunto de chat y un conjunto held-out:
 
-| Cuantizacion | Tamano | WikiText-2 KL | WikiText-2 top-1 | Chat KL | Chat top-1 | Held-out KL | Held-out top-1 |
+| Cuantización | Tamaño | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| NVFP4 | 22,92 GB | 0,0023 | 98,0% | 0,0219 | 97,4% | 0,0021 | 98,1% |
-| NVFP4-Lite | 17,63 GB | 0,0030 | 97,6% | 0,0194 | 97,3% | 0,0027 | 97,9% |
-| NVFP4-XL | 17,61 GB | 0,0026 | 97,8% | 0,0214 | 97,2% | 0,0024 | 97,9% |
-| IQ4_XS | 15,73 GB | 0,0037 | 97,4% | 0,0232 | 96,9% | 0,0035 | 97,5% |
-| Q3_K_M | 13,63 GB | 0,0153 | 94,9% | 0,0450 | 95,1% | 0,0134 | 95,3% |
-| IQ3_XXS | 11,66 GB | 0,0232 | 93,5% | 0,0473 | 94,7% | 0,0172 | 94,5% |
-| Q2_K | 9,14 GB | 0,0857 | 87,9% | 0,1470 | 88,8% | 0,0733 | 89,1% |
-| IQ2_XXS | 8,49 GB | 0,1086 | 86,2% | 0,1962 | 87,9% | 0,0900 | 87,8% |
+| Xylolabs NVFP4 | 22,92 GB | 0,0023 | 98,0 % | 0,0219 | 97,4 % | 0,0021 | 98,1 % |
+| Xylolabs NVFP4-Lite | 17,63 GB | 0,0030 | 97,6 % | 0,0194 | 97,3 % | 0,0027 | 97,9 % |
+| Xylolabs NVFP4-XL | 17,61 GB | 0,0026 | 97,8 % | 0,0214 | 97,2 % | 0,0024 | 97,9 % |
+| Xylolabs IQ4_XS | 15,73 GB | 0,0037 | 97,4 % | 0,0232 | 96,9 % | 0,0035 | 97,5 % |
+| Xylolabs Q3_K_M | 13,63 GB | 0,0153 | 94,9 % | 0,0450 | 95,1 % | 0,0134 | 95,3 % |
+| Xylolabs IQ3_XXS | 11,66 GB | 0,0232 | 93,5 % | 0,0473 | 94,7 % | 0,0172 | 94,5 % |
+| Xylolabs Q2_K | 9,14 GB | 0,0857 | 87,9 % | 0,1470 | 88,8 % | 0,0733 | 89,1 % |
+| Xylolabs IQ2_XXS | 8,49 GB | 0,1086 | 86,2 % | 0,1962 | 87,9 % | 0,0900 | 87,8 % |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado en la información disponible resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) para el modelo base ni para las cuantizaciones. La model card remite a `BENCHMARKS.md` del repositorio para ver todos los archivos y rivales.
 
 ## Requisitos de hardware
 
-- VRAM estimada: de 8,49 GB (IQ2_XXS) a 22,92 GB (NVFP4) para los pesos; el proyector de vision anade 641,81 MB (BF16) o 345,91 MB (Q8_0) si se usa multimodalidad.
-- GPU de consumo: RTX 4090 o RTX 3090 (24 GB) con NVFP4-XL y 32K de contexto; RTX 5090 (32 GB) con NVFP4 y 64K de contexto.
-- GPU profesional y centro de datos: RTX 6000 Ada o 2 x 24 GB (48 GB) con NVFP4 y 512K de contexto; H100 (80 GB), H200 (141 GB), B200 (192 GB) y B300 (288 GB) con NVFP4 y hasta 1M de contexto.
-- Memoria unificada: DGX Spark (128 GB), Mac Studio M5 Max (128 GB), Mac Studio M5 Ultra (256 GB y 512 GB) con NVFP4 y 1M de contexto.
-- Despliegue: llama.cpp release b12611 o posterior; versiones anteriores omiten las escalas NVFP4 por experto y producen salidas incorrectas. Se usa llama-server con --mmproj para multimodal y --jinja para plantillas.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: entre 8,49 GB (IQ2_XXS) y 22,92 GB (NVFP4) solo para los pesos de texto, más el proyector de visión (BF16 o Q8_0, este último de 345,91 MB) y el espacio de contexto/KV cache.
+- GPU recomendadas: la model card indica 24 GB para NVFP4-XL con contexto de 32K y 32 GB para NVFP4 con contexto de 64K. No se especifican modelos concretos de GPU.
+- Cabe en GPU de consumo: sí, la cuantización NVFP4-XL (17,6 GB) está pensada para GPUs de 24 GB como la RTX 4090; las cuantizaciones IQ3_XXS (11,66 GB) y Q2_K (9,14 GB) caben en GPUs de 12 GB o 16 GB.
+- Opciones de despliegue: llama.cpp (llama-server con `--mmproj` y `--jinja`), con soporte de descarga vía `hf download`. El tag `endpoints_compatible` sugiere compatibilidad con endpoints estándar, aunque no se detalla en la model card.
+- Latencia y throughput estimados: no disponible en la información proporcionada.
+- Requisito de versión: llama.cpp release `b12611` o posterior; builds anteriores omiten las escalas NVFP4 por experto y producen salidas incorrectas.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la informacion proporcionada. La model card referencia un fichero BENCHMARKS.md con comparaciones frente a "rivals", pero su contenido no esta incluido en la informacion disponible.
+No se dispone en la información proporcionada de datos de modelos comparables de la misma categoría (MoE multimodal de ~26B parámetros) con los que establecer una comparativa cuantitativa. La model card menciona la existencia de "rivals" en `BENCHMARKS.md`, pero no se incluyen sus cifras en el material disponible.
 
-| Modelo | Parametros | Contexto | Licencia | Formato |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Inkling-2-Mini (este repo) | 26.070 M | hasta 1M segun hardware | Apache 2.0 | GGUF |
-| Alternativas | no disponible | no disponible | no disponible | no disponible |
+| Inkling-2-Mini (base) | ~26,07B (MoE) | 32K/64K según memoria | Apache 2.0 | Hugging Face (thinkingmachines/Inkling-2-Mini) |
+| Inkling-2-Mini-GGUF | ~26,07B (MoE) | 32K/64K según memoria | Apache 2.0 | Hugging Face (Xylolabs/Inkling-2-Mini-GGUF) |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El drafter MTP del modelo original se omite en esta conversion, por lo que no hay decodificacion especulativa integrada.
-- Es obligatorio usar llama.cpp b12611 o posterior; versiones anteriores generan salidas incorrectas con los ficheros NVFP4.
-- Las cuantizaciones bajas degradan notablemente la fidelidad: IQ2_XXS cae a 86,2% de top-1 en WikiText-2 y Q2_K a 87,9%, frente al 98,0% de NVFP4.
-- El contexto maximo depende del hardware; en 24 GB queda limitado a 32K tokens y en 32 GB a 64K, muy por debajo del 1M declarado para aceleradores grandes.
-- No se dispone de informacion sobre sesgos, riesgo de alucinacion ni cobertura idiomatica del modelo base.
-- La licencia Apache 2.0 se complementa con la Model Acceptable Use Policy de Thinking Machines, que condiciona el uso aceptable; conviene revisarla antes de un despliegue comercial.
-- Este repositorio contiene unicamente pesos GGUF cuantizados; no incluye los pesos originales ni el codigo de entrenamiento.
-- El repositorio ocupa 118,1 GB en total, por lo que la descarga selectiva de ficheros concretos es recomendable.
+- Sesgos conocidos: no se documentan sesgos específicos en la información proporcionada; al tratarse de un modelo base multimodal, es esperable que herede los sesgos de sus datos de entrenamiento, pero no hay datos concretos.
+- Riesgo de alucinación: no se han publicado evaluaciones de alucinación en la información disponible. Las cuantizaciones de 2 bits (Q2_K, IQ2_XXS) muestran una degradación notable (top-1 del 86-89 % frente a F32), lo que puede aumentar errores y alucinaciones en comparación con las versiones de 4 bits.
+- Limitaciones de contexto o idioma: el contexto máximo depende de la memoria disponible (32K con 24 GB, 64K con 32 GB). Los idiomas soportados no están listados en los metadatos, por lo que no se puede confirmar el soporte multilingüe.
+- Restricciones de licencia: Apache 2.0, pero el uso está sujeto a la Model Acceptable Use Policy de Thinking Machines, que puede imponer restricciones adicionales al uso comercial.
+- Caveats para producción: es obligatorio usar llama.cpp `b12611` o posterior; versiones anteriores producen salidas incorrectas con estos archivos. El drafter MTP se omite en la conversión GGUF, por lo que no se dispone de decodificación especulativa con MTP en esta versión. El proyector de visión debe cargarse por separado (`--mmproj`) para uso multimodal; para uso solo de texto hay que omitirlo.
+- La cuantización IQ3_XXS aplica block GPTQ además de la imatrix, lo que puede introducir diferencias de comportamiento respecto a las demás cuantizaciones.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Xylolabs/Inkling-2-Mini-GGUF
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Model Acceptable Use Policy: https://thinkingmachines.ai/model-acceptable-use-policy/
-- Repositorio de Xylolabs (tensix-bfp-gptq): https://github.com/XylolabsInc/tensix-bfp-gptq
-- Benchmarks completos: https://huggingface.co/Xylolabs/Inkling-2-Mini-GGUF/blob/main/BENCHMARKS.md
-- Grafico KL por tamano: https://huggingface.co/Xylolabs/Inkling-2-Mini-GGUF/resolve/main/mean-kl-by-size-dark.png
-- Grafico top-1 por tamano: https://huggingface.co/Xylolabs/Inkling-2-Mini-GGUF/resolve/main/top1-by-size-dark.png
+- Política de uso aceptable de Thinking Machines: https://thinkingmachines.ai/model-acceptable-use-policy/
+- Repositorio de herramientas de cuantización de Xylolabs (referenciado en la model card): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Benchmarks detallados (referenciado en la model card): `BENCHMARKS.md` dentro del repositorio de Hugging Face.

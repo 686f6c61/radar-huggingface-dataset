@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Mark-135M es un modelo de lenguaje especializado en la gestion de notas personales mediante llamadas a herramientas, desarrollado por el usuario gszauer. Se trata de un ajuste fino completo (full fine-tune) de SmolLM2-135M, un transformer decoder-only de 134,5 millones de parametros, disenado especificamente para interpretar instrucciones en lenguaje natural sobre ficheros Markdown y ejecutar operaciones sobre ellos a traves de once herramientas como `read`, `search`, `append` o `make`.
+Mark-135M es un modelo de lenguaje de 135 millones de parámetros desarrollado por el usuario gszauer, obtenido mediante un ajuste fino completo (full fine-tune) de SmolLM2-135M de HuggingFaceTB. Su propósito es muy específico: actuar como asistente de gestión de notas personales en archivos Markdown, interpretando peticiones en lenguaje natural ("apunta que recoja la tintorería", "¿qué me queda en la lista?") y traduciéndolas en llamadas a doce herramientas concretas (`read`, `search`, `find`, `append`, entre otras) para leer, buscar y modificar archivos.
 
-El modelo no es un asistente conversacional de proposito general: su unico cometido es guardar, buscar y modificar notas en ficheros Markdown planos. Para ello emplea un formato de conversacion propio en texto plano con cinco etiquetas especiales (`<|harness|>`, `<|user|>`, `<|assistant|>`, `<|call|>`, `<|echo|>`) y requiere un programa externo (harness) que gestione los ficheros y ejecute las herramientas. No utiliza plantilla de chat ni tool calling en formato JSON.
+A diferencia de un asistente conversacional general, Mark-135M no charla sobre otros temas ni emplea plantilla de chat o llamadas a herramientas en formato JSON. Utiliza su propio formato de conversación en texto plano con cinco etiquetas especiales (`<|harness|>`, `<|user|>`, `<|assistant|>`, `<|call|>`, `<|echo|>`), cada una de un solo token, y requiere un programa externo (harness) que gestione los archivos y ejecute las herramientas. Es la variante más pequeña de la familia Mark, que incluye también Mark-1.6B con el mismo formato y conjunto de herramientas.
 
-Su relevancia radica en que demuestra que un modelo de tan solo 135 millones de parametros puede orquestar flujos de trabajo con herramientas de forma fiable en un dominio acotado, con un coste computacional minimo. El autor lo presenta como la variante mas pequena de la familia Mark, existiendo tambien una version de 1.6B con el mismo formato y las mismas herramientas.
+Su relevancia radica en que demuestra que un modelo de 135M parámetros puede ejecutar tareas agénticas de múltiples pasos sobre archivos locales, con un archivo de pesos de unos 270 MB en safetensors y builds ONNX para ejecución en navegador mediante Transformers.js. Está publicado bajo licencia Apache 2.0 y solo soporta inglés.
 
 ## Especificaciones tecnicas
 
@@ -14,78 +14,81 @@ Su relevancia radica en que demuestra que un modelo de tan solo 135 millones de 
 |---|---|
 | Arquitectura | Transformer decoder-only (derivado de SmolLM2-135M) |
 | Parametros totales | 134.515.008 |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | Hasta 32.768 tokens en despliegue (segun ejemplo con vLLM); limite nativo no especificado |
-| Tipos de cuantizacion | No disponible (repo incluye safetensors y ONNX; no se listan cuantizaciones GGUF) |
-| Idiomas soportados | Ingles (en) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 32.768 tokens (configurado en el ejemplo de vLLM con `--max-model-len 32768`) |
+| Tipos de cuantizacion | no disponible (el repo incluye safetensors y ONNX; no se detallan cuantizaciones) |
+| Idiomas soportados | inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, ONNX |
+| Formato de pesos | safetensors, ONNX (en directorio `onnx/` para Transformers.js) |
 
 ## Arquitectura y entrenamiento
 
-Mark-135M es un ajuste fino completo de SmolLM2-135M, un transformer decoder-only de 135 millones de parametros. El modelo conserva la arquitectura del modelo base, pero sustituye el comportamiento conversacional generalista por un formato de dialogo propio en texto plano estructurado en turnos. Cada turno del asistente consiste en un breve razonamiento seguido de exactamente una llamada a herramienta (`<|call|>`) o una respuesta al usuario (`<|echo|>`), lo que fuerza al modelo a planificar antes de actuar y a producir una sola accion por turno.
+Mark-135M es un ajuste fino completo de SmolLM2-135M, un transformer decoder-only de 135 millones de parámetros. No se especifica en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. Tampoco se detallan innovaciones arquitectónicas propias: la arquitectura subyacente es la del modelo base.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. El autor indica que es un full fine-tune y que comparte formato de conversacion y conjunto de herramientas con Mark-1.6B, lo que sugiere un pipeline de entrenamiento comun para la familia. La innovacion principal no reside en la arquitectura sino en el diseno del protocolo: un formato de texto plano con etiquetas de un solo token que evita la complejidad del tool calling en JSON y permite servir el modelo con cualquier motor de completado de texto, incluyendo decodificacion determinista con temperatura 0 y parada en etiquetas especificas.
+La innovación principal es de diseño de interacción: el modelo emplea un formato de conversación en texto plano con cinco etiquetas de un solo token que marcan el turno de cada participante (harness, usuario, asistente, llamada a herramienta y respuesta final). Cada turno del asistente consiste en un pensamiento breve seguido de exactamente una llamada a herramienta o una respuesta al usuario. El modelo genera con temperatura 0, deteniéndose en las etiquetas de harness o usuario, y el harness externo ejecuta las herramientas y devuelve los resultados. Se permite un máximo de 20 llamadas por mensaje. La herramienta `find` requiere además un pequeño modelo de embeddings en el harness, aunque no se detallan sus características.
 
 ## Capacidades
 
-- Gestion de notas en ficheros Markdown: crear, leer, buscar, anadir, modificar y eliminar lineas de ficheros planos.
-- Llamada a herramientas mediante un protocolo de texto plano con once herramientas (`read`, `search`, `make`, `append`, y otras no detalladas en el extracto disponible).
-- Razonamiento de multiples pasos: cada turno incluye un pensamiento breve antes de la accion, y el modelo encadena llamadas sucesivas hasta completar la tarea.
-- Interpretacion de marcas temporales: lee la fecha y hora del mensaje del usuario para contextualizar operaciones.
-- Busqueda de texto en todos los ficheros ignorando mayusculas y minusculas, con contexto de cinco lineas alrededor de cada coincidencia.
-- Lectura parcial de ficheros por rango de lineas (por ejemplo, `read FILE 12-17`).
-- Generacion de respuestas breves al usuario (una o dos frases) tras completar las operaciones.
-- No soporta vision, audio, matematicas avanzadas ni conversacion general fuera del dominio de notas.
-- No emplea plantilla de chat ni tool calling en JSON; requiere un harness externo.
+- Generación de texto en inglés orientada a un dominio concreto: gestión de notas en Markdown.
+- Llamada a herramientas (tool calling) mediante un formato propio en texto plano, con doce herramientas como `read`, `search`, `find` y `append`.
+- Razonamiento multi-paso: cada turno incluye un pensamiento antes de la llamada, y el modelo encadena hasta 20 llamadas por mensaje.
+- Lectura y escritura de archivos Markdown con numeración de líneas (hasta 200 líneas por lectura, rangos de líneas específicos con `read FILE 12-17`).
+- Búsqueda de texto en todos los archivos, ignorando mayúsculas y mostrando hasta 20 coincidencias con contexto de 5 líneas antes y después.
+- Interpretación de marcas temporales en los mensajes del usuario (formato `Tue 2026-11-24 9:12 AM`) para conocer fecha y hora.
+- Ejecución en navegador mediante los builds ONNX y Transformers.js.
+- No soporta conversación general sobre otros temas: es un modelo de propósito único.
+- No utiliza plantilla de chat ni llamadas a herramientas en JSON.
 
 ## Casos de uso
 
-- Asistente personal de notas por linea de comandos: el modelo recibe mensajes como "apunta comprar lima" y ejecuta la secuencia de busqueda, lectura y escritura sobre ficheros Markdown locales, gestionado por un harness en Python que controla el sistema de ficheros.
-- Integracion en un bot de mensajeria: el harness conecta el modelo a un canal de chat (Telegram, Slack) y traduce los mensajes entrantes al formato de conversacion de Mark, permitiendo gestionar listas de la compra, tareas o recordatorios desde el movil.
-- Gestion de listas de tareas y compras: el modelo interpreta el formato de checkboxes (`- [ ]` / `- [x]`) y puede anadir, marcar o consultar elementos en ficheros como `groceries.md`, gracias a que lee el contenido existente antes de escribir.
-- Registro de habitos y diarios personales: con ficheros como `workout.md` con titulo y descripcion en las dos primeras lineas, el modelo localiza el fichero adecuado por su metadata y anade entradas con fecha.
-- Automatizacion de apuntes en entornos de documentacion: el harness puede exponer ficheros Markdown de un repositorio y usar el modelo para localizar y actualizar secciones concretas mediante busqueda y reemplazo de lineas.
-- Despliegue en dispositivos con recursos limitados: al ocupar aproximadamente 270 MB en safetensors y requerir muy poca VRAM, puede ejecutarse en CPU o en GPUs de gama baja para asistentes de notas offline, con latencia baja gracias a su tamano reducido.
-- Prototipado de agentes con herramientas: sirve como banco de pruebas de bajo coste para validar harnesses y protocolos de tool calling antes de migrar a Mark-1.6B en produccion.
+- Gestión de listas de la compra: el usuario dicta "añade limas a la lista" y el modelo busca primero si ya existen, lee el archivo para ver el formato (casillas `- [ ]`) y añade la entrada con `append`, confirmando después al usuario. Es adecuado porque el modelo está entrenado específicamente para este flujo de búsqueda-lectura-escritura.
+- Registro de citas y recordatorios: el usuario indica "dentista el día 14 a las 2:30" y el modelo extrae la fecha y hora de la marca temporal del mensaje para escribir la entrada en el archivo correspondiente.
+- Consultas sobre notas existentes: preguntas como "¿qué me queda en la lista?" se resuelven con `search` o `read` sobre el archivo adecuado y una respuesta breve en una o dos frases.
+- Ejecución en navegador sin backend: gracias a los builds ONNX en `onnx/`, puede integrarse en una aplicación web con Transformers.js para gestionar notas locales del usuario sin enviar datos a un servidor.
+- Asistente de notas en dispositivos con recursos limitados: con 135M parámetros y unos 270 MB en safetensors, cabe en entornos donde Mark-1.6B no es viable, como portátiles modestos o entornos edge.
+- Prototipado de agentes con herramientas: sirve como banco de pruebas para desarrollar harnesses y flujos agénticos con un modelo pequeño y de bajo coste antes de escalar a Mark-1.6B.
+- Automatización de mantenimiento de archivos Markdown: tareas como añadir elementos a listas, buscar coincidencias o leer rangos de líneas concretos dentro de un flujo controlado por el harness.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor no proporciona metricas cuantitativas (MMLU, HumanEval, GSM8K ni evaluaciones especificas de la tarea) y senala cualitativamente que Mark-135M comete mas errores que Mark-1.6B: es mas propenso a elegir el fichero equivocado, a pasar por alto peticiones enterradas en conversacion y a fallar en tareas de muchos pasos.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,3 GB en fp16 (270 MB de pesos) y en torno a 0,15 GB en int8; el modelo cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; funciona en RTX 3060, RTX 4090, A100 y H100 sin aprovechar su capacidad, y es viable en CPU.
-- Cabe en GPU consumer: si, en practicamente todas, incluidas GPUs integradas y dispositivos de borde.
-- Opciones de despliegue: vLLM (el autor documenta `vllm serve gszauer/Mark-135M --max-model-len 32768`), transformers con parada en las etiquetas `<|harness|>` y `<|user|>`, y cualquier motor de completado de texto compatible con la API de OpenAI. El repo incluye pesos ONNX para despliegue sin PyTorch.
-- Latencia y throughput estimados: no disponibles de forma numerica; por el tamano del modelo se espera latencia de decenas de milisegundos por turno en GPU y de pocos cientos de milisegundos en CPU, con generacion limitada a 4.096 tokens nuevos por turno y un maximo de 20 llamadas por mensaje.
+- VRAM estimada para inferencia: aproximadamente 270 MB en safetensors para pesos en precisión original; el consumo real depende de la cuantización y del runtime, pero por el tamaño del modelo es inferior a 1 GB en la mayoría de configuraciones.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el modelo cabe holgadamente en tarjetas como RTX 3060, RTX 4090 o incluso en CPU.
+- Cabe en GPU consumer: sí, en prácticamente cualquier GPU consumer y también en CPU.
+- Opciones de despliegue: vLLM (`vllm serve gszauer/Mark-135M --max-model-len 32768`), Transformers con `transformers`, Transformers.js en navegador mediante los builds ONNX, y cualquier servidor compatible con la API de completions de texto (endpoints compatibles según los tags del Hub).
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- Nota de despliegue: la generación debe usar temperatura 0, `max_tokens` de hasta 4096 (un turno puede escribir un archivo completo) y parada en las etiquetas de harness y usuario, con `skip_special_tokens` desactivado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Mark-135M | 134,5 M | Hasta 32.768 tokens en despliegue | Asistente de notas con herramientas, formato propio | Apache 2.0 | Hugging Face (gszauer/Mark-135M) |
-| Mark-1.6B | 1.600 M (aproximado) | No disponible | Mismo formato y herramientas, mayor fiabilidad | No disponible en la informacion | Hugging Face (gszauer/Mark-1.6B) |
-| SmolLM2-135M | 135 M | No disponible | Modelo base de proposito general | Apache 2.0 | Hugging Face (HuggingFaceTB/SmolLM2-135M) |
+| Mark-135M | 135M | 32.768 tokens | Asistente de notas con 12 herramientas, formato propio | Apache 2.0 | Hugging Face (gszauer/Mark-135M) |
+| Mark-1.6B | 1.6B (según nombre) | no disponible | Mismo formato y herramientas que Mark-135M, menos errores | no disponible | Hugging Face (gszauer/Mark-1.6B) |
+| SmolLM2-135M (base) | 135M | no disponible en esta ficha | Modelo de lenguaje general | no disponible en esta ficha | Hugging Face (HuggingFaceTB/SmolLM2-135M) |
 
-La comparacion directa mas relevante es con Mark-1.6B, del mismo autor: comparte protocolo y herramientas, pero Mark-135M es aproximadamente doce veces mas pequeno y, segun el autor, comete mas errores en seleccion de ficheros, deteccion de peticiones y tareas de multiples pasos. Frente a SmolLM2-135M, el modelo base, Mark-135M sacrifica capacidades generales de conversacion a cambio de especializacion en la tarea de gestion de notas.
+Mark-135M se diferencia de su modelo base por estar especializado en un flujo agéntico concreto con herramientas y formato propio, a costa de no servir para conversación general. Frente a Mark-1.6B, el autor indica que la variante pequeña comete más errores (elige mal el archivo, pierde peticiones entre conversación irrelevante o falla en tareas de muchos pasos) y recomienda usar 1.6B cuando haya recursos y 135M cuando no.
 
 ## Limitaciones y advertencias
 
-- Modelo de proposito unico: no mantiene conversacion sobre otros temas ni responde a preguntas generales; fuera del dominio de notas su comportamiento no esta garantizado.
-- Mayor tasa de error que Mark-1.6B: el autor advierte de fallos en la eleccion de fichero, en la deteccion de peticiones embebidas en conversacion y en tareas de muchos pasos.
-- Solo ingles: el modelo esta entrenado y evaluado unicamente en ingles; no se garantiza un comportamiento correcto en castellano ni en otros idiomas.
-- Requiere un harness externo: no funciona de forma autonoma; necesita un programa que gestione los ficheros, ejecute las herramientas y devuelva los resultados, ademas de aplicar el limite de 20 llamadas por mensaje.
-- Riesgo de inyeccion de etiquetas: cualquier texto externo (mensajes de usuario, contenido de ficheros) debe sanearse para que no contenga las cinco etiquetas del protocolo, ya que de lo contrario podria alterar el flujo de la conversacion.
-- Riesgo de alucinacion: puede afirmar que ha realizado una operacion sin que el resultado de la herramienta lo confirme, o malinterpretar el contenido de un fichero; el harness deberia validar las acciones antes de aplicarlas.
-- Formato rigido: no usa plantilla de chat ni JSON; cualquier integracion debe respetar exactamente el formato de texto plano y la convencion de fecha y hora en el mensaje del usuario.
-- Licencia Apache 2.0: permite uso comercial y modificacion con atribucion, pero el autor no ofrece garantias sobre el rendimiento en produccion.
-- Sin datos de benchmarks ni evaluacion cuantitativa publicada, lo que dificulta estimar su fiabilidad antes de desplegarlo.
+- Es un modelo de propósito único: no conversa sobre otros temas fuera de la gestión de notas.
+- Mayor tasa de errores que Mark-1.6B: más probabilidad de elegir el archivo equivocado, pasar por alto peticiones mezcladas con otra conversación o fallar en tareas de muchos pasos.
+- Solo soporta inglés.
+- No usa plantilla de chat ni llamadas a herramientas en JSON; requiere un harness externo que gestione archivos, ejecute las herramientas y devuelva resultados.
+- La herramienta `find` necesita un modelo de embeddings adicional en el harness.
+- Riesgo de inyección de etiquetas: cualquier texto externo (mensajes, contenido de archivos) no debe contener las cinco etiquetas especiales; el autor recomienda romperlas (por ejemplo `<| call |>`) antes de insertarlas en la conversación.
+- Límite de 20 llamadas por mensaje; en la vigésima se debe añadir la línea indicando que es la última llamada permitida y que responda al usuario.
+- Riesgo de alucinación no cuantificado en la información disponible; el modelo genera con temperatura 0 para reducir variabilidad.
+- La licencia Apache 2.0 permite uso comercial, pero no se detallan restricciones adicionales del autor.
+- Los datos de benchmarks y de entrenamiento no están disponibles, lo que dificulta evaluar su rendimiento frente a alternativas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/gszauer/Mark-135M
 - Modelo base SmolLM2-135M: https://huggingface.co/HuggingFaceTB/SmolLM2-135M
-- Version mayor de la familia, Mark-1.6B: https://huggingface.co/gszauer/Mark-1.6B
-- Documentacion de vLLM: https://docs.vllm.ai
+- Mark-1.6B: https://huggingface.co/gszauer/Mark-1.6B
+- Documentación de Transformers.js: https://huggingface.co/docs/transformers.js
+- Documentación de vLLM: https://docs.vllm.ai

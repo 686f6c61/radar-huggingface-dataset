@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Qwen2.5-Coder-3B-Instruct-NVFP4",
   "created_at": "2026-12-13T21:28:45.000Z",
-  "updated_at": "2026-12-16T02:18:03.000Z",
+  "updated_at": "2026-12-17T04:19:59.000Z",
   "license": "other",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 70,
+  "downloads_30d": 88,
   "trending_score": 0,
   "parameters": 3085938688,
   "parameters_human": "3.09B",
@@ -51,11 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Compute & Memory — AI Infrastructure Intelligence",
-      "url": "https://computedesk.dev/",
-      "snippet": "Qwen2.5-Coder-3B-Instruct-SafeCoder-2ep ↗. sqyhhh. 2026-11-25. 3.1B 32k ctx see model card. Self-host / no API quoteFAST · 550 tok/s. Test on my rig →. Gemma- ..."
-    }
-  ]
+  "sources": []
 }

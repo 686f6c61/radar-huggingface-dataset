@@ -2,92 +2,101 @@
 
 ## Resumen
 
-FIBO Semantic Layer Mapper v2 es un ajuste fino (LoRA) de Qwen/Qwen3-4B-Instruct-2507, desarrollado por Tony Esposito (anespo28), que convierte el DDL SQL de una tabla bancaria en un fragmento de ontología OWL en Turtle, alineado con FIBO (Financial Industry Business Ontology) e importable por AWS Context y el AWS Context Ontology Accelerator. El modelo resuelve el paso mas costoso de la construccion de una capa semantica: mapear tablas fisicas a conceptos de negocio gobernados, tarea que hasta ahora realizaban manualmente los data stewards.
+fibo-semantic-mapper-qwen3-4b-v2 es un ajuste fino (LoRA) del modelo Qwen3-4B-Instruct-2507, publicado por Tony Esposito (usuario anespo28) y orientado a una tarea muy concreta: leer el DDL SQL de una tabla bancaria y generar un fragmento de ontologia OWL en Turtle, alineado con FIBO (Financial Industry Business Ontology) e integrado con mapeos R2RML compatibles con AWS Context y su Ontology Accelerator. El modelo resuelve el cuello de botella de construir capas semanticas gobernadas para agentes de IA, donde un data steward debe revisar la propuesta generada antes de su aprobacion.
 
-La version v2 introduce un cambio clave: el prompt incluye una lista de hasta 32 conceptos FIBO candidatos recuperados previamente, y el modelo solo puede anclar la tabla a conceptos de esa lista. Segun el autor, v1 generaba URIs FIBO inexistentes en la mitad de los casos sobre entidades bancarias no vistas en entrenamiento; v2 escribe unicamente URIs reales. El modelo tiene 4.022.468.096 parametros y se distribuye con licencia Apache 2.0.
+La version v2 introduce una mejora clave: el prompt incluye una lista de 32 conceptos FIBO candidatos recuperados por solapamiento de etiquetas, y el modelo solo puede fundamentar la tabla en conceptos de esa lista. Segun el autor, esto elimina el problema de v1, que inventaba URIs FIBO inexistentes en aproximadamente la mitad de los casos sobre entidades bancarias no vistas en entrenamiento.
 
-El autor afirma que, tras una busqueda en el Hugging Face Hub en diciembre de 2026, no encontro otro modelo o dataset abierto para generacion de R2RML u ontologias de AWS Context, por lo que lo presenta como el primer modelo abierto entrenado para producir fragmentos de ontologia listos para AWS Context. Es una herramienta de nicho, orientada a equipos de datos en banca que construyen capas semanticas para agentes de IA.
+El autor afirma que una busqueda en Hugging Face Hub en diciembre de 2026 no encontro otro modelo o dataset abierto para generacion de ontologias R2RML o AWS Context, por lo que lo presenta como el primer modelo abierto entrenado para producir fragmentos de ontologia listos para AWS Context. El modelo se distribuye bajo licencia Apache 2.0 y solo declara soporte de ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer decoder-only (base Qwen3-4B-Instruct-2507) con adaptador LoRA |
-| Parametros totales | 4.022.468.096 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base Qwen3-4B-Instruct-2507; no declarada en la model card) |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (repo de 16,1 GB) |
+| Parametros totales | No disponible (el autor no publica el recuento verificado; el modelo base Qwen3-4B-Instruct-2507 tiene aproximadamente 4.000 millones) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; no se documentan GGUF ni cuantizaciones) |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
+| Tamano del repositorio | 8,1 GB |
+| Modelo base | Qwen/Qwen3-4B-Instruct-2507 |
+| Dataset de entrenamiento | anespo28/fibo-semantic-mapper |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-4B-Instruct-2507, un transformer decoder-only de 4.000 millones de parametros, y se adapta mediante LoRA para una tarea de generacion estructurada: producir Turtle valido con clases OWL, propiedades de datos y objetos, anotaciones `rdfs:label`, `skos:altLabel` y `skos:closeMatch`, y un `rr:TriplesMap` R2RML. El pipeline de inferencia combina recuperacion y generacion: `fibo_candidates.py` divide nombres de tabla y columna, expande abreviaturas con un glosario (`data/abbreviations.json`) y ordena aproximadamente 3.000 conceptos FIBO por solapamiento de etiquetas; el modelo recibe el namespace, los 32 candidatos y el DDL, y genera el fragmento. Segun el autor, en los conjuntos de prueba el concepto FIBO correcto aparece entre los 32 candidatos en el 96-100% de los casos.
+El modelo parte de Qwen3-4B-Instruct-2507, un transformer decoder-only de la familia Qwen3, y se adapta mediante LoRA (Low-Rank Adaptation). No se han publicado en la informacion disponible detalles sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO durante el ajuste. El dataset asociado se identifica como `anespo28/fibo-semantic-mapper`.
 
-No se documentan en la model card el numero de tokens de entrenamiento, la composicion exacta del dataset (`anespo28/fibo-semantic-mapper`) ni si se aplicaron tecnicas de RLHF o DPO. La innovacion tecnica principal es el anclaje restringido a candidatos: el modelo solo puede emitir URIs FIBO presentes en la lista recuperada, lo que elimina las alucinaciones de URIs observadas en v1. La validacion posterior (`src/validate.py`) aplica las comprobaciones estructurales de AWS Context y verifica que cada URI FIBO exista.
+La innovacion tecnica principal es el flujo de recuperacion-aumentada que acompaña al modelo: un script (`fibo_candidates.py`) divide los nombres de tabla y columna, expande abreviaturas con un glosario (`data/abbreviations.json`) y clasifica aproximadamente 3.000 conceptos FIBO por solapamiento de etiquetas, devolviendo los 32 candidatos mas relevantes que se inyectan en el prompt. Segun el autor, el concepto FIBO correcto aparece entre esos 32 candidatos en el 96-100% de los casos en los conjuntos de prueba. La generacion se valida despues con `validate.py`, que aplica las comprobaciones estructurales de AWS Context y verifica que cada URI FIBO referenciada existe realmente.
+
+El formato de salida es Turtle con una `owl:Class` por tabla (subclase de FIBO), una propiedad por columna de negocio con `rdfs:label`, `skos:altLabel` (nombre fisico de columna), dominio, rango y `skos:closeMatch` a FIBO, un `rr:TriplesMap` de R2RML y un comentario final que lista las columnas tecnicas no mapeadas. Los nombres de propiedad siguen el patron `<entidad>_<propiedadCamelCase>` y los identificadores son ASCII.
 
 ## Capacidades
 
-- Generacion de ontologias OWL en sintaxis Turtle a partir de DDL SQL de tablas bancarias.
-- Anclaje a FIBO mediante `rdfs:subClassOf` y `skos:closeMatch`, restringido a los conceptos candidatos incluidos en el prompt.
+- Generacion de fragmentos de ontologia OWL en Turtle a partir de DDL SQL de tablas bancarias.
+- Fundamentacion (grounding) restringida a una lista de conceptos FIBO candidatos proporcionada en el prompt, evitando URIs inventadas.
 - Generacion de mapeos R2RML (`rr:TriplesMap`, `rr:logicalTable`, `rr:subjectMap`, `rr:predicateObjectMap`) con tipos xsd exactos.
-- Anotacion semantica: `rdfs:label`, `skos:definition`, `skos:altLabel` con el nombre fisico de columna.
-- Distincion entre columnas de negocio y columnas tecnicas o de auditoria, que se listan como no mapeadas en un comentario final.
-- Convenciones de nombres de propiedad en la forma `<entidad>_<camelCaseProperty>` e identificadores ASCII, segun lo que exige el Context Ontology Accelerator.
-- Capacidades conversacionales y de generacion de texto heredadas del modelo base, aunque no son el objetivo del ajuste.
-- No se documentan capacidades de vision, audio, tool calling ni modo de razonamiento explicito; las etiquetas think del modelo base no se mencionan en la model card.
+- Anotaciones semanticas: `rdfs:label`, `skos:definition`, `skos:altLabel` y `skos:closeMatch`.
+- Identificacion y listado de columnas tecnicas o de auditoria que no deben mapearse.
+- Cumplimiento del formato documentado por AWS Context Ontology Accelerator para ontologias importadas.
+- Soporte de conversacion y generacion de texto (pipeline `text-generation`, tag `conversational`).
+- Capacidad de razonamiento multilingue: no disponible (solo ingles declarado).
+- Soporte de tool calling, function calling, agentes o vision: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Construccion de capas semanticas en banca: un equipo de datos pasa el DDL de sus tablas de prestamos, tarjetas o cuentas y obtiene un borrador de ontologia FIBO que un data steward revisa antes de publicarlo en AWS Context.
-- Migracion de catalogos de datos a AWS Context: el modelo genera los fragmentos OWL y R2RML que se importan mediante `IngestOntologyFromS3` tras solicitar una URL prefirmada de S3, reduciendo el trabajo manual de mapeo.
-- Documentacion automatica de esquemas legacy: tablas con nombres abreviados como `core.LN_MSTR` o columnas como `LN_ORIG_DT` se traducen a conceptos de negocio legibles y enlazados a la ontologia de industria.
-- Generacion de mapeos R2RML para motores de consulta: el `rr:TriplesMap` producido permite que un motor R2RML materialice los datos de la tabla como tripletas RDF enlazadas a FIBO.
-- Alimentacion de agentes de IA con significado gobernado: los agentes que consultan datos bancarios reciben definiciones consistentes de conceptos como "loan", "borrower" u "outstanding balance" y saben donde viven en el esquema fisico.
-- Estandarizacion entre dominios de un mismo banco: al sustituir el glosario de abreviaturas por el diccionario de datos propio de la entidad, el mismo pipeline se reutiliza para distintos sistemas fuente.
-- Auditoria de cobertura ontologica: el comentario final con columnas no mapeadas sirve para detectar campos tecnicos o de negocio que aun no tienen representacion en la capa semantica.
+- Construccion asistida de capas semanticas bancarias: a partir del DDL de un esquema como `core.LN_MSTR`, el modelo propone una clase OWL subclase de FIBO, propiedades por columna y un TriplesMap R2RML que un data steward revisa y aprueba antes de su publicacion. Es adecuado porque el flujo de recuperacion de candidatos garantiza que las URIs FIBO generadas existen.
+- Integracion con AWS Context: el Turtle generado sigue las convenciones del Ontology Accelerator (OWL en Turtle, R2RML con `rr:class`, `rr:tableName` como identificador SQL, tipos xsd exactos), por lo que puede importarse mediante `IngestOntologyFromS3` tras solicitar una URL prefirmada de S3.
+- Documentacion automatica de diccionarios de datos: el modelo traduce nombres cripticos como `LN_ORIG_DT` a etiquetas legibles ("origination date of a Loan") y las vincula a conceptos FIBO, acelerando la creacion de glosarios de negocio.
+- Gobierno de datos y linaje: al producir mapeos R2RML con dominio y rango explicitos, el modelo facilita la trazabilidad entre columnas fisicas y conceptos de negocio, util en auditorias y cumplimiento regulatorio del sector financiero.
+- Alimentacion de agentes de IA con contexto gobernado: los fragmentos generados definen que es un "prestamo", un "prestatario" o un "saldo pendiente" y donde viven en los datos, permitiendo que agentes de consulta operen sobre una capa semantica controlada en lugar de texto libre.
+- Prototipado rapido de ontologias en entornos de prueba: el modelo permite generar borradores de ontologia para un esquema bancario completo en minutos, que despues se validan con `validate.py` antes de cualquier importacion real.
+- Personalizacion por entidad: el glosario de abreviaturas (`data/abbreviations.json`) puede sustituirse por el diccionario de datos propio del banco, adaptando la recuperacion de candidatos FIBO al vocabulario interno de la organizacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta una metrica del recuperador, no del modelo: el concepto FIBO correcto aparece entre los 32 candidatos en el 96-100% de los casos en los conjuntos de prueba.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta una metrica interna del pipeline de recuperacion: el concepto FIBO correcto aparece entre los 32 candidatos en el 96-100% de los casos en los conjuntos de prueba, y que v2 elimina las URIs FIBO inexistentes que v1 generaba aproximadamente la mitad de las veces sobre entidades no vistas en entrenamiento. No hay datos de MMLU, HumanEval, GSM8K ni de evaluacion cuantitativa de la calidad de la ontologia generada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16/bf16: aproximadamente 8-9 GB para los 4.022 millones de parametros, mas overhead de activaciones y cache KV.
-- En cuantizacion de 8 bits: en torno a 4-5 GB; en 4 bits: en torno a 2,5-3,5 GB (estimaciones, no verificadas por el autor).
-- GPU recomendadas: A100, H100 o L40S para despliegue en produccion con concurrencia; RTX 4090, RTX 3090 o RTX A6000 para desarrollo.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas en fp16 y en tarjetas de 4-6 GB con cuantizacion, siempre que se genere una variante GGUF o similar (no publicada en el repo).
-- Opciones de despliegue: transformers con el adaptador LoRA sobre el modelo base; vLLM, TGI o llama.cpp/Ollama requeririan fusionar el adaptador y, en el caso de llama.cpp, convertir a GGUF.
-- Latencia y throughput: no disponibles. La tarea genera salidas Turtle de extension moderada (una clase, varias propiedades y un TriplesMap), por lo que la latencia dependera mas del numero de tokens de salida que de la carga del modelo.
+- VRAM estimada para inferencia: no disponible de forma verificada. El autor advierte explicitamente que el recuento de parametros no esta verificado y que no debe inferirse tamano de pesos ni VRAM a partir de el. Como referencia, el modelo base Qwen3-4B-Instruct-2507 en precision completa (bf16) requeriria del orden de 8-10 GB de VRAM, y en cuantizacion de 4 bits del orden de 3-4 GB, pero estos valores son estimaciones basadas en el modelo base y no en datos publicados del adaptador.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no disponible de forma verificada; por el tamano del modelo base (4B), es plausible que quepa en GPUs de consumo con 8-16 GB de VRAM, pero el autor no lo confirma.
+- Opciones de despliegue: la model card documenta el uso con `transformers` (`AutoModelForCausalLM`, `AutoTokenizer`) y `torch`, cargando los scripts `fibo_candidates.py` y `validate.py` del repositorio de dataset. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| fibo-semantic-mapper-qwen3-4b-v2 | 4,02 B | no disponible | DDL → ontologia FIBO + R2RML para AWS Context | apache-2.0 | Hugging Face |
-| fibo-concept-extractor-qwen3-4b | no disponible | no disponible | texto → conceptos FIBO | no disponible | Hugging Face (anespo28) |
-| Qwen3-4B-Instruct-2507 (base) | 4,02 B | no disponible | generacion de texto general | apache-2.0 | Hugging Face (Qwen) |
+| fibo-semantic-mapper-qwen3-4b-v2 | No verificado (base 4B) | No disponible | DDL SQL a ontologia OWL/R2RML (AWS Context) | Apache 2.0 | Hugging Face (57 descargas, 1 like) |
+| fibo-concept-extractor-qwen3-4b | No disponible | No disponible | Texto a conceptos FIBO | No disponible | Hugging Face (mismo autor) |
+| Qwen3-4B-Instruct-2507 | ~4B | No disponible | Generacion de texto general | No disponible en la informacion | Hugging Face |
+| Otros modelos para generacion de ontologias R2RML o AWS Context | No disponible | No disponible | No disponible | No disponible | El autor afirma no encontrar ninguno en diciembre de 2026 |
 
-No se conocen otros modelos abiertos comparables para generacion de R2RML u ontologias de AWS Context; el propio autor indica que una busqueda en el Hub en diciembre de 2026 no encontro alternativas. El modelo complementario del mismo autor, fibo-concept-extractor-qwen3-4b, cubre el paso anterior del pipeline (extraccion de conceptos FIBO a partir de texto).
+El autor declara que una busqueda en Hugging Face Hub en diciembre de 2026 no encontro otro modelo o dataset abierto para generacion de ontologias R2RML o AWS Context, por lo que no existen comparables directos conocidos. El modelo hermano `fibo-concept-extractor-qwen3-4b` cubre el paso previo del pipeline (texto a conceptos FIBO) y esta pensado para combinarse con este.
 
 ## Limitaciones y advertencias
 
-- Dominio muy restringido: disenado para tablas bancarias y ontologia FIBO; fuera de ese ambito su utilidad es marginal.
-- Solo ingles: la model card declara unicamente `en`; no hay evidencia de soporte para castellano ni otros idiomas.
-- Riesgo de alucinacion mitigado pero no eliminado: el anclaje a candidatos evita URIs FIBO inexistentes, pero el recuperador puede omitir el concepto correcto (hasta un 4% de los casos segun el autor) y el modelo puede asignar propiedades o dominios incorrectos.
-- Calidad dependiente del glosario: las abreviaturas se expanden con `data/abbreviations.json`; si no se sustituye por el diccionario de datos de la entidad, la recuperacion de candidatos se degrada.
-- Compatibilidad con AWS Context no verificada en un namespace real: las comprobaciones provienen de la documentacion publica y de `validate.py`, pero el autor reconoce que la salida no se ha importado aun en un entorno AWS Context en produccion.
-- Requiere revision humana: el flujo esta pensado como propuesta que un data steward valida, no como salida automatica sin supervision.
-- Sin datos publicados de benchmarks, cuantizaciones ni contexto maximo; el rendimiento en produccion debe medirse en cada despliegue.
-- Licencia Apache 2.0 permisiva para uso comercial, pero el modelo base Qwen3-4B-Instruct-2507 y la ontologia FIBO tienen sus propias condiciones que conviene revisar.
-- Repositorio con 0 descargas y 1 like en el momento de la consulta: ecosistema de validacion muy limitado.
+- Estado de validacion limitado: el modelo se ha probado con AWS Context en un entorno de prueba, pero la salida no se ha importado aun en un namespace real de AWS Context ni se ha usado en produccion. El autor indica que esto no constituye un uso en produccion ni un respaldo de AWS.
+- Alucinacion de URIs: aunque v2 restringe la fundamentacion a los 32 candidatos del prompt, el riesgo de URIs incorrectas no es cero; por eso el flujo recomienda validar siempre con `validate.py` antes de importar.
+- Dependencia del pipeline de recuperacion: la calidad de la ontologia depende de que el concepto FIBO correcto este entre los 32 candidatos (96-100% segun el autor) y de que el glosario de abreviaturas se adapte al diccionario de datos de cada organizacion.
+- Solo ingles: el modelo declara unicamente el idioma `en`; no hay soporte multilingue documentado.
+- Ambito muy estrecho: entrenado especificamente para DDL bancario a ontologia FIBO/R2RML; no debe esperarse buen rendimiento en otras tareas de generacion de texto o codigo.
+- Requiere revision humana: el autor plantea el modelo como generador de borradores que un data steward revisa, no como sustituto de gobierno de datos.
+- Datos de entrenamiento no publicados: no se documentan el numero de tokens, la composicion del dataset ni las tecnicas de alineacion empleadas.
+- Recuento de parametros sin verificar: el autor advierte que no debe inferirse tamano de pesos ni VRAM a partir del recuento de parametros.
+- Repositorio de 8,1 GB: el tamano del repo (que incluye el modelo base y los artefactos asociados) implica requisitos de almacenamiento y descarga considerables.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/anespo28/fibo-semantic-mapper-qwen3-4b-v2
+- Hugging Face del modelo: https://huggingface.co/anespo28/fibo-semantic-mapper-qwen3-4b-v2
 - Dataset de entrenamiento: https://huggingface.co/datasets/anespo28/fibo-semantic-mapper
-- Modelo complementario (extraccion de conceptos FIBO): https://huggingface.co/anespo28/fibo-concept-extractor-qwen3-4b
+- Script de recuperacion de candidatos: https://huggingface.co/datasets/anespo28/fibo-semantic-mapper/blob/main/src/fibo_candidates.py
+- Script de validacion: https://huggingface.co/datasets/anespo28/fibo-semantic-mapper/blob/main/src/validate.py
+- Modelo hermano (extractor de conceptos FIBO): https://huggingface.co/anespo28/fibo-concept-extractor-qwen3-4b
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
 - AWS Context Ontology Accelerator: https://github.com/aws/context-ontology-accelerator
-- Especificacion FIBO (EDM Council): https://spec.edmcouncil.org/fibo/ontology/
+- FIBO (Financial Industry Business Ontology): https://spec.edmcouncil.org/fibo/ontology/

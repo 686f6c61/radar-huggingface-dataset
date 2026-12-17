@@ -2,89 +2,80 @@
 
 ## Resumen
 
-FrontFinder es un conjunto de modelos en Keras desarrollados por el usuario aaaTman para la deteccion automatica de estructuras meteorologicas sinopticas y de mesoescala sobre una rejilla global de 0,25 grados. El modelo identifica frentes (frio, calido, estacionario y ocluido), lineas secas, vaguadas, vaguadas tropicales y lineas de inestabilidad a partir de campos de prediccion numerica del tiempo (NWP) del modelo IFS de ECMWF en su flujo de datos abiertos.
+FrontFinder es un conjunto de modelos de aprendizaje profundo implementados en Keras que detectan características meteorológicas sinópticas y mesoescalares (frentes, vaguadas y líneas secas) sobre una rejilla global de 0,25° a partir de campos de predicción numérica del tiempo. Lo desarrolla el usuario aaaTman y forma parte del proyecto ai2es/fronts, con un servicio activo en fronts.espr.ai.
 
-Tecnicamente se trata de una red neuronal convolucional 2D de tipo UNet3+ que recibe una pila plana de 28 canales (o 27 en la version 2.0.1) y produce probabilidades por pixel para nueve clases, incluida la clase de fondo. La entrada combina cuatro variables en seis niveles de presion (1000, 925, 850, 700, 500 y 300 hPa) mas cuatro variables de superficie, normalizadas internamente mediante una capa de Rescaling, de modo que el modelo acepta directamente unidades fisicas.
+El modelo principal es una red 2D UNet3+ que recibe 28 canales (o 27 en las versiones más recientes) procedentes de los datos abiertos del IFS de ECMWF: temperatura potencial equivalente, componentes u y v del viento y humedad específica en seis niveles de presión (1000, 925, 850, 700, 500 y 300 hPa), además de viento a 10 m, punto de rocío a 2 m y geopotencial de superficie. La salida es una clasificación por píxel en ocho clases (fondo, frente frío, frente cálido, frente estacionario, frente ocluido, línea seca, vaguada, vaguada tropical y línea de inestabilidad).
 
-Su relevancia radica en que sustituye o complementa la identificacion manual de frentes en cartas sinopticas por un pipeline reproducible y desplegado en produccion (fronts.espr.ai), con licencia CC0-1.0 que permite uso comercial sin restricciones. El repositorio es pequeno (0,1 GB) y la inferencia se realiza por parches solapados con fusion posterior.
+Su relevancia radica en que automatiza la identificación de fenómenos frontales sobre datos operativos globales, una tarea tradicionalmente manual en los centros de predicción. La licencia CC0-1.0 permite uso sin restricciones, incluido comercial. El repositorio ocupa 0,1 GB y acumula 208 descargas.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | UNet3+ convolucional 2D |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de segmentacion por pixel sobre rejilla 721 x 1440) |
-| Tipos de cuantizacion | no disponible (pesos Keras nativos, sin variantes GGUF publicadas) |
-| Idiomas soportados | ingles (documentacion y etiquetas); el modelo no procesa texto |
+| Arquitectura | 2D UNet3+ convolucional (Keras) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (entrada es una rejilla espacial 721 x 1440, 0,25°) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | inglés (etiquetas y documentación); la tarea es meteorológica, no lingüística |
 | Licencia | CC0-1.0 |
-| Formato de pesos | `.keras` (Keras v3); fichero auxiliar `.npy` float32 para geopotencial de superficie |
+| Formato de pesos | Keras (`.keras`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una UNet3+ completamente convolucional que opera en 2D sobre la rejilla IFS de 0,25 grados (721 x 1440 celdas). La entrada es un tensor plano de 28 canales en la version 2.0.0: temperatura potencial equivalente, componente u del viento, componente v del viento y humedad especifica en seis niveles de presion (24 canales), mas viento a 10 m (u y v), temperatura de punto de rocio a 2 m y geopotencial de superficie (4 canales). La version 2.0.1 elimina el punto de rocio y queda en 27 canales, manteniendo el orden del resto. La normalizacion esta embebida en el grafo mediante una capa Rescaling, por lo que las entradas se proporcionan en unidades fisicas.
+FrontFinder emplea una red 2D UNet3+ que procesa una entrada plana de 28 canales (v2.0.0) o 27 canales (v2.0.1 y v2.0.2) sobre la rejilla de 0,25° de los datos abiertos del IFS de ECMWF (721 x 1440 píxeles). La red incluye su propia capa de normalización (Rescaling), por lo que las entradas se proporcionan en unidades físicas. Los campos de entrada son temperatura potencial equivalente (derivada de los campos del IFS), componentes u y v del viento y humedad específica en seis niveles de presión, más viento a 10 m, punto de rocío a 2 m (solo en v2.0.0) y geopotencial de superficie (obtenido de ERA5, suministrado como archivo `.npy` estático).
 
-La salida son probabilidades por pixel para nueve clases (fondo, frente frio, frente calido, frente estacionario, frente ocluido, linea seca, vaguada, vaguada tropical y linea de inestabilidad). El geopotencial de superficie no forma parte del flujo en tiempo real de IFS open-data y se suministra como campo estatico ERA5 (`geopotential_at_surface_era5_0p25deg.npy`, float32, shape 721 x 1440, latitud de 90 a -90, longitud de 0 a 359,75). No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se emplearon tecnicas de ajuste fino como RLHF o DPO; tampoco se especifican funciones de perdida ni estrategias de aumento de datos.
+El entrenamiento utiliza etiquetas de frentes procedentes de archivos XML sinópticos (2006-2025), con dilatación de 1 píxel y pooling de 25 km en la función de pérdida. La versión v2.0.2 corrige un defecto de las etiquetas antiguas (USAD), que casi no contenían frentes entre 0°E y 10°E (155 píxeles frente a 123.944 en 350-360°E para 2019 a 30-60°N). El entrenamiento aplica parada temprana tras 12 épocas sin mejora en la pérdida de validación. No se especifica el número de tokens ni si hubo RLHF/DPO, al tratarse de una tarea de segmentación y no de modelado de lenguaje.
 
 ## Capacidades
 
-- Segmentacion semantica por pixel de estructuras frontales y de mesoescala sobre rejillas globales de 0,25 grados.
-- Deteccion de frentes frios, calidos, estacionarios y ocluidos.
-- Deteccion de lineas secas (drylines), vaguadas, vaguadas tropicales y lineas de inestabilidad.
-- Consumo directo de campos IFS en unidades fisicas gracias a la capa de normalizacion interna.
-- Procesamiento de dominios grandes mediante parches solapados con fusion (blending) en el pipeline de servicio.
-- Version sin punto de rocio (v2.0.1) para escenarios donde ese campo no esta disponible en la fuente de datos.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni procesamiento de texto o audio.
-- No dispone de modo de razonamiento explicito ni de capacidades multimodales mas alla de la entrada de campos meteorologicos.
+- Segmentación semántica por píxel de ocho clases meteorológicas: fondo, frente frío, frente cálido, frente estacionario, frente ocluido, línea seca, vaguada, vaguada tropical y línea de inestabilidad (esta última no se usa en el producto servido).
+- Detección de frentes y vaguadas sobre rejilla global de 0,25° a partir de campos de PNT.
+- Procesamiento de dominios grandes mediante parches solapados con blending.
+- Integración con datos operativos del IFS de ECMWF en tiempo real.
+- Normalización interna de entradas en unidades físicas.
+- No dispone de capacidades de generación de texto, código, matemáticas, visión, tool calling ni razonamiento multi-paso; es un modelo de visión por computador aplicado a campos meteorológicos.
 
 ## Casos de uso
 
-- Generacion automatica de cartas sinopticas: el modelo produce mascaras de frentes y vaguadas sobre la rejilla global, lo que permite emitir cartas meteorologicas operativas sin intervencion manual y con actualizacion por ciclo de IFS.
-- Verificacion y control de calidad de analisis manuales: comparar la salida del modelo con frentes dibujados por analistas permite detectar discrepancias sistematicas y cuantificar el error humano en la identificacion frontal.
-- Alimentacion de sistemas de prediccion de impacto: las mascaras de frentes frios y lineas de inestabilidad sirven como predictores en modelos de riesgo de conveccion, precipitacion intensa o viento racheado.
-- Investigacion climatica: aplicar el modelo a reanalisis ERA5 o a salidas de modelos climaticos para construir climatologias de frecuencia y desplazamiento de frentes a lo largo de decadas.
-- Docencia y divulgacion meteorologica: generar visualizaciones coherentes y reproducibles de estructuras frontales a partir de campos NWP para materiales formativos.
-- Integracion en pipelines GeoZarr: el pipeline de servicio descrito en fronts.espr.ai produce salidas GeoZarr, lo que facilita su consumo en visores web y sistemas de informacion geografica.
-- Deteccion de lineas secas en regiones aridas: la clase especifica de dryline permite monitorizar condiciones de riesgo de incendio o de conveccion seca en zonas como el suroeste de Estados Unidos o el norte de Africa.
+- Predicción operativa de frentes: el modelo clasifica cada píxel de la rejilla global 0,25° en tipos de frente, permitiendo generar automáticamente mapas frontales a partir de los campos del IFS sin intervención manual.
+- Verificación y post-proceso de modelos numéricos: comparar los frentes detectados por el modelo con análisis sinópticos de referencia para evaluar la coherencia de la predicción.
+- Alimentación de pipelines GeoZarr: la salida por píxel se sirve como producto geoespacial (fronts.espr.ai), integrándose en visores y sistemas de alerta.
+- Investigación climática y climatológica: aplicar el modelo a reanálisis o archivos históricos para construir series temporales de frecuencia y localización de frentes.
+- Detección de líneas secas y vaguadas tropicales: útil en regiones como el oeste de África o el sur de Asia, donde estos fenómenos condicionan la convección y las precipitaciones.
+- Sistemas de alerta temprana: la identificación automática de frentes fríos y ocluidos permite activar avisos de cambio brusco de tiempo con antelación.
+- Análisis de rejillas de alta resolución: al procesar dominios grandes por parches solapados con blending, puede aplicarse a recortes regionales de interés sin perder coherencia en los bordes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que v2.0.2 no tiene puntuaciones de evaluación publicadas y que, hasta que se publiquen, no debe asumirse que supere a v2.0.1. Se menciona que, evaluado frente a las etiquetas antiguas y nuevas en 2019, v2.0.1 cambia como máximo 0,004 de CSI para cada tipo de frente, por lo que la corrección de etiquetas apenas altera las puntuaciones de dominio completo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el tamano del repositorio (0,1 GB) sugiere un modelo de pocos millones de parametros, pero no se confirma.
-- GPU recomendadas: no disponible. Al ser un modelo convolucional 2D sobre rejillas de 721 x 1440, se beneficia de GPU con memoria suficiente para procesar parches; no se especifican modelos concretos.
-- Compatibilidad con GPU de consumo: probable en tarjetas con suficiente VRAM para el tamano de parche utilizado, pero no confirmado en la documentacion.
-- Opciones de despliegue: carga mediante `keras.saving.load_model`; el pipeline de servicio con troceado, ingesta IFS, calculo de variables derivadas y salida GeoZarr se describe en fronts.espr.ai. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 0,1 GB, pero no se detalla el tamaño de los pesos ni el consumo de memoria en ejecución.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: carga mediante `keras.saving.load_model`; el pipeline de servicio (tiling, ingesta del IFS, variables derivadas y salida GeoZarr) se describe en fronts.espr.ai. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entrada | Clases de salida | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| FrontFinder (v2.0.0 / v2.0.1) | UNet3+ 2D, Keras | 28 / 27 canales en rejilla 0,25 grados | 9 (8 utiles en producto) | CC0-1.0 | Hugging Face, servicio en fronts.espr.ai |
-| Modelos comparables de deteccion frontal | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de informacion sobre modelos alternativos de deteccion frontal en la documentacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa.
+No disponible. No se han proporcionado datos de modelos comparables de detección automática de frentes en la información disponible.
 
 ## Limitaciones y advertencias
 
-- La clase de linea de inestabilidad se entrena pero no se utiliza en el producto servido; su fiabilidad no esta validada en produccion.
-- El modelo depende del geopotencial de superficie ERA5 como entrada estatica; un desajuste en la convencion (m² s⁻² frente a metros) o en la orientacion de la rejilla produce errores silenciosos.
-- La version 2.0.0 requiere punto de rocio a 2 m, campo que puede no estar disponible en todas las fuentes; la 2.0.1 elimina esa dependencia a costa de perder informacion de humedad de superficie.
-- No se documentan sesgos conocidos, tasas de acierto ni matrices de confusion, lo que impide evaluar su comportamiento diferencial por region, estacion o tipo de frente.
-- Riesgo de alucinacion en el sentido de falsos positivos en regiones con estructuras debiles o mal resueltas por la rejilla de 0,25 grados; no cuantificado en la informacion disponible.
-- La resolucion de 0,25 grados limita la deteccion de estructuras de mesoescala fina, como lineas secas estrechas o frentes de rafaga.
-- El modelo esta documentado en ingles y no procesa lenguaje natural; no aplican limitaciones idiomaticas de generacion de texto.
-- La licencia CC0-1.0 permite uso comercial sin restricciones, pero se exige atribucion a ERA5 y a ECMWF open data por el uso de sus campos de entrada.
-- No se especifican garantias de calibracion de las probabilidades por pixel ni umbrales operativos recomendados.
+- v2.0.2 carece de puntuaciones de evaluación publicadas; no debe asumirse que mejore a v2.0.1 hasta que se publiquen.
+- La clase "línea de inestabilidad" está presente en el entrenamiento pero no se utiliza en el producto servido.
+- v2.0.0 requiere el campo de punto de rocío a 2 m; v2.0.1 y v2.0.2 lo eliminan, por lo que hay que ajustar la pila de entrada (28 frente a 27 canales) según la versión.
+- El geopotencial de superficie no forma parte del flujo en tiempo real del IFS; debe suministrarse el archivo estático `geopotential_at_surface_era5_0p25deg.npy` (float32, forma 721 x 1440, latitud 90 a -90, longitud 0 a 359,75).
+- Las etiquetas antiguas (USAD) perdían casi todos los frentes entre 0°E y 10°E; solo v2.0.2 corrige este problema.
+- La licencia CC0-1.0 no impone restricciones de uso comercial, pero se solicita atribuir ERA5 y los datos abiertos de ECMWF.
+- Riesgo de sesgo y alucinación: no disponible; al ser un modelo de segmentación, el riesgo se traduce en falsos positivos o negativos en la detección de frentes, no en texto generado.
+- Limitaciones de idioma: no aplica; el modelo opera sobre campos numéricos, no sobre texto.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/aaaTman/FrontFinder
-- Servicio desplegado y documentacion del pipeline: https://fronts.espr.ai
-- ECMWF IFS open data: https://www.ecmwf.int/en/forecasts/datasets/open-data
-- ERA5 (Copernicus Climate Change Service): https://cds.climate.copernicus.eu/datasets/reanalysis-era5-single-levels
-- ARCO-ERA5 (archivo publico con `geopotential_at_surface`): https://github.com/google-research/arco-era5
+- Hugging Face: https://huggingface.co/aaaTman/FrontFinder
+- Archivo v2.0.2: https://huggingface.co/aaaTman/FrontFinder/resolve/v2.0.2/v2.0.2.keras
+- Código: https://github.com/ai2es/fronts (release v2.0.2)
+- Servicio: https://fronts.espr.ai

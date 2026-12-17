@@ -5,7 +5,7 @@
   "author": "SimpleTuner",
   "url": "https://huggingface.co/SimpleTuner/hdit-plus-512px-edit-moe-10e",
   "created_at": "2026-12-08T08:09:30.000Z",
-  "updated_at": "2026-12-16T06:03:57.000Z",
+  "updated_at": "2026-12-17T06:14:20.000Z",
   "license": "other",
   "license_family": "oss",
   "pipeline_tag": "text-to-image",
@@ -31,8 +31,8 @@
   "trending_score": 0,
   "parameters": 1409299209,
   "parameters_human": "1.41B",
-  "storage_bytes": 3072169096485,
-  "storage_human": "3072.2 GB",
+  "storage_bytes": 3343267417513,
+  "storage_human": "3343.3 GB",
   "context_length": null,
   "base_model": "SimpleTuner/hdit-plus-512px-edit",
   "formats": [
@@ -48,16 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Wikipedia",
-      "url": "https://www.wikipedia.org/",
-      "snippet": "Wikipedia is a free online encyclopedia, created and edited by volunteers around the world and hosted by the Wikimedia Foundation."
-    },
-    {
-      "title": "Wikipedia, the free encyclopedia",
-      "url": "https://en.wikipedia.org/wiki/Main_Page",
-      "snippet": "Wikipedia is written by volunteer editors and hosted by the Wikimedia Foundation, a non-profit organization that also hosts a range of …"
-    }
-  ]
+  "sources": []
 }

@@ -2,83 +2,79 @@
 
 ## Resumen
 
-Granite-jung-v1 es un adaptador LoRA (mediante PEFT) publicado por el usuario undertow83 sobre el modelo base ibm-granite/granite-4.2-8b de IBM. El adaptador se ha entrenado con técnicas de SFT (supervised fine-tuning) usando la librería TRL, y está orientado a tareas de recuperación aumentada (RAG) y contenido relacionado con psicología y el marco junguiano, según indican sus etiquetas.
+`undertow83/granite-jung-v1` es un adaptador LoRA (PEFT) publicado por el usuario undertow83 sobre el modelo base `ibm-granite/granite-4.2-8b` de IBM. El adaptador está orientado a generación de texto conversacional en inglés con temática de psicología y psicología analítica junguiana, según indican las etiquetas del repositorio (jung, psychology, rag, conversational).
 
-El repositorio tiene un tamaño de 0,1 GB, coherente con un adaptador LoRA y no con pesos completos. El modelo resultante es de generación de texto y conversacional, con licencia Apache 2.0 heredada del modelo base, y está declarado únicamente para inglés. El acceso está restringido en Hugging Face y requiere aceptar condiciones antes de la descarga.
+El entrenamiento se realizó mediante SFT (supervised fine-tuning) con las librerías TRL y PEFT, empleando cuantización QLoRA. El repositorio pesa aproximadamente 0,1 GB, lo que confirma que se trata únicamente de los pesos del adaptador y no de una copia completa del modelo base de 8 000 millones de parámetros.
 
-La relevancia de esta ficha es limitada: se trata de un adaptador de nicho, sin descargas ni interacciones registradas en el momento de la consulta, y sin documentación técnica publicada más allá de las etiquetas. Cualquier evaluación de rendimiento debe hacerse por tanto sobre el modelo base Granite 4.2 8B, cuyas capacidades y límites condicionan directamente el resultado.
+Su relevancia es limitada: se trata de un adaptador experimental con cero descargas y cero likes en el momento de la consulta, publicado bajo licencia Apache 2.0 y con acceso restringido (gated) en Hugging Face. No se dispone de model card detallada, datos de entrenamiento ni resultados de evaluación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder-only (base: ibm-granite/granite-4.2-8b) |
-| Parametros totales | No disponible para el adaptador; el modelo base es de 8B (dato declarado en el nombre del base model) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (depende del modelo base) |
-| Tipos de cuantizacion | No disponible; al ser un adaptador LoRA se combina con la cuantizacion del modelo base (el tag qlora sugiere entrenamiento con cuantizacion en 4 bits) |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Adaptador LoRA sobre transformer decoder-only (modelo base: ibm-granite/granite-4.2-8b) |
+| Parametros totales | No disponible (el adaptador LoRA ocupa ~0,1 GB en disco; el modelo base tiene 8B según su nombre) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible (heredada del modelo base granite-4.2-8b, no especificada en la información disponible) |
+| Tipos de cuantizacion | No disponible (el entrenamiento usó QLoRA; no se especifican cuantizaciones de inferencia publicadas) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto publicado no es un modelo completo sino un adaptador de bajo rango (LoRA) que debe cargarse junto al modelo base ibm-granite/granite-4.2-8b. Las etiquetas indican el uso de PEFT y TRL para el entrenamiento, con modalidad SFT y qlora, lo que sugiere un ajuste supervisado con los pesos del modelo base cuantizados en 4 bits durante el entrenamiento para reducir requisitos de memoria. No se especifican en la informacion proporcionada el rango del adaptador, los módulos objetivo, el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO.
+El artefacto es un adaptador LoRA de bajo rango entrenado con PEFT sobre `ibm-granite/granite-4.2-8b`, un modelo transformer decoder-only de IBM de la familia Granite. El entrenamiento se realizó mediante SFT (supervised fine-tuning) con TRL y QLoRA, lo que implica que el modelo base se cargó cuantizado en 4 bits durante el ajuste y que solo se actualizaron los pesos de los adaptadores de bajo rango.
 
-El dominio declarado es psicología y el marco junguiano, junto con RAG, lo que apunta a un dataset de instrucciones o conversaciones especializado en ese ámbito. No hay información pública sobre la innovación técnica del adaptador ni sobre metodologías adicionales (decodificación especulativa, atención lineal, etc.). Las capacidades heredadas corresponden al modelo base Granite 4.2 8B, no documentadas en esta ficha.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el rango del adaptador, la tasa de aprendizaje ni si se aplicaron técnicas de alineación adicionales como RLHF o DPO. Las etiquetas sugieren un enfoque en contenido de psicología junguiana y posiblemente recuperación aumentada (RAG), pero no hay documentación que lo confirme. No se describe ninguna innovación técnica destacable más allá del uso estándar de LoRA/QLoRA.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno, heredadas del modelo base Granite 4.2 8B.
-- Especialización declarada en contenido de psicología y marco junguiano, según las etiquetas del repositorio.
-- Orientación a flujos de recuperación aumentada (RAG), indicada por el tag rag.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada para el adaptador (depende del modelo base).
-- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingües: limitadas al inglés según el campo de idiomas del repositorio.
-- Modo thinking, visión o audio: no disponible en la informacion proporcionada.
+- Generación de texto conversacional en inglés, presumiblemente orientada a temática de psicología y psicología analítica junguiana.
+- Capacidad de razonamiento, código y matemáticas heredada del modelo base Granite 4.2 8B, aunque no evaluada en este adaptador.
+- Soporte de tool calling y function calling: no disponible de forma explícita en la información proporcionada (dependerá del modelo base).
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma explícita.
+- Capacidades multilingües: limitadas al inglés según la etiqueta de idioma del repositorio.
+- Capacidades especiales (modo pensamiento, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Asistente conversacional especializado en psicología junguiana: el adaptador puede desplegarse sobre Granite 4.2 8B para responder consultas sobre arquetipos, individuación o tipología, aprovechando el ajuste SFT sobre ese dominio concreto en lugar de un prompt genérico.
-- Generación de material divulgativo: redacción de artículos, glosarios o resúmenes sobre conceptos junguianos, con la ventaja de un vocabulario y estilo alineados al corpus de entrenamiento del adaptador.
-- Componente generativo en un pipeline RAG: el tag rag sugiere que el adaptador se entrenó para sintetizar respuestas a partir de contexto recuperado; puede integrarse tras un recuperador vectorial para responder preguntas sobre una base documental de psicología.
-- Prototipado rápido de asistentes de nicho: al ser un adaptador de 0,1 GB, permite experimentar con un modelo especializado sin desplegar pesos completos adicionales, reutilizando una instancia del modelo base ya servida.
-- Investigación sobre fine-tuning eficiente: sirve como ejemplo reproducible de SFT con QLoRA y TRL sobre Granite 4.2 8B para estudiar el efecto de adaptadores de dominio en modelos de 8B.
-- Evaluación comparativa de especialización: útil para medir la degradación o mejora en tareas generales (código, matemáticas) al aplicar un adaptador de dominio muy acotado sobre el modelo base.
+- Asistente conversacional de temática psicológica: el adaptador puede emplearse para mantener diálogos multi-turno en inglés sobre conceptos junguianos (arquetipos, inconsciente colectivo, individuación), aprovechando el ajuste SFT sobre el modelo base.
+- Prototipado de chatbots especializados en salud mental o counselling: útil como base experimental para construir asistentes de orientación psicológica, siempre con supervisión profesional y advertencias claras de que no sustituye terapia real.
+- Sistemas RAG sobre corpus de psicología analítica: la etiqueta `rag` sugiere que el adaptador se entrenó para responder a partir de contexto recuperado; encaja en pipelines de pregunta-respuesta sobre textos de Jung y literatura relacionada.
+- Generación de material divulgativo: redacción de resúmenes, explicaciones y artículos introductorios sobre conceptos psicológicos en inglés.
+- Investigación académica en NLP aplicado a psicología: banco de pruebas para estudiar cómo el fine-tuning LoRA modifica el comportamiento de un modelo base de 8B en un dominio específico.
+- Evaluación comparativa de adaptadores LoRA: por su tamaño reducido (~0,1 GB) y licencia Apache 2.0, sirve como ejemplo reproducible de SFT con TRL y QLoRA para experimentos de investigación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA en sí ocupa 0,1 GB, por lo que los requisitos reales vienen determinados por el modelo base Granite 4.2 8B.
-- VRAM estimada para el modelo base: aproximadamente 16 GB en FP16/BF16; alrededor de 8-10 GB con cuantización de 8 bits; en torno a 5-6 GB con cuantización de 4 bits (estimaciones orientativas, no confirmadas en la informacion proporcionada).
-- GPU recomendadas: A100 o H100 para servir el modelo base en precisión completa con concurrencia; RTX 4090 (24 GB) para FP16 de una sola instancia; RTX 3090 o GPUs de 12-16 GB con cuantización.
-- Cabe en GPU de consumo con cuantización de 4 u 8 bits; en FP16 requiere al menos 16 GB de VRAM.
-- Opciones de despliegue: al ser un adaptador PEFT, se carga con transformers + PEFT; para servir en producción, vLLM soporta adaptadores LoRA dinámicos, y llama.cpp/Ollama requieren fusionar el adaptador con el modelo base antes de convertir a GGUF.
-- Latencia y throughput: no disponible en la informacion proporcionada.
+- VRAM estimada para inferencia: el adaptador LoRA se carga junto con el modelo base Granite 4.2 8B. En cuantización de 4 bits el modelo base requiere aproximadamente 5-6 GB de VRAM; en FP16, alrededor de 16 GB. El adaptador añade una sobrecarga mínima (<0,5 GB).
+- GPU recomendadas: A100 40GB, H100, L40S o RTX 4090 para FP16; RTX 3090/4080 o superiores para cuantización 4/8 bits.
+- Cabe en GPU de consumo: sí, en tarjetas con 8-12 GB o más si se cuantiza el modelo base a 4 bits (por ejemplo RTX 3060 12GB, RTX 4070, RTX 4090).
+- Opciones de despliegue: vLLM y TGI con soporte de adaptadores LoRA (PEFT); llama.cpp/Ollama tras fusionar el adaptador con el modelo base y convertir a GGUF; transformers con peft para prototipado.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| granite-jung-v1 | Adaptador sobre 8B | No disponible | Apache 2.0 | Gated en HF, 0 descargas | Especializado en psicología/RAG, solo inglés |
-| ibm-granite/granite-4.2-8b (base) | 8B | No disponible | Apache 2.0 | Publico en HF | Modelo generalista sobre el que se aplica el adaptador |
-| Adaptadores LoRA de dominio genericos | Variable | Depende del base | Segun base | Publicos en HF | Sin evaluación publicada comparable |
+| undertow83/granite-jung-v1 | Adaptador LoRA sobre 8B | No disponible | No evaluado | Apache 2.0 | Gated, 0 descargas |
+| ibm-granite/granite-4.2-8b (modelo base) | 8B | No disponible en esta ficha | Benchmarks publicados por IBM | Apache 2.0 | Público en Hugging Face |
+| Adaptadores LoRA de dominio sobre Llama 3 8B | 8B base | 8 192 tokens (típico en Llama 3) | Variable según adaptador | Llama 3 Community License | Amplia disponibilidad |
 
-No se dispone de datos de rendimiento del adaptador que permitan una comparación cuantitativa con alternativas; la comparativa se limita a parámetros, licencia y disponibilidad.
+La comparativa es limitada porque el adaptador no publica métricas propias. Frente al modelo base, la única diferencia documentada es el ajuste SFT en temática psicológica; frente a adaptadores LoRA sobre Llama 3 8B, la principal ventaja es la licencia Apache 2.0 del modelo base Granite, más permisiva que la licencia comunitaria de Llama.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar, lo que complica la automatización de pipelines.
-- Sin descargas ni likes registrados: no hay evidencia de validación por parte de la comunidad ni de reportes de calidad.
-- Ausencia total de documentación técnica: no se publican datos de entrenamiento, hiperparámetros del LoRA ni evaluaciones, lo que impide reproducir o auditar el ajuste.
-- Riesgo de alucinación: el dominio es psicología y el marco junguiano, un área donde el modelo puede generar afirmaciones pseudocientíficas o clínicamente inapropiadas; no debe usarse como sustituto de asesoramiento psicológico profesional.
-- Idioma: solo inglés declarado; el rendimiento en castellano no está garantizado y probablemente sea deficiente.
-- Sesgos: no documentados, pero heredados del corpus del modelo base y del dataset de ajuste, no publicado.
-- Licencia Apache 2.0 permite uso comercial, pero el carácter gated y la falta de garantías del autor trasladan todo el riesgo al desplegador.
-- El adaptador debe combinarse con el modelo base; un cambio de versión del base puede romper la compatibilidad.
+- Sesgos conocidos: no documentados; al ser un adaptador sobre un modelo base entrenado con datos web, hereda los sesgos del modelo original.
+- Riesgo de alucinación: presente, como en cualquier modelo de 8B; especialmente delicado en un dominio de psicología donde las afirmaciones erróneas pueden tener consecuencias reales.
+- Limitaciones de contexto o idioma: solo inglés según la etiqueta del repositorio; la longitud de contexto no está documentada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el acceso al repositorio está restringido (gated) y requiere aceptar condiciones en Hugging Face.
+- Caveats para producción: no hay model card detallada, ni datos de entrenamiento, ni evaluación; el repositorio tiene 0 descargas y 0 likes, lo que indica que no ha sido validado por la comunidad. No debe usarse en aplicaciones de salud mental sin supervisión profesional y sin validación exhaustiva.
+- Al ser un adaptador LoRA, requiere cargar el modelo base `ibm-granite/granite-4.2-8b` para su uso; no es un modelo autónomo.
 
 ## Enlaces
 

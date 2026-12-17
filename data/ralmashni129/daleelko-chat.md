@@ -2,49 +2,48 @@
 
 ## Resumen
 
-Daleelko-chat (دليلكو) es un ajuste fino mediante LoRA del modelo Qwen2.5-0.5B-Instruct, desarrollado por Ralmashni129 (Rana Al-Mashni) en el marco de un curso de posgrado. Su proposito es actuar como asistente conversacional turistico especializado en la ciudad de Belen (Palestina), respondiendo en arabe e ingles a preguntas sobre lugares de interes, restaurantes, hoteles, artesania y transporte local.
+Daleelko-chat es un adaptador LoRA de chat especializado en turismo de Belén (Palestina), desarrollado por Ralmashni129 sobre el modelo base Qwen/Qwen2.5-0.5B-Instruct. Resuelve un problema muy acotado: responder preguntas de visitantes sobre lugares, restaurantes, hoteles, regalos y transporte en Belén, en árabe e inglés.
 
-El modelo parte de una base compacta de 0,5 mil millones de parametros (494.032.768 exactos segun los pesos en safetensors) y se ha entrenado sobre un conjunto de datos propio de 157 pares pregunta-respuesta distribuidos en 37 temas, todos ellos relacionados con Belen. No se trata de un modelo de proposito general, sino de un asistente de dominio cerrado que declina responder cuando la consulta queda fuera de su ambito de conocimiento.
+El adaptador se entrenó con LoRA sobre Google Colab a partir de un conjunto de datos propio (Ralmashni129/daleelko-data) compuesto por 37 temas y 157 pares de pregunta-respuesta, durante 6 épocas con una tasa de aprendizaje de 0,0002. Su relevancia es principalmente práctica y educativa: demuestra cómo especializar un modelo pequeño (0,5B) mediante fine-tuning ligero para un dominio vertical y bilingüe con recursos mínimos.
 
-Su relevancia es principalmente academica y demostrativa: ilustra como un modelo pequeno puede especializarse en un dominio vertical con recursos minimos (entrenamiento en Google Colab, 6 epocas, tasa de aprendizaje 0,0002). No obstante, su tamano reducido y la escasez de datos de entrenamiento limitan seriamente su robustez en produccion.
+Al estar construido sobre Qwen2.5-0.5B-Instruct, hereda la arquitectura transformer decoder-only del modelo base y su ventana de contexto, pero el adaptador no introduce nuevas capacidades generales: está diseñado explícitamente para responder solo con información sobre Belén y disculparse cuando no la conoce.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2), ajuste fino con LoRA |
-| Parametros totales | 494.032.768 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen2.5-0.5B-Instruct soporta 32.768 tokens, aunque no se confirma para este adaptador) |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el modelo base admite cuantizaciones GGUF/AWQ, pero no se documentan para este adaptador) |
-| Idiomas soportados | arabe (ar), ingles (en) |
+| Arquitectura | Transformer decoder-only (Qwen2.5) con adaptador LoRA |
+| Parametros totales | No disponible (adaptador LoRA sobre Qwen2.5-0.5B-Instruct; el modelo base tiene ~0,5B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada del modelo base Qwen2.5-0.5B-Instruct) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Arabe (ar), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador LoRA sobre Qwen2.5-0.5B-Instruct) |
+| Formato de pesos | safetensors (adaptador LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA aplicado sobre Qwen2.5-0.5B-Instruct, un transformer decoder-only de la familia Qwen2 con atencion causal estandar y mecanismos de RoPE para codificacion posicional. El ajuste fino se realizo en Google Colab con 6 epocas y una tasa de aprendizaje de 0,0002, sobre un conjunto de datos propio denominado daleelko-data compuesto por 37 temas y 157 ejemplos de pares pregunta-respuesta en arabe e ingles, centrados exclusivamente en informacion turistica de Belen.
+El modelo es un adaptador LoRA entrenado sobre Qwen/Qwen2.5-0.5B-Instruct, un transformer decoder-only de la familia Qwen2.5. No se introduce ninguna innovación arquitectónica propia: el adaptador modifica los pesos del modelo base mediante matrices de bajo rango, lo que permite especializarlo sin reentrenar los 0,5B parámetros completos.
 
-No se documentan detalles sobre la composicion exacta del dataset, el numero de tokens de entrenamiento, el rango de LoRA utilizado, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se especifica si el entrenamiento incluyo etapas de alineacion adicionales. La innovacion tecnica es minima: se trata de un caso de especializacion de dominio mediante fine-tuning supervisado de bajo rango sobre un modelo base ya instruido.
+El entrenamiento se realizó en Google Colab con 6 épocas y una tasa de aprendizaje de 0,0002 sobre el dataset Ralmashni129/daleelko-data, que contiene 37 temas y 157 ejemplos de pregunta-respuesta en árabe e inglés sobre turismo en Belén. No se documentan detalles sobre la composición exacta del dataset, técnicas de RLHF/DPO, ni datos de preentrenamiento adicionales. El tamaño del repositorio es de 4,0 GB, lo que sugiere que puede incluir pesos fusionados o checkpoints intermedios además del adaptador.
 
 ## Capacidades
 
-- Generacion de texto conversacional en arabe e ingles sobre temas turisticos de Belen.
-- Respuesta a preguntas sobre lugares de interes, restaurantes, hoteles, artesania y transporte local.
-- Declinacion explicita de consultas fuera de su dominio de conocimiento (el modelo "se disculpa" cuando no sabe).
-- Capacidad multilingue limitada a arabe e ingles.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta modo de razonamiento (thinking mode), vision ni audio.
+- Generación de texto conversacional en árabe e inglés sobre turismo en Belén.
+- Respuesta a preguntas sobre lugares, restaurantes, hoteles, regalos y transporte en Belén.
+- Reconocimiento explícito de límites: el modelo se disculpa cuando la pregunta queda fuera de su dominio.
+- Capacidad multilingüe limitada a árabe e inglés.
+- No se documenta soporte de tool calling, function calling, razonamiento multi-paso, visión, audio ni modo de razonamiento extendido.
+- Hereda las capacidades generales del modelo base Qwen2.5-0.5B-Instruct, aunque el adaptador está orientado al dominio turístico.
 
 ## Casos de uso
 
-- Asistente turistico de mostrador en oficinas de informacion de Belen: el modelo puede responder en arabe e ingles a preguntas frecuentes de visitantes sobre itinerarios, horarios de lugares emblematicos y opciones de restauracion, gracias a su especializacion en el dominio.
-- Chatbot embebido en una web municipal o de turismo: al ser un modelo de 0,5B, puede desplegarse en infraestructura modesta y servir respuestas predefinidas sobre la ciudad sin coste elevado de inferencia.
-- Guia interactiva para visitantes internacionales: la combinacion de arabe e ingles permite atender tanto a turistas locales como extranjeros en una unica interfaz.
-- Demostracion academica de fine-tuning con LoRA: sirve como ejemplo reproducible de como especializar un modelo pequeno con un dataset minimo en un entorno de recursos limitados (Colab).
-- Prototipo de asistente para comercios locales: una tienda de artesania o un hotel podria adaptar el enfoque para responder preguntas sobre sus servicios, reutilizando la base Qwen2.5-0.5B.
-- Filtro de consultas fuera de dominio: su comportamiento de declinacion ante preguntas ajenas a Belen lo hace util como capa de triaje en un sistema mayor de atencion al visitante.
+- Asistente turístico para visitantes de Belén: el modelo puede responder en árabe o inglés preguntas sobre lugares de interés, restaurantes, hoteles, tiendas de regalos y opciones de transporte, usando su conocimiento especializado del dominio.
+- Chatbot embebido en una web o aplicación móvil de turismo local: al ser un adaptador sobre un modelo de 0,5B, puede desplegarse en infraestructura modesta para atender consultas frecuentes de visitantes.
+- Punto de información en hoteles u oficinas de turismo: integrado en un kiosco o interfaz de chat para resolver dudas básicas de los turistas sin personal dedicado.
+- Demostración educativa de fine-tuning con LoRA: sirve como ejemplo reproducible de cómo especializar un modelo pequeño con un dataset reducido (157 pares) en un dominio vertical y bilingüe.
+- Prototipado rápido de asistentes de dominio: como base para experimentar con adaptadores LoRA sobre Qwen2.5-0.5B-Instruct en otros dominios turísticos o geográficos.
+- Filtrado y derivación de consultas fuera de dominio: el comportamiento de disculparse ante preguntas desconocidas permite usarlo como primera capa en un sistema de atención turística que derive consultas complejas a un modelo mayor.
 
 ## Benchmarks y rendimiento
 
@@ -52,31 +51,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base de 0,5B en precision fp16 ocupa aproximadamente 1 GB de pesos; en cuantizacion de 4 bits puede reducirse a unos 300-400 MB. El adaptador LoRA anade una sobrecarga minima.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; una RTX 3060, RTX 4060 o incluso una GTX 1650 pueden ejecutar el modelo en fp16 o cuantizado.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU con al menos 2 GB de VRAM; tambien puede ejecutarse en CPU con llama.cpp u Ollama con latencia aceptable.
-- Opciones de despliegue: vLLM, llama.cpp, Ollama, TGI y transformers con PEFT para cargar el adaptador LoRA.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo, se espera una latencia baja en GPU consumer, pero no se han publicado mediciones.
+- VRAM estimada para inferencia: no disponible de forma explícita; al tratarse de un adaptador sobre un modelo de 0,5B, la inferencia en precisión completa requiere del orden de 1-2 GB de VRAM, y menos con cuantización, pero el autor no publica cifras.
+- GPU recomendadas: no disponible; por el tamaño del modelo base (0,5B), cabría en GPUs consumer como RTX 3060, RTX 4060 o superiores, así como en GPUs de datacenter (A100, H100) sin necesidad de ellas.
+- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU con 2 GB o más de VRAM, aunque no está verificado por el autor.
+- Opciones de despliegue: no disponible; al ser un adaptador LoRA sobre Qwen2.5-0.5B-Instruct, podría cargarse con bibliotecas compatibles con transformers y PEFT, pero no se documentan opciones como vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Daleelko-chat | 0,5B | no disponible | ar, en | Apache 2.0 | Especializado en turismo de Belen mediante LoRA |
-| Qwen2.5-0.5B-Instruct | 0,5B | 32.768 tokens | multilingue | Apache 2.0 | Modelo base de proposito general, sin especializacion |
-| Qwen2.5-1.5B-Instruct | 1,5B | 32.768 tokens | multilingue | Apache 2.0 | Alternativa de mayor capacidad para tareas generales |
-| SmolLM2-360M-Instruct | 0,36B | 8.192 tokens | en (principalmente) | Apache 2.0 | Modelo pequeno comparable en tamano, sin especializacion turistica |
+| Daleelko-chat (LoRA sobre Qwen2.5-0.5B-Instruct) | ~0,5B (base) + LoRA | No disponible | Sin benchmarks publicados | Apache 2.0 | Hugging Face |
+| Qwen2.5-0.5B-Instruct | ~0,5B | No disponible en la informacion | Benchmarks publicados por Qwen | Apache 2.0 | Hugging Face |
+| Otros adaptadores LoRA de dominio turistico | No disponible | No disponible | No disponible | Variable | No disponible |
+
+No se dispone de información suficiente para establecer una comparativa cuantitativa con alternativas concretas de la misma categoría (asistentes turísticos especializados). La comparación más directa es con el propio modelo base Qwen2.5-0.5B-Instruct, del que hereda arquitectura y licencia, pero el adaptador no publica métricas que permitan medir la mejora en el dominio.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente con 157 ejemplos sobre 37 temas, lo que limita gravemente su cobertura y robustez; es probable que falle ante variaciones de formulacion no vistas en entrenamiento.
-- Riesgo alto de alucinacion: al ser un modelo de 0,5B con datos escasos, puede generar informacion incorrecta sobre lugares, horarios o servicios de Belen.
-- Dominio cerrado: declina responder fuera de su ambito, lo que puede resultar frustrante si el usuario espera un asistente general.
-- Cobertura limitada a arabe e ingles; no soporta castellano ni otros idiomas.
-- No se documentan sesgos especificos, pero al derivar de Qwen2.5 puede heredar sesgos del modelo base y de los datos de entrenamiento.
-- Licencia Apache 2.0 permite uso comercial, pero la calidad del modelo no esta validada para produccion; se recomienda evaluacion exhaustiva antes de desplegarlo.
-- No se documentan limitaciones de contexto especificas para el adaptador; se desconoce si el fine-tuning altero la ventana efectiva del modelo base.
-- El modelo fue creado en el marco de un curso academico y no cuenta con validacion externa ni mantenimiento documentado.
+- Dominio muy restringido: el modelo solo responde con información sobre Belén y se disculpa ante preguntas fuera de ese ámbito, lo que limita su uso como asistente general.
+- Dataset de entrenamiento muy pequeño (37 temas, 157 pares de pregunta-respuesta), lo que aumenta el riesgo de respuestas incompletas, inexactas o poco generalizables.
+- Riesgo de alucinación en preguntas sobre Belén no cubiertas por el dataset, pese al comportamiento de disculpa documentado.
+- Idiomas limitados a árabe e inglés; no se documenta soporte para castellano ni otras lenguas.
+- No se documentan sesgos conocidos, pero al derivar de Qwen2.5-0.5B-Instruct puede heredar los sesgos del modelo base.
+- Licencia Apache 2.0: permite uso comercial, pero el adaptador no incluye garantías ni documentación sobre calidad en producción.
+- No se documentan requisitos de hardware, opciones de cuantización ni formatos de despliegue, lo que dificulta su integración en producción sin validación previa.
+- El pipeline no está disponible en la ficha de Hugging Face, por lo que la integración requiere configuración manual.
 
 ## Enlaces
 

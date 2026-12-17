@@ -2,50 +2,49 @@
 
 ## Resumen
 
-True Friends character model (translit, seed 1) es un codificador de texto de tipo encoder-only desarrollado por jekunz en el marco del proyecto de investigacion *True Friends: Cross-Lingual Alignment for Similar Words in Subword, Character-Based and PIXEL Models*. Se trata de uno de los tres encoders emparejados del estudio (PIXEL, subword y character), y en este caso concreto corresponde a la variante basada en caracteres con datos de transliteracion incorporados durante el preentrenamiento.
+True Friends character model (translit, seed 1) es un encoder basado en ModernBERT desarrollado por Jenny Kunz (jekunz) como parte del proyecto de investigacion "True Friends: Cross-Lingual Alignment for Similar Words in Subword, Character-Based and PIXEL Models". El modelo forma parte de un conjunto de encoders emparejados (PIXEL, subword y character) disenados para estudiar la alineacion cross-lingual de palabras similares entre idiomas.
 
-El modelo resuelve un problema especifico de la lingüistica computacional multilingue: la alineacion entre lenguas que comparten palabras similares pero usan alfabetos distintos (latino frente a cirilico). Para ello se preentrena sobre 21 lenguas eslavas y germanicas con un 10% de los documentos en cirilico acompanados de su transliteracion, lo que fuerza al encoder a construir representaciones cercanas para palabras equivalentes escritas en alfabetos diferentes.
+Se trata de un encoder de 12 capas, 768 unidades ocultas y 12 cabezas de atencion con RoPE, con 87,9 millones de parametros, preentrenado sobre FineWeb-2 (y FineWeb para ingles) en 21 idiomas eslavos y germanicos. A diferencia de la variante estandar, esta version se entreno con un 10% de los documentos en cirilico acompanados de su transliteracion, lo que anade robustez ante texto transliterado.
 
-Con 87,8 millones de parametros, 12 capas, 768 unidades ocultas y 12 cabezas de atencion con RoPE, el modelo sigue la estela de ModernBERT en cuanto a etiquetado (tag `modernbert`) pero con un tokenizador a nivel de punto de codigo (caracter). Su interes actual reside en que ofrece una base ligera, con licencia Apache 2.0, para tareas de similitud lexica, transliteracion y alineacion cross-lingual en un espacio de representaciones compartido.
+Su relevancia radica en que permite obtener representaciones a nivel de caracter alineadas cross-lingualmente, algo util para tareas de recuperacion, similitud lexica y analisis de palabras cognadas entre lenguas con alfabetos distintos (latino y cirilico). El modelo se publica bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-only (etiquetado como modernbert), 12 capas, 768 unidades ocultas, 12 cabezas, RoPE |
+| Arquitectura | ModernBERT (encoder transformer, 12 capas, 768 hidden, 12 heads, RoPE) |
 | Parametros totales | 87.878.363 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (entrenado con chunks de 256, sin max_position_embeddings declarado) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizacion a 8/4 bits factible por tamano, pero no publicada) |
-| Idiomas soportados | pl, cs, sk, hr, sl, bs, ru, uk, be, bg, mk, sr, en, de, nl, af, lb, sv, da, nb, is (21 lenguas eslavas y germanicas) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos safetensors en fp32/bf16 segun repo) |
+| Idiomas soportados | pl, cs, sk, hr, sl, bs, ru, uk, be, bg, mk, sr, en, de, nl, af, lb, sv, da, nb, is |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (repo de 0,4 GB); tokenizador en JSON (`tokenizer/codepoint_tokenizer.json`) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer de 12 capas con 768 dimensiones ocultas y 12 cabezas de atencion, con codificacion posicional rotatoria (RoPE). La innovacion principal esta en la tokenizacion: en lugar de subwords, utiliza un tokenizador a nivel de punto de codigo Unicode, de modo que cada caracter se mapea a un ID (con IDs especiales reservados para `[CLS]`, `[UNK]` y `[SEP]`). Esto permite manejar alfabetos cirilico y latino con un vocabulario abierto y pequeno, y es lo que hace viable la alineacion entre formas transliteradas.
+El modelo es un encoder transformer de tipo ModernBERT con 12 capas, 768 unidades ocultas, 12 cabezas de atencion y RoPE (rotary position embeddings). Se preentreno con un 25% de masking durante 100.000 pasos, con 256 chunks por paso, sobre datos de FineWeb-2 (y FineWeb para el ingles) en 21 idiomas eslavos y germanicos.
 
-El preentrenamiento sigue un esquema de modelado de lenguaje enmascarado (MLM) con un 25% de masking, durante 100.000 pasos, con 256 chunks por paso, sobre datos de FineWeb-2 (FineWeb para ingles) en 21 lenguas eslavas y germanicas. La variante "translit" incorpora un 10% de documentos en cirilico presentados como pasaje seguido de su transliteracion, lo que introduce una senal explicita de equivalencia entre alfabetos. No se documenta en la informacion disponible el uso de RLHF, DPO ni objetivos de contraste adicionales; el modelo es un encoder puro sin cabeza de generacion.
+La innovacion principal de esta variante ("translit") es que el conjunto de entrenamiento incluye un 10% de documentos en cirilico como pasajes seguidos de su transliteracion, lo que ensena al modelo a alinear representaciones entre texto cirilico y su transliteracion latina. El modelo utiliza un tokenizador a nivel de caracter (codepoint tokenizer) con tokens especiales [CLS], [UNK] y [SEP], segun se muestra en el ejemplo de uso de la model card. Forma parte de un estudio comparativo junto con encoders PIXEL y subword para analizar la alineacion cross-lingual de palabras similares.
 
 ## Capacidades
 
-- Codificacion de texto a nivel de caracter con vocabulario de puntos de codigo Unicode, apta para alfabetos latino y cirilico.
-- Generacion de representaciones contextuales (embeddings por token y por secuencia) utiles para similitud lexica y alineacion cross-lingual.
-- Manejo de palabras similares entre lenguas con alfabetos distintos gracias al entrenamiento con transliteraciones.
-- Cobertura multilingue en 21 lenguas eslavas y germanicas, incluyendo familias latina (pl, cs, sk, hr, sl, bs, en, de, nl, af, lb, sv, da, nb, is) y cirilica (ru, uk, be, bg, mk, sr).
-- No soporta generacion de texto, tool calling, function calling, agentes ni razonamiento multi-paso: es un encoder, no un modelo causal.
-- No dispone de modo thinking, vision ni audio.
-- Capacidad de servir como base para fine-tuning en tareas de clasificacion, extraccion de embeddings o deteccion de cognados.
+- Generacion de embeddings a nivel de caracter para texto en 21 idiomas eslavos y germanicos.
+- Alineacion cross-lingual de palabras similares (cognados y "true friends") entre idiomas con alfabetos latino y cirilico.
+- Manejo de texto transliterado gracias al entrenamiento con pasajes cirilicos acompanados de su transliteracion.
+- Extraccion de representaciones contextuales por caracter (encoder, no generativo).
+- No soporta generacion de texto, tool calling ni razonamiento multi-paso: es un encoder puro para representaciones.
+- Capacidad multilingue limitada a los 21 idiomas listados.
 
 ## Casos de uso
 
-- Deteccion de cognados y falsos amigos entre lenguas eslavas: el encoder produce representaciones cercanas para palabras equivalentes en alfabetos distintos, lo que permite construir un clasificador de pares cognados con un fine-tuning ligero sobre las representaciones de `[CLS]`.
-- Alineacion lexica para traduccion automatica basada en diccionarios: se pueden extraer embeddings por caracter y emparejar palabras entre, por ejemplo, polaco y ruso, aprovechando la senal de transliteracion del preentrenamiento.
-- Normalizacion y transliteracion de nombres propios: el modelo puede servir como codificador en un pipeline que detecte la forma latina y cirilica de un mismo nombre en registros multilingues.
-- Busqueda translingue en corpus mixtos: indexar documentos en 21 lenguas con embeddings del encoder y recuperar documentos relevantes aunque la consulta y el documento usen alfabetos distintos.
-- Clasificacion de documentos por lengua o por familia: con 12 capas y 87,8 M de parametros, el modelo cabe en CPU y permite etiquetar grandes volumenes de texto a bajo coste.
-- Investigacion en lingüistica computacional comparada: al ser uno de los tres encoders emparejados del estudio (PIXEL, subword, character), sirve como linea base controlada para experimentos de alineacion cross-lingual.
-- Filtrado de calidad de datos multilingues: detectar pasajes duplicados o traducciones parciales entre alfabetos en la construccion de corpus.
+- Recuperacion de palabras cognadas cross-lingual: usar los embeddings por caracter para identificar palabras etimologicamente relacionadas entre, por ejemplo, polaco y ruso, o entre aleman y neerlandes, facilitando la construccion de diccionarios bilingues automaticos.
+- Deteccion de "true friends" en traduccion automatica: alinear terminos con el mismo significado y forma similar entre idiomas para mejorar la consistencia terminologica en memorias de traduccion.
+- Normalizacion de texto transliterado: dado que el modelo se entreno con transliteraciones cirilicas, puede usarse para tareas de matching entre texto en cirilico y su version latinizada en pipelines de busqueda.
+- Similitud lexica para estudios linguisticos: calcular similitudes a nivel de caracter entre palabras de lenguas eslavas para analisis de familias etimologicas y variacion dialectal.
+- Preprocesamiento para sistemas de IR multilingue: generar representaciones de subpalabra/caracter que alimenten indices de recuperacion en corpus con mezcla de alfabetos.
+- Clasificacion o etiquetado de secuencias: al ser un encoder ModernBERT, puede afinarse para tareas de clasificacion token-level o sequence-level en los 21 idiomas soportados.
+- Base para experimentos de alineacion: comparar sus representaciones con las de los modelos PIXEL y subword del mismo proyecto para evaluar el efecto del tokenizador en la alineacion cross-lingual.
 
 ## Benchmarks y rendimiento
 
@@ -53,36 +52,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 0,35 GB de pesos (87,8 M de parametros); en fp16 unos 0,18 GB; en int8 unos 0,09 GB. El repo ocupa 0,4 GB.
-- Cabe holgadamente en cualquier GPU consumer (GTX 1650, RTX 3060, RTX 4090) e incluso en CPU para lotes moderados.
-- GPU recomendadas para alto throughput: A100, H100 o L4 para servir muchos lotes concurrentes; para desarrollo, cualquier GPU con 2 GB o mas es suficiente.
-- Opciones de despliegue: `transformers` con `AutoModel`, exportacion a ONNX o TorchScript, y servidores de embeddings tipo TEI (Text Embeddings Inference) si se anade una cabeza de pooling. No se documenta integracion con vLLM ni llama.cpp, ya que no es un modelo causal.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por tamano, se espera inferencia en milisegundos por secuencia corta en GPU moderna.
+- VRAM estimada para inferencia: aproximadamente 0,35 GB en fp32 (87,9 M de parametros) y alrededor de 0,18 GB en fp16/bf16; el repo ocupa 0,4 GB.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es mas que suficiente; tambien cabe en CPU para inferencia por lotes pequenos.
+- Cabe en consumer GPU: si, en practicamente cualquier GPU con al menos 1 GB de VRAM, e incluso en CPU.
+- Opciones de despliegue: transformers (AutoModel), con posibilidad de exportar a ONNX o usar en pipelines de sentence-transformers; no se mencionan integraciones con vLLM, llama.cpp u Ollama (no aplica a un encoder de este tamano).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| jekunz/true-friends-character-translit-s1 | 87,8 M | no disponible | Encoder character-level | Apache 2.0 | Hugging Face |
-| jekunz/true-friends-subword (variante emparejada) | no disponible | no disponible | Encoder subword | Apache 2.0 | Hugging Face (mismo proyecto) |
-| jekunz/true-friends-pixel (variante emparejada) | no disponible | no disponible | Encoder PIXEL | Apache 2.0 | Hugging Face (mismo proyecto) |
-| ModernBERT-base | 149 M | 8.192 | Encoder subword | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| True Friends character (translit, s1) | 87,9 M | no disponible | apache-2.0 | Encoder a nivel de caracter, 21 idiomas, entrenado con transliteraciones |
+| True Friends subword (mismo proyecto) | no disponible | no disponible | no disponible | Variante con tokenizador subword del mismo estudio |
+| True Friends PIXEL (mismo proyecto) | no disponible | no disponible | no disponible | Variante PIXEL del mismo estudio |
+| ModernBERT-base | ~149 M | 8192 | apache-2.0 | Encoder subword generalista en ingles, no especifico para alineacion cross-lingual |
 
-La comparativa con ModernBERT-base es la mas informativa por tamano y familia, aunque este ultimo no esta especializado en alineacion cross-lingual con transliteracion. Las otras dos variantes del proyecto True Friends son las alternativas mas directamente comparables, pero no se dispone de sus especificaciones completas en la informacion proporcionada.
+La comparativa con alternativas externas no esta disponible en la informacion proporcionada; las variantes del mismo proyecto (subword y PIXEL) son los comparadores naturales segun la model card.
 
 ## Limitaciones y advertencias
 
-- Es un encoder, no un modelo generativo: no produce texto, no soporta chat, tool calling ni agentes.
-- El tokenizador a nivel de caracter implica secuencias mas largas que un tokenizador subword para el mismo texto, lo que incrementa el coste computacional en entradas largas.
-- La longitud de contexto no esta declarada; el preentrenamiento uso chunks de 256, por lo que el rendimiento en secuencias mucho mas largas no esta garantizado.
-- La cobertura linguistica se limita a 21 lenguas eslavas y germanicas; el rendimiento fuera de ese conjunto no esta validado.
-- Riesgo de sesgo heredado de FineWeb-2 y FineWeb, con la composicion y los sesgos propios de esos corpus web.
-- Riesgo de alucinacion no aplica en el sentido generativo, pero las representaciones pueden no ser fiables en dominios especializados (biomedicina, legal) ausentes del preentrenamiento.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo se distribuye sin garantias y sin evaluacion publicada de robustez.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, lo que sugiere ausencia de validacion comunitaria.
+- Es un encoder de representaciones, no un modelo generativo: no produce texto ni responde instrucciones.
+- Cobertura linguistica limitada a 21 idiomas eslavos y germanicos; no se garantiza buen rendimiento fuera de ese conjunto.
+- El entrenamiento con transliteraciones cubre solo un 10% de los documentos en cirilico, por lo que la robustez ante transliteracion puede ser parcial.
+- No se han publicado benchmarks en la informacion disponible, por lo que el rendimiento real en tareas downstream no esta cuantificado.
+- Riesgo de sesgos heredados de FineWeb-2 y FineWeb (sesgos de dominio web, desequilibrio entre idiomas).
+- La licencia Apache 2.0 permite uso comercial, pero el modelo se publica como artefacto de investigacion con solo 14 descargas y 0 likes, sin validacion comunitaria.
+- La longitud de contexto no esta especificada; no asumir ventanas largas sin verificar en el codigo del proyecto.
+- El uso requiere construir manualmente el tokenizador a nivel de caracter segun el ejemplo de la model card (codepoint_tokenizer.json), lo que anade complejidad de integracion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/jekunz/true-friends-character-translit-s1
-- Repositorio de codigo del proyecto: https://github.com/jekunz/true-friends
-- Paper de referencia: *True Friends: Cross-Lingual Alignment for Similar Words in Subword, Character-Based and PIXEL Models* (enlace no disponible en la informacion proporcionada)
+- Hugging Face: https://huggingface.co/jekunz/true-friends-character-translit-s1
+- Paper (arXiv): https://arxiv.org/abs/2612.19027
+- Codigo: https://github.com/jekunz/true-friends
+- Tokenizador: https://huggingface.co/jekunz/true-friends-character-translit-s1/blob/main/tokenizer/codepoint_tokenizer.json

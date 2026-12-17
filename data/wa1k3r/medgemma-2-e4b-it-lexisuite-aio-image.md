@@ -2,112 +2,110 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo nuevo, sino una imagen de sistema completa lista para arrancar desde un USB que integra MedGemma 2 E4B (modelo base de Google, `google/medgemma-2-E4B-it`) junto con su codificador de imagen, el motor de inferencia LexiEngine, el panel de control LexiPanel, el sistema operativo LexiOS y el agente LexiAgent, todo desarrollado en Rust por el autor Wa1k3r. El objetivo es ejecutar un modelo medico multimodal localmente en una tarjeta Radeon RDNA3 (probado en una RX 7900 XTX de 24 GB) mediante Vulkan, sin depender de servicios en la nube ni de instalaciones complejas.
+MedGemma 2 E4B con LexiSuite AIO Image es una distribucion todo-en-uno que empaqueta el modelo multimodal medico MedGemma 2 E4B de Google (base `google/medgemma-2-E4B-it`) junto con su codificador de imagen, un motor de inferencia en Rust denominado LexiEngine, un panel web (LexiPanel) y un sistema operativo completo en una imagen de USB arrancable. El repositorio, publicado por el usuario Wa1k3r, no contiene pesos sueltos en formato estandar, sino una imagen `.img.xz` de 7,19 GB que, descomprimida, ocupa 14,0 GB y se graba en un pendrive de 16 GB o superior.
 
-El modelo subyacente, MedGemma 2 E4B, es un modelo de la familia Gemma 4 orientado a aplicaciones sanitarias, con capacidades de texto e imagen (pipeline `image-text-to-text`). En esta distribucion se ofrece cuantizado a Q4_K_M en formato GGUF (5.538.381.888 bytes) y acompanado de un codificador visual en bf16 (338.740.128 bytes), ambos verificados por checksum tras la construccion de la imagen.
+El modelo subyacente es un Gemma 4 de tipo E4B (arquitectura de mezcla de expertos con aproximadamente 4.000 millones de parametros efectivos, segun la nomenclatura de la familia), ajustado para tareas de salud y con capacidad de entrada imagen-texto. La imagen esta pensada para desarrolladores que necesiten ejecutar el modelo en local sobre GPUs AMD Radeon RDNA3 (concretamente validado en una RX 7900 XTX de 24 GB) mediante Vulkan, sin depender de CUDA ni de servicios en la nube.
 
-La relevancia de esta publicacion es practica: demuestra un despliegue de extremo a extremo de un LLM medico multimodal sobre hardware de consumo AMD, con arranque seguro (Secure Boot), servidor HTTPS autogenerado y soporte de tool calling. No obstante, se trata de una imagen en estado de desarrollo y el modelo no esta autorizado para uso clinico.
+Su relevancia actual reside en que ofrece un entorno reproducible y offline para prototipar aplicaciones de IA sanitaria sobre hardware de consumo AMD, algo poco habitual en el ecosistema, que suele priorizar NVIDIA. No obstante, se trata de una compilacion de desarrollo, no de una version cualificada para produccion, y el propio autor advierte de que el modelo no es apto para uso clinico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (Gemma 4) con codificador de vision; no se detalla la configuracion interna |
-| Parametros totales | No disponible (la nomenclatura E4B sugiere ~4B efectivos, no confirmado en la informacion) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible como cifra oficial; en pruebas se respondieron prompts de hasta 48.368 tokens |
-| Tipos de cuantizacion | Q4_K_M para el modelo de lenguaje; bf16 para el codificador de vision |
+| Arquitectura | Transformer multimodal (familia Gemma 4, variante E4B, presumiblemente MoE; no se detalla en la informacion) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | 65.536 tokens (configuracion de servido en las pruebas del autor) |
+| Tipos de cuantizacion | Q4_K_M (GGUF); codificador de vision en BF16 |
 | Idiomas soportados | Ingles (`en`) |
-| Licencia | Health AI Developer Foundations (Google), licencia `other` |
-| Formato de pesos | GGUF (modelo y mmproj), empaquetados dentro de una imagen de disco `.img.xz` |
-| Tamano del modelo | 5.538.381.888 bytes (LLM Q4_K_M) + 338.740.128 bytes (vision bf16) |
-| Tamano del repositorio | 19,0 GB |
-| Pipeline | image-text-to-text |
-| Libreria | gguf |
+| Licencia | Health AI Developer Foundations Terms of Use (licencia "other") |
+| Formato de pesos | GGUF dentro de una imagen de disco arrancable (`.img.xz`); no se distribuyen safetensors sueltos |
+
+Datos adicionales de la imagen:
+
+| Elemento | Tamano | SHA-256 |
+|---|---|---|
+| `LexiSuite-d85535a-medgemma-developer.img.xz` | 7.187.999.456 bytes | `9ec5355af3022a545d3aa4036b810fe65a24d4e2c7ee9a0d83e0151003f5ebbd` |
+| Imagen descomprimida | 14.041.481.216 bytes | `ab155a83c2b1dbcad9ab38a9c5e9941ce48173221f5d695713db0bd4b0ffb818` |
+| `/models/medgemma-2-E4B-q4_k_m.gguf` | 5.538.381.888 bytes | `bc2f899232359b4d78103e631f1188bfcd907c52c9f57a54e30ef01dac5392c9` |
+| `/models/medgemma/medgemma-2-E4B-it-vision-v2-bf16.gguf` | 338.740.128 bytes | `ee3183b73c8348c3653980435b0121f60608a33dfba6e85faa5dc3e0834a6a7f` |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura interna del modelo base ni su proceso de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO). Lo que si se detalla es la arquitectura del sistema de despliegue: LexiSuite esta escrito integramente en Rust y se compone de LexiEngine (motor de inferencia), LexiPanel (panel de control con servidor HTTPS propio), LexiOS (sistema operativo de appliance arrancable desde USB), LexiKernel (kernel disenado en torno a la inferencia) y LexiAgent (agente de IA). La inferencia se ejecuta sobre Vulkan en GPUs RDNA3 de AMD.
+La informacion disponible no detalla la arquitectura interna del modelo base `google/medgemma-2-E4B-it` mas alla de su pertenencia a la familia Gemma 4 (etiqueta `gemma4` en el repositorio) y de su pipeline `image-text-to-text`. La nomenclatura "E4B" en la familia Gemma hace referencia a modelos con aproximadamente 4.000 millones de parametros efectivos, pero el repositorio no especifica si se trata de una arquitectura de mezcla de expertos ni desglosa parametros totales frente a activos. Tampoco se documentan en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO.
 
-El modelo se distribuye como GGUF cuantizado Q4_K_M, con un codificador visual separado en bf16 que se carga mediante el flag `--mmproj`. La vision esta desactivada por defecto y se habilita con la variable de entorno `LEXI_GEMMA4_VISION=1`. La imagen incorpora un certificado de desarrollo para Secure Boot y el panel genera su propio certificado TLS, cuya huella se muestra en pantalla para verificacion manual.
+El componente diferencial de esta publicacion no es el modelo en si, sino el entorno de ejecucion: LexiEngine, un motor de inferencia escrito en Rust que sirve el GGUF cuantizado a Q4_K_M sobre Vulkan en GPUs AMD RDNA3, con soporte opcional para el codificador de vision (activado mediante la variable de entorno `LEXI_GEMMA4_VISION=1` y el flag `--mmproj`). El autor incluye ademas un kit de desarrollo offline en Rust en la particion de datos de la imagen, un panel web (LexiPanel) accesible por HTTPS con certificado autofirmado y una imagen de arranque con Secure Boot gestionable mediante un certificado de desarrollo propio (`LexiSuite-Development-SecureBoot.der`).
 
 ## Capacidades
 
-- Generacion de texto en ingles y razonamiento sobre contenido medico.
-- Comprension de imagenes (PNG y JPEG) mediante el codificador visual, tanto adjuntas en el chat como enviadas como data URL `image_url` al endpoint `/v1/chat/completions`.
-- Tool calling: las llamadas a herramientas se devuelven como llamadas estructuradas.
-- API compatible con el formato de chat completions de OpenAI (`/v1/chat/completions`).
-- Ejecucion local completa sobre GPU AMD RDNA3 mediante Vulkan.
-- Servidor HTTPS integrado con certificado autogenerado y verificacion por huella.
-- Arranque desde USB con soporte de Secure Boot (certificado de desarrollo).
-- Instalacion del panel sobre un sistema Linux existente mediante el instalador del stick.
-- Monitor de sistema en el panel de control.
-- No se documentan capacidades de audio ni modo de razonamiento extendido (thinking).
+- Generacion de texto multimodal: el modelo acepta entradas de imagen y texto (PNG o JPEG, adjuntadas en el chat o como `image_url` en data URL hacia `/v1/chat/completions`).
+- Razonamiento y respuesta conversacional en el dominio sanitario, orientado a desarrolladores que construyen aplicaciones de salud.
+- Soporte de tool calling / function calling: las pruebas del autor reportan llamadas estructuradas devueltas correctamente en las rutas de chat, responses y messages (4 de 4).
+- Capacidad de contexto largo: el servidor se probo con una ventana de 65.536 tokens y respondio a prompts de hasta 48.368 tokens.
+- Capacidades de vision: el autor reporta 4 de 4 respuestas correctas a preguntas sobre imagenes (colores y una forma) con el codificador ejecutandose en la GPU.
+- Idiomas: unicamente ingles segun los metadatos del repositorio.
+- No se documentan en la informacion disponible capacidades de audio, modo de razonamiento explicito ni generacion de codigo especializada.
 
 ## Casos de uso
 
-- Evaluacion de modelos medicos multimodales en local: un investigador puede arrancar la imagen en una RX 7900 XTX y probar MedGemma 2 E4B con imagenes medicas sin configurar CUDA, Python ni dependencias, gracias al motor Vulkan incluido.
-- Prototipado de asistentes clinicos de triaje: el modelo puede procesar texto e imagenes en una misma conversacion y devolver respuestas estructuradas, util para validar flujos antes de integrarlos en un producto sanitario.
-- Demostraciones en entornos sin conectividad: al ser una imagen USB autocontenida, permite llevar un LLM medico a ferias, aulas o entornos aislados donde no se puede descargar software.
-- Integracion en pipelines con tool calling: el soporte de llamadas estructuradas permite conectar el modelo a funciones externas (calculadoras clinicas, bases de datos de referencia) a traves del endpoint compatible con OpenAI.
-- Desarrollo de agentes medicos multi-paso: LexiAgent y el soporte de tool calling permiten construir flujos de razonamiento encadenado sobre historiales y estudios de imagen.
-- Validacion de hardware AMD para inferencia: sirve como banco de pruebas reproducible para medir rendimiento de modelos GGUF multimodales en RDNA3 con Vulkan frente a alternativas CUDA.
-- Formacion y docencia: el arranque desde USB con verificacion de checksum y Secure Boot facilita distribuir un entorno identico a varios alumnos.
+- Prototipado de asistentes clinicos para desarrolladores: el modelo puede mantener conversaciones multi-turno con contexto de hasta 65.536 tokens, lo que permite incluir historiales extensos o informes largos en la ventana de contexto antes de generar una respuesta orientada a profesionales sanitarios.
+- Analisis de imagenes medicas en local: al soportar entrada imagen-texto con el codificador en la GPU, es adecuado para experimentar con descripcion de imagenes, preguntas visuales y extraccion de informacion de fotografias o capturas, siempre con validacion posterior y sin uso clinico directo.
+- Agentes y pipelines con tool calling: la devolucion correcta de llamadas estructuradas en las rutas de chat, responses y messages permite integrar el modelo en flujos de agentes que consulten APIs externas, bases de datos o servicios de triaje.
+- Entornos aislados y offline: al distribuirse como imagen USB arrancable con sistema operativo, motor y modelo, es util en laboratorios, hospitales o entornos con restricciones de red donde no se pueden descargar pesos ni usar servicios en la nube.
+- Desarrollo sobre hardware AMD de consumo: la ejecucion via Vulkan en RDNA3 (validada en RX 7900 XTX de 24 GB) ofrece una alternativa practica para equipos sin GPU NVIDIA, con un kit de desarrollo Rust incluido en la particion de datos.
+- Reproducibilidad de experimentos: las sumas SHA-256 publicadas para la imagen, el GGUF y el codificador de vision permiten verificar byte a byte el entorno de ejecucion, algo relevante para auditorias de pipelines de investigacion en salud.
+- Evaluacion comparativa de motores de inferencia: el autor compara LexiEngine frente a llama.cpp en el mismo modelo y contexto, por lo que la imagen sirve como banco de pruebas para medir rendimiento en GPUs AMD.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Los unicos datos de rendimiento son las pruebas funcionales del autor sobre una RX 7900 XTX (24 GB) con el binario del motor incluido en la imagen:
+El autor publica resultados de pruebas funcionales, no de benchmarks academicos estandarizados (no hay MMLU, HumanEval ni GSM8K en la informacion disponible).
+
+Pruebas funcionales sobre RX 7900 XTX (24 GB), version `d85535a`, contexto de 65.536 tokens:
 
 | Prueba | Resultado |
 |---|---|
-| Solicitudes de prueba respondidas | 62 de 62 |
-| Respuestas identicas a la imagen de version `ad31b74` | 62 de 62 |
-| Longitud maxima de prompt respondida | 48.368 tokens |
-| Tool calling | devuelto como llamadas estructuradas |
-| Comprobaciones de arranque en VM | 9 de 9 superadas (10 de diciembre de 2026) |
+| Solicitudes de test respondidas | 62 de 62 |
+| Prompt maximo respondido | 48.368 tokens |
+| Tool calls estructuradas (chat, responses, messages) | 4 de 4 |
+| Preguntas sobre imagenes (colores y forma) con vision activada | 4 de 4 |
+| Comprobaciones de arranque en maquina virtual | 9 de 9 (`VM-QUALIFICATION-medgemma.json`) |
 
-No se proporcionan cifras de latencia ni de throughput (tokens por segundo).
+El autor menciona una comparativa de tokens por segundo entre LexiEngine `ad31b74` y llama.cpp b13023 a 65.536 tokens de contexto, pero la tabla de resultados aparece truncada en la informacion proporcionada, por lo que no se incluyen cifras concretas de throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo Q4_K_M ocupa unos 5,5 GB y el codificador visual bf16 unos 0,34 GB; con overhead del motor y cache KV, se recomienda al menos 8-12 GB de VRAM, aunque la cifra exacta no esta documentada.
-- GPU probada: AMD Radeon RX 7900 XTX (24 GB, RDNA3) mediante Vulkan.
-- Compatibilidad declarada: GPUs Radeon RDNA3 con Vulkan; no se menciona soporte para NVIDIA ni para GPUs integradas.
-- Almacenamiento: stick USB de 16 GB o mas (la imagen descomprimida ocupa 11.676.942.336 bytes).
-- Despliegue: sistema propio LexiSuite (LexiEngine + LexiPanel) arrancando desde USB o instalado en disco Linux; no se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el GGUF Q4_K_M ocupa 5,54 GB y el codificador de vision en BF16 unos 339 MB; con la ventana de 65.536 tokens se requiere margen adicional para la cache KV. La validacion se realizo en una GPU de 24 GB.
+- GPU recomendadas: AMD Radeon RX 7900 XTX (24 GB, RDNA3) es la unica tarjeta explicitamente validada. El repositorio esta etiquetado para RDNA3 y Vulkan; no se mencionan GPUs NVIDIA ni Apple Silicon.
+- Cabe en GPU de consumo: si, en tarjetas AMD RDNA3 con memoria suficiente; el autor no documenta pruebas en modelos inferiores a la RX 7900 XTX.
+- Opciones de despliegue: la imagen arranca LexiEngine (Rust) con backend Vulkan y expone una API compatible con `/v1/chat/completions` a traves de LexiPanel. El GGUF tambien podria servirse con llama.cpp, ya que el propio autor lo compara con llama.cpp b13023, aunque la imagen no lo incluye configurado.
+- Almacenamiento: pendrive USB de 16 GB o superior para la imagen descomprimida (14,0 GB).
+- Latencia y throughput: no disponible (la tabla comparativa esta truncada en la informacion proporcionada).
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de comparaciones directas en la informacion proporcionada. La siguiente tabla recoge solo los datos verificables del modelo base frente a la variante empaquetada; las filas de rendimiento quedan como no disponibles.
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MedGemma 2 E4B (este repo, via LexiSuite) | E4B (total/activos no disponibles) | 65.536 tokens (config. de servido) | Imagen-texto | Health AI Developer Foundations | Imagen USB + GGUF dentro de la imagen |
+| `google/medgemma-2-E4B-it` (modelo base) | E4B | no disponible en esta ficha | Imagen-texto | Health AI Developer Foundations | Hugging Face (pesos originales) |
+| Wa1k3r/LexiSuite (sin modelo) | no aplica | no aplica | no aplica | no disponible | Hugging Face |
 
-| Aspecto | MedGemma 2 E4B (base, Google) | Esta distribucion (Wa1k3r) |
-|---|---|---|
-| Parametros | No disponible | No disponible |
-| Contexto | No disponible | No disponible (probado hasta 48.368 tokens) |
-| Cuantizacion | Original sin cuantizar | Q4_K_M + vision bf16 |
-| Licencia | Health AI Developer Foundations | Health AI Developer Foundations |
-| Despliegue | Requiere stack propio | Imagen USB con motor Vulkan incluido |
-| Rendimiento en benchmarks | No disponible | No disponible |
+No se dispone en la informacion proporcionada de datos de benchmarks ni de otros modelos medicos comparables para establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- No apto para uso clinico: el propio autor indica que la salida no es un diagnostico ni consejo de tratamiento y debe validarse antes de cualquier uso sanitario.
-- Licencia restrictiva: se aplican los terminos Health AI Developer Foundations de Google, que condicionan el uso comercial y exigen cumplimiento especifico; revisar antes de desplegar.
-- Solo ingles: el modelo no declara soporte de castellano ni de otros idiomas.
-- Estado de desarrollo: la imagen se etiqueta como `development` y su validacion se limita a nueve comprobaciones de arranque en maquina virtual y a pruebas funcionales en una unica GPU.
-- Riesgo de alucinacion inherente a los LLM, agravado en dominio medico donde los errores pueden ser graves.
-- Compatibilidad de hardware limitada: probado solo en RX 7900 XTX con Vulkan; otras GPUs RDNA3 o sistemas pueden no funcionar.
-- Secure Boot: requiere inscribir un certificado de desarrollo en el firmware o desactivar Secure Boot, lo que reduce la seguridad del sistema.
-- Certificado TLS autogenerado: el navegador mostrara una advertencia y la verificacion de la huella es manual, con riesgo de error humano.
-- La vision esta desactivada por defecto y requiere configuracion explicita del motor.
-- El repositorio es una imagen de disco, no un conjunto de pesos suelto: no se puede cargar directamente en frameworks estandar sin extraer los GGUF de la particion de datos.
-- No se documentan sesgos conocidos del modelo base en la informacion disponible.
+- No apto para uso clinico: el propio autor indica que MedGemma es un modelo para desarrolladores de aplicaciones de salud y que su salida no constituye diagnostico, consejo terapeutico ni sustituto de un profesional; debe validarse antes de cualquier uso.
+- Compilacion de desarrollo: el autor advierte explicitamente de que se trata de builds de desarrollo, no de releases cualificados para produccion.
+- Licencia restrictiva: los archivos del modelo, incluidos los que van dentro de la imagen, estan sujetos a los Health AI Developer Foundations Terms of Use de Google; es necesario revisar las condiciones antes de cualquier uso comercial.
+- Idioma: solo ingles; no hay soporte documentado de castellano ni de otros idiomas.
+- Hardware limitado: validado unicamente en AMD RDNA3 con Vulkan (RX 7900 XTX); no hay pruebas documentadas en NVIDIA, Apple Silicon ni GPUs AMD de gama inferior.
+- Secure Boot: requiere matricular un certificado de desarrollo en el firmware o desactivar Secure Boot, lo que implica un riesgo de seguridad en el equipo.
+- Certificado HTTPS autofirmado en LexiPanel: el navegador mostrara una advertencia y el usuario debe comparar la huella manualmente antes de aceptar.
+- Riesgo de alucinacion: no se documentan tasas de alucinacion; en dominio sanitario este riesgo es especialmente critico y exige validacion humana.
+- Datos incompletos: no se publican parametros totales/activos, composicion del entrenamiento ni resultados de benchmarks estandarizados.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Wa1k3r/medgemma-2-E4B-it-LexiSuite-AIO-Image
 - Modelo base: https://huggingface.co/google/medgemma-2-E4B-it
-- Imagen sin modelo: https://huggingface.co/Wa1k3r/LexiSuite
-- Notas de version (wiki): https://github.com/W61k3r/LexiSuite-Releases/wiki/Release-Notes
+- LexiSuite sin modelo: https://huggingface.co/Wa1k3r/LexiSuite
 - Terminos de licencia Health AI Developer Foundations: https://developers.google.com/health-ai-developer-foundations/terms

@@ -5,10 +5,10 @@
   "author": "SharkQuant",
   "url": "https://huggingface.co/SharkQuant/Swift-Qwen4-35B-A3B-SoloSpec",
   "created_at": "2026-12-14T04:22:15.000Z",
-  "updated_at": "2026-12-15T19:36:22.000Z",
+  "updated_at": "2026-12-16T19:35:32.000Z",
   "license": null,
   "license_family": "unknown",
-  "pipeline_tag": null,
+  "pipeline_tag": "text-generation",
   "library": "peft",
   "languages": [],
   "tags": [
@@ -16,11 +16,12 @@
     "safetensors",
     "solospec",
     "speculative-decoding",
-    "litetree",
     "qwen4_moe",
     "lora",
-    "base_model:ukisai/Swift-Qwen4-35B-A3B",
-    "base_model:adapter:ukisai/Swift-Qwen4-35B-A3B",
+    "modelopt",
+    "text-generation",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "base_model:adapter:Qwen/Qwen4-35B-A3B",
     "region:us"
   ],
   "likes": 3,
@@ -28,10 +29,10 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 4475223302,
+  "storage_bytes": 4479261181,
   "storage_human": "4.5 GB",
   "context_length": null,
-  "base_model": "ukisai/Swift-Qwen4-35B-A3B",
+  "base_model": "Qwen/Qwen4-35B-A3B",
   "formats": [
     "safetensors"
   ],
@@ -41,8 +42,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "SharkQuant/Qwen4-35B-A3B-SoloSpec",
+  "renamed_at": "2026-12-17T07:31:59.277Z",
   "benchmarks": [],
   "sources": []
 }

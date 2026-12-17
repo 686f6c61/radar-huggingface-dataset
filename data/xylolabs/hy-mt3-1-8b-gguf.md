@@ -2,99 +2,101 @@
 
 ## Resumen
 
-Hy-MT3-1.8B-GGUF es la version cuantizada en formato GGUF del modelo de traduccion automatica tencent/Hy-MT3-1.8B, publicada por Xylolabs para su uso con llama.cpp en CUDA, Metal o CPU. El modelo base lo desarrolla Tencent y esta especializado en traduccion multilingue, con un peso total de 1.791.080.448 parametros (aproximadamente 1,8 mil millones). Esta version GGUF resuelve el problema de desplegar un traductor neuronal de calidad en hardware modesto, sin necesidad de GPU de datacenter ni de frameworks de inferencia pesados.
+Hy-MT3-1.8B-GGUF es la version cuantizada en formato GGUF del modelo de traduccion automatica tencent/Hy-MT3-1.8B, publicada por Xylolabs. Se trata de un modelo especializado en traduccion multilingue con 1.791.080.448 parametros, disenado para ejecutarse con llama.cpp en CUDA, Metal o CPU, lo que permite desplegarlo en hardware modesto, incluidos equipos de consumo.
 
-El repositorio ofrece un abanico amplio de cuantizaciones, desde Q8_0 (1,91 GB) hasta IQ1_S (0,505 GB), pasando por niveles intermedios como Q4_K_M (1,13 GB) o IQ4_XS (1,03 GB). Xylolabs documenta con detalle la perdida de calidad de cada nivel mediante divergencia KL frente a BF16 y chrF++ sobre segmentos de WMT24++, lo que permite elegir el compromiso tamano/calidad con datos concretos y no a ciegas. El modelo base cubre 100 idiomas, con especial atencion a pares que incluyen chino, ingles y una larga cola de lenguas de bajos recursos.
+El modelo cubre mas de 100 idiomas, entre ellos espanol, ingles, chino, aleman, frances, japones, coreano, arabe, hindi, ruso y una larga lista de lenguas de baja representacion como camboyano, birmano, malayo, gujarati, urdu, tailandes, tibetano, mongol, yiddish, cebuano, waray, etc. La cuantizacion con tecnicas como imatrix y distintos niveles de precision (desde Q8_0 hasta Q3_K_M) permite ajustar el equilibrio entre tamano en disco y fidelidad respecto al modelo BF16 original.
 
-La relevancia actual de esta ficha radica en que permite ejecutar un traductor especializado de 1,8B en un portatil o en un servidor sin GPU, con licencia Apache 2.0 y compatibilidad con el ecosistema llama.cpp (llama-server, llama-completion). Es una alternativa practica a APIs de traduccion propietarias para flujos on-premise, procesamiento por lotes de documentacion o integracion en pipelines que requieren privacidad de datos.
+Su relevancia actual radica en que ofrece una alternativa de traduccion local, sin dependencia de APIs externas, con licencia Apache 2.0 y una ficha de benchmarks que documenta la degradacion de calidad (KL y chrF++) por nivel de cuantizacion. El repo ocupa 16,9 GB e incluye los distintos ficheros GGUF y sidecars de imatrix.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base tencent/Hy-MT3-1.8B); detalles internos no disponibles en la informacion proporcionada |
-| Parametros totales | 1.791.080.448 (aproximadamente 1,8B) |
+| Arquitectura | no disponible (modelo base tencent/Hy-MT3-1.8B; formato GGUF para llama.cpp) |
+| Parametros totales | 1.791.080.448 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible en la model card; el ejemplo de llama-server usa `-c 8192` |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_K_S, IQ4_XS, IQ4_NL, Q3_K_M, IQ3_M, IQ3_S, IQ3_XXS, Q2_K, IQ2_M, IQ2_S, IQ2_XS, IQ2_XXS, IQ1_M, IQ1_S |
-| Idiomas soportados | 100 idiomas, entre ellos zh, en, es, de, fr, it, pt, ru, ja, ko, ar, hi, vi, th, tr, nl, pl, uk, yue y muchos otros de bajos recursos |
+| Longitud de contexto | no disponible (el ejemplo de uso emplea -c 8192, pero no se confirma como contexto maximo) |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_M (con imatrix) |
+| Idiomas soportados | mas de 100 (zh, it, km, en, de, my, fr, vi, fa, pt, ms, gu, es, id, ur, ja, tl, te, tr, hi, mr, ru, he, ar, pl, bn, ko, cs, ta, th, nl, uk, bo, mn, yue, kk, ug, el, cy, si, ro, ca, pa, hu, gl, sd, bg, eu, as, sr, af, or, hr, lb, kn, sk, mt, ml, sl, eo, sa, sq, yi, lo, mk, hy, jv, be, ka, su, lt, az, ceb, lv, uz, war, et, ky, sw, fi, tk, am, sv, tg, so, da, tt, mg, nb, ba, ht, nn, ku, is, ckb, ga, ps, gd, ne) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (tambien incluye fichero imatrix) |
+| Formato de pesos | GGUF |
+| Tamano del repo | 16,9 GB (todos los ficheros) |
+| Tamano por cuantizacion | Q8_0: 1,91 GB; Q6_K: 1,47 GB; Q5_K_M: 1,30 GB; Q4_K_M: 1,13 GB; Q4_K_S: 1,08 GB; IQ4_XS: 1,03 GB; Q3_K_M: 0,95 GB |
+| EOS | token 120020 (end-of-turn) |
+| Sidecar | Hy-MT3-1.8B.imatrix (4,81 MB) |
+| Version minima de llama.cpp | commit 5a09582d80600fb5b0a8966e870061bddc8a3732 o superior |
 
 ## Arquitectura y entrenamiento
 
-La model card de esta version GGUF no describe la arquitectura interna del modelo base mas alla de identificarlo como tencent/Hy-MT3-1.8B, un modelo de traduccion. No se proporcionan datos sobre numero de capas, dimensiones ocultas, tipo de atencion ni si emplea tecnicas como atencion lineal o decodificacion especulativa. Tampoco se detalla la composicion del dataset de entrenamiento, el numero de tokens vistos ni si hubo fases de RLHF o DPO. Toda esa informacion corresponderia a la model card del modelo original de Tencent, que no forma parte de la informacion disponible.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo base tencent/Hy-MT3-1.8B en la informacion proporcionada: no se especifica si es un transformer denso, MoE, SSM o hibrido, ni el numero de capas, dimensiones de atencion o mecanismo de atencion. Tampoco se documentan los datos de entrenamiento (numero de tokens, composicion del corpus, uso de RLHF/DPO o tecnicas de alineacion).
 
-Lo que si documenta esta ficha es el proceso de cuantizacion: Xylolabs emplea una importance matrix (`Hy-MT3-1.8B.imatrix`, 4,81 MB) generada para los niveles cuantizados y, en actualizaciones de diciembre de 2026, aplico OBS/GPTQ para mejorar Q4_K_S, Q4_K_M, Q6_K e IQ4_XS. El token EOS se fija en 120020 (end-of-turn), y en una actualizacion del 12 de diciembre se corrigio el EOS de Q6_K e IQ4_XS, que apuntaba erroneamente al token 3. Los pesos no cambiaron en esa correccion.
+Lo que si se documenta es el proceso de cuantizacion aplicado por Xylolabs: se generan ficheros GGUF con distintos niveles de precision (Q8_0 hasta Q3_K_M), empleando un fichero imatrix (Hy-MT3-1.8B.imatrix, 4,81 MB) para guiar la cuantizacion y minimizar la perdida de calidad en capas sensibles. El modelo esta etiquetado como "conversational" y "endpoints_compatible", lo que sugiere soporte para plantillas de chat con --jinja en llama.cpp.
 
 ## Capacidades
 
-- Traduccion automatica multilingue entre 100 idiomas, con enfasis en pares que incluyen chino, ingles, espanol, aleman, frances, japones, coreano, arabe, hindi y lenguas de bajos recursos.
-- Generacion de texto orientada a traduccion: el prompt de ejemplo pide traducir sin explicaciones adicionales, lo que sugiere un modo de salida controlada.
-- Soporte conversacional (tag `conversational` en el Hub) y plantilla Jinja compatible con `--jinja` de llama.cpp.
-- Ejecucion en llama.cpp sobre CUDA, Metal o CPU, con soporte de offload de capas a GPU (`-ngl`).
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
-- No se documentan capacidades de vision, audio, tool calling ni agentes en la informacion proporcionada.
+- Traduccion automatica multilingue en mas de 100 idiomas, incluyendo pares directos entre lenguas de alta y baja representacion.
+- Instrucciones de traduccion en lenguaje natural: el modelo acepta prompts como "Translate the following text into Korean..." y devuelve unicamente la traduccion.
+- Modo conversacional (tag "conversational") con plantilla de chat compatible con --jinja.
+- Compatibilidad con endpoints (tag "endpoints_compatible"), lo que facilita su integracion en servidores de inferencia.
+- Ejecucion en llama.cpp con soporte CUDA, Metal y CPU.
+- Decodificacion determinista con temperatura 0 recomendada en los ejemplos.
+- No se documentan capacidades de vision, audio, tool calling, agentes o razonamiento multi-paso.
 
 ## Casos de uso
 
-- Traduccion de documentacion tecnica on-premise: el modelo puede procesar lotes de manuales y articulos en un servidor sin GPU usando la cuantizacion Q4_K_M (1,13 GB), manteniendo los datos dentro de la infraestructura de la organizacion y evitando APIs externas.
-- Localizacion de interfaces y textos de producto: con 100 idiomas cubiertos, un unico modelo sustituye a varios traductores especializados por par de lenguas, simplificando el pipeline de localizacion continua.
-- Traduccion en tiempo real en aplicaciones de escritorio: la cuantizacion IQ4_XS (1,03 GB) o Q3_K_M (0,95 GB) cabe en memoria de un portatil moderno y permite integrar traduccion en clientes de chat o correo sin conexion.
-- Procesamiento de contenido generado por usuarios en plataformas multilingues: el modelo puede normalizar y traducir comentarios, resenas o tickets en decenas de idiomas antes de pasarlos a un sistema de moderacion o analitica.
-- Traduccion de subtitulos y transcripciones: con chrF++ de 41,58 en Q4_K_M sobre WMT24++, es adecuado para subtitulado asistido donde se requiere velocidad y bajo coste por segmento.
-- Investigacion en traduccion automatica de bajos recursos: al cubrir lenguas como ceb, war, mg, ba o tk, sirve como baseline reproducible y ligero para experimentos academicos sin acceso a grandes clusters.
-- Despliegue en dispositivos edge o entornos air-gapped: las cuantizaciones IQ2/IQ1 (desde 0,505 GB) permiten ejecutar el modelo en hardware muy limitado, aunque con perdida de calidad documentada.
+- Traduccion local en aplicaciones de escritorio: el modelo puede integrarse via llama.cpp en herramientas de traduccion offline para usuarios que necesitan procesar texto sensible sin enviarlo a APIs externas, gracias a su tamano reducido (1,13 GB en Q4_K_M) y soporte CPU/Metal/CUDA.
+- Traduccion de documentacion tecnica multilingue: con soporte para mas de 100 idiomas y prompts de instruccion directa, se puede usar en pipelines de localizacion para traducir READMEs, manuales y cadenas de interfaz entre idiomas como espanol, ingles, chino, japones o aleman.
+- Atencion al cliente multilingue en entornos con requisitos de privacidad: al ejecutarse en local, permite traducir conversaciones de soporte en tiempo real sin exponer datos a terceros, usando el modo conversacional con --jinja.
+- Traduccion de contenido para comunidades de baja representacion: el modelo cubre idiomas como camboyano, birmano, cebuano, waray, tibetano o yiddish, lo que lo hace util para proyectos de preservacion linguistica o traduccion de contenidos comunitarios.
+- Prototipado rapido de sistemas de traduccion en investigacion: la disponibilidad de siete niveles de cuantizacion con metricas KL y chrF++ documentadas permite a investigadores seleccionar el punto de equilibrio entre recursos y calidad para experimentos reproducibles.
+- Despliegue en servidores de inferencia ligeros: con llama-server y --jinja, el modelo puede servir peticiones de traduccion en entornos con GPU modesta o solo CPU, integrándose en microservicios de traduccion bajo licencia Apache 2.0.
+- Traduccion por lotes en pipelines de datos: para corpus de entrenamiento o datasets multilingues, el modelo puede procesar lotes con temperatura 0 y ventana de 8192 tokens (segun el ejemplo de uso), manteniendo consistencia en las traducciones.
 
 ## Benchmarks y rendimiento
 
-La model card incluye metricas de fidelidad de cuantizacion (divergencia KL frente a BF16 sobre WikiText-2, chat y texto reservado; chrF++ sobre 200 segmentos WMT24++ por direccion). No se publican resultados de benchmarks estandar como MMLU, HumanEval o GSM8K, ni comparaciones con otros modelos de traduccion.
+La model card proporciona metricas de fidelidad respecto al modelo BF16 (KL divergence en WikiText-2, chat y texto reservado, con 40/20/20 chunks de 512 tokens) y calidad de traduccion (chrF++ sobre 200 segmentos de WMT24++ por direccion):
 
-| Cuantizacion | Tamano | KL WikiText-2 | KL chat | KL reservado | chrF++ |
+| Cuantizacion | Tamano | WikiText-2 KL | Chat KL | Held-out KL | chrF++ |
 |---|---:|---:|---:|---:|---:|
-| Q8_0 | 1,91 GB | 0,001531 | 0,001249 | 0,001884 | 41,80 |
-| Q6_K | 1,47 GB | 0,005641 | 0,004730 | 0,006545 | 41,73 |
-| Q5_K_M | 1,30 GB | 0,015369 | 0,012669 | 0,021031 | 41,76 |
-| Q4_K_M | 1,13 GB | 0,032111 | 0,031628 | 0,042670 | 41,58 |
-| Q4_K_S | 1,08 GB | 0,037508 | 0,036105 | 0,047985 | 41,59 |
-| IQ4_XS | 1,03 GB | 0,052421 | 0,045714 | 0,061127 | 41,35 |
-| Q3_K_M | 0,95 GB | 0,171603 | 0,149093 | 0,250698 | 40,27 |
+| Xylolabs Q8_0 | 1,91 GB | 0,001531 | 0,001249 | 0,001884 | 41,80 |
+| Xylolabs Q6_K | 1,47 GB | 0,005641 | 0,004730 | 0,006545 | 41,73 |
+| Xylolabs Q5_K_M | 1,30 GB | 0,015369 | 0,012669 | 0,021031 | 41,76 |
+| Xylolabs Q4_K_M | 1,13 GB | 0,032111 | 0,031628 | 0,042670 | 41,58 |
+| Xylolabs Q4_K_S | 1,08 GB | 0,037508 | 0,036105 | 0,047985 | 41,59 |
+| Xylolabs IQ4_XS | 1,03 GB | 0,052421 | 0,045714 | 0,061127 | 41,35 |
+| Xylolabs Q3_K_M | 0,95 GB | 0,171603 | 0,149093 | 0,250698 | 40,27 |
 
-Los niveles IQ4_NL, IQ3_M, IQ3_S, IQ3_XXS, Q2_K, IQ2_M, IQ2_S, IQ2_XS, IQ2_XXS, IQ1_M e IQ1_S figuran como pendientes en la tabla de la model card, con tamanos y bpw pero sin metricas de calidad publicadas.
+Se observa que hasta Q4_K_M la degradacion en chrF++ es inferior a 0,25 puntos respecto a Q8_0, mientras que Q3_K_M muestra una caida notable (1,53 puntos) y un aumento marcado de la KL. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, BLEU, COMET) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente el tamano del fichero GGUF mas overhead de contexto. Q8_0 requiere unos 2 GB; Q4_K_M unos 1,2-1,5 GB; IQ2/IQ1 por debajo de 1 GB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para Q8_0 (GTX 1650, RTX 3050, etc.); para Q4_K_M basta con 2 GB. En A100/H100 el modelo ocupa una fraccion minima de memoria, por lo que se pueden servir muchas instancias concurrentes.
-- Cabe en GPU de consumo: si, en practicamente todas las GPU modernas, incluidas las integradas con memoria unificada suficiente.
-- Opciones de despliegue: llama.cpp (`llama-server`, `llama-completion`) con `--jinja -ngl 99`; compatible con CUDA, Metal y CPU. No se documenta soporte de vLLM, TGI u Ollama en la informacion proporcionada.
-- Latencia y throughput: no disponibles en la informacion proporcionada. El modelo es de 1,8B, por lo que se espera un throughput alto en hardware moderno, pero no se aportan cifras.
+- VRAM estimada para inferencia: aproximadamente 1,0 GB (Q3_K_M) a 2,0 GB (Q8_0), mas overhead de contexto. Con -c 8192 el consumo adicional de KV cache depende de la arquitectura interna, no documentada.
+- GPU recomendadas: cualquier GPU con al menos 2-3 GB de VRAM libre, incluidas GTX 1650, RTX 3050, RTX 4060, RTX 4090, A100 o H100. El modelo es lo suficientemente pequeno para caber en practicamente cualquier GPU consumer moderna.
+- Cabe en GPU consumer: si, en todas las GPU consumer con 2 GB o mas de VRAM; tambien puede ejecutarse integramente en CPU.
+- Opciones de despliegue: llama.cpp (llama-server, llama-completion), con soporte CUDA, Metal y CPU. No se documenta compatibilidad con vLLM, Ollama o TGI en la informacion proporcionada.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- Nota: el ejemplo de la model card usa --ngl 99 para descargar todas las capas en GPU.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks comparativos con otros modelos de traduccion en la informacion proporcionada. Como referencia estructural, se puede comparar con el modelo base y con alternativas genericas, pero sin cifras de rendimiento:
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Xylolabs/Hy-MT3-1.8B-GGUF | 1,8B | no disponible | Apache 2.0 | GGUF | Version cuantizada, 100 idiomas, con metricas KL/chrF++ |
-| tencent/Hy-MT3-1.8B | 1,8B | no disponible | Apache 2.0 (segun modelo base) | safetensors (presumible) | Modelo original en BF16 |
-| Alternativas de traduccion de tamano similar | no disponible | no disponible | no disponible | no disponible | No se han identificado en la informacion disponible |
+No se dispone de datos comparativos con otros modelos de traduccion en la informacion proporcionada. Como referencia estructural, el modelo base es tencent/Hy-MT3-1.8B (licencia Apache 2.0, mas de 100 idiomas), y esta version GGUF mantiene la misma licencia y cobertura linguistica con pesos cuantizados para llama.cpp. No se han documentado alternativas comparables (por ejemplo, NLLB, M2M-100 o SeamlessM4T) en la informacion disponible, por lo que no se puede establecer una comparativa cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Las cuantizaciones por debajo de 4,5 bits por peso (IQ4_NL, IQ3, IQ2, IQ1) estan pensadas para entornos con memoria limitada y su calidad degrada de forma notable: Q3_K_M ya muestra un KL de 0,17-0,25 frente a 0,03-0,04 de Q4_K_M.
-- Los niveles IQ4_NL, IQ3_*, IQ2_* e IQ1_* no tienen metricas de calidad publicadas en la model card; se desconoce su chrF++ real.
-- El modelo esta especializado en traduccion; no se documentan capacidades de razonamiento general, codigo, matematicas, vision ni tool calling. Usarlo fuera de tareas de traduccion puede dar resultados pobres.
-- Riesgo de alucinacion y de omisiones en segmentos largos o con terminologia muy especifica, comun en modelos de traduccion de este tamano; no se aportan tasas de error.
-- La cobertura de 100 idiomas no implica calidad homogenea: las lenguas de bajos recursos (ceb, war, mg, ba, tk, etc.) probablemente tengan un rendimiento inferior, aunque no se publican metricas por idioma.
-- El token EOS debe ser 120020; versiones antiguas de Q6_K e IQ4_XS tenian un EOS incorrecto (token 3) que ya fue corregido el 12 de diciembre de 2026. Verificar la fecha de descarga.
-- Requiere llama.cpp `5a09582d80600fb5b0a8966e870061bddc8a3732` o posterior; versiones anteriores pueden no manejar correctamente la plantilla Jinja o el EOS.
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar `LICENSE.txt` y `NOTICE` del repositorio por si hay atribuciones adicionales del modelo base.
+- La cuantizacion introduce perdida de calidad: Q3_K_M muestra un aumento significativo de la KL (0,17-0,25) y una caida de chrF++ de mas de 1,5 puntos respecto a Q8_0; para produccion se recomienda Q4_K_M o superior.
+- No se documenta la arquitectura interna ni el contexto maximo real del modelo base; el ejemplo usa -c 8192, pero no se confirma como limite.
+- No se dispone de informacion sobre sesgos linguisticos, calidad por par de idiomas ni comportamiento en dominios especializados (medico, legal, tecnico).
+- Riesgo de alucinacion en traduccion: no se documentan evaluaciones de fidelidad semantica (COMET, BLEU) ni tasas de error en segmentos largos o ambiguos.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar LICENSE.txt y NOTICE del repositorio.
+- El modelo esta etiquetado como "conversational"; no se documenta si el modo chat degrada la calidad de traduccion respecto al modo instruccion puro.
+- Requiere una version especifica de llama.cpp (commit 5a09582d80600fb5b0a8966e870061bddc8a3732 o superior) y el token EOS 120020 para un funcionamiento correcto.
+- No se documentan capacidades de tool calling, agentes, vision ni audio; no debe asumirse su disponibilidad.
+- El repo ocupa 16,9 GB por incluir todos los niveles de cuantizacion; descargar solo el fichero deseado.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Xylolabs/Hy-MT3-1.8B-GGUF
 - Modelo base: https://huggingface.co/tencent/Hy-MT3-1.8B
-- Benchmarks completos: https://huggingface.co/Xylolabs/Hy-MT3-1.8B-GGUF/blob/main/BENCHMARKS.md
-- Repositorio de herramientas Xylolabs (tensix-bfp-gptq): https://github.com/XylolabsInc/tensix-bfp-gptq
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Benchmarks detallados: https://huggingface.co/Xylolabs/Hy-MT3-1.8B-GGUF/blob/main/BENCHMARKS.md
+- Repositorio de herramientas de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Licencia: https://huggingface.co/Xylolabs/Hy-MT3-1.8B-GGUF/blob/main/LICENSE.txt

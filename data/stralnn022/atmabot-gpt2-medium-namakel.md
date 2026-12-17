@@ -2,87 +2,91 @@
 
 ## Resumen
 
-atmabot-gpt2-medium-NamaKEL es un ajuste fino (fine-tuning) de tipo instruccion del modelo base gpt2-medium, desarrollado por el usuario strAlnn022 en el marco de un proyecto academico de aprendizaje profundo (grupo Bherloren_Group). El modelo parte de la arquitectura transformer decoder-only de GPT-2 en su variante medium, con 355 millones de parametros, y ha sido entrenado sobre el dataset publico alpaca-cleaned de yahma, que contiene instrucciones y respuestas en ingles en formato Alpaca. El resultado es un modelo de generacion de texto conversacional orientado a instrucciones, con una perdida de validacion de 1,8896.
+atmabot-gpt2-medium-NamaKEL es un ajuste fino (fine-tuning) de tipo instrucción del modelo GPT-2 medium de OpenAI, publicado por el usuario strAlnn022 en Hugging Face. Se trata de un proyecto académico desarrollado para la asignatura de Aprendizaje Profundo (Projek UAS Pembelajaran Mendalam) del grupo Bherloren_Group, de la carrera de Informática de la Universitas Atma Jaya Yogyakarta. El modelo parte de la arquitectura GPT-2 medium (355 millones de parámetros) y se ha entrenado sobre el conjunto de datos yahma/alpaca-cleaned, al que el grupo añadió 35 ejemplos propios, con el objetivo de dotar al modelo base de capacidades de seguimiento de instrucciones en inglés.
 
-La relevancia de este modelo es limitada y de caracter educativo: no se trata de un lanzamiento de un laboratorio de IA, sino de un artefacto de un proyecto de asignatura. No hay informacion publicada sobre benchmarks, idiomas soportados, licencia ni pipeline de inferencia. El repositorio ocupa 0,7 GB y los pesos se distribuyen como state_dict de PyTorch dentro de un fichero HDF5, lo que condiciona su uso a la aplicacion Streamlit del grupo autor.
-
-Para un desarrollador o investigador externo, el interes practico es bajo: el modelo no esta pensado para produccion, carece de documentacion tecnica detallada y su formato de pesos no es directamente compatible con los runners habituales (vLLM, llama.cpp, TGI) sin conversion previa. Se describe aqui como referencia y por completitud del catalogo.
+El modelo se distribuye en un formato poco habitual: un state_dict de PyTorch almacenado en un fichero HDF5 (MODEL_LLM_CHAT_Bherloren_Group.h5), pensado para ser consumido por una aplicación Streamlit del propio grupo. No se trata de un modelo de propósito general orientado a producción, sino de una demostración docente de ajuste fino supervisado. Su relevancia es limitada fuera del contexto académico, pero resulta ilustrativa como ejemplo de pipeline completo de fine-tuning sobre un modelo pequeño y de licencia abierta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer decoder-only (GPT-2 medium) |
-| Parametros totales | 355 millones |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el base gpt2-medium soporta 1024 tokens; el autor no lo especifica) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | state_dict de PyTorch dentro de HDF5 (`MODEL_LLM_CHAT_Bherloren_Group.h5`) |
+| Parametros totales | 355 millones (355M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 1024 tokens (contexto nativo de GPT-2 medium) |
+| Tipos de cuantizacion | No disponible (solo se distribuye state_dict en HDF5) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | CC-BY-NC-4.0 (uso no comercial) |
+| Formato de pesos | State_dict de PyTorch en HDF5 (MODEL_LLM_CHAT_Bherloren_Group.h5) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de gpt2-medium: un transformer decoder-only con 24 capas, 16 cabezas de atencion y una dimension de representacion de 1024, es decir, 355 millones de parametros. El modelo se ha ajustado mediante aprendizaje supervisado sobre el dataset alpaca-cleaned, una version depurada del dataset Alpaca de Stanford con instrucciones y respuestas en ingles. La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset, la presencia de RLHF/DPO ni hiperparametros de entrenamiento.
+El modelo hereda la arquitectura GPT-2 medium: un transformer decoder-only con 24 capas, 16 cabezas de atención, dimensión de embedding de 1024 y 355 millones de parámetros, con un contexto máximo de 1024 tokens. El ajuste fino se realizó sobre el dataset yahma/alpaca-cleaned (instrucciones en inglés) complementado con 35 ejemplos adicionales creados por el grupo. No se especifica el número total de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO; tampoco se documenta el esquema de hiperparámetros (learning rate, épocas, batch size).
 
-El unico dato cuantitativo de entrenamiento publicado es la perdida de validacion (1,8896). No se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal ni modos de razonamiento. El formato de pesos es un state_dict serializado en HDF5, lo que implica que la carga requiere reconstruir la clase del modelo (por ejemplo, con `transformers` y `h5py`) y no es directamente compatible con formatos estandar como safetensors o GGUF.
+Los únicos datos de entrenamiento reportados son las pérdidas: mejor pérdida de validación de 1,8896 y pérdida de test de 1,859. El autor indica además una puntuación media de 3,21 sobre 5 en una evaluación LLM-as-a-judge realizada sobre 200 preguntas de test. No se documenta ninguna innovación técnica destacable (sin decodificación especulativa, atención lineal ni mecanismos híbridos).
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en el estilo de GPT-2 medium.
-- Seguimiento basico de instrucciones en formato Alpaca (entrada/salida), segun el dataset de ajuste.
-- Generacion de respuestas conversacionales de un solo turno; no se documenta gestion de dialogos multi-turno.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no documentadas; el dataset de ajuste es en ingles.
-- Capacidades especiales (vision, audio, thinking mode): no disponible.
-- Generacion de codigo y matematicas: no evaluada en la informacion disponible.
+- Generación de texto en inglés condicionada a instrucciones (instruction following básico).
+- Respuestas a preguntas y completado de texto en formato instrucción.
+- Capacidad limitada de razonamiento y matemáticas, propia de un modelo de 355M entrenado sobre un dataset pequeño.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidades multilingües no disponibles: el modelo está entrenado únicamente en inglés.
+- No se documentan capacidades especiales (modo thinking, visión, audio).
 
 ## Casos de uso
 
-- Demostracion academica de fine-tuning instruccional: el modelo sirve como ejemplo de pipeline completo (dataset Alpaca, ajuste de gpt2-medium, serializacion en HDF5) para estudiantes que replican el proyecto.
-- Prototipo de chatbot de un solo turno en Streamlit: la model card indica que los pesos alimentan la aplicacion del grupo, por lo que su uso natural es esa demo interna.
-- Generacion de respuestas cortas en ingles para tareas de instruccion simples (resumen, reescritura, preguntas factuales basicas), dentro de las limitaciones de un modelo de 355M.
-- Baseline de comparacion en experimentos docentes: permite contrastar el efecto del fine-tuning frente al gpt2-medium original en una tarea de instrucciones.
-- Pruebas de conversion de formato: util para practicar la conversion de state_dict HDF5 a safetensors o a un formato compatible con `transformers`.
-- Evaluacion de riesgos de modelos pequenos: sirve para estudiar alucinacion y sesgos en modelos de baja capacidad antes de escalar a modelos mayores.
+- Demostración académica de fine-tuning: el modelo sirve como ejemplo reproducible de ajuste fino supervisado sobre GPT-2 medium con el dataset Alpaca cleaned, útil en docencia universitaria para ilustrar el pipeline completo (preparación de datos, entrenamiento, evaluación con LLM-as-a-judge y despliegue en Streamlit).
+- Prototipado rápido de chatbots de instrucciones en inglés: al estar ajustado para seguir instrucciones, puede emplearse en un entorno de laboratorio para generar respuestas conversacionales básicas con un coste computacional mínimo (355M parámetros).
+- Evaluación de técnicas de prompting sobre modelos pequeños: permite estudiar cómo responde un modelo de 355M a distintas plantillas de instrucción y comparar su comportamiento frente a modelos base sin ajuste.
+- Generación de texto de bajo coste en entornos sin GPU dedicada: al tratarse de un modelo de 355M, puede ejecutarse en CPU o en GPUs de gama de entrada, lo que lo hace adecuado para pruebas locales de generación de texto en inglés.
+- Base para experimentos de investigación educativa: el modelo puede servir como punto de partida para estudiar el efecto de añadir ejemplos propios (los 35 ejemplos del grupo) al dataset Alpaca cleaned y medir el impacto en la pérdida de validación.
+- Integración en una aplicación Streamlit de demostración: el formato HDF5 del state_dict está pensado para cargarse directamente en la app del grupo, por lo que puede reutilizarse como backend de una demo interactiva de chat en inglés.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento es la perdida de validacion de 1,8896 reportada por el autor, que no es comparable directamente con metricas estandar como MMLU, HumanEval o GSM8K.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos reportados por el autor son:
+
+| Metrica | Valor |
+|---|---|
+| Mejor pérdida de validación | 1,8896 |
+| Pérdida de test | 1,859 |
+| LLM-as-a-judge (0–5, 200 preguntas) | 3,21 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 1,4 GB solo para pesos (355M x 4 bytes), mas activaciones y cache KV.
-- VRAM estimada en fp16/bf16: aproximadamente 0,7 GB para pesos.
-- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM (GTX 1650, RTX 3050, RTX 4060) es suficiente; tambien cabe en CPU.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna e incluso en CPU para inferencia lenta.
-- Opciones de despliegue: al estar en formato HDF5 con state_dict, no es directamente compatible con vLLM, llama.cpp, Ollama o TGI; requiere conversion previa a safetensors y carga con `transformers` o PyTorch nativo. La aplicacion prevista es Streamlit.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en precisión completa (fp32): aproximadamente 1,4 GB para los pesos (355M × 4 bytes), más overhead de activaciones y KV cache; en la práctica, alrededor de 2 GB.
+- VRAM estimada en fp16: aproximadamente 0,7 GB para los pesos, más overhead; en torno a 1–1,5 GB en total.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; el modelo cabe holgadamente en una RTX 3060, RTX 4090, A100 o H100, aunque estas últimas están sobredimensionadas para este tamaño.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna (GTX 1650 en adelante) e incluso en CPU.
+- Opciones de despliegue: el formato HDF5 del state_dict requiere cargarlo con PyTorch y reconstruir el modelo GPT-2 medium; no se distribuyen pesos en GGUF ni safetensors, por lo que llama.cpp, Ollama o vLLM no son directamente aplicables sin una conversión previa. La aplicación de referencia es Streamlit.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| atmabot-gpt2-medium-NamaKEL | 355M | no disponible | no disponible | state_dict HDF5 | repo HF, 0 descargas |
-| gpt2-medium (OpenAI) | 355M | 1024 tokens | MIT | safetensors / PyTorch | ampliamente disponible |
-| Alpaca fine-tunes sobre GPT-2 (varios) | 124M-355M | 1024 tokens | variable | safetensors / PyTorch | comunidad HF |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| atmabot-gpt2-medium-NamaKEL | 355M | 1024 | CC-BY-NC-4.0 | Hugging Face (state_dict HDF5) |
+| openai-community/gpt2-medium (base) | 355M | 1024 | MIT | Hugging Face (safetensors) |
+| Modelos Alpaca fine-tuned sobre GPT-2 medium | 355M | 1024 | Variable (según autor) | Hugging Face |
+| Modelos de instrucciones de 1–3B (p. ej. TinyLlama, Phi-2) | 1B–3B | 2048–4096 | Variable | Hugging Face |
 
-La comparativa se limita a modelos de la misma familia y tamano; no hay datos de rendimiento del modelo evaluado que permitan una comparacion cuantitativa con alternativas.
+El modelo se sitúa en la misma categoría que el GPT-2 medium original, del que hereda arquitectura y tamaño, pero con la diferencia de que ha sido ajustado para seguir instrucciones. Frente a modelos de instrucciones más modernos de 1–3B parámetros, presenta un contexto más corto (1024 tokens) y una capacidad de razonamiento claramente inferior, además de una licencia no comercial que restringe su uso.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: hereda los sesgos de gpt2-medium y del dataset Alpaca; no se documenta ninguna mitigacion.
-- Riesgo de alucinacion: alto, propio de un modelo de 355M ajustado con un dataset pequeno; no se han publicado evaluaciones de factualidad.
-- Limitaciones de contexto e idioma: el contexto no esta documentado (el base soporta 1024 tokens); el ajuste es en ingles, por lo que el rendimiento en castellano es previsiblemente pobre.
-- Restricciones de licencia: la licencia no esta indicada, lo que impide asumir uso comercial; debe contactarse con el autor antes de cualquier uso fuera del ambito academico.
-- Formato de pesos no estandar (HDF5 con state_dict): requiere conversion manual y no es compatible con runners de produccion sin trabajo adicional.
-- Sin pipeline declarado, sin descargas y sin likes: no hay evidencia de uso o validacion externa.
-- Perdida de validacion de 1,8896 sin contexto de comparacion: no permite concluir calidad relativa.
-- No apto para produccion sin evaluacion adicional de calidad, seguridad y licencia.
+- Licencia CC-BY-NC-4.0: prohíbe el uso comercial del modelo; solo es apto para fines educativos, de investigación o personales no comerciales.
+- Sesgos conocidos: al derivar de GPT-2 medium y entrenarse sobre Alpaca cleaned (en inglés), hereda los sesgos del modelo base y del dataset; no se documenta ningún análisis de sesgo.
+- Riesgo de alucinación: alto, propio de un modelo de 355M con ajuste fino sobre un dataset pequeño; la puntuación media de 3,21 sobre 5 en LLM-as-a-judge indica una calidad moderada.
+- Limitaciones de contexto: ventana máxima de 1024 tokens, insuficiente para tareas que requieran contexto largo.
+- Limitaciones de idioma: entrenado únicamente en inglés; no se garantiza un rendimiento aceptable en castellano ni en otros idiomas.
+- Formato de pesos no estándar: el state_dict en HDF5 no es directamente compatible con las herramientas habituales de despliegue (vLLM, llama.cpp, Ollama, TGI); requiere conversión manual.
+- Caveat para producción: se trata de un proyecto académico sin documentación de hiperparámetros, sin evaluación en benchmarks estándar y con muy pocas descargas y likes; no se recomienda su uso en entornos productivos.
+- No se documenta el proceso de entrenamiento (épocas, learning rate, hardware), lo que dificulta la reproducibilidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/strAlnn022/atmabot-gpt2-medium-NamaKEL
-- Dataset de ajuste (alpaca-cleaned): https://huggingface.co/datasets/yahma/alpaca-cleaned
-- Modelo base gpt2-medium: https://huggingface.co/gpt2-medium
+- Hugging Face: https://huggingface.co/strAlnn022/atmabot-gpt2-medium-NamaKEL
+- Modelo base: https://huggingface.co/openai-community/gpt2-medium
+- Dataset: https://huggingface.co/datasets/yahma/alpaca-cleaned

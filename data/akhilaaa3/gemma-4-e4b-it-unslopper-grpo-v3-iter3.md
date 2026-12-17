@@ -2,105 +2,105 @@
 
 ## Resumen
 
-Gemma-4 E4B-it Controllable Unslopper es un ajuste fino (fine-tuning) del modelo multimodal `google/gemma-4-E4B-it` de Google, desarrollado por el usuario `akhilaaa3` para la competición WhiteCircle Halo (pista `ft-gemma`). El modelo resuelve un problema muy concreto: transformar prosa inflada, jerga corporativa, markdown ruidoso o "slop" generado por IA en texto humano directo y conciso, con control explícito sobre siete dimensiones de estilo mediante etiquetas en el prompt.
+`akhilaaa3/gemma-4-E4B-it-unslopper-grpo-v3-iter3` es un ajuste fino (fine-tune) del modelo `google/gemma-4-E4B-it` orientado a una tarea muy concreta: reescribir texto generado por IA y markdown desordenado para convertirlo en prosa humana clara y directa sin perder informacion factual. Lo desarrolla el usuario `akhilaaa3` en el marco de la competicion WhiteCircle Halo (pista `ft-gemma`, equipo liderado por `@adola700`).
 
-El entrenamiento se realizó en dos fases: un SFT con 5.623 ejemplos (53% humanos sin eslóganes, 47% generados por un profesor Gemini 4 Neon) seguido de tres iteraciones de GRPO offline con recompensas centradas en calibración de cobertura, densidad léxica, cumplimiento de formato y vetos factuales. Los pesos completos declarados en el Hub suman 7.941.100.874 parámetros (aproximadamente 8B), con un repositorio de 15,9 GB en safetensors.
+El modelo parte de la arquitectura Gemma 4 (variante E4B, con 7.941.100.874 parametros segun los metadatos del Hub) y se entrena en dos fases: un SFT con 5.623 ejemplos (53 % humanos y 47 % generados por un profesor Gemini 4 Neon) y tres iteraciones de GRPO offline con recompensas centradas en calibracion de cobertura, densidad informativa, cumplimiento de formato y vetos de alucinacion.
 
-La relevancia actual del modelo es acotada pero clara: demuestra que un ajuste fino con RL offline puede mejorar de forma medible la capacidad de un modelo base para reescribir y "des-slopificar" texto, con ganancias verificadas en tres semillas y una comparación ciega favorable frente al modelo base. No obstante, es un artefacto de competición con cero descargas y sin pipeline declarado, por lo que debe evaluarse como experimento reproducible más que como modelo listo para producción.
+Su relevancia radica en que expone siete controles explicitos por prompt (cobertura, audiencia, formato, tono, nivel de recorte, nivel de hype y elementos a preservar) y publica resultados verificados frente al modelo base en metricas de slop estructural, MAE de cobertura y comparaciones ciegas H2H. Es un modelo de nicho, no un asistente generalista, y su uso principal es post-procesado de texto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (Gemma 4), ajuste fino sobre `google/gemma-4-E4B-it`; `attn_implementation: sdpa` |
-| Parametros totales | 7.941.100.874 (según metadatos del Hub) |
+| Arquitectura | Transformer (familia Gemma 4, variante E4B); detalles internos no disponibles |
+| Parametros totales | 7.941.100.874 (metadatos del Hub) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos originales en BF16; no se documentan GGUF ni otras) |
-| Idiomas soportados | no disponible |
-| Licencia | gemma (Gemma Terms of Use) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors, presumiblemente BF16 por el metodo de entrenamiento) |
+| Idiomas soportados | no disponibles |
+| Licencia | gemma |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `google/gemma-4-E4B-it`, un transformer multimodal de la familia Gemma 4 con aproximadamente 8B parámetros, y se entrena en BF16 completo con `enable_thinking=False` y atención SDPA. La primera fase (Halo SFT) usa 5.623 ejemplos de la receta `unslopper/recipes/ft_gemma4_e4b_sft_v3_scaled.yaml`, compuestos por un 53% de texto humano sin eslóganes y un 47% de ejemplos generados por un profesor Gemini 4 Neon.
+El modelo hereda la arquitectura del `google/gemma-4-E4B-it` y se entrena con `attn_implementation: sdpa` en BF16 completo y con `enable_thinking=False`. No se documentan cambios arquitectonicos sobre el base; el trabajo se concentra en el ajuste de comportamiento mediante dos fases.
 
-La segunda fase aplica tres iteraciones de GRPO offline (receta `unslopper/recipes/ft_gemma4_e4b_offline_grpo.yaml`) con `kl_beta=0.08`. Las recompensas excluyen explícitamente el castigo por palabras "slop" (`w_clean=0.0`) y por baja perplejidad (`w_ppl=0.0`), y en su lugar optimizan: calibración de cobertura mediante un verificador de dos pasadas `Qwen/Qwen3-8B` sin fuente, densidad de palabras con puerta cuadrática de cobertura, cumplimiento de formato con protecciones contra sangrado entre formatos, paráfrasis anti-copia (`copy_5gram <= 0.30`) y vetos duros de factualidad, pines y bucles de repetición. La innovación técnica destacable es precisamente este diseño de recompensas, que evita el atajo trivial de "eliminar palabras prohibidas" y obliga al modelo a aprender control real de cobertura y formato.
+La primera fase es un SFT estilo Halo con 5.623 ejemplos libres de esloganes, compuestos por un 53 % de textos humanos y un 47 % generados por el profesor Gemini 4 Neon (receta `unslopper/recipes/ft_gemma4_e4b_sft_v3_scaled.yaml`). La segunda fase aplica tres iteraciones de GRPO offline con una recompensa compuesta que, de forma destacable, fija a cero los terminos de lista negra de palabras "slop" (`w_clean=0.0`) y de baja perplejidad (`w_ppl=0.0`). En su lugar optimiza la calibracion de cobertura mediante un verificador de dos pasadas sin fuente (`Qwen/Qwen3-8B`), la densidad informativa con una puerta de cobertura cuadratica, el cumplimiento de formato con guardas de sangrado (bleed guards), la parafrasis anti-copia perezosa (`copy_5gram <= 0.30`) y vetos duros de fidelidad factual, supervivencia de "pins" y bucles de repeticion, con `kl_beta=0.08`.
 
 ## Capacidades
 
-- Reescritura controlada de texto: convierte prosa inflada, jerga corporativa y markdown ruidoso en texto directo.
-- Control mediante siete etiquetas de prompt: `coverage` (50/70/90/100/auto), `audience` (eli5/plain/technical/expert), `format` (prose/bullets/post/thread/qa), `tone` (direct/neutral/conversational), `cut` (light/normal/brutal), `hype` (off/low/med/high) y `preserve` (none/numbers/code/quotes/links).
-- Calibración de cobertura: el modelo ajusta la longitud y densidad del resumen al nivel solicitado, con un error absoluto medio (MAE) de cobertura de 0,117 frente a 0,179 del base.
-- Preservación de elementos sensibles: números, código, citas y enlaces pueden fijarse mediante `preserve`, con una supervivencia de pines del 96,8%.
-- Cumplimiento de formato: 0,99 de adherencia al formato solicitado, con protecciones contra mezcla de formatos.
-- Capacidades heredadas del base Gemma 4 (multimodalidad, generación de texto): no verificadas específicamente en la model card.
-- Tool calling / function calling: no disponible.
-- Modo thinking: desactivado explícitamente (`enable_thinking=False`).
+- Generacion y reescritura de texto en prosa a partir de salidas de otros modelos.
+- Control explicito por prompt mediante siete parametros: `coverage` (50, 70, 90, 100, auto), `audience` (eli5, plain, technical, expert), `format` (prose, bullets, post, thread, qa), `tone` (direct, neutral, conversational), `cut` (light, normal, brutal), `hype` (off, low, med, high) y `preserve` (none, numbers, code, quotes, links).
+- Limpieza de markdown y reduccion de "slop" estructural y de tabla.
+- Calibracion de cobertura: el modelo ajusta cuanto detalle conserva segun la instruccion.
+- Preservacion de elementos sensibles (numeros, codigo, citas, enlaces) cuando se activa el control correspondiente.
+- Capacidad multilingue: no disponible en la informacion proporcionada.
+- Tool calling, function calling, uso de agentes y razonamiento multi-paso: no documentados; el modo thinking esta desactivado por diseno (`enable_thinking=False`).
+- Vision y audio: no documentados.
 
 ## Casos de uso
 
-- Limpieza de documentación técnica: aplicar `[format=prose|tone=direct|cut=normal|preserve=code,links]` a READMEs y guías generadas por IA para eliminar relleno sin perder bloques de código ni enlaces.
-- Resumen ejecutivo con cobertura fija: usar `[coverage=50|audience=expert]` para condensar informes largos a la mitad de su extensión manteniendo los datos clave, gracias a la calibración de cobertura entrenada.
-- Adaptación de audiencia: reescribir el mismo texto con `[audience=eli5]` para materiales divulgativos y con `[audience=technical]` para documentación de API, reutilizando el mismo modelo.
-- Moderación de estilo en publicaciones: convertir borradores con hype excesivo en posts neutros mediante `[hype=off|tone=neutral]`, útil en comunicación corporativa o prensa.
-- Preparación de hilos y posts para redes: `[format=thread|cut=brutal]` para fragmentar un artículo en mensajes cortos y directos.
-- Normalización de QA interna: `[format=qa|preserve=numbers]` para transformar transcripciones o notas en pares pregunta-respuesta conservando cifras exactas.
-- Preprocesado de datasets: aplicar el modelo como filtro de "des-slopificación" sobre corpus generados sintéticamente antes de usarlos en otros entrenamientos, dado su rendimiento en métricas de slop estructural.
+- Post-procesado de respuestas de LLM en produccion: enviar la salida de un asistente conversacional a este modelo con `cut=normal` y `hype=off` para eliminar muletillas, relleno y markdown innecesario antes de mostrarla al usuario final.
+- Normalizacion de documentacion tecnica: convertir notas generadas por IA con `format=prose`, `audience=technical` y `preserve=code,numbers` para obtener guias legibles sin perder bloques de codigo ni cifras.
+- Redaccion de resumenes ejecutivos: usar `coverage=70` y `audience=plain` sobre informes largos para producir resumenes con densidad informativa controlada y sin frases de relleno.
+- Limpieza de hilos y publicaciones para redes: `format=thread` o `format=post` con `tone=direct` para transformar borradores generados por IA en publicaciones concisas.
+- Generacion de preguntas y respuestas: `format=qa` con `preserve=quotes,links` para construir FAQ a partir de transcripciones o articulos sin alterar citas ni enlaces.
+- Evaluacion de calidad de texto generado: usar los controles de cobertura como sonda para medir cuanto detalle conserva una reescritura, util en pipelines de evaluacion interna (la model card reporta una mejora de 3,2x en `CovR` frente al base).
+- Reescritura para audiencias no tecnicas: `audience=eli5` y `cut=brutal` sobre documentacion tecnica destinada a usuarios finales.
 
 ## Benchmarks y rendimiento
 
-Resultados verificados frente al modelo base `google/gemma-4-E4B-it` con tres semillas (42, 43, 44), según la model card:
+Resultados publicados en la model card frente al modelo base `google/gemma-4-E4B-it` (evaluacion held-out con semillas 42, 43 y 44):
 
-| Metrica (held-out estricto) | Base E4B | Entrenado (v3-iter3) | Delta |
+| Metrica (held-out estricto) | Base E4B | unslopper-grpo | Delta |
 |---|---:|---:|---:|
-| Reward `eval_main` (3 semillas) | 0,553 ± 0,013 | 0,624 ± 0,019 | +0,071 (>5σ) |
-| MAE de cobertura | 0,179 | 0,117 | -35% |
-| Steering contrafactual de cobertura (CovR) | 0,27 | 0,87 | 3,2× |
-| Supervivencia de pines | 96,5% | 96,8% (3,90× comp) | +0,3 pp |
-| Cumplimiento de formato | 0,95 | 0,99 | +0,04 |
-| Slop de tabla held-out (Slop1k) | 50,3 | 26,7 | -47% |
-| Slop estructural held-out (Str1k) | 2,17 | 0,48 | -78% |
-| Goldilocks PPL | 54,2% | 66,2% | +12,0 pp |
-| H2H ciego Gemini 4 Neon vs base (25 pares) | 0W–25L | 25W–0L (100%) | Slop 3,92 → 1,60 |
-| OOD frontier late-2026 (136 casos) | 0,662 | 0,765 | +0,103 |
+| Recompensa `eval_main` (3 semillas) | 0,553 ± 0,013 | 0,624 ± 0,019 | +0,071 (>5 sigma) |
+| Coverage MAE | 0,179 | 0,117 | -35 % |
+| Counterfactual Coverage Steering (CovR) | 0,27 | 0,87 | 3,2x |
+| Pin Survival % | 96,5 % | 96,8 % (3,90x comp) | +0,3 pp |
+| Format Compliance | 0,95 | 0,99 | +0,04 |
+| Held-Out Table Slop (Slop1k, `w_clean=0`) | 50,3 | 26,7 | -47 % |
+| Held-Out Structural Slop (Str1k) | 2,17 | 0,48 | -78 % |
+| Goldilocks PPL % (`w_ppl=0`) | 54,2 % | 66,2 % | +12,0 pp |
+| Blind Gemini 4 Neon H2H vs Base (25 pares) | 0W-25L | 25W-0L (100 %) | Slop 3,92 a 1,60 |
+| Late-2026 Frontier OOD (136, DeepSeek-V4.1 + Kimi-3.1) | 0,662 | 0,765 | +0,103 |
 
-No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible; las métricas anteriores son específicas de la tarea de des-slopificación y del pipeline de evaluación del autor.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 16 GB solo para pesos, más overhead de activaciones y KV cache; en la práctica, 20-24 GB como mínimo.
-- Cuantización a 8 bits: en torno a 8-9 GB de pesos; a 4 bits, en torno a 4-5 GB, aunque el autor no publica versiones cuantizadas.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 6000 Ada para BF16 sin compromisos; RTX 4090 (24 GB) puede alojar el modelo en BF16 con contexto moderado.
-- GPU de consumo: cabe en RTX 4090 y, con cuantización, en GPUs de 12-16 GB (RTX 4080, 4070 Ti Super), aunque sin versiones GGUF publicadas habría que generarlas.
-- Opciones de despliegue: vLLM, TGI o transformers con `attn_implementation: sdpa`; llama.cpp/Ollama requerirían conversión a GGUF no disponible.
+- VRAM estimada para inferencia en BF16: aproximadamente 16 GB solo para pesos (7,94 mil millones de parametros a 2 bytes), mas overhead de activaciones y cache KV; el tamano del repositorio es de 15,9 GB.
+- En cuantizacion de 8 bits el peso ronda los 8 GB; en 4 bits, unos 4 GB (estimacion a partir del numero de parametros, no confirmada por el autor).
+- GPU recomendadas: A100 40/80 GB o H100 para BF16 sin cuantizar; RTX 4090 (24 GB) suficiente para BF16 con contexto moderado; GPUs consumer de 8-12 GB solo con cuantizacion agresiva.
+- Cabe en GPU consumer: si, en RTX 4090 en BF16 y en GPUs de 8-12 GB con cuantizacion.
+- Opciones de despliegue: no documentadas por el autor. El script de evaluacion se ejecuta dentro de la imagen `public.ecr.aws/whitecircle/halo:hopper-1.3.0`. Al ser pesos safetensors de un modelo Gemma 4, deberia ser compatible con frameworks estandar de inferencia (vLLM, TGI, transformers), aunque no hay confirmacion en la informacion disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| gemma-4-E4B-it-unslopper-grpo-v3-iter3 | ~7,9B | no disponible | Reescritura controlada (SFT + GRPO offline) | gemma | Hub, 0 descargas |
-| google/gemma-4-E4B-it (base) | ~8B | no disponible | Modelo generalista multimodal | gemma | Hub, ampliamente usado |
-| Qwen/Qwen3-8B | ~8B | no disponible | Modelo generalista; usado aquí como verificador | Apache 2.0 (según el modelo original) | Hub |
+|---|---:|---|---|---|---|
+| `akhilaaa3/gemma-4-E4B-it-unslopper-grpo-v3-iter3` | 7,94 B | no disponible | Reescritura controlada anti-slop | gemma | Hugging Face (28 descargas, 1 like) |
+| `google/gemma-4-E4B-it` (base) | 7,94 B | no disponible | Asistente generalista | gemma | Hugging Face |
+| `Qwen/Qwen3-8B` | ~8 B | no disponible | Asistente generalista; usado como verificador en el entrenamiento | no disponible en esta ficha | Hugging Face |
 
-La comparación con alternativas de la misma categoría (modelos especializados en reescritura o "de-sloppificación") no está disponible en la información proporcionada.
+La comparativa con alternativas especializadas en reescritura o eliminacion de slop no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de competición: cero descargas y cero likes en el Hub; no hay evidencia de uso en producción ni revisión independiente.
-- Las métricas proceden del pipeline de evaluación del propio autor, con verificador `Qwen/Qwen3-8B` y recompensas diseñadas por él; el sesgo de evaluación es plausible.
-- El modo thinking está desactivado, lo que puede limitar tareas de razonamiento complejo heredadas del base.
-- No se documentan idiomas soportados; el entrenamiento se centra en inglés ("eli5", "slop", datos de Gemini), por lo que el rendimiento en castellano es incierto.
-- Riesgo de alucinación y de alteración de hechos al reescribir: los vetos factuales reducen pero no eliminan este riesgo; conviene revisar manualmente textos con datos sensibles.
-- La licencia Gemma impone restricciones de uso comercial y obligaciones de atribución; es necesario revisar los Gemma Terms of Use antes de cualquier despliegue.
-- No hay pesos cuantizados ni GGUF publicados, lo que dificulta el despliegue en hardware de consumo.
-- El formato de pesos es safetensors en BF16 (15,9 GB), sin pipeline declarado en el Hub.
+- Modelo de nicho: esta disenado para reescritura y control de estilo, no como asistente generalista; su rendimiento en tareas abiertas de razonamiento o codigo no esta documentado.
+- Riesgo de alucinacion: aunque el entrenamiento incluye vetos de fidelidad factual y supervivencia de pins, toda reescritura puede introducir o eliminar matices; conviene revisar en dominios sensibles.
+- El control `cut=brutal` y `coverage` bajo pueden descartar informacion relevante por diseno.
+- Idiomas soportados no documentados; el entrenamiento se describe con ejemplos en ingles, por lo que el comportamiento en castellano no esta verificado.
+- Licencia `gemma`: sujeta a los terminos de uso de Gemma, con restricciones y obligaciones especificas para uso comercial que deben revisarse antes de desplegar.
+- El modo thinking esta desactivado (`enable_thinking=False`), por lo que no se beneficia de razonamiento extendido.
+- Resultados de benchmarks publicados por el propio autor en la model card; no hay evaluacion independiente.
+- Repositorio con muy poca traccion (28 descargas, 1 like) y creado en diciembre de 2026; sin garantias de mantenimiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/akhilaaa3/gemma-4-E4B-it-unslopper-grpo-v3-iter3
-- Modelo base: https://huggingface.co/google/gemma-4-E4B-it
 - Dataset y trayectorias: https://huggingface.co/datasets/akhilaaa3/unslopper-ft-gemma-data
 - Demo interactiva (Space): https://huggingface.co/spaces/akhilaaa3/halo-controllable-unslopper
 - Repositorio Halo: https://github.com/whitecircle/halo
+- Modelo base: https://huggingface.co/google/gemma-4-E4B-it

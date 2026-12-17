@@ -2,88 +2,87 @@
 
 ## Resumen
 
-RK182X-LLM-MiniCPM5-1B es una conversión al formato RKNN del modelo openbmb/MiniCPM5-1B, publicada por UGREENDEV para su ejecución sobre las NPU Rockchip RK1820 y RK1828. No se trata de un modelo entrenado desde cero, sino de un derivado cuantizado (w4a16) del MiniCPM5-1B original, empaquetado junto con el runtime RKNN v1.1.0 y los ficheros de configuración necesarios para desplegarlo en hardware embebido. El repositorio ocupa aproximadamente 1 GB.
+RK182X-LLM-MiniCPM5-1B es una conversión y cuantización del modelo openbmb/MiniCPM5-1B preparada por UGREENDEV para su ejecución en los NPU Rockchip RK1820 y RK1828 mediante el runtime RKNN v1.1.0. No se trata de un modelo entrenado desde cero, sino de un derivado cuantizado (relación `quantized` respecto al modelo base) empaquetado en formato RKNN y GGUF, orientado a inferencia de texto en dispositivos con aceleradores NPU de bajo consumo.
 
-El interés de esta ficha radica en que ejemplifica el patrón de despliegue de LLMs en aceleradores de borde: un modelo de ~1B parámetros convertido a una representación de 4 bits para pesos y 16 bits para activaciones, con una ventana de contexto de 8192 tokens y caché KV en fp16, distribuido sobre 8 núcleos NPU. Es un artefacto pensado para integración en dispositivos con recursos limitados, no para servir en GPU de centro de datos.
+El artefacto publicado incluye una única configuración, `MiniCPM5-1B-w4a16-8-8192`, con cuantización de pesos w4a16 (4 bits en pesos, 16 bits en activaciones), 8 núcleos NPU y una ventana de contexto de 8192 tokens con KVCache en fp16. El repositorio ocupa aproximadamente 1,0 GB y se distribuye bajo licencia Apache 2.0, heredada del modelo original.
 
-La información pública disponible es limitada: la model card describe el empaquetado, los comandos de descarga y los requisitos de compatibilidad, pero no detalla el proceso de conversión, los datos de entrenamiento del modelo base ni resultados de evaluación. Todo lo que sigue se limita a lo declarado por el autor y a lo que puede inferirse del modelo base referenciado.
+Su relevancia radica en que permite desplegar un LLM de aproximadamente 1000 millones de parámetros en hardware embebido Rockchip con NPU dedicada, un escenario donde las alternativas en formato estándar (safetensors o GGUF para CPU/GPU) no aprovechan la aceleración del chip. La ficha se centra en la información disponible en la model card y en los metadatos de Hugging Face; los detalles de entrenamiento del modelo base no están documentados en este repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivado de openbmb/MiniCPM5-1B; la model card no detalla la arquitectura del modelo base) |
-| Parametros totales | no disponible (el nombre del modelo base indica ~1B) |
-| Parametros activos | no aplica (no se declara que sea MoE) |
-| Longitud de contexto | 8192 tokens |
+| Arquitectura | no disponible (derivado cuantizado de openbmb/MiniCPM5-1B; no se detalla en la model card) |
+| Parametros totales | no disponible de forma explícita; el identificador del modelo base indica 1B (aproximadamente 1000 millones) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 8192 tokens (8k) |
 | Tipos de cuantizacion | w4a16 (pesos 4 bits, activaciones 16 bits); KVCache en fp16 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (modelo base); se aplican además los términos de licencia de RKNN Toolkit y RKNN Runtime |
-| Formato de pesos | RKNN (runtime v1.1.0); el repositorio incluye también tags GGUF, aunque la configuración publicada es RKNN |
+| Licencia | Apache 2.0 (licencia del modelo base; aplican además los términos de RKNN Toolkit y RKNN Runtime) |
+| Formato de pesos | RKNN (runtime v1.1.0) y GGUF (según tags del repositorio) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo base MiniCPM5-1B ni su proceso de entrenamiento: no se indican número de tokens, composición del dataset, ni si hubo fases de RLHF o DPO. Lo único documentado es el resultado de la conversión: una configuración denominada `MiniCPM5-1B-w4a16-8-8192`, con cuantización de pesos a 4 bits, activaciones a 16 bits, caché KV en fp16 y reparto sobre 8 núcleos NPU. El runtime RKNN empleado es la versión v1.1.0.
+La model card no describe la arquitectura interna del modelo ni el proceso de entrenamiento. Se sabe que el artefacto es una conversión RKNN de `openbmb/MiniCPM5-1B`, con relación `base_model_relation: quantized`, lo que implica que el modelo original fue entrenado por el equipo de OpenBMB y posteriormente convertido y cuantizado por UGREENDEV para el runtime RKNN v1.1.0.
 
-La innovación técnica relevante aquí no está en el modelo, sino en el pipeline de despliegue: la conversión a RKNN permite ejecutar un transformer de ~1B parámetros en silicio Rockchip con un presupuesto de memoria muy ajustado, a costa de fijar la ventana de contexto en 8192 tokens y de requerir que runtime y driver del dispositivo coincidan exactamente con la versión declarada. El repositorio incluye sumas de verificación SHA-256 para garantizar la integridad de los ficheros antes del despliegue.
+La configuración publicada, `MiniCPM5-1B-w4a16-8-8192`, aplica cuantización w4a16 y distribuye la inferencia sobre 8 núcleos NPU, con una ventana de contexto de 8192 tokens y KVCache en fp16. No se documentan en esta ficha el número de tokens de entrenamiento, la composición del dataset, ni si el modelo base empleó RLHF, DPO u otras técnicas de alineación. Tampoco se describen innovaciones técnicas específicas de la conversión más allá de la cuantización y el empaquetado para RKNN.
 
 ## Capacidades
 
-- Generación de texto conversacional, según el pipeline declarado (`text-generation`) y la etiqueta `conversational`.
-- Razonamiento y respuesta multi-turno dentro de una ventana de 8192 tokens.
-- Ejecución sobre NPU Rockchip RK1820 y RK1828 mediante RKNN Runtime v1.1.0.
-- Compatibilidad declarada con endpoints (`endpoints_compatible`), lo que sugiere integración con APIs de servicio estándar.
-- No se documentan capacidades de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito.
-- Cobertura multilingüe: no disponible.
+- Generación de texto conversacional, según el pipeline `text-generation` y la etiqueta `conversational` del repositorio.
+- Inferencia acelerada en NPU Rockchip RK1820 y RK1828 mediante RKNN Runtime v1.1.0.
+- Soporte de contexto de hasta 8192 tokens con KVCache en fp16.
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible (no se listan idiomas).
+- Capacidades especiales (modo thinking, visión, audio): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistentes conversacionales en dispositivos de borde: el modelo cabe en el presupuesto de memoria de una NPU RK1820/RK1828 y mantiene 8192 tokens de contexto, suficiente para diálogos multi-turno con historial moderado sin salir del dispositivo.
-- Procesamiento de texto local con requisitos de privacidad: al ejecutarse íntegramente en la NPU del equipo, los datos no abandonan el dispositivo, lo que encaja en entornos con restricciones de confidencialidad.
-- Clasificación y extracción de información en flujos embebidos: resúmenes, etiquetado y extracción de campos sobre documentos cortos que quepan en la ventana de contexto.
-- Integración en productos de electrónica de consumo: el empaquetado RKNN con checksums y runtime versionado facilita la inclusión del modelo en imágenes de firmware reproducibles.
-- Prototipado de aplicaciones LLM en hardware Rockchip: sirve como referencia para validar latencia y consumo antes de invertir en modelos mayores o en GPUs.
-- Puerta de enlace con API compatible: la etiqueta `endpoints_compatible` permite exponer el modelo tras una interfaz HTTP estándar y reutilizar clientes existentes.
-- Verificación de integridad en pipelines de despliegue: el fichero `SHA256SUMS` permite automatizar la validación de artefactos antes de flashear el dispositivo.
+- Asistentes conversacionales en dispositivos embebidos: el modelo puede ejecutarse en NPU RK1820/RK1828 con una ventana de 8192 tokens, adecuada para diálogos multi-turno en equipos de bajo consumo como routers, cámaras inteligentes o dispositivos IoT con pantalla.
+- Procesamiento de texto en el borde (edge computing): al estar cuantizado en w4a16 y ocupar aproximadamente 1 GB, permite generar resúmenes, respuestas o clasificaciones localmente sin depender de la nube.
+- Automatización de tareas en dispositivos UGREEN con chip Rockchip: integración directa con el runtime RKNN v1.1.0 para funciones de asistencia por voz o texto en productos de la marca.
+- Prototipado de aplicaciones de IA en hardware Rockchip: útil para desarrolladores que quieran validar flujos de inferencia LLM sobre NPU antes de pasar a modelos mayores.
+- Generación de texto en kioscos o terminales industriales: con 8k de contexto y cuantización de 4 bits, es viable para interfaces de atención al usuario en entornos con recursos limitados.
+- Evaluación comparativa de cuantización w4a16 frente al modelo base: permite medir la pérdida de calidad de la conversión RKNN respecto a `openbmb/MiniCPM5-1B` en tareas de generación de texto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- NPU compatible: Rockchip RK1820 o RK1828, con 8 núcleos NPU asignados a esta configuración.
-- Runtime: RKNN Runtime v1.1.0 y driver correspondiente; verificar la versión en el dispositivo con `rknn-smi -v` antes de ejecutar.
-- VRAM estimada: no disponible de forma explícita; el repositorio completo ocupa ~1 GB y la configuración usa pesos de 4 bits con KVCache en fp16 para 8192 tokens.
-- GPU de escritorio: no aplica; el artefacto está empaquetado para NPU Rockchip, no para CUDA.
-- Opciones de despliegue: RKNN Runtime sobre el hardware objetivo; descarga vía Hugging Face (`hf download`) o ModelScope (`modelscope download`).
-- Latencia y throughput: no disponibles.
+- VRAM/RAM estimada: el repositorio ocupa aproximadamente 1,0 GB; la inferencia se ejecuta en NPU, por lo que el requisito principal es memoria del sistema y del NPU, no VRAM de GPU.
+- GPU recomendadas: no aplica; el modelo está pensado para NPU Rockchip RK1820 y RK1828.
+- Compatibilidad con GPU de consumo: no disponible; el formato RKNN no está orientado a GPU convencionales. El tag `gguf` sugiere que podría existir una variante para CPU, pero no se documenta en la model card.
+- Opciones de despliegue: RKNN Runtime v1.1.0 con el driver correspondiente; verificación de versión mediante `rknn-smi -v`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / hardware | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RK182X-LLM-MiniCPM5-1B (este) | ~1B (no confirmado) | 8192 | RKNN, NPU RK1820/RK1828 | Apache 2.0 + términos RKNN | Hugging Face y ModelScope |
-| openbmb/MiniCPM5-1B | ~1B (no confirmado) | no disponible | safetensors (modelo base) | Apache 2.0 | Hugging Face |
-| Alternativas de ~1B en formato GGUF para CPU/GPU | no disponible | no disponible | GGUF | variable | no disponible |
+| RK182X-LLM-MiniCPM5-1B (este) | ~1B (según modelo base) | 8192 | RKNN, GGUF | Apache 2.0 | Hugging Face (UGREENDEV) |
+| openbmb/MiniCPM5-1B | ~1B | no disponible | safetensors (modelo base) | Apache 2.0 | Hugging Face (openbmb) |
+| Alternativas de ~1B en formato GGUF | no disponible | no disponible | GGUF | variable | no disponible |
 
-La comparación relevante es contra el propio modelo base: este repositorio no añade capacidades nuevas, sino que restringe el destino de ejecución a NPU Rockchip y fija el contexto en 8192 tokens. Frente a alternativas de tamaño similar en formato GGUF, la diferencia principal es el backend de ejecución, no el modelo.
+La comparación directa más relevante es con el modelo base `openbmb/MiniCPM5-1B`, del que este artefacto es una conversión cuantizada. No se dispone de datos de rendimiento comparativo en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un derivado cuantizado a 4 bits: cabe esperar una degradación de calidad respecto al MiniCPM5-1B original, aunque no se publican métricas que la cuantifiquen.
-- La ventana de contexto está fijada en 8192 tokens; no se documenta soporte para extensiones.
-- Requiere coincidencia exacta entre la versión de RKNN Runtime, el driver del dispositivo y los ficheros de la configuración; mezclar versiones o ficheros de directorios distintos puede producir fallos.
-- Solo funciona en RK1820 y RK1828; no es portable a otras NPU ni a GPU.
-- No se documentan idiomas soportados, sesgos conocidos ni tasas de alucinación.
-- La licencia Apache 2.0 del modelo base se mantiene, pero se aplican adicionalmente los términos de licencia de RKNN Toolkit y RKNN Runtime, que deben revisarse para uso comercial.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin historial de uso que permita validar su robustez en producción.
+- El modelo está restringido a los chips RK1820 y RK1828; no es desplegable en GPU o CPU genéricas sin una conversión adicional.
+- Es obligatorio usar la versión de RKNN Runtime y driver compatible (v1.1.0); una versión incorrecta puede impedir la ejecución.
+- Los archivos de la configuración seleccionada deben usarse conjuntamente; mezclar ficheros de distintas configuraciones no está soportado.
+- La cuantización w4a16 puede introducir degradación de calidad respecto al modelo base; no se publican métricas que cuantifiquen esta pérdida.
+- No se documentan sesgos conocidos, riesgo de alucinación ni idiomas soportados en la información disponible.
+- La licencia Apache 2.0 permite uso comercial, pero aplican además los términos de licencia del RKNN Toolkit y del RKNN Runtime, que deben revisarse antes de producción.
+- Se recomienda verificar la integridad de los archivos con `sha256sum -c SHA256SUMS` antes del despliegue.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/UGREENDEV/RK182X-LLM-MiniCPM5-1B
+- Hugging Face: https://huggingface.co/UGREENDEV/RK182X-LLM-MiniCPM5-1B
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-1B
-- Documentación de la configuración: `MiniCPM5-1B-w4a16-8-8192/README.md` dentro del repositorio
-- Ficheros de licencia y atribución: `LICENSE` y `Notice` en la raíz del repositorio
-- Sumas de verificación: `MiniCPM5-1B-w4a16-8-8192/SHA256SUMS`
-- Descarga vía ModelScope: `modelscope download --model UGREENDEV/RK182X-LLM-MiniCPM5-1B`
+- Documentación de configuración (inglés): `MiniCPM5-1B-w4a16-8-8192/README.md` dentro del repositorio
+- Documentación de configuración (chino): `MiniCPM5-1B-w4a16-8-8192/README_CN.md` dentro del repositorio
+- Licencia y avisos: `LICENSE` y `Notice` en la raíz del repositorio

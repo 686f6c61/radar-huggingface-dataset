@@ -2,93 +2,113 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo de lenguaje generativo, sino un checkpoint de PyTorch de una política entrenada con refuerzo (RL) para el juego de información imperfecta Liar's Dice en su variante 2D5F (dos dados, cinco caras). Lo publica el usuario Papajams como artefacto de reproducción del artículo arXiv 2605.19235, titulado "GAE Falls Short in Imperfect-Information Self-Play Reinforcement Learning", en el marco de un hackathon de reproducción de NeurIPS 2026 en la categoría de entornos RL. El algoritmo empleado es VRPO, entrenado con el stack MARVEL de los autores del paper, y el artefacto corresponde a la iteración 2000 con semilla 0.
+`Papajams/vrpo-liarsdice2d5f-checkpoint` es un checkpoint de PyTorch (fichero `ckpt_2000.pt`, 50.222.027 bytes) generado durante la reproduccion a escala del articulo arXiv 2605.19235, *GAE Falls Short in Imperfect-Information Self-Play Reinforcement Learning*. El artefacto corresponde a la iteracion 2000 de un entrenamiento con el algoritmo VRPO (variante de policy optimization para juegos de informacion imperfecta) sobre el juego Liar's Dice 2D5F (`liarsdice2d5f`), con semilla de reproduccion 0. Lo publica el participante individual `Papajams` en el marco del NeurIPS 2026 Repro Hackathon.
 
-El interés del checkpoint es acotado y muy específico: sirve como evidencia de que una política entrenada con VRPO alcanza una exploitability exacta de 0,0994 en Liar's Dice 2D5F, frente a 0,1178 de una comparativa IPPO y 0,8906 de una política uniforme sobre acciones legales. No es un modelo utilizable para generación de texto, código ni ninguna tarea de NLP: es un artefacto de investigación en RL multiagente. El propio autor advierte que no constituye una entrada compliant al premio del hackathon, ya que no se ha medido la recompensa base frente a entrenada sobre las tareas empaquetadas de OpenEnv.
+No es un modelo de lenguaje generativo ni una red neuronal de proposito general: es una politica entrenada para jugar a un juego concreto de informacion imperfecta, empaquetada junto con los diccionarios de estado del critico, del optimizador, los contadores de iteracion y la configuracion de entrenamiento (`train_config` con `game_name=liarsdice2d5f`, `algo_name=vrpo`, arquitectura `v1.3` y `exact_exploitability` como rutina de evaluacion). Su relevancia es metodologica: sirve como referencia de oponente fuerte y como evidencia reproducible de que VRPO reduce la exploitability exacta frente a IPPO en este juego.
 
-El tamaño del repositorio es de 0,1 GB y el fichero de checkpoint (`ckpt_2000.pt`) ocupa 50.222.027 bytes. La licencia y los idiomas no están declarados. La relevancia actual deriva del debate sobre el papel de GAE (Generalized Advantage Estimation) en el autoaprendizaje con información imperfecta, no de capacidades de modelo fundacional.
+El propio autor advierte de que el checkpoint se produjo con el stack de entrenamiento MARVEL de los autores del articulo, no mediante un post-entrenamiento lanzado a traves del servidor OpenEnv empaquetado, por lo que no cumple por si solo el requisito estricto de artefacto de modelo post-entrenado; el artefacto principal conforme es `Papajams/liarsdice-openenv-qwen35-lora`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de política/valor para RL (config `v1.3`), no disponible el detalle de capas |
-| Parametros totales | no disponible (el checkpoint incluye política, crítico y estado del optimizador) |
+| Arquitectura | Red neuronal de politica para RL; arquitectura interna etiquetada como `v1.3` en `train_config` (detalle de capas no disponible) |
+| Parametros totales | no disponible (el fichero pesa 50.222.027 bytes) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje; el estado del juego 2D5F es acotado) |
-| Tipos de cuantizacion | no disponible (checkpoint en punto flotante PyTorch, sin variantes GGUF/INT8 publicadas) |
-| Idiomas soportados | no disponible (no procesa lenguaje natural) |
+| Longitud de contexto | no aplica (entorno de juego, no modelo de lenguaje) |
+| Tipos de cuantizacion | no disponible; el artefacto es un checkpoint PyTorch (`ckpt_2000.pt`) sin cuantizar |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | `.pt` (PyTorch, contenedor zip con `agent_resume_state_dict`, crítico, optimizador, contadores de iteración y `train_config`) |
+| Formato de pesos | PyTorch checkpoint (`.pt`), con `agent_resume_state_dict`, estado del critico, estado del optimizador, contadores de iteracion y `train_config` |
+| Algoritmo | VRPO |
+| Juego / entorno | Liar's Dice 2D5F (`liarsdice2d5f`) |
+| Iteracion | 2000 |
+| Semilla de reproduccion | 0 |
+| SHA-256 | `dd43d7bcf04e4a6096a4d50286a12bb9ec6f80118112e3cee1fd36a3eab311d4` |
+| Tamano del repo | 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un checkpoint de una política entrenada con VRPO (algoritmo propuesto en el artículo de referencia) sobre el juego Liar's Dice 2D5F, un juego de información imperfecta con dos dados de cinco caras. El `train_config` observado incluye `game_name=liarsdice2d5f`, `algo_name=vrpo`, arquitectura `v1.3` y `exact_exploitability` como rutina de evaluación. El entrenamiento se realizó con el stack MARVEL de los autores, no mediante un servidor OpenEnv, según declara explícitamente la model card. La semilla de reproducción es 0 y el checkpoint corresponde a la iteración 2000.
+El artefacto es el resultado de un entrenamiento de self-play con reinforcement learning en un juego de informacion imperfecta. El algoritmo empleado es VRPO, comparado en el articulo de referencia con IPPO (independent PPO) para mostrar que el uso de GAE resulta insuficiente en este regimen. La configuracion registrada en el checkpoint incluye `game_name=liarsdice2d5f`, `algo_name=vrpo`, arquitectura `v1.3` y `exact_exploitability` como rutina de evaluacion. El checkpoint se inspecciono sin deserializar tensores y contiene el estado reanudable del agente, el critico, el optimizador y los contadores de iteracion.
 
-No se especifican en la información disponible el número de tokens (no aplica), la composición del dataset (el entorno genera episodios de autoaprendizaje) ni detalles de RLHF/DPO. La innovación técnica que motiva el artefacto es el cuestionamiento de GAE en autoaprendizaje con información imperfecta, evaluado mediante exploitability exacta en lugar de recompensa de episodio, lo que actúa como control anti-reward-hacking. El SHA-256 del checkpoint, troceado en la model card, es `dd43d7bc f04e4a60 96a4d502 86a12bb9 ec6f8011 8112e3ce e1fd36a3 eab311d4`.
+El entrenamiento se ejecuto con el stack MARVEL de los autores del articulo durante la reproduccion, no a traves del servidor OpenEnv empaquetado. El comando de reproduccion completa (`./run_reproduction.sh`) lanza las ramas VRPO e IPPO; el coste registrado en Modal para el dia de reproduccion fue de 11,358455 USD, con un componente de recurso A10G de 10,445805 USD, equivalentes a unas 9,5 horas de GPU A10G a 1,10 USD/hora, incluyendo relanzamientos por caidas. Las filas de exploitability exacta cerca de la iteracion 2000 tardaron entre 767 y 798 segundos por rama. No se dispone de datos sobre el numero de tokens, composicion del dataset ni uso de RLHF/DPO, porque no aplica a este tipo de artefacto.
 
 ## Capacidades
 
-- Jugar Liar's Dice 2D5F como política entrenada, con evaluación mediante exploitability exacta.
-- Servir como referencia de reproducibilidad para el artículo arXiv 2605.19235 (semilla 0, iteración 2000).
-- Permitir comparación algorítmica frente a IPPO y frente a una política uniforme sobre acciones legales.
-- Actuar como base para verificaciones de reward-hacking mediante replay determinista y exploitability exacta.
-- No soporta tool calling ni function calling.
-- No soporta agentes multi-step en el sentido de LLM; el "agente" es la política del juego.
-- No tiene capacidades multilingües ni procesamiento de lenguaje natural.
-- No dispone de modo thinking, visión ni audio.
+- Politica de juego para Liar's Dice 2D5F en regimen de informacion imperfecta: selecciona acciones legales a partir del conjunto de informacion del jugador que actua.
+- Actua como oponente fuerte de referencia en auditorias de post-entrenamiento: supera de forma material a los oponentes scriptados (random y heuristico) en el benchmark de politica heuristica fija.
+- Evaluacion mediante exploitability exacta, una medida mas robusta frente a reward hacking que la recompensa episodica.
+- Integracion con el conector oficial Kagami/MARVEL mediante un puente en Python puro (`training/marvel_opponent.py`), validado frente al conector oficial en 20 infosets con una diferencia maxima de probabilidad de accion de 1,5364419514440897e-08.
+- No expone informacion oculta: las entradas del puente son la informacion legal del jugador que actua; los dados del oponente y las semillas de episodio no se exponen a los agentes evaluados.
+- No dispone de generacion de texto, codigo, matematicas, vision, tool calling, capacidades de agente multi-paso ni soporte multilingue.
 
 ## Casos de uso
 
-- Reproducción de resultados de investigación: cargar `ckpt_2000.pt` con la clase de modelo MARVEL y evaluar sobre las tareas held-out empaquetadas en `Papajams/liarsdice-openenv` para verificar la exploitability reportada de 0,0994.
-- Comparación de algoritmos de RL: usar el checkpoint VRPO como referencia frente a la ejecución IPPO (0,1178) para estudiar el impacto de GAE en información imperfecta.
-- Auditoría anti-reward-hacking: emplear el evaluador de exploitability exacta incluido en el dataset OpenEnv para validar que la política no explota la función de recompensa.
-- Docencia en RL multiagente: ilustrar autoaprendizaje en juegos de información imperfecta con un artefacto pequeño (50 MB) y verificable por hash.
-- Validación de pipelines de reproducción: comprobar que el servidor OpenEnv y el verificador de replay determinista reproducen episodios coherentes con el checkpoint.
-- Base para experimentos de post-entrenamiento: partir de esta política para lanzar runs adicionales a través del servidor OpenEnv y medir la recompensa base frente a entrenada, paso pendiente según el autor.
-- Estudio de robustez de políticas: analizar la brecha entre recompensa de episodio y exploitability exacta en un juego de dos dados y cinco caras.
+- Referencia de oponente fuerte en auditorias de post-entrenamiento: se usa como rung de oponente en la evaluacion de modelos post-entrenados sobre Liar's Dice, ya que el checkpoint supera claramente a los oponentes scriptados y permite detectar politicas que solo mejoran contra rivales debiles.
+- Reproduccion cientifica del articulo arXiv 2605.19235: permite repetir la comparacion VRPO frente a IPPO en la fila LiDi 2D5F con semilla 0 y contrastar la exploitability exacta medida con la publicada.
+- Validacion de puentes de entorno: el checkpoint y el puente `marvel_opponent.py` sirven para verificar que una implementacion propia del conector reproduce las probabilidades de accion del conector oficial de Kagami/MARVEL con error del orden de 1e-8.
+- Deteccion de reward hacking: al disponer de exploitability exacta, se puede comprobar si una politica entrenada mejora la recompensa episodica a costa de explotabilidad, en lugar de limitarse a la recompensa media por episodio.
+- Entrenamiento de politicas con mezcla de oponentes: el checkpoint se emplea como rival fijo en remediaciones de entrenamiento mixto para intentar mejorar la transferencia de politicas post-entrenadas frente a un oponente fuerte.
+- Analisis de algoritmos de RL en juegos de informacion imperfecta: permite comparar curvas de exploitability de VRPO e IPPO a lo largo de las iteraciones y estudiar el efecto de GAE en self-play.
 
 ## Benchmarks y rendimiento
 
-| Política | Exploitability exacta (iteración 2000) |
-|---|---:|
-| VRPO checkpoint | 0,09944040497167361 |
-| IPPO comparativa | 0,11779644605657283 |
-| Baseline uniforme sobre acciones legales (evaluador independiente) | 0,890597630829 |
+Exploitability exacta tras 2000 iteraciones (fila LiDi 2D5F):
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni benchmarks de NLP en la información disponible, ya que el artefacto no es un modelo de lenguaje. El autor advierte que el baseline uniforme no equivale a una red neuronal inicializada aleatoriamente, por lo que la tabla evidencia calidad de política entrenada y potencial anti-reward-hacking, no una comparación completa base-entrenado.
+| Politica | Exploitability exacta |
+|---|---|
+| VRPO, iteracion 2000 (articulo) | 0,092 ± 0,002 |
+| VRPO, iteracion 2000 (esta reproduccion) | 0,09944040497167361 |
+| IPPO, iteracion 2000 (articulo) | 0,111 ± 0,002 |
+| IPPO, iteracion 2000 (esta reproduccion) | 0,11779644605657283 |
+| Baseline uniforme sobre acciones legales 2D5F (evaluador independiente) | 0,890597630829 |
+
+Benchmark de politica heuristica fija, 240 episodios por celda:
+
+| Oponente | Recompensa media de la politica heuristica | Tasa de victoria de la politica heuristica |
+|---|---|---|
+| Scripted random | +0,650 | 82,5% |
+| Scripted heuristico | +0,075 | 53,8% |
+| MARVEL muestreado | -0,042 | 47,9% |
+| MARVEL argmax | -0,425 | 28,8% |
+
+El autor califica el resultado como soporte acotado, no como verificacion completa de la Tabla 7 del articulo: una semilla, un juego y una linea base no permiten estimar la banda de SEM a cinco semillas. La direccion de falsacion seria que IPPO quedase a 1-2 SEM de VRPO o que la reduccion de VRPO fuese muy inferior al 15%; esta ejecucion no puede comprobar esa banda. El baseline uniforme no equivale a una red neuronal inicializada aleatoriamente, por lo que la tabla evidencia calidad de politica entrenada y potencial anti-reward-hacking, no una comparacion completa base frente a entrenada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB para cargar el checkpoint (50 MB) y ejecutar inferencia de la política; el estado del optimizador incluido eleva el uso en memoria durante reanudación de entrenamiento.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es suficiente; también CPU para inferencia.
-- Cabe en GPU consumer: sí, con amplio margen.
-- Opciones de despliegue: carga directa con PyTorch y la clase de modelo MARVEL; servidor OpenEnv y Dockerfile incluidos en el dataset `Papajams/liarsdice-openenv`; no hay soporte publicado para vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de artefacto).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Inferencia: el checkpoint pesa 50.222.027 bytes (unos 50 MB), por lo que la politica cabe holgadamente en CPU y en cualquier GPU consumer; el requisito dominante es el coste de la evaluacion de exploitability, no el de la inferencia.
+- GPU recomendadas: no hay requisitos especificos publicados; el entrenamiento de reproduccion se ejecuto en GPU A10G (unas 9,5 horas de A10G en total para ambas ramas).
+- GPU consumer: si, cabe en cualquier GPU consumer e incluso en CPU; el autor publica ademas un baseline ligero para CPU (`Papajams/liarsdice-openenv-linear-policy`).
+- Coste de evaluacion: las filas de exploitability exacta cerca de la iteracion 2000 tardaron entre 767 y 798 segundos por rama.
+- Opciones de despliegue: carga directa del checkpoint PyTorch (`ckpt_2000.pt`) con el stack MARVEL/Kagami o mediante el puente `training/marvel_opponent.py`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Artefacto | Algoritmo | Juego | Exploitability exacta | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|
-| Papajams/vrpo-liarsdice2d5f-checkpoint | VRPO | Liar's Dice 2D5F | 0,0994 | no disponible | Hugging Face |
-| Ejecución IPPO de referencia (mismo paper) | IPPO | Liar's Dice 2D5F | 0,1178 | no disponible | referenciada en model card |
-| Baseline uniforme sobre acciones legales | — | Liar's Dice 2D5F | 0,8906 | no disponible | evaluador independiente |
-
-No se dispone de comparación con otros checkpoints de RL publicados para el mismo juego en la información proporcionada.
+| Modelo / artefacto | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| `Papajams/vrpo-liarsdice2d5f-checkpoint` | Checkpoint RL (VRPO), Liar's Dice 2D5F, iteracion 2000 | no disponible (50,2 MB) | no aplica | Exploitability exacta 0,0994; recompensa heuristica -0,042 (muestreado) / -0,425 (argmax) | no disponible | Hugging Face |
+| `Papajams/liarsdice-openenv-qwen35-lora` | LoRA post-entrenado sobre Qwen, artefacto principal conforme | no disponible | no disponible | Mejoro frente al oponente heuristico pero empeoro frente a este checkpoint; la remediacion mixta no mejoro significativamente la transferencia a MARVEL | no disponible | Hugging Face |
+| `Papajams/liarsdice-openenv-linear-policy` | Baseline lineal ligero para CPU | no disponible | no aplica | no disponible | no disponible | Hugging Face |
+| Rama IPPO de la misma reproduccion | Politica RL (IPPO), Liar's Dice 2D5F, iteracion 2000 | no disponible | no aplica | Exploitability exacta 0,1178 | no disponible | No publicada como artefacto independiente |
 
 ## Limitaciones y advertencias
 
-- No es una entrada compliant al premio del hackathon: falta medir recompensa base frente a entrenada sobre las tareas OpenEnv empaquetadas, con semillas, modo de oponente e intervalos de confianza.
-- El checkpoint se produjo con el stack MARVEL, no mediante un run de post-entrenamiento lanzado a través del servidor OpenEnv, lo que el autor señala como posible requisito de cumplimiento estricto.
-- La comparación con baseline uniforme no sustituye a una comparación base-entrenado con red inicializada aleatoriamente.
-- Licencia no declarada: no se puede asumir uso comercial permitido.
-- Riesgo de sobreajuste al juego y variante concretos (Liar's Dice 2D5F); no generaliza a otros juegos ni a tareas de NLP.
-- Riesgo de alucinación no aplica; el riesgo análogo es reward-hacking, mitigado parcialmente por exploitability exacta y replay determinista.
-- El checkpoint incluye estado del optimizador y contadores, por lo que su uso como política de inferencia requiere extraer únicamente `agent_resume_state_dict`.
-- No hay información sobre sesgos, idiomas ni restricciones adicionales de uso.
+- Alcance cientifico acotado: una semilla, un juego y una linea base; no permite estimar la banda de SEM a cinco semillas del articulo ni verificar por completo la Tabla 7.
+- Cumplimiento: el checkpoint no se post-entreno a traves del servidor OpenEnv empaquetado, por lo que no satisface por si solo el requisito estricto de artefacto de modelo post-entrenado; debe usarse como oponente de referencia fuerte.
+- Ausencia de evaluacion base: no existe una evaluacion de una base no entrenada de la misma arquitectura emparejada contra este checkpoint en las tareas empaquetadas.
+- El baseline uniforme sobre acciones legales no es equivalente a una red neuronal inicializada aleatoriamente, por lo que no sirve como comparacion base frente a entrenada completa.
+- Licencia no disponible: no se puede asumir uso comercial sin consultar al autor.
+- Especificidad del dominio: la politica solo es valida para Liar's Dice 2D5F; no generaliza a otros juegos ni a tareas de lenguaje.
+- Riesgo de sobreajuste al oponente: el propio autor documenta que una LoRA post-entrenada mejoro contra el oponente heuristico pero empeoro contra este checkpoint, lo que ilustra el riesgo de transferencia deficiente entre oponentes.
+- Riesgo de reward hacking: la recompensa episodica por si sola no es una medida fiable; debe acompanarse de exploitability exacta.
+- No se han publicado datos sobre sesgos, alucinacion o limitaciones de idioma porque no aplican a este tipo de artefacto.
 
 ## Enlaces
 
 - Checkpoint en Hugging Face: https://huggingface.co/Papajams/vrpo-liarsdice2d5f-checkpoint
-- Dataset OpenEnv asociado: https://huggingface.co/datasets/Papajams/liarsdice-openenv
-- Artículo de referencia: arXiv 2605.19235, "GAE Falls Short in Imperfect-Information Self-Play Reinforcement Learning"
+- Dataset de entorno: https://huggingface.co/datasets/Papajams/liarsdice-openenv
+- Modelo post-entrenado principal: https://huggingface.co/Papajams/liarsdice-openenv-qwen35-lora
+- Baseline lineal para CPU: https://huggingface.co/Papajams/liarsdice-openenv-linear-policy
+- Space de reproduccion: https://huggingface.co/spaces/Papajams/repro-2605.19235-vrpo
+- Articulo de referencia: arXiv 2605.19235, *GAE Falls Short in Imperfect-Information Self-Play Reinforcement Learning*

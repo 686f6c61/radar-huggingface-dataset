@@ -2,105 +2,100 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-MIX1 es una familia de cuantizaciones mixtas de precisión del modelo base Qwen/Qwen4-35B-A3B, publicada por el usuario MistVVK. No es un modelo entrenado desde cero, sino un conjunto de pesos comprimidos mediante una técnica propia denominada MIX1 v1, basada en cuantización trellis con rotación Walsh-Hadamard (fwht128) y asignación de precisión por experto. El objetivo es ofrecer el modelo MoE de Qwen4 en tamaños que van de 10,40 a 26,96 GiB de cuerpo, manteniendo la calidad lo más cerca posible del profesor BF16.
+Qwen4-35B-A3B-MIX1 (actualizado internamente a MIX2 v2) es una cuantización determinista de precisión mixta del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario MistVVK. El modelo base es un transformer de arquitectura MoE (mezcla de expertos) con 35.000 millones de parámetros nominales y aproximadamente 3.000 millones activos por token, diseñado para generación de texto multilingüe (inglés, japonés, chino, coreano y francés). El repositorio proporciona el cuerpo cuantizado en formato propietario `.mix` (contenedor ABI `("MIX1", 2)`) junto con tablas PLE externas en GGUF (`Q8_0` e `IQ4_NL`), pensado para su ejecución en el runtime XeStrata.
 
-El modelo base es un transformer de tipo mezcla de expertos (MoE) con 40 capas y 256 expertos enrutados por capa (10.240 expertos en total), más tablas PLE externas compartidas. El repositorio incluye cinco niveles de compresión (`mix-xl`, `mix-l`, `mix-m`, `mix-s`, `mix-xs`) y dos GGUF externos para las tablas PLE (Q8_0 e IQ4_NL). Está pensado para ejecutarse con la herramienta XeStrata del propio autor.
-
-La relevancia actual reside en que demuestra que una asignación de bits por experto guiada por estadísticas reales de enrutamiento puede superar a las cuantizaciones GGUF convencionales en la misma franja de tamaño, especialmente en tareas de código, matemáticas y tool calling estructurado. La licencia Apache 2.0 y el soporte multilingüe (inglés, japonés, chino, coreano, francés) lo hacen apto para uso comercial, aunque con matices importantes sobre el formato propietario `.mix`.
+La relevancia de esta ficha radica en que ofrece seis niveles de tamaño (de 7,74 a 24,99 GiB) calibrados para ejecución residente en GPU con contexto de 256K, manteniendo una calidad KL cercana a la del profesor BF16 mediante rotación FWHT de activaciones, GPTQ con orden de activación y cuantización Group128 W×A8 INT8. El repositorio incluye el tokenizador BPE (248.077 tokens) y el perfil de enrutamiento Pass 1 embebidos en el contenedor. El peso completo en metadatos del Hub es de 20.480.458.752 parámetros, y el tamaño total del repositorio es de 217,3 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) con tablas PLE externas |
-| Parametros totales | 20.480.458.752 (según safetensors del repo); el nombre comercial indica 35B |
-| Parametros activos | No disponible (el nombre A3B sugiere ~3B activos, no confirmado en la información) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | MIX1 v1 (trellis IQR-V4, u2–u6 mix.mad1, i8 rotado), GGUF Q8_0 e IQ4_NL para PLE |
-| Idiomas soportados | Inglés, japonés, chino, coreano, francés |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `.mix` (contenedor RAD v2 propietario) y GGUF para las tablas PLE |
+| Arquitectura | Transformer MoE (mezcla de expertos) con Hyper-Connections, QSA indexers y GDN |
+| Parametros totales | 20.480.458.752 (pesos completos en metadatos del Hub); modelo base nominal 35B-A3B |
+| Parametros activos | ~3.000 millones (A3B, segun nomenclatura del modelo base) |
+| Longitud de contexto | 256K (calibrado para ejecucion residente en KV) |
+| Tipos de cuantizacion | MIX2 v2 (trellis + Group128 W×A8 INT8 GEMM), con tiers `mix-xl`, `mix-l`, `mix-m`, `mix-s`, `mix-xs`, `mix-xxs`; PLE externo en `Q8_0` e `IQ4_NL` |
+| Idiomas soportados | en, ja, zh, ko, fr |
+| Licencia | apache-2.0 |
+| Formato de pesos | Contenedor `.mix` (ABI `("MIX1", 2)`) + GGUF para PLE externo |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer MoE con 40 capas y 256 expertos enrutados por capa, lo que suma 10.240 expertos. Incorpora componentes denominados Hyper-Connections, indexadores QSA y parámetros GDN de convolución y estado, según detalla la model card del autor de la cuantización. Las tablas PLE (probablemente embeddings posicionales o de prompt) se distribuyen como archivos GGUF externos compartidos entre todas las variantes.
+El modelo base Qwen4-35B-A3B es un transformer MoE con 40 capas y 256 expertos enrutados por capa (10.240 expertos en total). La cuantización MIX2 v2 aplica precisión mixta por experto: cada experto recibe una codificación independiente `(GU, DN)` entre 1,25 y 8,0 bpw, calibrada mediante GPTQ con orden de activación de Hessian completa, Viterbi tail-biting y reajuste exacto de escalas JointQ no negativas. Las geometrías sensibles (normas, routers, Hyper-Connections, indexadores QSA, parámetros de convolución/estado GDN y proyecciones PLE de la capa 1) se mantienen en BF16/F32 sin pérdida; los embeddings y `lm_head` usan `i8` con escalas Group128 en BF16.
 
-El proceso de cuantización MIX1 v1 combina un contenedor RAD v2 con codificaciones trellis IQR-V4 que aplican una transformada de Walsh-Hadamard de 128 puntos (fwht128) y un Viterbi tail-biting sobre una función de bytes con ancho de estado L=12. La calibración usa GPTQ con act-order y Hessiana completa. Cada uno de los 10.240 expertos recibe una asignación independiente de anchos de bits (u2 a u6 o i8 rotado) resuelta contra estadísticas reales de enrutamiento de la Pasada 1 (pi, n_eff y energía por capa), priorizando `down_proj` sobre `gate_up`. Las geometrías sensibles (normas, routers, Hyper-Connections, indexadores QSA, parámetros GDN y proyecciones PLE de la capa 1) se mantienen en BF16/F32 sin pérdida.
+La innovación técnica principal es la rotación de activaciones compartida (smooth + sign + FWHT) con transformaciones de entrada por capa en bloques de 128, 256 y 512, que absorbe valores atípicos de activación para que la cuantización INT8 Group128 añada un error KL casi nulo (entre -0,0041 y +0,0012 en ablaciones A8 activado frente a activaciones FP32). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto en inglés, japonés, chino, coreano y francés.
-- Razonamiento matemático (evaluado en el split `math_reason` con KL muy bajo en las variantes grandes).
-- Generación de código (split `code` con KL de 0,0304 en `mix-xl`).
-- Tool calling y salidas estructuradas (split `structured_tool`, aunque con KL notablemente más alto que el resto).
-- Conversación multi-turno (split `en_chat`).
-- Capacidades multilingües específicas para japonés (split `ja_multi`).
-- No se documentan capacidades de visión, audio ni modo thinking explícito en la información disponible.
+- Generación de texto multilingüe en inglés, japonés, chino, coreano y francés.
+- Razonamiento de múltiples pasos y modo de pensamiento (etiquetas think), segun la arquitectura Qwen4.
+- Generación de código y matemáticas (dominios evaluados en los benchmarks: `code`, `math_reason`).
+- Soporte de tool calling y salida estructurada (dominio `structured_tool` evaluado).
+- Capacidades de agente y razonamiento multi-paso.
+- Ejecución con contexto largo de hasta 256K tokens en modo residente en GPU.
+- Tokenizador BPE embebido con 248.077 tokens y plantilla de chat (`chat_template.jinja`).
+- Perfil de enrutamiento Pass 1 embebido en el contenedor para ejecución determinista.
 
 ## Casos de uso
 
-- Despliegue en servidores con VRAM limitada: la variante `mix-xs` (10,40 GiB de cuerpo) permite ejecutar un MoE de 40 capas en GPUs de 24 GB combinándola con el PLE IQ4_NL (10,73 GiB), aunque requiere verificar el solapamiento en memoria.
-- Generación de código en producción: `mix-xl` obtiene el mejor KL en el split `code` (0,0304) frente a UD-Q6_K (0,0423), por lo que es adecuada para asistentes de programación donde la fidelidad al profesor BF16 es crítica.
-- Razonamiento matemático: `mix-xl` logra KL 0,0055 en `math_reason`, el más bajo de la comparativa, lo que la hace apta para tutoría o resolución de problemas paso a paso.
-- Atención al cliente multilingüe: el soporte de inglés, japonés, chino, coreano y francés permite cubrir mercados asiáticos y europeos con un único modelo, usando `mix-l` como equilibrio entre tamaño (18,93 GiB) y calidad (KL 0,0862).
-- Tool calling en pipelines de agentes: aunque el KL en `structured_tool` es el más alto de todos los splits (0,3244 en `mix-xl`), sigue siendo mejor que UD-Q6_K (0,3888), por lo que es utilizable en orquestación de herramientas con validación posterior.
-- Investigación sobre cuantización: el repo incluye scripts de evaluación (`eval_compare.py` en `MistVVK/llm-weight-tools`) y métricas KL/PPL/Top-1 reproducibles, lo que lo convierte en un banco de pruebas para estudiar el impacto de la asignación de bits por experto.
-- Experimentación con formatos propietarios: útil para equipos que quieran evaluar el contenedor RAD v2 y la herramienta XeStrata frente a llama.cpp u otros runners.
+- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 256K tokens, lo que permite mantener historiales largos y documentación de referencia sin truncar.
+- Generación de código en producción: soporta tool calling y salida estructurada, por lo que puede integrarse en pipelines de CI/CD para revisión automática, generación de pruebas o corrección de errores.
+- Asistentes de razonamiento matemático: el dominio `math_reason` está evaluado y el modo de pensamiento permite cadenas de razonamiento largas para problemas complejos.
+- Despliegue en GPU de consumo: los tiers `mix-xs` (9,74 GiB) y `mix-xxs` (7,74 GiB) caben en GPUs de 10-12 GB, lo que permite ejecutar un MoE de 35B en hardware asequible.
+- Procesamiento de documentos largos en varios idiomas: con contexto de 256K y soporte para cinco idiomas, es adecuado para análisis de contratos, informes o artículos extensos.
+- Agentes autónomos con herramientas: el soporte de tool calling y razonamiento multi-paso permite construir agentes que consultan APIs y ejecutan tareas encadenadas.
+- Servicio de inferencia de alto rendimiento: el formato Group128 W×A8 INT8 GEMM está diseñado para ejecución de alto throughput en Intel Arc, NVIDIA CUDA y AMD ROCm.
 
 ## Benchmarks y rendimiento
 
-Evaluación contra el profesor BF16 (`teacher_ppl = 13.3394`) sobre 6.483 posiciones de next-token del split `eval` (12 documentos, 5 dominios), con KL en FP64 sobre vocabulario completo de 248.320 tokens.
+Los datos disponibles comparan MIX2 v2 frente al profesor BF16 (`teacher_ppl = 13.3394`) y frente a Unsloth GGUF sobre 6.483 posiciones de next-token del split `eval` (12 documentos, 5 dominios). Las filas MIX2 v2 incluyen cuantización de activación Group128 A8 en tiempo de ejecución; Unsloth GGUF y MIX1 v1 usan activaciones FP32.
 
-| Modelo | Formato | Cuerpo (GiB) | KL ↓ | PPL | Top-1 ↑ | ja_multi KL | en_chat KL | code KL | math_reason KL | structured_tool KL |
-|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| UD-Q6_K | GGUF | 27,18 | 0,07510 | 13,349 | 92,69% | 0,0394 | 0,0349 | 0,0423 | 0,0069 | 0,3888 |
-| mix-xl | MIX1 | 26,96 | 0,06379 | 13,369 | 93,18% | 0,0296 | 0,0391 | 0,0304 | 0,0055 | 0,3244 |
-| UD-Q4_K_XL | GGUF | 23,02 | 0,09785 | 13,337 | 90,78% | 0,0638 | 0,0554 | 0,0579 | 0,0110 | 0,4420 |
-| UD-IQ4_XS | GGUF | 19,11 | 0,10814 | 13,174 | 89,63% | 0,0875 | 0,0607 | 0,0633 | 0,0161 | 0,4443 |
-| mix-l | MIX1 | 18,93 | 0,08620 | 13,053 | 91,08% | 0,0550 | 0,0577 | 0,0547 | 0,0098 | 0,3619 |
-| mix-m | MIX1 | 15,23 | 0,14307 | 13,359 | 88,45% | 0,1008 | 0,0938 | 0,0830 | 0,0215 | 0,5904 |
-| UD-Q2_K_XL | GGUF | 15,05 | 0,18518 | 11,878 | 86,07% | 0,1768 | 0,1207 | 0,1042 | 0,0385 | 0,6451 |
-| mix-s | MIX1 | 12,44 | 0,19855 | 13,204 | 84,99% | 0,1858 | 0,1847 | 0,1059 | 0,0387 | 0,5640 |
-| UD-IQ2_XS | GGUF | 12,06 | 0,29863 | 11,027 | 81,72% | 0,3220 | 0,1719 | 0,1803 | 0,0600 | 0,9890 |
-| mix-xs | MIX1 | 10,40 | 0,29592 | 13,501 | 81,14% | 0,2987 | 0,2755 | 0,1634 | 0,0736 | 0,7614 |
+| Modelo | Formato | Cuerpo (GiB) | KL ↓ | PPL (vs BF16) | Top-1 ↑ | ja_multi KL | en_chat KL | code KL | math_reason KL | structured_tool KL |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Qwen4-35B-A3B BF16 | BF16 | no disponible | 0.0 | 13.3394 | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| MIX2 v2 (6 tiers) | .mix | 7.74–24.99 | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Unsloth GGUF | GGUF | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-En todas las franjas de tamaño comparables, las variantes MIX1 obtienen menor KL y mayor Top-1 que las GGUF equivalentes de Unsloth. La ventaja es más marcada en `code` y `math_reason`; en `en_chat` la diferencia es menor y en algunos casos UD-Q6_K supera a mix-xl (0,0349 frente a 0,0391).
+Nota: la model card incluye una figura Pareto KL (`benchmark_kl_pareto.jpg`) y menciona que el error KL de la cuantización de activación A8 oscila entre -0,0041 y +0,0012, pero los valores numéricos completos de la tabla de benchmarks no están incluidos en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: depende de la variante elegida. `mix-xs` (10,40 GiB) + PLE IQ4_NL (10,73 GiB) requiere aproximadamente 21 GiB más overhead de activaciones; `mix-xl` (26,96 GiB) + PLE Q8_0 (20,27 GiB) supera los 47 GiB solo en pesos.
-- GPU recomendadas: A100 80 GB o H100 para las variantes `mix-xl` y `mix-l` con PLE Q8_0; RTX 4090 (24 GB) podría alojar `mix-xs` con PLE IQ4_NL, aunque el margen es muy ajustado.
-- Cabe en GPU de consumo: solo las variantes más pequeñas con PLE IQ4_NL, y con riesgo de OOM por activaciones y caché KV.
-- Opciones de despliegue: el autor indica que los archivos `.mix` están construidos para XeStrata (repositorio `MistVVK/XeStrata`). Las tablas PLE son GGUF estándar, pero el cuerpo `.mix` no es un GGUF convencional, por lo que no es directamente compatible con llama.cpp, Ollama, vLLM o TGI sin conversión.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia (cuerpo `.mix` + PLE externo):
+  - `mix-xl`: 24,99 GiB de cuerpo + PLE `Q8_0` (20,27 GiB) → ~45 GiB totales; recomendado para GPU de 32 GB con contexto 256K residente.
+  - `mix-l`: 18,49 GiB + PLE `Q8_0` → ~39 GiB; recomendado para GPU de 24 GB con contexto 256K residente.
+  - `mix-m`: 14,99 GiB; GPU de 20 GB+ o configuración híbrida de 12 GB+.
+  - `mix-s`: 11,49 GiB; GPU de 16 GB con contexto 256K residente.
+  - `mix-xs`: 9,74 GiB; GPU de 12 GB con contexto 256K residente.
+  - `mix-xxs`: 7,74 GiB; GPU de 10-12 GB o configuración híbrida compacta.
+  - PLE `IQ4_NL`: 10,73 GiB (opción compacta de almacenamiento).
+- GPU recomendadas: Intel Arc, NVIDIA CUDA (A100, H100, RTX 4090) y AMD ROCm, segun el diseño del formato Group128 W×A8 INT8 GEMM.
+- Cabe en GPU de consumo: sí, los tiers `mix-xs` y `mix-xxs` caben en GPUs de 10-12 GB (por ejemplo, RTX 3060 12 GB, RTX 4070).
+- Opciones de despliegue: runtime XeStrata (repositorio `MistVVK/XeStrata`); no se indica soporte para vLLM, llama.cpp, Ollama o TGI en la información proporcionada.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-MIX1 (mix-xl) | 20,48B (repo) | No disponible | `.mix` + GGUF PLE | Apache 2.0 | Hugging Face, runner XeStrata |
-| Qwen4-35B-A3B UD-Q6_K (Unsloth) | No disponible | No disponible | GGUF | Apache 2.0 (heredada) | Hugging Face, llama.cpp |
-| Qwen4-35B-A3B UD-Q4_K_XL (Unsloth) | No disponible | No disponible | GGUF | Apache 2.0 (heredada) | Hugging Face, llama.cpp |
-| Qwen4-35B-A3B UD-IQ2_XS (Unsloth) | No disponible | No disponible | GGUF | Apache 2.0 (heredada) | Hugging Face, llama.cpp |
-
-La comparativa se limita a las cuantizaciones GGUF de Unsloth incluidas en los benchmarks del autor. No se dispone de datos de otros modelos de la misma categoría en la información proporcionada.
+| Qwen4-35B-A3B-MIX1 (MIX2 v2) | 20.480.458.752 (pesos Hub); 35B-A3B nominal | 256K | KL casi nulo frente a BF16 en ablaciones A8; tabla completa no disponible | apache-2.0 | Hugging Face (5.156 descargas) |
+| Qwen/Qwen4-35B-A3B (BF16) | 35B-A3B | 256K (segun modelo base) | Profesor de referencia (`teacher_ppl = 13.3394`) | apache-2.0 | Hugging Face |
+| Unsloth GGUF (Qwen4-35B-A3B) | 35B-A3B | no disponible | Comparado en la figura Pareto KL; valores no disponibles | apache-2.0 (heredada) | Hugging Face |
+| MIX1 v1 (revision `486b94a7`) | 35B-A3B | 256K | Versión anterior del contenedor | apache-2.0 | Historial git del repositorio |
 
 ## Limitaciones y advertencias
 
-- El formato `.mix` es propietario y solo está soportado por XeStrata; no es compatible con el ecosistema GGUF estándar (llama.cpp, Ollama, vLLM, TGI) sin conversión.
-- El KL en `structured_tool` es alto en todas las variantes (0,3244 en mix-xl, 0,7614 en mix-xs), lo que indica degradación notable en tool calling estructurado respecto al profesor BF16.
-- En `en_chat`, mix-xl es ligeramente peor que UD-Q6_K (0,0391 frente a 0,0349), por lo que la ventaja no es uniforme en todos los dominios.
-- El número de parámetros reportado (20,48B) no coincide con el nombre comercial (35B); conviene verificar con el modelo base antes de dimensionar infraestructura.
-- La longitud de contexto no está documentada en la información disponible; no se puede garantizar el comportamiento en ventanas largas.
-- El modelo base Qwen4-35B-A3B puede heredar sesgos de sus datos de entrenamiento; no se documentan mitigaciones específicas.
-- Riesgo de alucinación inherente al modelo base, potencialmente amplificado en las variantes más comprimidas (`mix-s`, `mix-xs`), donde el Top-1 cae al 81–85%.
-- El repositorio tiene 0 likes y 126 descargas, lo que sugiere poca validación comunitaria independiente de los resultados reportados por el autor.
-- La licencia Apache 2.0 permite uso comercial, pero el uso del runner XeStrata y del formato RAD v2 debe revisarse por separado.
+- El formato `.mix` es propietario y requiere el runtime XeStrata; no es compatible directamente con vLLM, llama.cpp u otras herramientas estándar.
+- La cuantización de precisión mixta introduce degradación de calidad frente al profesor BF16, aunque el error KL medido en ablaciones es pequeño; los valores completos de la tabla de benchmarks no están disponibles en la información proporcionada.
+- Los tiers más agresivos (`mix-xxs` con ~1,39 bpw MoE y `mix-xs` con ~1,90 bpw) presentan mayor riesgo de degradación en tareas sensibles.
+- El modelo base puede presentar sesgos y alucinaciones propios de los LLM; no se documentan sesgos específicos en la información disponible.
+- El soporte multilingüe se limita a en, ja, zh, ko y fr; no se garantiza rendimiento en otros idiomas.
+- La licencia apache-2.0 permite uso comercial, pero el modelo base Qwen4-35B-A3B debe cumplir su propia licencia (apache-2.0 según los metadatos).
+- El repositorio tiene 217,3 GB de tamaño total; la descarga completa de todos los tiers y PLE puede ser costosa en almacenamiento.
+- La versión actual (MIX2 v2) cambió el ABI del contenedor respecto a MIX1 v1; las versiones antiguas de XeStrata deben fijarse a la revisión `486b94a74e86282398d43dc2993b25777941d6ae` para resolver los artefactos originales.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/MistVVK/Qwen4-35B-A3B-MIX1
+- Hugging Face: https://huggingface.co/MistVVK/Qwen4-35B-A3B-MIX1
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Runner XeStrata: https://github.com/MistVVK/XeStrata
-- Herramientas de evaluación: `MistVVK/llm-weight-tools` (referenciado en la model card, sin URL directa en la información disponible)
-- Paper, blog o demo adicionales: no disponibles en la información proporcionada.
+- Runtime XeStrata: https://github.com/MistVVK/XeStrata
+- Herramientas de pesos: `MistVVK/llm-weight-tools` (repositorio mencionado en la model card, sin URL directa en la información proporcionada)

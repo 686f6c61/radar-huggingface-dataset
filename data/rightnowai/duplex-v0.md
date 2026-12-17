@@ -2,113 +2,109 @@
 
 ## Resumen
 
-RightNow Duplex v0 es un sistema de razonamiento sobre voz en modo full-duplex publicado por RightNow AI bajo licencia Apache-2.0. No es un modelo entrenado desde cero: es una capa de orquestación y control construida sobre el modelo abierto Step-Audio R1.1 de StepFun, junto con el decodificador de audio Step-Audio 2. Su objetivo es convertir un modelo de razonamiento sobre audio que procesa grabaciones cerradas en un agente de voz conversacional capaz de detectar el final del turno, permitir interrupciones y razonar antes de responder sin dejar silencios largos.
+RightNow Duplex v0 es un sistema de razonamiento de voz en modo full-duplex desarrollado por RightNow AI y publicado bajo licencia Apache-2.0. No es un modelo entrenado desde cero: es una capa de orquestacion de turnos y razonamiento sobre el modelo de voz abierto Step-Audio R1.1 de StepFun, combinado con el decodificador de audio Step-Audio 2 / Step-Audio-2-mini. El repositorio pesa 0,5 GB y se distribuye como pipeline `audio-to-audio`.
 
-El problema que aborda es concreto: los modelos de razonamiento sobre voz responden a una locución terminada, pero una conversación real exige saber cuándo ha terminado el interlocutor, tolerar que este interrumpa y gestionar la latencia del razonamiento. Duplex v0 resuelve esto con detección de fin de turno basada en el propio modelo de voz (240 ms de silencio y una pregunta de sí/no de un token), una respuesta que arranca en silencio y se retira si el usuario sigue hablando, y una frase de relleno ("lead-in") que cubre el tiempo de razonamiento.
+El problema que resuelve es el control de turnos en conversaciones habladas reales: detectar cuando el interlocutor ha terminado de hablar, permitir interrupciones y evitar silencios largos mientras el modelo razona. Para ello utiliza el propio modelo de voz como juez de fin de turno (una pregunta de si/no tras 240 ms de silencio), inicia una respuesta silenciosa que se retira si el usuario sigue hablando, y emite una frase corta de relleno mientras razona antes de dar la respuesta.
 
-La relevancia actual radica en que es una implementación abierta y autoalojable de voz full-duplex con razonamiento, publicada como preview (v0) con métricas propias sobre Big Bench Audio: 96 de 100 respuestas correctas en texto, 1,0 s de mediana hasta el primer audio tras el fin de la pregunta y una tasa de falsos arranques de 2 sobre 100. El repositorio ocupa 0,5 GB porque contiene el código de servicio y los pesos del controlador opcional, no los pesos del modelo base.
+Es relevante porque los modelos de razonamiento de voz abiertos suelen funcionar sobre grabaciones cerradas (una pregunta, una respuesta), lo que no sirve para agentes de voz en produccion. Duplex v0 publica el codigo de la capa full-duplex, el servidor WebSocket y las metricas de evaluacion, de modo que una empresa puede desplegarlo en sus propias GPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Sistema full-duplex sobre Step-Audio R1.1 (modelo de razonamiento sobre audio de StepFun) con decodificador Step-Audio 2; controlador opcional para backchannels |
-| Parametros totales | no disponible (depende de los pesos base Step-Audio R1.1, no publicados en esta ficha) |
+| Arquitectura | Sistema full-duplex sobre Step-Audio R1.1 (modelo de voz) + decodificador Step-Audio 2 / Step-Audio-2-mini (token2wav) |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (inglés) |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors para el controlador opcional (encoder.safetensors, controller.safetensors); los pesos del modelo base se obtienen por separado de stepfun-ai/Step-Audio-R1.1 y stepfun-ai/Step-Audio2 |
+| Formato de pesos | safetensors (checkpoints del controlador opcional); pesos base de Step-Audio R1.1 y Step-Audio 2 descargados por separado |
 
 ## Arquitectura y entrenamiento
 
-Duplex v0 no entrena un modelo de voz nuevo, sino que envuelve Step-Audio R1.1 en un endpoint de servicio (WebSocket) que gestiona el ciclo de turno. La detección de fin de turno se delega al propio modelo de voz: tras 240 ms de silencio se le formula una pregunta de sí/no y responde con un único token, sin modelo adicional ni entrenamiento específico. La respuesta se inicia de forma silenciosa y, si el usuario continúa hablando, se retira antes de que llegue a sonar. El razonamiento se produce primero como texto y la locución incorpora ese razonamiento ya resuelto; mientras tanto, el sistema emite una frase corta de relleno (por ejemplo, "Let me check if the argument is valid") para cubrir el tiempo de cómputo. La interrupción se dispara con 240 ms de habla del usuario, y un controlador opcional (encoder y controller en safetensors) distingue un "mm-hm" de una interrupción real. El pipeline de audio trabaja con tramas de 80 ms a 16 kHz mono en la entrada y devuelve audio a 24 kHz junto con eventos de transcripción.
+Duplex v0 no entrena un modelo nuevo: orquesta modelos existentes. El motor de razonamiento es Step-Audio R1.1 de StepFun, servido con la imagen vLLM publicada por StepFun; la sintesis de voz usa el decodificador de audio de Step-Audio 2 (o Step-Audio-2-mini) en su parte `token2wav`. Sobre esa pila, RightNow AI construye una capa de control de turnos que incluye: deteccion de fin de turno mediante una pregunta si/no al propio modelo de voz tras 240 ms de silencio (sin modelo adicional ni entrenamiento), inicio de respuesta silenciosa que se retira si el usuario continua hablando, razonamiento textual previo a la locucion (modo `--think-first`), frase de relleno mientras se razona (`--lead-in`, tras 1200 ms de silencio, maximo 300 tokens) e interrupcion tras 240 ms de voz del usuario.
 
-Los datos de entrenamiento del modelo base no se detallan en la información disponible. El controlador opcional sí se evaluó sobre diálogos sintéticos retenidos con voces y escenarios no vistos en entrenamiento, lo que indica que ese componente concreto fue entrenado, aunque no se especifican el volumen ni la composición del dataset. Tampoco se documentan fases de RLHF o DPO en esta ficha.
+Opcionalmente se puede cargar un controlador pequeno (encoder y controller en safetensors) entrenado para distinguir un "mm-hm" (backchannel) de una interrupcion real. El servidor expone un endpoint WebSocket (`ws://127.0.0.1:8765/ws`) que recibe frames de audio de 80 ms a 16 kHz, 16 bits, mono, y devuelve audio a 24 kHz junto con eventos de transcripcion.
 
 ## Capacidades
 
-- Razonamiento sobre audio sin transcripción intermedia: el modelo razona directamente sobre la señal de voz y mantiene el hilo de la conversación.
-- Voz a voz (audio-to-audio) en tiempo real mediante una conexión WebSocket persistente, sin pulsar para hablar.
-- Detección de fin de turno basada en el propio modelo de voz tras 240 ms de silencio.
-- Interrupción por parte del usuario: 240 ms de habla detienen la respuesta en curso.
-- Respuesta con razonamiento previo: primero genera el razonamiento como texto y después lo verbaliza.
-- Frases de relleno configurables (lead-in) para cubrir el tiempo de razonamiento, con umbral ajustable (por defecto 1,2 s de silencio).
-- Controlador opcional de backchannels que distingue un "mm-hm" de una interrupción real.
-- Salida de audio a 24 kHz acompañada de eventos de transcripción.
-- Soporte de modo de prueba sin GPU contra un modelo simulado (tests.test_listen_think).
+- Razonamiento sobre audio sin transcripcion intermedia (speech reasoning): el modelo piensa en texto y luego habla.
+- Conversacion full-duplex con deteccion automatica de fin de turno (juez si/no tras 240 ms de silencio).
+- Interrupcion por parte del usuario: 240 ms de voz detienen la respuesta en curso.
+- Frase de relleno ("lead-in") mientras el modelo razona, para evitar silencios largos.
+- Controlador opcional de backchannels para no confundir un "mm-hm" con una interrupcion.
+- Salida de audio a 24 kHz y eventos de transcripcion por WebSocket.
+- Soporte de modo sin razonamiento previo (configuracion por defecto del servidor) y con razonamiento (`--think-first`).
+- Idioma: solo ingles.
 
 ## Casos de uso
 
-- Agentes de voz para atención al cliente: el sistema mantiene una conexión de audio continua, detecta cuándo termina de hablar el cliente y permite que este interrumpa, lo que encaja en conversaciones multi-turno donde el usuario corrige o añade información a mitad de respuesta.
-- Asistentes telefónicos autoalojados: al ejecutarse sobre GPUs propias con licencia Apache-2.0, una empresa puede desplegarlo en su infraestructura sin enviar audio de clientes a terceros.
-- Razonamiento hablado sobre problemas concretos: preguntas del tipo "¿es válido este argumento?", "¿vuelvo al punto de partida?" o "¿cuántos hay?" se resuelven razonando sobre el audio y verbalizando la conclusión, con una tasa de acierto en texto de 96 sobre 100 en la evaluación del autor.
-- Tutoría o asistencia interactiva por voz: la frase de relleno mantiene la sensación de conversación mientras el modelo razona, evitando silencios de varios segundos que rompen la experiencia.
-- Sistemas de accesibilidad: interfaces por voz para usuarios que necesitan conversación natural con interrupciones, sin botones de push-to-talk.
-- Evaluación e investigación en voz full-duplex: el código de servicio, el cliente WebSocket de evaluación (eval/ws_client.py) y el modo de prueba sin GPU permiten reproducir y auditar el comportamiento de turno sin desplegar los pesos completos.
-- Integración en pipelines de agentes de voz existentes: el endpoint expone eventos de transcripción y audio, lo que facilita conectarlo a lógica de negocio o a un orquestador de herramientas externo.
+- Agentes de voz en atencion al cliente: el endpoint WebSocket acepta audio en tiempo real y gestiona turnos, interrupciones y silencios, lo que permite conversaciones multi-turno naturales sin pulsar botones.
+- Asistentes telefonicos o de call center desplegados en GPU propias: al liberarse bajo Apache-2.0 y ejecutarse sobre vLLM, una empresa puede alojarlo en su infraestructura sin depender de APIs externas.
+- Razonamiento hablado sobre preguntas complejas: tareas de logica formal, conteo de objetos o acertijos (los ejemplos de la model card incluyen falacias formales, navegacion, conteo y "web of lies"), donde el modelo piensa antes de responder.
+- Sistemas de accesibilidad para personas que necesitan interaccion por voz sin teclado ni pulsacion de botones.
+- Evaluacion e investigacion en control de turnos: el repositorio incluye `eval/ws_client.py` y `tests/test_listen_think.py` para reproducir las metricas y probar la logica sin GPU.
+- Integracion en asistentes de escritorio o moviles con microfono continuo: la deteccion de fin de turno y la retirada de respuestas ante interrupcion evitan que el asistente hable encima del usuario.
+- Prototipado de agentes de voz multi-paso: la combinacion de razonamiento textual previo y locucion permite encadenar pasos de razonamiento antes de emitir la respuesta hablada.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor, medidos el 2026-11-30 sobre 100 preguntas de Big Bench Audio, con cuatro llamantes simultáneos por copia del modelo y una GPU por copia. El autor advierte que la puntuación usa su propio parser, no el juez del leaderboard, por lo que no son comparables con cifras de leaderboard.
+Medido el 2026-11-30 sobre 100 preguntas de Big Bench Audio, con cuatro llamantes simultaneos por copia del modelo y una GPU por copia. Los tiempos se cuentan desde el final de la grabacion de la pregunta. La puntuacion usa un parser propio, no el juez del leaderboard, por lo que no es directamente comparable con cifras de leaderboard.
 
-| Métrica | Resultado |
+| Metrica | Resultado |
 |---|---|
-| Respuestas correctas leídas del texto de la respuesta | 96 de 100 |
-| Respuestas correctas transcritas con Whisper large-v3 | 86 de 100 |
-| Primer audio tras el fin de la pregunta | mediana 1,0 s; percentil 90 1,3 s |
-| Respuesta completa tras el fin de la pregunta | mediana 9,2 s |
-| Preguntas con falso arranque audible | 2 de 100 |
+| Respuestas correctas (texto de la respuesta) | 96 de 100 |
+| Respuestas correctas (audio transcrito con Whisper large-v3) | 86 de 100 |
+| Primer audio tras terminar el llamante | mediana 1,0 s; percentil 90: 1,3 s |
+| Respuesta completa tras terminar el llamante | mediana 9,2 s |
+| Preguntas con falso inicio audible | 2 de 100 |
 | Errores de palabra en la respuesta hablada (Whisper) | 1,4 % de 1.396 palabras |
-| Misma prueba sin razonamiento previo (puntuación en texto) | 65 de 100 |
+| Mismo test sin razonamiento previo (puntuacion de texto) | 65 de 100 |
 
-Controlador opcional, sobre diálogos sintéticos retenidos:
+Controlador opcional, sobre dialogos sinteticos no vistos en entrenamiento:
 
-| Métrica | Resultado |
+| Metrica | Resultado |
 |---|---|
-| "Mm-hm" no tratado como interrupción | 871 de 989 |
-| Interrupción detectada | 507 de 566 |
+| "Mm-hm" no tratado como interrupcion | 871 de 989 |
+| Interrupcion detectada | 507 de 566 |
 
 ## Requisitos de hardware
 
-- GPU dedicada obligatoria para el servicio real: el autor indica una GPU por copia del modelo y cuatro llamantes simultáneos por copia en la configuración medida; no se especifica el modelo de GPU empleado.
-- Los pesos base necesarios (Step-Audio R1.1 y el decodificador Step-Audio 2 / Step-Audio-2-mini) se descargan por separado y no están incluidos en el repositorio de 0,5 GB.
-- Despliegue mediante la imagen vLLM publicada por StepFun, lanzada con el script serving/launch_vllm.sh.
-- Endpoint de servicio propio: python -m serving.server con los flags de configuración medidos (--reply-prefix, --think-first, --judge-prompt v1, --lead-in, --lead-in-after-ms 1200, --lead-in-max-tokens 300).
-- Cliente de prueba completo en eval/ws_client.py; protocolo WebSocket en ws://127.0.0.1:8765/ws con mensajes session.start y tramas de 80 ms a 16 kHz 16-bit mono.
-- Modo sin GPU para validar la lógica del endpoint contra un modelo simulado: python -m tests.test_listen_think.
-- VRAM estimada, GPUs consumer compatibles, latencia y throughput fuera de la configuración medida: no disponible.
+- VRAM estimada: no disponible de forma explicita; requiere ejecutar Step-Audio R1.1 en vLLM mas el decodificador Step-Audio 2 / Step-Audio-2-mini, lo que implica al menos una GPU con memoria suficiente para ambos (no se especifica el minimo).
+- GPU recomendadas: no disponible; la evaluacion se hizo con una GPU por copia del modelo, sin indicar el modelo concreto.
+- Cabe en GPU consumer: no disponible.
+- Opciones de despliegue: imagen vLLM publicada por StepFun (`serving/launch_vllm.sh`), servidor WebSocket propio (`python -m serving.server`) con flags `--reply-prefix`, `--think-first`, `--judge-prompt v1`, `--lead-in`, `--lead-in-after-ms 1200`, `--lead-in-max-tokens 300`, `--step-audio2-dir`, `--token2wav-dir` y `--prompt-wav`.
+- Latencia y throughput: primer audio con mediana de 1,0 s y percentil 90 de 1,3 s; respuesta completa con mediana de 9,2 s; cuatro llamantes simultaneos por copia del modelo en la configuracion medida.
+- Pruebas sin GPU: `python -m tests.test_listen_think` ejecuta la logica del endpoint contra un modelo falso.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Full-duplex | Razonamiento sobre audio | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| RightNow Duplex v0 | Capa de servicio sobre Step-Audio R1.1 | Sí (detección de turno e interrupción) | Sí, razonamiento previo a la locución | Apache-2.0 | Hugging Face, autoalojado |
-| Step-Audio R1.1 (StepFun) | Modelo base de razonamiento sobre audio | No por sí solo (responde a grabaciones cerradas) | Sí | no disponible en esta ficha | Pesos publicados en stepfun-ai/Step-Audio-R1.1 |
-| Step-Audio 2 / Step-Audio-2-mini (StepFun) | Decodificador de audio | No aplica (componente de decodificación) | No | no disponible en esta ficha | Pesos publicados en stepfun-ai/Step-Audio2 |
+| Modelo | Tipo | Parametros | Contexto | Full-duplex | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| RightNow Duplex v0 | Capa full-duplex sobre Step-Audio R1.1 | no disponible | no disponible | Si | Apache-2.0 | Hugging Face |
+| Step-Audio R1.1 (StepFun) | Modelo de voz con razonamiento | no disponible | no disponible | No (una grabacion por turno) | no disponible | Hugging Face / vLLM |
+| Step-Audio 2 / Step-Audio-2-mini | Modelo de audio y decodificador | no disponible | no disponible | No | no disponible | Hugging Face |
 
-No se dispone de datos de benchmarks comparables entre estos sistemas en la información proporcionada, y el propio autor advierte que sus cifras no son equiparables a las de un leaderboard.
+No se dispone de datos de benchmarks publicados para los modelos comparables en la informacion proporcionada, por lo que no se incluye comparacion numerica.
 
 ## Limitaciones y advertencias
 
-- Es una versión preview (v0); el autor no garantiza estabilidad de API ni de comportamiento entre versiones.
-- Solo soporta inglés según la model card; no hay evidencia de capacidades multilingües.
-- Las métricas son autoinformadas con un parser propio y no son comparables con las de leaderboards públicos.
-- La latencia hasta la respuesta completa es alta: mediana de 9,2 s desde el fin de la pregunta, cubierta con frases de relleno que pueden resultar artificiales en algunos contextos.
-- La transcripción de la propia respuesta con Whisper baja el acierto de 96 a 86 sobre 100, lo que indica pérdida de inteligibilidad en la síntesis.
-- El controlador de backchannels tiene una tasa de detección de interrupciones de 507 sobre 566, es decir, deja pasar interrupciones reales en aproximadamente un 10 % de los casos.
-- Depende de pesos de terceros (Step-Audio R1.1 y Step-Audio 2) cuyas condiciones de licencia deben verificarse por separado antes de un uso comercial, aunque el código de Duplex sea Apache-2.0.
-- Requiere GPU dedicada y una imagen vLLM concreta; no se documenta despliegue en CPU ni en GPUs consumer.
-- Riesgo de alucinación inherente al modelo base de razonamiento sobre audio; no se han publicado evaluaciones específicas de sesgos.
-- Los umbrales de turno (240 ms de silencio, 1,2 s para el lead-in) están fijados por configuración y pueden no adaptarse bien a hablantes con pausas largas o ritmos rápidos.
+- Solo soporta ingles; no hay indicacion de capacidades multilingues.
+- La evaluacion usa un parser propio y no el juez del leaderboard, por lo que las cifras no son comparables con las de Big Bench Audio publicadas.
+- La respuesta completa tarda una mediana de 9,2 s tras terminar el llamante; el "lead-in" mitiga el silencio pero no lo elimina.
+- El controlador de backchannels es opcional y tiene tasas de error no triviales: 118 de 989 "mm-hm" tratados como interrupcion y 59 de 566 interrupciones no detectadas.
+- Depende de pesos y de la imagen vLLM de terceros (StepFun); la licencia de esos componentes debe verificarse por separado antes de uso comercial.
+- Es una version de vista previa ("v0") publicada por RightNow AI; no hay garantia de estabilidad de API ni de soporte a largo plazo.
+- Riesgo de alucinacion en razonamiento hablado: no se han publicado tasas especificas mas alla de las 96/100 respuestas correctas en el conjunto evaluado.
+- Los audios de ejemplo de la model card omiten tramos de silencio durante el razonamiento (hasta 4,6 s en uno de los casos), lo que debe tenerse en cuenta al interpretar las demos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/RightNowAI/duplex-v0
-- Resultados detallados: https://huggingface.co/RightNowAI/duplex-v0/blob/main/RESULTS.md
-- Modelo base Step-Audio R1.1: https://huggingface.co/stepfun-ai/Step-Audio-R1.1
-- Decodificador Step-Audio 2: https://huggingface.co/stepfun-ai/Step-Audio2
-- Decodificador Step-Audio 2 mini: https://huggingface.co/stepfun-ai/Step-Audio-2-mini
-- Muestras de audio: https://huggingface.co/RightNowAI/duplex-v0/tree/main/samples
-- Imágenes explicativas: https://huggingface.co/RightNowAI/duplex-v0/tree/main/images
+- Hugging Face: https://huggingface.co/RightNowAI/duplex-v0
+- Modelo base de voz: https://huggingface.co/stepfun-ai/Step-Audio-R1.1
+- Decodificador de audio: https://huggingface.co/stepfun-ai/Step-Audio2
+- Decodificador mini: https://huggingface.co/stepfun-ai/Step-Audio-2-mini
+- Resultados detallados: RESULTS.md (en el repositorio de Hugging Face)
+- Cliente de evaluacion: eval/ws_client.py (en el repositorio de Hugging Face)
+- Prueba sin GPU: tests/test_listen_think.py (en el repositorio de Hugging Face)

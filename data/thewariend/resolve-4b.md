@@ -2,110 +2,124 @@
 
 ## Resumen
 
-Resolve-4B es un modelo de clasificación de texto especializado en toma de decisiones estructurada, desarrollado por TheWariend bajo el paraguas de su proyecto TinyMind. Se trata de un modelo post-entrenado a partir de Qwen3.5-4B que, en lugar de generar texto libre, recibe tres entradas —evidencia, una pregunta y un conjunto de respuestas permitidas— y devuelve una decisión acompañada de una probabilidad calibrada por cada respuesta posible. Esto permite distinguir entre decisiones en las que el modelo tiene alta confianza y aquellas que conviene derivar a una persona.
+Resolve-4B es un modelo de clasificación de texto de 4.000 millones de parámetros desarrollado por TheWariend (bajo la línea de investigación TinyMind). Su propuesta diferencial es un componente llamado Experience Updater: una red neuronal entrenada que transforma decisiones pasadas de un flujo de trabajo en una modificación de pesos de una capa del modelo, en segundos y sin reentrenamiento. El modelo recibe evidencia, una pregunta y un conjunto de respuestas permitidas, y devuelve una decisión acompañada de una probabilidad calibrada por respuesta.
 
-Su rasgo diferencial es el llamado Experience Updater, una red neuronal aprendida que transforma decisiones pasadas de un flujo de trabajo en una modificación de pesos sobre una única capa del modelo, aplicable en unos dos segundos y sin reentrenamiento. Cada flujo de trabajo mantiene su propia modificación, verificada contra su historial antes de usarse y reversible de inmediato al eliminarla. El modelo maneja tres tipos de decisión: judge (sí o no sobre la evidencia), choose (seleccionar una opción de una lista) y score (puntuar texto contra una rúbrica).
+El modelo está construido sobre Qwen3.5-4B, aplicando la receta de entrenamiento publicada de JevK5 (Apache-2.0) con el código y los datos de sus autores. Soporta tres tipos de decisión: *judge* (sí o no sobre la evidencia), *choose* (selección de una opción de una lista, por ejemplo enrutado de peticiones) y *score* (puntuación de texto frente a una rúbrica en una escala definida por el usuario).
 
-Con 4.000 millones de parámetros, el modelo está pensado para ejecutarse en hardware de consumo, según el autor en un MacBook Air. Su relevancia actual radica en la combinación de clasificación calibrada con aprendizaje continuo ligero, un enfoque poco habitual frente a los modelos generativos congelados tras el entrenamiento. El acceso es por solicitud de early access, no abierto.
+Es relevante porque aborda un problema práctico de los modelos congelados: la adaptación a dominios específicos sin reentrenamiento ni ingeniería de prompts extensa. El modelo reporta 202/231 aciertos (87,45%) en las 231 tareas públicas de JevBench, por delante de Jev 1.13.0 (86,58%) y de Qwen3.5-4B en el mismo esquema de decisión (80,09%). El acceso es mediante solicitud de early access, no mediante descarga abierta.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (post-entrenado desde Qwen3.5-4B); incluye Experience Updater como red aprendida que modifica una capa |
-| Parametros totales | 4B |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (construido sobre Qwen3.5-4B según la receta de JevK5) |
+| Parámetros totales | 4B |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantización | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (tamano del repo: 0.0 GB) |
+| Formato de pesos | no disponible |
 
 ## Arquitectura y entrenamiento
 
-Resolve-4B parte de Qwen3.5-4B y se somete a un post-entrenamiento orientado a decisiones estructuradas, en lugar de a generación de texto abierta. La tarea se formula como clasificación: dada una evidencia, una pregunta y un conjunto cerrado de respuestas, el modelo emite una decisión con una probabilidad asociada a cada opción. El autor no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
+La información disponible indica que Resolve-4B es un *training run* de la receta publicada de JevK5, realizada por los autores de JevK5 (allebee y alibiserikbay), utilizando su código y sus datos de entrenamiento, partiendo de Qwen3.5-4B como modelo base. No se detallan en la model card la arquitectura interna (tipo de transformer, atención, etc.), el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
 
-La innovación principal es el Experience Updater, una red aprendida que convierte el historial de decisiones de un flujo de trabajo en un cambio de pesos aplicado a una sola capa del modelo. El proceso tarda aproximadamente dos segundos, no requiere reentrenamiento, mantiene intactos los pesos originales y es reversible: al eliminar la modificación se recupera el modelo base. Cada flujo de trabajo cuenta con su propia modificación, que se valida contra sus decisiones pasadas antes de activarse. El autor reporta que, con 128 decisiones pasadas, la precisión en flujos nuevos con reglas no escritas alcanza el 79,3 %, frente al 77,2 % obtenido al incluir esas mismas decisiones en el prompt, con un uso de tokens por decisión unas diez veces menor (143 frente a ~1.530).
+La innovación técnica destacable es el **Experience Updater**: una red neuronal aprendida que convierte el historial de decisiones de un flujo de trabajo en un cambio de pesos aplicado a una sola capa de Resolve-4B. Cada flujo de trabajo obtiene su propio cambio de pesos, y eliminarlo restaura el modelo original de forma inmediata. Según la model card, el proceso tarda segundos y no requiere reentrenamiento. En 53 tareas de decisión no vistas, con 32 decisiones pasadas, el modelo con las experiencias en los pesos alcanzó un 74,9% frente al 70,3% obtenido al insertar esas mismas decisiones en el prompt (diferencia de +4,7 puntos, con intervalo de confianza del 95% de [+0,8, +8,7]). En 27 tareas con etiquetas específicas de empresa, la diferencia fue de +7,5 puntos ([+3,7, +11,5]). Con 1.024 decisiones pasadas en 6 flujos de trabajo nuevos, la precisión en pesos alcanzó el 95,1%.
 
 ## Capacidades
 
-- Clasificación de decisiones estructuradas en tres modalidades: judge (sí/no sobre la evidencia), choose (selección de una opción de una lista aportada) y score (puntuación de texto contra una rúbrica con escala definida por el usuario).
-- Salida con probabilidad calibrada por respuesta, lo que permite umbrales de confianza y derivación a revisión humana.
-- Aprendizaje continuo mediante el Experience Updater: incorporación de decisiones pasadas de un flujo de trabajo en los pesos en unos dos segundos.
-- Calibración verificada: en 2.359 decisiones reservadas, las probabilidades declaradas coinciden con la precisión observada con un margen medio de 1,2 puntos porcentuales.
-- Ejecución en hardware de consumo (el autor cita un MacBook Air).
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Clasificación de texto con salida de decisión y probabilidad calibrada por respuesta.
+- Tres modos de decisión: *judge* (sí/no sobre evidencia), *choose* (selección entre opciones suministradas) y *score* (puntuación frente a rúbrica en escala definida).
+- Aprendizaje continuo mediante el Experience Updater: adaptación a un flujo de trabajo concreto a partir de decisiones pasadas, sin reentrenamiento.
+- Calibración de probabilidades: en 2.359 decisiones held-out, las probabilidades declaradas coinciden con la precisión observada con una desviación media de 1,2 puntos porcentuales.
+- Enrutado de peticiones y clasificación con etiquetas personalizadas (por ejemplo, etiquetas propias de una empresa).
+- No se mencionan capacidades de generación de texto libre, código, matemáticas, visión, audio, tool calling ni agentes multi-paso.
 
 ## Casos de uso
 
-- Enrutamiento de solicitudes a equipos: el modelo recibe la petición del usuario como evidencia y la lista de equipos como opciones en modalidad choose, devolviendo el equipo asignado con su probabilidad; las solicitudes con baja confianza se derivan a un humano.
-- Verificación de cumplimiento normativo: en modalidad judge, evalúa si un documento o una acción cumple una política concreta (sí/no) sobre la evidencia aportada, con probabilidad calibrada para decidir si requiere revisión.
-- Triaje de tickets de soporte: clasifica cada ticket contra un conjunto cerrado de categorías y prioridades, aprovechando el Experience Updater para adaptarse a los criterios específicos del equipo sin reentrenar.
-- Puntuación de calidad de contenido: en modalidad score, evalúa textos contra una rúbrica definida por el usuario (por ejemplo, claridad o adecuación a guía de estilo) y devuelve una puntuación con probabilidad asociada.
-- Moderación de contenido con criterios propios: clasifica publicaciones contra las reglas de una comunidad concreta, aprendiendo de las decisiones históricas de los moderadores mediante el Experience Updater.
-- Automatización de decisiones repetitivas en operaciones: procesos con criterios estables (aprobación de gastos, validación de datos) donde el modelo aprende de decisiones pasadas y reduce el coste en tokens frente a incluir el historial completo en cada prompt.
-- Asistencia a revisión documental: filtrado previo de documentos que requieren atención humana, usando la probabilidad calibrada para ordenar la cola de revisión.
+- **Enrutado de peticiones a equipos o departamentos**: el modelo recibe la petición del usuario como evidencia y una lista de equipos como opciones permitidas; devuelve el equipo elegido con su probabilidad, de modo que las decisiones con baja confianza se derivan a una persona.
+- **Triaje de tickets de soporte**: con el modo *choose*, se clasifica cada ticket en categorías definidas por la organización; el Experience Updater permite ajustar el criterio con el historial de decisiones previas del equipo de soporte sin reentrenar.
+- **Evaluación con rúbrica de textos o respuestas**: con el modo *score*, se puntúa un texto frente a una rúbrica y una escala definidas por el usuario, útil para control de calidad o evaluación de proveedores.
+- **Verificación de evidencias en flujos documentales**: con el modo *judge*, se responde sí o no a preguntas como si un documento cumple un requisito, con probabilidad asociada para decidir si se escala a revisión humana.
+- **Clasificación con etiquetas propias de empresa**: la model card reporta mejoras de +7,5 puntos frente a insertar las decisiones en el prompt en tareas con etiquetas específicas de empresa, lo que lo hace adecuado para taxonomías internas.
+- **Adaptación progresiva a flujos de trabajo nuevos**: en flujos con reglas no escritas, la precisión en pesos pasa del 40,8% sin experiencias al 80,7% con 32 decisiones pasadas y al 93,8% con 128, lo que permite desplegar el modelo en dominios nuevos y mejorarlo con el uso.
+- **Ejecución local en portátil**: la model card indica que el modelo corre en un MacBook Air, lo que permite escenarios de decisión en el dispositivo sin depender de la nube.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en JevBench (231 tareas públicas en los niveles easy, original y hard):
+Resultados en las 231 tareas públicas de JevBench (tiers easy, original y hard):
 
-| Sistema | Correctas | Precision |
-|---|---|---|
-| Resolve-4B | 202 / 231 | 87,45 % |
-| Jev 1.13.0 | 200 / 231 | 86,58 % |
-| Qwen3.5-4B (mismo setup de decisión) | 185 / 231 | 80,09 % |
+| Sistema | Aciertos | Precisión |
+|---|---:|---:|
+| Resolve-4B | 202 / 231 | 87,45% |
+| Jev 1.13.0 | 200 / 231 | 86,58% |
+| Qwen3.5-4B (mismo esquema de decisión) | 185 / 231 | 80,09% |
 
-Resultados del Experience Updater en 12 flujos nuevos con reglas no escritas (64 preguntas nuevas cada uno):
+Efecto del Experience Updater en 53 tareas de decisión no vistas con 32 decisiones pasadas:
+
+| Tareas | Antes | En el prompt | En los pesos | Pesos − prompt |
+|---|---:|---:|---:|---:|
+| Tareas de decisión (53) | 66,1% | 70,3% | 74,9% | +4,7 [+0,8, +8,7] |
+| Etiquetas específicas de empresa (27) | 44,7% | 63,3% | 70,8% | +7,5 [+3,7, +11,5] |
+
+Rendimiento en 12 flujos de trabajo con reglas no escritas (64 preguntas nuevas cada uno):
 
 | Decisiones pasadas | En el prompt | En los pesos |
-|---|---|---|
-| Ninguna | 40,8 % | 40,6 % |
-| 8 | 67,2 % | 47,5 % |
-| 32 | 77,2 % | 65,6 % |
-| 128 | no disponible | 79,3 % |
+|---|---:|---:|
+| Ninguna | 40,8% | 40,8% |
+| 32 | 77,2% | 80,7% |
+| 128 | 85,8% | 93,8% |
 
-Otros datos reportados: en 53 tareas de decisión no vistas, 32 decisiones pasadas elevaron la precisión del 66,1 % al 70,5 % (+4,5 pp, IC 95 % [+1,4, +7,8], 30 de 53 tareas mejoraron), y del 44,7 % al 67,9 % en etiquetas específicas de empresa. En 2.359 decisiones reservadas, la calibración presenta un error medio de 1,2 puntos porcentuales.
+Progresión con el volumen de experiencia en 6 flujos de trabajo nuevos:
+
+| Decisiones pasadas | 32 | 128 | 512 | 1.024 |
+|---|---:|---:|---:|---:|
+| En los pesos | 56,0% | 78,4% | 91,4% | 95,1% |
+
+Calibración: en 2.359 decisiones held-out, las probabilidades declaradas coinciden con la precisión observada con una desviación media de 1,2 puntos porcentuales.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial; con 4B parámetros, una cuantización de 4 bits requeriría aproximadamente 2-3 GB y en FP16 en torno a 8 GB, aunque el autor no publica cifras.
-- GPU recomendadas: no disponible; el autor indica que funciona en un MacBook Air, lo que sugiere viabilidad en hardware de consumo.
-- Viabilidad en GPU de consumo: sí, según el autor, en equipos tipo MacBook Air; no se especifican modelos concretos de GPU.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput: no disponibles; el autor solo indica que el Experience Updater aplica cambios en unos dos segundos.
+- **VRAM estimada**: no disponible en la información proporcionada. Con 4B de parámetros, la inferencia en precisión completa requeriría aproximadamente 8 GB de VRAM, y en cuantización de 4 bits alrededor de 2-3 GB, pero estos cálculos son estimaciones generales y no están confirmados por el autor.
+- **GPU recomendadas**: no disponible.
+- **Compatibilidad con GPU de consumo**: la model card indica que el modelo corre en un MacBook Air, lo que sugiere viabilidad en hardware de consumo, aunque no se especifican requisitos exactos.
+- **Opciones de despliegue**: no disponible. El acceso es mediante solicitud de early access, y el autor configura el modelo sobre las decisiones del cliente.
+- **Latencia y throughput**: no disponible. El Experience Updater aplica el cambio de pesos "en segundos", según la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | JevBench | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Resolve-4B | 4B | no disponible | 87,45 % | no disponible | Early access por solicitud |
-| Qwen3.5-4B | 4B | no disponible | 80,09 % (mismo setup) | no disponible | Público en Hugging Face |
-| Jev 1.13.0 | no disponible | no disponible | 86,58 % | no disponible | Resultados públicos en GitHub |
-
-Resolve-4B se compara directamente con Qwen3.5-4B, del que deriva, y con Jev 1.13.0 en el benchmark JevBench. No se dispone de datos de otros modelos comparables en la información proporcionada.
+| Modelo | Parámetros | Contexto | JevBench (231 tareas) | Licencia | Disponibilidad |
+|---|---:|---|---:|---|---|
+| Resolve-4B | 4B | no disponible | 87,45% | no disponible | Early access bajo solicitud |
+| Jev 1.13.0 | no disponible | no disponible | 86,58% | no disponible | Resultados públicos en GitHub |
+| Qwen3.5-4B (mismo esquema de decisión) | 4B | no disponible | 80,09% | no disponible en esta ficha | Público en Hugging Face |
+| JevK5 (receta base) | no disponible | no disponible | no disponible | Apache-2.0 | Público en GitHub y Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; el autor no documenta evaluaciones de sesgo.
-- Riesgo de alucinación: el modelo está diseñado para clasificación sobre opciones cerradas, lo que reduce el riesgo de generar contenido libre, pero no se documentan evaluaciones específicas.
-- Limitaciones de contexto o idioma: no se especifican la longitud de contexto ni los idiomas soportados.
-- Restricciones de licencia: la licencia no está disponible; el acceso es por solicitud de early access, lo que condiciona el uso comercial y la redistribución.
-- El repositorio de Hugging Face figura con un tamaño de 0.0 GB, por lo que los pesos podrían no estar publicados en abierto.
-- Los resultados de benchmarks proceden del propio autor y no se han verificado de forma independiente.
-- El Experience Updater modifica los pesos por flujo de trabajo; conviene validar cada modificación contra el historial antes de usarla en producción, tal como indica el autor.
-- La calibración reportada (1,2 pp de error medio) corresponde a un conjunto específico de decisiones reservadas y podría no generalizarse a otros dominios.
+- **Acceso restringido**: el modelo no está disponible para descarga directa; requiere solicitud de early access y configuración por parte del autor.
+- **Licencia no especificada**: la model card no indica la licencia de Resolve-4B, lo que impide evaluar su uso comercial.
+- **Idiomas no especificados**: no se documenta el soporte multilingüe; los benchmarks presentados están en inglés.
+- **Longitud de contexto no documentada**: no se indica la ventana de contexto máxima, relevante para evidencias largas.
+- **Tipo de tarea acotado**: el modelo está diseñado para clasificación y decisión, no para generación libre, código, matemáticas ni visión.
+- **Dependencia del Experience Updater**: las mejoras reportadas se obtienen con el componente Experience Updater; sin él, el rendimiento base es inferior (66,1% antes de experiencias en las 53 tareas no vistas).
+- **Riesgo de alucinación**: no se documenta; al ser un modelo de clasificación con probabilidades calibradas, el riesgo se traslada a decisiones incorrectas con confianza alta, mitigable con umbrales y derivación a revisión humana.
+- **Sesgos**: no se documentan sesgos conocidos ni la composición del dataset de entrenamiento.
+- **Verificación independiente**: los resultados de JevBench y de los experimentos con el Experience Updater proceden del propio autor; no se han localizado evaluaciones independientes en la información proporcionada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/thewariend/Resolve-4B
-- Página del proyecto: https://thewariend.com/research/tinymind/resolve-4b
-- Paper del Experience Updater: https://thewariend.com/research/experience-updater
-- Repositorio GitHub: https://github.com/TheWariend/tinyMind
+- Hugging Face: https://huggingface.co/thewariend/Resolve-4B
+- Página del modelo: https://thewariend.com/research/tinymind/resolve-4b
 - Solicitud de early access: https://thewariend.com/research/tinymind/resolve-4b/early-access
-- JevBench (resultados Jev 1.13.0): https://github.com/fstandhartinger/jevbench/blob/609a664e81f46e03731600bd7bd9f1b7a61257c5/results/v1.2/jevbench-v1.2-per-task.json
-- JevBench (tareas públicas): https://github.com/fstandhartinger/jevbench/tree/fd54ea7dc02bbe29c6ac8f6e015a54cdcff26805/datasets/public
+- Paper (Experience Updater): https://thewariend.com/research/experience-updater
+- Paper (arXiv 2612.23287): https://arxiv.org/abs/2612.23287
+- PDF (Zenodo, DOI 10.5281/zenodo.25177221): https://doi.org/10.5281/zenodo.25177221
+- GitHub del proyecto: https://github.com/TheWariend/tinyMind
+- Repositorio JevK5: https://github.com/allebee/jevk5
+- Modelo JevK5 en Hugging Face: https://huggingface.co/alibiserikbay/JevK5
 - Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
+- JevBench (resultados v1.2): https://github.com/fstandhartinger/jevbench/blob/609a664e81f46e03731600bd7bd9f1b7a61257c5/results/v1.2/jevbench-v1.2-per-task.json
+- JevBench (datasets públicos): https://github.com/fstandhartinger/jevbench/tree/fd54ea7dc02bbe29c6ac8f6e015a54cdcff26805/datasets/public
+- Web del autor: https://thewariend.com

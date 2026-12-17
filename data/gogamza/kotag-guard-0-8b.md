@@ -2,107 +2,109 @@
 
 ## Resumen
 
-kotag-guard-0.8B es un modelo de etiquetado de secuencias (token classification) especializado en la deteccion y el enmascaramiento contextual de datos personales identificables (PII) en coreano. Lo desarrolla el autor gogamza como fine-tuning del modelo base gogamza/kotag-0.8b, cuyo backbone es Qwen/Qwen3.5-0.8B. Su proposito es actuar como capa de guardrail de privacidad delante de modelos de lenguaje externos, de modo que se protejan los datos personales de clientes y empleados sin degradar las respuestas sobre personajes publicos, figuras historicas o lugares conocidos.
+`kotag-guard-0.8b` es un modelo de guardrail especializado en la deteccion y enmascarado de informacion personal identificable (PII) en coreano, desarrollado por el usuario de Hugging Face `gogamza` como un fine-tuning de `gogamza/kotag-0.8b`, cuyo backbone es `Qwen/Qwen3.5-0.8B`. A diferencia de los modelos NER clasicos, distingue figuras publicas, personajes historicos y lugares emblematicos de datos personales privados (clientes, empleados, pacientes) segun el contexto de la consulta, evitando enmascarar nombres como "이순신" o "강남역" cuando aparecen en preguntas de conocimiento general.
 
-La innovacion principal frente a un NER o un detector de PII convencional es la distincion contextual entre entidades publicas y privadas. Un modelo clasico enmascara "이순신" (el almirante Yi Sun-sin) o "강남역" (la estacion de Gangnam) aunque aparezcan en una consulta de conocimiento general, lo que empobrece la respuesta del LLM. kotag-guard-0.8B incorpora dos modos de operacion, `assistant` y `strict`, que permiten preservar figuras publicas y toponimos en consultas generales y, al mismo tiempo, enmascarar homonimos cuando el contexto indica que se trata de un cliente o un particular.
+El modelo realiza etiquetado en una sola pasada forward sin generacion autoregresiva (aproximadamente 17 ms con cache de prefijo en GPU) y soporta dos modos de operacion: `assistant`, que preserva entidades publicas, y `strict`, que enmascara cualquier entidad sensible. Con 752 millones de parametros, licencia Apache-2.0 y un vocabulario de 248.077 tokens, esta disenado para integrarse como capa de proteccion en pipelines de LLM de produccion que procesan texto en coreano.
 
-El modelo realiza el etiquetado en una sola pasada hacia delante, sin generacion autorregresiva, con una latencia de aproximadamente 18 ms en GPU segun la model card. Con 852.985.920 parametros y licencia Apache-2.0, esta pensado para integrarse como proxy o middleware de privacidad en pipelines de atencion al cliente, procesamiento de documentos o agentes conversacionales en coreano.
+Su relevancia actual radica en que aborda un problema practico de los guardrails de privacidad: el enmascarado indiscriminado degrada las respuestas de los LLM en consultas factuales, mientras que un enmascarado excesivamente permisivo expone datos personales reales. El modelo resuelve ese compromiso mediante clasificacion contextual.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3.5) adaptado a token classification / sequence labeling |
-| Parametros totales | 852.985.920 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors) |
-| Idiomas soportados | coreano (ko) |
+| Arquitectura | Transformer decoder-only (`qwen3_5_text` / `Qwen3_5TextModel`), con cabeza de lectura lineal `Linear(hidden, 255)` para etiquetado de tokens |
+| Parametros totales | 752.393.024 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; el modelo base Qwen3.5-0.8B admite cuantizacion estandar, pero no se documenta en la ficha) |
+| Idiomas soportados | Coreano (`ko`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (`model.safetensors`, `readout.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del backbone Qwen/Qwen3.5-0.8B, un transformer decoder-only de aproximadamente 0,85 mil millones de parametros, y se especializa mediante fine-tuning supervisado como tarea de etiquetado de secuencias a nivel de caracter (unit: char). La salida no es texto generado sino un conjunto de etiquetas por caracter con criterios definidos en el prompt: O (no PII), NAME, PHONE, EMAIL, RRN (numero de registro de residente coreano), CARD, ACCOUNT y ADDRESS. El autor describe el mecanismo como "single-forward-pass, zero-generation tagging", es decir, una unica pasada de inferencia sin decodificacion generativa.
+El modelo parte del backbone de texto `Qwen3.5-0.8B` (familia Qwen3.5, arquitectura transformer decoder-only) y se especializa mediante fine-tuning supervisado sobre `gogamza/kotag-0.8b`. La cabeza de clasificacion es una capa lineal `Linear(hidden, 255)` que proyecta los estados ocultos a codigos de opcion definidos en `decision_config.json` (formato v1), permitiendo etiquetado de secuencias por token en una unica pasada forward sin decodificacion generativa.
 
-Los datos de entrenamiento no se detallan en la informacion disponible mas alla de las fuentes de datos acreditadas: KLUE-NER (CC BY-SA 4.0), KDPII (Zenodo / IEEE Access 2024, CC BY 4.0), Wikipedia en coreano (CC BY-SA 4.0) y el dataset de AI Hub "속성기반 감정분석 데이터". No se especifica el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. La innovacion tecnica destacable es el entrenamiento para desambiguacion contextual publico/privado, evaluado sobre conjuntos estrictamente separados de figuras publicas no vistas, toponimos no vistos, homonimos privados y direcciones residenciales no vistas.
+Una innovacion destacable es la eliminacion de los pesos multimodales de vision (`visual.*`, 201,21 MB) en la revision `main`, manteniendo el vocabulario completo de 248.077 tokens y los pesos de lenguaje de forma 100% lossless (`max|Δprob| = 0.000000e+00`, con puntuaciones identicas en `eval_pii_guard`). El modelo incluye ademas una cache de prefijo LRU multi-tarea (`prefix_cache_size=8` en `kotag.py`) que reduce la latencia a unos 17 ms en GPU. La revision `v1.0` conserva el snapshot multimodal original de 1,71 GB para cargadores antiguos.
+
+Los datos de entrenamiento incorporan benchmarks y datasets publicos coreanos: KLUE-NER (CC BY-SA 4.0), KDPII (Zenodo / IEEE Access 2024, CC BY 4.0), Wikipedia en coreano (CC BY-SA 4.0) y datos de AI Hub (`속성기반 감정분석 데이터`). No se documenta el numero exacto de tokens de entrenamiento ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Etiquetado de PII en coreano a nivel de caracter en una sola pasada, sin generacion.
-- Deteccion de las categorias NAME, PHONE, EMAIL, RRN, CARD, ACCOUNT y ADDRESS.
-- Distincion contextual entre figuras publicas, famosos, personajes ficticios y toponimos publicos (que se preservan) y datos personales de clientes, empleados o particulares (que se enmascaran).
-- Dos modos de operacion: `assistant` (preserva entidades publicas) y `strict` (enmascara todas las entidades que coincidan con los criterios).
-- Capacidad de clasificacion contextual tipo `choose` para decidir si una entidad es publica o privada.
-- Integracion con una capa de regex complementaria (Layer 1) para telefonos y numeros de cuenta, segun los ejemplos de la model card.
-- Soporte de instrucciones y criterios personalizables mediante un objeto de consulta (`guard_q`) con etiquetas y descripciones.
-- No dispone de generacion de texto, razonamiento general, codigo, matematicas, vision ni tool calling: es un modelo especializado de clasificacion.
+- Etiquetado de secuencias (token classification) para PII en coreano en una sola pasada forward, sin generacion.
+- Enmascarado contextual que distingue figuras publicas, personajes historicos y lugares emblematicos de datos personales privados.
+- Dos modos de operacion: `assistant` (preserva entidades publicas) y `strict` (enmascara toda entidad sensible).
+- Clasificacion contextual `choose` para decidir entre `Public` y `Private`.
+- Deteccion de las siguientes categorias: nombres de personas privadas (NAME), telefonos (PHONE), correos electronicos (EMAIL), numeros de registro de residente (RRN), tarjetas (CARD), cuentas bancarias (ACCOUNT) y direcciones detalladas (ADDRESS).
+- Capa de regex complementaria (Layer 1) para telefonos y numeros de cuenta en el proxy `kotag-guard`.
+- Integracion con el proxy `kotag-guard` (`pip install "kotag-guard[ml]"`) y uso directo mediante la clase `KoTagger` de `kotag.py`.
+- No soporta generacion de texto, razonamiento generativo ni tool calling: es un modelo discriminativo de etiquetado.
 
 ## Casos de uso
 
-- Guardrail de privacidad delante de un LLM externo: el modelo se ejecuta como proxy que enmascara PII en la consulta del usuario antes de enviarla a un proveedor de LLM, preservando figuras publicas y toponimos para no degradar la respuesta.
-- Atencion al cliente automatizada: en conversaciones multi-turno con clientes, detecta nombres, telefonos, numeros de cuenta y direcciones y los sustituye por etiquetas antes de registrar o reenviar el texto, reduciendo el riesgo de exposicion de datos.
-- Cumplimiento normativo en coreano: procesamiento por lotes de transcripciones, correos o tickets para localizar y anonimizar datos personales antes de almacenarlos o analizarlos, con metricas de recall a nivel de caracter superiores al 98 % en los conjuntos evaluados.
-- Enmascaramiento de documentos internos de empleados: deteccion de nombres de empleados, pacientes o clientes en informes y registros, distinguiendo de forma contextual cuando un nombre coincide con el de un personaje publico.
-- Preprocesado para entrenamiento de modelos: anonimizacion de datasets coreanos antes de usarlos en fine-tuning, evitando que datos personales entren en el corpus.
-- Moderacion y registro de logs: filtrado de PII en logs de aplicaciones y trazas de agentes conversacionales antes de su almacenamiento o envio a sistemas de observabilidad.
-- Desambiguacion de homonimos en busquedas: clasificar si una mencion corresponde a una figura publica o a un particular segun el contexto de la frase, para decidir si se enmascara.
+- Proteccion de PII en atencion al cliente: el modelo enmascara nombres de clientes, telefonos y cuentas bancarias en conversaciones multi-turno antes de enviarlas a un LLM externo, preservando el contexto necesario para la respuesta.
+- Filtrado de entradas en pipelines RAG: se aplica como paso previo al envio de documentos o consultas a un modelo generativo, evitando la fuga de datos personales a APIs de terceros.
+- Cumplimiento normativo de privacidad en coreano: integrado en flujos de procesamiento de textos que deben cumplir requisitos de proteccion de datos (por ejemplo, normativa coreana de informacion personal), con registro de entidades detectadas.
+- Enmascarado selectivo en asistentes de conocimiento: en modo `assistant`, permite responder preguntas sobre figuras historicas o lugares sin degradar la respuesta, mientras protege datos privados que aparezcan en la misma consulta.
+- Procesamiento de registros de soporte tecnico: extraccion y anonimizacion de nombres de empleados, direcciones y telefonos en tickets antes de almacenarlos o analizarlos.
+- Moderacion de contenido en plataformas: deteccion de datos personales en publicaciones o mensajes de usuarios en coreano para su redaccion automatica.
+- Preprocesamiento de datasets para entrenamiento: anonimizacion de corpus coreanos antes de su uso en fine-tuning de otros modelos.
 
 ## Benchmarks y rendimiento
 
-Evaluacion contextual publico vs. privado (310 muestras no vistas, entidades disjuntas):
+Evaluacion contextual publico-vs-privado (310 muestras no vistas, entidades disjuntas):
 
-| Subconjunto | Metrica | kotag-guard-0.8B (v1.0) | kotag-0.8B (v1.6 baseline) |
+| Subconjunto | Metrica | `kotag-guard-0.8B` (v1.0) | `kotag-0.8B` (v1.6 baseline) |
 |---|---|---|---|
-| Figuras publicas no vistas (80 filas) | Tasa de paso sin marcas falsas | 100,0 % (0/80) | 8,8 % (73/80) |
-| Toponimos publicos no vistos (40 filas) | Tasa de paso sin marcas falsas | 100,0 % (0/40) | 75,0 % (10/40) |
-| PII privada con homonimos e identificadores (40 filas) | Entity F1 / filas limpias | 0,996 / 97,5 % | 0,937 / 85,0 % |
-| Nombres privados con homonimos sin identificadores (50 filas) | Entity F1 / filas limpias | 1,000 / 100,0 % | 0,952 / 98,0 % |
-| Direcciones privadas no vistas (40 filas) | Entity F1 / filas limpias | 1,000 / 100,0 % | 0,741 / 75,0 % |
-| Clasificacion contextual `choose` (60 items) | Accuracy (Public vs Private) | 100,0 % (60/60) | 53,3 % |
+| Figuras publicas no vistas (80 filas) | Tasa de paso sin marcas falsas | 100,0% (0/80) | 8,8% (73/80) |
+| Lugares publicos no vistos (40 filas) | Tasa de paso sin marcas falsas | 100,0% (0/40) | 75,0% (10/40) |
+| PII privada homonima con identificadores (40 filas) | Entity F1 / filas limpias | 0,996 / 97,5% | 0,937 / 85,0% |
+| Nombres privados homonimos sin identificadores (50 filas) | Entity F1 / filas limpias | 1,000 / 100,0% | 0,952 / 98,0% |
+| Direcciones privadas no vistas (40 filas) | Entity F1 / filas limpias | 1,000 / 100,0% | 0,741 / 75,0% |
+| Clasificacion contextual `choose` (60 items) | Precision (Public vs Private) | 100,0% (60/60) | 53,3% |
 
-Evaluacion estandar de PII en modo estricto (decoded a 1.0):
+Evaluacion estandar en modo estricto (`decoded(1.0)`):
 
-| Benchmark | Full-row Mask | Char Recall | Span F1 | False-Mark Rows (FPR) |
+| Benchmark | Full-row Mask | Char Recall | Span F1 | Filas con marca falsa (FPR) |
 |---|---|---|---|---|
-| KDPII dialogues (7 tipos core, 4.873 filas) | 92,6 % | 98,4 % | 0,754 | 6,0 % |
-| Formatos sinteticos inusuales (196 filas) | 89,8 % | 98,7 % | 0,923 | no disponible |
-| KLUE-NER person sentences (154 filas) | 68,8 % | 76,2 % | 0,819 | 6,5 % (negativo no visto) |
+| KDPII dialogos (7 tipos core, 4.873 filas) | 92,6% | 98,4% | 0,754 | 6,0% |
+| Formatos sinteticos inusuales (196 filas) | 89,8% | 98,7% | 0,923 | — |
+| Frases de persona KLUE-NER (154 filas) | 68,8% | 76,2% | 0,819 | 6,5% (negativo no visto) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 852.985.920 parametros y pesos safetensors, en fp16 requiere aproximadamente 1,7 GB de VRAM; en cuantizacion de 8 bits, en torno a 0,9 GB; en 4 bits, en torno a 0,5 GB (estimaciones teoricas a partir del numero de parametros, no publicadas por el autor).
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para fp16; A100, H100 o RTX 4090 para maximizar throughput en procesamiento por lotes.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna (RTX 3060 en adelante) e incluso en iGPU con suficiente memoria compartida.
-- Opciones de despliegue: el paquete `kotag-guard[ml]` con el comando `kotag-guard serve`; uso directo con la clase `KoTagger` del modulo `kotag.py`; al ser un modelo de token classification, puede servirse con frameworks de inferencia estandar de transformers. No se detalla soporte especifico de vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
-- Latencia: aproximadamente 18 ms en GPU por pasada, segun la model card. El throughput no se especifica.
+- VRAM estimada para inferencia: el backbone de texto ocupa 1.504,82 MB en safetensors; en precision completa se situa en torno a 1,5-2 GB, y con cuantizacion de 8 bits o 4 bits puede reducirse por debajo de 1 GB.
+- GPU recomendadas: cualquier GPU con al menos 2-3 GB de VRAM libre; en produccion, A100, H100 o L4 para mayor throughput; en consumer, RTX 3060, RTX 4060, RTX 4090 o superiores.
+- Cabe en GPU consumer: si, incluidas GPUs de gama media y algunos iGPU con suficiente memoria compartida.
+- Opciones de despliegue: proxy `kotag-guard` (`kotag-guard serve --model gogamza/kotag-guard-0.8b --context-mode assistant`), uso directo mediante `kotag.py` (`KoTagger`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: aproximadamente 17 ms por inferencia en GPU con cache de prefijo; no se documenta throughput agregado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tarea | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| kotag-guard-0.8B | 853 M | Etiquetado de PII contextual en coreano | no disponible | Apache-2.0 | Hugging Face |
-| kotag-0.8B (v1.6 baseline) | no disponible | Etiquetado de PII en coreano | no disponible | Apache-2.0 | Hugging Face |
-| Qwen3.5-0.8B (backbone) | no disponible | Modelo generativo general | no disponible | Apache-2.0 | Hugging Face |
+| `kotag-guard-0.8b` | 752 M | No disponible | Guardrail PII contextual en coreano, etiquetado en una pasada | Apache-2.0 | Hugging Face |
+| `gogamza/kotag-0.8b` (v1.6) | No disponible | No disponible | Etiquetado coreano base, sin distincion contextual publico/privado | Apache-2.0 | Hugging Face |
+| `Qwen/Qwen3.5-0.8B` | ~0,8 B | No disponible | LLM generativo multilingue con modo thinking | Apache-2.0 | Hugging Face |
 
-No se dispone en la informacion proporcionada de otros modelos comparables de guardrail de PII en coreano con los que contrastar parametros, contexto o rendimiento. La comparativa mas directa disponible es la del propio baseline kotag-0.8B v1.6, incluida en la tabla de benchmarks.
+No se dispone de datos de otros modelos NER o de guardrail PII en coreano en la informacion proporcionada para una comparativa mas amplia.
 
 ## Limitaciones y advertencias
 
-- Especializado exclusivamente en coreano: no se ha entrenado ni evaluado para otros idiomas, por lo que su uso en castellano u otras lenguas no esta soportado.
-- No es un modelo generativo: no puede redactar, razonar ni responder preguntas; solo etiqueta caracteres.
-- Riesgo de falsos negativos: en el conjunto KLUE-NER person sentences el full-row mask es del 68,8 % y el char recall del 76,2 %, lo que indica que en algunos formatos de nombres puede no detectar todas las menciones.
-- Riesgo de falsos positivos: la tasa de filas con marcas falsas es del 6,0 % en KDPII y del 6,5 % en KLUE-NER, por lo que puede enmascarar entidades que no son PII en algunos contextos.
-- La desambiguacion publico/privado depende del prompt y de los criterios definidos en `guard_q`; un cambio en las instrucciones o en los criterios puede alterar el comportamiento.
-- La longitud de contexto no esta documentada; textos muy largos pueden requerir troceado previo.
-- La capa de regex complementaria (Layer 1) cubre telefonos y numeros de cuenta; el modelo por si solo puede no capturar todos los formatos atipicos.
-- Licencia Apache-2.0: permite uso comercial con atribucion, pero se recomienda revisar las licencias de los datasets de entrenamiento acreditados (KLUE-NER CC BY-SA 4.0, KDPII CC BY 4.0, Wikipedia CC BY-SA 4.0) para el cumplimiento de sus condiciones de atribucion y comparticion.
-- Para produccion se recomienda validar con un conjunto propio de datos y monitorizar las tasas de falsos positivos y negativos, dado que las metricas publicadas corresponden a conjuntos especificos del autor.
+- El modelo solo soporta coreano; el rendimiento en otros idiomas no esta documentado y probablemente sea deficiente.
+- Al ser un modelo discriminativo de etiquetado, no genera texto ni razona: no debe usarse como LLM general.
+- En el benchmark KLUE-NER de frases de persona, la tasa de enmascarado completo de fila es del 68,8% y el recall de caracteres del 76,2%, lo que indica que algunas entidades pueden quedar sin enmascarar.
+- Tasa de filas con marcas falsas del 6,0-6,5% en modo estricto: puede enmascarar entidades que no deberian protegerse, especialmente en contextos ambiguos.
+- La distincion publico/privado depende del prompt de instrucciones y del modo elegido; un prompt mal construido puede degradar la precision.
+- Riesgo de alucinacion no aplica directamente por ser un modelo discriminativo, pero si riesgo de clasificacion erronea en entidades homonimas o poco frecuentes.
+- La licencia Apache-2.0 permite uso comercial, pero los datasets subyacentes (KLUE-NER CC BY-SA 4.0, KDPII CC BY 4.0, Wikipedia CC BY-SA 4.0, AI Hub) imponen obligaciones de atribucion que deben respetarse.
+- La revision `main` elimina los pesos de vision; si se necesita el snapshot multimodal original debe usarse `--revision v1.0`.
+- No se documenta la longitud de contexto soportada, lo que limita la planificacion de documentos largos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/gogamza/kotag-guard-0.8b
 - Modelo base: https://huggingface.co/gogamza/kotag-0.8b
 - Backbone: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Repositorio del proyecto KoTag Guard: https://github.com/haven-jeon/kotag-guard
+- Repositorio del proxy KoTag Guard: https://github.com/haven-jeon/kotag-guard
 - README en coreano: https://huggingface.co/gogamza/kotag-guard-0.8b/blob/main/README_ko.md

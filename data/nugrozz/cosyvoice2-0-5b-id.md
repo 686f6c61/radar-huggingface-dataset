@@ -2,48 +2,50 @@
 
 ## Resumen
 
-CosyVoice2-0.5B-id es una variante del modelo CosyVoice 2, un sistema de síntesis de voz (text-to-speech) desarrollado originalmente por el equipo FunAudioLLM de Alibaba, publicado en esta ocasión por el usuario Nugrozz en Hugging Face. El sufijo "id" sugiere una adaptación o ajuste orientado al idioma indonesio, aunque la model card no lo confirma explícitamente. El modelo base CosyVoice 2 se presentó como un TTS de tipo streaming con latencia ultrabaja (150 ms) y calidad comparable a sistemas no streaming.
+CosyVoice2-0.5B-id es un ajuste fino del modelo CosyVoice2-0.5B de FunAudioLLM, adaptado para síntesis de voz (text-to-speech) en indonesio con capacidad de clonación de voz zero-shot. Lo publica el usuario Nugrozz en Hugging Face y hereda la arquitectura CosyVoice2, un modelo autorregresivo de TTS con vocoder basado en flow-matching construido sobre un LLM preentrenado de aproximadamente 0,5 mil millones de parámetros. El ajuste busca mejorar la pronunciación, la prosodia y la naturalidad en bahasa indonesio, incluyendo el cambio de código con inglés, que es habitual en el país.
 
-Con 0,5 mil millones de parámetros, CosyVoice2-0.5B se sitúa en la gama ligera de modelos TTS neuronales, lo que permite despliegue en GPU de consumo. La información disponible en esta ficha es muy limitada: la model card publicada no incluye descripción técnica, datos de entrenamiento, idiomas soportados ni ejemplos de uso. Todo lo que se detalla a continuación sobre arquitectura y capacidades proviene del conocimiento del modelo base CosyVoice 2, no de la documentación específica de esta variante.
+El modelo resuelve un problema concreto: la mayoría de modelos TTS open source de alta calidad están optimizados para inglés o chino, y el indonesio queda mal cubierto. Este ajuste permite generar voz natural en indonesio y clonar una voz a partir de 3 a 10 segundos de audio de referencia, tanto en modo streaming como no streaming dentro de un único modelo unificado.
 
-Es relevante para desarrolladores que necesiten un motor TTS ligero, con licencia Apache 2.0 (permisiva para uso comercial) y posible adaptación a idiomas distintos del chino y el inglés. No obstante, al tratarse de una publicación sin documentación ni benchmarks, debe evaluarse con cautela antes de usarla en producción.
+Es relevante ahora porque la licencia Apache-2.0 permite uso comercial, el repositorio incluye pesos en safetensors y exportaciones ONNX, y el tamaño (0,5B de parámetros, 5,4 GB de repo) lo hace desplegable en hardware modesto. Está dirigido a desarrolladores que necesitan TTS en indonesio para asistentes, accesibilidad o generación de contenido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TTS neuronal basada en LLM (modelo base CosyVoice 2: autoregresivo con decoder de flujo) - no confirmado para esta variante |
-| Parametros totales | 0,5 mil millones (500 M) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | TTS autorregresivo con vocoder de flow-matching (arquitectura CosyVoice2) |
+| Parametros totales | ~0,5 mil millones (0.5B) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el modelo base admite FP16/BF16; cuantizaciones GGUF/INT8 no documentadas para esta variante) |
-| Idiomas soportados | no disponible (el sufijo "id" sugiere indonesio, sin confirmar) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (el modelo base se distribuye en safetensors/pt) |
+| Tipos de cuantizacion | no disponible (el repo incluye safetensors y ONNX; el tag indica base_model:quantized) |
+| Idiomas soportados | indonesio (principal), ingles (secundario) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors y ONNX |
 
 ## Arquitectura y entrenamiento
 
-La model card de Nugrozz/CosyVoice2-0.5B-id no aporta información sobre arquitectura, datos de entrenamiento ni proceso de ajuste. Por el nombre, se trata de una variante del modelo CosyVoice 2 de FunAudioLLM, cuya arquitectura combina un modelo de lenguaje autorregresivo que genera tokens de habla con un decoder de flujo (flow matching) que convierte esos tokens en formas de onda. Esta combinación permite síntesis de alta calidad con capacidad de streaming y control fino sobre prosodia y timbre.
+CosyVoice2 es un modelo de TTS autorregresivo que se apoya en un LLM preentrenado y emplea un vocoder con flow-matching para generar el audio. Según el paper de Du et al. (2024), soporta síntesis tanto en streaming como no streaming dentro de un mismo modelo unificado, y permite clonación de voz zero-shot a partir de audio de referencia corto. El modelo base CosyVoice2-0.5B fue publicado por FunAudioLLM bajo Apache-2.0.
 
-El modelo base CosyVoice 2 se entrenó con datos multilingües (chino, inglés, y otros idiomas en menor medida) y admite clonación de voz zero-shot, control de emoción y generación de habla con instrucciones en lenguaje natural. No hay información sobre si esta variante "id" ha sido fine-tuneada con datos de indonesio, cuántas horas de audio se usaron ni qué metodología de ajuste se aplicó. Sin esa documentación, no es posible verificar la calidad ni la cobertura lingüística real del modelo.
+Este repositorio es un ajuste fino del modelo base para indonesio. La model card indica que el fine-tuning mejora la pronunciación, la prosodia y la naturalidad en bahasa indonesio, incluyendo el code-switching con inglés. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. El repositorio incluye pesos en safetensors y exportaciones ONNX, lo que facilita el despliegue en distintos entornos.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) a partir de texto, presumiblemente con soporte para indonesio (no confirmado).
-- Posible clonación de voz zero-shot y control de prosodia, heredados del modelo base CosyVoice 2 (no verificado en esta variante).
-- Posible generación de habla con instrucciones en lenguaje natural (capacidad del modelo base, no confirmada aquí).
-- No hay evidencia de soporte de tool calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje general).
-- Capacidades multilingües: no disponibles; el sufijo sugiere un enfoque en indonesio.
-- No se documentan modos especiales (thinking, visión, audio de entrada).
+- Síntesis de voz (TTS) en indonesio a partir de texto.
+- Clonación de voz zero-shot usando grabaciones de referencia de 3 a 10 segundos, sin necesidad de entrenamiento adicional.
+- Síntesis en modo streaming y no streaming dentro del mismo modelo.
+- Manejo de cambio de código (code-switching) indonesio-inglés.
+- Generación de voz con prosodia y naturalidad ajustadas para bahasa indonesio.
+- Exportación a ONNX para inferencia en entornos sin dependencias de Python pesadas.
+- No se documentan en la información disponible capacidades de tool calling, agentes, visión ni audio de entrada más allá de la referencia para clonación.
 
 ## Casos de uso
 
-- Generación de audiolibros en indonesio: el modelo podría convertir texto largo en voz sintética, aunque la ausencia de documentación sobre calidad y voces disponibles obliga a validar manualmente el resultado.
-- Locución para vídeos y pódcast: al ser un TTS ligero de 0,5 B, permite generar narraciones en lotes sobre GPU de consumo, siempre que la calidad en indonesio sea aceptable.
-- Asistentes de voz embebidos: su tamaño reducido facilita el despliegue en entornos con recursos limitados, aunque la falta de benchmarks impide estimar latencia real.
-- Accesibilidad: conversión de texto a voz para lectores de pantalla en aplicaciones orientadas al mercado indonesio, previa verificación de inteligibilidad.
-- Prototipado de interfaces conversacionales: útil para experimentar con TTS en indonesio sin depender de APIs comerciales, dado que la licencia Apache 2.0 lo permite.
-- Investigación en adaptación lingüística: sirve como punto de partida para estudiar fine-tuning de TTS sobre nuevos idiomas, comparando con el modelo base CosyVoice 2.
+- Lectores de pantalla en indonesio: el modelo puede convertir texto de aplicaciones o documentos a voz natural, mejorando la accesibilidad para usuarios indonesios gracias a su ajuste específico de pronunciación y prosodia.
+- Asistentes de voz y chatbots en indonesio: integrado en un pipeline de diálogo, el modelo genera respuestas habladas con voces clonadas o predefinidas, aprovechando el modo streaming para reducir la latencia percibida.
+- Locución y contenido creativo: generación de voiceovers en indonesio con una voz concreta clonada a partir de una muestra corta, siempre con consentimiento del hablante según la model card.
+- Doblaje y localización de contenido: clonación de la voz de un actor o presentador (con permiso) para doblar vídeos o materiales formativos al indonesio manteniendo el timbre original.
+- Audiolibros y narración automatizada: síntesis de textos largos en indonesio con una voz consistente, usando el modo no streaming para maximizar la calidad.
+- Atención al cliente automatizada: respuestas de voz en indonesio para sistemas de IVR o call centers, con la posibilidad de elegir una voz de marca clonada.
+- Educación y e-learning: generación de narraciones en indonesio para cursos y materiales didácticos, incluyendo términos en inglés gracias al soporte de code-switching.
 
 ## Benchmarks y rendimiento
 
@@ -51,34 +53,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible oficialmente; por el tamaño (0,5 B parámetros), en FP16 requeriría aproximadamente 1-2 GB solo para pesos, más memoria para buffers de audio y decoder de flujo.
-- GPU recomendadas: no documentadas; por tamaño, cabría en GPUs de consumo como RTX 3060, RTX 4060 o superiores.
-- Cabe en GPU de consumo: probablemente sí, aunque no hay confirmación del autor.
-- Opciones de despliegue: el modelo base CosyVoice 2 dispone de repositorio oficial con scripts de inferencia; para esta variante no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI (no aplicables directamente a TTS).
-- Latencia y throughput: no disponibles para esta variante; el modelo base declara 150 ms de latencia en streaming.
+- VRAM estimada para inferencia: al tratarse de un modelo de ~0,5B de parámetros, la inferencia en precisión completa (fp32) requiere aproximadamente 2 GB de VRAM; en fp16/bf16 alrededor de 1 GB, más el overhead del vocoder y del pipeline de audio. No se proporcionan cifras oficiales en la información disponible.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM debería ser suficiente; se espera compatibilidad con RTX 3060, RTX 4090, A10, A100 y H100, aunque no hay datos oficiales de rendimiento por GPU.
+- Cabe en GPU de consumo: sí, previsiblemente en GPUs consumer con 4 GB o más de VRAM, dado el tamaño del modelo.
+- Opciones de despliegue: la librería indicada es `cosyvoice`; el repositorio incluye exportaciones ONNX para inferencia con ONNX Runtime. No se documentan en la información disponible integraciones con vLLM, llama.cpp, Ollama o TGI (estas herramientas están orientadas a LLM de texto, no a TTS).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Nugrozz/CosyVoice2-0.5B-id | 0,5 B | no disponible | no disponible (¿indonesio?) | Apache 2.0 | Hugging Face |
-| CosyVoice 2 (FunAudioLLM) | 0,5 B | no disponible | chino, inglés y otros | Apache 2.0 | Hugging Face, GitHub |
-| XTTS v2 (Coqui) | ~0,47 B | no disponible | 17 idiomas | Coqui Public Model License (no comercial) | Hugging Face |
-| Bark (Suno) | ~1 B | no disponible | multilingüe | MIT | Hugging Face |
+| CosyVoice2-0.5B-id (este) | ~0,5B | no disponible | indonesio, ingles | Apache-2.0 | Hugging Face (Nugrozz) |
+| FunAudioLLM/CosyVoice2-0.5B (base) | ~0,5B | no disponible | chino, ingles y otros | Apache-2.0 | Hugging Face (FunAudioLLM) |
+| Modelos TTS open source comparables (p. ej. XTTS-v2, Bark) | no disponible en la informacion proporcionada | no disponible | multilingue | licencias variables | Hugging Face |
+
+La comparativa detallada con alternativas concretas no está disponible en la información proporcionada; los datos de parámetros, contexto y rendimiento de otros modelos TTS no se han incluido en la búsqueda.
 
 ## Limitaciones y advertencias
 
-- La model card no contiene descripción técnica, datos de entrenamiento ni ejemplos: no es posible verificar qué idioma cubre realmente ni con qué calidad.
-- El sufijo "id" no está confirmado como indonesio; podría referirse a otro criterio del autor.
-- Riesgo de alucinación o artefactos de audio (pronunciación incorrecta, prosodia anómala) sin benchmarks que lo acoten.
-- Sesgos potenciales en el timbre y la prosodia si el fine-tuning se hizo con un corpus reducido o poco diverso.
-- Licencia Apache 2.0 permite uso comercial, pero al ser una publicación de un tercero sobre un modelo de Alibaba, conviene revisar también los términos del modelo base.
-- Sin mantenimiento aparente (0 descargas, 1 like, creado y actualizado el mismo día): no hay garantía de soporte ni correcciones.
-- No apta para producción sin una evaluación previa de inteligibilidad, latencia y cobertura lingüística.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; al estar ajustado sobre un dataset de indonesio, puede reflejar sesgos del corpus de entrenamiento.
+- Riesgo de alucinación: en TTS el riesgo se traduce en errores de pronunciación, prosodia atípica o artefactos de audio, especialmente con texto fuera del dominio o con code-switching intensivo.
+- Limitaciones de contexto o idioma: el modelo está orientado a indonesio (principal) e inglés (secundario); su rendimiento en otros idiomas no está garantizado. La longitud de contexto no está documentada.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero la model card prohíbe explícitamente deepfakes e impersonación sin consentimiento, clonación de figuras públicas sin permiso explícito y usos médicos, legales o de emergencia que requieran verificación humana.
+- Caveats para producción: la clonación de voz exige consentimiento del hablante; el modelo no debe usarse para suplantación de identidad. No se documentan métricas de calidad objetivas (MOS, WER) en la información disponible, por lo que conviene evaluar el rendimiento en el caso de uso concreto antes de desplegarlo.
 
 ## Enlaces
 
-- [Hugging Face: Nugrozz/CosyVoice2-0.5B-id](https://huggingface.co/Nugrozz/CosyVoice2-0.5B-id)
-- [Repositorio oficial de CosyVoice (FunAudioLLM)](https://github.com/FunAudioLLM/CosyVoice)
-- [Modelo base CosyVoice 2 en Hugging Face](https://huggingface.co/FunAudioLLM/CosyVoice2-0.5B)
-- [Paper de CosyVoice 2 (arXiv)](https://arxiv.org/abs/2412.10117)
+- Hugging Face: https://huggingface.co/Nugrozz/CosyVoice2-0.5B-id
+- Modelo base: https://huggingface.co/FunAudioLLM/CosyVoice2-0.5B
+- Paper CosyVoice2 (Du et al., 2024): https://arxiv.org/abs/2412.10117

@@ -2,83 +2,84 @@
 
 ## Resumen
 
-NOVA 380B-Prototype es un repositorio de investigación publicado por el usuario Iwjsijss en Hugging Face que contiene únicamente una implementación en PyTorch de una arquitectura de Transformer decoder con mezcla de expertos (MoE) dispersa, de tamaño deliberadamente reducido, junto con una especificación de diseño para un hipotético modelo de 380 000 millones de parámetros. El autor es explícito: no se incluyen pesos entrenados, tokenizador, corpus de entrenamiento ni servicio de inferencia; el repositorio es una propuesta de arquitectura y un esqueleto de código verificable mediante un test de forward pass con identificadores de token aleatorios.
+NOVA-380B-Prototype es un repositorio publicado por el usuario Iwjsijss en Hugging Face que, pese a su nombre, no contiene un modelo de lenguaje entrenado de 380.000 millones de parametros. Segun la propia model card, el repositorio aloja unicamente un validador auditable de presupuesto de parametros para una arquitectura objetivo de 365.000 millones de parametros (`architecture_365b.py`), un plan distribuido de arquitectura y entrenamiento (`DISTRIBUTED_TRAINING_365B.md`) y un prototipo de codigo de decoder/MoE sin entrenar (`model.py`).
 
-El proyecto resulta relevante no como modelo utilizable, sino como ejemplo de especificación técnica abierta y de buenas prácticas de transparencia: separa con claridad el prototipo ejecutable del objetivo de diseño (40B de backbone compartido, 320B en redes de expertos y 20B en otros componentes aprendidos, hasta 380B totales) y enumera el trabajo pendiente antes de poder reclamar una release real (tokenizador, datos con licencia, pipelines distribuidos de entrenamiento y evaluación).
+El estado declarado por el autor es `architecture_budget_specification_only`: los pesos del modelo de 365B no se han creado ni entrenado, y no hay ningun proceso de entrenamiento en marcha. El autor indica ademas que el equipo disponible (un portatil Lenovo con 8 GB de RAM) no puede alojar el modelo. La interfaz de chat asociada en un Hugging Face Space utiliza el modelo preentrenado de terceros `HuggingFaceTB/SmolLM2-360M-Instruct`, que no forma parte de NOVA.
 
-En el momento de la consulta el repositorio registra 0 descargas y 0 likes, no declara licencia y no especifica idiomas soportados. Cualquier evaluación de capacidades, rendimiento o despliegue en producción es, por tanto, imposible con la información disponible.
+Por tanto, este repositorio debe considerarse documentacion tecnica y codigo de andamiaje para un futuro modelo, no un modelo desplegable. Su relevancia practica es limitada para desarrolladores que buscan evaluar un modelo utilizable.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder con self-attention causal y MoE dispersa con enrutado top-k en las capas feed-forward |
-| Parametros totales | Prototipo ejecutable: no disponible (dimensionado "tiny"); objetivo de diseño: 380B (40B backbone compartido + 320B expertos + 20B otros componentes) |
-| Parametros activos | no disponible (el presupuesto de diseño no detalla cuántos expertos se activan por token) |
+| Arquitectura | Decoder/MoE (prototipo de codigo sin entrenar); objetivo declarado de 365.000 millones de parametros |
+| Parametros totales | 0 (pesos no creados); objetivo de presupuesto: 365.000.000.000 |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (no hay pesos que cuantizar) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | No declarada; el autor indica que los derechos y permisos de reutilización deben aclararse antes de redistribuir |
-| Formato de pesos | No hay pesos; el repositorio contiene código fuente (`model.py`, `config.json`, `smoke_test.py`, `requirements.txt`) |
+| Licencia | no disponible |
+| Formato de pesos | no disponible (no existen pesos) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura propuesta es un Transformer decoder de tipo causal con atención propia y capas feed-forward sustituidas por una mezcla de expertos con enrutado top-k: cada token se dirige a un subconjunto de expertos, lo que permite desacoplar el número de parámetros totales del coste computacional por token. El `config.json` incluye los ajustes del prototipo minúsculo y, por separado, el presupuesto de parámetros objetivo de 380B. El prototipo incluido es intencionadamente pequeño para poder inspeccionar y probar el forward pass en hardware modesto.
+La model card describe un objetivo de arquitectura de tipo decoder con componentes MoE, con un limite duro de 365.000 millones de parametros. El unico codigo de modelo presente es un prototipo pequeno y sin entrenar (`model.py`), y el validador `architecture_365b.py` es codigo local de biblioteca estandar que comprueba el presupuesto de parametros de la especificacion.
 
-No se ha publicado información sobre datos de entrenamiento, número de tokens, composición del corpus, tokenizador, ni sobre fases de ajuste como RLHF o DPO. El autor lista como trabajo futuro la selección y documentación de un tokenizador y de datos con licencia legalmente utilizables, así como la construcción de pipelines distribuidos de entrenamiento, checkpointing y evaluación. El `smoke_test.py` ejecuta únicamente una comprobación de forward pass con identificadores de token aleatorios y no constituye entrenamiento ni evaluación de precisión.
+No se ha ejecutado ningun entrenamiento: no hay datos sobre tokens de entrenamiento, composicion del dataset, tecnicas de alineacion (RLHF, DPO) ni innovaciones tecnicas implementadas. El plan distribuido (`DISTRIBUTED_TRAINING_365B.md`) describe una hoja de ruta, no resultados.
 
 ## Capacidades
 
-- No hay capacidades verificadas: el repositorio no contiene pesos entrenados, por lo que el modelo no genera texto con sentido.
-- El prototipo solo demuestra que la arquitectura definida en `model.py` puede ejecutar un forward pass con entradas aleatorias.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- No hay capacidades verificables: el modelo no existe como artefacto entrenado.
+- El prototipo `model.py` es codigo de arquitectura sin pesos, por lo que no genera texto ni ejecuta inferencia util.
+- El Hugging Face Space de chat asociado emplea `HuggingFaceTB/SmolLM2-360M-Instruct` (modelo de terceros), cuyas capacidades no son atribuibles a NOVA.
+- Soporte de tool calling, agentes, razonamiento multi-paso o capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Estudio de arquitecturas MoE: el código de `model.py` sirve como referencia didáctica para entender el enrutado top-k y la atención causal en un Transformer decoder, sin necesidad de infraestructura de entrenamiento.
-- Pruebas de integración de pipelines de entrenamiento: el esqueleto permite validar el flujo de datos, el forward pass y el cálculo de formas tensoriales antes de escalar a un modelo real.
-- Base para especificaciones de diseño: el presupuesto de 380B (40B + 320B + 20B) puede reutilizarse como plantilla para documentar propuestas de modelos grandes en entornos de investigación.
-- Docencia y formación: el test de humo con identificadores aleatorios es un ejercicio práctico para explicar qué es y qué no es un modelo entrenado.
-- Auditoría de transparencia: el repositorio ejemplifica cómo separar prototipo y objetivo de diseño, útil como referencia en revisiones de model cards.
-- Prototipado de infraestructura distribuida: el autor prevé construir pipelines de entrenamiento distribuido, checkpointing y evaluación, pasos que pueden desarrollarse sobre esta base antes de entrenar pesos reales.
+- Auditoria de presupuestos de parametros: el validador `architecture_365b.py` puede usarse como referencia para comprobar que una especificacion de arquitectura respeta un limite de parametros antes de invertir en entrenamiento.
+- Revision de planes de entrenamiento distribuido: el documento `DISTRIBUTED_TRAINING_365B.md` sirve como plantilla de discusion para equipos que disenan runs a gran escala.
+- Prototipado de arquitectura decoder/MoE: `model.py` puede servir como esqueleto inicial para experimentar con definiciones de capas y mezcla de expertos.
+- Docencia sobre gestion de expectativas en repositorios de modelos: es un caso ilustrativo de repositorio etiquetado como `text-generation` que no contiene un modelo funcional.
+- Evaluacion de riesgos de descubrimiento: util para entender por que conviene revisar la model card y el estado declarado antes de integrar un checkpoint en un pipeline.
+- No es adecuado para ningun caso de uso de inferencia en produccion, generacion de texto, codigo, atencion al cliente ni agentes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explícitamente que el smoke test con identificadores aleatorios no es una evaluación de precisión ni un entrenamiento de lenguaje significativo.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El prototipo minúsculo puede ejecutar su forward pass en hardware modesto (el autor menciona que está pensado para inspección y pruebas en equipos accesibles).
-- Un modelo de 380B parámetros requeriría infraestructura distribuida multi-acelerador; el autor señala que no puede ejecutarse en un portátil con 8 GB de RAM.
-- VRAM estimada para inferencia: no disponible (no existen pesos).
-- GPU recomendadas: no disponible para el objetivo de 380B; para el prototipo, cualquier GPU consumer con PyTorch operativo es suficiente.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no aplicables, no hay checkpoint que servir.
+- No existen pesos, por lo que no hay requisitos de VRAM reales para inferencia.
+- Para un modelo hipotetico de 365.000 millones de parametros en precision BF16 se requeririan del orden de 730 GB de VRAM solo para pesos, lo que exige clusters multi-GPU (por ejemplo, multiples H100 de 80 GB); este calculo es una estimacion generica, no un dato publicado por el autor.
+- El autor indica explicitamente que un portatil Lenovo con 8 GB de RAM no puede alojar el modelo.
+- No cabe en GPU de consumo (RTX 4090, etc.) en ninguna cuantizacion practica para el tamano objetivo.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponibles, al no haber checkpoint.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad de pesos |
-|---|---|---|---|---|
-| NOVA 380B-Prototype | Prototipo "tiny"; objetivo de diseño 380B | no disponible | No declarada | No (solo código y especificación) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Estado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| NOVA-380B-Prototype | 0 (objetivo 365B) | no disponible | Especificacion sin pesos | no disponible | Repositorio de codigo y documentacion |
+| SmolLM2-360M-Instruct | 360M | no disponible en esta ficha | Modelo entrenado | no disponible en esta ficha | Pesos publicados por HuggingFaceTB |
+| no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada; la comparativa con alternativas reales de la misma categoría (MoE de gran escala con pesos publicados) no puede elaborarse sin inventar datos.
+La comparativa con alternativas de la misma categoria (modelos de ~365B entrenados) no es posible con los datos disponibles, ya que NOVA no es un modelo entrenado.
 
 ## Limitaciones y advertencias
 
-- No es un modelo entrenado: no contiene pesos, tokenizador ni corpus; no puede generar texto ni evaluarse en ninguna tarea.
-- El objetivo de 380B es un presupuesto de diseño, no un artefacto existente; el prototipo ejecutable es de tamaño minúsculo.
-- Licencia no declarada: no se permite asumir derechos de uso comercial o redistribución hasta que el autor los aclare.
-- Idiomas soportados no especificados.
-- Riesgo de confusión en comunicación: el nombre "380B" puede inducir a error si se cita fuera de contexto; debe acompañarse siempre de la aclaración de que es un objetivo de diseño.
-- Sin datos de entrenamiento ni evaluación, no hay base para valorar sesgos, alucinación o calidad lingüística.
-- El smoke test con identificadores aleatorios no valida ningún comportamiento lingüístico.
-- Para producción no es utilizable en ningún escenario; su valor es exclusivamente de investigación y documentación.
+- El repositorio no contiene un modelo entrenado: los pesos de 365B no existen y no hay entrenamiento en curso.
+- La etiqueta `text-generation` y el nombre "380B" pueden inducir a error sobre la naturaleza del artefacto.
+- La licencia no esta disponible, lo que impide determinar condiciones de uso comercial.
+- No hay informacion sobre idiomas, sesgos, alucinacion ni contexto, al no existir modelo.
+- El Space de chat asociado usa un modelo de terceros (`SmolLM2-360M-Instruct`); no debe atribuirse su comportamiento a NOVA.
+- Cualquier intento de cargar el repositorio como checkpoint de inferencia fallara o no producira resultados utiles.
+- El autor declara que el hardware disponible (8 GB de RAM) es insuficiente para el objetivo, lo que refuerza que se trata de una especificacion y no de un modelo desplegable.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Iwjsijss/NOVA-380B-Prototype
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.
+- Validador de presupuesto (`architecture_365b.py`): referenciado en la model card del repositorio
+- Plan de entrenamiento distribuido (`DISTRIBUTED_TRAINING_365B.md`): referenciado en la model card del repositorio
+- Prototipo de modelo (`model.py`): referenciado en la model card del repositorio
+- Modelo de terceros usado en el Space de chat: https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct

@@ -2,96 +2,91 @@
 
 ## Resumen
 
-RK182X-EMBEDDING-Qwen3-Embedding-4B es una conversion al formato RKNN del modelo de embeddings Qwen3-Embedding-4B de Alibaba Qwen, publicada por el usuario UGREENDEV. El objetivo no es ofrecer un modelo de generacion de texto, sino un encoder de frases y documentos que produce vectores densos para tareas de recuperacion, similitud semantica, clustering y clasificacion. La conversion esta pensada especificamente para ejecutarse sobre las NPU Rockchip RK1820 y RK1828, lo que permite desplegar busqueda semantica en dispositivos de borde sin GPU dedicada.
+RK182X-EMBEDDING-Qwen3-Embedding-4B es una conversión a formato RKNN del modelo de embeddings Qwen/Qwen3-Embedding-4B, publicada por UGREENDEV para su ejecución sobre los aceleradores NPU Rockchip RK1820 y RK1828. El modelo original, desarrollado por Alibaba Qwen, es un transformer de 4.000 millones de parámetros especializado en extracción de características (feature-extraction) y generación de embeddings de texto de alta calidad para tareas de recuperación, similitud semántica y clasificación.
 
-El repositorio contiene una unica configuracion cuantizada en w4a16 con 8 nucleos NPU y una longitud maxima de 2048 tokens, empaquetada junto con los pesos en formato RKNN y los ficheros de configuracion necesarios para el runtime v1.1.0. El modelo base Qwen3-Embedding-4B es un transformer de aproximadamente 4.000 millones de parametros derivado de la familia Qwen3, orientado a representaciones de alta calidad multilingues.
+La aportación de esta ficha no es un modelo nuevo, sino un artefacto cuantizado (w4a16, pesos en 4 bits y activaciones en 16 bits) empaquetado con el runtime RKNN v1.1.0 para ejecutarse en hardware NPU de bajo consumo. El repositorio ocupa 2,9 GB e incluye una única configuración, `Qwen3-Embedding-4B-w4a16-8-2048`, que emplea 8 núcleos NPU y limita la longitud máxima de texto a 2048 tokens.
 
-La relevancia de esta ficha es doble: por un lado documenta una de las pocas conversiones publicas de un embedding de 4B a NPU Rockchip; por otro, advierte de las restricciones practicas (runtime concreto, version de driver, chips soportados) que condicionan su uso en produccion. No debe confundirse con el modelo original de Qwen, cuyas capacidades y benchmarks son los del modelo base, no los del artefacto RKNN aqui descrito.
+Es relevante para desarrolladores que despliegan búsqueda semántica o RAG en dispositivos edge con chips Rockchip RK182X, donde no hay GPU disponible y se necesita una alternativa cuantizada al modelo original en PyTorch/safetensors.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder derivado de Qwen3 (modelo base Qwen/Qwen3-Embedding-4B) |
-| Parametros totales | Aproximadamente 4.000 millones (segun el modelo base; no confirmado en la model card del artefacto) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 2048 tokens (configuracion w4a16-8-2048) |
-| Tipos de cuantizacion | w4a16 (pesos 4 bits, activaciones 16 bits) |
-| Idiomas soportados | No disponible en la model card del artefacto; depende del modelo base Qwen3-Embedding-4B |
-| Licencia | Apache 2.0 (modelo base); se aplican tambien los terminos de licencia de RKNN Toolkit y RKNN Runtime |
-| Formato de pesos | RKNN (runtime v1.1.0), con ficheros config.json y SHA256SUMS; el repositorio tambien incluye tag gguf |
+| Arquitectura | Transformer (modelo base Qwen3-Embedding-4B); empaquetado como RKNN |
+| Parámetros totales | 4B (según el modelo base Qwen3-Embedding-4B) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | 2048 tokens (límite de la configuración RKNN publicada) |
+| Tipos de cuantización | w4a16 (pesos 4 bits, activaciones 16 bits) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 (más los términos de licencia de RKNN Toolkit y RKNN Runtime) |
+| Formato de pesos | RKNN (runtime v1.1.0); el repositorio también incluye tags GGUF, aunque la configuración publicada es RKNN |
+| Tamaño del repositorio | 2,9 GB |
 | Chips soportados | RK1820, RK1828 |
-| Nucleos NPU | 8 |
-| Version de runtime | RKNN Runtime v1.1.0 |
-| Tipo de modelo | EMBEDDING (feature-extraction) |
-| Tamano del repositorio | 2,9 GB |
+| Núcleos NPU | 8 |
+| Versión de runtime | RKNN v1.1.0 |
+| Pipeline | feature-extraction |
+| Modelo base | Qwen/Qwen3-Embedding-4B |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es una conversion, no un entrenamiento nuevo. El modelo base Qwen3-Embedding-4B pertenece a la familia Qwen3 y se usa como encoder para generar embeddings de frases, parrafos y documentos; su arquitectura subyacente es un transformer con atencion completa, adaptado para producir representaciones normalizadas. La model card del artefacto no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO; esos datos deben consultarse en la model card del modelo base Qwen/Qwen3-Embedding-4B, no en este repositorio.
+El artefacto es una conversión del modelo Qwen/Qwen3-Embedding-4B, un transformer denso de 4.000 millones de parámetros entrenado por Qwen para generar representaciones vectoriales de texto. La conversión a RKNN aplica cuantización w4a16 y compila el grafo para ejecutarse en los núcleos NPU de los chips Rockchip RK1820 y RK1828, con una ventana máxima de 2048 tokens.
 
-La innovacion tecnica principal de esta publicacion es la compilacion a RKNN con cuantizacion w4a16 para 8 nucleos NPU, junto con la fijacion de una longitud maxima de 2048 tokens. El repositorio incluye sumas de verificacion SHA-256 para garantizar la integridad de los ficheros antes del despliegue, y exige emparejar runtime, driver y ficheros de la misma configuracion. No se documentan tecnicas como decodificacion especulativa, atencion lineal o modos de pensamiento, que no aplican a un modelo de embeddings.
+La información proporcionada no detalla el proceso de entrenamiento del modelo base (número de tokens, composición del dataset, si hubo RLHF/DPO o técnicas de destilación). Tampoco se documentan innovaciones técnicas específicas de la conversión RKNN más allá de la cuantización w4a16 y el uso de 8 núcleos NPU. El repositorio incluye checksums SHA-256 (`SHA256SUMS`) para verificar la integridad de los ficheros antes del despliegue.
 
 ## Capacidades
 
-- Generacion de embeddings densos para frases, parrafos y documentos, orientada a feature-extraction.
-- Busqueda semantica y recuperacion de informacion mediante similitud vectorial.
-- Agrupamiento (clustering) y clasificacion de textos a partir de representaciones vectoriales.
-- Deduplicacion y deteccion de near-duplicates en corpus documentales.
-- Soporte multilingue heredado del modelo base Qwen3-Embedding-4B (no detallado en la model card del artefacto).
-- Ejecucion sobre NPU Rockchip RK1820 y RK1828 mediante RKNN Runtime v1.1.0.
-- No soporta generacion de texto, tool calling, function calling, agentes ni razonamiento multi-step: es exclusivamente un encoder.
+- Generación de embeddings de texto para extracción de características (pipeline `feature-extraction`).
+- Recuperación semántica y búsqueda por similitud vectorial.
+- Clasificación y agrupamiento de textos a partir de representaciones vectoriales.
+- Soporte de textos de hasta 2048 tokens por entrada en la configuración publicada.
+- Ejecución en NPU Rockchip RK1820 y RK1828 mediante RKNN Runtime v1.1.0.
+- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes ni modo thinking: el modelo es exclusivamente de embeddings.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Busqueda semantica en dispositivos de borde: indexar y consultar documentacion local en un dispositivo con NPU RK1820/RK1828, usando los embeddings de 2048 tokens para fragmentar textos en chunks y recuperar los pasajes mas similares sin conexion a la nube.
-- RAG embebido en appliances: integrar el modelo como recuperador en un pipeline de generacion aumentada por recuperacion que corre integramente en hardware Rockchip, reduciendo la dependencia de infraestructura externa.
-- Clasificacion y enrutado de tickets: calcular embeddings de incidencias de soporte y asignarlas a colas o categorias mediante un clasificador ligero entrenado sobre esos vectores.
-- Deduplicacion de corpus: comparar embeddings de registros de bases de datos para detectar duplicados y near-duplicates antes de ingestar en un data lake.
-- Moderacion y filtrado de contenido: usar la similitud vectorial contra un conjunto de referencia de textos prohibidos para marcar contenido candidato a revision humana.
-- Agrupamiento de feedback de usuarios: agrupar resenas o comentarios por similitud semantica para identificar temas recurrentes en analitica de producto.
-- Recomendacion basada en contenido: representar items y preferencias de usuario como vectores y calcular similitud para generar recomendaciones en el dispositivo.
+- Búsqueda semántica en dispositivos edge: el modelo genera embeddings de consultas y documentos en el propio dispositivo con chips RK1820/RK1828, permitiendo búsqueda vectorial local sin depender de la nube y con un límite de 2048 tokens por fragmento.
+- RAG embebido en hardware Rockchip: indexación y recuperación de fragmentos de documentación en equipos con NPU RK182X, usando la cuantización w4a16 para reducir el consumo de memoria frente al modelo original en 16 bits.
+- Clasificación de textos en el dispositivo: generación de embeddings para alimentar clasificadores ligeros (por ejemplo, enrutamiento de tickets o etiquetado de contenidos) en entornos sin GPU.
+- Deduplicación y agrupamiento de documentos: cálculo de similitud coseno entre embeddings para detectar duplicados o agrupar contenidos en pipelines locales.
+- Recomendación de contenidos: representación vectorial de ítems y usuarios para sistemas de recomendación de baja latencia ejecutados en el propio dispositivo.
+- Filtrado semántico en preprocesado de datos: cálculo de embeddings para filtrar o priorizar registros antes de enviarlos a un modelo generativo mayor, reduciendo coste y ancho de banda.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del artefacto RKNN no incluye metricas de MTEB, MMLU, HumanEval ni de latencia/throughput sobre RK1820 o RK1828. Cualquier cifra de calidad debe referirse al modelo base Qwen/Qwen3-Embedding-4B y no a esta conversion cuantizada.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: NPU Rockchip RK1820 y RK1828 exclusivamente; no esta pensado para GPU convencional.
-- Runtime: RKNN Runtime v1.1.0, con driver coincidente. Verificar la version en el dispositivo con `rknn-smi -v` antes de ejecutar.
-- Memoria: el repositorio ocupa 2,9 GB; el consumo en NPU depende de la configuracion w4a16 y de los buffers de activacion, no cuantificado en la model card.
-- Cabe en GPU de consumo: no aplica, al ser un artefacto RKNN para NPU Rockchip.
-- Opciones de despliegue: RKNN Runtime v1.1.0 sobre RK1820/RK1828; descarga via ModelScope o Hugging Face (`hf download`).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/RAM estimada: el repositorio ocupa 2,9 GB; la configuración w4a16 reduce el peso de los 4B parámetros, aunque no se detalla el consumo exacto en memoria durante la inferencia.
+- Hardware objetivo: NPU Rockchip RK1820 y RK1828 (8 núcleos NPU), con RKNN Runtime v1.1.0 y driver compatible. Verificar la versión en el dispositivo con `rknn-smi -v`.
+- GPU: no aplica; el artefacto está compilado para NPU Rockchip, no para GPU NVIDIA/AMD.
+- Consumer GPU: no disponible para este formato; para ejecutar el modelo base Qwen3-Embedding-4B en GPU sería necesario usar los pesos originales en safetensors, no este paquete RKNN.
+- Despliegue: RKNN Runtime v1.1.0 sobre chips RK182X. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en la información proporcionada.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / hardware | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RK182X-EMBEDDING-Qwen3-Embedding-4B (este) | ~4B (base) | 2048 tokens | RKNN, NPU RK1820/RK1828 | Apache 2.0 + terminos RKNN | Hugging Face / ModelScope |
-| Qwen/Qwen3-Embedding-4B (modelo base) | ~4B | No disponible en esta ficha | Safetensors, GPU/CPU | Apache 2.0 | Hugging Face |
-| Otros embeddings de ~4B | No disponible | No disponible | No disponible | No disponible | No disponible |
+| RK182X-EMBEDDING-Qwen3-Embedding-4B (este) | 4B | 2048 tokens (config. RKNN) | RKNN w4a16 | Apache 2.0 | Hugging Face (UGREENDEV) |
+| Qwen/Qwen3-Embedding-4B (base) | 4B | no disponible en esta ficha | safetensors | Apache 2.0 | Hugging Face (Qwen) |
+| Alternativas de embeddings de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparacion directa con alternativas de la misma categoria no esta documentada en la informacion disponible; la unica referencia fiable es el modelo base Qwen/Qwen3-Embedding-4B, del que este artefacto es una conversion cuantizada.
+La única comparación directa documentada es con el modelo base Qwen/Qwen3-Embedding-4B: este artefacto es una versión cuantizada (w4a16) y compilada para NPU Rockchip, con la ventana limitada a 2048 tokens en la configuración publicada. No se dispone de datos de rendimiento comparativo ni de otras alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Exclusivo para NPU Rockchip RK1820 y RK1828: no funciona en GPU NVIDIA, CPU generica ni otros aceleradores.
-- Requiere RKNN Runtime v1.1.0 y driver coincidente; versiones distintas pueden fallar o producir resultados incorrectos.
-- Longitud maxima de 2048 tokens: textos mas largos deben fragmentarse, con riesgo de perder contexto entre chunks.
-- La cuantizacion w4a16 puede degradar la calidad de los embeddings respecto al modelo base en fp16/bf16; no se han publicado evaluaciones de esa perdida.
-- Es un encoder de embeddings: no genera texto, no soporta tool calling ni agentes.
-- Idiomas soportados no documentados en la model card del artefacto; deben verificarse contra el modelo base antes de desplegar en produccion.
-- Licencia Apache 2.0 del modelo base, pero se aplican adicionalmente los terminos de RKNN Toolkit y RKNN Runtime; revisar antes de uso comercial.
-- Verificar integridad con `sha256sum -c SHA256SUMS` antes del despliegue; usar todos los ficheros de la misma configuracion.
-- No se han publicado benchmarks ni metricas de latencia/throughput para este artefacto.
-- Riesgo de sesgos y alucinacion semantica heredado del modelo base, no evaluado en esta conversion.
+- El artefacto está compilado exclusivamente para chips Rockchip RK1820 y RK1828; no es ejecutable en GPU, CPU genérica ni otros aceleradores sin reconversión.
+- Requiere RKNN Runtime v1.1.0 y driver compatible; versiones distintas pueden provocar fallos. Comprobar con `rknn-smi -v`.
+- La ventana de contexto está limitada a 2048 tokens en la configuración publicada, lo que restringe el tamaño de los fragmentos indexados.
+- La cuantización w4a16 puede degradar la calidad de los embeddings frente al modelo base en 16 bits; no se publican métricas que cuantifiquen esta pérdida.
+- Los ficheros de una configuración deben usarse conjuntamente; mezclar versiones o configuraciones puede invalidar los checksums SHA-256.
+- Licencia Apache 2.0 para el modelo base, pero se aplican además los términos de licencia de RKNN Toolkit y RKNN Runtime, que deben revisarse antes de uso comercial.
+- No se documentan idiomas soportados ni sesgos conocidos; al ser un modelo de embeddings, no genera texto y no aplica el riesgo de alucinación típico de modelos generativos, aunque sí puede producir representaciones sesgadas heredadas del modelo base.
+- El número de descargas (153) y likes (0) indica un artefacto poco validado por la comunidad; conviene verificar su funcionamiento en el hardware objetivo antes de llevarlo a producción.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/UGREENDEV/RK182X-EMBEDDING-Qwen3-Embedding-4B
-- Modelo base Qwen3-Embedding-4B: https://huggingface.co/Qwen/Qwen3-Embedding-4B
-- Configuracion w4a16-8-2048 (README): https://huggingface.co/UGREENDEV/RK182X-EMBEDDING-Qwen3-Embedding-4B/tree/main/Qwen3-Embedding-4B-w4a16-8-2048
-- ModelScope (descarga): https://modelscope.cn/models/UGREENDEV/RK182X-EMBEDDING-Qwen3-Embedding-4B
-- Documentacion de RKNN Toolkit y RKNN Runtime: no disponible en la informacion proporcionada.
+- Hugging Face: https://huggingface.co/UGREENDEV/RK182X-EMBEDDING-Qwen3-Embedding-4B
+- Modelo base: https://huggingface.co/Qwen/Qwen3-Embedding-4B

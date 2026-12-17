@@ -2,60 +2,61 @@
 
 ## Resumen
 
-El modelo `anonimkaq4/manga-page-element-segmentation` es un modelo de segmentación de instancias basado en YOLO11m, especializado en el análisis de páginas de manga. Lo desarrolla el usuario anonimkaq4 y resuelve un problema concreto dentro del procesamiento automatizado de cómics japoneses: identificar y separar los tres elementos estructurales básicos de una página, que son los personajes (`character`), las viñetas o paneles (`frame`) y los bocadillos de diálogo (`speech_bubble`). Cada detección devuelve máscara de instancia, caja delimitadora, etiqueta de clase y puntuación de confianza.
+El modelo `anonimkaq4/manga-page-element-segmentation` es un modelo de segmentacion de instancias basado en YOLO11 (Ultralytics) especializado en paginas de manga. Lo desarrolla el usuario anonimkaq4 y resuelve un problema concreto de vision por computador: detectar y segmentar de forma simultanea tres tipos de elementos en una pagina de manga, a saber, personajes (`character`), paneles o marcos (`frame`) y bocadillos de dialogo (`speech_bubble`). Cada deteccion devuelve mascara de instancia, caja delimitadora, etiqueta de clase y puntuacion de confianza.
 
-La relevancia del modelo está en su aplicación directa en pipelines de digitalización, traducción automática y análisis de cómics: la segmentación de paneles permite establecer el orden de lectura, la detección de bocadillos aísla las regiones que deben pasar por OCR y la detección de personajes habilita recortes y análisis de composición. Se distribuye como pesos en formato safetensors acompañados de los ficheros YAML de arquitectura YOLO11m/YOLO11s, y se carga a través de la librería Ultralytics.
+El checkpoint recomendado es `snapshots/yolo11m_1024_synthetic_mangaseg/best.safetensors`, derivado de `yolo11m-seg.pt` y entrenado durante 33 epocas. Se evaluo a 1024 px sobre 784 paginas reservadas de MangaSeg/Manga109-s, obteniendo un Mask mAP50 de 0,8689 y un Mask mAP50-95 de 0,6620. El repositorio ocupa 0,3 GB e incluye tambien variantes YOLO11s y YOLO11m mas antiguas para comparacion.
 
-El checkpoint recomendado se entrenó sobre un conjunto sintético combinado con anotaciones MangaSeg derivadas de Manga109-s, y reporta un Mask mAP50 de 0,8689 y un Mask mAP50-95 de 0,6620 sobre 784 páginas reservadas. El repositorio ocupa 0,5 GB y acumula 878 descargas en Hugging Face.
+Su relevancia actual radica en que cubre un pipeline tipico de analisis de comics (segmentacion de paneles, localizacion de personajes y aislamiento de bocadillos para OCR) en un unico modelo ligero, desplegable en GPU de consumo, con pesos en formato safetensors y arquitectura YOLO11 estandar de Ultralytics.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO11m (Ultralytics), segmentación de instancias |
+| Arquitectura | YOLO11 (Ultralytics), tarea de instance segmentation; base `yolo11m-seg` en el checkpoint recomendado |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, entrada de imagen; evaluación a 1024 px) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo visual, sin procesamiento de lenguaje) |
-| Licencia | other (sujeta a las licencias de MangaSeg, Manga109-s y Ultralytics) |
-| Formato de pesos | safetensors (pesos) + YAML de arquitectura YOLO11m/YOLO11s |
+| Longitud de contexto | no aplica (modelo de vision; resolucion de inferencia recomendada 1024 px) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizacion no documentada por el autor) |
+| Idiomas soportados | no disponible (modelo de vision, no linguistico) |
+| Licencia | other (sujeta a las licencias de Ultralytics, MangaSeg y Manga109-s) |
+| Formato de pesos | safetensors (solo pesos; arquitectura en YAML y nombres de clase en metadatos del safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura YOLO11m de Ultralytics en su variante de segmentación (`yolo11m-seg`), una red de detección y segmentación de instancias de una sola etapa que predice simultáneamente cajas, máscaras y clases. Los ficheros safetensors contienen únicamente los pesos; la topología se describe en los YAML `yolo11m-seg.yaml` y `yolo11s-seg.yaml`, y los nombres de clase se almacenan en los metadatos del safetensors. La inferencia se realiza con la librería Ultralytics, cargando el estado del modelo con `load_state_dict` y asignando `model.model.names` desde los metadatos.
+El modelo emplea la arquitectura YOLO11 en su variante de segmentacion de instancias (`yolo11m-seg` y `yolo11s-seg`), una red de deteccion de una sola etapa con rama de prediccion de mascaras. Los ficheros `.safetensors` almacenan unicamente los pesos; la arquitectura se describe mediante los YAML `yolo11m-seg.yaml` y `yolo11s-seg.yaml`, y los nombres de clase se guardan en los metadatos del safetensors. Las clases son `0: character`, `1: frame` y `2: speech_bubble`.
 
-El entrenamiento combina un dataset sintético de páginas de manga segmentadas (`anonimkaq4/synthetic-manga-page-segmentation-sharded`) con anotaciones MangaSeg derivadas de Manga109-s y el dataset `MS92/MangaSegmentation`. El checkpoint recomendado corresponde al epoch 33 del entrenamiento sobre el conjunto sintético MangaSeg, a resolución de 1024 px. Se publican además dos snapshots previos (YOLO11m en epoch 15 y YOLO11s en epoch 18) para comparación. No se detalla en la información disponible el número de tokens, la composición exacta del dataset ni si se aplicaron técnicas de aumento o refinamiento posteriores.
+El entrenamiento combina tres fuentes de datos: un dataset sintetico de segmentacion de paginas de manga (`anonimkaq4/synthetic-manga-page-segmentation-sharded`), Manga109-s (`hal-utokyo/Manga109-s`) y MangaSeg (`MS92/MangaSegmentation`). El checkpoint recomendado se entreno 33 epocas a partir de `yolo11m-seg.pt`; existen tambien snapshots YOLO11m (epoca 15) y YOLO11s (epoca 18). No se documentan en la informacion disponible el numero de tokens, la composicion exacta del dataset ni el uso de tecnicas de RLHF/DPO (no aplicables a un modelo de vision). La innovacion principal es la combinacion de un detector-segmentador YOLO11 ligero con anotaciones especificas de manga para tres clases de alto valor practico.
 
 ## Capacidades
 
-- Segmentación de instancias con tres clases: `character` (id 0), `frame` (id 1) y `speech_bubble` (id 2).
-- Predicción por objeto de máscara, caja delimitadora, etiqueta y confianza.
-- Detección de paneles con máscara que sigue el área o borde visible de la viñeta.
-- Detección de bocadillos de diálogo para su posterior envío a OCR o exclusión del procesamiento de ilustración.
-- Detección de personajes visibles para recorte, análisis de composición o edición consciente del personaje.
-- Procesamiento de imágenes a 1024 px de resolución de entrada.
-- No dispone de tool calling, capacidades de agente, razonamiento multi-paso ni procesamiento de lenguaje natural: es un modelo puramente visual.
+- Segmentacion de instancias de tres clases: `character` (personaje visible), `frame` (panel o marco de manga) y `speech_bubble` (bocadillo de dialogo).
+- Devuelve por cada objeto mascara de instancia, caja delimitadora, etiqueta de clase y puntuacion de confianza.
+- Segmentacion de paneles para dividir una pagina en marcos antes de analisis de orden de lectura o procesamiento por panel.
+- Localizacion de personajes para recorte, analisis de composicion o edicion consciente de personajes.
+- Deteccion de bocadillos para enviar regiones de dialogo a OCR o excluirlas del procesamiento de ilustracion.
+- Inferencia configurable en resolucion (recomendado 1024 px) y umbral de confianza (ejemplo del autor con `conf=0.25`).
+- Integracion con la libreria Ultralytics (`YOLO(config, task="segment")`) y carga de pesos con `safetensors`.
+- No dispone de capacidades linguisticas, tool calling, agentes ni modo de razonamiento (es un modelo de vision puro).
 
 ## Casos de uso
 
-- Segmentación de paneles para orden de lectura: el modelo genera una máscara y caja por viñeta, lo que permite ordenar los paneles de una página y alimentar sistemas de lectura o traducción panel a panel.
-- OCR de diálogo: la clase `speech_bubble` aísla las regiones de texto con un Mask mAP50 de 0,9908, de modo que el OCR solo procesa esas zonas y se evita leer texto fuera de los bocadillos.
-- Traducción automática de manga: combinando la detección de bocadillos con OCR y traducción, el pipeline puede localizar el texto, transcribirlo, traducirlo y recolocarlo en la misma región.
-- Recorte y catalogación de personajes: la clase `character` permite extraer recortes de personajes para construir bases de datos, análisis de aparición o sistemas de búsqueda visual.
-- Limpieza y restauración de ilustraciones: al detectar y excluir bocadillos y marcos, las herramientas de restauración o coloreado pueden operar solo sobre el arte del personaje.
-- Análisis estructural de cómics a escala: el modelo permite procesar lotes de páginas para extraer estadísticas de densidad de paneles, proporción de diálogo o composición, útil en investigación sobre cómics y humanidades digitales.
-- Preprocesado para modelos generativos: las máscaras de personaje y panel sirven como condicionamiento para tareas de inpainting, recoloreado o generación de páginas.
+- Digitalizacion y traduccion de manga: el modelo segmenta los bocadillos (`speech_bubble`, Mask mAP50 de 0,9908) para recortar las regiones de dialogo y pasarlas a un motor de OCR; la alta precision en esta clase lo hace adecuado para pipelines de traduccion automatica.
+- Extraccion de paneles para lectura guiada: la clase `frame` (Mask mAP50 de 0,8427) permite dividir una pagina en paneles y alimentar un sistema de orden de lectura o de presentacion panel a panel en lectores digitales.
+- Analisis de composicion y personajes: la clase `character` (Mask mAP50 de 0,7731) sirve para localizar personajes, medir su presencia por panel o generar recortes para estudios de estilo y composicion.
+- Edicion y retoque asistido: al excluir las regiones de bocadillo del procesamiento de ilustracion, se pueden aplicar filtros, reescalado o colorizacion solo al arte sin alterar el texto.
+- Indexacion y busqueda de paginas: generar metadatos estructurados (numero de paneles, personajes y bocadillos por pagina) para catalogar colecciones y habilitar busquedas por estructura de pagina.
+- Preprocesado para modelos posteriores: usar las mascaras como entrada de modelos de descripcion de escenas, clasificacion de genero o deteccion de dialogue para tareas de vision-lenguaje sobre comics.
+- Control de calidad en escaneo: detectar paginas mal segmentadas o con paneles incompletos comparando el numero y area de paneles detectados frente a umbrales esperados.
 
 ## Benchmarks y rendimiento
 
-Resultados del checkpoint recomendado (`snapshots/yolo11m_1024_synthetic_mangaseg/best.safetensors`), evaluado a 1024 px sobre 784 páginas reservadas de MangaSeg/Manga109-s:
+Resultados del checkpoint recomendado (`snapshots/yolo11m_1024_synthetic_mangaseg/best.safetensors`), evaluado a 1024 px sobre 784 paginas reservadas de MangaSeg/Manga109-s:
 
-| Checkpoint | Modelo base | Epoch | Mask mAP50 | Mask mAP50-95 |
+| Checkpoint | Modelo base | Epoca | Mask mAP50 | Mask mAP50-95 |
 |---|---|---:|---:|---:|
-| `yolo11m_1024_synthetic_mangaseg/best` | `yolo11m-seg.pt` | 33 | 0,8689 | 0,6620 |
-| `yolo11m_1024_b2/manga-yolo11m-seg-validation-best` | `yolo11m-seg.pt` | 15 | 0,8742 | 0,6078 |
-| `yolo11s_1024_b8/manga-yolo11s-seg-validation-best` | `yolo11s-seg.pt` | 18 | 0,8649 | 0,5895 |
+| `yolo11m_1024_synthetic_mangaseg/best.safetensors` (recomendado) | `yolo11m-seg.pt` | 33 | 0,8689 | 0,6620 |
+| `yolo11m_1024_b2/manga-yolo11m-seg-validation-best.safetensors` | `yolo11m-seg.pt` | 15 | 0,8742 | 0,6078 |
+| `yolo11s_1024_b8/manga-yolo11s-seg-validation-best.safetensors` | `yolo11s-seg.pt` | 18 | 0,8649 | 0,5895 |
 
 Desglose por clase del checkpoint recomendado:
 
@@ -67,32 +68,30 @@ Desglose por clase del checkpoint recomendado:
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; al ser un YOLO11m de segmentación, el consumo es moderado y depende del tamaño de lote y de la resolución de entrada (1024 px en la evaluación publicada).
-- GPU recomendadas: no se especifican en la información disponible. Por la familia del modelo, es esperable que funcione en GPU de consumo, pero no se confirma con datos del autor.
-- Compatibilidad con GPU de consumo: no confirmada explícitamente en la información disponible.
-- Opciones de despliegue: la vía documentada es Ultralytics con `huggingface_hub` y `safetensors`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de visión de este tipo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repo ocupa 0,3 GB y el modelo base es YOLO11m-seg, por lo que la inferencia a 1024 px es viable en GPU de consumo con varios GB de VRAM (estimacion orientativa, no confirmada por el autor).
+- GPU recomendadas: no disponibles en la informacion proporcionada; por tamano del modelo, cabe en GPUs consumer tipo RTX 3060/4070/4090 y en GPUs de datacenter (A100, H100) para lotes grandes.
+- Cabe en GPU consumer: si, al tratarse de un YOLO11m-seg ligero; el autor no publica requisitos minimos concretos.
+- Opciones de despliegue: Ultralytics (`YOLO(config, task="segment")`), con pesos cargados desde safetensors; no se documentan exportaciones a ONNX, TensorRT, OpenVINO ni integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a un modelo de vision de este tipo).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con otros modelos de segmentación de manga en la información disponible. Los únicos puntos de comparación internos son los tres checkpoints del propio repositorio (YOLO11m epoch 33, YOLO11m epoch 15 y YOLO11s epoch 18), cuyos resultados se recogen en la tabla de benchmarks.
+No se dispone de datos de benchmarks de modelos comparables en la informacion proporcionada. Como referencia interna, el propio repositorio incluye tres checkpoints comparables entre si (YOLO11m recomendado, YOLO11m epoca 15 y YOLO11s epoca 18), cuyos resultados se recogen en la tabla de benchmarks. No se han publicado comparaciones frente a otros modelos de segmentacion de manga en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Licencia `other`: el uso comercial está condicionado por las licencias de MangaSeg, Manga109-s y Ultralytics; es necesario revisarlas antes de usar el modelo, publicar resultados derivados o redistribuir el checkpoint.
-- El repositorio no incluye ni concede derechos sobre las imágenes originales de Manga109-s ni sobre las anotaciones MangaSeg.
-- Si se usan imágenes de MangaSeg o resultados visuales derivados, debe incluirse el crédito "Copyrighted by Minshan Xie".
-- El rendimiento por clase es desigual: los bocadillos son muy fiables (Mask mAP50 de 0,9908), mientras que la clase `frame` presenta un Mask mAP50-95 de 0,5164 y los personajes de 0,5829, lo que indica menor precisión en la delimitación fina de paneles y personajes.
-- El modelo se entrenó con datos sintéticos y anotaciones MangaSeg; no se documenta su comportamiento en estilos de cómic no japoneses, páginas a color o resoluciones distintas de 1024 px.
-- No se han publicado análisis de sesgos, tasas de alucinación (no aplicable en sentido estricto a un modelo de segmentación) ni evaluaciones fuera del dominio de Manga109-s.
-- No hay datos sobre cuantización ni sobre despliegue en entornos de bajos recursos.
+- Sesgos conocidos: no documentados por el autor; el entrenamiento se apoya en Manga109-s y MangaSeg, por lo que el rendimiento puede degradarse en estilos de manga no representados en esos datasets.
+- Riesgo de alucinacion: no aplica en el sentido linguistico, pero si existe riesgo de falsos positivos y falsos negativos en la deteccion de instancias, especialmente en la clase `character` (Mask mAP50-95 de 0,5829) y en `frame` (Mask mAP50-95 de 0,5164).
+- Limitaciones de contexto o idioma: no aplica; el modelo no procesa texto ni idiomas, solo imagenes.
+- Restricciones de licencia: la licencia es `other` y el modelo se entreno con anotaciones MangaSeg derivadas de Manga109-s. El repositorio no incluye ni concede derechos sobre las imagenes originales de Manga109-s ni sobre las anotaciones MangaSeg. Es obligatorio revisar y cumplir las licencias de MangaSeg, Manga109-s y Ultralytics antes de usar los datasets subyacentes, publicar imagenes o resultados derivados, redistribuir el checkpoint o usarlo comercialmente. Si se usan imagenes de MangaSeg o resultados visuales derivados, debe incluirse el credito "Copyrighted by Minshan Xie".
+- Caveats para produccion: los `.safetensors` contienen solo pesos; es necesario descargar tambien el YAML de arquitectura y reconstruir los nombres de clase desde los metadatos del safetensors. El autor recomienda inferencia a 1024 px, lo que condiciona el coste computacional. No se documentan requisitos de hardware, latencias ni cuantizaciones.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/anonimkaq4/manga-page-element-segmentation
-- Dataset sintético de entrenamiento: https://huggingface.co/datasets/anonimkaq4/synthetic-manga-page-segmentation-sharded
+- Dataset sintetico: https://huggingface.co/datasets/anonimkaq4/synthetic-manga-page-segmentation-sharded
 - Dataset Manga109-s: https://huggingface.co/datasets/hal-utokyo/Manga109-s
-- Dataset MangaSegmentation: https://huggingface.co/datasets/MS92/MangaSegmentation
-- Paper MangaSeg (Xie et al., CVPR 2025): "Advancing Manga Analysis: Comprehensive Segmentation Annotations for the Manga109 Dataset"
-- Paper Manga109 (Aizawa et al., IEEE MultiMedia 2020), DOI: 10.1109/MMUL.2020.2987895
-- Librería Ultralytics: https://github.com/ultralytics/ultralytics
+- Dataset MangaSeg: https://huggingface.co/datasets/MS92/MangaSegmentation
+- Paper MangaSeg (CVPR 2025): Xie, Minshan; Lin, Jian; Liu, Hanyuan; Li, Chengze; Wong, Tien-Tsin, "Advancing Manga Analysis: Comprehensive Segmentation Annotations for the Manga109 Dataset"
+- Paper Manga109 (IEEE MultiMedia 2020): Aizawa, Kiyoharu et al., "Building a Manga Dataset Manga109 with Annotations for Multimedia Applications", doi:10.1109/MMUL.2020.2987895
+- Libreria Ultralytics: https://github.com/ultralytics/ultralytics

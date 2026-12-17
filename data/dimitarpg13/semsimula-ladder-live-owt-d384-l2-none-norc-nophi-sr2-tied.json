@@ -5,7 +5,7 @@
   "author": "dimitarpg13",
   "url": "https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-nophi-sr2-tied",
   "created_at": "2026-11-22T13:20:15.000Z",
-  "updated_at": "2026-12-03T22:01:36.000Z",
+  "updated_at": "2026-12-16T11:34:53.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -51,7 +51,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 359,
+  "downloads_30d": 361,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -76,11 +76,5 @@
       "value": 59.35
     }
   ],
-  "sources": [
-    {
-      "title": "Target Unveils Circle Week - rttnews.com",
-      "url": "https://www.rttnews.com/3520743/target-unveils-circle-week.aspx",
-      "snippet": "Mar 12, 2025 · Target Corporation (TGT) announced Target Circle Week - March 23-29, delivering seven days of exclusive deals …Read more"
-    }
-  ]
+  "sources": []
 }

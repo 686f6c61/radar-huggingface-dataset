@@ -2,97 +2,89 @@
 
 ## Resumen
 
-Mend v1 Base (ONNX INT8) es una version cuantizada y optimizada para inferencia local del modelo de correccion gramatical `jbochi/coedit-base`, un T5 de aproximadamente 250 millones de parametros. Lo publica el desarrollador 8bury como componente central de Mend, una herramienta de correccion gramatical que funciona integramente en local, sin llamadas a la nube. El modelo resuelve el problema de la correccion de errores gramaticales (GEC) en texto en ingles, con especial atencion a escritura informal, errores de hablantes no nativos (ESL), homofonos y erratas tipograficas.
+Mend v1 Base es un modelo de corrección gramatical (GEC, *grammatical error correction*) en inglés, especializado en detectar y corregir errores en escritura informal, de estudiantes de inglés como segunda lengua (ESL), homófonos y erratas tipográficas. Lo desarrolla el autor 8bury como parte del proyecto Mend, una herramienta de corrección local que funciona sin llamadas a la nube. El modelo se distribuye en formato ONNX con cuantización dinámica a INT8, lo que reduce el peso total a unos 409 MB y permite inferencia en CPU.
 
-La relevancia de esta version concreta esta en su empaquetado: pesos en formato ONNX con cuantizacion dinamica INT8, decodificacion con cache KV y una compuerta de salida temprana en el encoder (`needs_edit_logit`) que permite descartar frases ya correctas sin ejecutar el decodificador. El resultado es una latencia de decenas a pocos cientos de milisegundos en CPU, lo que lo hace viable en portatiles sin GPU.
+Técnicamente es un ajuste fino (fine-tune) de `jbochi/coedit-base`, un modelo de la familia T5 de unos 250 millones de parámetros, sobre el que se ha aplicado un entrenamiento supervisado (SFT) con aproximadamente 110 000 pares curados, seguido de *hard-negative mining* y DPO para reducir falsos positivos en texto coloquial. La innovación principal es una compuerta de salida temprana en el codificador (`needs_edit_logit`) que permite saltar la decodificación cuando la frase ya es correcta, con latencias de unos 40 ms en esos casos.
 
-El modelo se entreno con SFT sobre unas 110.000 parejas curadas y un posterior paso de DPO orientado a reducir falsos positivos en escritura casual. La licencia es Apache-2.0 y el idioma soportado es unicamente el ingles.
+Su relevancia radica en que ofrece corrección gramatical de calidad en local, con licencia Apache-2.0, sin dependencia de APIs externas y con un consumo de recursos compatible con portátiles convencionales, lo que lo hace adecuado para extensiones de navegador, editores y herramientas de escritura offline.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder T5 (base) |
-| Parametros totales | ~250 M |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | T5 (encoder-decoder transformer), exportado a ONNX |
+| Parametros totales | ~250 M (heredados de `jbochi/coedit-base`) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT8 dinamica (ONNX) |
-| Idiomas soportados | ingles (en) |
+| Tipos de cuantizacion | INT8 dinámico (ONNX) |
+| Idiomas soportados | inglés (`en`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (`encoder_model.onnx`, `decoder_model.onnx`, `decoder_with_past_model.onnx`), tokenizer.json, mend_config.json |
-| Tamano del repositorio | 0,4 GB (409 MB de descarga) |
-| Modelo base | jbochi/coedit-base |
-| Pipeline | text-generation |
+| Formato de pesos | ONNX (`encoder_model.onnx`, `decoder_model.onnx`, `decoder_with_past_model.onnx`) + `tokenizer.json` + `mend_config.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un T5 encoder-decoder de tamano base (~250 M de parametros) heredado de `jbochi/coedit-base`. Sobre esa base se aplico un ajuste fino supervisado (SFT) con aproximadamente 110.000 parejas curadas que combinan texto casual, errores de ESL, homofonos, erratas y ejemplos limpios. Cabe destacar que el 46,2 % de las parejas son identidades (texto de entrada igual a la salida), incluyendo negativos dificiles, un diseno orientado a que el modelo aprenda cuando no debe corregir nada. Tras el SFT se realizo mineria de negativos dificiles y un paso de DPO para minimizar falsos positivos en escritura informal.
+El modelo sigue la arquitectura T5 estándar de tipo encoder-decoder, con un prefijo de tarea fijo (`Fix grammatical errors in this sentence: `) que condiciona la generación. La exportación a ONNX se divide en tres grafos: el codificador, que además de `last_hidden_state` emite un logit `needs_edit_logit`; el decodificador de primer paso, que devuelve los logits y la caché KV inicial (`present.*`); y el decodificador con caché (`decoder_with_past_model.onnx`), que reutiliza `past_key_values.*` para acelerar la generación token a token.
 
-La innovacion tecnica principal es la compuerta de salida temprana del encoder: ademas de `last_hidden_state`, el encoder emite un logit `needs_edit_logit`; si `sigmoid(logit)` queda por debajo de un umbral (`gate_threshold` = 0,55 en la configuracion por defecto), la decodificacion se omite por completo. Esto permite tres modos de sensibilidad (Relaxed, Balanced y Careful). La decodificacion usa cache KV mediante los grafos `decoder_model.onnx` (primer paso) y `decoder_with_past_model.onnx` (pasos posteriores), y el prefijo de tarea es `Fix grammatical errors in this sentence: `.
+El entrenamiento parte de `jbochi/coedit-base` y aplica SFT sobre aproximadamente 110 000 pares curados de texto informal, ESL, homófonos, erratas y frases ya correctas. Un 46,2 % de los ejemplos son identidades (frases limpias que deben devolverse sin cambios), incluyendo *hard negatives*, lo que enseña al modelo a no corregir texto coloquial válido. Posteriormente se realiza *hard-negative mining* y optimización con DPO para minimizar falsos positivos. La compuerta de salida temprana permite clasificar frases limpias con un umbral configurable (`gate_threshold`: 0,55 por defecto) y evitar la decodificación completa.
 
 ## Capacidades
 
-- Correccion gramatical en ingles: deteccion y reparacion de errores de gramatica, ortografia, puntuacion y concordancia.
-- Normalizacion de escritura informal y de hablantes no nativos (ESL), incluidos homofonos y erratas tipograficas.
-- Deteccion de frases limpias mediante la compuerta `needs_edit_logit`, con modos de sensibilidad configurables (Relaxed, Balanced, Careful).
-- Generacion de texto condicionada por prefijo (formato seq2seq T5), con decodificacion incremental mediante cache KV.
-- Inferencia local sin conexion: se ejecuta con ONNX Runtime (`ort`), sin llamadas a servicios externos.
-- No dispone de tool calling, function calling, capacidades de agente, vision, audio ni modo de razonamiento explicito.
+- Corrección gramatical en inglés sobre texto informal, ESL, homófonos y erratas.
+- Detección de frases ya correctas mediante la compuerta `needs_edit_logit`, con modos de sensibilidad Relaxed, Balanced y Careful.
+- Decodificación con caché KV para generación rápida en CPU.
+- Ejecución local mediante ONNX Runtime (`ort`), sin llamadas a la nube.
+- Integración con la pipeline Mend (Mend v1 Base + Harper + reglas brasileñas + DistilBERT para homófonos).
+- No dispone de soporte de tool calling, agentes, visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Correccion en editores de texto y procesadores de texto: integracion como corrector ortografico y gramatical en tiempo real, aprovechando la compuerta de salida temprana para responder en ~40 ms cuando la frase ya es correcta.
-- Extensiones de navegador y clientes de correo: revision de mensajes antes del envio con latencia de decenas a cientos de milisegundos en CPU, sin enviar el texto a terceros.
-- Herramientas de escritura para hablantes no nativos: normalizacion de textos ESL y de escritura casual, donde el modelo se entreno especificamente para no marcar como error usos informales legitimos.
-- Preprocesado en pipelines de datos: limpieza de corpus de texto en ingles antes de alimentar otros modelos o sistemas de busqueda, ejecutandose por lotes en CPU.
-- Aplicaciones de escritorio y moviles con privacidad estricta: al funcionar con ONNX Runtime en local, el texto nunca abandona el dispositivo, lo que encaja en entornos con requisitos de confidencialidad.
-- Sistemas de gestion de contenidos y foros: correccion automatica de publicaciones y comentarios con un modo Relaxed para evitar falsos positivos en lenguaje coloquial.
-- Componente de una pipeline GEC mas amplia: combinado con reglas deterministas (Harper, reglas brasileiras) y un detector de homofonos basado en DistilBERT, como describe el autor en la pipeline completa de Mend.
+- Extensión de navegador para corrección en línea: el modelo procesa cada frase del campo de texto y, gracias a la compuerta de salida temprana, descarta las frases correctas en unos 40 ms, manteniendo la interfaz fluida.
+- Revisión de textos de estudiantes de inglés: entrenado específicamente con pares ESL, corrige errores típicos de aprendices (artículos, preposiciones, concordancia) sin reescribir en exceso el registro coloquial.
+- Corrección de correos y mensajes informales: el entrenamiento con *hard negatives* y DPO reduce la tasa de falsos positivos en escritura casual, evitando que el modelo "corrija" expresiones válidas.
+- Herramienta de escritura offline para portátiles: con 409 MB de descarga y latencias de 155-245 ms en CPU (ThinkPad T480), es viable en equipos sin GPU.
+- Preprocesado en pipelines de datos: puede normalizar y corregir grandes volúmenes de texto en inglés antes de indexarlos o entrenar otros modelos, ejecutándose en CPU con ONNX Runtime.
+- Integración en editores de código o documentación: corrige comentarios y documentación en inglés de forma local, sin enviar contenido a servicios externos, lo que resulta útil en entornos con requisitos de privacidad.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre un conjunto de 165 casos de prueba de Mend:
+| Evaluación | Resultado |
+|---|---|
+| Modelo aislado (165 casos de test Mend) | 80,2 % de errores detectados; 64,8 % de correcciones exactas; 9,5 % de falsos positivos en texto limpio (4,1 % en modo Relaxed) |
+| Pipeline completo Mend (Mend v1 Base + Harper + reglas brasileñas + DistilBERT homófonos) | 95,6 % de errores detectados; 85,7 % de correcciones exactas; 4,1 % de falsos positivos en texto limpio |
+| Latencia en CPU (ThinkPad T480) | ~155-245 ms de media; ~40 ms en frases limpias saltadas; ~60-100 ms en Apple Silicon |
 
-| Metrica | Modelo aislado | Pipeline completa de Mend |
-|---|---|---|
-| Errores detectados | 80,2 % | 95,6 % |
-| Correccion exacta | 64,8 % | 85,7 % |
-| Falsos positivos en texto limpio | 9,5 % (4,1 % en modo Relaxed) | 4,1 % |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el modelo esta disenado para inferencia en CPU con ONNX Runtime y no requiere GPU.
-- GPU recomendadas: no aplica para el caso de uso previsto; al ser ONNX INT8 podria ejecutarse en GPU con los execution providers correspondientes de ONNX Runtime, pero no se documentan requisitos.
-- Cabe en cualquier equipo consumer: el autor reporta latencias de ~155 a 245 ms de media en la CPU de un ThinkPad T480 y de ~60 a 100 ms en Apple Silicon.
-- Frases ya correctas: ~40 ms de media gracias a la compuerta de salida temprana.
-- Opciones de despliegue: ONNX Runtime (`ort`) con los tres grafos incluidos; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
-- Throughput: no disponible.
+- VRAM estimada: no requiere GPU; el modelo está cuantizado a INT8 y pensado para CPU.
+- GPU recomendadas: no aplica; puede ejecutarse en CPU. En Apple Silicon se reportan latencias de 60-100 ms.
+- Cabe en cualquier equipo consumer: 409 MB de descarga y ~250 M de parámetros en INT8.
+- Opciones de despliegue: ONNX Runtime (`ort`), integrado en la pipeline Mend. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ~155-245 ms por frase en CPU de portátil (ThinkPad T480), ~40 ms en frases limpias saltadas por la compuerta, ~60-100 ms en Apple Silicon.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Enfoque |
+| Modelo | Parámetros | Contexto | Rendimiento GEC | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Mend v1 Base (ONNX INT8) | ~250 M | no disponible | ONNX INT8 | Apache-2.0 | GEC en local con compuerta de salida temprana |
-| jbochi/coedit-base | ~250 M | no disponible | safetensors (presumible) | Apache-2.0 | Modelo base de edicion de texto del que deriva |
-| Modelos GEC tipo T5-base genericos | ~220-250 M | no disponible | variable | variable | Correccion gramatical sin optimizacion para CPU ni compuerta de salida |
+| Mend v1 Base (este modelo) | ~250 M | no disponible | 80,2 % detectado / 64,8 % exacto (test interno Mend) | Apache-2.0 | ONNX INT8 en HF |
+| `jbochi/coedit-base` (modelo base) | ~250 M | no disponible | no disponible en la información proporcionada | Apache-2.0 | HF |
+| Pipeline Mend completo (con Harper + DistilBERT) | no disponible | no disponible | 95,6 % detectado / 85,7 % exacto | Apache-2.0 (componentes variables) | Local |
 
-La comparativa con alternativas concretas de la misma categoria no esta disponible en la informacion proporcionada; los datos de la fila de coedit-base y de los T5 genericos son orientativos y no incluyen metricas comparables.
+No se dispone de datos comparativos con otros modelos GEC (p. ej. GECToR, T5-base GEC) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no debe usarse para corregir texto en castellano ni en otros idiomas.
-- Riesgo de falsos positivos: el 9,5 % en el modelo aislado (4,1 % en modo Relaxed) implica que puede modificar frases correctas, especialmente en registros informales.
-- Riesgo de alucinacion: al ser un modelo generativo seq2seq, puede introducir cambios no solicitados o reescrituras que alteren el significado original.
-- La compuerta de salida temprana depende de un umbral fijo (0,55 por defecto); ajustarlo a la baja aumenta la sensibilidad pero tambien los falsos positivos.
-- La longitud maxima de contexto no esta documentada, lo que limita la planificacion para entradas largas.
-- Los benchmarks publicados se basan en un conjunto propio de 165 casos, no en un benchmark estandar independiente; deben interpretarse con cautela.
-- Licencia Apache-2.0: permite uso comercial, pero se recomienda conservar el aviso de licencia y verificar las condiciones del modelo base.
-- El repositorio registra cero descargas y cero likes en el momento de la consulta, por lo que la validacion por parte de la comunidad es practicamente nula.
+- Solo soporta inglés; no corrige otros idiomas.
+- La longitud de contexto no está documentada, por lo que frases muy largas podrían truncarse.
+- Tasa de falsos positivos del 9,5 % en texto limpio en modo Balanced (4,1 % en Relaxed), lo que puede resultar molesto en escritura muy informal.
+- El rendimiento reportado (80,2 % / 64,8 %) proviene de un conjunto de test interno de 165 casos, no de benchmarks públicos estándar como CoNLL-2014 o BEA-2019, por lo que la comparabilidad externa es limitada.
+- El modelo está pensado para integrarse en la pipeline Mend; su uso aislado ofrece resultados inferiores al pipeline completo.
+- Riesgo de alucinación en reescrituras: al ser un modelo generativo T5, puede introducir cambios no solicitados en frases ambiguas.
+- Licencia Apache-2.0 permite uso comercial, pero conviene verificar las licencias de los componentes adicionales de la pipeline Mend (Harper, DistilBERT, reglas) si se redistribuye el conjunto.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/8bury/mend-v1-base-onnx-int8
-- Repositorio de Mend: https://github.com/8bury/mend
+- Hugging Face: https://huggingface.co/8bury/mend-v1-base-onnx-int8
 - Modelo base: https://huggingface.co/jbochi/coedit-base
+- Repositorio Mend: https://github.com/8bury/mend

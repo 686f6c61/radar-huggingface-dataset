@@ -2,97 +2,99 @@
 
 ## Resumen
 
-orcarouter-Qwen3.8-Flash-Next-Uncensored-GGUF es una cuantizacion GGUF en formato UD-Q4_K_XL del modelo abliterado orcarouter/Qwen3.8-Flash-Next-Uncensored, publicado por el usuario johnlockejrr. Se trata de un checkpoint de tipo Mixture of Experts (MoE) con capacidad vision-language (pipeline image-text-to-text) y aproximadamente 176.900 millones de parametros totales, derivado de la familia Qwen 3.8 Flash-Next. La cuantizacion esta pensada especificamente para el runtime AMD Loom sobre hardware Strix Halo y para el build de llama.cpp con decodificacion especulativa MTP de Unsloth.
+orcarouter-Qwen3.8-Flash-Next-Uncensored-GGUF es una cuantización GGUF en formato UD-Q4_K_XL del modelo orcarouter/Qwen3.8-Flash-Next-Uncensored, una variante "abliterated" (sin rechazos, con los mecanismos de negativa debilitados) de la familia Qwen3.8 Flash-Next, de arquitectura MoE y con capacidad de vision-lenguaje (pipeline image-text-to-text). Lo publica johnlockejrr, autor de packs de cuantización para AMD Loom, Unsloth y llama.cpp.
 
-El modelo resuelve el problema de ejecutar un MoE de gran tamano con capacidades multimodales en equipos de consumo o estaciones con memoria unificada, manteniendo un mapa de tipos de tensor alineado con el catalogo oficial de Loom. Frente a un Q4_K_M estandar, esta version emplea una mezcla Q4_K/Q5_1 para los expertos, Q8_0/F32/BF16 para atencion, embeddings y expertos compartidos, y promueve las proyecciones del indexer de atencion dispersa a BF16.
+El pack está diseñado específicamente para ejecutarse en hardware AMD Strix Halo mediante el runtime Loom, y también para llama.cpp con decodificación especulativa MTP (multi-token prediction). El checkpoint de texto se distribuye en cinco ficheros GGUF divididos (unos 104 GB en total) y se acompaña de un proyector de visión en F16 (unos 0,9 GB). Los pesos completos declarados en el Hub son 176.943.899.520 parámetros, lo que lo sitúa en la categoría de modelos MoE de gran escala.
 
-La relevancia actual radica en que permite desplegar un modelo de casi 177.000 millones de parametros con vision en un formato de aproximadamente 104 GB, con decodificacion especulativa mediante un cabezal MTP separado y con rendimiento medido en Strix Halo de hasta 40 tok/s en un solo stream. La licencia es Apache-2.0, aunque el caracter abliterated/uncensored limita su uso responsable a investigacion y entornos locales controlados.
+Su relevancia actual radica en que ofrece una ruta práctica para ejecutar localmente un modelo MoE multimodal de casi 177.000 millones de parámetros en un equipo de escritorio con memoria unificada (Strix Halo), con un layout de cuantización alineado con el catálogo de Loom, y con el añadido de ser una variante sin censura orientada a investigación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atencion dispersa (indexer) y vision-language; derivado de Qwen3.8 Flash-Next |
-| Parametros totales | 176.943.899.520 |
+| Arquitectura | MoE (mixture of experts) con atención dispersa e indexador; vision-lenguaje (image-text-to-text) |
+| Parametros totales | 176.943.899.520 (metadatos del Hub) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 32.768 tokens en la configuracion de referencia (`-c 32768`) |
-| Tipos de cuantizacion | UD-Q4_K_XL (Q4_K/Q5_1 en expertos MoE; Q8_0/F32/BF16 en atencion, HC, expertos compartidos y embeddings; BF16 en `indexer.{k,q}_proj`; IQ4_NL en `per_layer_token_embd`); proyector visual en F16 |
+| Longitud de contexto | no disponible en la información del pack (el ejemplo de llama-server usa `-c 32768`) |
+| Tipos de cuantizacion | UD-Q4_K_XL (mezcla Q4_K/Q5_1 en expertos MoE; Q8_0/F32/BF16 en atención, HC, expertos compartidos y embeddings; `indexer.{k,q}_proj` en BF16; `per_layer_token_embd` en IQ4_NL); proyector de visión en F16 |
 | Idiomas soportados | en, zh |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (checkpoint dividido en 5 partes) + `mmproj` F16 + cabezal MTP Q8_0 separado |
+| Formato de pesos | GGUF dividido en 5 shards (~104 GB) + `mmproj` F16 (~0,9 GB); repo total 112,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE de la familia Qwen 3.8 Flash-Next, con atencion dispersa implementada mediante un modulo `indexer` con proyecciones `k_proj` y `q_proj`, y con embeddings por capa (`per_layer_token_embd`). La variante publicada aqui es una cuantizacion, no un reentrenamiento: el autor parte de un checkpoint Uncensored en Q8_0, aplica `llama-quantize` con una imatrix de Unsloth y un mapa de tipos UD, y eleva las proyecciones del indexer a BF16 para que los tamanos de byte coincidan con el catalogo de Loom. No es un Q4_K_M reetiquetado; el autor indica explicitamente que un Q4_K_M estandar no encaja con dicho catalogo.
+El modelo base es un transformer de tipo MoE con atención dispersa (sparse attention) y un módulo indexador (`indexer.{k,q}_proj`) que selecciona tokens relevantes; el pack sube esos proyectores a BF16 para respetar los tamaños de byte del catálogo Loom. Incluye un proyector de visión separado (`mmproj`), lo que confirma su naturaleza multimodal image-text-to-text. La cuantización se generó a partir de un checkpoint Q8_0 de la variante Uncensored, aplicando `llama-quantize` con una imatrix de Unsloth y el mapa de tipos UD-Q4_K_XL, y después elevando los proyectores del indexador a BF16. No es un Q4_K_M estándar, sino un retarget específico para el catálogo de Loom.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo base. La unica innovacion tecnica documentada en esta ficha es la decodificacion especulativa mediante un cabezal MTP (`mtp-Qwen3.8-Flash-Next-Q8_0.gguf`) que se carga aparte y se activa con `--spec-type draft-mtp --spec-draft-n-max 2` en el build de llama.cpp de Unsloth.
+El modelo base es una versión "abliterated" de Qwen3.8 Flash-Next, es decir, con las direcciones de rechazo suprimidas en el ajuste. No se proporcionan en la información disponible datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. La innovación técnica destacable del pack es el soporte de decodificación especulativa mediante MTP: se usa una cabeza borrador `mtp-Qwen3.8-Flash-Next-Q8_0.gguf` de Unsloth con `--spec-type draft-mtp` y `--spec-draft-n-max 2` en llama.cpp.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en ingles y chino.
-- Razonamiento y respuesta a instrucciones heredados del modelo base Qwen 3.8 Flash-Next.
-- Procesamiento de imagenes: el pipeline es image-text-to-text y se sirve con el proyector `mmproj-Qwen3.8-Flash-Next-Uncensored-F16.gguf`.
-- Decodificacion especulativa MTP para acelerar la generacion en llama.cpp.
-- Compatibilidad con el runtime AMD Loom y su catalogo Flash-Next en Strix Halo.
-- Servido multi-slot con `-np 4` y `--kv-unified` para atender peticiones concurrentes.
-- Comportamiento abliterated: se han debilitado los rechazos del modelo original.
-- No se documenta soporte explicito de tool calling ni de function calling en la informacion disponible.
+- Generación de texto conversacional en inglés y chino.
+- Comprensión de imágenes y texto combinados (pipeline image-text-to-text) mediante el proyector `mmproj` F16.
+- Razonamiento de múltiples pasos y conversaciones multi-turno (soporte de plantilla Jinja con `--jinja`).
+- Decodificación especulativa con cabeza MTP para acelerar la generación.
+- Ejecución local en memoria unificada de Strix Halo mediante Loom, y en GPU/CPU mediante llama.cpp.
+- Variante sin censura: los mecanismos de negativa están debilitados, lo que permite respuestas a peticiones que el modelo base rechazaría.
+- No se documentan en la información disponible capacidades de tool calling, function calling ni modo "thinking" explícito (etiquetas think).
 
 ## Casos de uso
 
-- Inferencia local multimodal en estaciones Strix Halo: el modelo se sirve con Loom o llama.cpp apuntando a la parte `00001` del checkpoint y al `mmproj` F16, permitiendo describir imagenes y mantener conversaciones sin salir del equipo.
-- Procesamiento por lotes de documentos con imagenes: gracias al pipeline image-text-to-text y a la ventana de 32.768 tokens, se pueden extraer descripciones o resumenes de capturas, diagramas y figuras en pipelines automatizados.
-- Servicio multiusuario de bajo coste: con `-np 4` y `--kv-unified` se atienden cuatro streams concurrentes con un agregado medido de aproximadamente 76 tok/s en Loom sobre Strix Halo.
-- Investigacion sobre alineacion y seguridad: al ser un modelo abliterated, sirve para estudiar como se comporta un MoE grande sin capas de rechazo y para evaluar tecnicas de mitigacion externas.
-- Prototipado de asistentes en ingles y chino: el soporte bilingue declarado cubre casos de atencion al cliente o documentacion tecnica en ambos idiomas.
-- Evaluacion de decodificacion especulativa: el par checkpoint + cabezal MTP permite medir la ganancia de `draft-mtp` frente a generacion autoregresiva estandar en hardware con memoria unificada.
-- Despliegue en pipelines de investigacion que requieran pesos GGUF portables entre llama.cpp y Loom sin recompilar el modelo.
+- Investigación sobre alineación y seguridad: el modelo permite estudiar el comportamiento de un MoE multimodal con los rechazos suprimidos, comparando respuestas frente a la versión alineada del mismo modelo base.
+- Ejecución local de un MoE multimodal de gran escala en Strix Halo: con ~104 GB de checkpoint y memoria unificada, se puede servir el modelo con Loom a ~40 tok/s en un solo stream, sin depender de la nube.
+- Servicio de chat multiusuario en local: el ejemplo de llama.cpp usa `-np 4` con `--kv-unified` y `-c 32768`, permitiendo atender cuatro slots concurrentes con contexto compartido en un equipo de escritorio.
+- Procesamiento de documentos con imágenes: al ser image-text-to-text, puede extraer información de capturas, diagramas o documentos escaneados y responder preguntas sobre ellos en inglés o chino.
+- Generación de código y asistencia técnica en entornos aislados: útil cuando se requiere un modelo local sin restricciones de red y con licencia Apache-2.0 para integración en herramientas internas.
+- Evaluación de cuantizaciones: el pack sirve como referencia para comparar el rendimiento de UD-Q4_K_XL en Loom frente a llama.cpp (decode ~40 vs ~29 tok/s, prefill ~1450 vs ~530 tok/s en Strix Halo).
+- Prototipado de pipelines multimodales con decodificación especulativa MTP: permite medir el impacto de la cabeza borrador en latencia y throughput antes de pasar a producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor si publica mediciones de throughput en Strix Halo comparando Loom con llama.cpp (build de Unsloth):
+No se han publicado resultados de benchmarks en la información disponible.
+
+Los únicos datos de rendimiento proporcionados son de inferencia en AMD Strix Halo (omp):
 
 | Metrica | Loom | llama.cpp (Unsloth) |
 |---|---:|---:|
-| Decodificacion (1 stream) | ~40 tok/s | ~29 tok/s |
+| Decode (1 stream) | ~40 tok/s | ~29 tok/s |
 | Agregado 4 streams | ~76 tok/s | ~40 tok/s |
 | Prefill (~6,2k tokens) | ~1450 tok/s | ~530 tok/s |
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el checkpoint completo ocupa aproximadamente 104 GB, mas unos 0,9 GB del proyector visual F16 y el cabezal MTP Q8_0 adicional; se necesita un sistema con al menos ~110 GB de memoria disponible para cargar todo.
-- GPU recomendadas: el caso objetivo declarado es AMD Strix Halo con memoria unificada; en el lado NVIDIA harian falta configuraciones con 128 GB o mas (por ejemplo, multiples A100/H100 o H200), ya que una sola GPU de 80 GB no aloja el checkpoint completo.
-- GPU de consumo: no cabe en ninguna GPU consumer actual (RTX 4090 con 24 GB, etc.) por el tamano del checkpoint; solo es viable en equipos con memoria unificada grande como Strix Halo.
-- Opciones de despliegue: llama.cpp (build de Unsloth con soporte MTP) y runtime AMD Loom; el autor no menciona vLLM, TGI ni Ollama para este formato.
-- Latencia y throughput: medidos en Strix Halo, aproximadamente 40 tok/s en decodificacion de un stream con Loom, 76 tok/s agregados con 4 streams y 1450 tok/s de prefill a ~6,2k tokens.
+- VRAM/memoria estimada: ~104 GB para el checkpoint de texto UD-Q4_K_XL más ~0,9 GB del proyector de visión; el repo completo ocupa 112,2 GB. No cabe en GPU consumer de VRAM discreta (24 GB o menos).
+- GPU recomendadas: AMD Strix Halo (memoria unificada, objetivo principal del pack con Loom); en el ecosistema NVIDIA, se requeriría un sistema con al menos 128 GB de memoria (varias A100/H100 o memoria unificada tipo Grace Hopper). No se especifican GPUs concretas en la información disponible.
+- GPU consumer: no cabe en RTX 4090, RTX 3090 ni similares por tamaño del checkpoint.
+- Opciones de despliegue: AMD Loom (con el paquete compañero `orcarouter-Qwen3.8-Flash-Next-Uncensored-loom`), llama.cpp build de Unsloth con MTP (`llama-server`), y presumiblemente cualquier runtime GGUF compatible con MoE y shards; no se mencionan vLLM, Ollama ni TGI en la información disponible.
+- Latencia y throughput: en Strix Halo, ~40 tok/s decode en un stream y ~76 tok/s agregados con 4 streams en Loom; ~29 y ~40 tok/s respectivamente en llama.cpp; prefill de ~6,2k tokens a ~1450 tok/s (Loom) y ~530 tok/s (llama.cpp).
+- Nota de configuración: usar `--kv-unified` junto con `-np 4`; de lo contrario cada slot recibe `ctx/np` y los prompts largos fallan.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| orcarouter-Qwen3.8-Flash-Next-Uncensored-GGUF (esta ficha) | 176,9 B | 32.768 | GGUF UD-Q4_K_XL dividido | Apache-2.0 | Abliterated, vision, optimizado para Loom y MTP |
-| orcarouter/Qwen3.8-Flash-Next-Uncensored | 176,9 B (heredado) | no disponible | safetensors (base) | Apache-2.0 | Modelo base sin cuantizar, mismo caracter uncensored |
-| unsloth/Qwen3.8-Flash-Next-GGUF | 176,9 B (heredado) | no disponible | GGUF UD-Q4_K_XL | Apache-2.0 (heredada) | Version no abliterated; mismo layout de tipos de tensor |
+| orcarouter-Qwen3.8-Flash-Next-Uncensored-GGUF (este) | 176.943.899.520 | no disponible | Si (image-text-to-text) | Apache-2.0 | GGUF UD-Q4_K_XL, 5 shards + mmproj |
+| orcarouter/Qwen3.8-Flash-Next-Uncensored | no disponible | no disponible | Si | Apache-2.0 | Modelo base sin cuantizar |
+| unsloth/Qwen3.8-Flash-Next-GGUF | no disponible | no disponible | no disponible | no disponible | GGUF UD-Q4_K_XL y cabeza MTP Q8_0 |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+La diferencia principal frente al GGUF de Unsloth es el origen: este pack parte del checkpoint Uncensored (abliterated) y no del modelo alineado, además de elevar los proyectores del indexador a BF16 para el catálogo de Loom. Frente al modelo base, el pack reduce el tamaño a ~104 GB y añade el proyector de visión. No se dispone de datos de benchmarks que permitan comparar rendimiento entre ellos.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated/uncensored: los rechazos estan debilitados, por lo que puede producir contenido que el modelo original bloquearia; el autor lo restringe a investigacion y uso local.
-- No hay evaluaciones de sesgo ni de seguridad publicadas para esta cuantizacion.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado tasas de error.
-- Idiomas limitados a ingles y chino; el castellano no esta declarado como soportado.
-- Ventana de contexto de 32.768 tokens en la configuracion recomendada; no se documenta una extension mayor.
-- Requiere hardware con memoria unificada o multi-GPU de gran capacidad; no es desplegable en GPU consumer.
-- El checkpoint esta dividido en 5 partes y exige apuntar el runtime a la parte `00001`; un uso incorrecto de las partes produce errores de carga.
-- El cabezal MTP es un artefacto separado de Unsloth y debe descargarse aparte para aprovechar la decodificacion especulativa.
-- La licencia Apache-2.0 se hereda del modelo base, pero el uso comercial de una variante uncensored exige anadir salvaguardas propias.
+- Modelo sin censura (abliterated): los mecanismos de negativa están debilitados; puede producir contenido que el modelo base rechazaría. El autor lo restringe a investigación y uso local, y recomienda añadir salvaguardas propias en cualquier despliegue.
+- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad ni benchmarks; al ser una variante abliterated, la alineación puede verse degradada.
+- Idiomas: solo se declaran inglés y chino; el rendimiento en castellano no está documentado.
+- Licencia Apache-2.0 heredada del modelo base; el uso comercial es permisivo, pero la ausencia de salvaguardas traslada la responsabilidad legal y ética al desplegador.
+- Requisitos de memoria muy altos (~104 GB): no es viable en GPU consumer ni en equipos con menos de ~128 GB de memoria unificada.
+- Contexto: no se documenta la longitud máxima; el ejemplo usa 32768 tokens, pero no se confirma como límite del modelo.
+- Configuración delicada en llama.cpp: sin `--kv-unified` con `-np 4`, los prompts largos fallan.
+- La cabeza MTP no forma parte de este repo: hay que descargarla de Unsloth para usar decodificación especulativa.
+- El pack está optimizado para el catálogo de Loom; usar un Q4_K_M estándar provocaría discrepancias con ese catálogo.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/johnlockejrr/orcarouter-Qwen3.8-Flash-Next-Uncensored-GGUF
+- Hugging Face del pack: https://huggingface.co/johnlockejrr/orcarouter-Qwen3.8-Flash-Next-Uncensored-GGUF
 - Modelo base: https://huggingface.co/orcarouter/Qwen3.8-Flash-Next-Uncensored
-- Paquete Loom complementario: https://huggingface.co/johnlockejrr/orcarouter-Qwen3.8-Flash-Next-Uncensored-loom
+- Paquete compañero Loom: https://huggingface.co/johnlockejrr/orcarouter-Qwen3.8-Flash-Next-Uncensored-loom
 - GGUF de referencia de Unsloth: https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF
-- Cabezal MTP: https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF (archivo `mtp-Qwen3.8-Flash-Next-Q8_0.gguf`)
-- Apoyo al autor: https://ko-fi.com/johnlockejrr
+- Cabeza MTP (Unsloth): https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF (fichero `mtp-Qwen3.8-Flash-Next-Q8_0.gguf`)
+- Apoyo al autor (Ko-fi): https://ko-fi.com/johnlockejrr

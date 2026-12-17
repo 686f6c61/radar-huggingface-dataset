@@ -2,117 +2,127 @@
 
 ## Resumen
 
-AranPredicts es un modelo de clasificación financiera publicado por el usuario TheHuggerFacer en Hugging Face. Se presenta como un modelo de elección múltiple (multiple-choice) que, dada una pregunta, un pasaje financiero y entre 2 y 16 opciones, devuelve la opción mejor puntuada junto con un índice y una puntuación por candidato. Está orientado a tres tareas concretas: identificación de eventos corporativos (EDT), clasificación de la postura de política monetaria de la Reserva Federal (FOMC) y análisis de sentimiento de titulares hacia una entidad nombrada (SEntFiN).
+AranPredicts es un modelo de tipo multiple-choice publicado por el usuario TheHuggerFacer en Hugging Face, orientado a tareas financieras: identificacion de eventos corporativos, clasificacion de la postura de politica monetaria de bancos centrales y analisis de sentimiento hacia entidades nombradas en titulares financieros. Recibe un pasaje y entre 2 y 16 opciones, y devuelve la opcion seleccionada, su indice y una puntuacion por candidato (no calibrada).
 
-El modelo parte de los pesos y el tokenizador de Qwen3.5-9B, según declara el propio autor, con parámetros, tokenizador, configuración y código de inferencia modificados. El repositorio ocupa 16,1 GB y los metadatos del Hub reportan 7.983.937.906 parámetros de pesos completos. Requiere `transformers==5.5.4` y carga con `trust_remote_code=True`, ya que incluye código propio de modelado.
+El modelo se distribuye en formato safetensors con codigo personalizado (`trust_remote_code=True`) y requiere `transformers==5.5.4`. Los metadatos del Hub indican 7.981.939.473 parametros, lo que lo situa en la categoria de modelos de aproximadamente 8B, con un tamano de repositorio de 32,1 GB y una descarga de aproximadamente 16,1 GB. Su relevancia practica radica en que el autor publica una evaluacion detallada sobre SEntFiN (14.318 pares titular-entidad) que incluye control de sensibilidad al orden de las opciones, un aspecto habitualmente omitido en este tipo de modelos.
 
-Su relevancia es acotada: es un modelo de nicho, sin descargas ni likes en el momento de la consulta, con licencia no especificada en los metadatos y con un conjunto de evaluaciones limitado a tres tareas de clasificación. Resulta interesante como ejemplo de adaptación de un modelo base grande a tareas de decisión financiera con formato de elección múltiple, pero no debe confundirse con un modelo generativo de propósito general.
+La ficha se elabora a partir de la informacion disponible en el Hub y en la model card; no se dispone de paper, blog tecnico ni repositorio de codigo independiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Qwen3.5-9B (pesos y tokenizador modificados); cabecera de elección múltiple |
-| Parametros totales | 7.983.937.906 (según metadatos del Hub) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 1.024 tokens en la evaluación (pasajes truncados para encajar con todas las opciones); contexto nativo del modelo base no disponible |
-| Tipos de cuantizacion | no disponible (el ejemplo usa `dtype="auto"` y bf16 en CUDA) |
-| Idiomas soportados | en (inglés) |
-| Licencia | no disponible en los metadatos; el modelo base Qwen3.5-9B se distribuye bajo Apache 2.0 según el archivo LICENSE-QWEN del repo |
+| Arquitectura | no disponible (modelo de transformers con codigo personalizado; no se detalla si es transformer denso, MoE u otra) |
+| Parametros totales | 7.981.939.473 (metadatos del Hub) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (solo se distribuyen pesos safetensors; no se mencionan GGUF, AWQ, GPTQ ni similares) |
+| Idiomas soportados | en (ingles) |
+| Licencia | no disponible |
 | Formato de pesos | safetensors |
 | Pipeline | multiple-choice |
-| Librería | transformers 5.5.4 (requiere `trust_remote_code=True`) |
-| Tamaño del repositorio | 16,1 GB |
+| Libreria | transformers (version recomendada 5.5.4) |
+| Tamano del repositorio | 32,1 GB (descarga aproximada de 16,1 GB) |
+| Requiere codigo remoto | si (`trust_remote_code=True`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre Qwen3.5-9B: el autor declara haber modificado los parámetros, los marcadores del tokenizador, la configuración y el código de inferencia. La interfaz expuesta es `AutoModelForMultipleChoice` con un método `predict` que recibe pregunta, estado (pasaje), lista de opciones y una semilla, y devuelve la opción elegida, su índice y las puntuaciones de todas las alternativas en el orden suministrado. Las puntuaciones no están calibradas, por lo que solo son comparables dentro de una misma consulta.
+La informacion disponible no detalla la arquitectura interna del modelo: la model card no especifica si se trata de un transformer denso, un modelo con mezcla de expertos, una arquitectura hibrida o un modelo derivado de otro checkpoint. Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF, DPO u otras fases de ajuste. El unico dato estructural relevante es que el modelo expone una interfaz de multiple-choice mediante un metodo `predict` propio implementado en `modeling_aranpredicts.py`, que acepta un parametro `steps` (por defecto 5, con opcion de `steps=1` para inferencia mas rapida), un parametro `seed` y un parametro `readout` con valores `candidate` (por defecto) y `mean`.
 
-El proceso de puntuación descrito en la model card emplea por defecto cinco pasos, cinco arranques, guía (guidance) de 7 y una lectura de candidato; con `steps=1` se obtiene una predicción más rápida. No se detalla en la información disponible el volumen de tokens de entrenamiento, la composición del dataset ni si hubo RLHF, DPO u otras fases de alineamiento. Tampoco se especifica si se aplicó ajuste fino supervisado sobre las tres tareas evaluadas o un entrenamiento conjunto.
+La model card indica que la version publicada corresponde a "regular inference only", y que existen resultados etiquetados como "Private architecture" que son solo para comparacion y no se pueden reproducir con la descarga. Esto sugiere que el autor mantiene una variante no publica con un esquema de inferencia distinto, pero no se aportan detalles tecnicos sobre en que consiste. La evaluacion sobre SEntFiN se realizo con cinco arranques y guia 7 (five starts and guidance 7), lo que apunta a un procedimiento de muestreo o busqueda iterativa en lugar de una simple pasada forward, aunque no se documenta el mecanismo exacto.
 
 ## Capacidades
 
-- Clasificación de elección múltiple con entre 2 y 16 opciones por consulta.
-- Identificación de eventos corporativos (EDT) a partir de un pasaje financiero.
-- Clasificación de la postura de política monetaria de la Fed (hawkish, neutral, dovish) en comunicados del FOMC.
-- Análisis de sentimiento de titulares hacia una entidad nombrada (SEntFiN).
-- Devolución de puntuaciones por opción, útiles para comparar alternativas dentro de una misma consulta.
-- Control de la semilla de muestreo para reproducibilidad.
-- Modo rápido con `steps=1` frente al modo por defecto de cinco pasos.
-- Capacidad multilingüe: no disponible; el modelo declara únicamente inglés.
-- Tool calling, agentes, visión, audio o modo de razonamiento explícito: no disponibles en la información proporcionada.
+- Clasificacion multiple-choice sobre texto financiero con entre 2 y 16 opciones por consulta.
+- Identificacion del evento anunciado por una empresa a partir de un pasaje.
+- Clasificacion de la postura de politica monetaria de comunicados de bancos centrales (por ejemplo, hawkish, neutral, dovish).
+- Analisis de sentimiento hacia una entidad nombrada en titulares financieros, con la posibilidad de especificar la entidad de interes en la pregunta cuando aparecen varias.
+- Devolucion de la opcion elegida, su indice base cero y una puntuacion por cada opcion en el orden suministrado; las puntuaciones no estan calibradas.
+- Control de sensibilidad al orden: la evaluacion publicada mide el cambio de eleccion al reordenar las opciones.
+- Inferencia configurable en coste: `steps=1` para prediccion rapida y `steps=5` (por defecto) para mayor calidad.
+- No se documentan capacidades de generacion libre de texto, razonamiento multi-paso, tool calling, agentes, vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Clasificación de comunicados del FOMC: introducir el texto del comunicado como pasaje y las opciones hawkish, neutral y dovish para obtener la postura dominante; útil en sistemas de seguimiento de política monetaria que necesitan etiquetar automáticamente cientos de comunicados históricos.
-- Detección de eventos corporativos en notas de prensa: pasar el comunicado y un conjunto de opciones de eventos (resultados, dividendo, fusión, cambio de consejero delegado) para etiquetar el anuncio; encaja en pipelines de ingesta de noticias financieras.
-- Análisis de sentimiento por entidad en titulares: dada una frase que menciona varias empresas, indicar la entidad de interés en la pregunta y ofrecer opciones positivo, negativo y neutro; el modelo puntúa cada opción y devuelve la mejor.
-- Enriquecimiento de bases de datos de noticias: procesar titulares en lote y almacenar la etiqueta predicha junto con las puntuaciones para permitir revisiones posteriores y análisis de estabilidad.
-- Filtrado previo en investigación cuantitativa: usar las etiquetas como señal descriptiva para segmentar corpus de noticias antes de un análisis manual o estadístico, sin asumir capacidad predictiva sobre precios.
-- Evaluación de la robustez frente al orden de opciones: repetir la misma consulta con opciones reordenadas y comparar la predicción para detectar casos inestables antes de automatizar una decisión.
-- Clasificación de titulares con múltiples entidades: formular la pregunta nombrando explícitamente la empresa objetivo, como recomienda la model card, para reducir ambigüedad en frases con varias compañías.
+- Clasificacion de sentimiento hacia entidades en titulares financieros: el modelo recibe el titular y una pregunta que nombra la entidad objetivo, junto con opciones positivo/neutral/negativo, y devuelve la etiqueta y su puntuacion. Es adecuado porque la evaluacion publicada sobre SEntFiN cubre exactamente este escenario con 14.318 pares titular-entidad.
+- Monitorizacion de comunicados de bancos centrales: se introduce el parrafo del comunicado y opciones de postura (hawkish, neutral, dovish) para obtener una clasificacion automatica y trazable con indice y puntuaciones por opcion.
+- Deteccion de eventos corporativos en noticias: a partir de un pasaje que describe un anuncio, el modelo selecciona entre opciones de tipo de evento (resultados, fusion, ampliacion de capital, cambio de consejero, etc.), util en pipelines de extraccion de eventos para bases de datos financieras.
+- Enrutamiento y triaje de noticias en un agregador: clasificar cada noticia en categorias mutuamente excluyentes antes de asignarla a un analista o a un flujo de procesamiento posterior, aprovechando que el modelo admite hasta 16 opciones.
+- Control de calidad de etiquetado humano: usar las puntuaciones por opcion como senal para detectar discrepancias entre la etiqueta anotada por un analista y la prediccion del modelo, y priorizar revisiones manuales en los casos de menor margen entre opciones.
+- Evaluacion comparativa de modelos en tareas financieras: el protocolo publicado (orden fijo frente a orden aleatorio, con recuento de cambios de eleccion) sirve como plantilla reproducible para medir la robustez de otros clasificadores multiple-choice en el mismo dominio.
+- Analisis de pares con entidades contrastadas: en titulares con dos entidades y etiquetas distintas, el modelo puede consultarse por separado para cada entidad, si bien la evaluacion muestra un rendimiento limitado en este caso (41,35% de acierto en ambos en el orden fijo).
 
 ## Benchmarks y rendimiento
 
-Los datos de la model card comparan AranPredicts con Arbiter-8B en tres tareas. Cada columna usa una única configuración para las tres tareas y el formato de entrada propio de AranPredicts.
+Los unicos resultados publicados corresponden a la evaluacion sobre SEntFiN (14.318 pares titular-entidad unicos extraidos de 10.679 titulares, con duplicados colapsados y etiquetas conflictivas excluidas). La comparacion se realizo frente a Arbiter-8B v0.5, reutilizando sus predicciones guardadas.
 
-| Tarea | Ítems | AranPredicts, un paso | AranPredicts, por defecto | Arbiter, reportado |
-|---|---:|---:|---:|---:|
-| EDT · Eventos corporativos | 1.933 | 96,38% | 96,90% | 94,2% |
-| FOMC · Postura de política | 496 | 67,94% | 68,35% | 67,5% |
-| SEntFiN · Sentimiento por entidad | 14.318 | 77,29% | 77,22% | 76,4% |
-
-Auditoría del orden de opciones (una permutación aleatoria por ítem, con remapeo de predicciones):
-
-| Tarea | Precisión original | Precisión con orden aleatorio | Predicción cambiada |
+| Modelo | Precision orden fijo | Precision orden aleatorio | Cambios de eleccion |
 |---|---:|---:|---:|
-| EDT | 96,90% | 96,48% | 45 / 1.933 (2,33%) |
-| FOMC | 68,35% | 65,73% | 34 / 496 (6,85%) |
-| SEntFiN | 77,22% | 77,36% | 284 / 14.318 (1,98%) |
+| AranPredicts, 5 pasos (por defecto) | 11.796 (82,39%) | 11.753 (82,09%) | 383 (2,67%) |
+| AranPredicts, 1 paso | 11.796 (82,39%) | 11.763 (82,16%) | 381 (2,66%) |
+| AranPredicts, 5 pasos, lectura `mean` | 11.790 (82,34%) | 11.753 (82,09%) | 388 (2,71%) |
+| AranPredicts, 1 paso, lectura `mean` | 11.797 (82,39%) | 11.775 (82,24%) | 393 (2,74%) |
+| Arbiter-8B v0.5 | 10.947 (76,46%) | 11.238 (78,49%) | 878 (6,13%) |
 
-El propio autor advierte de que la comparabilidad con Arbiter es imperfecta: no pudo verificar la identidad exacta de las filas frente a un manifiesto de ítems de Arbiter y, en SEntFiN, evaluó 14.318 pares titular-entidad únicos frente a los 14.329 reportados por Arbiter. Además, al puntuar las 14.405 anotaciones fuente (incluyendo duplicados y juicios en conflicto) obtuvo 77,14% con la configuración por defecto. Las cifras de FOMC muestran una sensibilidad notable al orden de las opciones: 21 predicciones correctas pasaron a erróneas y 8 erróneas pasaron a correctas al reordenar.
+Desglose por subgrupo (orden fijo y orden aleatorio):
+
+| Grupo | N | AranPredicts fijo | Arbiter fijo | AranPredicts aleatorio | Arbiter aleatorio |
+|---|---:|---:|---:|---:|---:|
+| Una entidad | 7.843 | 85,31% | 80,01% | 85,21% | 81,82% |
+| Varias entidades, misma etiqueta | 3.659 | 84,42% | 77,78% | 84,26% | 80,32% |
+| Varias entidades, etiquetas distintas | 2.816 | 71,59% | 64,84% | 70,56% | 66,83% |
+| Recall positivo | 5.054 | 86,96% | 93,93% | 86,70% | 91,51% |
+| Recall neutral | 5.466 | 76,31% | 50,37% | 75,38% | 57,74% |
+| Recall negativo | 3.798 | 85,04% | 90,76% | 85,60% | 91,02% |
+| Ambas entidades correctas en pares contrastados | 948 | 41,35% | 25,63% | 40,40% | 29,54% |
+| Misma prediccion en pares contrastados (menor es mejor) | 948 | 50,21% | 65,72% | 50,00% | 60,44% |
+
+Resultados de la variante "Private architecture" (solo comparacion, no reproducible con la descarga):
+
+| Lectura | Precision orden fijo | Precision orden aleatorio | Cambios de eleccion |
+|---|---:|---:|---:|
+| `candidate` | 11.789 (82,34%) | 11.756 (82,11%) | 412 (2,88%) |
+| `mean` | 11.782 (82,29%) | 11.756 (82,11%) | 421 (2,94%) |
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks generales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Peso del repositorio: 16,1 GB en safetensors; la descarga completa ronda esa cifra y hay que reservar memoria adicional para la inferencia.
-- VRAM estimada: no disponible de forma explícita; con ~8.000 millones de parámetros, en bf16 se necesitan aproximadamente 16 GB solo para los pesos, más memoria para activaciones y el proceso de puntuación de múltiples opciones.
-- GPU recomendadas: no disponibles en la información proporcionada. Por tamaño, encaja en GPUs con 24 GB o más (por ejemplo, RTX 4090, A100 40 GB, H100) si se mantiene bf16; en GPUs de 16 GB probablemente requiera cuantización o descarga parcial.
-- ¿Cabe en GPU de consumo? No confirmado. El ejemplo de la model card usa `dtype="auto"` y mueve el modelo a CUDA si hay soporte bf16, pero no se documenta el consumo real.
-- Opciones de despliegue: el ejemplo oficial usa `transformers==5.5.4` con `trust_remote_code=True` y `AutoModelForMultipleChoice`. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput: no disponibles. El modo `steps=1` se ofrece como alternativa más rápida al modo por defecto de cinco pasos, pero no se publican tiempos.
+- VRAM estimada para inferencia: no disponible de forma explicita. Con 7.981.939.473 parametros, en bf16 los pesos ocupan aproximadamente 16 GB, lo que coincide con la descarga indicada de 16,1 GB; a esa cifra hay que sumar memoria para activaciones, tokenizador y el proceso de inferencia, por lo que se necesita holgura adicional.
+- GPU recomendadas: no se especifican. Por tamano de pesos en bf16, encajan GPU de 24 GB o mas (por ejemplo, RTX 4090, A6000) con margen limitado, y GPU de 40-80 GB (A100, H100) para mayor comodidad y lotes mayores.
+- Cabe en GPU de consumo: previsiblemente si en tarjetas de 24 GB en bf16 con cuidado en el uso de memoria, aunque el autor no lo confirma; no se documentan cuantizaciones que reduzcan el requisito.
+- Opciones de despliegue: la model card solo documenta el uso con `transformers==5.5.4` y `AutoModelForMultipleChoice` con `trust_remote_code=True`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, y la ausencia de pesos GGUF o cuantizados limita estas alternativas.
+- Latencia y throughput: no disponibles. La model card indica que `steps=1` produce una prediccion mas rapida que el valor por defecto de 5 pasos.
+- Nota operativa: el codigo de inferencia es personalizado; la model card recomienda revisar `modeling_aranpredicts.py` antes de habilitar codigo remoto y fijar `revision` en ambos loaders a un mismo commit revisado para despliegues reproducibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tareas evaluadas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| AranPredicts | 7.983.937.906 | 1.024 tokens en evaluación | EDT, FOMC, SEntFiN | no disponible (base Apache 2.0) | Hugging Face, repo de 16,1 GB |
-| Arbiter-8B | ~8B (según nombre) | no disponible | EDT, FOMC, SEntFiN | no disponible | Hugging Face (ternary/Arbiter-8B) |
-| Qwen3.5-9B (base) | ~9B (según nombre) | no disponible | no aplica (modelo generativo) | Apache 2.0 | Hugging Face (Qwen/Qwen3.5-9B) |
+| Modelo | Parametros | Contexto | SEntFiN orden fijo | SEntFiN orden aleatorio | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| AranPredicts | 7.981.939.473 | no disponible | 82,39% | 82,09% | no disponible | Hugging Face, safetensors, codigo remoto |
+| Arbiter-8B v0.5 | no disponible en la informacion (la denominacion indica 8B) | no disponible | 76,46% | 78,49% | no disponible | Hugging Face (ternary/Arbiter-8B) |
+| Otros modelos de clasificacion financiera multiple-choice | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación directa con Arbiter-8B es la más pertinente porque comparte las tres tareas de evaluación y el formato de elección múltiple. AranPredicts supera a Arbiter en las tres tareas según los datos del autor, aunque con las salvedades de comparabilidad ya señaladas. Qwen3.5-9B se incluye como referencia del modelo base, no como alternativa funcional para estas tareas.
+La unica comparacion publicada es frente a Arbiter-8B v0.5, con resultados de SEntFiN. AranPredicts obtiene ventaja en precision global y en recall neutral, mientras que Arbiter-8B v0.5 obtiene mayor recall en positivo y negativo en ambos ordenes. No se dispone de comparaciones con modelos de la misma categoria fuera de ese par.
 
 ## Limitaciones y advertencias
 
-- Las evaluaciones miden clasificación de texto; no aportan evidencia sobre precios futuros ni rendimientos de trading, como advierte el propio autor.
-- Las puntuaciones no están calibradas: solo son comparables dentro de una misma consulta.
-- Sensibilidad al orden de las opciones, especialmente en FOMC: el 6,85% de las predicciones cambió al reordenar, y el paso de 68,35% a 65,73% de precisión indica fragilidad en esa tarea.
-- Contexto limitado a 1.024 tokens en la evaluación, con truncado de pasajes largos; pasajes más extensos pueden perder información relevante.
-- Solo inglés; no hay soporte multilingüe declarado.
-- Licencia no disponible en los metadatos del modelo; el uso comercial debe verificarse contra la licencia del modelo base (Apache 2.0 según LICENSE-QWEN) y contra cualquier restricción adicional del autor.
-- Requiere `trust_remote_code=True` y código de inferencia propio: la model card recomienda revisar `modeling_aranpredicts.py` antes de habilitarlo y fijar la revisión (`revision`) para despliegues reproducibles.
-- Riesgo de alucinación: no evaluado en la información disponible; al ser un modelo de clasificación con opciones cerradas, el riesgo se traslada a etiquetas incorrectas más que a texto inventado.
-- Sesgos conocidos: no documentados en la información disponible.
-- Sin descargas ni likes en el momento de la consulta y con fecha de creación en 2026, lo que limita la evidencia de uso en producción por terceros.
-- Advertencia de atribución: el modelo incorpora pesos y tokenizador modificados de Qwen3.5-9B; conviene conservar y respetar los avisos de la licencia upstream.
+- Sesgos conocidos: no se documentan sesgos especificos; la model card no incluye seccion de sesgos ni de usos prohibidos.
+- Riesgo de alucinacion: el modelo es de seleccion entre opciones, no de generacion libre, por lo que el riesgo se traslada a elegir una opcion incorrecta con una puntuacion alta. Las puntuaciones son explicitamente no calibradas, asi que no deben interpretarse como probabilidades.
+- Sensibilidad al orden: se observan 383 cambios de eleccion (2,67%) al reordenar las opciones, con una perdida neta de 43 respuestas correctas en el orden aleatorio. La evaluacion usa un unico orden alternativo por item, por lo que no cubre todas las permutaciones ni explica la causa.
+- Limitacion en titulares con varias entidades y etiquetas distintas: la precision baja a 71,59% en orden fijo y el acierto simultaneo en pares contrastados es del 41,35%, con un 50,21% de predicciones identicas para ambas entidades.
+- Recall neutral relativamente bajo (76,31% en orden fijo) frente a positivo (86,96%) y negativo (85,04%).
+- Idioma: solo ingles. No hay soporte multilingue documentado.
+- Licencia: no disponible en el Hub ni en la model card, por lo que no puede asumirse permiso de uso comercial sin consultar al autor.
+- Dependencia de codigo remoto: requiere `trust_remote_code=True` y una version concreta de transformers (5.5.4); el codigo debe auditarse antes de ejecutarlo en produccion.
+- Reproducibilidad: la evaluacion emplea sorteos aleatorios por item, de modo que una semilla fija en el ejemplo de inicio rapido puede dar resultados distintos; los resultados de la variante "Private architecture" no son reproducibles con la descarga.
+- Ambito: el modelo esta disenado para clasificacion multiple-choice financiera; no se documentan capacidades generales de generacion, codigo o razonamiento.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/TheHuggerFacer/AranPredicts
-- Código de inferencia del modelo: https://huggingface.co/TheHuggerFacer/AranPredicts/blob/main/modeling_aranpredicts.py
-- Resultados agregados de evaluación: https://huggingface.co/TheHuggerFacer/AranPredicts/blob/main/evaluation.json
-- Licencia del modelo base: https://huggingface.co/TheHuggerFacer/AranPredicts/blob/main/LICENSE-QWEN
-- Modelo base Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B/tree/adf92718afd26af732696aea9e8d5a917148131d
-- Arbiter-8B (referencia de comparación): https://huggingface.co/ternary/Arbiter-8B
-- Definiciones de preguntas y orden de opciones de Arbiter: https://huggingface.co/ternary/Arbiter-8B/blob/e94b090b699d76c2d7b5bf414d44a8026fdd910d/questions.py
-- Informe de evaluación de Arbiter v0.5: https://huggingface.co/ternary/Arbiter-8B#evaluation
-- Repositorio SEntFiN: https://github.com/pyRis/SEntFiN
+- Hugging Face: https://huggingface.co/TheHuggerFacer/AranPredicts
+- Codigo de inferencia: https://huggingface.co/TheHuggerFacer/AranPredicts/blob/main/modeling_aranpredicts.py
+- Resultados agregados de evaluacion: https://huggingface.co/TheHuggerFacer/AranPredicts/blob/main/evaluation.json
+- Dataset SEntFiN: https://github.com/pyRis/SEntFiN
+- Modelo de comparacion Arbiter-8B v0.5: https://huggingface.co/ternary/Arbiter-8B
+- Definiciones de preguntas usadas en la evaluacion: https://huggingface.co/ternary/Arbiter-8B/blob/e94b090b699d76c2d7b5bf414d44a8026fdd910d/questions.py

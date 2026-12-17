@@ -5,7 +5,7 @@
   "author": "dimitarpg13",
   "url": "https://huggingface.co/dimitarpg13/semsimula-ladder-live-code-d384-l8-none-norc-sr2-k2",
   "created_at": "2026-11-05T02:19:47.000Z",
-  "updated_at": "2026-12-03T22:01:27.000Z",
+  "updated_at": "2026-12-16T11:34:47.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -53,7 +53,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 670,
+  "downloads_30d": 667,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -78,5 +78,11 @@
       "value": 5.6667
     }
   ],
-  "sources": []
+  "sources": [
+    {
+      "title": "Cloud Computing, Security, Content Delivery (CDN) | Akamai",
+      "url": "https://www.akamai.com/",
+      "snippet": "Akamai is the cybersecurity and cloud computing company that powers and protects business online."
+    }
+  ]
 }

@@ -2,93 +2,85 @@
 
 ## Resumen
 
-ThinkingCap-Qwen3.8-Flash-Next-calibrated-HGN es una conversión cuantizada del fine-tune BF16 ThinkingCap-Qwen3.8-Flash-Next de BottleCap AI, publicada por el usuario johnlockejrr. El modelo original parte de Qwen3.8-Flash-Next y aplica un post-entrenamiento orientado a reducir el número de tokens de razonamiento (thinking) manteniendo la precisión. Esta versión concreta no es un reentrenamiento, sino una recuantización GPTQ calibrada empaquetada en el formato nativo `.hgn` del runtime Halogen.
+ThinkingCap-Qwen3.8-Flash-Next-calibrated-HGN es una versión cuantizada y calibrada del modelo bottlecapai/ThinkingCap-Qwen3.8-Flash-Next, publicada por el usuario johnlockejrr. Se trata de un modelo de arquitectura Mixture of Experts (MoE) orientado a generación de texto con un enfoque explícito en eficiencia de tokens y razonamiento ("thinking mode"), según indican las etiquetas del repositorio. La cuantización se realiza mediante el formato HGN (halogen), con una conversión desde BF16 y un proceso de calibración, y el repositorio también referencia GPTQ entre sus etiquetas.
 
-El paquete está pensado exclusivamente para halogen-flash-server y no carga en Transformers, vLLM ni llama.cpp. Se compone de tres payloads `.hgn`: el tronco con MTP embebido (62,11 GiB), una tabla n-gram obligatoria (47,68 GiB) y una torre de visión opcional (0,84 GiB), sumando unos 111 GiB. La relevancia actual radica en que demuestra un flujo de cuantización calibrada con cobertura soft de expertos MoE sobre un modelo de razonamiento eficiente en tokens.
+El modelo se distribuye bajo la licencia qwen-community-license-1.0 y requiere acceso restringido (gated) en Hugging Face, lo que implica aceptar condiciones antes de la descarga. El tamaño del repositorio es de 118,8 GB, lo que sugiere pesos de gran volumen compatibles con un modelo MoE de gran escala cuantizado. No se dispone de información pública en la ficha sobre parámetros totales, parámetros activos ni longitud de contexto.
 
-La licencia es qwen-community-license-1.0 (etiquetada como `other`), y el repo acumula 457 descargas y 4 likes desde su creación en noviembre de 2026.
+Su relevancia radica en ofrecer una alternativa cuantizada y calibrada de un modelo base de la familia Qwen 3.8, reduciendo requisitos de memoria para despliegue en producción manteniendo el comportamiento del modelo original. La librería de inferencia asociada es "halogen", un runtime específico para este formato de cuantización.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer (Qwen3.8-Flash-Next), con MTP embebido; formato Halogen v2 / I4R |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (MoE; número de expertos por capa no desglosado, se mencionan 48×512 expertos calibrados) |
+| Arquitectura | Mixture of Experts (MoE), transformer (según etiquetas) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | GPTQ I4R calibrado (expertos), HT denso, Q4C-P en embeddings |
+| Tipos de cuantizacion | HGN (halogen), calibrada; etiqueta GPTQ; conversión desde BF16 |
 | Idiomas soportados | no disponible |
-| Licencia | qwen-community-license-1.0 (`other`) |
-| Formato de pesos | `.hgn` (Halogen nativo); no compatible con safetensors/GGUF |
+| Licencia | qwen-community-license-1.0 |
+| Formato de pesos | formato HGN (librería halogen); no se especifica safetensors/GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un transformer de mezcla de expertos (MoE) derivado de Qwen3.8-Flash-Next. El post-entrenamiento de BottleCap AI (ThinkingCap) reduce el pensamiento en aproximadamente un 38,5 % de media (rango 22–51 % según benchmark) con una precisión de ~88,8 % frente al ~89,8 % del modelo base. Esta versión HGN no modifica los pesos en sí: recuantiza el checkpoint BF16 bajo el contrato de decodificación Halogen v2, con expertos I4R, capas densas HT y embeddings Q4C-P.
+El modelo base es bottlecapai/ThinkingCap-Qwen3.8-Flash-Next, una arquitectura Mixture of Experts de la familia Qwen 3.8 con capacidades de "thinking" (modo de razonamiento extendido) y optimización de eficiencia de tokens, según las etiquetas "efficient-thinking" y "token-efficient". La versión publicada por johnlockejrr aplica una cuantización HGN (halogen) calibrada a partir de los pesos en BF16 del modelo base, con el objetivo de reducir el tamaño en memoria y el coste computacional de inferencia.
 
-La calibración empleó una mezcla agentic de ~1M tokens (trazas de Cursor de TeichAI, razonamiento de Claude Sonnet, RazorCal con herramientas, PerfectBlend, WikiText y un proxy de pile-calibration). Se recogieron Hessianas por experto en bloque diagonal con cobertura soft de router para expertos fríos (`min_expert_tokens=256`), logrando 48×512 expertos calientes y 0 fríos tras el relleno (~978.944 tokens). La conversión usó GPTQ con `percdamp=1.0` y layer boost automático sobre las capas 2, 4, 30, 46 y 47 con `percdamp=0.25`. El MTP (multi-token prediction) va embebido en `model.hgn`, sin fichero separado.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si el modelo base utilizó RLHF o DPO. Tampoco se detallan innovaciones técnicas específicas más allá de la propia cuantización calibrada y el formato HGN. La librería "halogen" es el runtime de inferencia asociado a este formato, lo que implica que el despliegue debe realizarse con dicha librería o con herramientas compatibles.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo thinking eficiente en tokens.
-- Razonamiento multi-paso y agentes, gracias a la calibración orientada a trazas agenticas.
-- Soporte de tool calling / function calling (el corpus de calibración incluye herramientas).
-- Capacidad de visión opcional mediante la torre `qwen38-flash-next-vision.hgn` (activar con `HALOGEN_VISION_TOWER=1`).
-- Generación de código (las trazas de Cursor sugieren entrenamiento orientado a tareas de programación).
-- Decodificación con tabla n-gram para aceleración (payload obligatorio).
+- Generación de texto en modo conversacional y de razonamiento.
+- Modo "thinking" (etiquetas think) para razonamiento multi-paso, según las etiquetas "thinkingcap" y "efficient-thinking".
+- Optimización de eficiencia de tokens durante el razonamiento ("token-efficient").
+- Arquitectura MoE que permite activar solo una fracción de parámetros por token (parámetros activos no disponibles).
 - Capacidades multilingües: no disponibles en la información proporcionada.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de visión o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Razonamiento agentico en producción: el modelo está calibrado con trazas de agentes y herramientas, lo que lo hace adecuado para pipelines multi-paso donde la latencia de pensamiento importa.
-- Asistentes de código: la mezcla de calibración incluye trazas de Cursor, útil para autocompletado y refactorización asistida en entornos de desarrollo.
-- Reducción de coste por token de pensamiento: al recortar ~38,5 % los tokens de razonamiento, encaja en despliegues con presupuesto de cómputo ajustado.
-- Atención al cliente con tool calling: la combinación de razonamiento y llamadas a funciones permite resolver consultas que requieren consultar sistemas externos.
-- Procesamiento multimodal ligero: con la torre de visión activada, puede describir o razonar sobre imágenes en flujos documentales.
-- Inferencia acelerada por n-gram: la tabla n-gram obligatoria permite decodificación especulativa para throughput alto en servidores Halogen.
-- Despliegue en halogen-flash-server: único runtime soportado, orientado a contenedores con montaje de los `.hgn`.
+- Razonamiento asistido en entornos con memoria limitada: la versión cuantizada HGN permite desplegar el modelo MoE en GPUs con menos VRAM que la versión BF16, manteniendo el modo de razonamiento extendido para tareas de análisis y planificación.
+- Generación de texto en pipelines de producción con requisitos de eficiencia: el enfoque "token-efficient" reduce el número de tokens generados en tareas de razonamiento, lo que abarata el coste por consulta en servicios de atención al usuario o asistentes internos.
+- Investigación sobre cuantización calibrada: el repositorio sirve como referencia para estudiar el impacto de la calibración HGN frente a BF16 en modelos MoE de la familia Qwen 3.8.
+- Evaluación comparativa de runtimes: al requerir la librería halogen, es útil para medir latencia y throughput frente a otras cuantizaciones (GPTQ, AWQ) en el mismo modelo base.
+- Despliegue en clústeres con GPUs de gama alta: con un repositorio de 118,8 GB, el modelo está pensado para servidores con múltiples GPUs (A100/H100) donde el ahorro de memoria de la cuantización es crítico.
+- Prototipado de agentes con razonamiento multi-paso: el modo thinking y la eficiencia de tokens facilitan ciclos de razonamiento más cortos en agentes que encadenan varias llamadas al modelo.
+- Fine-tuning posterior sobre pesos cuantizados: como punto de partida para experimentos de adaptación (LoRA/QLoRA) sobre el modelo base en entornos con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible para este paquete HGN. Los datos del modelo BF16 upstream son de referencia únicamente:
-
-| Métrica (upstream BF16) | ThinkingCap | Base Flash-Next |
-|---|---|---|
-| Tokens de pensamiento | ~38,5 % menos | referencia |
-| Precisión media | ~88,8 % | ~89,8 % |
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~111 GiB de payload total; requiere GPU con memoria suficiente para tronco (62,11 GiB), tabla n-gram (47,68 GiB) y, opcionalmente, visión (0,84 GiB).
-- GPU recomendadas: no disponible en detalle; por tamaño, se necesita hardware de clase H100/H200 o multi-GPU A100/H100.
-- No cabe en GPU de consumo (RTX 4090, 24 GiB) dado el tamaño del paquete.
-- Despliegue exclusivo en halogen-flash-server (contenedor Halogen); no soporta vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 118,8 GB, lo que sugiere que la inferencia completa requiere al menos esa cantidad de memoria en GPU o un esquema de offloading.
+- GPU recomendadas: no disponible en la información proporcionada; por el tamaño del repositorio, se orienta a GPUs de centro de datos (A100, H100) o configuraciones multi-GPU.
+- Cabe en consumer GPU: no disponible; el tamaño del repositorio (118,8 GB) hace improbable su despliegue en GPUs de consumo de 24 GB sin offloading agresivo.
+- Opciones de despliegue: librería halogen (runtime específico del formato HGN); no se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato | Tamaño | Licencia | Runtime |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| ThinkingCap-Qwen3.8-Flash-Next-calibrated-HGN | `.hgn` | ~111 GiB | qwen-community-1.0 | halogen-flash-server |
-| ThinkingCap-Qwen3.8-Flash-Next-HGN (no calibrado) | `.hgn` | no disponible | qwen-community-1.0 | halogen-flash-server |
-| ThinkingCap-Qwen3.8-Flash-Next (BF16) | safetensors | no disponible | qwen-community-1.0 | Transformers/vLLM |
+| ThinkingCap-Qwen3.8-Flash-Next-calibrated-HGN | no disponible (MoE) | no disponible | qwen-community-license-1.0 | Gated en HF |
+| bottlecapai/ThinkingCap-Qwen3.8-Flash-Next (base) | no disponible | no disponible | no disponible | HF |
+| Otras cuantizaciones del mismo base (GPTQ/AWQ) | no disponible | no disponible | según autor | no disponible |
+
+No se dispone de datos suficientes para comparar parámetros, contexto ni rendimiento con alternativas concretas. La comparación más directa es con el modelo base bottlecapai/ThinkingCap-Qwen3.8-Flash-Next, del que esta ficha es una versión cuantizada y calibrada.
 
 ## Limitaciones y advertencias
 
-- Incompatible con Transformers, vLLM, llama.cpp y cualquier runtime distinto de Halogen; solo carga en halogen-flash-server o equivalente.
-- La tabla n-gram es obligatoria y debe mantenerse junto al checkpoint.
-- No es un reentrenamiento: los benchmarks son del BF16 upstream y pueden no reflejar el rendimiento del paquete cuantizado.
-- Riesgo de alucinación inherente al modelo base; no se documentan mitigaciones adicionales.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Idiomas soportados: no disponibles.
-- Licencia qwen-community-1.0 con posibles restricciones para uso comercial; revisar el fichero LICENSE.
-- El tamaño (~111 GiB) limita el despliegue a infraestructura de datacenter.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de la descarga.
+- Licencia qwen-community-license-1.0: es necesario revisar sus términos para uso comercial, ya que impone restricciones específicas de la comunidad Qwen.
+- La cuantización HGN calibrada puede introducir degradación en tareas sensibles a precisión numérica (matemáticas, código) frente al modelo en BF16; no se han publicado evaluaciones que lo cuantifiquen.
+- Dependencia de la librería halogen: el formato HGN no es estándar y puede limitar la portabilidad a otros runtimes (vLLM, llama.cpp, TGI).
+- No se dispone de información sobre sesgos, idiomas soportados ni riesgo de alucinación específicos de esta versión.
+- El tamaño del repositorio (118,8 GB) implica requisitos de almacenamiento y ancho de banda considerables en producción.
+- Al ser una publicación de un usuario individual (johnlockejrr) sobre un modelo base de terceros, no hay garantía de mantenimiento ni soporte oficial.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/johnlockejrr/ThinkingCap-Qwen3.8-Flash-Next-calibrated-HGN
-- Modelo base BF16: https://huggingface.co/bottlecapai/ThinkingCap-Qwen3.8-Flash-Next
-- Modelo Qwen original: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Variante HGN no calibrada: https://huggingface.co/johnlockejrr/ThinkingCap-Qwen3.8-Flash-Next-HGN
-- Runtime Halogen: https://github.com/peonist-ai/halogen-flash-server
-- Blog de BottleCap AI: https://bottlecapai.com/post/thinkingcap-qwen3-8-flash-next/
-- Web de BottleCap AI: https://www.bottlecapai.com/
+- Modelo base: https://huggingface.co/bottlecapai/ThinkingCap-Qwen3.8-Flash-Next
+- Licencia: qwen-community-license-1.0 (referenciada en la ficha del repositorio)

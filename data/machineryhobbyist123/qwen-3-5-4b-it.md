@@ -2,79 +2,83 @@
 
 ## Resumen
 
-Qwen-3.5-4B-it es un modelo publicado en Hugging Face por el usuario Machineryhobbyist123 bajo licencia Apache 2.0. Por el nombre se deduce que se trata de una variante de instrucciones (it) de la familia Qwen 3.5, con aproximadamente 4 mil millones de parametros, presumiblemente derivada de los modelos Qwen desarrollados por Alibaba. Sin embargo, la model card publicada no contiene ninguna descripcion tecnica, ni arquitectura, ni datos de entrenamiento, ni especificaciones de contexto.
+Qwen-3.5-4B-it es un ajuste fino (fine-tune) del modelo Qwen/Qwen3.5-4B publicado por el usuario Machineryhobbyist123 en Hugging Face. Se trata de una variante de la familia de modelos Qwen 3.5, orientada a instrucciones ("it" de instruction-tuned), pero redistribuida por un tercero bajo licencia Apache 2.0. La model card es mínima: únicamente declara la licencia, el idioma inglés y el modelo base, sin documentar el proceso de entrenamiento ni los datos utilizados.
 
-El repositorio no incluye pipeline declarado, no especifica idiomas soportados y no registra descargas ni interacciones en el momento de la consulta. La unica informacion verificable es la licencia Apache 2.0 y la region de publicacion (US). No hay evidencia de que se trate de una publicacion oficial de Alibaba; el autor figura como un usuario independiente.
+Por su tamaño de 4B parámetros, el modelo pertenece a la categoría de modelos pequeños que pueden ejecutarse en GPUs de consumo y en entornos con recursos limitados. La relevancia de esta ficha es limitada: se trata de un repositorio con cero descargas y cero likes en el momento de la consulta, sin documentación técnica sustancial, por lo que debe evaluarse con cautela antes de considerarlo para producción.
 
-Dado que no existe documentacion tecnica asociada, esta ficha se limita a reflejar los datos disponibles y marca explicitamente como "no disponible" todo aquello que la model card no cubre. Cualquier evaluacion de capacidades, rendimiento o idoneidad para produccion requeriria inspeccionar los pesos y ejecutar pruebas propias.
+La información disponible no permite confirmar la arquitectura exacta, la longitud de contexto ni las capacidades específicas de esta variante, más allá de lo que se puede inferir del modelo base declarado (Qwen/Qwen3.5-4B), cuyos detalles tampoco se han proporcionado en la información de la búsqueda.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible (el nombre sugiere ~4B) |
+| Arquitectura | no disponible (derivada de Qwen/Qwen3.5-4B) |
+| Parametros totales | 4B (según el nombre del modelo; no confirmado en la model card) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | inglés (declarado en la model card) |
 | Licencia | apache-2.0 |
 | Formato de pesos | no disponible |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card. El nombre del repositorio sugiere una variante de instrucciones de la familia Qwen 3.5 con aproximadamente 4 mil millones de parametros, pero no hay confirmacion documental de si emplea un transformer denso, una arquitectura MoE, atencion lineal o algun esquema hibrido.
+La model card no documenta la arquitectura del modelo. El nombre y el campo `base_model` indican que deriva de Qwen/Qwen3.5-4B, un modelo de 4.000 millones de parámetros aproximados de la familia Qwen 3.5, pero no se proporcionan detalles sobre el tipo de transformer, la atención utilizada, la longitud de contexto nativa ni si emplea técnicas como atención lineal o decodificación especulativa.
 
-Tampoco hay datos sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset, ni sobre si se aplicaron tecnicas de alineacion como RLHF, DPO o ajuste supervisado. No se documenta ninguna innovacion tecnica adicional (decodificacion especulativa, modos de razonamiento extendido, etc.).
+Tampoco se documenta el proceso de ajuste fino: no se indica el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF, DPO o SFT. La ausencia total de esta información impide evaluar la calidad y reproducibilidad del ajuste, y sugiere que el repositorio puede ser un experimento personal sin validación publicada.
 
 ## Capacidades
 
-- Generacion de texto: no confirmada documentalmente; la etiqueta "it" sugiere ajuste para instrucciones, pero no hay model card que lo detalle.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Vision o audio: no disponible.
-- Tool calling / function calling: no disponible.
+- Generación de texto en inglés (idioma declarado en la model card).
+- Ajuste a instrucciones por el sufijo "-it" del nombre, aunque no se documenta el método de alineación.
+- Capacidades de razonamiento, código, matemáticas o tool calling: no disponibles en la información proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (el campo de idiomas aparece vacio).
-- Modo de razonamiento explicito (etiquetas think): no disponible.
+- Capacidades multilingües: no disponibles; solo se declara inglés.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Evaluacion interna de modelos: el repositorio puede servir para inspeccionar los pesos y determinar empiricamente si el modelo se comporta como un Qwen 3.5 de 4B ajustado para instrucciones, antes de considerarlo en cualquier flujo.
-- Pruebas de integracion en pipelines de inferencia: util para validar compatibilidad con vLLM, llama.cpp u Ollama una vez identificado el formato real de los pesos.
-- Experimentacion academica con modelos de ~4B: permite comparar comportamiento frente a otras variantes del mismo tamano en tareas controladas.
-- Prototipado rapido en local: si los pesos son compatibles con cuantizacion de 4 bits, podria ejecutarse en GPU de consumo para pruebas exploratorias.
-- Fine-tuning experimental: la licencia Apache 2.0 permite derivados, aunque la ausencia de documentacion obliga a validar previamente la calidad base.
-- Analisis de procedencia y reproducibilidad: caso de estudio sobre publicaciones sin model card que dificultan la trazabilidad de modelos en el ecosistema abierto.
+- Experimentación en investigación: el modelo puede emplearse como punto de partida para probar técnicas de ajuste fino sobre la familia Qwen 3.5 en entornos académicos o personales, dado su tamaño reducido de 4B parámetros.
+- Prototipado de asistentes conversacionales en inglés: al ser un modelo de 4B ajustado a instrucciones, puede servir para validar flujos de diálogo en fase temprana antes de migrar a modelos mayores o mejor documentados.
+- Evaluación comparativa de fine-tunes comunitarios: útil como caso de estudio sobre la variabilidad de calidad entre ajustes publicados por terceros sin documentación técnica.
+- Despliegue en hardware de consumo para pruebas de inferencia: su tamaño permite ejecutarlo en GPUs de gama media o alta (por ejemplo, RTX 4090) en cuantizaciones de 4 u 8 bits, siempre que se generen los pesos en formato compatible (no confirmado).
+- Generación de texto en inglés para tareas internas de bajo riesgo: resúmenes o borradores en entornos controlados donde no se requiera trazabilidad ni garantías de calidad.
+- Base para destilación o ajuste posterior: al estar bajo licencia Apache 2.0, puede reutilizarse legalmente como base para nuevos experimentos de ajuste, siempre que se verifique el cumplimiento de la licencia del modelo base original.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. Como referencia orientativa para un modelo denso de ~4B, la inferencia en fp16 requeriria del orden de 8-10 GB, y en cuantizacion de 4 bits alrededor de 3-4 GB, pero estos valores no estan confirmados para este repositorio.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; dependeria de la arquitectura y el formato de pesos reales.
-- Opciones de despliegue: no documentadas. Habria que verificar el formato de los pesos antes de asumir soporte en vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; como referencia orientativa para un modelo de 4B parámetros, cabría esperar aproximadamente 8-10 GB en FP16 y 4-6 GB en cuantización de 4 bits, pero estos valores no están confirmados para esta variante concreta.
+- GPU recomendadas: no disponibles; por tamaño, sería compatible con GPUs de consumo como RTX 3090, RTX 4090 o superiores, y con GPUs de datacenter como A100 o H100, pero no hay confirmación oficial.
+- Compatibilidad con GPU de consumo: probable por el tamaño de 4B, pero no verificada.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponibles; dependen del formato de pesos, que no se especifica.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen con certeza modelos comparables porque la model card no aporta especificaciones que permitan emparejarlo con alternativas de la misma categoria.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Documentacion |
+|---|---|---|---|---|---|
+| Machineryhobbyist123/Qwen-3.5-4B-it | 4B (según nombre) | no disponible | Apache 2.0 | Hugging Face (0 descargas) | Mínima (solo licencia e idioma) |
+| Qwen/Qwen3.5-4B (modelo base) | 4B (según nombre) | no disponible | no disponible en la información | Hugging Face (referenciado como base) | No disponible en la información |
+| Otros fine-tunes comunitarios de Qwen 3.5 4B | 4B | no disponible | variable | Hugging Face | Variable |
+
+No se dispone de datos suficientes para una comparativa cuantitativa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay informacion sobre arquitectura, entrenamiento, datos ni evaluaciones, lo que impide validar el modelo antes de usarlo.
-- Procedencia no oficial: el autor es un usuario independiente, no el equipo de Qwen/Alibaba; no hay garantia de que los pesos correspondan a un modelo Qwen 3.5 real.
-- Riesgo de alucinacion: desconocido, al no existir evaluaciones publicadas.
-- Sesgos: no documentados.
-- Idiomas: el campo de idiomas esta vacio; no se puede asumir soporte multilingue.
-- Licencia: Apache 2.0 permite uso comercial y derivados, pero el usuario debe verificar de forma independiente que los pesos no arrastran restricciones adicionales de la fuente original.
-- Repositorio sin descargas ni interacciones: no hay senales de uso comunitario ni de validacion por terceros.
-- Para produccion: no recomendable sin una auditoria previa de los pesos, pruebas de calidad y verificacion de la procedencia.
+- Documentación insuficiente: la model card no describe el proceso de entrenamiento, los datos utilizados ni los métodos de alineación, lo que impide evaluar sesgos y calidad.
+- Riesgo de alucinación: no cuantificado; al ser un fine-tune sin validación publicada, el riesgo puede ser mayor que en el modelo base oficial.
+- Sesgos conocidos: no disponibles; no se ha publicado ninguna evaluación de sesgos.
+- Limitaciones de idioma: solo se declara inglés; el rendimiento en castellano u otros idiomas no está garantizado.
+- Restricciones de licencia: la licencia Apache 2.0 permite uso comercial, pero conviene verificar que el modelo base Qwen/Qwen3.5-4B también lo permita y que el fine-tune cumpla sus condiciones.
+- Repositorio sin tracción: cero descargas y cero likes en el momento de la consulta; no hay evidencia de uso en producción ni de revisión por la comunidad.
+- Formato de pesos no especificado: puede requerir conversión para su uso en frameworks estándar como vLLM, llama.cpp u Ollama.
+- Fecha de creación futura en los metadatos (2026-12-04): posible inconsistencia en la información del repositorio que conviene verificar antes de confiar en los datos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Machineryhobbyist123/Qwen-3.5-4B-it
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.
+- Modelo base referenciado: https://huggingface.co/Qwen/Qwen3.5-4B

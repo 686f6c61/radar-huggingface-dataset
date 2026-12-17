@@ -5,7 +5,7 @@
   "author": "aiUserJoshi",
   "url": "https://huggingface.co/aiUserJoshi/adaption_contractnli_train_verdict_on",
   "created_at": "2026-12-16T16:32:19.000Z",
-  "updated_at": "2026-12-16T16:32:57.000Z",
+  "updated_at": "2026-12-16T16:34:35.000Z",
   "license": "other",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -14,13 +14,13 @@
   "tags": [
     "peft",
     "safetensors",
-    "qwen3",
+    "qwen3_5",
     "lora",
     "adapter",
     "adaption",
     "autoscientist",
-    "base_model:Qwen/Qwen3-4B-Base",
-    "base_model:adapter:Qwen/Qwen3-4B-Base",
+    "base_model:Qwen/Qwen3.5-2B",
+    "base_model:adapter:Qwen/Qwen3.5-2B",
     "license:other",
     "region:us"
   ],
@@ -29,10 +29,10 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 539972906,
-  "storage_human": "540 MB",
+  "storage_bytes": 734578503,
+  "storage_human": "735 MB",
   "context_length": null,
-  "base_model": "Qwen/Qwen3-4B-Base",
+  "base_model": "Qwen/Qwen3.5-2B",
   "formats": [
     "safetensors"
   ],
@@ -42,8 +42,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "aiUserJoshi/qwen3.5-2b-contractnli-verdict-only",
+  "renamed_at": "2026-12-17T09:13:09.488Z",
   "benchmarks": [],
   "sources": []
 }

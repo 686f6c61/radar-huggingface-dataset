@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "mangaba-ai/Mangaba-Trabalhista-v6-LoRA",
+  "slug": "mangaba-ai-mangaba-trabalhista-v6-lora",
+  "author": "mangaba-ai",
+  "url": "https://huggingface.co/mangaba-ai/Mangaba-Trabalhista-v6-LoRA",
+  "created_at": "2026-12-17T11:04:23.000Z",
+  "updated_at": "2026-12-17T11:04:32.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "pt"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "direito-trabalhista",
+    "clt",
+    "legal",
+    "portuguese",
+    "mangaba",
+    "pt",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 76755200,
+  "storage_human": "77 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

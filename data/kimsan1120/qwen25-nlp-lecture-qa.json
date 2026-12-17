@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "kimsan1120/qwen25-nlp-lecture-qa",
+  "slug": "kimsan1120-qwen25-nlp-lecture-qa",
+  "author": "kimsan1120",
+  "url": "https://huggingface.co/kimsan1120/qwen25-nlp-lecture-qa",
+  "created_at": "2026-12-17T11:13:07.000Z",
+  "updated_at": "2026-12-17T11:16:37.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "ko"
+  ],
+  "tags": [
+    "safetensors",
+    "qwen2",
+    "text-generation",
+    "conversational",
+    "ko",
+    "base_model:Qwen/Qwen2.5-1.5B-Instruct",
+    "base_model:finetune:Qwen/Qwen2.5-1.5B-Instruct",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1543714304,
+  "parameters_human": "1.54B",
+  "storage_bytes": 6186423915,
+  "storage_human": "6.2 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

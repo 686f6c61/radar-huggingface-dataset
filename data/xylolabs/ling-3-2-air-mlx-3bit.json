@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Ling-3.2-air-MLX-3bit",
   "created_at": "2026-12-13T00:12:13.000Z",
-  "updated_at": "2026-12-16T02:07:06.000Z",
+  "updated_at": "2026-12-16T12:55:23.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 74,
+  "downloads_30d": 96,
   "trending_score": 0,
   "parameters": 124414211552,
   "parameters_human": "124.41B",

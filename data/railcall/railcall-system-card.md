@@ -2,98 +2,105 @@
 
 ## Resumen
 
-RailCall es un sistema compuesto de enrutamiento de modelos (no un modelo de pesos unicos) publicado por el autor RailCall bajo el identificador `RailCall/RailCall-System-Card`. Se presenta como una arquitectura multi-modelo que combina enrutamiento entre "blueprints" verificados, slices de modelos especialistas y doce divisiones de verificacion deterministas, con el objetivo declarado de reducir costes de inferencia (hasta un 90% segun el autor) manteniendo la calidad de salida. El repositorio en Hugging Face es una system card, no un checkpoint de pesos: no contiene safetensors, GGUF ni ningun artefacto de modelo descargable.
+RailCall es una tarjeta de sistema (system card) que describe una arquitectura compuesta y orientada a la verificacion, en lugar de un modelo de lenguaje convencional con pesos publicados. El sistema enruta peticiones entre blueprints preconstruidos verificados (100/100), "slices" de modelos especialistas y 12 divisiones deterministas de verificacion, con el objetivo declarado de reducir coste y eliminar deriva (drift) en las respuestas. Lo desarrolla RailCall y se distribuye bajo licencia "other" en Hugging Face.
 
-La propuesta tecnica se apoya en tres ideas: enrutamiento rapido (menos de 10 ms declarados) hacia rutas preconstruidas que alcanzan una tasa de exito verificada del 100/100, uso de recortes de modelos especialistas en lugar de un unico modelo grande, y verificacion determinista en 12 divisiones que actua como capa de control de calidad. Ademas, el sistema emite recibos criptograficos Ed25519 como prueba de ejecucion, un mecanismo orientado a trazabilidad y auditoria.
+Segun la propia model card, el sistema promete outputs de calidad frontera con aproximadamente un 90% menos de coste y recibos criptograficos Ed25519 que permiten auditar cada ejecucion. No se publican pesos, ficheros de modelo, arquitectura de red neuronal concreta ni numero de parametros: la ficha describe un orquestador de enrutamiento y verificacion sobre modelos existentes, no un LLM entrenado desde cero.
 
-La relevancia actual del proyecto es acotada y debe interpretarse con cautela: la ficha no documenta parametros, contexto, datos de entrenamiento ni arquitectura de red de ningun modelo subyacente, y los benchmarks publicados son mediciones internas del propio autor sobre Apple Silicon, sin comparacion con modelos de referencia de terceros. Es un artefacto de evaluacion de un sistema de orquestacion, no un modelo fundacional.
+Es relevante ahora porque propone un enfoque de "sistema" frente a "monolito" para despliegues locales en Apple Silicon, con benchmarks propios publicados en la model card y un conjunto de Spaces interactivos que demuestran distintas capacidades (escudo anti prompt-injection, verificador de recibos de coste, auditor de contradicciones, gemelo digital de fabricacion). La ausencia de pesos y de especificaciones tecnicas detalladas limita la evaluacion independiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Sistema compuesto de enrutamiento multi-modelo (mixture-of-experts a nivel de sistema, segun los tags del autor); no se especifica la arquitectura de cada modelo subyacente |
+| Arquitectura | Sistema compuesto de enrutamiento (llm-routing) sobre blueprints verificados, slices de modelos especialistas y 12 divisiones deterministas de verificacion; no se especifica la arquitectura de los modelos subyacentes |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (se menciona "mixture-of-experts" en los tags, sin cifras) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles (en) |
-| Licencia | other (no se detalla el texto de la licencia) |
-| Formato de pesos | no disponible (el repositorio contiene una system card, no pesos) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | other (no se detallan los terminos) |
+| Formato de pesos | no disponible (no se publican pesos; el artefacto es una system card) |
 
 ## Arquitectura y entrenamiento
 
-El autor describe RailCall como un sistema compuesto y orientado a verificacion. El enrutador selecciona entre blueprints preconstruidos y verificados (declara 100/100) en menos de 10 ms, y delega la ejecucion en slices de modelos especialistas. Sobre esa salida actua una capa de 12 divisiones de verificacion deterministas que comprueban la respuesta antes de entregarla. El sistema emite recibos Ed25519 por ejecucion, lo que permite auditar la cadena de decision de forma criptografica.
+La model card describe RailCall como un sistema compuesto con enrutamiento en tres niveles: blueprints preconstruidos y verificados (100/100) con latencia declarada inferior a 10 ms, slices de modelos especialistas, y 12 divisiones deterministas de verificacion. Cada ejecucion genera un recibo criptografico Ed25519, lo que sugiere un diseno orientado a trazabilidad y auditoria mas que a generacion libre de texto.
 
-No hay informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset, ni sobre procesos de RLHF, DPO o ajuste fino. Los tags incluyen "mixture-of-experts", pero no se especifica si se refiere a una arquitectura MoE real en alguno de los modelos subyacentes o a la agregacion de especialistas a nivel de sistema. Tampoco se detalla que modelos base componen los slices ni sus tamanos.
+No se proporcionan datos sobre el entrenamiento de los modelos subyacentes: ni numero de tokens, ni composicion del dataset, ni si hubo RLHF, DPO o ajuste por instrucciones. Tampoco se detalla si los modelos especialistas son propios o de terceros. La unica innovacion tecnica documentada es el mecanismo de enrutamiento con verificacion determinista y recibos firmados, junto con la eliminacion declarada de "drift violations" (12 eliminadas frente al monolito de referencia en sus propios benchmarks).
 
 ## Capacidades
 
-- Enrutamiento de consultas hacia rutas preconstruidas verificadas con latencia declarada inferior a 10 ms.
-- Verificacion determinista en 12 divisiones antes de devolver la salida.
-- Emision de recibos criptograficos Ed25519 para trazabilidad de cada ejecucion.
-- Reduccion declarada de tokens de boilerplate (-67,3%) frente a un monolito de modelo unico.
-- Control de deriva (drift): el autor reporta 0 violaciones frente a 12 en el monolito.
-- Operacion local en Apple Silicon con coste declarado de 0,00 USD.
-- Soporte de ingles unicamente; no se documentan capacidades multilingues.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision ni audio.
+- Enrutamiento de peticiones entre blueprints verificados y slices especialistas con latencia declarada inferior a 10 ms.
+- Verificacion determinista en 12 divisiones, con recibos criptograficos Ed25519 por ejecucion.
+- Escudo anti prompt-injection, ReDoS y exfiltracion de secretos (Space `ai-dome-shield`).
+- Medicion de coste por slicing y verificacion de recibos de coste (Space `slicer-cost-receipt`).
+- Generacion de BOM exacto y planificacion CNC a partir de CAD (Space `blueprint-factory-twin`).
+- Auditoria de contradicciones en afirmaciones y de redondeo BigInt (Space `truth-engine-auditor`).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma explicita.
+- Capacidades multilingues: limitadas al ingles segun el campo `language`.
+- Modo de pensamiento (etiquetas think), vision o audio: no disponible.
 
 ## Casos de uso
 
-- Evaluacion de arquitecturas de enrutamiento: util como referencia para estudiar como un sistema compuesto con verificacion puede reducir coste frente a un monolito, usando el dataset `non-drift-eval-100` del autor para reproducir el protocolo.
-- Prototipado de pipelines con control de calidad determinista: la capa de 12 divisiones de verificacion puede servir de patron para insertar validacion previa a la entrega en aplicaciones de generacion de texto.
-- Auditoria y trazabilidad: los recibos Ed25519 permiten registrar de forma verificable que ruta y que verificacion produjo cada respuesta, util en entornos con requisitos de compliance.
-- Desarrollo local en Apple Silicon: el autor declara ejecucion a coste cero en hardware de escritorio, lo que lo hace adecuado para pruebas offline sin dependencia de API.
-- Investigacion sobre reduccion de boilerplate: el -67,3% de tokens de relleno reportado es un punto de partida para estudiar tecnicas de compresion de prompts en sistemas orquestados.
-- Comparacion de estrategias de enrutamiento: sirve como linea base para medir latencia de routing y tasa de exito determinista en experimentos academicos.
+- Enrutamiento de consultas en produccion: el sistema selecciona un blueprint verificado o un slice especialista segun la tarea, reduciendo latencia y coste frente a invocar un modelo grande para todo.
+- Auditoria de respuestas con recibos Ed25519: en entornos regulados se puede verificar a posteriori que cada salida paso por las divisiones de verificacion y con que coste.
+- Proteccion frente a prompt injection: el Space `ai-dome-shield` filtra intentos de inyeccion, ataques ReDoS y exfiltracion de secretos antes de exponer el modelo a entradas no confiables.
+- Control de gasto en inferencia: el slicer con recibos de coste permite facturar o presupuestar por peticion con evidencia criptografica.
+- Generacion de documentacion tecnica de fabricacion: el gemelo digital convierte un CAD en BOM y planificacion CNC, util en talleres y entornos de prototipado.
+- Auditoria de afirmaciones y calculos: el Truth Engine detecta contradicciones y errores de redondeo BigInt en informes financieros o tecnicos.
+- Despliegue local en Apple Silicon: la model card declara benchmarks ejecutados a coste 0,00 USD en hardware Apple, lo que encaja con prototipado sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos disponibles son los publicados por el autor en la system card, medidos en local sobre Apple Silicon y comparando el sistema RailCall con un monolito de modelo unico no identificado:
+La model card publica una comparativa propia entre un "Single-Model Monolith" y el "Unleashed RailCall System" sobre su dataset `non-drift-eval-100`:
 
-| Metrica | Monolito de modelo unico | RailCall | Delta |
+| Metrica | Single-Model Monolith | Unleashed RailCall System | Delta |
 |---|---:|---:|---:|
-| Tasa de exito determinista (6/6) | 50,0% | 100,0% | +50,0 pp |
-| Puntuacion media Oracle | 65,0 / 100 | 100,0 / 100 | +35,0 pts |
-| Aceleracion media por tarea | 1,00x | 11,62x | 11,62x |
-| Violaciones de deriva | 12 | 0 | -12 |
-| Tokens de boilerplate | 7.875 | 2.578 | -67,3% |
+| Deterministic Pass Rate (6/6) | 50,0% | 100,0% | +50,0 pp |
+| Average Oracle Score | 65,0 / 100 | 100,0 / 100 | +35,0 pts |
+| Mean Per-Task Speedup | 1,00x | 11,62x | 11,62x mas rapido |
+| Drift Violations | 12 | 0 | -12 eliminadas |
+| Boilerplate Tokens | 7.875 | 2.578 | -67,3% |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Las cifras anteriores son mediciones internas del autor, sin protocolo detallado ni comparacion con modelos de referencia de terceros.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los datos anteriores son autoinformados por el autor y no se acompanan de metodologia detallada ni de comparacion con modelos de terceros.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se especifican los modelos subycentes ni sus tamanos).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: el autor declara ejecucion en Apple Silicon (Mac) a coste cero; no se documenta soporte para GPU NVIDIA o AMD.
-- Opciones de despliegue: el autor ofrece una aplicacion de escritorio (Mac, Windows, Linux) y un espacio interactivo en Hugging Face; no se documenta integracion con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: se declara un enrutamiento inferior a 10 ms y una aceleracion media de 11,62x por tarea frente al monolito, sin detallar el hardware exacto ni el tamano de las tareas.
+- VRAM estimada para inferencia: no disponible (no se publican pesos ni tamano de modelo).
+- GPU recomendadas: no disponible; la model card menciona ejecucion en Apple Silicon ("$0.00 Apple Silicon"), sin detallar chip ni memoria.
+- Cabe en GPU consumer: no disponible.
+- Opciones de despliegue: Spaces de Hugging Face y aplicacion de escritorio para Mac, Windows y Linux (enlace de descarga en la model card); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: latencia de enrutamiento declarada inferior a 10 ms; speedup medio declarado de 11,62x frente al monolito de referencia en su propio benchmark.
 
 ## Comparativa con modelos similares
 
 | Sistema | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RailCall | Sistema de enrutamiento multi-modelo | no disponible | no disponible | other | System card en HF; app de escritorio |
-| Monolito de modelo unico (referencia del autor) | Modelo unico | no disponible | no disponible | no disponible | no disponible |
-| Modelos fundacionales abiertos (p. ej. familias Llama, Mistral, Qwen) | Modelo unico | publicos | publicos | licencias abiertas | pesos descargables |
+| RailCall | Orquestador de enrutamiento + verificacion | no disponible | no disponible | other | System card y Spaces; sin pesos publicados |
+| Modelos LLM abiertos de proposito general (p. ej. Llama, Qwen, Mistral) | LLM denso o MoE | no disponible en esta ficha | no disponible en esta ficha | licencias abiertas | Pesos descargables en Hugging Face |
+| Frameworks de enrutamiento tipo LangChain / LlamaIndex | Orquestacion de LLM | no aplica | no aplica | licencias abiertas | Librerias open source |
 
-No se dispone de datos suficientes para una comparativa cuantitativa con alternativas concretas. El propio autor solo compara contra un monolito no identificado y no aporta resultados en benchmarks estandar, por lo que la comparacion con modelos fundacionales de la misma categoria no es posible con la informacion disponible.
+No se conocen modelos comparables directos en la informacion disponible; RailCall es mas un sistema de orquestacion y verificacion que un modelo con pesos. La comparacion con LLM abiertos solo es posible a nivel de caso de uso, no de parametros ni contexto.
 
 ## Limitaciones y advertencias
 
-- El repositorio es una system card, no un modelo: no contiene pesos, tokenizador ni configuracion de inferencia; no puede descargarse ni ejecutarse como modelo.
-- Los benchmarks son mediciones internas del autor, sin protocolo detallado, sin semilla ni hardware especificado, y sin comparacion con modelos de referencia de terceros.
-- Solo se declara soporte de ingles; no hay evidencia de capacidades multilingues.
-- La licencia es "other" sin texto publicado, lo que impide determinar si se permite uso comercial, modificacion o redistribucion.
-- No se documentan sesgos, tasas de alucinacion ni evaluaciones de seguridad.
-- El sistema depende de slices de modelos especialistas no identificados, por lo que su comportamiento real y sus requisitos de hardware no pueden verificarse de forma independiente.
-- La fecha de creacion del repositorio (2026-12-04) y la ausencia de descargas o likes sugieren un proyecto sin adopcion externa verificable.
-- No se documenta soporte de tool calling, agentes, vision ni audio, pese a que el autor describe el sistema como "frontier-grade".
+- No se publican pesos, arquitectura de red neuronal ni numero de parametros: no es posible reproducir ni evaluar el modelo de forma independiente.
+- Los benchmarks son autoinformados y se limitan a un dataset propio (`non-drift-eval-100`); no hay resultados en benchmarks estandar.
+- El campo `language` indica solo ingles; el soporte de otros idiomas no esta documentado.
+- La licencia es "other" sin terminos detallados: hay que revisar condiciones antes de uso comercial.
+- Riesgo de alucinacion: no evaluado; el sistema depende de los modelos subyacentes, cuyas identidades no se revelan.
+- Sesgos conocidos: no documentados.
+- La dependencia de blueprints "verificados 100/100" sugiere cobertura limitada a tareas predefinidas; el comportamiento fuera de ese catalogo no esta descrito.
+- Los Spaces y la aplicacion de escritorio son la unica via de uso publicada; no hay integracion documentada con servidores de inferencia estandar.
 
 ## Enlaces
 
 - Hugging Face (system card): https://huggingface.co/RailCall/RailCall-System-Card
-- Espacio interactivo: https://huggingface.co/spaces/RailCall/railcall
-- Workspace de produccion: https://railcall.ai?src=hf_model_card
-- Descarga de escritorio: https://railcall.ai/downloads/chat?src=hf_model_card
 - Dataset de evaluacion: https://huggingface.co/datasets/RailCall/non-drift-eval-100
+- Space principal: https://huggingface.co/spaces/RailCall/railcall
+- Space AI Dome Shield: https://huggingface.co/spaces/RailCall/ai-dome-shield
+- Space Slicer Cost Receipt: https://huggingface.co/spaces/RailCall/slicer-cost-receipt
+- Space Blueprint Factory Twin: https://huggingface.co/spaces/RailCall/blueprint-factory-twin
+- Space Truth Engine Auditor: https://huggingface.co/spaces/RailCall/truth-engine-auditor
+- Workspace de produccion: https://railcall.ai?src=hf_hub
+- Descargas de escritorio: https://railcall.ai/downloads/chat?src=hf_hub

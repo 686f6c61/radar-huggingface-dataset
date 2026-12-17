@@ -1,0 +1,74 @@
+{
+  "schema": 2,
+  "id": "SeifElden2342532/optimus-200m-instruct",
+  "slug": "seifelden2342532-optimus-200m-instruct",
+  "author": "SeifElden2342532",
+  "url": "https://huggingface.co/SeifElden2342532/optimus-200m-instruct",
+  "created_at": "2026-12-16T22:07:47.000Z",
+  "updated_at": "2026-12-16T22:15:54.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "llama",
+    "text-generation",
+    "instruct",
+    "sft",
+    "fineweb-edu",
+    "smoltalk",
+    "pytorch",
+    "optimus",
+    "conversational",
+    "en",
+    "dataset:HuggingFaceFW/fineweb-edu",
+    "dataset:HuggingFaceTB/smoltalk",
+    "base_model:SeifElden2342532/optimus-200m",
+    "base_model:finetune:SeifElden2342532/optimus-200m",
+    "license:apache-2.0",
+    "model-index",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 200910848,
+  "parameters_human": "200.9M",
+  "storage_bytes": 401834192,
+  "storage_human": "402 MB",
+  "context_length": null,
+  "base_model": "SeifElden2342532/optimus-200m",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "HuggingFaceTB/smoltalk (all, held-out 1,000-conversation SFT split)",
+      "metric": "SFT Validation Loss",
+      "value": 1.8644
+    },
+    {
+      "task": null,
+      "dataset": "HuggingFaceTB/smoltalk (all, held-out 1,000-conversation SFT split)",
+      "metric": "SFT Validation Perplexity",
+      "value": 6.452
+    }
+  ],
+  "sources": []
+}

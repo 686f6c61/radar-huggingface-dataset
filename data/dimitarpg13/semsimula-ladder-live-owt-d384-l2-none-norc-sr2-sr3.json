@@ -5,7 +5,7 @@
   "author": "dimitarpg13",
   "url": "https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-sr2-sr3",
   "created_at": "2026-10-22T19:18:37.000Z",
-  "updated_at": "2026-12-03T22:01:46.000Z",
+  "updated_at": "2026-12-16T11:35:02.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -51,7 +51,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 702,
+  "downloads_30d": 708,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -78,9 +78,9 @@
   ],
   "sources": [
     {
-      "title": "what3words /// The simplest way to talk about location",
-      "url": "https://what3words.com/",
-      "snippet": "Every 3 metre square of the world has been given a unique combination of three words. Used for e-commerce and delivery, …Read more"
+      "title": "KFC | Offers & Big Deals - App, Delivery, Takeaway and at your Local KFC",
+      "url": "https://www.kfc.co.uk/kfc-deals",
+      "snippet": "For exclusive finger lickin’ good KFC offers, keep an eye on our big deals page for all in-app, delivery, takeaway, and local KFC deals …Read more"
     }
   ]
 }

@@ -2,112 +2,118 @@
 
 ## Resumen
 
-Uzhi-OCR-Prism-3.2 es un modelo de visión-lenguaje (VLM) de 1.415 millones de parámetros (1,2B) especializado en el análisis y parseo de documentos, desarrollado por KingdomAI (优智科技) y publicado bajo licencia Apache 2.0. Su función es convertir PDFs, escaneos, estados financieros, artículos académicos, fórmulas químicas y fotografías en Markdown y JSON estructurados y trazables, pensados para alimentar pipelines de LLM, RAG y flujos agénticos. Se construye sobre la arquitectura `Qwen2_5_VLForConditionalGeneration`, combinando un codificador visual ViT de 32 capas con un decodificador de lenguaje de 28 capas, ambos en bfloat16.
+Uzhi-OCR-Prism-3.2 es un modelo de vision-lenguaje (VLM) de 1.415 millones de parametros (1,2B segun el autor) especializado en parsing de documentos, desarrollado por Uzhi-AI (KingdomAI / 优智科技) y publicado bajo licencia Apache 2.0. Convierte PDFs, escaneos, estados financieros, articulos academicos, formulas quimicas y fotografias en Markdown y JSON estructurados y trazables, con coordenadas de bloque y de celda para atribucion de fuentes en pipelines de RAG y agentes.
 
-La propuesta diferencial del modelo es su diseño unificado en dos etapas con un único checkpoint de aproximadamente 2,8 GB: realiza análisis de layout de página completa, reconstrucción del orden de lectura y reconocimiento de alta resolución por región sin necesidad de un detector de layout externo. Además, incorpora soporte nativo para tablas HTML con celdas combinadas, fórmulas LaTeX equilibradas y notación química SMILES, junto con coordenadas de bounding box a nivel de bloque y de celda para atribución de fuentes.
-
-El modelo es relevante ahora por su portabilidad de hardware dual: los pesos estándar de Qwen2.5-VL se ejecutan sin conversión tanto en GPUs NVIDIA (CUDA) como en aceleradores Huawei Ascend y aceleradores domésticos, con soporte para vLLM y Transformers. Con 130 descargas y una licencia permisiva, se posiciona como una alternativa ligera y comercialmente utilizable para el parseo documental de alta precisión.
+Se construye sobre la arquitectura open source de Qwen vision-lenguaje (`Qwen2.5-VL` como codificador visual y un decodificador de lenguaje de 28 capas tipo Qwen3), con un diseno unificado en dos etapas: analisis de layout de pagina completa, reconstruccion del orden de lectura y reconocimiento de alta resolucion por region, todo en un unico checkpoint de unos 2,8 GB sin detector de layout externo. Es relevante porque ofrece una alternativa ligera y de licencia permisiva para digitalizacion documental de alta precision, con soporte nativo de tablas fusionadas, LaTeX, SMILES quimicos y despliegue tanto en GPU NVIDIA CUDA como en aceleradores Huawei Ascend.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `Qwen2_5_VLForConditionalGeneration` (ViT 32 capas + LLM 28 capas, bfloat16, 701 tensores, embeddings atados) |
-| Parametros totales | 1.415.072.768 (1,2B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el ejemplo de despliegue usa `--max-model-len 16384`) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | zh, en, ja, ko, multilingüe |
+| Arquitectura | Qwen2_5_VLForConditionalGeneration (ViT de 32 capas + LLM de 28 capas, embeddings atados) |
+| Parametros totales | 1.415.072.768 (1,2B segun el autor) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 16.384 tokens (valor de `--max-model-len` recomendado por el autor) |
+| Tipos de cuantizacion | no disponible (pesos publicados en `bfloat16`; no se documentan cuantizaciones oficiales) |
+| Idiomas soportados | zh, en, ja, ko, multilingual |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`model.safetensors`, SHA-256 `8f8d497ee492779db12536c70225defdf8779c118ba6dda31f7b4698133d19d9`) |
+| Formato de pesos | safetensors (`model.safetensors`, 701 tensores, SHA-256 `8f8d497ee492779db12536c70225defdf8779c118ba6dda31f7b4698133d19d9`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Qwen2.5-VL, con un codificador visual de tipo ViT de 32 capas acoplado a un decodificador de lenguaje de 28 capas, ambos en bfloat16 y con embeddings atados. El checkpoint contiene 701 tensores y un total de 1.415.072.768 parámetros. La innovación arquitectónica principal es el diseño unificado en dos etapas dentro de un único conjunto de pesos: una primera etapa de análisis de layout de página completa y reconstrucción del orden de lectura, seguida de una segunda etapa de reconocimiento de alta resolución por región. Esto elimina la dependencia de detectores de layout externos y reduce la complejidad del pipeline.
+La arquitectura es un VLM transformer con codificador visual ViT de 32 capas y decodificador de lenguaje de 28 capas, implementado como `Qwen2_5_VLForConditionalGeneration` con embeddings atados. El checkpoint contiene 701 tensores y 1.415.072.768 parametros en `bfloat16`, con un tamano de repositorio de 2,8 GB. El diseno del autor se presenta como "unified two-stage parsing": un mismo juego de pesos realiza analisis de layout, reconstruccion del orden de lectura y reconocimiento por region a alta resolucion, sin necesidad de un detector de layout externo.
 
-En cuanto a los datos de entrenamiento, la información proporcionada no detalla el número de tokens, la composición del dataset ni si se emplearon técnicas de RLHF o DPO; estos datos figuran como no disponibles. Sí se documentan innovaciones de producción destacables: un guardián de consistencia multilingüe de escritura, recuperación de bucles de repetición, procesamiento de PDF en streaming y aislamiento de fallos por página. El modelo incorpora además 14 tipos de datos estructurados de celda para tablas, fusión de tablas entre páginas y reconocimiento nativo de SMILES químicos.
+La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. Si se documentan mecanismos de produccion como un guard de consistencia multilingue de escritura, recuperacion de bucles de repeticion, procesamiento en streaming de PDF y aislamiento de fallos por pagina, asi como la exportacion a los ecosistemas vLLM y Transformers sin conversion para GPUs NVIDIA CUDA y aceleradores Huawei Ascend.
 
 ## Capacidades
 
-- Generación de Markdown y JSON estructurados y trazables a partir de documentos, con coordenadas de bounding box a nivel de bloque y de celda para atribución de fuentes.
-- Análisis de layout de página completa y reconstrucción del orden de lectura sin detector externo.
-- Reconocimiento de tablas complejas con celdas combinadas en HTML, 14 tipos de datos estructurados de celda y fusión de tablas entre páginas.
-- Reconocimiento de fórmulas matemáticas en LaTeX equilibrado.
-- Reconocimiento nativo de notación química SMILES.
-- Procesamiento de PDFs, escaneos, estados financieros, artículos académicos, gráficos y fotografías.
-- Capacidades multilingües con guardián de consistencia de escritura (chino, inglés, japonés, coreano y multilingüe).
-- Procesamiento de PDF en streaming y aislamiento de fallos por página para estabilidad en producción.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Modo thinking, visión o audio adicionales: no disponible en la información proporcionada.
+- Generacion de texto estructurado (Markdown y JSON) a partir de imagenes de documentos y PDFs.
+- Analisis de layout de pagina completa y reconstruccion del orden de lectura.
+- Reconocimiento de tablas complejas con celdas fusionadas, salida HTML con 14 tipos de datos de celda estructurados y fusion de tablas entre paginas.
+- Reconocimiento de formulas matematicas en LaTeX.
+- Reconocimiento nativo de formulas quimicas en formato SMILES.
+- Trazabilidad a nivel de bloque y de celda con coordenadas de delimitacion (bounding boxes) para atribucion de fuentes.
+- Soporte multilingue (zh, en, ja, ko y otros) con guard de consistencia de escritura.
+- Procesamiento en streaming de PDF y aislamiento de fallos por pagina.
+- Compatibilidad con vLLM y Transformers; endpoints compatibles con Text Generation Inference.
+- Soporte de tool calling / function calling y de razonamiento multi-paso en agentes: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Ingesta documental para RAG: el modelo convierte PDFs y escaneos en Markdown estructurado con coordenadas de bloque, lo que permite indexar fragmentos y mantener la trazabilidad de la fuente en sistemas de recuperación aumentada.
-- Parseo de estados financieros: gracias a su precisión en tablas con celdas combinadas (Table TEDS 96,83% en DP-Bench) y a la fusión de tablas entre páginas, es adecuado para extraer datos de informes financieros y filings.
-- Digitalización de artículos académicos: reconoce fórmulas LaTeX equilibradas y orden de lectura, lo que facilita la conversión de papers a Markdown para su consulta y minado de contenido científico.
-- Procesamiento de documentación química: el reconocimiento nativo de SMILES permite extraer estructuras químicas de publicaciones y patentes para bases de datos moleculares.
-- Automatización de back-office con hardware heterogéneo: al ejecutarse sin conversión en NVIDIA CUDA y Huawei Ascend, encaja en infraestructuras con aceleradores domésticos para digitalización masiva de archivos.
-- Extracción de datos de gráficos e informes: con el plugin de gráficos alcanza 91,71% en FinChart-60, útil para recuperar series de datos de gráficos en informes financieros.
-- Construcción de pipelines agénticos con atribución: la salida JSON con coordenadas por celda permite que agentes verifiquen y citen la ubicación exacta de cada dato extraído.
+- Digitalizacion de PDFs para RAG: el modelo convierte documentos completos en Markdown y JSON con coordenadas de bloque, lo que permite construir indices vectoriales con citacion exacta de la fuente en cada fragmento recuperado.
+- Extraccion de estados financieros: con 93,02% de NumF1 en FinBlur-40 y 91,71% en FinChart-60 (plugin de graficos), es adecuado para procesar informes financieros escaneados o borrosos y extraer cifras tabuladas con trazabilidad por celda.
+- Reconocimiento de tablas complejas en informes tecnicos: su salida HTML con 14 tipos de celda y fusion entre paginas lo hace util para reconstruir tablas con celdas combinadas de documentos multi-pagina.
+- Conversion de articulos academicos a LaTeX y Markdown: el 98,29% de CDM en formulas de OmniDocBench v1.6_full lo posiciona para extraer ecuaciones matematicas de papers y preservar su notacion.
+- Procesamiento de literatura quimica: el reconocimiento nativo de SMILES permite extraer estructuras moleculares de imagenes de patentes y articulos para bases de datos quimicas.
+- Pipelines de agentes documentales: la salida JSON estructurada y trazable, junto con el procesamiento en streaming y el aislamiento de fallos por pagina, facilita integrarlo en flujos agenticos que deben citar la pagina y celda de origen.
+- Despliegue en infraestructura no NVIDIA: al ejecutarse sin conversion en aceleradores Huawei Ascend, es una opcion para entornos con restricciones de suministro de GPU CUDA.
+- Digitalizacion multilingue de documentos asiaticos y europeos: el soporte de zh, en, ja y ko con guard de consistencia de escritura cubre corpus mixtos sin segmentacion previa por idioma.
 
 ## Benchmarks y rendimiento
 
-Resultados de autoevaluación internos reproducibles publicados por el autor, usando datasets y scripts oficiales sin modificar:
+Resultados de autoevaluacion interna del autor con datasets y scripts oficiales sin modificar:
 
 | Benchmark | Metrica | Resultado |
 |---|---|---|
-| OmniDocBench v1.6_full (1.651 paginas) | Overall | 97,78% |
-| OmniDocBench v1.6_full | Text Edit | 0,0273 |
-| OmniDocBench v1.6_full | Formula CDM | 97,95% |
-| OmniDocBench v1.6_full | Table TEDS | 97,93% |
-| OmniDocBench v1.6_full | Table Struct TEDS-S | 98,95% |
+| OmniDocBench v1.6_full (1.651 paginas) | Overall | 97,79% |
+| OmniDocBench v1.6_full | Text Edit | 0,0276 |
+| OmniDocBench v1.6_full | Formula CDM | 98,29% |
+| OmniDocBench v1.6_full | Table TEDS | 97,85% |
+| OmniDocBench v1.6_full | Table Struct TEDS-S | 98,77% |
 | OmniDocBench v1.6_full | Reading Order | 0,1177 |
 | DP-Bench (200 paginas) | Text NID | 97,27% |
 | DP-Bench | Table TEDS | 96,83% |
 | DP-Bench | Table Struct TEDS-S | 97,44% |
-| CC-OCR Doc (800 imagenes, 10 subsets) | Overall average | 69,01% |
+| CC-OCR Doc (800 imagenes, 10 subconjuntos) | Media global | 69,01% |
 | olmOCR-Bench (1.403 PDFs) | Macro | 80,75% |
-| Real5-OmniDocBench (243 paginas) | Overall | 89,97% |
-| Wild-1.350 | Overall | 91,38% |
+| Real5-OmniDocBench (243 paginas) | - | 89,97% |
+| Wild-1.350 | - | 91,38% |
 | FinBlur-40 | NumF1 | 93,02% |
-| FinChart-60 (chart plugin) | Overall | 91,71% |
+| FinChart-60 (plugin de graficos) | - | 91,71% |
+
+Comparativa con el modelo hermano de la misma familia, segun datos del autor:
+
+| Modelo | Parametros | Arquitectura | OmniDocBench | Real5-OmniDocBench | DP-Bench |
+|---|---|---|---|---|---|
+| Uzhi-OCR-Prism-3.2 | 1,2B | Unified Two-Stage | 97,79% | 89,97% | 97,27% |
+| Uzhi-OCR-Luma-3.1 | 0,85B | 1.5-Stage | 97,52% (puesto 1 oficial) | 95,57% | 98,04% |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint pesa aproximadamente 2,8 GB en bfloat16; se estima un consumo de VRAM en el rango de 6 a 10 GB según la longitud de contexto y el lote, aunque no se proporciona una cifra oficial.
-- GPU recomendadas: NVIDIA con soporte CUDA (el autor recomienda vLLM para producción) y aceleradores Huawei Ascend y domésticos, con pesos que se ejecutan sin conversión.
-- Cabe en GPU de consumo: sí, por el tamaño del checkpoint (2,8 GB) es viable en GPUs de consumo con suficiente VRAM, aunque no se especifican modelos concretos.
-- Opciones de despliegue: vLLM (`vllm serve` con `--dtype bfloat16 --max-model-len 16384`), Transformers, CLI `uzhi-ocr` con pasarela de serving, y text-generation-inference (según tags).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; con pesos de 1,415B en `bfloat16` (unos 2,8 GB de checkpoint) la inferencia requiere aproximadamente 3-4 GB de VRAM mas el overhead del codificador visual y del KV cache para 16.384 tokens de contexto.
+- GPU recomendadas: NVIDIA con CUDA (el autor no especifica modelos concretos) y aceleradores Huawei Ascend y domesticos sin conversion de pesos.
+- GPU de consumo: por el tamano del checkpoint (2,8 GB), es plausible en GPUs de consumo con 8 GB o mas de VRAM, aunque el autor no publica requisitos oficiales ni resultados en tarjetas concretas.
+- Opciones de despliegue: vLLM (recomendado por el autor para produccion, con `--dtype bfloat16 --max-model-len 16384`), Transformers, y endpoints compatibles con Text Generation Inference. El CLI `uzhi-ocr` se conecta a un servidor vLLM via API OpenAI-compatible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento documental | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | OmniDocBench | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Uzhi-OCR-Prism-3.2 | 1,2B | No disponible | OmniDocBench 97,78%; DP-Bench 97,27% | Apache 2.0 | Hugging Face, ModelScope |
-| Uzhi-OCR-Luma-3.1 | 0,85B | No disponible | OmniDocBench 97,56%; Real5-OmniDocBench 95,57%; DP-Bench 97,84% | No disponible | Hugging Face, GitHub |
-| Uzhi-OCR-Zero | No disponible | No disponible | No disponible | No disponible | Próximamente |
+| Uzhi-OCR-Prism-3.2 | 1,2B | 16.384 tokens | 97,79% | Apache 2.0 | Hugging Face, ModelScope |
+| Uzhi-OCR-Luma-3.1 | 0,85B | no disponible | 97,52% | no disponible en esta ficha | Hugging Face |
+| Uzhi-OCR-Zero | no disponible | no disponible | no disponible | no disponible | Proximamente |
 
-El autor recomienda Luma-3.1 como modelo insignia para cargas de alto rendimiento (RAG de alto throughput, fotos de cámara móvil, escaneos borrosos con sellos rojos, gráficos y PDFs largos), con entre 10 y 20 veces menos llamadas al VLM, y sugiere Prism 3.2 cuando se necesita precisión en tablas combinadas ultra densas, SMILES químicos o trazabilidad a nivel de píxel por celda. No se dispone de comparativas con modelos de otros fabricantes en la información proporcionada.
+No se dispone en la informacion proporcionada de datos comparativos frente a otros modelos OCR/VLM de terceros (por ejemplo, de familias como Qwen2.5-VL o modelos especializados de parsing documental).
 
 ## Limitaciones y advertencias
 
-- Los benchmarks presentados son autoevaluaciones internas del autor, no evaluaciones independientes de terceros; conviene tratarlos con cautela hasta su reproducción externa.
-- El rendimiento en CC-OCR Doc es notablemente inferior (69,01% de media en 10 subsets) en comparación con OmniDocBench, lo que sugiere degradación en subconjuntos específicos.
-- No se detalla la composición del dataset de entrenamiento ni si se aplicaron técnicas de alineación (RLHF/DPO), lo que dificulta evaluar sesgos conocidos.
-- Riesgo de alucinación no cuantificado en la información disponible; como VLM generativo, puede producir texto o estructuras plausibles pero incorrectas en documentos degradados.
-- La longitud de contexto no está especificada; el ejemplo de despliegue limita a 16.384 tokens, lo que puede restringir documentos muy largos sin segmentación.
-- La cobertura lingüística declarada se limita a chino, inglés, japonés, coreano y multilingüe; no se garantiza un rendimiento uniforme en otras lenguas.
-- Licencia Apache 2.0 permite uso comercial, pero deben revisarse los ficheros `LICENSE` y `NOTICE` por posibles atribuciones adicionales.
-- Para producción se recomienda evaluar Luma-3.1 en cargas de alto throughput, ya que Prism 3.2 prioriza precisión en tablas y trazabilidad sobre eficiencia de llamadas.
+- Los benchmarks presentados son autoevaluaciones internas del autor; no se indica una evaluacion independiente de terceros.
+- El modelo esta orientado a documentos y no se documentan capacidades de razonamiento general, codigo o conversacion abierta.
+- El contexto maximo recomendado es de 16.384 tokens; documentos muy largos deben procesarse por paginas o en streaming.
+- El soporte de idiomas se limita a zh, en, ja, ko y multilingue generico; no se detalla cobertura para otras lenguas.
+- La model card no detalla sesgos conocidos ni tasas de alucinacion; el riesgo de alucinacion en OCR existe especialmente en imagenes de baja calidad, aunque el autor cita mecanismos de recuperacion de bucles y aislamiento de fallos por pagina.
+- La licencia Apache 2.0 permite uso comercial, pero se remite a `LICENSE` y `NOTICE` para condiciones adicionales.
+- No se documentan cuantizaciones oficiales (GGUF, AWQ, GPTQ), por lo que el despliegue en entornos de baja memoria requiere cuantizacion manual no validada por el autor.
+- El modelo depende del codigo personalizado `custom_code` de la arquitectura Qwen2.5-VL; las versiones de Transformers y vLLM deben ser compatibles.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Uzhi-AI/Uzhi-OCR-Prism-3.2
 - ModelScope: https://modelscope.cn/models/Uzhi-AI/Uzhi-OCR-Prism-3.2
 - GitHub del modelo: https://github.com/Uzhi-AI/uzhi-ocr-prism
-- Organización en GitHub: https://github.com/Uzhi-AI
-- Documentación de evaluación: https://github.com/Uzhi-AI/uzhi-ocr-prism/blob/main/docs/evaluation.md
-- Modelo insignia Uzhi-OCR-Luma-3.1: https://huggingface.co/Uzhi-AI/Uzhi-OCR-Luma-3.1
+- Documentacion de evaluacion: https://github.com/Uzhi-AI/uzhi-ocr-prism/blob/main/docs/evaluation.md
+- Organizacion GitHub: https://github.com/Uzhi-AI
+- Modelo hermano Uzhi-OCR-Luma-3.1: https://huggingface.co/Uzhi-AI/Uzhi-OCR-Luma-3.1
 - GitHub de Luma: https://github.com/Uzhi-AI/uzhi-ocr-luma
+- Issue de reproduccion oficial de OmniDocBench: https://github.com/opendatalab/OmniDocBench/issues/288

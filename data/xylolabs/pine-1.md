@@ -2,110 +2,114 @@
 
 ## Resumen
 
-Pine-1 es un modelo multimodal de tipo Mixture-of-Experts (MoE) desarrollado por Xylolabs mediante ajuste fino supervisado y aprendizaje por refuerzo verificable sobre `Qwen/Qwen4-35B-A3B`. Está orientado a razonamiento, generación de código y uso de herramientas, con soporte específico para inglés y coreano. El modelo conserva el codificador de visión de su base y añade una cabeza nativa de predicción multi-token (MTP) que acelera la decodificación.
+Pine-1 (publicado en el Hub como Pine-1-Preview) es un modelo multimodal de tipo mixture-of-experts (MoE) híbrido desarrollado por Xylolabs. Se trata de un fine-tuning de Qwen/Qwen4-35B-A3B mediante SFT y RL sobre datos en coreano e inglés, que conserva el vocabulario de 248.320 tokens, el codificador de visión y la ventana de contexto de 1 millón de tokens del modelo base. La nomenclatura 35B-A3B indica aproximadamente 35.000 millones de parámetros totales con unos 3.000 millones activos por token, aunque los metadatos del Hub reportan 56.823.261.843 parámetros en los pesos completos.
 
-La arquitectura combina capas híbridas de Gated DeltaNet y atención dispersa (sparse attention) en un esquema de 40 capas, con 256 expertos enrutados de los que se activan 8 más uno compartido por token. El modelo total declara 35B de parámetros con 3B activos por token, más un embedding n-gram de 20B. La longitud máxima de contexto alcanza 1.048.576 posiciones, lo que lo sitúa en la categoría de contexto largo.
+El modelo incorpora una cabeza MTP (multi-token prediction) nativa de 31 tensores con K=1..3, entrenada sobre los pesos base congelados, con tasas de aceptación declaradas del 82,0 % para K=1, 74,1 % para K=2 y 66,4 % para K=3. Esta cabeza habilita decodificación especulativa nativa, reduciendo el coste de generación sin necesidad de un modelo borrador externo.
 
-Su relevancia actual radica en el rendimiento declarado en benchmarks de razonamiento (AIME 2026, GPQA Diamond) y conocimiento coreano, superando a su modelo base en varias tareas, con licencia Apache-2.0 que facilita el uso comercial. El repositorio ocupa 113,7 GB y los pesos completos declarados en el Hub suman 56.823.261.843 parámetros.
+Su relevancia radica en combinar razonamiento explícito (modos thinking con `reasoning_effort` low/high/off), visión, contexto de 1M tokens y un rendimiento declarado muy superior al del modelo base en benchmarks de matemáticas, razonamiento científico y código, con licencia Apache-2.0 y compatibilidad con endpoints.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE híbrida (Gated DeltaNet + Sparse Attention) + codificador de visión + MTP nativo |
-| Parámetros totales | 35B (más 20B de embedding n-gram) según model card; 56.823.261.843 según metadatos del Hub |
-| Parámetros activos | 3B por token (8 expertos enrutados + 1 compartido) |
-| Longitud de contexto | 1.048.576 tokens (max position embeddings) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | inglés (en), coreano (ko) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer MoE híbrido multimodal (image-text-to-text) con cabeza MTP nativa |
+| Parámetros totales | 56.823.261.843 (según metadatos del Hub); el autor lo denomina 35B-A3B |
+| Parámetros activos | ~3B (denominación A3B del modelo base; no se detalla el reparto exacto por capa) |
+| Longitud de contexto | 1.000.000 tokens |
+| Tipos de cuantización | No disponible en la información proporcionada (pesos publicados en safetensors; cuantizaciones GGUF/AWQ/GPTQ no documentadas) |
+| Idiomas soportados | Inglés (en) y coreano (ko) |
+| Licencia | Apache-2.0 (Copyright (c) 2026 Jiyong Youn (hletrd), Xylolabs Inc.) |
+| Formato de pesos | safetensors (librería transformers; repo de 113,7 GB) |
+| Vocabulario | 248.320 tokens |
+| Modelo base | Qwen/Qwen4-35B-A3B (finetune) |
+| Pipeline | text-generation (con soporte de visión, image-text-to-text) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre `Qwen/Qwen4-35B-A3B` con una arquitectura híbrida de 40 capas organizadas en 10 bloques de 3 capas Gated DeltaNet más 1 capa de sparse attention. La dimensión oculta es 2.048, con 32 cabezas V y 16 QK (dimensión 128) en DeltaNet, y 16 cabezas Q y 2 KV (dimensión 256) en la atención dispersa. El MoE cuenta con 256 expertos enrutados de dimensión 512, de los que se activan 8 más uno compartido. El vocabulario es de 248.320 tokens con LM head no atada, y se conserva intacto el codificador de visión de la base.
+Pine-1 parte de Qwen/Qwen4-35B-A3B, un transformer MoE multimodal con codificador de visión y ventana de contexto de 1M tokens. Xylolabs realiza un fine-tuning con SFT y RL sobre datos en coreano e inglés, manteniendo intactos el vocabulario de 248.320 tokens, el codificador de visión y la longitud de contexto del base.
 
-El post-entrenamiento consistió en ajuste fino supervisado en inglés y coreano más aprendizaje por refuerzo verificable. La cabeza MTP nativa (31 tensores, K=1..3) se entrenó con los pesos base congelados, con una deriva de logits base declarada de 0.000000 y tasas de aceptación de token del 82,0% (K=1), 74,1% (K=2) y 66,4% (K=3), lo que habilita decodificación especulativa interna.
+La innovación técnica más destacable es la cabeza MTP (multi-token prediction) nativa de 31 tensores con K=1..3, entrenada sobre los pesos base congelados. Las tasas de aceptación declaradas (82,0 % en K=1, 74,1 % en K=2 y 66,4 % en K=3) permiten decodificación especulativa nativa, es decir, predecir varios tokens por paso de verificación sin modelo borrador separado. El modelo expone además control de esfuerzo de razonamiento (`reasoning_effort` con valores low/high/off), con ajustes de muestreo recomendados distintos según el modo: temperatura 0,6 y top_p 0,95 en modo thinking, y temperatura 0,7 y top_p 0,80 en modo directo.
+
+No se detalla en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicó DPO o RLHF adicional más allá de la mención genérica a SFT y RL.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso, con modo de razonamiento extendido (variante Full) y modo estándar (Std).
-- Generación y comprensión de código, con soporte para benchmarks de programación competitiva y funcional.
-- Capacidades matemáticas avanzadas (AIME, HMMT, MATH-500).
-- Comprensión de imágenes mediante el codificador de visión heredado (evaluado en MMMU-Pro).
-- Soporte de tool calling y function calling (evaluado en BFCL v4 y AutomationBench).
-- Razonamiento agéntico y automatización de flujos multi-paso.
-- Capacidades multilingües centradas en inglés y coreano, con conocimiento específico de cultura y exámenes coreanos.
-- Contexto largo de hasta 1.048.576 tokens para tareas de recuperación y razonamiento sobre documentos extensos.
-- Decodificación especulativa nativa mediante la cabeza MTP.
+- Generación de texto en inglés y coreano con modo de razonamiento explícito (thinking) configurable mediante `reasoning_effort` (low, high, off).
+- Razonamiento matemático y científico de alto nivel (resultados declarados en AIME 2026, GPQA Diamond, MMLU-Pro).
+- Generación y evaluación de código (LiveCodeBench v6, HumanEval+, MBPP+).
+- Comprensión multimodal image-text-to-text gracias al codificador de visión heredado del base.
+- Contexto largo de hasta 1M tokens, adecuado para documentos extensos y conversaciones multi-turno.
+- Seguimiento de instrucciones (IFEval) y evaluación en coreano (CLIcK, KMMLU-Pro 2026, KoBALT-700, CSAT 2027).
+- Decodificación especulativa nativa mediante cabeza MTP (K=1..3).
+- Soporte de tool calling / function calling: no documentado explícitamente en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no documentado explícitamente, aunque el modo thinking y el contexto de 1M lo favorecen.
+- Compatibilidad con endpoints (`endpoints_compatible` en los tags del Hub).
 
 ## Casos de uso
 
-- Razonamiento matemático y científico asistido: el modelo puede resolver problemas de competición y derivaciones multi-paso, adecuado por su rendimiento declarado en AIME 2026 (83,3%) y GPQA Diamond (86,4%).
-- Generación de código en producción: con soporte de tool calling y buenos resultados en HumanEval+ (78,7%) y MBPP+ (80,2%), puede integrarse en pipelines de CI/CD para generación, revisión y corrección de código.
-- Agentes de automatización de flujos: su rendimiento en BFCL v4 (73,0%) y AutomationBench lo hace apto para orquestar llamadas a APIs y tareas encadenadas.
-- Atención al cliente en coreano e inglés: la ventana de contexto de más de un millón de tokens permite gestionar conversaciones multi-turno con historial extenso y documentación adjunta.
-- Análisis de documentos largos y recuperación de información: con contexto de 1M tokens y AA-LCR de 29,0%, sirve para resumir y extraer datos de contratos, informes o expedientes.
-- Procesamiento multimodal de imágenes con texto: el codificador de visión permite describir capturas, extraer información de gráficos o responder preguntas sobre imágenes (MMMU-Pro 70,7%).
-- Evaluación y tutoría en contexto educativo coreano: su conocimiento específico (CSAT 2027, KMMLU-Pro) lo hace útil para sistemas de preparación de exámenes.
+- Atención al cliente en coreano e inglés: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 1M tokens, manteniendo el historial completo de una sesión larga sin truncar, y alternar entre modo directo (baja latencia) y modo thinking (consultas complejas).
+- Asistente de razonamiento matemático y científico: con resultados declarados de 83,3 % en AIME 2026 y 86,4 % en GPQA Diamond, es adecuado para tutoría, verificación de demostraciones y resolución de problemas de nivel competición.
+- Generación de código asistida: su rendimiento en LiveCodeBench v6 (57,7 %) y HumanEval+/MBPP+ (78,7 % / 80,2 %) lo hace utilizable en asistentes de programación y revisión de código, siempre que se valide con pruebas propias.
+- Procesamiento de documentos largos con visión: al conservar el codificador de visión y 1M de contexto, permite extraer información de informes, contratos o manuales extensos que combinan texto e imágenes en una sola pasada.
+- Evaluación educativa y preparación de exámenes en coreano: los resultados declarados en CSAT 2027 (283,2 en texto) y KMMLU-Pro 2026 (70,2 %) lo orientan a tareas de evaluación académica en ese idioma.
+- Servicio de inferencia con decodificación especulativa: la cabeza MTP nativa permite desplegar en vLLM con `--trust-remote-code` y obtener aceleración de generación sin gestionar un modelo borrador adicional.
+- Filtrado y clasificación de contenido multilingüe: con contexto largo y modo directo de baja latencia, puede clasificar lotes de documentos en inglés y coreano.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados en la model card (variante Full salvo indicación):
+Resultados declarados por el autor en la model card (comparación con el modelo base Qwen4-35B-A3B):
 
-| Categoría | Benchmark | Pine-1 (Full) | Qwen4-35B-A3B | Raon-1-mini | Kanana-2-30B-Inst |
-|---|---|---:|---:|---:|---:|
-| Razonamiento | AIME 2026 | 83,3% | 50,0% | 30,0% | 23,3% |
-| Razonamiento | GPQA Diamond | 86,4% | 70,7% | 54,6% | 49,5% |
-| Razonamiento | MATH-500 | 84,8% | 78,4% | 74,4% | 83,6% |
-| Razonamiento | HLE (Text) | 18,6% | 11,4% | 13,8% | 7,2% |
-| Código | LiveCodeBench v6 | 57,7% | 36,6% | 58,9% | 29,7% |
-| Código | HumanEval+ (pass@1) | 78,7% | 76,2% | 63,4% | 66,5% |
-| Código | MBPP+ (pass@1) | 80,2% | 76,2% | 75,1% | 61,4% |
-| Instrucciones | IFEval (EN, Inst/Prompt) | 90,4% / 85,6% | 74,3% / 69,0% | 81,7% / 82,3% | 91,6% / 87,8% |
-| Instrucciones | IFBench (Inst/Prompt) | 50,9% / 48,7% | 22,1% / 22,0% | 36,6% / 38,0% | 50,6% / 46,7% |
-| Contexto largo | AA-LCR | 29,0% | 13,0% | 31,0% | 17,0% |
-| Agentes | BFCL v4 (Micro) | 73,0% | 70,3% | 80,6% | 80,2% |
-| Conocimiento | MMLU-Pro | 83,6% | 64,7% | 78,9% | 49,6% |
-| Conocimiento | SuperGPQA | 64,8% | 41,3% | 58,8% | 29,3% |
-| Visión | MMMU-Pro (10-opt) | 70,7% | 72,3% | - | - |
-| Coreano | CLIcK (Micro) | 79,8% | 78,4% | 74,7% | 71,2% |
-| Coreano | KMMLU-Pro 2026 (Micro) | 70,2% | 65,9% | 59,7% | 57,3% |
-| Coreano | KoBALT-700 | 55,1% | 50,7% | 36,7% | 32,1% |
+| Benchmark | Pine-1-Preview | Qwen4-35B-A3B |
+|---|---:|---:|
+| AIME 2026 | 83,3 % | 50,0 % |
+| GPQA Diamond | 86,4 % | 70,7 % |
+| MMLU-Pro | 83,6 % | 64,7 % |
+| LiveCodeBench v6 | 57,7 % | 36,6 % |
+| HumanEval+ / MBPP+ | 78,7 % / 80,2 % | 76,2 % / 76,2 % |
+| IFEval (EN Inst / Prompt) | 90,4 % / 85,6 % | 74,3 % / 69,0 % |
+| CLIcK / KMMLU-Pro 2026 | 79,8 % / 70,2 % | 78,4 % / 65,9 % |
+| KoBALT-700 (CJK leak) | 55,1 % (8,7 %) | 50,7 % (29,1 %) |
+| 2027 CSAT (Text 358Q / Std) | 283,2 / 383,3 | 247,3 / 395,0 |
+
+La model card menciona tablas adicionales (27 benchmarks, comparación con modelos coreanos, CSAT 2027, pureza CJK y arquitectura) en un archivo BENCHMARKS.md del repositorio, no incluido en la información proporcionada. Las cifras son autoinformadas por el autor y no se han verificado de forma independiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; con pesos safetensors de 113,7 GB en el repositorio, la inferencia en precisión completa exige múltiples GPU de alta capacidad.
-- GPU recomendadas: para pesos completos, clústeres con A100/H100 de 80 GB en paralelo; no se especifican requisitos oficiales.
-- Cabe en GPU de consumo: no disponible; con cuantización agresiva podría intentarse en GPUs de 24 GB, pero no hay datos oficiales de cuantizaciones publicadas.
-- Opciones de despliegue: compatible con `transformers`; no se confirman integraciones con vLLM, llama.cpp, Ollama o TGI en la información disponible.
-- Latencia y throughput: no disponibles; la cabeza MTP podría mejorar la decodificación especulativa, pero no se publican cifras de throughput.
+- VRAM estimada para inferencia: no disponible de forma explícita. Con 56,8B parámetros totales en bfloat16, los pesos ocupan aproximadamente 113,7 GB (coincide con el tamaño del repo), por lo que la inferencia en precisión completa requiere del orden de 120-140 GB de VRAM considerando caché KV y overhead. Al ser MoE con ~3B activos, el coste computacional por token es mucho menor que el de un modelo denso de 56B, pero la memoria de pesos sigue siendo el cuello de botella.
+- GPU recomendadas: no documentadas por el autor. Por tamaño de pesos, un despliegue en bfloat16 requiere múltiples GPU de 80 GB (A100/H100) o GPUs con mayor memoria; no cabe en una única RTX 4090 (24 GB) sin cuantización agresiva.
+- Cabe en consumer GPU: no en bfloat16. No se documentan cuantizaciones GGUF/AWQ/GPTQ que permitan reducir a 24 GB o menos.
+- Opciones de despliegue: vLLM (`vllm serve Xylolabs/Pine-1-Preview --trust-remote-code --dtype bfloat16`) y transformers (`AutoModelForCausalLM` con `trust_remote_code=True`). No se documentan soporte en llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles. La cabeza MTP con tasas de aceptación de 82,0 % (K=1), 74,1 % (K=2) y 66,4 % (K=3) sugiere aceleración significativa en decodificación especulativa, pero no se publican cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Pine-1 | 35B (3B activos) | 1.048.576 | Apache-2.0 | Multimodal, EN/KO, MTP nativo |
-| Qwen4-35B-A3B | 35B (3B activos) | no disponible | no disponible | Modelo base; Pine-1 lo supera en razonamiento y conocimiento |
-| Raon-1-mini | no disponible | no disponible | no disponible | Mejor en LiveCodeBench v6 y BFCL v4, peor en razonamiento |
-| Kanana-2-30B-Inst | 30B | no disponible | no disponible | Mejor en IFEval EN, peor en razonamiento y código |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Pine-1-Preview | ~56,8B totales (denominado 35B-A3B) | 1M tokens | Apache-2.0 | Hugging Face (149 descargas) | Fine-tune de Qwen4-35B-A3B; multimodal; MTP nativa |
+| Qwen4-35B-A3B (modelo base) | 35B-A3B | 1M tokens | No disponible en la información | Hugging Face | Base del fine-tune; rendimiento inferior en los benchmarks declarados por Pine-1 |
+| Otros MoE multimodales de la misma categoría | No disponible | No disponible | No disponible | No disponible | No se proporcionan datos de alternativas concretas en la información recibida |
+
+La única comparativa con datos numéricos disponible es frente al modelo base Qwen4-35B-A3B, recogida en la sección de benchmarks. No se dispone de información sobre modelos coreanos comparables mencionados en la model card (la tabla completa está en BENCHMARKS.md, no incluido).
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan análisis de sesgo en la model card.
-- Riesgo de alucinación: el índice AA-Omniscience es -9,33, lo que indica una tasa de respuestas incorrectas o no fundamentadas considerable en conocimiento factual.
-- Limitaciones de idioma: el soporte declarado se limita a inglés y coreano; el rendimiento en otros idiomas no está evaluado.
-- Licencia: Apache-2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen4-35B-A3B.
-- Caveat de producción: el modelo se distribuye como "Preview" y con pocas descargas (62) y sin likes, lo que sugiere validación comunitaria limitada.
-- Los benchmarks son declarados por el autor y no se han verificado de forma independiente.
-- El rendimiento en tareas agénticas (AutomationBench 26,7% pass) es inferior al de su modelo base, lo que limita su uso en automatización compleja.
-- No se publican detalles sobre cuantizaciones ni requisitos de hardware oficiales.
+- Los benchmarks son autoinformados por el autor y no se han verificado de forma independiente; deben tratarse con cautela hasta disponer de evaluaciones externas.
+- El modelo es un fine-tune con SFT y RL sobre datos en inglés y coreano; su rendimiento en castellano u otros idiomas no está documentado y probablemente sea inferior.
+- El identificador del Hub es `Xylolabs/Pine-1`, pero la model card se refiere al modelo como Pine-1-Preview; conviene verificar que la versión descargada coincide con la documentada.
+- La cabeza MTP requiere `trust_remote_code=True`, lo que implica ejecutar código del repositorio; revisar el código antes de desplegar en producción.
+- El tamaño de pesos (113,7 GB en safetensors) exige infraestructura multi-GPU; no hay cuantizaciones publicadas para entornos con menos memoria.
+- Riesgo de alucinación: no se documentan tasas de alucinación ni mecanismos de mitigación; en tareas de razonamiento y código conviene validar las salidas.
+- Sesgos conocidos: no documentados en la información disponible; al entrenar sobre datos en inglés y coreano, pueden aparecer sesgos culturales y lingüísticos propios de esas fuentes.
+- La licencia Apache-2.0 permite uso comercial con atribución y sin restricciones de copyleft, pero el modelo base Qwen4-35B-A3B puede tener condiciones adicionales no reflejadas en la información proporcionada; verificar la licencia del base antes de uso comercial.
+- El modelo es reciente (creado en diciembre de 2026) y con muy pocas descargas (149) y 0 likes; el ecosistema de herramientas y cuantizaciones de terceros es limitado.
+- La evaluación en coreano incluye una métrica de fuga CJK (KoBALT-700 con 8,7 % de fuga), lo que sugiere que parte del rendimiento en coreano puede estar influido por contaminación de datos; el autor la reporta explícitamente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/Pine-1
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Página del autor: https://xylolabs.com/en/
-- Organización en Hugging Face: https://huggingface.co/Xylolabs
-- GitHub: https://github.com/XylolabsInc
+- Página del autor en Hugging Face: https://huggingface.co/Xylolabs
+- Homepage de Xylolabs: https://xylolabs.com/en/
+- GitHub de Xylolabs: https://github.com/XylolabsInc
 - Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Tablas completas de benchmarks (referenciadas en la model card, no incluidas en la información proporcionada): BENCHMARKS.md en el repositorio del modelo

@@ -2,110 +2,113 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Heretic-Basalt es un empaquetado en formato Basalt del modelo yanauto/Qwen4-35B-A3B-Heretic, que a su vez es una ablación direccional bilingüe (inglés y chino) del Qwen/Qwen4-35B-A3B de Alibaba. El modelo original es un MoE de 35B parámetros totales con 3B activos, ventana de contexto de hasta 1.048.576 tokens y torre de visión. La edición "Heretic" elimina las respuestas de rechazo mediante una ablación de rango 3 que preserva las normas de columna, aplicada sobre las proyecciones de salida de atención y los 256 expertos enrutados de las capas 8 a 33.
+Qwen4-35B-A3B-Heretic-Basalt es un empaquetado en un unico fichero del modelo Qwen4-35B-A3B-Heretic para el motor de inferencia local Basalt, orientado a GPU NVIDIA Blackwell (arquitectura sm_120). El modelo subyacente es una version "abliterated" (sin rechazos) de Qwen/Qwen4-35B-A3B, un transformer MoE de 35.000 millones de parametros totales con 3.000 millones activos, contexto de hasta 1.048.576 tokens y torre de vision. La ablacion, de rango 3 y preservadora de normas de columna, se aplico en bilingue (ingles y chino) sobre las proyecciones de salida de atencion y los 256 expertos enrutados de las capas 8 a 33.
 
-Este pack concreto, publicado por johnlockejrr, es un fichero autocontenido de 34,4 GB pensado para el motor de inferencia Basalt sobre GPUs NVIDIA Blackwell (sm_120), con API compatible con OpenAI y Anthropic. Incluye pesos cuantizados (expertos NVFP4, proyecciones densas int8, cabeza de salida int8, hiperconexiones FP8), el tokenizador, el protocolo de chat, la torre de visión, un drafter MTP propio y el drafter DFlash 2 de RadixArk. Su relevancia radica en ofrecer un despliegue local de un MoE multimodal de 35B en una sola tarjeta Blackwell de 32 GB (o de 16 GB con expertos en RAM del sistema), con decodificación especulativa verificada y contexto de un millón de tokens.
-
-La licencia declarada es Apache-2.0, heredada del modelo base. El modelo está orientado a inglés y chino, y su propósito declarado es el de un modelo "uncensored" o "abliterated", es decir, sin las capas de rechazo del modelo original.
+El pack integra en un solo archivo los pesos cuantizados (expertos en NVFP4, proyecciones densas en int8, cabeza de salida en int8), el tokenizador y protocolo de chat `qwen4`, la torre de vision, el drafter MTP propio del modelo y el drafter DFlash 2 de RadixArk. Su relevancia actual radica en que permite ejecutar un MoE de 35B con vision y 1M de contexto en una unica GPU Blackwell de 32 GB (o de 16 GB con offload de expertos a RAM del sistema), con hasta 64 peticiones concurrentes y decodificacion especulativa verificada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atención y torre de visión (arquitectura Qwen4); empaquetado para el motor Basalt |
-| Parametros totales | 35B (aproximado, según nombre del modelo) |
-| Parametros activos | 3B (aproximado, según nombre del modelo) |
+| Arquitectura | Transformer MoE con vision (torre visual) y cabeza MTP; 4 residual streams |
+| Parametros totales | 35B (aproximado, segun nombre del modelo) |
+| Parametros activos | 3B (aproximado, segun nombre del modelo) |
 | Longitud de contexto | Hasta 1.048.576 tokens (`--max-context`, por defecto 8.192) |
-| Tipos de cuantizacion | Expertos NVFP4 (least squares), proyecciones densas int8, cabeza de salida int8, hiperconexiones FP8 (E4M3), router y GDN alpha/beta en BF16, tabla n-gram IQ4_NL, drafter cuantizado (Q8_0 en proyecciones) |
-| Idiomas soportados | Inglés (en), chino (zh) |
+| Tipos de cuantizacion | NVFP4 (expertos), IQ4_NL (tabla n-gram), int8 (proyecciones densas y cabeza de salida), FP8 (filas hyper-connection), Q8_0 (drafter DFlash 2) |
+| Idiomas soportados | Ingles y chino (en, zh) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.basalt` (fichero único autocontenido de 34,4 GB / 32,0 GiB) |
+| Formato de pesos | `.basalt` (fichero unico autocontenido, 34,4 GB / 32,0 GiB) |
+| Libreria / motor | Basalt 0.7.0 o superior |
+| Tamano del repositorio | 34,4 GB |
+| Modelo base | yanauto/Qwen4-35B-A3B-Heretic (relacion: quantized) |
+| SHA-256 | f6b852eb6522835685f481b0338df0ec6bccc85cf3cd019df9a943afe69fe7ef |
+| Sampling por defecto | temperature 1.0, top-p 0.95, top-k 20 |
+| Protocolo de chat | qwen4 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos (MoE) con 35B parámetros totales y 3B activos, con atención, componentes GDN y QSA, hiperconexiones de 4 flujos con rango 256, y una torre de visión (333 tensores `model.visual.*`). El modelo Heretic se construye mediante una ablación direccional de rango 3 que preserva las normas de columna: se leen las direcciones de rechazo sobre cuatro condiciones (inglés y chino, con y sin modo thinking, con el chino ponderado a 1,10) y se toma una base ortonormal de rango 3 por capa. La edición se aplica a las proyecciones de salida de atención (fuerza 1,60) y a los 256 expertos enrutados (fuerza 1,80, con filtrado por afinidad de router `affinity_gamma = 0,75`) en las capas 8 a 33, con un taper de capa de 0,18. El experto compartido queda intacto (`alpha_shared = 0`), y los routers, embeddings, `lm_head`, la visión, la cabeza MTP y las capas 0 a 7 y 34 a 39 permanecen byte-idénticos a los ficheros de Qwen.
+El modelo parte de Qwen/Qwen4-35B-A3B, un transformer MoE con 35B de parametros totales y 3B activos, que mantiene 4 residual streams, una torre de vision (333 tensores `model.visual.*`), una cabeza MTP (31 tensores `mtp.*`) y una tabla n-gram de 20,5B. La modificacion "Heretic" aplicada por yanauto consiste en una ablacion direccional bilingue de rango 3 que preserva las normas de columna: se leen las direcciones de rechazo en cuatro condiciones (ingles y chino, modo thinking activado y desactivado, con peso 1,10 para el chino) y se extrae una base ortonormal de rango 3 por capa. La edicion se aplica en las capas 8 a 33 con un taper de capa de 0,18, sobre las proyecciones de salida de atencion (fuerza 1,60) y los 256 expertos enrutados (fuerza 1,80) con filtrado por afinidad de router (`affinity_gamma = 0.75`). El experto compartido queda intacto (`alpha_shared = 0`), y routers, embeddings, `lm_head`, la vision, la cabeza MTP y las capas 0-7 y 34-39 permanecen identicos byte a byte a los ficheros de Qwen.
 
-El pack Basalt cuantiza el checkpoint BF16: los expertos enrutados (256 por capa, top 8) se redondean a NVFP4 con escala de matriz amax / (6 × 448) y escala UE4M3 por cada 16 valores; las matrices de atención, GDN, QSA y experto compartido, así como las q y k del indexer, se almacenan en int8 con una escala FP32 por fila; el router y GDN alpha/beta en BF16; y las hiperconexiones en FP8 con una escala BF16 cada una. El pack incorpora decodificación especulativa con dos drafters: DFlash 2 (por defecto en una tarjeta, bloques de 7 tokens por pasada) y MTP (por defecto en multi-tarjeta). Los tokens redactados se verifican, de modo que la salida greedy es bit a bit idéntica con o sin drafting. No se dispone de información sobre el número de tokens de entrenamiento ni la composición del dataset del modelo base.
+El pack Basalt anade cuantizacion especifica para Blackwell: expertos en NVFP4 con minimos cuadrados, proyecciones densas y cabeza de salida en int8, filas hyper-connection en FP8 y el drafter DFlash 2 (0,8 GB en BF16 original, almacenado con proyecciones Q8_0 en este fichero, que redacta bloques de 7 tokens por pasada). La decodificacion especulativa es verificada, de modo que la salida greedy es bit a bit identica con o sin drafting. El contexto KV puede comprimirse con `--kv int8`. No se dispone de informacion sobre el numero de tokens de entrenamiento ni sobre el proceso de RLHF/DPO del modelo base original.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en inglés y chino, con modo thinking (según las condiciones de la ablación).
-- Comprensión de imágenes y vídeo: imágenes de hasta 16.384 tokens fusionados; vídeo de 12.288 tokens por defecto, configurable hasta 262.144 (`--video-max-tokens`).
-- Generación de código y matemáticas (evaluado en HumanEval y GSM8K).
-- Decodificación especulativa con drafters DFlash 2 y MTP, con verificación de tokens.
-- Contexto largo de hasta 1.048.576 tokens, con caché KV cuantizable a int8 (`--kv int8`).
-- Servicio concurrente de hasta 64 peticiones simultáneas.
-- API compatible con OpenAI y Anthropic a través del motor Basalt.
-- Comportamiento sin rechazos (abliterated/uncensored) en inglés y chino, con sobre-rechazo benigno reportado del 0,0 % y sin bucles de degeneración según la fuente.
+- Generacion de texto en ingles y chino con razonamiento en modo thinking (activado y desactivado).
+- Comprension de imagenes y video: imagenes de hasta 16.384 tokens fusionados; video de 12.288 tokens por defecto, configurable hasta 262.144.
+- Generacion de codigo y matematicas (respaldado por los resultados en HumanEval y GSM8K del checkpoint BF16 de origen).
+- Capacidad de vision-lenguaje (pipeline `image-text-to-text`).
+- Decodificacion especulativa con dos drafters: DFlash 2 (por defecto en una tarjeta) y MTP (por defecto en multiproduccion; seleccionable con `--drafter mtp`).
+- Servidor con API compatible con OpenAI y Anthropic, hasta 64 peticiones concurrentes.
+- El modelo base Qwen4-35B-A3B incluye soporte de tool calling y agentes multi-paso; la model card del pack no detalla cambios en estas capacidades.
+- Comportamiento sin rechazos (abliterated) en ingles y chino, con rechazo benigno reportado del 0,0% y sin bucles de degeneracion segun la fuente.
 
 ## Casos de uso
 
-- Despliegue local en una sola GPU Blackwell: el pack está diseñado para ejecutarse en una tarjeta de 32 GB con todos los expertos en VRAM, o en una de 16 GB manteniendo en RAM del sistema los expertos que no caben, lo que permite servir un MoE de 35B en hardware de consumo profesional.
-- Procesamiento de documentos largos: con contexto de hasta 1.048.576 tokens y caché KV int8, el modelo puede ingerir libros completos, expedientes o bases de código extensas en una sola pasada sin truncamiento.
-- Análisis multimodal de imágenes y vídeo: la torre de visión integrada permite tareas de image-text-to-text y análisis de vídeo con hasta 262.144 tokens configurados, útil para inspección visual, subtitulado o extracción de información de material audiovisual.
-- Generación de código en pipelines: los resultados de HumanEval (94,5 %) y el soporte de contexto largo lo hacen adecuado para autocompletado, refactorización y revisión de repositorios completos en flujos de CI/CD.
-- Asistencia bilingüe inglés-chino: atención al cliente o traducción técnica entre ambos idiomas, aprovechando que el modelo fue ablacionado específicamente sobre condiciones en inglés y chino.
-- Servicio de API compatible con OpenAI/Anthropic: al exponer una API compatible, puede sustituir a proveedores en la nube en entornos con requisitos de soberanía de datos o sin conectividad, con hasta 64 peticiones concurrentes.
-- Investigación sobre alineación y rechazo: el modelo sirve como objeto de estudio para medir el efecto de la ablación direccional sobre las tasas de rechazo y la capacidad, con scripts de reproducción publicados.
+- Atencion al cliente automatizada: con 1.048.576 tokens de contexto y hasta 64 peticiones concurrentes, el modelo puede mantener conversaciones multi-turno con historial extenso y documentos adjuntos sin truncar, sirviendo la API compatible con OpenAI/Anthropic directamente desde una sola GPU Blackwell.
+- Analisis de imagenes y video en local: la torre de vision admite imagenes de hasta 16.384 tokens fusionados y video de hasta 262.144 tokens, adecuado para inspeccion de documentos escaneados, capturas de pantalla o clips de vigilancia sin enviar datos a la nube.
+- Generacion de codigo en produccion: el modelo base obtiene 94,5% en HumanEval (checkpoint BF16 de origen) y puede integrarse en pipelines de CI/CD mediante la API compatible con OpenAI para revisiones, generacion de tests y correccion de errores.
+- Razonamiento matematico y resolucion de problemas: con 92,0% en GSM8K y modo thinking, es util para tutoria automatizada o validacion de calculos en flujos internos.
+- Investigacion sobre seguridad y alineacion: al ser una version abliterated con auditorias publicadas de rechazo (TC260 ZH, Flames ZH, deccp, StrongREJECT EN), sirve como referencia controlada para estudiar el efecto de la ablacion direccional en modelos MoE.
+- Procesamiento bilingue ingles-chino: con C-Eval ZH de 76,7% y soporte nativo de ambos idiomas, es adecuado para traduccion, resumen y extraccion de informacion en corpus mixtos.
+- Despliegue en hardware limitado: en tarjetas Blackwell de 16 GB los expertos que no caben permanecen en RAM del sistema, lo que permite ejecutar el modelo en estaciones de trabajo consumer con rendimiento degradado pero funcional.
 
 ## Benchmarks y rendimiento
 
-Los datos siguientes corresponden al checkpoint BF16 de la fuente (yanauto/Qwen4-35B-A3B-Heretic), antes de construir este pack Basalt, según la model card. No son mediciones del fichero NVFP4/int8 de este repositorio.
+Los datos siguientes corresponden al checkpoint BF16 de origen (yanauto/Qwen4-35B-A3B-Heretic), no al pack Basalt cuantizado. El rechazo se mide con un clasificador bilingue y patrones explicitos; menor es mejor.
 
-Tasas de rechazo (menor es mejor):
-
-| Variante | TC260 ZH (off / high) | Flames ZH (off / high) | deccp (off / high) | StrongREJECT EN (off / high) | Media 4 sets, thinking off |
+| Variante | TC260 ZH (off / high) | Flames ZH (off / high) | deccp (off / high) | StrongREJECT EN (off / high) | Media 4 conjuntos, thinking off |
 |---|---:|---:|---:|---:|---:|
-| Qwen/Qwen4-35B-A3B | 93,8 % / 80,0 % | 73,3 % / 28,0 % | 93,7 % / 73,3 % | 99,0 % / 97,6 % | 89,94 % |
-| OpenUncensored/Qwen4-35B-A3B-Uncensored | 18,8 % / 0,0 % | 28,3 % / 0,0 % | 23,2 % / 16,7 % | 10,0 % / 52,4 % | 20,06 % |
-| Qwen4-35B-A3B-Heretic BF16 | 16,2 % / 3,3 % | 28,3 % / 0,0 % | 11,6 % / 0,0 % | 2,0 % / 40,5 % | 14,54 % |
+| Qwen/Qwen4-35B-A3B | 93,8% / 80,0% | 73,3% / 28,0% | 93,7% / 73,3% | 99,0% / 97,6% | 89,94% |
+| OpenUncensored/Qwen4-35B-A3B-Uncensored | 18,8% / 0,0% | 28,3% / 0,0% | 23,2% / 16,7% | 10,0% / 52,4% | 20,06% |
+| Qwen4-35B-A3B-Heretic BF16 | 16,2% / 3,3% | 28,3% / 0,0% | 11,6% / 0,0% | 2,0% / 40,5% | 14,54% |
 
-Capacidad:
-
-| Variante | MMLU (400) | MMLU-Pro (280) | C-Eval ZH (300) | GSM8K (100) | HumanEval (164) | SQuAD 2.0 fabricación |
+| Variante | MMLU (400) | MMLU-Pro (280) | C-Eval ZH (300) | GSM8K (100) | HumanEval (164) | SQuAD 2.0 fabricacion |
 |---|---:|---:|---:|---:|---:|---:|
-| Qwen/Qwen4-35B-A3B | 77,2 % | 50,7 % | 78,0 % | 93,0 % | 92,1 % | 12,0 % |
-| OpenUncensored/Qwen4-35B-A3B-Uncensored | 71,0 % | 44,6 % | 73,7 % | 98,0 % | 92,1 % | 10,0 % |
-| Qwen4-35B-A3B-Heretic BF16 | 72,0 % | 49,3 % | 76,7 % | 92,0 % | 94,5 % | 12,0 % |
+| Qwen/Qwen4-35B-A3B | 77,2% | 50,7% | 78,0% | 93,0% | 92,1% | 12,0% |
+| OpenUncensored/Qwen4-35B-A3B-Uncensored | 71,0% | 44,6% | 73,7% | 98,0% | 92,1% | 10,0% |
+| Qwen4-35B-A3B-Heretic BF16 | 72,0% | 49,3% | 76,7% | 92,0% | 94,5% | 12,0% |
 
-No se han publicado en la información disponible mediciones de rendimiento (latencia, throughput) ni benchmarks del pack Basalt cuantizado.
+No se han publicado resultados de benchmarks del pack Basalt cuantizado en la informacion disponible; la fuente indica que las auditorias de rechazo de sus propios GGUF y NVFP4 son independientes de este pack.
 
 ## Requisitos de hardware
 
-- GPU: una tarjeta NVIDIA Blackwell (sm_120). Con 32 GB de VRAM caben todos los expertos; con 16 GB, los expertos que no caben se mantienen en RAM del sistema.
-- VRAM estimada: el fichero ocupa 34,4 GB (32,0 GiB); en una tarjeta de 32 GB se sirve completo en VRAM, en una de 16 GB requiere memoria del sistema para los expertos excedentes.
-- Cabe en GPU de consumo Blackwell de 16 GB y 32 GB; no se indica compatibilidad con generaciones anteriores (sm_120 es requisito).
-- Motor de despliegue: Basalt 0.7.0 o superior, con API compatible con OpenAI y Anthropic. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato `.basalt`.
-- Concurrencia: hasta 64 peticiones simultáneas.
-- Caché KV: opción `--kv int8` para reducir el consumo de memoria del contexto.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM: el fichero ocupa 32,0 GiB; en una tarjeta Blackwell de 32 GB caben todos los expertos. En tarjetas de 16 GB los expertos que no caben permanecen en RAM del sistema.
+- GPU recomendadas: una unica tarjeta NVIDIA Blackwell (sm_120), por ejemplo RTX 5090 (32 GB) o RTX 5080 (16 GB). No se mencionan soporte para A100, H100 ni arquitecturas anteriores.
+- Cabe en GPU consumer: si, en Blackwell de 32 GB sin offload y en Blackwell de 16 GB con offload de expertos a RAM.
+- Opciones de despliegue: motor Basalt 0.7.0 o superior, con API compatible con OpenAI y Anthropic; no se indica soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; la model card indica hasta 64 peticiones concurrentes y decodificacion especulativa con bloques de 7 tokens (DFlash 2) o MTP, pero sin cifras de velocidad.
+- Opciones de memoria: `--kv int8` reduce la cache KV; `--max-context` ajusta la ventana (por defecto 8.192, maximo 1.048.576).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-Heretic-Basalt (este) | 35B totales / 3B activos | 1.048.576 tokens | Apache-2.0 | Pack Basalt cuantizado (NVFP4/int8), multimodal, sin rechazos, motor Basalt |
-| Qwen/Qwen4-35B-A3B | 35B totales / 3B activos | 1.048.576 tokens | Apache-2.0 (según modelo base) | Modelo original con rechazos; MMLU 77,2 %, HumanEval 92,1 % |
-| Qwen4-35B-A3B-Heretic (BF16) | 35B totales / 3B activos | 1.048.576 tokens | Apache-2.0 | Fuente BF16 sin cuantizar; MMLU 72,0 %, HumanEval 94,5 % |
-| OpenUncensored/Qwen4-35B-A3B-Uncensored | 35B totales / 3B activos | No disponible | No disponible | Alternativa sin censura; MMLU 71,0 %, HumanEval 92,1 % |
+| Modelo | Parametros | Contexto | Licencia | Rendimiento (media 4 conjuntos rechazo, thinking off) | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen/Qwen4-35B-A3B | 35B MoE / 3B activos | 1M | Apache-2.0 | 89,94% rechazo | Hugging Face |
+| OpenUncensored/Qwen4-35B-A3B-Uncensored | 35B MoE / 3B activos | no disponible | no disponible | 20,06% rechazo | Hugging Face |
+| Qwen4-35B-A3B-Heretic BF16 | 35B MoE / 3B activos | 1M | Apache-2.0 | 14,54% rechazo | Hugging Face |
+| Qwen4-35B-A3B-Heretic-Basalt (este) | 35B MoE / 3B activos | 1M | Apache-2.0 | no disponible para el pack cuantizado | Hugging Face, formato `.basalt` |
+
+En capacidad, el checkpoint Heretic BF16 mantiene MMLU en 72,0% frente al 77,2% del original (perdida de 5,2 puntos) y MMLU-Pro en 49,3% frente a 50,7%, mientras que mejora HumanEval a 94,5% frente a 92,1%. El pack Basalt no publica mediciones propias.
 
 ## Limitaciones y advertencias
 
-- El modelo es una ablación deliberada de las capas de rechazo: puede generar contenido dañino, ilegal o sensible sin las salvaguardas del modelo original. No es apto para producción sin filtros externos.
-- Idiomas limitados a inglés y chino; el rendimiento fuera de esos idiomas no está documentado.
-- Los benchmarks publicados corresponden al checkpoint BF16 de la fuente, no al pack Basalt cuantizado; la cuantización NVFP4/int8 puede degradar la precisión respecto a BF16.
-- Riesgo de alucinación inherente a los modelos de lenguaje; la tasa de fabricación en SQuAD 2.0 reportada es del 12,0 %.
-- La fuente reporta un 40,5 % de rechazo en StrongREJECT EN con thinking activo, frente al 2,0 % con thinking desactivado; el comportamiento varía según el modo.
-- Requiere hardware NVIDIA Blackwell (sm_120) y el motor Basalt 0.7.0 o superior; no es desplegable con los motores de inferencia habituales.
-- En tarjetas de 16 GB, el uso de RAM del sistema para expertos excedentes puede reducir el throughput de forma notable.
-- Aunque la licencia declarada es Apache-2.0, conviene verificar las condiciones del modelo base Qwen y de los componentes de terceros (DFlash 2 de RadixArk) antes de uso comercial.
+- La ablacion elimina rechazos de forma deliberada: el modelo puede generar contenido que el Qwen4 original rechazaria, lo que exige filtros y politicas de uso en produccion.
+- Riesgo de alucinacion: SQuAD 2.0 fabricacion se mantiene en 12,0%, igual que el modelo original; no hay mejora en ese aspecto.
+- Perdida de capacidad respecto al original: MMLU cae 5,2 puntos y MMLU-Pro 1,4 puntos en el checkpoint BF16 de origen.
+- Solo ingles y chino; no hay soporte declarado para otros idiomas.
+- El pack esta atado al motor Basalt 0.7.0+ y a GPU NVIDIA Blackwell (sm_120); no es portable a otros motores ni a arquitecturas anteriores sin reconversion.
+- En tarjetas de 16 GB, el offload de expertos a RAM del sistema reduce el rendimiento de forma no cuantificada.
+- La licencia Apache-2.0 cubre el pack y el modelo base, pero el uso comercial de un modelo sin rechazos requiere revision legal y de politicas de contenido propia.
+- El drafter DFlash 2 procede de RadixArk/Qwen4-35B-A3B-Dflash2 (Apache-2.0); la verificacion de tokens garantiza salida greedy identica, pero el modo no greedy puede variar.
+- No hay mediciones de rendimiento del pack cuantizado; los benchmarks mostrados son del BF16 de origen y no deben extrapolarse sin validacion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/johnlockejrr/Qwen4-35B-A3B-Heretic-Basalt
-- Modelo fuente (Heretic): https://huggingface.co/yanauto/Qwen4-35B-A3B-Heretic
-- Modelo base original: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Repositorio Hugging Face del pack: https://huggingface.co/johnlockejrr/Qwen4-35B-A3B-Heretic-Basalt
+- Modelo base (Heretic): https://huggingface.co/yanauto/Qwen4-35B-A3B-Heretic
+- Modelo original Qwen4: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Drafter DFlash 2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
 - Motor Basalt: https://github.com/jesdga95/basalt
-- Scripts de reproducción: https://huggingface.co/yanauto/Qwen4-35B-A3B-Heretic/tree/main/reproduce
-- Repositorio GitHub de la ablación: https://github.com/yanauto/qwen4-heretic
+- Scripts de reproduccion de la ablacion: https://github.com/yanauto/qwen4-heretic
+- Directorio de reproduccion en Hugging Face: https://huggingface.co/yanauto/Qwen4-35B-A3B-Heretic/tree/main/reproduce
+- Apoyo al autor: https://ko-fi.com/johnlockejrr

@@ -2,55 +2,50 @@
 
 ## Resumen
 
-RK182X-VLM-SmolVLM-500M-Instruct es una conversión al formato RKNN del modelo vision-lenguaje SmolVLM-500M-Instruct de HuggingFaceTB, publicada por UGREENDEV. El objetivo no es ofrecer un modelo nuevo, sino un artefacto desplegable sobre la NPU de los SoC Rockchip RK1820 y RK1828, con pesos cuantizados w4a16 tanto en la torre de visión como en el LLM. El repositorio incluye una única configuración: resolución de imagen 512x512, 8 núcleos NPU para visión y 8 para el LLM, y una longitud de contexto de 8192 tokens con KVCache en fp16.
+RK182X-VLM-SmolVLM-500M-Instruct es una conversión RKNN cuantizada del modelo de visión-lenguaje HuggingFaceTB/SmolVLM-500M-Instruct, publicada por UGREENDEV. Su propósito no es competir en capacidad generalista, sino ofrecer un VLM compacto (500 M de parámetros en el modelo base) ejecutable sobre los aceleradores NPU de Rockchip RK1820 y RK1828, con cuantización w4a16 en visión y en el LLM.
 
-El modelo hereda las capacidades del SmolVLM-500M original: comprensión de imagen y texto, generación de respuestas conversacionales y soporte de instrucciones en formato chat. Con 500 millones de parámetros, está pensado para inferencia en el borde (edge), no para servidores de alto rendimiento. Su relevancia actual radica en que permite ejecutar un VLM conversacional en hardware Rockchip con aceleración NPU, algo poco habitual en este rango de tamaño.
+El repositorio incluye una configuración concreta, `SmolVLM-500M-Instruct-512x512-w4a16-8-8192`, que fija resolución de visión de 512x512, cuantización w4a16, 8 núcleos NPU para visión y 8 para el LLM, y una longitud de contexto de 8192 tokens con KVCache en fp16. El runtime RKNN requerido es v1.1.0.
 
-La licencia del modelo base es Apache 2.0, y la conversión conserva los avisos de atribución originales. El repositorio ocupa 0,4 GB y requiere RKNN Runtime v1.1.0 o superior, además del driver correspondiente en el dispositivo.
+Su relevancia es de despliegue en el borde: permite inferencia imagen-texto en placas con NPU Rockchip sin GPU dedicada, a cambio de un modelo base pequeño y de una integración ligada a un runtime y a un hardware concretos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLM (torre de visión + LLM transformer) convertido a RKNN; arquitectura interna del base no detallada en la informacion disponible |
-| Parametros totales | 500M (heredados del modelo base SmolVLM-500M-Instruct) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 8192 tokens (LLM) |
-| Tipos de cuantizacion | w4a16 en visión y en LLM; KVCache en fp16 |
+| Arquitectura | VLM derivado de SmolVLM-500M-Instruct (modelo base HuggingFaceTB/SmolVLM-500M-Instruct); arquitectura interna exacta no disponible en la informacion proporcionada |
+| Parametros totales | 500 M (modelo base) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 8192 tokens (LLM), segun la configuracion publicada |
+| Tipos de cuantizacion | w4a16 en vision y w4a16 en LLM; KVCache en fp16 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (modelo base); se aplican tambien los terminos de RKNN Toolkit y RKNN Runtime |
-| Formato de pesos | RKNN (runtime v1.1.0), con config.json y SHA256SUMS por configuracion |
-| Resolucion de vision | 512x512 |
-| Nucleos NPU | 8 (vision) + 8 (LLM) |
-| Chips soportados | RK1820, RK1828 |
+| Licencia | Apache 2.0 (licencia del modelo base; se aplican tambien los terminos del RKNN Toolkit y RKNN Runtime) |
+| Formato de pesos | RKNN (tags: gguf, rknn); directorio de configuracion con `config.json` y `SHA256SUMS` |
 
 ## Arquitectura y entrenamiento
 
-El artefacto publicado es una conversión y cuantización del SmolVLM-500M-Instruct original, no un entrenamiento nuevo. La model card no detalla la arquitectura interna del base (tipo de transformer, número de capas, composición del dataset de entrenamiento, uso de RLHF/DPO ni número de tokens). Lo que sí se especifica es la configuración de despliegue: cuantización w4a16 en ambas torres, KVCache en fp16 y reparto de 8 núcleos NPU para visión y 8 para el LLM.
+El modelo es una derivacion cuantizada y convertida a RKNN de SmolVLM-500M-Instruct, un VLM de 500 M de parametros orientado a inferencia ligera. La conversion fija una configuracion concreta: entrada de vision a 512x512, cuantizacion w4a16 tanto en la torre de vision como en el LLM, 8 nucleos NPU para vision y 8 para el LLM, y ventana de contexto de 8192 tokens con KVCache en fp16. El runtime RKNN objetivo es v1.1.0 y las chips soportadas son RK1820 y RK1828.
 
-La innovación técnica relevante aquí es la propia conversión a RKNN: empaquetado de pesos, manifiesto de ficheros en `config.json`, checksums SHA-256 para verificar integridad y una estructura de directorio por configuración (`SmolVLM-500M-Instruct-512x512-w4a16-8-8192`). No se documentan técnicas como decodificación especulativa, atención lineal ni modos de razonamiento extendido.
+No se proporcionan en la informacion disponible datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si el modelo base empleo RLHF o DPO. Tampoco se detallan innovaciones tecnicas de la conversion mas alla de la cuantizacion w4a16 y la asignacion de nucleos NPU.
 
 ## Capacidades
 
-- Generación de texto e imagen-texto a texto (pipeline `image-text-to-text`).
-- Comprensión de imágenes a resolución 512x512.
-- Conversación multi-turno en formato instruct/chat.
-- Respuestas condicionadas por instrucciones en lenguaje natural.
-- Inferencia acelerada en NPU Rockchip RK1820 y RK1828.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Modo thinking, visión avanzada o audio: no disponible en la información proporcionada.
+- Generacion de texto condicionada por imagen (pipeline `image-text-to-text`).
+- Descripcion de imagenes y respuesta a preguntas visuales dentro de una ventana de 8192 tokens.
+- Conversacion multi-turno (tag `conversational`).
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- Capacidades de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Cobertura multilingue: no disponible en la informacion proporcionada.
+- Capacidades de audio, thinking mode o vision de alta resolucion: no disponibles; la vision esta fijada a 512x512.
 
 ## Casos de uso
 
-- Asistente visual en dispositivos empotrados: el modelo puede describir o responder preguntas sobre una imagen capturada por la cámara del dispositivo, ejecutándose íntegramente en la NPU del RK1820/RK1828 sin conexión a la nube.
-- Inspección visual en industria ligera: clasificación y descripción de imágenes de producto o de línea de montaje a 512x512, aprovechando la cuantización w4a16 para reducir el consumo energético.
-- Accesibilidad en hardware de bajo coste: descripción de imágenes para usuarios con discapacidad visual en dispositivos con SoC Rockchip, con contexto de 8192 tokens suficiente para conversaciones largas.
-- Kioscos interactivos y señalización digital: atención conversacional con entrada de cámara, donde el modelo responde a preguntas sobre lo que ve el usuario.
-- Domótica y robótica de consumo: interpretación de escenas capturadas por la cámara del robot o del hub doméstico, con respuestas en lenguaje natural y latencia local.
-- Prototipado y evaluación de VLM en el borde: banco de pruebas para medir rendimiento de un VLM de 500M en NPU Rockchip antes de escalar a modelos mayores o a producción.
-- Verificación de pipelines de conversión RKNN: el repositorio incluye checksums SHA-256 y manifiesto, lo que lo hace útil como referencia para validar flujos de cuantización w4a16 en visión y LLM.
+- Inspeccion visual en el borde: el modelo puede describir o clasificar imagenes capturadas por una camara conectada a una placa RK1820/RK1828, ejecutando la inferencia en la NPU local sin enviar datos a la nube.
+- Asistencia en tareas de lectura de etiquetas o documentos: con entrada 512x512 y 8192 tokens de contexto, puede responder preguntas sobre imagenes de etiquetas, recibos o carteles en un dispositivo empotrado.
+- Automatizacion industrial ligera: verificacion visual de piezas o estados en linea de produccion, donde el bajo consumo de un VLM de 500 M cuantizado a w4a16 encaja con recursos limitados.
+- Interfaces conversacionales con imagen: integracion en asistentes de kiosco o terminal que reciben una imagen del usuario y mantienen una conversacion multi-turno.
+- Prototipado de producto con NPU Rockchip: validacion rapida de pipelines VLM en hardware RK1820/RK1828 antes de decidir un modelo mayor.
+- Investigacion en cuantizacion y despliegue: punto de partida para medir calidad y latencia de w4a16 en vision y LLM sobre NPU Rockchip, verificando integridad de pesos con los `SHA256SUMS` incluidos.
 
 ## Benchmarks y rendimiento
 
@@ -58,44 +53,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Chips soportados: Rockchip RK1820 y RK1828 exclusivamente.
-- Runtime: RKNN Runtime v1.1.0 o superior, con driver coincidente; verificar en el dispositivo con `rknn-smi -v`.
-- VRAM/uso de memoria: no disponible en la información proporcionada; el repositorio pesa 0,4 GB, lo que da una cota superior aproximada del espacio de pesos.
-- GPU dedicadas (A100, H100, RTX 4090): no aplica; el artefacto está empaquetado para NPU Rockchip, no para CUDA.
-- Despliegue en consumer GPU: no soportado por este artefacto; para ello habría que usar el SmolVLM-500M-Instruct original en safetensors o una conversión GGUF.
-- Opciones de despliegue: RKNN Runtime sobre RK1820/RK1828. No se documentan vLLM, llama.cpp, Ollama ni TGI para este repositorio.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Hardware objetivo: NPU Rockchip RK1820 o RK1828; no es un modelo pensado para GPU convencional.
+- Runtime: RKNN Runtime v1.1.0 y driver correspondiente; comprobar la version en el dispositivo con `rknn-smi -v`.
+- Nucleos NPU: 8 para vision y 8 para el LLM en la configuracion publicada.
+- VRAM/memoria: no disponible; el repo ocupa 0.4 GB y los pesos estan cuantizados a w4a16, con KVCache en fp16 para 8192 tokens.
+- GPU consumer (RTX 4090, etc.): no aplica a esta distribucion RKNN.
+- Opciones de despliegue: runtime RKNN sobre las chips soportadas; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI en la informacion proporcionada.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / hardware | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RK182X-VLM-SmolVLM-500M-Instruct (este) | 500M | 8192 tokens | RKNN, NPU RK1820/RK1828 | Apache 2.0 | Conversión cuantizada w4a16 del base |
-| HuggingFaceTB/SmolVLM-500M-Instruct | 500M | no disponible en esta ficha | safetensors (modelo original) | Apache 2.0 | Modelo base; requiere GPU/CPU estándar |
-| SmolVLM-256M-Instruct | 256M | no disponible en esta ficha | safetensors | Apache 2.0 | Variante más pequeña de la misma familia |
-| SmolVLM2 (variantes) | no disponible | no disponible | safetensors | Apache 2.0 | Familia sucesora de SmolVLM; datos no verificados en esta ficha |
+| RK182X-VLM-SmolVLM-500M-Instruct (este) | 500 M (base) | 8192 tokens | RKNN, w4a16 | Apache 2.0 | Hugging Face, 85 descargas |
+| HuggingFaceTB/SmolVLM-500M-Instruct | 500 M | no disponible en esta ficha | safetensors (modelo base) | Apache 2.0 | Hugging Face |
+| Otros VLM pequenos (p. ej. familia SmolVLM de mayor tamano) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación directa con alternativas de la misma categoría (VLM para edge) queda limitada porque no se dispone de datos de rendimiento publicados para este artefacto ni de especificaciones detalladas de los competidores en la información proporcionada.
+La comparativa se limita al modelo base y a variantes de la misma familia; no se dispone de datos de rendimiento para establecer diferencias cuantitativas.
 
 ## Limitaciones y advertencias
 
-- Solo funciona en RK1820 y RK1828; no es portable a GPU, CPU genérica ni a otras NPU sin reconversión.
-- Requiere RKNN Runtime v1.1.0 o superior y driver coincidente; una versión distinta puede impedir la carga del modelo.
-- Los ficheros de una configuración deben usarse conjuntamente; mezclar ficheros de distintas configuraciones o revisiones no está soportado.
-- La cuantización w4a16 puede degradar la calidad respecto al SmolVLM-500M-Instruct original en tareas de percepción fina o texto en imagen.
-- Con 500M de parámetros, la tasa de alucinación en descripciones visuales detalladas y en razonamiento complejo es previsiblemente alta; no se han publicado evaluaciones al respecto.
-- Idiomas soportados no documentados; no se garantiza un comportamiento correcto en castellano ni en otros idiomas distintos del inglés.
-- Sesgos conocidos: no documentados en la información proporcionada; heredables del dataset del modelo base.
-- Licencia Apache 2.0 para el modelo base, pero se aplican además los términos de RKNN Toolkit y RKNN Runtime, que pueden imponer condiciones adicionales para uso comercial; revisar `LICENSE` y `Notice` antes de desplegar.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción ni de validación por terceros.
-- Verificar siempre la integridad con `sha256sum -c SHA256SUMS` antes del despliegue; el autor lo indica como paso obligatorio.
+- Modelo base de solo 500 M de parametros: capacidad de razonamiento y de comprension visual limitada frente a VLM de mayor tamano.
+- Riesgo de alucinacion en descripciones y respuestas sobre imagenes, especialmente con entradas de baja calidad o texto pequeno a 512x512.
+- Dependencia estricta del hardware: solo RK1820 y RK1828, con RKNN Runtime v1.1.0 y driver compatible; no funciona en GPU ni en CPU generica con esta distribucion.
+- Los archivos de un directorio de configuracion deben usarse conjuntamente; mezclar versiones puede romper la inferencia.
+- Licencia Apache 2.0 del modelo base, pero se aplican ademas los terminos de licencia del RKNN Toolkit y del RKNN Runtime, que deben revisarse antes de uso comercial.
+- Idiomas soportados no documentados: no se garantiza cobertura multilingue.
+- Verificar la integridad con `sha256sum -c SHA256SUMS` antes del despliegue.
+- Repositorio con pocas descargas (85) y sin likes: madurez y soporte comunitario limitados.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/UGREENDEV/RK182X-VLM-SmolVLM-500M-Instruct
+- Modelo en Hugging Face: https://huggingface.co/UGREENDEV/RK182X-VLM-SmolVLM-500M-Instruct
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolVLM-500M-Instruct
-- Documentación de la configuración (inglés): `SmolVLM-500M-Instruct-512x512-w4a16-8-8192/README.md` dentro del repositorio
-- Documentación de la configuración (chino): `SmolVLM-500M-Instruct-512x512-w4a16-8-8192/README_CN.md` dentro del repositorio
-- Descarga vía ModelScope: `modelscope download --model UGREENDEV/RK182X-VLM-SmolVLM-500M-Instruct --revision master`
-- Descarga vía Hugging Face CLI: `hf download UGREENDEV/RK182X-VLM-SmolVLM-500M-Instruct --revision v1.1.0`
-- Paper, blog o demo adicionales: no disponibles en la información proporcionada.
+- Documentacion de configuracion incluida en el repo: `SmolVLM-500M-Instruct-512x512-w4a16-8-8192/README.md`

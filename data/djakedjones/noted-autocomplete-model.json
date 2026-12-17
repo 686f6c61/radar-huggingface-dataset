@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "DjakeDjones/noted-autocomplete-model",
+  "slug": "djakedjones-noted-autocomplete-model",
+  "author": "DjakeDjones",
+  "url": "https://huggingface.co/DjakeDjones/noted-autocomplete-model",
+  "created_at": "2026-12-12T15:12:46.000Z",
+  "updated_at": "2026-12-17T12:33:45.000Z",
+  "license": "lfm1.0",
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en",
+    "de"
+  ],
+  "tags": [
+    "gguf",
+    "autocomplete",
+    "markdown",
+    "en",
+    "de",
+    "base_model:LiquidAI/LFM2.5-230M-Base",
+    "base_model:quantized:LiquidAI/LFM2.5-230M-Base",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "imatrix",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 1,
+  "trending_score": 0,
+  "parameters": 229693184,
+  "parameters_human": "229.7M",
+  "storage_bytes": 288002848,
+  "storage_human": "288 MB",
+  "context_length": 128000,
+  "base_model": "LiquidAI/LFM2.5-230M-Base",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

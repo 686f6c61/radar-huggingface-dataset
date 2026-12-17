@@ -2,93 +2,91 @@
 
 ## Resumen
 
-El modelo `lvk-oidn-denoiser` es un denoiser de imágenes para renderizado por path tracing en tiempo real, desarrollado por el usuario rokuz7. Se trata de un fine-tuning de la red U-Net `rt_hdr_alb_nrm` del proyecto Intel Open Image Denoise (OIDN) 2.5.1, adaptada específicamente a fotogramas de path tracing con una sola muestra por píxel (1 spp) generados por el motor LightweightVK, en concreto la escena `ARM_005_NeuralPathTracing`. El modelo se ha cuantizado a int8 para su despliegue eficiente en GPU.
+`rokuz7/lvk-oidn-denoiser` es un modelo de eliminacion de ruido (denoising) para renderizado por trazado de rayos en tiempo real, publicado por el usuario rokuz7. Se trata de una red U-Net `rt_hdr_alb_nrm` procedente de Intel Open Image Denoise (OIDN) 2.5.1, reentrenada (fine-tuning) sobre fotogramas de trazado de caminos a 1 muestra por pixel generados con el motor LightweightVK y cuantizada a int8. El objetivo es reducir el ruido de imagenes HDR de baja tasa de muestras antes de un escalador temporal, manteniendo la resolucion nativa de render.
 
-La relevancia del modelo radica en su orientación a producción gráfica en tiempo real: opera a resolución de renderizado, por delante de un upscaler temporal, y ofrece pesos en fp16 e int8 junto con grafos TOSA precompilados para resoluciones concretas. Esto lo hace útil en pipelines de renderizado que necesitan reducir el ruido de muestras escasas sin penalizar el coste computacional.
+El modelo es relevante porque demuestra un flujo completo de despliegue de denoising neuronal en movil y GPU de escritorio: incluye pesos en fp16 e int8, escalas de activacion y grafos TOSA (`.vgf`) precompilados para resoluciones concretas (960x544 y 960x608), lo que facilita su integracion en pipelines Vulkan. Con 1,05 ms por fotograma en una RTX 4090 en int8, es una alternativa practica a OIDN 2.5.1 con latencia menor y PSNR ligeramente superior en la escena evaluada.
 
-El repositorio tiene un tamaño de 0.0 GB según los metadatos de Hugging Face, sin descargas ni likes registrados. No se dispone de información sobre arquitectura de lenguaje, parámetros de un transformer ni contexto, ya que se trata de un modelo de visión para denoising, no de un modelo de lenguaje.
+No es un modelo de lenguaje: no tiene parametros de contexto, idiomas ni capacidades de generacion de texto. Es un modelo de vision especializado en reconstruccion de imagen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | U-Net (red `rt_hdr_alb_nrm` de Intel OIDN 2.5.1), fine-tuned |
+| Arquitectura | U-Net `rt_hdr_alb_nrm` (derivada de Intel Open Image Denoise 2.5.1) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantizacion | fp16, int8 (con biases int32 y multiplicadores de reescalado por canal) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de imagen; entrada `[1, H, W, 9]`, H y W multiplos de 16) |
+| Tipos de cuantizacion | fp16 e int8 (activaciones con zero point -128, pesos por canal de salida, sesgos int32) |
 | Idiomas soportados | no aplica |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.tza` (fp16), `.qtza` (int8), `.scales` (escalas de activación), `.vgf` (grafo TOSA) |
+| Formato de pesos | `.tza` (fp16 e int8), `.qtza`, `.scales` y grafos TOSA `.vgf` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una U-Net convolucional derivada de la red `rt_hdr_alb_nrm` de Intel Open Image Denoise 2.5.1. La entrada tiene forma `[1, H, W, 9]`: color en la función de transferencia perceptual de OIDN tras autoexposición, albedo y normal mapeada a `[0, 1]`, con `H` y `W` múltiplos de 16. La salida es `[1, H, W, 3]` en la misma función de transferencia. El fine-tuning se realizó sobre fotogramas de path tracing de LightweightVK con 1 muestra por píxel, usando el dataset `rokuz7/lvk-oidn-denoiser-data`.
+La arquitectura es una U-Net de denoising con tres entradas auxiliares: color en la funcion de transferencia perceptual de OIDN tras autoexposicion, albedo y normal mapeada a `[0, 1]`, empaquetadas en un tensor de entrada `[1, H, W, 9]`. La salida es `[1, H, W, 3]` en la misma funcion de transferencia. Las dimensiones H y W deben ser multiplos de 16.
 
-La cuantización a int8 emplea activaciones con zero point -128 (entrada escalada por 255), pesos por canal de salida, `RESCALE` de TOSA con `scale32` y redondeo único, y salida int16 con escala 2^-14. Se aplicó entrenamiento consciente de cuantización (quantization-aware training) para generar `oidn-q8.tza` antes de la conversión final a int8. Los detalles completos del procedimiento se documentan en el archivo `RUNBOOK.md` del repositorio.
+El modelo parte de los pesos de Intel Open Image Denoise 2.5.1 (Apache-2.0) y se somete a fine-tuning sobre fotogramas de trazado de caminos a 1 muestra por pixel de la escena `ARM_005_NeuralPathTracing` de LightweightVK. El dataset de entrenamiento esta publicado como `rokuz7/lvk-oidn-denoiser-data`. Ademas del modelo fp16, se incluye una variante obtenida mediante entrenamiento consciente de cuantizacion (quantization-aware training) y convertida a int8 con pesos por canal de salida, sesgos int32, multiplicadores y desplazamientos de reescalado por canal, y salida int16 con escala 2^-14. El detalle del procedimiento esta en el `RUNBOOK.md` del repositorio.
 
 ## Capacidades
 
-- Denoising de imágenes renderizadas por path tracing con 1 muestra por píxel.
-- Operación a resolución de renderizado, integrable por delante de un upscaler temporal.
-- Procesamiento de color, albedo y normales como entradas auxiliares (9 canales).
-- Inferencia en fp16 e int8, con grafos TOSA precompilados para resolución 960x608.
-- Despliegue sobre Vulkan mediante grafos TOSA.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües, al no ser un modelo de lenguaje.
+- Eliminacion de ruido de imagenes HDR de trazado de caminos a 1 muestra por pixel.
+- Uso de guias geometricas (albedo y normales) ademas del color para mejorar la reconstruccion.
+- Operacion a resolucion de render, antes de un escalador temporal.
+- Ejecucion en fp16 e int8, con grafos TOSA precompilados para 960x544 y 960x608.
+- Compatibilidad con Vulkan mediante los grafos `.vgf` generados para TOSA.
+- No soporta generacion de texto, codigo, tool calling, agentes ni capacidades multilingues.
 
 ## Casos de uso
 
-- Renderizado en tiempo real de videojuegos: el modelo elimina el ruido de fotogramas con 1 spp antes del upscaler temporal, permitiendo mantener tasas de fotogramas altas con menor coste de muestreo.
-- Previsualización interactiva en herramientas de autoría 3D: denoising a resolución de renderizado para vistas previas con calidad aceptable en GPUs de consumo.
-- Pipelines de renderizado offline acelerado: reducir el número de muestras por píxel necesarias y aplicar el denoiser int8 para acortar tiempos de render sin pérdida significativa de PSNR (32.57 dB frente a 32.09 dB de OIDN 2.5.1 en la comparativa publicada).
-- Integración en motores basados en Vulkan: los grafos TOSA `.vgf` permiten desplegar el modelo directamente en la pila gráfica de LightweightVK.
-- Prototipado de investigación en denoising neuronal: el repositorio incluye pesos fp16 e int8 y el dataset de entrenamiento, lo que facilita reproducir y extender el fine-tuning.
-- Despliegue en hardware con aceleración int8: la variante cuantizada reduce el tiempo de inferencia a 1.05 ms en RTX 4090 frente a 1.54 ms en fp16 para 960x600, adecuado para presupuestos de frame ajustados.
+- Renderizado en tiempo real en videojuegos: el modelo se aplica sobre el fotograma HDR a 1 spp antes del escalador temporal, reduciendo el ruido visible con 1,05 ms por fotograma en int8 en RTX 4090.
+- Trazado de caminos neuronal en movil: los grafos TOSA precompilados para 960x544 (ventana 1920x1080) y 960x608 (ventana 1920x1200) permiten desplegar el denoiser en GPUs compatibles con TOSA sin recompilar el grafo.
+- Integracion en LightweightVK: al derivar de la escena `ARM_005_NeuralPathTracing`, encaja directamente en el pipeline de ese motor para sustituir o complementar el denoiser clasico.
+- Prototipado de renderizado offline de baja tasa de muestras: permite generar imagenes de calidad aceptable con 1 spp en lugar de 4096 spp, acelerando previsualizaciones y pruebas de escena.
+- Evaluacion de cuantizacion en pipelines graficos: el par fp16/int8 con PSNR 32,82 dB y 32,57 dB respectivamente sirve para medir la perdida de calidad frente al ahorro de latencia (1,54 ms frente a 1,05 ms).
+- Investigacion en denoising guiado por albedo y normales: el modelo y su dataset asociado permiten reproducir y extender el fine-tuning sobre nuevas escenas.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card para 960x600 sobre la escena Bistro, comparados contra 4096 muestras por píxel:
+Resultados en 960x600, escena Bistro, comparados contra 4096 muestras por pixel:
 
 | Modelo | PSNR (dB) | RTX 4090 (ms) |
 |---|---|---|
-| OIDN 2.5.1 | 32.09 | no disponible |
-| fp16 | 32.82 | 1.54 |
-| int8 | 32.57 | 1.05 |
-
-No se han publicado otros resultados de benchmarks en la información disponible.
+| OIDN 2.5.1 | 32,09 | no disponible |
+| fp16 | 32,82 | 1,54 |
+| int8 | 32,57 | 1,05 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada.
-- GPU recomendadas: RTX 4090 (medición publicada); el uso de grafos TOSA y Vulkan sugiere compatibilidad con GPUs que soporten dichos grafos, si bien no se detallan otros modelos.
-- Cabe en GPU de consumo: sí, al menos en RTX 4090 según las mediciones; no se confirma para otras GPUs de consumo.
-- Opciones de despliegue: grafos TOSA (`.vgf`) sobre Vulkan mediante LightweightVK; no se mencionan vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
-- Latencia y throughput: 1.54 ms (fp16) y 1.05 ms (int8) por fotograma a 960x600 en RTX 4090.
+- VRAM estimada: no disponible de forma explicita; el tamano del repositorio es de 0,0 GB y los pesos son fp16 e int8, por lo que la huella es reducida.
+- GPU recomendadas: RTX 4090 (medida de referencia con 1,54 ms en fp16 y 1,05 ms en int8); no se han publicado medidas para otras GPU.
+- GPU de consumo: no hay datos publicados sobre modelos concretos; el uso de int8 y grafos TOSA sugiere viabilidad en GPU de gama media y movil, pero no esta cuantificado.
+- Opciones de despliegue: grafos TOSA `.vgf` para Vulkan; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput: 1,54 ms (fp16) y 1,05 ms (int8) por fotograma a 960x600 en RTX 4090.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Entrada | PSNR (dB) | Latencia RTX 4090 | Licencia |
+| Modelo | Tipo | Entrada | PSNR (Bistro, 960x600) | Latencia RTX 4090 | Licencia |
 |---|---|---|---|---|---|
-| lvk-oidn-denoiser (fp16) | U-Net fine-tuned | 9 canales | 32.82 | 1.54 ms | Apache-2.0 |
-| lvk-oidn-denoiser (int8) | U-Net fine-tuned | 9 canales | 32.57 | 1.05 ms | Apache-2.0 |
-| Intel OIDN 2.5.1 | U-Net original | 9 canales | 32.09 | no disponible | Apache-2.0 |
+| OIDN 2.5.1 | U-Net denoiser | color, albedo, normal | 32,09 dB | no disponible | Apache-2.0 |
+| lvk-oidn-denoiser fp16 | U-Net fine-tuned | color, albedo, normal | 32,82 dB | 1,54 ms | Apache-2.0 |
+| lvk-oidn-denoiser int8 | U-Net fine-tuned cuantizada | color, albedo, normal | 32,57 dB | 1,05 ms | Apache-2.0 |
 
-No se dispone de información sobre otros denoisers neuronales comparables en la documentación proporcionada.
+No se dispone de comparativas con otros denoisers neuronales (por ejemplo, OptiX denoiser o NRD) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El fine-tuning está orientado a fotogramas de LightweightVK con 1 spp; su comportamiento en otros motores o distribuciones de ruido no está documentado.
-- Los grafos TOSA publicados están compilados para resolución 960x608; otras resoluciones requieren recompilación.
-- La entrada exige dimensiones múltiplos de 16 y el formato de 9 canales específico (color tras autoexposición, albedo, normal).
-- La cuantización int8 introduce una pérdida de PSNR de 0.25 dB respecto a fp16 (32.57 frente a 32.82).
-- No hay información sobre sesgos, alucinaciones o limitaciones idiomáticas, al no ser un modelo generativo de lenguaje.
-- Licencia Apache-2.0 permite uso comercial; los pesos derivan de Intel OIDN (Apache-2.0) y los datos de entrenamiento de la escena Amazon Lumberyard Bistro (CC BY 4.0), cuyas condiciones de atribución deben respetarse.
-- El repositorio no registra descargas ni likes, por lo que no hay evidencia de validación por parte de la comunidad.
+- El fine-tuning se realizo sobre una unica escena (`ARM_005_NeuralPathTracing`), por lo que la generalizacion a otras escenas no esta documentada.
+- La entrada exige H y W multiplos de 16 y un formato concreto `[1, H, W, 9]` con color en la funcion de transferencia perceptual de OIDN tras autoexposicion; un preprocesado incorrecto degrada el resultado.
+- Los grafos TOSA solo estan precompilados para 960x544 y 960x608; otras resoluciones requieren generar nuevos grafos.
+- La cuantizacion int8 reduce el PSNR en 0,25 dB frente a fp16 (32,57 frente a 32,82 dB), lo que puede ser apreciable en escenas con detalles finos.
+- No hay datos publicados de sesgos, alucinacion ni comportamiento fuera de la distribucion de entrenamiento.
+- La licencia Apache-2.0 permite uso comercial; los pesos derivan de OIDN (Apache-2.0, Copyright Intel Corporation) y los datos de entrenamiento provienen de la escena Amazon Lumberyard Bistro (CC BY 4.0), cuya atribucion debe respetarse.
+- El repositorio no presenta descargas ni likes y no tiene pipeline asignado, por lo que su madurez y soporte comunitario son limitados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/rokuz7/lvk-oidn-denoiser
+- Hugging Face: https://huggingface.co/rokuz7/lvk-oidn-denoiser
 - Dataset de entrenamiento: https://huggingface.co/datasets/rokuz7/lvk-oidn-denoiser-data
 - Intel Open Image Denoise: https://github.com/RenderKit/oidn
 - LightweightVK: https://github.com/corporateshark/lightweightvk
-- Runbook de entrenamiento: RUNBOOK.md (incluido en el repositorio del modelo)
+- RUNBOOK de entrenamiento: `RUNBOOK.md` en el repositorio de Hugging Face

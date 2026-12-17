@@ -2,56 +2,58 @@
 
 ## Resumen
 
-Inkling 2 Mini `pi-adapted` FLARE es un paquete de inferencia optimizado, publicado por JMNI-Labs, que sirve el modelo multimodal `thinkingmachines/Inkling-2-Mini` con un adaptador LoRA de agente de codigo (RL) ya fusionado. El paquete esta empaquetado para el motor de inferencia NVIDIA HyperFlare y esta afinado especificamente para una unica GPU RTX 5090 (arquitectura GB202, SM120, 32 GiB de VRAM), preservando la precision del checkpoint original en BF16 y MXFP8/NVFP4.
+Inkling-2-Mini-pi-adapted-FLARE es un paquete de inferencia preparado por JMNI-Labs para servir el modelo multimodal `thinkingmachines/Inkling-2-Mini` con un LoRA de agente de codigo (`harness-hub/Inkling-2-Mini-pi-adapted`, r=32, alpha=64, scale=2.0) ya fusionado en los pesos, y un drafter de difusion por bloques de 5 capas (`incoai/Inkling-2-Mini-DFlash2`) que genera 7 tokens de borrador por ronda. El paquete esta optimizado para ejecutarse en una unica NVIDIA RTX 5090 (GB202, SM120, 32 GiB de VRAM) mediante el runtime Flare de NVIDIA (hyperflare-inference).
 
-El modelo subyacente es un transformer con mezcla de expertos (MoE) de tipo "looped-transformer", con capacidades de razonamiento, codigo, agentes y vision (pipeline `image-text-to-text`). El paquete incorpora decodificacion especulativa mediante un drafter de difusion por bloques de 5 capas (IncoAI DFlash2) que genera 7 tokens borrador por ronda, ademas de kernels especificos para SM120 (atencion relativa 4D-TMA, Split-K QKV, `situ_moe`).
+El modelo base es un transformer con arquitectura MoE y mecanismo de bucle (looped-transformer), con soporte de entrada imagen-texto. El paquete FLARE preserva la precision del checkpoint original (BF16 en `lm_head`, MXFP8 en las capas L20-23 y expertos NVFP4), usa cache KV en formato NVFP4 `4o6k` y decodificacion especulativa con DFlash2. El peso descargado ronda los 20 GB, con 18,6 GiB de pesos en memoria y 21,02 GiB cargados, y soporta hasta 1M de tokens de contexto.
 
-La relevancia de este lanzamiento es practica: demuestra que un modelo MoE multimodal con contexto de hasta 1M tokens puede servirse en una GPU de consumo con cuantizacion NVFP4 de pesos y de cache KV, alcanzando mas de 1.500 tok/s agregados a concurrencia 16. El repositorio ocupa 20 GB y se distribuye bajo licencia Apache 2.0.
+Su relevancia actual radica en que demuestra un despliegue de alta concurrencia (C=16) y contexto extremo (hasta 917.504 tokens KV) sobre hardware de consumo (una sola RTX 5090), con throughput agregado de hasta 1.590 tok/s a contexto cero, lo que lo hace atractivo para agentes de codigo y pipelines de razonamiento de larga duracion en entornos locales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con "looped-transformer" (modelo base Inkling-2-Mini) |
+| Arquitectura | Transformer MoE con bucle (looped-transformer) y atencion relativa 4D-TMA; multimodal imagen-texto |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | 1.000.000 tokens (1M) |
-| Tipos de cuantizacion | BF16 (lm_head sin perdida), MXFP8 (capas L20-23), NVFP4 (expertos y cache KV `nvfp4_4o6k`), NVFP4 para el drafter |
+| Longitud de contexto | 1M tokens (917.504 tokens KV en cache NVFP4 `4o6k`) |
+| Tipos de cuantizacion | BF16 (`lm_head`), MXFP8 (capas L20-23 y `--online-mxfp8`), NVFP4 (expertos y cache KV `4o6k`), cuantizacion NVFP4 del drafter |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Paquete Flare (checkpoint con pesos BF16/MXFP8/NVFP4); no se indica GGUF ni safetensors sueltos |
+| Formato de pesos | Paquete Flare (pesos cuantizados mixtos BF16/MXFP8/NVFP4); no se especifica safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con mezcla de expertos (MoE) y una variante "looped-transformer", segun las etiquetas del repositorio. Sobre el se ha fusionado un adaptador LoRA de agente de codigo entrenado con RL (`harness-hub/Inkling-2-Mini-pi-adapted`), con rango `r=32`, `alpha=64` y escala `2.0`, que afecta a 96 proyecciones de atencion y deja 1.148 tensores intactos; el delta relativo L2 maximo es de `0.002017` y el medio de `0.001525`, lo que indica una modificacion muy contenida del modelo original.
+El modelo base `thinkingmachines/Inkling-2-Mini` emplea una arquitectura MoE con mecanismo de bucle (looped-transformer), segun las etiquetas del repositorio. El paquete FLARE anade sobre el checkpoint original un LoRA de agente de codigo fusionado (`harness-hub/Inkling-2-Mini-pi-adapted`, r=32, alpha=64, scale=2.0, 96 proyecciones de atencion fusionadas, 1.148 tensores sin tocar), con un delta relativo L2 maximo de 0,002017 y medio de 0,001525. El detalle completo de la fusion esta en `pi_merge_receipt.json`.
 
-El paquete FLARE anade optimizaciones de inferencia para SM120: kernels `b12x.moe.situ_moe` con escalas CSF inline sin perdida, atencion relativa 4D-TMA, decodificacion Split-K QKV en Tensor Cores, `VecResidualMixKernel`, commit de verificacion por lotes y poda de cubins. La decodificacion especulativa corre a cargo de un drafter de difusion por bloques de 5 capas (`incoai/Inkling-2-Mini-DFlash2`) que propone 7 tokens por ronda, con cuantizacion NVFP4 de la cabeza del drafter. No se dispone de datos sobre el numero de tokens de entrenamiento ni la composicion del dataset.
+La innovacion tecnica principal es el stack de inferencia: kernel `b12x.moe.situ_moe` con escalas CSF inline sin perdida, atencion relativa 4D-TMA para SM120, decodificacion QKV con Tensor-Core Split-K, `VecResidualMixKernel`, commit de verificacion por lotes y poda de cubins. La decodificacion especulativa usa el drafter DFlash2 de IncoAI (5 capas de difusion por bloques, 7 tokens de borrador por ronda, con cuantizacion NVFP4 del drafter). No se dispone de datos sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso, incluyendo modo de razonamiento en streaming (segun la suite de pruebas del servidor).
-- Generacion de codigo, con un adaptador especifico de agente de codigo fusionado.
-- Matematicas: verificado con GSM8K (190/200) y MATH20/HARD10 (30/30).
-- Vision: pipeline `image-text-to-text`, con soporte de hasta 4 imagenes en el paquete.
-- Tool calling / function calling: probado en la suite del servidor Flare (5/5 PASS).
-- Capacidades de agente: adaptador `pi-adapted` orientado a agentes de codigo.
-- Contexto largo: recuperacion exacta tipo needle-in-a-haystack hasta 766K tokens.
-- Concurrencia: hasta 16 sesiones simultaneas con aislamiento verificado (8/8 PASS, 0 fugas).
-- Multilingue: no disponible.
+- Generacion de texto y razonamiento en modo thinking (streaming reasoning verificado en la suite de pruebas).
+- Generacion de codigo y tareas de agente de codigo (LoRA pi-adapted fusionado).
+- Matematicas: 30/30 en MATH20/HARD10 y 190/200 (95,0%) en GSM8K emparejado.
+- Vision: entrada imagen-texto, hasta 4 imagenes simultaneas en la configuracion C16.
+- Tool calling / function calling: verificado en la suite Flare Server & Vision.
+- Razonamiento multi-paso y agentes: soporte de prefijos reutilizables y contexto de hasta 1M tokens.
+- Capacidad multilingue: no disponible (idiomas no declarados).
+- Recuperacion de aguja en pajar (Needle-in-a-Haystack) hasta 766K tokens, 21/21 PASS.
+- Aislamiento entre sesiones concurrentes: 8/8 PASS a C=8, sin fugas.
 
 ## Casos de uso
 
-- Agente de codigo en produccion: el adaptador LoRA de agente de codigo fusionado y el soporte de tool calling permiten integrar el modelo en pipelines de CI/CD para generar parches, revisar diffs o resolver tareas de refactorizacion de forma autonoma.
-- Asistente de programacion interactivo en estacion de trabajo: con 505 tok/s medianos en modo Coding Peak sobre una RTX 5090, es viable como copiloto local de baja latencia sin depender de la nube.
-- Analisis de repositorios completos: la ventana de 1M tokens y la recuperacion exacta hasta 766K permiten cargar arboles de codigo o documentacion extensa y hacer preguntas sobre ellos en una sola pasada.
-- Atencion al cliente multimodal: el pipeline `image-text-to-text` y la concurrencia de 16 sesiones con aislamiento permiten gestionar conversaciones multi-turno con capturas o imagenes adjuntas.
-- Procesamiento por lotes de documentos largos: el prefill de 20.000-23.000 tok/s en contextos de 32K-64K hace rentable el resumen y la extraccion de informacion de contratos, informes o expedientes extensos.
-- Razonamiento matematico verificado: los resultados de 30/30 en MATH20/HARD10 y 95% en GSM8K lo hacen adecuado para tutoria o generacion de soluciones paso a paso con verificacion.
-- Despliegue en hardware de consumo: al caber en una RTX 5090 con 18,6 GiB de pesos y 9,77 GiB de cache KV, permite prototipar agentes multimodales en una sola maquina.
+- Agentes de codigo locales: el LoRA pi-adapted esta disenado para tareas de agente de programacion; con 505 tok/s medianos en modo Coding Peak (C=1) y soporte de tool calling, puede ejecutar bucles de edicion y verificacion de codigo en una estacion de trabajo con una RTX 5090.
+- Analisis de repositorios de gran tamano: con 1M de contexto y 917.504 tokens KV, el modelo puede ingerir repositorios completos o documentacion extensa y responder preguntas con recuperacion exacta verificada hasta 766K tokens.
+- Atencion al cliente automatizada multisesion: el servidor Flare soporta `max_concurrency=16` con 8/8 PASS en aislamiento de sesiones a C=8, lo que permite atender conversaciones concurrentes sin fugas de contexto entre clientes.
+- Generacion de codigo en pipelines de CI/CD: el soporte de tool calling y la reutilizacion de prefijos permiten integrar el modelo como paso de revision o generacion de parches con baja latencia de prefill (TTFT de 0,50 s a 8K y 1,51 s a 32K).
+- Razonamiento matematico y verificacion: con 95% en GSM8K y 100% en MATH20/HARD10 en modo greedy, es adecuado para tareas de resolucion de problemas con verificacion exacta en entornos educativos o de auditoria.
+- Procesamiento de documentos con imagenes: la pipeline image-text-to-text con hasta 4 imagenes permite extraer informacion de capturas, diagramas o formularios combinados con texto largo.
+- Asistentes de investigacion con contexto largo: la recuperacion exacta hasta 766K tokens lo hace util para resumir y consultar corpus extensos sin recuperacion externa.
 
 ## Benchmarks y rendimiento
 
-Rendimiento de decodificacion agregado (tok/s, LIL Bench 0.8.0, RTX 5090, contexto KV de 917.504 tokens):
+Rendimiento medido en una RTX 5090 (32 GiB, SM120) con LIL Bench v0.8.0, `temperature=1`, `duration=20s`, `max_tokens=2048`, 917.504 tokens KV via `nvfp4_4o6k`.
+
+Throughput agregado de decodificacion (tok/s):
 
 | Contexto \ Concurrencia | C=1 | C=4 | C=8 | C=16 |
 |---|---:|---:|---:|---:|
@@ -59,55 +61,59 @@ Rendimiento de decodificacion agregado (tok/s, LIL Bench 0.8.0, RTX 5090, contex
 | 8k | 267,9 | 669,1 | 1.061,5 | 1.507,3 |
 | 32k | 252,7 | 639,9 | 994,2 | 1.385,4 |
 
-Coding Peak (5 ejecuciones secuenciales C=1): mediana 505,2 tok/s, media 504,9 tok/s, maximo 530,4 tok/s, minimo 481,9 tok/s, 0 ejecuciones con salida CJK espuria.
+Coding Peak (`--coding-peak`, 5/5 ejecuciones C=1): mediana 505,2 tok/s, media 504,9, maximo 530,4, minimo 481,9, 0 ejecuciones CJK.
 
-Prefill (peticiones Scout):
+Prefill (Scout Requests):
 
 | Contexto | Tokens | TTFT (s) | Prefill cliente (tok/s) |
 |---|---:|---:|---:|
-| 8k | 8.191 | 0,50 | 16.298 (23.400 en caliente) |
-| 32k | 32.291 | 1,51 | 21.436 (22.916 en caliente) |
+| 8k | 8.191 | 0,50 | 16.298 (abbench warm 23.400) |
+| 32k | 32.291 | 1,51 | 21.436 (abbench warm 22.916) |
 | 64k | 64.433 | 3,16 | 20.418 |
 
-Calidad y cualificacion:
+Calidad:
 
 | Prueba | Resultado | Notas |
 |---|---|---|
-| GSM8K emparejado 200 items (t=0, C=16) | 190/200 (95,0%) | +1,5 pp frente a control FP8 KV; 2.033,8 tok/s agregados |
+| GSM8K emparejado (200 items, t=0,0, C=16, seed=42) | 190/200 (95,0%) | +1,5 pp vs control FP8 KV (187/200); 2.033,8 tok/s agregados |
 | MATH20 / HARD10 | 30/30 (100%) | Verificacion exacta greedy |
-| Needle-in-a-Haystack (8K-766K) | 21/21 PASS | Recuperacion exacta hasta 766K tokens |
-| Aislamiento entre sesiones (C=8) | 8/8 PASS | 0 fugas |
-| Suite de servidor y vision | 5/5 PASS | Concurrencia, streaming, reuso de prefijo, tool use, vision |
+| Needle-in-a-Haystack (8K-766K, profundidades 10/50/90%) | 21/21 PASS | Recuperacion exacta hasta 766K |
+| Aislamiento cross-talk (C=8) | 8/8 PASS | 0 fugas |
+| Suite Flare Server & Vision | 5/5 PASS | Concurrencia, streaming reasoning, reutilizacion de prefijo, tool use, vision |
+| LIL Bench 0.8.0 Loop & Error Guard | 0 bucles / 0 errores / 0 CJK | 12 celdas sostenidas + 5 Coding Peak |
+
+No se han publicado resultados de benchmarks academicos estandar (MMLU, HumanEval) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: 21,02 GiB cargados (18,6 GiB de pesos) mas 9,77 GiB de cache KV para 917.504 tokens; el conjunto cabe en los 32 GiB de una RTX 5090.
-- GPU recomendada: NVIDIA RTX 5090 (GB202, SM120); los kernels estan compilados para SM120, por lo que otras arquitecturas no estan soportadas por este paquete.
-- GPU de consumo: si, en RTX 5090. En tarjetas con menos de 32 GiB no cabria con el contexto maximo configurado.
-- Despliegue: motor NVIDIA HyperFlare (`flare run`), con revision `gb202-tp1`; incluye verificacion de firma del publicador JMNI-Labs.
-- Arranque en frio: 5,35 s.
-- Latencia y throughput: TTFT de 0,50 s a 8K y 3,16 s a 64K; decodificacion de 258,6 tok/s (C=1) a 1.590 tok/s (C=16).
+- VRAM: 18,6 GiB de pesos en disco/memoria, 21,02 GiB cargados, 9,77 GiB para 917.504 tokens KV (7.168 paginas, 63 slots de snapshot compartidos). Total operativo alrededor de 31 GiB en la configuracion C16.
+- GPU recomendada: 1x NVIDIA RTX 5090 (GB202, SM120, 32 GiB) es el objetivo declarado; no se documenta soporte en otras GPU.
+- No cabe en GPU de consumo de gama inferior (24 GiB o menos) segun los requisitos de memoria indicados.
+- Despliegue: runtime Flare (`flare run JMNI-Labs/Inkling-2-Mini-pi-adapted-FLARE --revision gb202-tp1 --host 0.0.0.0 --port 8000`), con verificacion de firma del publicador JMNI-Labs. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: cold start de 5,35 s; TTFT de 0,50 s a 8K, 1,51 s a 32K y 3,16 s a 64K; decodificacion de 258,6 tok/s a C=1 y 1.590 tok/s a C=16 en contexto cero.
+- Capacidad configurada: `token_capacity=128`, `graph_budget=64`, chunk de prefill de 8.192, 4 imagenes, `max_concurrency=16`.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de modelos comparables de la misma categoria.
+No se dispone de datos comparativos con modelos de la misma categoria en la informacion proporcionada. El paquete solo reporta comparaciones internas (control FP8 KV: 187/200 vs 190/200 en GSM8K). No se indican alternativas comparables con parametros, contexto o licencia verificables.
 
 ## Limitaciones y advertencias
 
-- Paquete ligado a hardware: los kernels y la configuracion estan afinados exclusivamente para SM120 (RTX 5090, GB202); no es portable a otras GPU sin recompilacion.
-- Firma de publicador: en ejecucion no interactiva es necesario aceptar explicitamente la clave del publicador JMNI-Labs, lo que anade un paso de configuracion.
-- Idiomas soportados no documentados; no hay garantia de calidad multilingue.
-- Riesgo de alucinacion inherente a los modelos generativos; los benchmarks de matematicas no eliminan este riesgo en dominios abiertos.
-- El adaptador LoRA fusionado esta orientado a agentes de codigo; su efecto sobre otras tareas no esta medido.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion independiente de la comunidad.
-- Aunque la licencia es Apache 2.0, conviene revisar las condiciones del modelo base y del drafter por si imponen restricciones adicionales.
-- El contexto maximo de 1M tokens consume 9,77 GiB de cache KV; reducirlo es necesario si se comparte la GPU con otros procesos.
+- El despliegue esta atado a hardware NVIDIA GB202/SM120 (RTX 5090); no se documenta compatibilidad con otras arquitecturas GPU.
+- El runtime Flare requiere verificacion de firma del publicador JMNI-Labs; en scripts no interactivos es necesario pasar `--dangerously-accept-publisher` y `--dangerously-approve-key`, lo que implica confiar en la clave publicada.
+- Los benchmarks de calidad publicados son limitados (GSM8K, MATH20/HARD10, Needle-in-a-Haystack) y no incluyen evaluaciones academicas estandar como MMLU o HumanEval.
+- Los idiomas soportados no estan declarados; no hay garantia de rendimiento multilingue fuera del ingles.
+- El modelo base es un looped-transformer con decodificacion especulativa; los resultados de "0 bucles" se refieren a la guarda del benchmark LIL, no a una garantia absoluta en produccion.
+- El LoRA fusionado modifica 96 proyecciones de atencion; el efecto sobre capacidades fuera del dominio de agente de codigo no esta cuantificado.
+- Licencia Apache 2.0 permite uso comercial, pero el paquete depende de componentes de terceros (Inkling-2-Mini, DFlash2 de IncoAI) cuyas condiciones deben verificarse por separado.
+- Riesgo de alucinacion no evaluado en la informacion disponible.
+- El repo tiene 12 descargas y 0 likes; es un artefacto reciente (creado en diciembre de 2026) sin validacion comunitaria extensa.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/JMNI-Labs/Inkling-2-Mini-pi-adapted-FLARE
+- Hugging Face: https://huggingface.co/JMNI-Labs/Inkling-2-Mini-pi-adapted-FLARE
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - Adaptador LoRA fusionado: https://huggingface.co/harness-hub/Inkling-2-Mini-pi-adapted
 - Drafter DFlash2: https://huggingface.co/incoai/Inkling-2-Mini-DFlash2
-- Motor de inferencia HyperFlare: https://github.com/NVIDIA/hyperflare-inference
+- Runtime Flare (hyperflare-inference): https://github.com/NVIDIA/hyperflare-inference
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

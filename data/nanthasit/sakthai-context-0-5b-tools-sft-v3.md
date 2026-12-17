@@ -2,98 +2,92 @@
 
 ## Resumen
 
-SakThai Context 0.5B Tools SFT (v3) es un adaptador LoRA de tipo rsLoRA entrenado sobre Qwen2.5-0.5B-Instruct para especializarlo en function calling y flujos de agente multi-turno en tailandés e inglés. Lo desarrolla Nanthasit (Beer) dentro de la familia SakThai, un conjunto de artefactos centrados en NLP tailandés. El modelo resuelve un problema concreto: disponer de un agente de tool calling muy ligero, de solo 500 millones de parámetros, capaz de emitir JSON válido dentro del formato ChatML de Qwen2.5 en entornos con recursos muy limitados.
+SakThai Context 0.5B Tools SFT (v3) es un adaptador LoRA (rsLoRA, rango 16) entrenado sobre el modelo base Qwen2.5-0.5B-Instruct por el autor Nanthasit (Beer) dentro de la familia SakThai. Su proposito es especializar un modelo de 500 millones de parametros en function calling y tool use multi-turno en tailandes e ingles, emitiendo llamadas a herramientas en el formato ChatML nativo de Qwen2.5 con etiquetas tool_call y JSON de argumentos valido.
 
-Se distribuye como adaptador PEFT (aproximadamente 17,6 MB) y también como modelo fusionado independiente en `Nanthasit/sakthai-context-0.5b-merged-v3`. Su interés actual reside en la combinación de tamano reducido, licencia Apache 2.0 y soporte nativo de etiquetas de tool call de Qwen2.5, lo que permite desplegarlo en GPU de consumo, dispositivos edge o instancias gratuitas de Colab/Kaggle T4.
+El modelo resuelve un caso de uso muy concreto: agentes ligeros que deben ejecutar herramientas en entornos con recursos muy limitados (dispositivos edge, moviles, micro-VMs, GPUs T4 gratuitas de Colab o Kaggle). El adaptador pesa aproximadamente 17,6 MB y se distribuye por separado del modelo base, con una version fusionada de pesos completos disponible en el repositorio sakthai-context-0.5b-merged-v3.
 
-La ficha se basa exclusivamente en la model card publicada; no se han encontrado datos de benchmarks externos ni evaluaciones independientes.
+Es relevante ahora porque la model card marca esta version como obsoleta y recomienda migrar a sakthai-context-0.5b-tools-sft-v4 o v5, por lo que debe considerarse una iteracion historica del proyecto mas que una opcion de produccion. La licencia es Apache 2.0 y el entrenamiento se realizo con QLoRA 4-bit NF4 sobre un dataset de 7.437 dialogos de function calling.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5) con adaptador LoRA de rango estabilizado (rsLoRA) |
-| Parametros totales | 0,5 mil millones (modelo base Qwen2.5-0.5B-Instruct) |
+| Arquitectura | Transformer decoder-only (Qwen2.5-0.5B-Instruct) con adaptador LoRA/rsLoRA |
+| Parametros totales | ~500 millones (modelo base) + adaptador de ~17,6 MB |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada de Qwen2.5-0.5B-Instruct; no confirmada en la model card) |
-| Tipos de cuantizacion | Entrenamiento en 4-bit NF4 QLoRA; el adaptador se distribuye en safetensors; cuantizaciones posteriores (GGUF, AWQ, GPTQ) no documentadas |
-| Idiomas soportados | Tailandés (th) e inglés (en) |
+| Longitud de contexto | no disponible en la model card |
+| Tipos de cuantizacion | Entrenamiento con QLoRA 4-bit NF4; cuantizaciones de inferencia no documentadas |
+| Idiomas soportados | Tailandes (th) e ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT); modelo fusionado disponible en el repo `sakthai-context-0.5b-merged-v3` |
+| Formato de pesos | safetensors (adaptador PEFT); existe version fusionada en repo separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-0.5B-Instruct, un transformer decoder-only de 500 millones de parámetros con tokenizador y plantilla ChatML propios. Sobre esa base se aplica un adaptador rsLoRA (Rank-Stabilized LoRA) con `r=16`, `lora_alpha=32` y `lora_dropout=0.05`, apuntando a todos los módulos lineales (`q, k, v, o, gate, up, down_proj`). El entrenamiento se realizó en 4-bit NF4 QLoRA con `paged_adamw_8bit` y precisión mixta FP16, durante 3 épocas con tamano de batch efectivo de 16.
+El modelo parte de Qwen2.5-0.5B-Instruct, un transformer decoder-only de 0,5B parametros, y se le aplica un adaptador rsLoRA (Rank-Stabilized LoRA) con rango r=16, lora_alpha=32 y lora_dropout=0.05, apuntando a todos los modulos lineales (q, k, v, o, gate, up y down_proj). El entrenamiento se realizo con 4-bit NF4 QLoRA, optimizador paged_adamw_8bit, precision mixta FP16, 3 epocas y tamano de batch efectivo 16.
 
-El dataset de entrenamiento es `Nanthasit/sakthai-combined-v12`, compuesto por 7.437 diálogos multi-turno de function calling, divididos en 7.065 muestras de entrenamiento y 372 de evaluación. La model card no detalla la composición exacta del dataset ni si hubo etapas de RLHF o DPO; solo se documenta SFT supervisado. La innovación técnica principal es el uso de rsLoRA con cobertura de todos los módulos lineales para maximizar la capacidad expresiva con un adaptador de apenas 17,6 MB, manteniendo el formato nativo de tool call de Qwen2.5 (`<tool_call>` con argumentos JSON y `<tool_response>` para respuestas de herramientas).
+El dataset de entrenamiento es Nanthasit/sakthai-combined-v12, con 7.437 dialogos multi-turno de function calling divididos en 7.065 muestras de entrenamiento y 372 de evaluacion. En la validacion se reporta una eval loss de 0.0930, una precision media de token del 97,53% y una entropia de 0.0941. La innovacion tecnica principal es el uso de rsLoRA con cobertura de todos los modulos lineales para maximizar la capacidad expresiva del adaptador manteniendo un tamano minimo.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en tailandés e inglés.
-- Function calling y tool calling con emisión de JSON estructurado en el formato ChatML de Qwen2.5.
-- Procesamiento de respuestas de herramientas mediante `<tool_response>`.
-- Flujos de agente con razonamiento multi-paso orientados a invocación de herramientas.
-- Cambio bilingüe tailandés-inglés manteniendo esquemas de parámetros válidos.
-- Generación de texto general heredada del modelo base (redacción, resumen, preguntas y respuestas).
-- No se documentan capacidades de visión, audio ni modo de razonamiento extendido (thinking mode).
+- Generacion de texto conversacional en tailandes e ingles.
+- Function calling y tool use multi-turno en el formato ChatML nativo de Qwen2.5: emite etiquetas tool_call con nombre de funcion y argumentos JSON, y procesa etiquetas tool_response.
+- Cumplimiento de esquemas de parametros JSON en llamadas a herramientas.
+- Cambio bilingue entre tailandes e ingles manteniendo esquemas de parametros validos.
+- Flujos de agente con multiples pasos y llamadas encadenadas a herramientas.
+- Razonamiento general y generacion de codigo heredados del modelo base Qwen2.5-0.5B-Instruct, sin especializacion adicional documentada.
+- Capacidades de vision, audio o thinking mode: no disponibles.
 
 ## Casos de uso
 
-- Asistentes de atención al cliente en tailandés: el modelo puede gestionar conversaciones multi-turno e invocar herramientas como consulta de pedidos o estado de envío, emitendo JSON válido que el backend interpreta directamente.
-- Automatización de reservas y consultas de disponibilidad: integrado como capa de intención sobre APIs de calendario o reservas, traduce la petición del usuario en una llamada estructurada a la herramienta adecuada.
-- Agentes de consulta meteorológica o de información pública: el ejemplo de la model card (consulta del tiempo en Bangkok) ilustra el patrón; el modelo extrae la ciudad y la unidad y genera la llamada correspondiente.
-- Despliegue en dispositivos edge o móviles: con 500M parámetros y un adaptador de 17,6 MB, cabe en micro-VMs y GPUs T4 gratuitas, lo que permite asistentes locales sin conexión.
-- Prototipado rápido de pipelines de agentes: sirve como banco de pruebas de bajo coste para validar esquemas de herramientas y flujos multi-paso antes de migrar a modelos mayores.
-- Enrutamiento de intenciones en aplicaciones bilingües: clasifica la petición del usuario y decide qué función invocar, con soporte de cambio de idioma dentro de la misma conversación.
-- Educación y demos de tool calling: su tamano permite ejecutarlo en notebooks de Colab/Kaggle para ensenar el patrón de function calling sin infraestructura dedicada.
+- Atencion al cliente en tailandes: el modelo gestiona conversaciones multi-turno y decide cuando invocar herramientas como consulta de pedidos o estado de envio, emitiendo el JSON de argumentos en tailandes o ingles segun el contexto.
+- Agentes edge en dispositivos moviles: con 500M parametros y un adaptador de 17,6 MB, puede desplegarse en micro-VMs o dispositivos con poca memoria para asistentes locales con acceso a herramientas del sistema.
+- Automatizacion de consultas meteorologicas o de calendario: el ejemplo de la model card muestra la generacion de una llamada get_current_weather con la ciudad extraida de una pregunta en tailandes.
+- Prototipado rapido de agentes en Colab o Kaggle: cabe en GPUs T4 gratuitas, lo que permite iterar sobre disenos de herramientas y prompts sin infraestructura dedicada.
+- Enrutamiento de intenciones en pipelines bilingues: el modelo puede clasificar la peticion del usuario y emitir la llamada a la herramienta adecuada como primer paso de un pipeline mas amplio.
+- Asistentes de soporte tecnico interno: integrado en un backend que expone funciones de consulta de tickets o documentacion, el modelo decide la herramienta y los parametros a partir de la conversacion.
+- Evaluacion de tecnicas de ajuste: sirve como referencia para estudiar el efecto de rsLoRA y QLoRA 4-bit en modelos pequenos para tareas de tool calling.
 
 ## Benchmarks y rendimiento
 
-La model card solo reporta métricas de validación del entrenamiento, no benchmarks estandarizados:
-
-| Metrica | Valor |
-|---|---|
-| Eval loss | 0,0930 |
-| Mean token accuracy | 97,53 % |
-| Entropy | 0,0941 |
-
-No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada es la validacion del entrenamiento: eval loss de 0.0930, precision media de token del 97,53% y entropia de 0.0941 sobre el split de evaluacion de 372 muestras.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 2 GB en FP16 para el modelo base de 0,5B más el adaptador; en 4-bit puede situarse por debajo de 1 GB.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM; funciona en T4, RTX 3060, RTX 4060 y superiores.
-- Cabe en GPU de consumo: sí, en practicamente cualquier GPU consumer moderna e incluso en CPU para inferencia en FP32.
-- Opciones de despliegue: transformers + PEFT (documentado en la model card); vLLM, llama.cpp, Ollama y TGI no están documentados para este adaptador, aunque el modelo fusionado podría convertirse a GGUF.
-- Latencia y throughput: no disponibles en la información proporcionada; la model card solo indica ejecución "a gran velocidad" en edge y T4 sin cifras.
+- VRAM estimada para inferencia: aproximadamente 1-2 GB en FP16 para el modelo base de 0,5B, mas el adaptador de ~17,6 MB; en cuantizacion de 4 bits puede bajar de 1 GB.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es sobrada; tambien funciona en CPU.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con 2 GB o mas de VRAM, y en GPUs T4 de Colab o Kaggle.
+- Opciones de despliegue: transformers con PEFT para cargar el adaptador; la version fusionada sakthai-context-0.5b-merged-v3 permite usar vLLM, llama.cpp, Ollama o TGI si se convierte a GGUF. No se documentan recetas de despliegue especificas.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SakThai Context 0.5B Tools SFT v3 | 0,5B | no disponible | Tool calling th/en sobre Qwen2.5-0.5B | Apache 2.0 | Hugging Face (adaptador y fusionado) |
-| Qwen2.5-0.5B-Instruct | 0,5B | no disponible en esta ficha | Instrucción general multilingüe | Apache 2.0 | Hugging Face |
-| Qwen2.5-1.5B-Instruct | 1,5B | no disponible en esta ficha | Instrucción general multilingüe | Apache 2.0 | Hugging Face |
-| Modelos especializados en tool calling de mayor tamano (p. ej. familias 7B) | 7B o superior | variable | Function calling | variable | Hugging Face |
+| SakThai Context 0.5B Tools SFT v3 | ~0,5B + adaptador | no disponible | Tool calling th/en | Apache 2.0 | Hugging Face (obsoleto, migrar a v4/v5) |
+| Qwen2.5-0.5B-Instruct (base) | ~0,5B | no disponible en esta ficha | Instruct general | Apache 2.0 | Hugging Face |
+| SakThai Context 0.5B Tools SFT v4/v5 | ~0,5B + adaptador | no disponible | Tool calling th/en | Apache 2.0 | Hugging Face (sucesores recomendados) |
+| SakThai Context 0.5B Merged v3 | ~0,5B | no disponible | Pesos fusionados de v3 | Apache 2.0 | Hugging Face |
 
-La comparativa se limita a modelos de la misma familia y tamano porque no se dispone de datos de benchmarks del adaptador que permitan contrastar rendimiento con alternativas especializadas.
+La comparativa se limita a variantes del mismo proyecto y al modelo base, ya que no se dispone de datos de benchmarks frente a otros modelos de tool calling de tamano similar.
 
 ## Limitaciones y advertencias
 
-- El modelo base de 0,5B tiene capacidad limitada de razonamiento y conocimiento factual; es probable que falle en tareas complejas o de múltiples pasos largos.
-- No se han publicado evaluaciones independientes de sesgo, alucinación o robustez; el riesgo de alucinación en argumentos de herramientas es real y debe validarse en producción.
-- La cobertura lingüística se limita a tailandés e inglés; el rendimiento en otros idiomas no está documentado.
-- La longitud de contexto efectiva no se especifica en la model card; conviene verificar el límite del modelo base antes de usarlo con conversaciones largas.
-- Al ser un adaptador PEFT, requiere cargar el modelo base Qwen2.5-0.5B-Instruct; el repo del adaptador tiene 0,0 GB y no incluye pesos completos.
-- Aunque la licencia es Apache 2.0, el uso comercial debe verificar también las condiciones del modelo base y del dataset de entrenamiento.
-- El formato de tool call está acoplado a la plantilla ChatML de Qwen2.5; usarlo con otros formatos o tokenizadores puede romper la generación de JSON válido.
-- No se documentan cuantizaciones GGUF ni soporte en motores de inferencia alternativos; el despliegue está pensado para transformers + PEFT.
+- Version obsoleta: la model card indica explicitamente que v3 ha sido superada y recomienda usar sakthai-context-0.5b-tools-sft-v4 o v5.
+- Tamano muy reducido: con 500M parametros, la capacidad de razonamiento complejo y de seguir esquemas de herramientas largos es limitada en comparacion con modelos de mayor tamano.
+- Riesgo de alucinacion en argumentos de herramientas: el modelo puede inventar valores o nombres de funciones no definidos si el prompt o el esquema no son claros.
+- Cobertura linguistica restringida a tailandes e ingles; no hay datos sobre otros idiomas.
+- Longitud de contexto no documentada en la model card; debe consultarse la del modelo base Qwen2.5-0.5B-Instruct antes de usarlo en conversaciones largas.
+- El adaptador requiere cargar el modelo base Qwen2.5-0.5B-Instruct y PEFT; no es un modelo autonomo salvo que se use la version fusionada.
+- Licencia Apache 2.0 permite uso comercial, pero deben respetarse las condiciones de la licencia del modelo base.
+- No hay benchmarks publicados que respalden el rendimiento en tareas de tool calling fuera del conjunto de evaluacion propio.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Nanthasit/sakthai-context-0.5b-tools-sft-v3
-- Modelo fusionado: https://huggingface.co/Nanthasit/sakthai-context-0.5b-merged-v3
+- Repositorio Hugging Face: https://huggingface.co/Nanthasit/sakthai-context-0.5b-tools-sft-v3
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
 - Dataset de entrenamiento: https://huggingface.co/datasets/Nanthasit/sakthai-combined-v12
+- Version fusionada v3: https://huggingface.co/Nanthasit/sakthai-context-0.5b-merged-v3
+- Sucesor v4: https://huggingface.co/Nanthasit/sakthai-context-0.5b-tools-sft-v4
+- Sucesor v5: https://huggingface.co/Nanthasit/sakthai-context-0.5b-tools-sft-v5
 - Notebook de entrenamiento: https://huggingface.co/datasets/Nanthasit/sakthai-kaggle-notebooks/blob/main/SakThai_Context_0_5B_SFT_v3.ipynb
 - Licencia Apache 2.0: https://opensource.org/licenses/Apache-2.0

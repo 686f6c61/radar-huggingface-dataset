@@ -2,97 +2,90 @@
 
 ## Resumen
 
-Supertonic 3 para Tenstorrent Tensix es una redistribución del modelo de síntesis de voz Supertone/supertonic-3, adaptada por Xylolabs para su ejecución sobre las NPU Tensix de Tenstorrent (arquitecturas Wormhole y Blackhole). No se trata de un modelo nuevo entrenado desde cero, sino de un paquete de pesos ONNX convertidos a un formato de safetensors con precisión BF16 y BFP8, pensado para integrarse en el stack ttnn de Tenstorrent. El repositorio incluye tanto los grafos completos en BF16 como componentes precompilados en BFP8 para distintas longitudes de latentes.
+Supertonic 3 para Tenstorrent Tensix es una exportación comunitaria del modelo de síntesis de voz (text-to-speech) Supertonic 3 de Supertone, adaptada por Xylolabs para ejecutarse en aceleradores NPU de Tenstorrent (arquitecturas Wormhole y Blackhole). El repositorio no contiene un modelo monolítico, sino un paquete de componentes ONNX convertidos a safetensors en precisión BF16 y BFP8, listos para su despliegue mediante la pila TTNN sobre hardware Tensix.
 
-El modelo base resuelve el problema de la conversión de texto a voz (TTS) mediante una arquitectura por componentes: un predictor de duración, un codificador de texto, un estimador de vectores y un vocoder. Esta separación permite exportar cada subgrafo de forma independiente y ejecutarlo sobre aceleradores específicos, lo que facilita el despliegue en hardware no convencional como las NPU de Tenstorrent. La relevancia actual radica en la creciente demanda de inferencia de TTS en hardware de bajo consumo y en la maduración del ecosistema ttnn para modelos de audio.
+La relevancia de esta ficha radica en que demuestra el patrón de portabilidad de modelos TTS hacia NPUs no convencionales: se preservan los grafos originales (predictor de duración, codificador de texto, estimador de vectores y vocoder) y se ofrecen variantes de componentes optimizadas por número de frames latentes (32, 48 y 64). El repo pesa 0,9 GB y se distribuye bajo licencia OpenRAIL-M heredada del modelo base.
 
-El repositorio ocupa 0,9 GB e incluye dos carpetas principales: `bf16/` con los grafos ONNX restaurables y `components-bfp8/` con componentes cuantizados para 32, 48 y 64 frames latentes. La licencia es OpenRAIL-M heredada del modelo original, con restricciones de uso que deben preservarse en cualquier redistribución.
+El modelo resuelve la generación de audio hablado a partir de texto, y su interés técnico está en la cuantización BFP8 específica de Tensix y en la fidelidad numérica verificada frente a los grafos originales en CPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline TTS por componentes: predictor de duracion, codificador de texto, estimador de vectores y vocoder (grafos ONNX) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (el codificador de texto maneja ventanas de 64 tokens en la variante BFP8) |
-| Tipos de cuantizacion | BF16, FP32 (en grafos BF16) y BFP8 (en componentes) |
-| Idiomas soportados | no disponible |
-| Licencia | OpenRAIL-M (BigScience Open RAIL-M, heredada de Supertone/supertonic-3) |
-| Formato de pesos | safetensors (bundle de grafos ONNX restaurables) |
+| Arquitectura | Pipeline TTS por componentes ONNX (predictor de duración, codificador de texto, estimador de vectores, vocoder); no se detalla la arquitectura interna del transformer subyacente |
+| Parametros totales | No disponible (el recuento de parámetros del repo no está verificado) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | BF16, FP32, BFP8, bfloat8_b |
+| Idiomas soportados | No disponible |
+| Licencia | OpenRAIL-M (BigScience Open RAIL-M, con restricciones de uso de Attachment A) |
+| Formato de pesos | Safetensors (bundle de grafos ONNX restaurables); el código de conversión es Apache-2.0 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente de Supertonic 3 es un pipeline de TTS descompuesto en cuatro módulos: un predictor de duración que estima la longitud de cada fonema, un codificador de texto que transforma la secuencia de entrada en representaciones latentes, un estimador de vectores que genera los frames latentes y un vocoder que sintetiza la forma de onda final. Esta modularidad es la que permite a Xylolabs exportar cada grafo por separado y asignar distintos niveles de precisión según la sensibilidad numérica de cada componente.
+El paquete organiza el modelo en dos carpetas. `bf16/` contiene los pesos ONNX en BF16/FP32 de los cuatro componentes del pipeline TTS: duration predictor, text encoder, vector estimator y vocoder. `components-bfp8/` contiene un text encoder de 64 tokens y grupos de vector estimator/vocoder para 32, 48 y 64 frames latentes en BFP8/BF16. La conversión preserva las interfaces de entrada/salida originales, de modo que los grafos restaurados pueden alimentarse al bucle de síntesis ONNX original del repositorio de Supertone.
 
-El proceso de conversión realizado por Xylolabs no implica reentrenamiento: se parte de los pesos originales de Supertone/supertonic-3 y se materializan como safetensors con los layouts de grafo originales. La comparación numérica reportada frente a los grafos originales en CPU muestra una degradación mínima en BF16: el predictor de duración presenta una diferencia relativa L2 de 0 (SNR infinito), el codificador de texto 0,00975 (40,22 dB), el estimador de vectores 0,00848 (41,43 dB) y el vocoder 0,04679 (26,60 dB). El vocoder es, por tanto, el componente con mayor sensibilidad numérica a la conversión. No se dispone de información sobre el dataset de entrenamiento original, el número de tokens utilizados ni si hubo etapas de RLHF o ajuste fino.
+La innovación técnica destacable es la cuantización BFP8 (bloque flotante de 8 bits) nativa de Tensix, junto con la verificación numérica frente a los grafos originales en CPU: el predictor de duración presenta error relativo L2 de 0, el text encoder 0,00975 (SNR 40,22 dB), el vector estimator 0,00848 (SNR 41,43 dB) y el vocoder 0,04679 (SNR 26,60 dB). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto (text-to-speech) mediante pipeline de cuatro componentes.
-- Predicción de duración fonética para control del ritmo de habla.
-- Codificación de texto en representaciones latentes para condicionamiento del vocoder.
-- Generación de frames latentes en longitudes de 32, 48 y 64 frames (variante BFP8).
-- Síntesis de forma de onda mediante vocoder neural.
-- Ejecución sobre NPU Tensix de Tenstorrent (Wormhole, Blackhole) a través de ttnn.
-- Restauración de grafos ONNX con interfaces de entrada/salida originales para su uso en el bucle de síntesis original.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio de entrada.
+- Síntesis de voz (text-to-speech) a partir de texto, con front-end de texto, voces y bucle de síntesis proporcionados por el repositorio original.
+- Generación de audio condicionada por número de frames latentes (32, 48 y 64) mediante los grupos de componentes BFP8.
+- Ejecución en NPUs Tenstorrent Tensix (Wormhole, Blackhole) mediante TTNN.
+- Restauración de grafos ONNX con interfaces originales para integración en pipelines existentes.
+- No se documentan capacidades de tool calling, agentes, visión, audio de entrada ni modo de razonamiento.
 
 ## Casos de uso
 
-- Síntesis de voz en dispositivos con NPU Tenstorrent: el paquete permite ejecutar el pipeline TTS completo sobre Wormhole o Blackhole, aprovechando la aceleración por hardware en lugar de CPU, lo que resulta adecuado para entornos embebidos o servidores con aceleradores dedicados.
-- Generación de audiolibros y contenido narrado: el predictor de duración y el vocoder permiten producir voz sintética a partir de texto largo, con control del ritmo mediante la duración estimada por fonema.
-- Asistentes de voz en tiempo real: al descomponerse en grafos independientes, es posible paralelizar o pipelinear las etapas (codificador, estimador, vocoder) para reducir la latencia en aplicaciones conversacionales.
-- Integración en pipelines de accesibilidad: conversión de texto a voz para lectores de pantalla o interfaces de accesibilidad, ejecutándose en hardware de bajo consumo con NPU.
-- Prototipado de TTS en investigación sobre hardware no convencional: el repositorio sirve como referencia para estudiar la degradación numérica de cada componente al pasar de FP32 a BF16 y BFP8, con métricas SNR documentadas.
-- Generación de locuciones para vídeo y publicidad: el vocoder produce la forma de onda final a partir de latentes, adecuado para crear pistas de voz en producción de contenido.
-- Evaluación de cuantización BFP8 en modelos de audio: los componentes precompilados para 32, 48 y 64 frames permiten comparar calidad y rendimiento frente a BF16 en el mismo hardware.
+- Síntesis de voz en dispositivos edge con NPU Tenstorrent: el paquete BF16/BFP8 permite ejecutar el pipeline TTS completo en Wormhole o Blackhole sin GPU, reduciendo el consumo energético en aplicaciones embebidas.
+- Integración en pipelines ONNX existentes: al restaurar los grafos con sus interfaces originales, se puede sustituir la ejecución en CPU por la ejecución en Tensix sin reescribir el bucle de síntesis.
+- Generación de locuciones para contenido bajo demanda: el modelo produce audio a partir de texto con voces del repositorio base, adecuado para narración de artículos o avisos.
+- Evaluación de cuantización BFP8 en producción: los grupos de componentes por número de frames permiten medir el impacto de la cuantización en calidad de audio y latencia antes de desplegar.
+- Prototipado de asistentes de voz locales: combinado con un ASR y un LLM en el mismo acelerador, sirve para construir un bucle conversacional sin nube.
+- Investigación en portabilidad de modelos TTS a NPUs: el código de conversión Apache-2.0 y las métricas SNR documentadas sirven de referencia para portar otros modelos ONNX a Tensix.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta métricas de fidelidad numérica de la conversión (diferencia relativa L2 y SNR en dB) frente a los grafos originales en CPU:
+No se han publicado resultados de benchmarks en la informacion disponible. La única métrica proporcionada es la comparación numérica frente a los grafos originales en CPU:
 
-| Componente | Diferencia relativa L2 | SNR (dB) |
+| Componente | Error relativo L2 | SNR (dB) |
 |---|---|---|
-| Predictor de duracion | 0 | no disponible (sin degradacion) |
-| Codificador de texto | 0,00975 | 40,22 |
-| Estimador de vectores | 0,00848 | 41,43 |
+| Duration predictor | 0 | No disponible |
+| Text encoder | 0,00975 | 40,22 |
+| Vector estimator | 0,00848 | 41,43 |
 | Vocoder | 0,04679 | 26,60 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el paquete está orientado a NPU Tensix, no a GPU convencional.
-- Hardware objetivo: NPU Tenstorrent Wormhole y Blackhole con soporte ttnn.
-- No se documenta compatibilidad con GPU de consumo (RTX 4090, etc.) ni con GPU de datacenter (A100, H100).
-- Opciones de despliegue: ttnn sobre Tensix; restauración de grafos ONNX para su uso con ONNX Runtime en CPU (torch, numpy, safetensors, ONNX y ONNX Runtime).
+- VRAM: no aplica; el destino son NPUs Tenstorrent Tensix (Wormhole, Blackhole), no GPU.
+- Tamaño en disco: 0,9 GB para el repositorio completo; 0,20 GB para `bf16/` y 0,69 GB para `components-bfp8/`.
+- GPU recomendadas: no disponible; el paquete está preparado para Tensix, aunque los grafos ONNX restaurados pueden ejecutarse en CPU con ONNX Runtime.
+- Cabe en consumer GPU: no disponible (no se documenta ejecución en GPU).
+- Opciones de despliegue: TTNN sobre Wormhole/Blackhole; ONNX Runtime en CPU para los grafos restaurados; el repositorio original de Supertone aporta el front-end de texto, las voces y el bucle de síntesis.
 - Latencia y throughput: no disponibles.
-- Tamaño del repositorio: 0,9 GB; carpeta `bf16/` 0,20 GB y carpeta `components-bfp8/` 0,69 GB.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa con alternativas de la misma categoría (TTS sobre NPU Tensix). El modelo base Supertone/supertonic-3 sería el referente directo, pero no se han proporcionado sus especificaciones completas ni las de otros modelos comparables en la información disponible.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Xylolabs/supertonic-3-Tenstorrent-Tensix-BF16 | No disponible | No disponible | SNR 26,60–41,43 dB frente a grafos CPU | OpenRAIL-M | Hugging Face (99 descargas) |
+| Supertone/supertonic-3 (base) | No disponible | No disponible | Referencia original | OpenRAIL-M | Hugging Face |
+| Otros modelos TTS ONNX | No disponible | No disponible | No disponible | Variable | No disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Hardware objetivo |
-|---|---|---|---|---|
-| Xylolabs/supertonic-3-Tenstorrent-Tensix-BF16 | no disponible | no disponible | OpenRAIL-M | NPU Tensix (Wormhole, Blackhole) |
-| Supertone/supertonic-3 | no disponible | no disponible | OpenRAIL-M | no disponible |
-| Alternativas TTS comparables | no disponible | no disponible | no disponible | no disponible |
+La comparativa se limita al modelo base, ya que no se dispone de datos de alternativas TTS comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La licencia OpenRAIL-M incluye restricciones de uso recogidas en el Attachment A; cualquier redistribución debe preservar y hacer cumplir dichas restricciones.
-- El vocoder presenta la mayor degradación numérica de la conversión (SNR de 26,60 dB), lo que puede afectar a la calidad perceptual del audio sintetizado frente al modelo original en FP32.
-- No se documentan los idiomas soportados; la cobertura multilingüe es desconocida.
-- No se dispone de información sobre sesgos del modelo base ni sobre su comportamiento en dominios específicos.
-- El riesgo de alucinación en TTS se manifiesta como prosodia incorrecta, artefactos o pronunciaciones erróneas; no se han publicado evaluaciones al respecto.
-- El paquete está diseñado específicamente para NPU Tensix; no es directamente utilizable en GPU convencional sin restaurar los grafos ONNX y ejecutarlos en otro runtime.
-- La restauración de los grafos requiere ejecutar `convert_supertonic.py` con la revisión concreta indicada (724fb5abbf5502583fb520898d45929e62f02c0b) y las dependencias torch, numpy, safetensors, ONNX y ONNX Runtime.
-- El front-end de texto, las voces y el bucle de síntesis no se incluyen en este repositorio; deben obtenerse del repositorio original de Supertone.
-- El recuento de parámetros no está verificado y no debe inferirse el tamaño del modelo a partir de él.
+- Licencia OpenRAIL-M con restricciones de uso de Attachment A: la distribución aguas abajo debe preservar y hacer cumplir dichas restricciones; revisar antes de uso comercial.
+- El paquete es una exportación de componentes, no un modelo autónomo: requiere el front-end de texto, las voces y el bucle de síntesis del repositorio original de Supertone.
+- No se documentan idiomas soportados; la cobertura multilingüe es desconocida.
+- El vocoder presenta el mayor error de cuantización (SNR 26,60 dB), lo que puede afectar a la calidad perceptiva del audio.
+- No se han publicado benchmarks de calidad subjetiva (MOS) ni de latencia.
+- Proyecto comunitario independiente, no afiliado ni respaldado por Tenstorrent Inc.; las marcas Tenstorrent, Tensix, Blackhole y Wormhole pertenecen a Tenstorrent Inc.
+- Riesgo de alucinación y sesgos: no disponible en la información proporcionada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Xylolabs/supertonic-3-Tenstorrent-Tensix-BF16
+- Hugging Face: https://huggingface.co/Xylolabs/supertonic-3-Tenstorrent-Tensix-BF16
 - Modelo base: https://huggingface.co/Supertone/supertonic-3
-- Repositorio de código de Xylolabs (tensix-bfp-gptq): https://github.com/XylolabsInc/tensix-bfp-gptq
-- Assets de Xylolabs: https://raw.githubusercontent.com/XylolabsInc/tensix-bfp-gptq/main/assets/xylolabs-lockup.svg
+- Repositorio de código de conversión: https://github.com/XylolabsInc/tensix-bfp-gptq

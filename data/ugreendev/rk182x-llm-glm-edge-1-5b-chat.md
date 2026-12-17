@@ -2,98 +2,91 @@
 
 ## Resumen
 
-RK182X-LLM-glm-edge-1.5b-chat es una conversión al formato RKNN del modelo GLM-Edge-1.5B-Chat de Zhipu AI (THUDM), publicada por UGREENDEV para su ejecución sobre las NPU Rockchip RK1820 y RK1828. No se trata de un modelo nuevo, sino de un derivado cuantizado y empaquetado para el runtime RKNN v1.1.0, orientado a despliegue en dispositivos edge con aceleración NPU en lugar de GPU convencional.
+RK182X-LLM-glm-edge-1.5b-chat es una conversión y cuantización a formato RKNN del modelo THUDM/glm-edge-1.5b-chat, publicada por UGREENDEV para su ejecución en los aceleradores NPU RK1820 y RK1828 de Rockchip. El repositorio no contiene pesos en safetensors ni GGUF estándar, sino artefactos propietarios del RKNN Toolkit con cuantización w4a16 (pesos de 4 bits, activaciones de 16 bits) y 8 núcleos NPU asignados.
 
-El modelo base es un transformer decoder-only de aproximadamente 1.500 millones de parámetros, ajustado para conversación (chat) y con una ventana de contexto de 8.192 tokens en esta configuración concreta. La conversión emplea cuantización de pesos w4a16 (pesos de 4 bits, activaciones de 16 bits) distribuida sobre 8 núcleos NPU, con KVCache en fp16.
+El modelo conserva las capacidades conversacionales del GLM-Edge 1.5B original, con una ventana de contexto de 8192 tokens y caché KV en fp16. Está pensado para despliegue en dispositivos edge con NPU Rockchip, no para servidores GPU convencionales, lo que lo hace relevante para integración de asistentes locales en hardware embebido.
 
-Su relevancia es acotada pero específica: cubre el nicho de LLMs conversacionales ejecutables íntegramente en hardware Rockchip RK182X, un escenario donde las alternativas en formato GGUF o safetensors no son directamente utilizables. El repositorio tiene un tamaño de 1,2 GB y se distribuye bajo la licencia GLM-Edge, no Apache 2.0, lo que condiciona su uso comercial.
+El repositorio ocupa 1,2 GB, tiene 119 descargas y 0 likes, y se distribuye bajo la licencia GLM-Edge (no Apache 2.0), con la versión de runtime RKNN v1.1.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (GLM-Edge), convertido a RKNN |
-| Parametros totales | 1.5B (aproximado, segun el modelo base) |
+| Arquitectura | Transformer (GLM-Edge, base THUDM/glm-edge-1.5b-chat) |
+| Parametros totales | 1.5B (según nombre del modelo base) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 8192 tokens |
-| Tipos de cuantizacion | w4a16 (pesos 4 bits, activaciones 16 bits); KVCache en fp16 |
-| Idiomas soportados | no disponible |
-| Licencia | GLM-Edge License (license: other) |
-| Formato de pesos | RKNN (runtime v1.1.0), con config.json y SHA256SUMS |
-| Nucleos NPU | 8 |
+| Tipos de cuantizacion | w4a16 (pesos 4 bits, activaciones 16 bits) |
+| Idiomas soportados | no disponible en la informacion proporcionada |
+| Licencia | GLM-Edge License (no Apache 2.0) |
+| Formato de pesos | RKNN (propietario de Rockchip), no safetensors ni GGUF |
+| Runtime | RKNN Runtime v1.1.0 |
 | Chips soportados | RK1820, RK1828 |
-| Version de runtime | RKNN Runtime v1.1.0 |
-| Modelo base | THUDM/glm-edge-1.5b-chat |
+| Nucleos NPU | 8 |
+| KVCache | fp16 |
+| Tamano del repo | 1.2 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del modelo GLM-Edge-1.5B-Chat de Zhipu AI, un transformer decoder-only de la familia GLM orientado a despliegue en dispositivos. Sobre esa base, UGREENDEV aplica una conversión con el toolkit RKNN que produce un grafo optimizado para la NPU Rockchip, con cuantización w4a16 y reparto en 8 núcleos. El KVCache se mantiene en fp16 para preservar la calidad de la generación.
+El modelo es una derivación cuantizada del GLM-Edge 1.5B de Zhipu AI / THUDM, una familia de transformers ligeros orientados a dispositivos edge. La conversión a RKNN aplica cuantización w4a16 sobre los pesos y mantiene las activaciones y la caché KV en fp16, lo que reduce la huella de memoria a costa de una posible pérdida de precisión en la generación.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base empleó RLHF o DPO; esos detalles corresponden a la model card original de THUDM/glm-edge-1.5b-chat y no se reproducen en esta ficha. La innovación técnica del repositorio es exclusivamente de despliegue: empaquetado RKNN, verificación por SHA-256 y compatibilidad con el runtime v1.1.0, sin cambios en los pesos más allá de la cuantización.
+No se dispone en la información proporcionada de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo base. La innovación técnica destacable de esta ficha es la propia conversión a RKNN con 8 núcleos NPU y soporte de contexto de 8192 tokens, que permite ejecutar un LLM de 1.5B en hardware Rockchip RK1820/RK1828.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, heredada del ajuste chat del modelo base.
-- Razonamiento básico y respuesta a instrucciones en formato diálogo.
-- Contexto de hasta 8.192 tokens, suficiente para conversaciones extensas o documentos cortos.
-- Ejecución sobre NPU Rockchip RK1820 y RK1828 con el runtime RKNN v1.1.0.
-- Compatibilidad con plantilla de chat e inferencia de demostración específicas del paquete.
-- Soporte de tool calling: no disponible en la información proporcionada.
-- Capacidades de agente o multi-step reasoning: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Modo thinking, visión o audio: no disponible en la información proporcionada.
+- Generación de texto conversacional en formato chat.
+- Razonamiento y respuesta a instrucciones (heredado del modelo base GLM-Edge 1.5B-chat).
+- Soporte de contexto de hasta 8192 tokens.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades especiales (thinking mode, visión, audio): no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Asistentes conversacionales en dispositivos embebidos: el modelo puede gestionar diálogos multi-turno de hasta 8.192 tokens directamente en la NPU RK1820/RK1828, sin necesidad de GPU ni conexión a la nube, lo que lo hace adecuado para electrodomésticos, paneles de control o terminales industriales.
-- Procesamiento de lenguaje natural en el borde (edge NLP): clasificación de intenciones, resumen de textos cortos o extracción de entidades en local, aprovechando la cuantización w4a16 para reducir el consumo de memoria y energía.
-- Interfaces de voz o texto para dispositivos IoT: integración del modelo como backend de un asistente local en hardware Rockchip, con latencia controlada por la NPU y sin dependencia de servicios externos.
-- Prototipado de productos con NPU Rockchip: validación de pipelines de inferencia LLM sobre RK182X antes de escalar a producción, usando la verificación SHA-256 y el runtime v1.1.0 documentados.
-- Sistemas de atención al cliente en kioscos o terminales físicos: conversaciones guiadas con contexto de 8k tokens para resolver consultas frecuentes sin salir del dispositivo.
-- Investigación en eficiencia de despliegue: comparación de rendimiento y calidad entre el modelo base en fp16/GGUF y esta variante RKNN w4a16 sobre el mismo hardware, para estudiar el impacto de la cuantización en NPU.
+- Asistentes conversacionales en dispositivos embebidos con NPU Rockchip RK1820/RK1828: el modelo puede gestionar diálogos multi-turno con hasta 8192 tokens de contexto, adecuado para interfaces de voz o texto en hardware con recursos limitados.
+- Automatización de atención al cliente en equipos locales: la ventana de 8k tokens permite mantener el historial de una conversación sin salir del dispositivo, evitando enviar datos a la nube.
+- Generación de texto en aplicaciones de electrónica de consumo (electrodomésticos, routers, cámaras): el formato RKNN y la cuantización w4a16 reducen el consumo de memoria y permiten ejecución en NPU dedicada.
+- Procesamiento de documentos cortos en edge: resúmenes, extracción de información y clasificación de texto con contexto de hasta 8k tokens en dispositivos sin GPU.
+- Prototipado de asistentes locales para investigación en IA edge: permite evaluar el comportamiento del GLM-Edge 1.5B en NPU Rockchip antes de escalar a modelos mayores.
+- Integración en pipelines de voz a texto + LLM en dispositivos IoT: el modelo actúa como capa de razonamiento sobre transcripciones generadas localmente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Chips soportados: exclusivamente Rockchip RK1820 y RK1828. No es ejecutable en GPU convencional (NVIDIA, AMD) ni en CPU genérica mediante este paquete.
-- VRAM estimada: no aplica; el modelo se ejecuta sobre NPU con memoria compartida del SoC. El repositorio ocupa 1,2 GB, lo que da una referencia del espacio de almacenamiento necesario.
-- GPU recomendadas: no aplica (el paquete RKNN no está pensado para GPU).
-- Compatibilidad con GPU de consumo: no; requiere NPU Rockchip RK182X.
-- Opciones de despliegue: runtime RKNN v1.1.0 con el driver correspondiente, verificado mediante `rknn-smi -v`. No es compatible con vLLM, llama.cpp, Ollama ni TGI en su formato actual.
+- VRAM/RAM estimada: no disponible en la información proporcionada; el repo ocupa 1,2 GB y la cuantización w4a16 reduce la huella respecto al modelo fp16 original.
+- GPU recomendadas: no aplica; el modelo está diseñado para NPU Rockchip RK1820 y RK1828.
+- Compatibilidad con GPU consumer: no disponible; el formato RKNN no es ejecutable en GPUs NVIDIA/AMD convencionales.
+- Opciones de despliegue: RKNN Runtime v1.1.0 con driver y toolkit de Rockchip; requiere verificar la versión del dispositivo con `rknn-smi -v`.
 - Latencia y throughput: no disponibles en la información proporcionada.
+- Requisitos adicionales: usar los ficheros de la configuración `glm-edge-1.5b-chat-w4a16-8-8192` de forma conjunta, con la plantilla de chat y el demo de inferencia correspondientes.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Hardware objetivo |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RK182X-LLM-glm-edge-1.5b-chat | 1.5B | 8192 | RKNN w4a16 | GLM-Edge | NPU RK1820/RK1828 |
-| THUDM/glm-edge-1.5b-chat | 1.5B | no disponible | safetensors | GLM-Edge | GPU/CPU genérica |
-| Qwen2.5-1.5B-Instruct | 1.5B | 32768 (tipico) | safetensors, GGUF | Apache 2.0 | GPU/CPU genérica |
-| Llama-3.2-1B-Instruct | 1.2B | 131072 (tipico) | safetensors, GGUF | Llama 3.2 Community | GPU/CPU genérica |
+| RK182X-LLM-glm-edge-1.5b-chat (este) | 1.5B | 8192 | RKNN (w4a16) | GLM-Edge | Hugging Face (UGREENDEV) |
+| THUDM/glm-edge-1.5b-chat (base) | 1.5B | no disponible | safetensors | GLM-Edge | Hugging Face |
+| Otros LLM edge 1.5B (p. ej. Qwen2.5-1.5B) | 1.5B | variable | safetensors/GGUF | variable | Hugging Face |
 
-La comparación directa es limitada: las alternativas no ofrecen paquete RKNN y no se ejecutan en RK182X sin conversión propia. Los datos de contexto de Qwen2.5 y Llama-3.2 son los típicos publicados por sus autores y no se han verificado en esta ficha.
+El modelo base THUDM/glm-edge-1.5b-chat es la alternativa directa si se dispone de GPU o CPU convencional; esta versión RKNN solo es útil en hardware Rockchip RK1820/RK1828. No se dispone de datos de rendimiento comparativo en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dependencia estricta del hardware: solo funciona en RK1820 y RK1828 con el runtime RKNN v1.1.0 y el driver correspondiente; cualquier desajuste de versión impide la ejecución.
-- Licencia GLM-Edge, no Apache 2.0: el uso comercial está sujeto a los términos de la licencia del modelo base, que deben revisarse antes de desplegar en producción.
-- Restricciones adicionales del toolkit: los términos de licencia de RKNN Toolkit y RKNN Runtime también aplican al paquete.
-- Cuantización w4a16: la reducción a 4 bits de pesos puede degradar la calidad respecto al modelo base en fp16, especialmente en razonamiento complejo o generación de código.
-- Contexto limitado a 8.192 tokens: insuficiente para documentos largos o conversaciones muy extensas comparado con alternativas de 32k o 128k.
-- Idiomas soportados no documentados: no se puede garantizar un rendimiento multilingüe sin evaluación previa.
-- Riesgo de alucinación: inherente a un modelo de 1.5B; no se han publicado evaluaciones de fidelidad.
-- Sesgos: no documentados en la información disponible.
-- Verificación obligatoria: debe ejecutarse `sha256sum -c SHA256SUMS` y desplegar solo si todas las entradas muestran OK, según indica el autor.
-- Repositorio sin descargas ni likes en el momento de la consulta: ecosistema de usuarios muy reducido, lo que limita el soporte comunitario.
+- Licencia GLM-Edge, no Apache 2.0: es necesario revisar los términos del fichero LICENSE y Notice antes de uso comercial.
+- El formato RKNN es propietario y solo funciona en chips RK1820 y RK1828; no es portable a GPUs ni a otros aceleradores.
+- Requiere RKNN Runtime v1.1.0 y driver compatible; una versión incorrecta puede impedir la ejecución.
+- La cuantización w4a16 puede degradar la calidad de generación respecto al modelo base en fp16.
+- Riesgo de alucinación inherente a un modelo de 1.5B; no se han publicado evaluaciones específicas de esta conversión.
+- Idiomas soportados no disponibles en la información proporcionada; verificar antes de desplegar en producción multilingüe.
+- No se han publicado benchmarks ni datos de latencia/throughput para esta conversión.
+- El repositorio tiene muy pocas descargas (119) y 0 likes, lo que sugiere poca validación comunitaria.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/UGREENDEV/RK182X-LLM-glm-edge-1.5b-chat
-- Modelo base en Hugging Face: https://huggingface.co/THUDM/glm-edge-1.5b-chat
-- Descarga vía ModelScope: `modelscope download --model UGREENDEV/RK182X-LLM-glm-edge-1.5b-chat --revision master`
-- Documentación de configuración: subdirectorio `glm-edge-1.5b-chat-w4a16-8-8192/README.md` dentro del repositorio
-- Licencia: archivo `LICENSE` en la raíz del repositorio
-- Aviso legal y atribución: archivo `Notice` en la raíz del repositorio
+- Modelo base: https://huggingface.co/THUDM/glm-edge-1.5b-chat
+- Repositorio alternativo citado en la model card: https://huggingface.co/UGREENDEV/LLM-glm-edge-1.5b-chat-T20

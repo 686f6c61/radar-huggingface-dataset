@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "Neomac21/atandtberta",
+  "slug": "neomac21-atandtberta",
+  "author": "Neomac21",
+  "url": "https://huggingface.co/Neomac21/atandtberta",
+  "created_at": "2026-12-15T16:53:25.000Z",
+  "updated_at": "2026-12-17T10:12:04.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "deberta-v2",
+    "text-classification",
+    "spam-detection",
+    "sms",
+    "pytorch",
+    "en",
+    "base_model:microsoft/deberta-v3-small",
+    "base_model:finetune:microsoft/deberta-v3-small",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 18,
+  "trending_score": 0,
+  "parameters": 141896450,
+  "parameters_human": "141.9M",
+  "storage_bytes": 1135202433,
+  "storage_human": "1.1 GB",
+  "context_length": null,
+  "base_model": "microsoft/deberta-v3-small",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

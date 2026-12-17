@@ -19,7 +19,7 @@
     "zh-Hant",
     "custom_code",
     "base_model:samal92/Qwen3-8B-eagle3-multilingual-language-vocab",
-    "base_model:finetune:samal92/Qwen3-8B-eagle3-multilingual-language-vocab",
+    "base_model:drafter:samal92/Qwen3-8B-eagle3-multilingual-language-vocab",
     "license:apache-2.0",
     "region:us"
   ],

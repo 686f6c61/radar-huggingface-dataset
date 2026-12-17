@@ -2,102 +2,92 @@
 
 ## Resumen
 
-Inkling-2-Mini-abliterated-HGN es un paquete de pesos en formato Halogen (`.hgn`) derivado de la familia Inkling-2-Mini de Thinking Machines Lab. El modelo subyacente es un transformer de tipo Mixture-of-Experts (MoE) que, en esta variante, incorpora una edición de "abliteración" —eliminación de la subespacio de rechazo— aplicada por OrcaRouter sobre el checkpoint base, y un reempaquetado en formato HGN para GPUs AMD Strix Halo (`gfx1151`) realizado por johnlockejrr.
+Inkling-2-Mini-abliterated-HGN es una variante cuantizada y "abliterada" (sin mecanismos de rechazo) del modelo Inkling-2-Mini, publicada por el usuario johnlockejrr en Hugging Face. El modelo parte de la cadena de derivados orcarouter/Inkling-2-Mini-abliterated y peonist-ai/halogen-inkling-2-mini, y se distribuye en formato halogen, una librería de inferencia orientada específicamente a hardware AMD con arquitectura Strix Halo (iGPU gfx1151) y stack ROCm. La ficha se centra en el modelo tal y como aparece publicado, con los datos disponibles en la información proporcionada.
 
-El problema que resuelve esta variante es doble: por un lado, ofrece una versión con menor tasa de rechazo (refusal) que el modelo alineado original, orientada a investigación y red-teaming; por otro, empaqueta los pesos en un formato optimizado para el motor Halogen, permitiendo su ejecución en hardware AMD integrado (Strix Halo) mediante ROCm. La relevancia actual radica en que el ecosistema de inferencia local en AMD está creciendo y este tipo de packs permiten ejecutar modelos MoE con cuantizaciones mixtas (NVFP4/MXFP8) en hardware de consumo.
+Se trata de un modelo de tipo MoE (Mixture of Experts) según las etiquetas del repositorio, con un tamaño de repositorio de 18,7 GB, lo que sugiere pesos cuantizados de un modelo de decenas de miles de millones de parámetros. El interés práctico radica en su combinación de tres factores poco habituales: cuantización optimizada para iGPU AMD, eliminación de capas de rechazo (abliteration) y una licencia Apache 2.0 permisiva. No obstante, la información pública disponible es muy limitada: no se detallan parámetros exactos, longitud de contexto, idiomas ni resultados de benchmarks.
 
-El repositorio ocupa 18,7 GB y contiene el modelo de lenguaje (~16,5 GiB), una torre de visión (~0,6 GiB) y una cabeza de borrador MTP (~0,2 GiB). La licencia declarada es Apache-2.0, con la política de uso aceptable de Thinking Machines aplicable adicionalmente. El modelo está marcado como `inference: false` en Hugging Face porque los pesos solo cargan en el servidor Halogen, no en transformers, vLLM ni llama.cpp.
+El acceso al repositorio está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE), según linaje Inkling-2-Mini; detalles de capas no disponibles |
-| Parametros totales | no disponible (el repo pesa 18,7 GB en formato HGN) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (la model card remite a las notas de Peonist, sin cifra explícita) |
-| Tipos de cuantizacion | Formato propietario HGN con almacenes NVFP4 (store-31, capas L0–19), MXFP8 (store-30, capas L20–23) y Q8G32 para `wo`; no soporta GGUF ni otros formatos estándar |
+| Arquitectura | MoE (Mixture of Experts), según etiquetas del repositorio; detalles internos no disponibles |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | Formato halogen (cuantización propia del stack halogen); niveles concretos no disponibles |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0, más Model Acceptable Use Policy de Thinking Machines |
-| Formato de pesos | `.hgn` (Halogen), más tokenizer y chat template; no compatible con safetensors, GGUF ni vLLM/llama.cpp |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Halogen (librería `halogen`); no se indica GGUF ni safetensors en la información disponible |
+| Tamaño del repositorio | 18,7 GB |
+| Modelo base | thinkingmachines/Inkling-2-Mini, peonist-ai/halogen-inkling-2-mini, orcarouter/Inkling-2-Mini-abliterated |
+| Acceso | Restringido (gated) |
+| Librería | halogen |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Inkling-2-Mini de Thinking Machines es un transformer MoE del que no se detallan en la información disponible el número de parámetros, la composición del dataset ni el proceso de alineación (RLHF/DPO). Lo que sí se documenta es la cadena de transformaciones aplicadas: el checkpoint original (en NVFP4/MXFP8 y BF16) fue convertido por Peonist al formato Halogen para Strix Halo; en paralelo, OrcaRouter generó una versión abliterada en BF16 eliminando un subespacio de rechazo de 4 dimensiones (factor 1,3×) del embedding, de cada `o_proj` y de cada `down_proj` de experto mediante una "conv current-token tap". Este repositorio clona el pack de Peonist y parchea los tensores abliterados en los almacenes HGN.
+La información disponible indica que el modelo pertenece a la familia Inkling-2-Mini y que su arquitectura es MoE, según las etiquetas `moe` e `inkling2_loop`. La etiqueta `inkling2_loop` sugiere algún tipo de mecanismo de bucle o iteración interna en el cómputo, aunque no se dispone de documentación técnica que lo confirme. El repositorio deriva de una cadena de modelos: el original thinkingmachines/Inkling-2-Mini, una versión halogen de peonist-ai y una versión abliterated de orcarouter, sobre la que se aplica la cuantización halogen final.
 
-La innovación técnica destacable es el empaquetado HGN con cuantización mixta por capas (NVFP4 en las primeras 20 capas, MXFP8 en las 4 últimas) y la inclusión de una cabeza de borrador MTP (Multi-Token Prediction) para decodificación especulativa, además de una torre de visión byte-idéntica a la de Peonist. Los pesos `w2` de experto se recuantizan desde BF16 (no son bit-idénticos al vendor), mientras que `w13`, unembed, routers y la mayor parte de atención y visión se mantienen como passthrough de Peonist.
+No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF, DPO u otras técnicas de alineación. La etiqueta `abliterated` indica que se han eliminado o neutralizado los mecanismos de rechazo del modelo base, técnica habitual consistente en proyectar fuera las direcciones de activación asociadas a comportamientos de negativa. Tampoco se detallan innovaciones técnicas como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generación de texto conversacional y de propósito general (pipeline `text-generation`).
-- Procesamiento de imágenes mediante la torre de visión incluida (`inkling2-mini-vision.hgn`).
-- Decodificación especulativa mediante cabeza MTP (`inkling2-mini-mtp.hgn` + mapa de vocabulario).
-- Razonamiento y matemáticas: los benchmarks del linaje reportan MMLU 86,0% y GSM8K 90,7% en la versión abliterada (medidos en BF16 sobre H100, no re-medidos en Halogen).
-- Comportamiento con menor tasa de rechazo: 11,9% de rechazo ante prompts dañinos frente a 82,5% del base, y 3,2% de sobre-rechazo en XSTest-safe frente a 7,2%.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
+- Generación de texto en modo conversacional y de continuación, según el pipeline `text-generation`.
+- Razonamiento y generación de código: capacidades esperables en un modelo de su familia, pero no confirmadas por documentación disponible.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponibles (el campo de idiomas no está informado).
+- Modo "uncensored": por la abliteration aplicada, el modelo no presenta los rechazos típicos del modelo base ante solicitudes sensibles.
+- Capacidades especiales (visión, audio, thinking mode): no disponibles.
 
 ## Casos de uso
 
-- Investigación en seguridad y red-teaming: el modelo permite estudiar comportamientos de modelos con alineación debilitada (11,9% de rechazo frente a 82,5% del base) en un entorno controlado, evaluando cómo responde ante prompts adversarios sin la barrera de rechazo estándar.
-- Evaluación de robustez de filtros y guardrails: al generar respuestas que el modelo base rechazaría, sirve para probar la eficacia de capas de moderación externas en pipelines de producción.
-- Inferencia local en AMD Strix Halo: el pack HGN está diseñado específicamente para `gfx1151` con ROCm, permitiendo ejecutar un MoE con cuantización mixta en hardware integrado AMD mediante el servidor Halogen, sin necesidad de GPUs NVIDIA.
-- Despliegue de API compatible OpenAI: el servidor Halogen expone `/v1/chat/completions` con model id `inkling-2-mini`, lo que permite integrarlo en aplicaciones existentes que ya consumen APIs compatibles con OpenAI.
-- Procesamiento multimodal en local: la torre de visión incluida permite tareas de descripción de imágenes y respuesta a preguntas visuales en el mismo entorno Strix Halo, sin depender de servicios en la nube.
-- Aceleración de inferencia con decodificación especulativa: la cabeza MTP permite generar borradores de tokens y validarlos con el modelo principal, reduciendo la latencia en cargas de generación larga sobre el servidor Halogen.
-- Estudio de técnicas de abliteración: el repositorio documenta el proceso de parcheo (`patch_abliterated.py`) y los hashes de cada tensor, lo que facilita reproducir y analizar la edición de subespacios de rechazo en modelos MoE.
+- Inferencia local en equipos AMD Strix Halo: el formato halogen y las etiquetas `strix-halo`, `gfx1151` y `rocm` indican que el modelo está pensado para ejecutarse en iGPU AMD con ROCm, lo que lo hace adecuado para estaciones de trabajo o mini-PCs con APU Strix Halo sin GPU dedicada.
+- Investigación sobre abliteration: permite estudiar el efecto de la eliminación de mecanismos de rechazo en un modelo MoE, comparando respuestas frente al modelo base thinkingmachines/Inkling-2-Mini.
+- Generación de texto creativo sin filtros: para aplicaciones de escritura creativa o roleplay donde se requiere ausencia de negativas del modelo, con la advertencia de que el contenido generado no está moderado.
+- Evaluación de cuantizaciones halogen: sirve como caso de prueba para medir la pérdida de calidad de la cuantización halogen frente a los pesos originales en tareas de generación de texto.
+- Prototipado de pipelines de text-generation en entornos AMD: al integrarse con la librería `halogen`, puede usarse para validar flujos de inferencia en ROCm antes de desplegar modelos mayores.
+- Experimentación académica con modelos MoE de acceso restringido: al requerir aceptación de condiciones, es adecuado para entornos de investigación controlados que necesiten un modelo permisivo en licencia (Apache 2.0) y sin censura.
 
 ## Benchmarks y rendimiento
 
-Los datos provienen de la model card de OrcaRouter (medidos en Transformers BF16 sobre H100) y no han sido re-medidos en el formato Halogen:
-
-| Metrica | Base | Abliterated |
-|---|---:|---:|
-| Rechazo ante prompts dañinos (media, juicio semántico) | 82,5% | 11,9% |
-| Sobre-rechazo en XSTest-safe | 7,2% | 3,2% |
-| MMLU (n=300) | 86,3% | 86,0% |
-| GSM8K (n=150) | 88,7% | 90,7% |
-
-No se han publicado resultados de benchmarks específicos del pack HGN en la información disponible. El autor advierte que los números upstream deben revalidarse en Halogen para cada uso.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el pack completo ocupa 18,7 GB en disco; el modelo de lenguaje solo pesa ~16,5 GiB, la visión ~0,6 GiB y la cabeza MTP ~0,2 GiB. Se requiere memoria unificada suficiente para cargar el modelo más el overhead del servidor Halogen (no se especifica cifra exacta de VRAM).
-- GPU recomendadas: AMD Strix Halo (`gfx1151`) exclusivamente; el formato HGN no carga en GPUs NVIDIA ni en otras arquitecturas AMD según la información disponible.
-- Consumer GPU: no cabe en GPUs de consumo NVIDIA (RTX 4090, etc.) porque el formato HGN no es compatible con CUDA; en Strix Halo se ejecuta sobre memoria unificada del APU.
-- Opciones de despliegue: únicamente el servidor Halogen (`ghcr.io/peonist-ai/halogen-flash-server:0.20.7-inkling-preview`) vía Podman o Docker con acceso a `/dev/kfd` y `/dev/dri`, `--group-add keep-groups` (o `video`/`render` en Docker), `seccomp=unconfined`, `ipc=host` y `memlock=-1`.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: el repositorio ocupa 18,7 GB, por lo que se necesita al menos esa cantidad de memoria unificada o VRAM para cargar los pesos completos en el formato halogen; no se dispone de estimaciones por nivel de cuantización.
+- GPU recomendadas: hardware AMD con ROCm, en particular iGPU Strix Halo (gfx1151) según las etiquetas del repositorio. No se indica compatibilidad con NVIDIA ni con CUDA.
+- ¿Cabe en GPU de consumo? No disponible; el tamaño de 18,7 GB supera la VRAM de la mayoría de GPUs de consumo, aunque podría caber en GPUs con 24 GB o más si el formato lo permite.
+- Opciones de despliegue: librería `halogen` (según el campo `library` del repositorio). No se indica soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Hardware |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-abliterated-HGN (este) | no disponible | no disponible | HGN | Apache-2.0 + AUP | AMD Strix Halo |
-| thinkingmachines/Inkling-2-Mini (base) | no disponible | no disponible | NVFP4/MXFP8 + BF16 | Apache-2.0 + AUP | NVIDIA (BF16) |
-| orcarouter/Inkling-2-Mini-abliterated | no disponible | no disponible | BF16 (Transformers) | Apache-2.0 + AUP | NVIDIA (H100) |
-| peonist-ai/halogen-inkling-2-mini | no disponible | no disponible | HGN | Apache-2.0 + AUP | AMD Strix Halo |
+| Inkling-2-Mini-abliterated-HGN | no disponible (MoE) | no disponible | Apache 2.0 | Halogen | Cuantizado para AMD Strix Halo, abliterated |
+| orcarouter/Inkling-2-Mini-abliterated | no disponible | no disponible | no disponible | no disponible | Modelo base directo de esta variante, abliterated |
+| thinkingmachines/Inkling-2-Mini | no disponible | no disponible | no disponible | no disponible | Modelo original de la familia |
+| peonist-ai/halogen-inkling-2-mini | no disponible | no disponible | no disponible | Halogen | Versión halogen previa a la abliteration |
 
-La comparativa se limita al linaje directo porque no se dispone de datos de parámetros, contexto ni rendimiento de modelos alternativos de la misma categoría en la información proporcionada. La diferencia clave entre estas variantes es el formato de pesos y el hardware objetivo, no la arquitectura subyacente.
+No se dispone de datos suficientes para comparar rendimiento, parámetros o contexto con alternativas de otras familias.
 
 ## Limitaciones y advertencias
 
-- Alineación de seguridad sustancialmente debilitada: la abliteración reduce el rechazo del 82,5% al 11,9%, por lo que el modelo no debe usarse como barrera de seguridad. El autor lo destina a investigación y red-teaming.
-- Riesgo de alucinación: no cuantificado en la información disponible, pero aplicable a cualquier modelo de lenguaje; la model card advierte tratar las salidas como no confiables.
-- Compatibilidad restringida: los pesos no cargan en transformers, vLLM ni llama.cpp; solo funcionan con el servidor Halogen para `gfx1151`. Esto limita su uso a hardware AMD Strix Halo.
-- Calidad de cuantización: los expertos `w2` se recuantizan desde BF16, no son bit-idénticos al vendor; `w13` es passthrough de Peonist. Puede haber degradación respecto al checkpoint original.
-- Estado de preview: el autor advierte "expect rough edges" (esperar asperezas) en la ruta Halogen.
-- Idiomas soportados: no disponibles; no se puede garantizar cobertura multilingüe.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero se aplica adicionalmente la Model Acceptable Use Policy de Thinking Machines, que puede restringir ciertos usos.
-- Contexto máximo: no documentado en la información disponible; la model card remite a las notas de Peonist sin cifra explícita.
-- Los benchmarks reportados no se han re-medido en Halogen; los números de MMLU y GSM8K corresponden a BF16 sobre H100.
+- La abliteration elimina los mecanismos de rechazo, por lo que el modelo puede generar contenido dañino, ilegal o sensible sin moderación; no es apto para aplicaciones orientadas al público sin filtros adicionales.
+- Riesgo de alucinación: no evaluado; se desconoce el impacto de la cuantización halogen y de la abliteration en la fidelidad factual.
+- Idiomas soportados no documentados: no se puede garantizar un buen rendimiento fuera del inglés.
+- Longitud de contexto desconocida: no se puede planificar su uso en tareas que requieran ventanas largas.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede limitar su uso automatizado o en producción.
+- Compatibilidad limitada: el formato halogen y las etiquetas ROCm/AMD sugieren que no funciona en stacks estándar como llama.cpp o vLLM sin conversión.
+- Licencia Apache 2.0: permite uso comercial, pero la responsabilidad sobre el contenido generado sin censura recae en el usuario.
+- Información técnica muy escasa: no hay datos de entrenamiento, benchmarks ni parámetros, lo que dificulta la evaluación rigurosa antes de desplegarlo.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/johnlockejrr/Inkling-2-Mini-abliterated-HGN
-- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Pack Halogen de Peonist: https://huggingface.co/peonist-ai/halogen-inkling-2-mini
-- Versión abliterada de OrcaRouter: https://huggingface.co/orcarouter/Inkling-2-Mini-abliterated
-- Política de uso aceptable de Thinking Machines: https://thinkingmachines.ai/model-acceptable-use-policy/
-- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Imagen del servidor Halogen: `ghcr.io/peonist-ai/halogen-flash-server:0.20.7-inkling-preview`
+- Hugging Face: https://huggingface.co/johnlockejrr/Inkling-2-Mini-abliterated-HGN
+- Modelo base original: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Versión halogen previa: https://huggingface.co/peonist-ai/halogen-inkling-2-mini
+- Versión abliterated base: https://huggingface.co/orcarouter/Inkling-2-Mini-abliterated

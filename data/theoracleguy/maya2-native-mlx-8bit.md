@@ -1,86 +1,84 @@
 # theoracleguy/maya2-native-mlx-8bit
 
 ## Resumen
+Maya 2 Native es un modelo de texto-a-voz (TTS) multilingue de pesos abiertos desarrollado por Maya Research, disenado para generar voz natural en 11 idiomas de la India (assames, bengali, gujarati, hindi, kannada, malayalam, marathi, odia, punyabi, tamil y telugu) ademas de ingles. Este repositorio concreto, `theoracleguy/maya2-native-mlx-8bit`, es una conversion cuantizada a 8 bits en formato MLX del modelo base `maya-research/maya2-native`, pensada para inferencia local en Apple Silicon (macOS) sin necesidad de GPU NVIDIA ni CUDA.
 
-Maya2-native-mlx-8bit es una conversión del modelo de síntesis de voz maya-research/maya2-native, adaptada para ejecutarse en Macs con Apple Silicon mediante la librería mlx-audio. El modelo original lo desarrolla Maya Research y está diseñado para generar voz de forma fluida (streaming) en once lenguas indias y en inglés, con veinte voces predefinidas y capacidad de clonación de voz entre idiomas. Esta versión concreta, publicada por theoracleguy, no es un modelo nuevo: es una conversión de formato y una cuantización del backbone a 8 bits (afín, tamaño de grupo 64) para reducir el peso a 3,1 GB y permitir la inferencia en hardware de Apple.
+La relevancia del modelo radica en ofrecer sintesis de voz y clonacion de voz zero-shot para idiomas indios con una huella de memoria reducida: la variante cuantizada ocupa aproximadamente 3,1 GB, excluyendo dependencias externas de codec y codificador de hablante. Incluye 20 voces integradas, clonacion de voz zero-shot y entre idiomas, sintesis en streaming y normalizacion de texto.
 
-La relevancia de esta ficha radica en que amplía el acceso al modelo original a un ecosistema (MLX) que hasta ahora no lo soportaba de forma nativa, manteniendo la licencia Apache 2.0. El pipeline declarado es text-to-speech y la arquitectura subyacente combina un backbone de lenguaje Qwen3-1.7B-Base con un decodificador de profundidad, el códec Mimi de Kyutai y un codificador de hablante ECAPA-TDNN de SpeechBrain, que se descargan por separado en tiempo de ejecución.
-
-Al tratarse de una conversión comunitaria, conviene tratar los detalles de entrenamiento y benchmarks como no disponibles en esta información; la ficha se centra en lo que la model card documenta explícitamente.
+El modelo esta orientado a desarrolladores que necesitan TTS offline y privado en Mac, con integracion en flujos de agentes de voz, narracion de audiolibros, doblaje y asistentes conversacionales multilingues.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible con detalle; backbone de lenguaje Qwen3-1.7B-Base con decodificador de profundidad, códec Mimi y codificador de hablante ECAPA-TDNN |
-| Parametros totales | No disponible (el recuento de parámetros del repo no está verificado) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 8 bits afín con tamaño de grupo 64 en el backbone; decodificador de profundidad y rutas de hablante sin cuantizar |
-| Idiomas soportados | as, bn, en, gu, hi, kn, ml, mr, or, pa, ta, te |
+| Arquitectura | no disponible (modelo TTS con backbone de modelo de lenguaje, decodificador de profundidad y acondicionamiento de hablante; detalles no especificados) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 8 bits (cuantizacion afin con tamano de grupo 64 en el backbone; decodificador de profundidad y componentes de acondicionamiento de hablante sin cuantizar) |
+| Idiomas soportados | 12: assames (as), bengali (bn), ingles (en), gujarati (gu), hindi (hi), kannada (kn), malayalam (ml), marathi (mr), odia (or), punyabi (pa), tamil (ta), telugu (te) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (diseño de mlx-audio); tamaño del repo 3,3 GB |
+| Formato de pesos | safetensors (formato MLX, libreria mlx-audio) |
 
 ## Arquitectura y entrenamiento
+La informacion disponible no detalla la arquitectura completa del modelo base ni los datos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO). La model card indica que el backbone del modelo de lenguaje se cuantiza a 8 bits mediante cuantizacion afin con tamano de grupo 64, mientras que el decodificador de profundidad y los componentes de acondicionamiento de hablante permanecen sin cuantizar.
 
-La model card de esta conversión no documenta el proceso de entrenamiento del modelo original. Lo que sí se detalla es la composición técnica: un backbone de lenguaje Qwen3-1.7B-Base (incluido en los pesos, Apache 2.0), un decodificador de profundidad y rutas de hablante que permanecen sin cuantizar, y dos componentes que se descargan en tiempo de ejecución y no se redistribuyen en el repo: el códec Mimi de Kyutai (CC-BY-4.0) y el codificador de hablante ECAPA-TDNN de SpeechBrain (Apache 2.0). La salida de audio es mono a 24 kHz.
-
-La conversión se realizó con el conversor estándar de mlx-audio mediante el comando `python -m mlx_audio.convert --hf-path maya-research/maya2-native --mlx-path maya2-native-mlx-8bit --model-domain tts --quantize --q-bits 8 --q-group-size 64`. Los cambios respecto al original son dos: la conversión del layout de safetensors al de mlx-audio y la cuantización a 8 bits del backbone. No se documentan innovaciones de entrenamiento adicionales (RLHF, DPO, decodificación especulativa) en la información disponible.
+Los tags del repositorio mencionan `mimi` (posible codec de audio), `mlx-audio` como libreria de inferencia y capacidades de streaming, normalizacion de texto y clonacion de voz zero-shot e interidioma. No se proporcionan mas detalles tecnicos sobre innovaciones de arquitectura, decodificacion especulativa ni atencion lineal.
 
 ## Capacidades
-
-- Síntesis de voz en streaming para once lenguas indias (asamés, bengalí, guyaratí, hindi, kannada, malayalam, maratí, oriya, punyabí, tamil, telugu) y en inglés.
-- Veinte voces predefinidas, accesibles mediante `model.voices`; la voz por defecto es `Ahana`.
-- Clonación de voz entre idiomas: se pasa `ref_audio`, `ref_text` y `ref_lang` con un clip limpio de 3 a 10 segundos, y el idioma de salida puede diferir del de la referencia.
-- Normalización de texto activada por defecto (números, moneda, fechas, teléfonos, URLs), desactivable con `normalize=False`.
-- Generación con streaming (`stream=True`) para reproducir audio a medida que se sintetiza.
-- Ejecución en Apple Silicon mediante MLX y la librería mlx-audio.
-- No se documentan capacidades de tool calling, agentes, visión, audio de entrada ni modo de razonamiento en la información disponible.
+- Sintesis de voz (text-to-speech) en 12 idiomas: 11 idiomas indios e ingles.
+- Clonacion de voz zero-shot a partir de grabaciones de referencia autorizadas.
+- Clonacion de voz entre idiomas: generar voz en un idioma soportado usando las caracteristicas de un hablante de referencia.
+- 20 voces integradas.
+- Sintesis en streaming.
+- Normalizacion de texto para mejorar la naturalidad de la lectura.
+- Integracion con agentes de voz y IA conversacional (tags `voice-agents`, `conversational-ai`, `ai-agents`).
+- Exposicion mediante API REST local y servidor MCP (Model Context Protocol) segun la model card.
+- Ejecucion offline y en dispositivo en Apple Silicon.
 
 ## Casos de uso
-
-- **Atención al cliente automatizada en lenguas indias**: el modelo permite generar respuestas habladas en hindi, tamil, telugu u otras lenguas del conjunto, lo que encaja en centrales de soporte que atienden a usuarios multilingües sin depender de un TTS distinto por idioma.
-- **Locución de contenidos educativos**: con veinte voces y normalización de números y fechas, se pueden producir narraciones para cursos, audiolibros o material de e-learning en varias lenguas indias desde un único modelo.
-- **Clonación de voz autorizada para marcas o presentadores**: pasando un clip de referencia de 3 a 10 segundos se obtiene una voz consistente entre idiomas, útil para doblar un mismo locutor a varias lenguas con permiso explícito del hablante.
-- **Sistemas de respuesta por voz (IVR)**: la generación en streaming permite empezar a reproducir audio antes de completar la síntesis, lo que reduce la latencia percibida en menús telefónicos y asistentes conversacionales.
-- **Accesibilidad**: conversión de texto a voz para lectores de pantalla o aplicaciones de accesibilidad en lenguas indias donde las voces comerciales son escasas, ejecutándose localmente en un Mac con Apple Silicon.
-- **Prototipado rápido en desarrollo**: al correr sobre MLX en un Mac, permite a desarrolladores probar integraciones de TTS sin GPU dedicada ni infraestructura en la nube, con un peso de repo de 3,3 GB.
+- Locucion de voz en hindi y otros idiomas indios para YouTube: el modelo genera narracion natural en hindi, tamil, telugu, bengali, marathi y otros idiomas regionales, adecuado para creadores que producen contenido para audiencias locales sin depender de servicios en la nube.
+- Generacion de audiolibros: convierte libros, documentos y guiones extensos en audio narrado en cualquiera de los 12 idiomas soportados, con normalizacion de texto para manejar numeros y abreviaturas correctamente.
+- Clonacion de voz local: genera voces sinteticas reutilizables a partir de grabaciones de referencia autorizadas, util para mantener una identidad de voz consistente en producciones de audio.
+- Doblaje multilingue: produce locuciones en varios idiomas a partir de flujos basados en subtitulos, aprovechando la clonacion de voz entre idiomas para conservar las caracteristicas del hablante original.
+- Asistentes de voz y agentes conversacionales: el modelo puede integrarse mediante API REST local o MCP en aplicaciones de escritorio y agentes de IA que necesiten sintesis de voz privada y sin latencia de red.
+- Podcasts y dialogos multipersona: permite crear conversaciones con varios hablantes combinando las 20 voces integradas o perfiles de voz guardados.
+- Automatizacion local en macOS: desarrolladores que necesitan un backend TTS offline integrado en scripts o pipelines de automatizacion en Apple Silicon sin GPU NVIDIA.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- **VRAM/memoria**: el repo pesa 3,3 GB; el backbone está cuantizado a 8 bits, mientras que el decodificador de profundidad y las rutas de hablante permanecen sin cuantizar. El códec Mimi y el codificador ECAPA se descargan aparte en el primer uso, por lo que el consumo real de memoria es superior al tamaño del repo (cifra exacta no disponible).
-- **GPU recomendadas**: hardware Apple Silicon (MLX). No se documentan GPU NVIDIA ni CUDA para esta conversión.
-- **Consumer GPU**: no aplica en el sentido habitual; está pensado para Macs con chip de Apple, no para GPUs de consumo NVIDIA.
-- **Opciones de despliegue**: mlx-audio (rama `main`; la compatibilidad con Maya-2 llegará en la release posterior a la 0.6.2). Instalación vía `pip install -U "mlx-audio @ git+https://github.com/Blaizzy/mlx-audio"`. También se puede usar desde Python con `mlx_audio.tts.utils.load`.
-- **Latencia y throughput**: no disponibles.
+- VRAM/memoria unificada estimada: aproximadamente 3,1 GB para el modelo 8-bit, excluyendo codec y codificador de hablante externos.
+- Plataforma objetivo: Apple Silicon (macOS) con backend MLX; no requiere GPU NVIDIA ni CUDA.
+- No se indica compatibilidad con GPU consumer NVIDIA ni con CUDA; la cuantizacion MLX esta orientada a Mac.
+- Opciones de despliegue: libreria `mlx-audio`, aplicacion OpenVox AI (interfaz grafica con gestor de modelos, biblioteca de voces, API REST local y servidor MCP).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la informacion proporcionada. Como referencia cualitativa, la model card menciona que OpenVox ofrece una alternativa local a plataformas en la nube como ElevenLabs y APIs de voz indias alojadas, pero no se aportan cifras comparativas.
 
-No disponible. La información proporcionada no incluye datos de benchmarks ni de otros modelos de la misma categoría que permitan una comparación rigurosa.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Maya 2 Native MLX 8-bit | no disponible | no disponible | no disponible | Apache 2.0 | Hugging Face (este repo) |
+| Maya 2 Native (base) | no disponible | no disponible | no disponible | Apache 2.0 | Hugging Face (maya-research/maya2-native) |
+| Alternativas TTS indias | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- **Clonación solo con permiso**: debe usarse únicamente con voces propias o con permiso explícito del hablante; las voces integradas son personas sintéticas, no personas reales.
-- **Sin marca de agua**: el modelo no añade watermark de audio, por lo que las aplicaciones deben incorporar sus propias salvaguardas.
-- **Divulgación de voz sintética**: se recomienda informar a los oyentes de que el audio es generado, especialmente en llamadas y medios.
-- **Usos prohibidos**: suplantación engañosa, fraude, acoso, contenido no consentido, desinformación o elusión de autenticación por voz.
-- **Licencias de componentes**: los pesos son Apache 2.0, pero Mimi es CC-BY-4.0 y ECAPA-TDNN es Apache 2.0; se descargan en tiempo de ejecución y conservan sus propias licencias.
-- **Conversión no oficial**: esta versión no está afiliada ni respaldada por Maya Research.
-- **Compatibilidad de librería**: requiere la rama `main` de mlx-audio hasta la release posterior a la 0.6.2, lo que implica riesgo de cambios de API.
-- **Idiomas**: cubre once lenguas indias e inglés; no se documenta soporte para otras lenguas.
-- **Sesgos y alucinación**: no se documentan sesgos específicos ni tasas de error en la información disponible.
+- No se han publicado datos de benchmarks ni evaluaciones objetivas de calidad de voz en la informacion disponible.
+- La cuantizacion a 8 bits puede introducir perdida de calidad respecto al modelo base sin cuantizar; no se documenta el impacto medido.
+- El modelo esta disenado para Apple Silicon con MLX; no se indica soporte para GPU NVIDIA, CUDA ni otras plataformas.
+- La clonacion de voz plantea riesgos de uso indebido (suplantacion, deepfakes); la model card exige grabaciones de referencia autorizadas.
+- No se documentan sesgos conocidos ni limitaciones especificas de contexto o idioma.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones de las dependencias externas (codec, codificador de hablante) no incluidas en el repo.
+- El recuento de parametros no esta verificado y no debe inferirse el tamano de pesos ni la VRAM a partir de el.
+- La model card incluye contenido promocional de OpenVox AI; las afirmaciones sobre funcionalidades dependen de la version instalada y del backend de inferencia.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/theoracleguy/maya2-native-mlx-8bit
-- Modelo base original: https://huggingface.co/maya-research/maya2-native
-- Maya Research: https://mayaresearch.ai
-- Repositorio mlx-audio: https://github.com/Blaizzy/mlx-audio
-- Documentación de Maya-2 en mlx-audio: https://github.com/Blaizzy/mlx-audio/blob/main/mlx_audio/tts/models/maya2/README.md
-- Qwen3-1.7B-Base: https://huggingface.co/Qwen/Qwen3-1.7B-Base
-- Códec Mimi de Kyutai: https://huggingface.co/kyutai/mimi
-- ECAPA-TDNN de SpeechBrain: https://huggingface.co/speechbrain/spkrec-ecapa-voxceleb
+- Repositorio Hugging Face: https://huggingface.co/theoracleguy/maya2-native-mlx-8bit
+- Modelo base: https://huggingface.co/maya-research/maya2-native
+- OpenVox AI: https://openvoxai.com/
+- Descarga para Mac: https://openvoxai.com/text-to-speech-for-mac
+- API REST local: https://openvoxai.com/local-tts-api
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- MLX (Apple): https://github.com/ml-explore/mlx

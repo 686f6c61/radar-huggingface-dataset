@@ -2,48 +2,54 @@
 
 ## Resumen
 
-Anagram detectors es un conjunto de clasificadores de detección de autoría (authorship detection) publicados por el usuario CoderBak en Hugging Face. El repositorio no contiene un único modelo generativo, sino varias ramas de pesos (releases) construidas sobre distintos backbones: la versión por defecto emplea el encoder `jhu-clsp/ettin-encoder-400m`, mientras que una variante alternativa se basa en `Qwen/Qwen3.5-0.8B-Base`. El objetivo declarado es identificar la autoría o procedencia de un texto, presumiblemente generado por distintos modelos de lenguaje.
+Anagram-detectors es un conjunto de clasificadores de detección de autoría (authorship detection) desarrollado por CoderBak, orientado a determinar si un texto en inglés ha sido generado por IA, escrito por humanos o es una mezcla de ambos. El repositorio, de 4,7 GB, publica dos checkpoints principales con backbones distintos: uno basado en el encoder jhu-clsp/ettin-encoder-400m (release por defecto) y otro basado en Qwen/Qwen3.5-0.8B-Base.
 
-El interés técnico del proyecto reside en su enfoque de entrenamiento: el autor documenta un conjunto amplio de "generadores de entrenamiento" (modelos que producen los textos de las clases), con nombres que abarcan familias de Anthropic, OpenAI, Google, Meta, DeepSeek, Moonshot AI, Qwen, xAI, Z.ai, NVIDIA, StepFun y Thinking Machines. Esto sugiere un clasificador multi-clase orientado a distinguir entre salidas de distintos LLM, más que un detector binario humano/máquina.
+El modelo no es un generador de texto, sino un sistema de scoring que analiza pasajes de prosa en inglés y emite un veredicto a nivel de documento (Human, AI o Mixed) ponderando los caracteres generados por IA al 100 % y los asistidos por IA al 50 %. Incluye un pipeline de preprocesado que renderiza Markdown, elimina bloques duplicados o no soportados y filtra pasajes de al menos 50 palabras.
 
-La información pública es escasa: no se especifican licencia, pipeline, número de parámetros exactos del clasificador, contexto ni datos de benchmarks. El tamaño del repositorio (4,7 GB) es coherente con la inclusión de múltiples releases de pesos, no con un único modelo de ese tamaño.
+Su relevancia radica en el contexto de detección de contenido sintético: los checkpoints de noviembre de 2026 se entrenaron con generadores de una amplia lista de proveedores (Anthropic, OpenAI, Google, Meta, DeepSeek, Qwen, xAI, entre otros), lo que lo convierte en una herramienta especializada para auditar texto producido por múltiples familias de modelos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Clasificador sobre backbone encoder (ettin-encoder-400m por defecto); variante sobre Qwen3.5-0.8B-Base |
-| Parametros totales | No disponible (backbone base de 400M en la release por defecto; 0.8B en la variante Qwen) |
+| Arquitectura | Encoder transformer (backbone jhu-clsp/ettin-encoder-400m) o decoder-based (backbone Qwen/Qwen3.5-0.8B-Base), según checkpoint |
+| Parametros totales | 400M (checkpoint ettin) / 0,8B (checkpoint qwen3.5) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (en) |
+| Idiomas soportados | Inglés (en); el scorer rechaza entradas que no sean inglés |
 | Licencia | No disponible |
-| Formato de pesos | No disponible (repositorio de 4,7 GB con multiples ramas de release) |
+| Formato de pesos | No disponible (el repo ocupa 4,7 GB; se mencionan checkpoints en ramas) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se plantea como una tarea de clasificación supervisada: se parte de un backbone preentrenado (un encoder de 400M parámetros en la release por defecto, o un modelo base de 0.8B en la variante Qwen) y se ajusta para predecir la autoría del texto. La model card no detalla la cabeza de clasificación, la función de pérdida ni el número de clases finales, aunque la lista de generadores de entrenamiento permite inferir un etiquetado multi-clase por modelo de origen.
+El sistema se compone de dos releases principales con backbones diferenciados: el checkpoint por defecto emplea jhu-clsp/ettin-encoder-400m, un encoder de 400 millones de parámetros, mientras que el release alternativo usa Qwen/Qwen3.5-0.8B-Base, un modelo de 0,8 mil millones de parámetros. Ambos actúan como clasificadores de autoría sobre pasajes de texto en inglés.
 
-El conjunto de datos de entrenamiento se construye a partir de textos generados por una lista explícita de modelos, que incluye tanto sistemas comerciales (por ejemplo, `gpt-4.1`, `claude-sonnet-5.5`, `gemini-2.5-flash`) como modelos abiertos (`llama-3.3-70b-instruct`, `gpt-oss-120b`, `qwen4-max`). No se indica el volumen de muestras, la longitud de los textos, el balance entre clases ni si hubo aumentación de datos o validación cruzada. Tampoco se documenta el proceso de selección de hiperparámetros ni métricas de validación.
+Los datos de entrenamiento de los releases del 28 de noviembre de 2026 provienen de generadores de una docena de proveedores: Anthropic (claude-haiku-5.5, claude-opus-5.5, claude-sonnet-5.5), DeepSeek (deepseek-v4.1-flash-1017), Google (gemini-2.5-flash, gemini-3.8-flash, gemini-4-argon, gemini-4-carbon, gemini-4-neon), Meta (llama-3.3-70b-instruct, muse-spark-1.3), Moonshot AI (kimi-k2.6, kimi-k3.1-pro), NVIDIA (nemotron-3.5-super-vl), OpenAI (gpt-4.1, gpt-5.6-sol, gpt-6-astra, gpt-6-luna, gpt-6.1-sol, gpt-6.1-terra, gpt-6.2-astra, gpt-6.2-sol, gpt-oss-120b), Qwen (qwen4-max), StepFun (step-5-preview), Thinking Machines (inkling-2-mini), xAI (grok-4.7) y Z.ai (glm-5.3-flash). No se especifican el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO.
+
+El pipeline de inferencia incluye un filtro de prosa que renderiza Markdown, elimina bloques duplicados y no soportados, y verifica longitud (mínimo 50 palabras por pasaje) y repetición. Los pasajes elegibles se puntúan de forma independiente y el veredicto del documento agrega los caracteres etiquetados, marcando como `na` los caracteres excluidos.
 
 ## Capacidades
 
-- Clasificación de autoría de texto en inglés, presumiblemente orientada a distinguir entre salidas de distintos modelos de lenguaje.
-- Detección de procedencia de texto generado por LLM (atribución a un generador concreto dentro del conjunto de entrenamiento).
-- Dos variantes de backbone: una ligera basada en encoder de 400M y otra basada en un modelo de 0.8B, lo que permite distintos compromisos de coste/rendimiento.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión ni audio.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso.
-- Capacidad multilingüe: no disponible; la etiqueta de idioma indica únicamente inglés.
+- Clasificación de autoría de texto en inglés con tres etiquetas de documento: Human, AI y Mixed.
+- Scoring a nivel de pasaje con agregación ponderada de caracteres (IA al 100 %, asistencia IA al 50 %).
+- Umbrales definidos: cuota de IA ≤ 10 % → Human; ≥ 80 % → AI; intermedio → Mixed.
+- Preprocesado integrado de prosa: renderizado de Markdown, detección de bloques duplicados o no soportados, filtrado por longitud mínima (50 palabras) y repetición.
+- Soporte de entradas en prosa, Markdown y HTML envuelto en bloques (con `--source-id html`).
+- Soporte de texto preextraído por pipeline de corpus (`--source-id corpus_prose`) y de extractores específicos por editorial.
+- Salida en JSON con decisión del filtro y razones bajo `preprocessing`.
+- Detección de idioma previa a la inferencia: entradas no inglesas se rechazan con veredicto nulo.
+- No dispone de generación de texto, tool calling, capacidades de agente, visión, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Moderación de contenido generado por IA: el clasificador puede emplearse para etiquetar textos según el modelo que probablemente los generó, útil en plataformas que quieran distinguir contenido sintético de distintos orígenes.
-- Atribución en entornos de investigación: permite analizar corpus mixtos y estimar la proporción de textos provenientes de cada generador documentado en el conjunto de entrenamiento.
-- Detección de plagio asistido por IA en contextos académicos: como capa adicional de señal junto a otros detectores, para marcar textos sospechosos de generación automática.
-- Auditoría de pipelines de datos: al construir datasets sintéticos con varios modelos, el clasificador puede verificar que las muestras corresponden al generador esperado.
-- Análisis forense de textos: en escenarios de verificación de autoría, sirve como evidencia auxiliar sobre la procedencia probable del contenido.
-- Evaluación de robustez de detectores: el repositorio permite comparar el comportamiento de dos backbones (400M frente a 0.8B) sobre la misma tarea, útil para estudiar el efecto del tamaño del modelo en la detección.
+- Auditoría editorial de manuscritos: el modelo permite clasificar artículos o capítulos en inglés y obtener una cuota de caracteres generados por IA, útil para revistas y editoriales que exigen declarar el uso de IA.
+- Moderación de contenido en plataformas: integrado en un pipeline de revisión, puntúa pasajes de prosa y marca documentos con cuota de IA ≥ 80 % para revisión humana, reduciendo la carga manual.
+- Detección de ensayos generados por IA en entornos educativos: el scoring por pasajes permite señalar tramos concretos y agregar un veredicto de documento con umbrales explícitos (10 % / 80 %).
+- Verificación de atribución en datasets de investigación: al entrenarse con generadores de múltiples proveedores, sirve para etiquetar corpus mixtos y estimar la proporción de texto sintético.
+- Análisis forense de contenido web: el soporte de HTML y Markdown con extractores por editorial facilita auditar páginas y feeds que mezclan prosa renderizada con bloques estructurados.
+- Control de calidad en pipelines de generación aumentada: permite monitorizar si el texto final de un flujo LLM contiene tramos de asistencia IA por encima del umbral aceptado antes de publicarlo.
+- Investigación sobre detección de autoría: los dos backbones (encoder de 400M y base de 0,8B) permiten comparar enfoques de clasificación sobre el mismo conjunto de generadores.
 
 ## Benchmarks y rendimiento
 
@@ -51,36 +57,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial; para un backbone de 400M en precisión FP16 se puede estimar en torno a 1 GB de pesos, y para la variante de 0.8B en torno a 2 GB, sin contar overhead de activaciones ni batch.
-- GPU recomendadas: no especificadas por el autor. Por tamaño, cabría esperar ejecución en GPU consumer (RTX 3060, RTX 4090) para ambas variantes, pero no hay confirmación oficial.
-- Cabe en GPU consumer: probablemente sí en ambas variantes por el tamaño de los backbones, si bien no está documentado.
-- Opciones de despliegue: no documentadas; al tratarse de un clasificador basado en transformers, sería desplegable con bibliotecas estándar (Transformers, TGI) si los pesos están en formatos compatibles, extremo no confirmado.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. El repo ocupa 4,7 GB, lo que sugiere pesos en algún formato no especificado; para un encoder de 400M se esperaría una huella inferior a 2 GB en fp16, y para un modelo de 0,8B en torno a 1,6 GB en fp16, pero son estimaciones no confirmadas por el autor.
+- GPU recomendadas: no disponible. Por tamaño, ambos backbones caben en GPUs de consumo (RTX 3060, RTX 4090), aunque no hay datos oficiales.
+- Cabe en consumer GPU: previsiblemente sí para ambos checkpoints, sin confirmación del autor.
+- Opciones de despliegue: el repositorio incluye `inference.py` y `requirements.txt` para ejecución local con Python; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| CoderBak/anagram-detectors | 400M (backbone por defecto) / 0.8B (variante) | No disponible | Deteccion de autoria multi-clase | No disponible | Hugging Face |
-| Alternativas de deteccion de autoria | No disponible | No disponible | Deteccion de autoria | No disponible | No disponible |
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia de categoría, los detectores de texto generado por IA suelen publicarse con backbones encoder de 100M-400M o modelos base de menos de 1B; no obstante, no se han facilitado datos de rendimiento ni de licencia de alternativas que permitan una comparación rigurosa.
 
-No se dispone de información suficiente para establecer una comparativa rigurosa con alternativas de la misma categoría.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| CoderBak/anagram-detectors (ettin) | 400M | No disponible | No disponible | No disponible | Hugging Face |
+| CoderBak/anagram-detectors (qwen3.5) | 0,8B | No disponible | No disponible | No disponible | Hugging Face |
+| Alternativas de detección de autoría | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- No se especifica licencia, por lo que el uso comercial queda sin cobertura legal clara hasta que el autor la declare.
-- El modelo está etiquetado únicamente para inglés; su comportamiento en otros idiomas no está documentado.
-- Al ser un clasificador entrenado sobre salidas de modelos concretos, es probable que generalice mal a generadores no incluidos en el conjunto de entrenamiento (sesgo de clase cerrada).
-- Riesgo de falsos positivos y negativos no cuantificado: no hay métricas publicadas de precisión, recall ni calibración.
-- El repositorio agrupa múltiples releases en ramas; es necesario seleccionar explícitamente la rama correcta, ya que la rama por defecto puede cambiar.
-- No hay información sobre sesgos demográficos, lingüísticos ni de estilo, ni sobre el proceso de anotación o generación de datos.
-- La fecha de creación y actualización del repositorio (noviembre de 2026) y los nombres de generadores incluidos deben tratarse con cautela, ya que no se han podido verificar de forma independiente.
+- Solo soporta inglés: el scorer rechaza entradas en otros idiomas con veredicto nulo, por lo que no es utilizable para contenido en castellano u otras lenguas.
+- Requiere pasajes de al menos 50 palabras; textos cortos o fragmentados quedan fuera del scoring.
+- Los umbrales (10 % Human, 80 % AI) son heurísticos y pueden producir falsos positivos en textos humanos con estilo muy formal o falsos negativos en texto IA editado.
+- La ponderación al 50 % de los caracteres asistidos por IA introduce una decisión de diseño que puede no reflejar la normativa de cada institución.
+- Riesgo de alucinación no aplica como en un generador, pero sí de clasificación errónea: no se han publicado métricas de precisión, recall ni tasas de error.
+- Sesgos conocidos: no disponibles; al entrenarse con una lista concreta de generadores, el detector puede generalizar peor frente a modelos no incluidos en el conjunto de entrenamiento.
+- Licencia no disponible: no se puede confirmar si se permite uso comercial ni bajo qué condiciones; conviene verificar antes de integrarlo en producción.
+- Los releases están etiquetados como "research" en los nombres de rama, lo que sugiere que no son versiones estables de producción.
+- No se especifican formatos de pesos ni requisitos de cuantización, lo que dificulta planificar el despliegue.
 
 ## Enlaces
 
-- [Hugging Face: CoderBak/anagram-detectors](https://huggingface.co/CoderBak/anagram-detectors)
-- [Release por defecto: 2026-11-28-400m-ettin_research](https://huggingface.co/CoderBak/anagram-detectors/tree/2026-11-28-400m-ettin_research)
-- [Release alternativa: 2026-11-28-0.8b-qwen3.5_research](https://huggingface.co/CoderBak/anagram-detectors/tree/2026-11-28-0.8b-qwen3.5_research)
-- [Release anterior: 2026-11-14-400m-research](https://huggingface.co/CoderBak/anagram-detectors/tree/2026-11-14-400m-research)
-- [Backbone por defecto: jhu-clsp/ettin-encoder-400m](https://huggingface.co/jhu-clsp/ettin-encoder-400m)
-- [Backbone alternativo: Qwen/Qwen3.5-0.8B-Base](https://huggingface.co/Qwen/Qwen3.5-0.8B-Base)
+- Repositorio Hugging Face: https://huggingface.co/CoderBak/anagram-detectors
+- Rama por defecto (2026-11-28-400m-ettin_research): https://huggingface.co/CoderBak/anagram-detectors/tree/2026-11-28-400m-ettin_research
+- Rama alternativa (2026-11-28-0.8b-qwen3.5_research): https://huggingface.co/CoderBak/anagram-detectors/tree/2026-11-28-0.8b-qwen3.5_research
+- Rama anterior (2026-11-14-400m-research): https://huggingface.co/CoderBak/anagram-detectors/tree/2026-11-14-400m-research
+- Backbone ettin: https://huggingface.co/jhu-clsp/ettin-encoder-400m
+- Backbone Qwen3.5: https://huggingface.co/Qwen/Qwen3.5-0.8B-Base

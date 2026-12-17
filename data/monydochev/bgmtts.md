@@ -2,82 +2,82 @@
 
 ## Resumen
 
-bgmtts es un modelo de síntesis de voz (text-to-speech) para el búlgaro desarrollado por monydochev como parte del proyecto Glas BG, una iniciativa de BRAIN++ y colaboradores para crear modelos abiertos y gratuitos para el búlgaro. El modelo ofrece dos voces, una femenina y una masculina, y está diseñado para ejecutarse íntegramente en CPU mediante onnxruntime, sin necesidad de GPU ni de servidor. El repositorio ocupa 0,4 GB y los pesos se distribuyen en formato ONNX.
+bgmtts es un modelo de síntesis de voz (text-to-speech) para búlgaro desarrollado por el usuario monydochev en el marco del proyecto Glas BG, una iniciativa de BRAIN++ y colaboradores para crear modelos abiertos y gratuitos de procesamiento del lenguaje búlgaro. El modelo genera voz con dos timbres diferenciados (femenino y masculino) y está diseñado para ejecutarse íntegramente en CPU mediante onnxruntime, sin necesidad de GPU ni de conexión a servidor.
 
-La propuesta de valor del modelo es la ligereza y la corrección lingüística en un idioma con pocos recursos como el búlgaro. Incorpora un módulo de normalización de texto que expande números, fechas, unidades y abreviaturas a palabras, así como un modelo neuronal de acentuación que coloca la marca de énfasis en la sílaba correcta sin depender de un diccionario. Además, gestiona de forma diferenciada la lectura de palabras extranjeras, acrónimos latinos y términos cirílicos según el contexto.
+Su relevancia radica en la combinación de tamaño reducido (el repositorio completo ocupa aproximadamente 0,1 GB), despliegue en navegador u otros entornos con recursos limitados y un pipeline de normalización de texto que expande números, fechas, unidades y abreviaturas, además de un módulo de asignación de acento léxico mediante una pequeña red neuronal sin diccionario. El modelo soporta cambio de voz dentro de un mismo texto mediante etiquetas en corchetes, lo que facilita la generación de diálogos multi-voz en una sola pasada.
 
-El modelo está pensado para su uso en el navegador y en dispositivos modestos, con una descarga de aproximadamente cincuenta megabytes según la model card, y funciona también sin conexión tras la primera carga. Su licencia MIT permite uso comercial sin restricciones significativas. La información pública disponible no detalla la arquitectura interna ni los datos de entrenamiento, por lo que varios apartados técnicos se marcan como no disponibles.
+La información disponible no detalla la arquitectura interna concreta (tipo de red, número exacto de parámetros ni datos de entrenamiento), por lo que esos apartados se documentan como no disponibles.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo neuronal de TTS; la model card no especifica el tipo exacto) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no consta que sea MoE) |
+| Arquitectura | no disponible (modelo ONNX para síntesis de voz) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos ONNX; la model card no detalla variantes de cuantización) |
+| Tipos de cuantizacion | no disponible (pesos ONNX; el repo ocupa ~0,1 GB) |
 | Idiomas soportados | búlgaro (bg) |
 | Licencia | MIT |
 | Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo más allá de indicar que se trata de una red neuronal pequeña ejecutada con onnxruntime sobre CPU. Sí menciona explícitamente un componente separado de acentuación, descrito como "una pequeña red neuronal que coloca las tildes en el propio dispositivo, sin diccionario", y un módulo de normalización de texto que convierte números, fechas, unidades y abreviaturas en palabras antes de la síntesis. No se especifican el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF o DPO.
+La model card no especifica la arquitectura interna del modelo (no se indica si es un modelo acústico basado en transformer, un sistema tipo VITS, un modelo de difusión o una combinación con vocoder neuronal). Lo que sí se documenta es que la inferencia se realiza con onnxruntime sobre CPU y que el paquete completo se distribuye en formato ONNX con un tamaño de repositorio de aproximadamente 0,1 GB.
 
-La innovación destacable es la integración de la normalización y la acentuación en el propio pipeline del modelo, de modo que el texto de entrada se procesa automáticamente antes de generar audio. La model card indica que la entonación sigue la puntuación, aunque reconoce que todavía no es suficientemente expresiva. No hay información pública sobre la técnica de síntesis concreta (por ejemplo, si es un modelo acústico con vocoder neuronal o un enfoque extremo a extremo).
+El sistema incorpora dos componentes funcionales destacables: un módulo de normalización de texto que convierte números, fechas, unidades de medida y abreviaturas en su forma hablada, y un modelo de acento léxico (una "pequeña red neuronal" según la model card) que asigna la sílaba tónica a cada palabra sin utilizar diccionario. También se describe soporte para marcar manualmente el acento cuando se requiere precisión (por ejemplo, para distinguir homógrafos como "Борис" y "Борѝс"), así como reglas para el tratamiento de extranjerismos, acrónimos en alfabeto latino y texto que debe permanecer en inglés. No se dispone de información sobre el volumen de datos de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Síntesis de voz en búlgaro con dos voces seleccionables, femenina y masculina, mediante etiquetas entre corchetes en el texto de entrada.
-- Normalización automática de números, fechas, unidades de medida y abreviaturas, que se leen como palabras.
-- Acentuación automática mediante una red neuronal que asigna la tilde a cada palabra sin diccionario.
-- Control manual de la acentuación: el usuario puede escribir la marca de énfasis en el propio texto cuando necesite una pronunciación concreta (por ejemplo, para distinguir palabras homógrafas).
-- Gestión de palabras extranjeras y anglicismos, que se leen de forma aproximada a la pronunciación habitual.
-- Lectura de acrónimos latinos letra a letra y tratamiento diferenciado de acrónimos cirílicos según la palabra.
-- Ejecución en CPU sin GPU y funcionamiento en el navegador y sin conexión tras la primera descarga.
-- No se documentan capacidades de tool calling, razonamiento multi-paso, visión ni audio de entrada.
+- Síntesis de voz en búlgaro con dos voces diferenciadas: femenina y masculina.
+- Cambio de voz dentro de un mismo texto mediante etiquetas en corchetes (por ejemplo, [жена] y [мъж]), lo que permite generar diálogos multi-voz en una sola síntesis.
+- Normalización automática de números, fechas, horas, unidades de medida y abreviaturas a su forma hablada.
+- Asignación automática de acento léxico mediante una pequeña red neuronal, sin diccionario.
+- Soporte para marcar manualmente el acento cuando se necesita desambiguar homógrafos.
+- Tratamiento de extranjerismos y acrónimos: lectura de siglas latinas letra a letra, lectura natural de nombres de marca (nvidia, Netflix, Microsoft, Google, OpenAI) y marcado explícito para texto que debe permanecer en inglés.
+- Control de la entonación a partir de la puntuación del texto (aunque la propia model card señala que aún no es suficientemente expresiva).
+- Ejecución en CPU con onnxruntime, sin GPU ni servidor.
+- No se documenta soporte de tool calling, function calling, agentes, visión ni audio de entrada.
 
 ## Casos de uso
 
-- Lectura de noticias y boletines: el modelo normaliza fechas, cifras y unidades, y permite alternar voces femenina y masculina para simular un informativo con dos locutores, como muestra el ejemplo de "новини" de la model card.
-- Anuncios en transporte público: frases como avisos de andén y horarios se benefician de la lectura correcta de horas y números, y de la voz masculina para anuncios institucionales.
-- Asistentes de voz para atención al cliente en búlgaro: al ejecutarse en CPU y en el navegador, puede integrarse en aplicaciones web sin infraestructura de GPU, ofreciendo respuestas habladas con dos voces.
-- Accesibilidad y lectura de contenido web: conversión de artículos, menús o formularios a voz para usuarios con discapacidad visual, con pronunciación correcta de cifras y abreviaturas.
-- Audiolibros y cuentos infantiles: el ejemplo de "приказка" muestra el uso de dos voces para narrar diálogos entre personajes, con entonación guiada por la puntuación.
-- Aplicaciones educativas de aprendizaje del búlgaro: la marca de acentuación explícita permite generar audio con la sílaba tónica correcta para ejercicios de pronunciación.
-- Sistemas de megafonía y avisos en comercios o aeropuertos: la ligereza del modelo permite desplegarlo en dispositivos de bajo coste sin conexión.
-- Prototipado rápido de interfaces de voz: al ser un modelo ONNX pequeño con licencia MIT, se puede integrar en demos y pruebas de concepto sin coste de licencia.
+- Lectura de textos en aplicaciones web o de escritorio: el modelo puede integrarse mediante onnxruntime en el navegador o en una aplicación local para leer en voz alta contenido en búlgaro, aprovechando que el paquete ocupa alrededor de 0,1 GB y funciona sin servidor.
+- Sistemas de accesibilidad: conversión de texto a voz para personas con discapacidad visual o para lectura de documentos, con la ventaja de que la normalización de números, fechas y unidades evita errores de pronunciación en contenidos como facturas o informes.
+- Generación de audiolibros y cuentos: el soporte de dos voces con etiquetas en corchetes permite narrar diálogos entre personajes alternando voz femenina y masculina en una sola pasada de síntesis.
+- Anuncios y avisos públicos: lectura de comunicados de transporte, megafonía o avisos institucionales donde la expansión automática de horas, fechas y unidades (por ejemplo, "педесѐт лѐва", "два̀йсет и пет квадра̀тни мѐтра") es crítica para la inteligibilidad.
+- Atención telefónica y sistemas IVR: generación de respuestas de voz para menús telefónicos o asistentes de voz en búlgaro, con la ventaja de que el modelo puede ejecutarse en hardware modesto sin GPU.
+- Prototipado de asistentes conversacionales en búlgaro: combinación del modelo con un LLM para producir respuestas habladas en entornos de desarrollo o demos, dado su bajo coste computacional y su licencia MIT.
+- Generación de contenido educativo: lectura de materiales didácticos, ejercicios o lecciones en búlgaro con pronunciación correcta de cifras, fechas y abreviaturas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU mediante onnxruntime; no requiere GPU.
-- El repositorio completo ocupa 0,4 GB, y la model card indica una descarga de aproximadamente cincuenta megabytes para el uso en el navegador.
-- Ejecutable en ordenadores de consumo y en el navegador; no se especifican modelos de GPU recomendados porque el diseño prescinde de ellas.
-- Opciones de despliegue: onnxruntime en servidor o en el navegador; la model card menciona una demo en Hugging Face Spaces.
-- No se publican datos de latencia ni de throughput.
+- VRAM estimada para inferencia: no aplica; el modelo está diseñado para ejecutarse en CPU con onnxruntime.
+- GPU recomendadas: no se requiere GPU; la model card indica explícitamente que funciona en una CPU convencional.
+- Compatibilidad con GPU de consumo: no aplica, al no requerir GPU.
+- Opciones de despliegue: onnxruntime (CPU), ejecución en navegador mediante el demo de Hugging Face Spaces; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles. La model card menciona que el modelo se descarga una vez (alrededor de cincuenta megabytes según el texto de ejemplo) y después funciona offline, pero no ofrece cifras de latencia ni de velocidad de síntesis.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de TTS para búlgaro ni datos de rendimiento que permitan una comparación rigurosa.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. La model card no incluye comparativas con otros sistemas TTS en búlgaro ni con modelos multilingües de referencia.
 
 ## Limitaciones y advertencias
 
-- La entonación sigue la puntuación, pero la propia model card reconoce que todavía no es suficientemente expresiva.
-- El modelo solo soporta búlgaro; no se documentan otros idiomas.
-- La acentuación automática puede fallar en casos ambiguos; la model card recomienda escribir la tilde manualmente cuando se requiera una pronunciación concreta (por ejemplo, "Борис" frente a "Борис").
-- No se detallan sesgos conocidos, riesgos de alucinación en el sentido de contenido inventado, ni limitaciones de contexto, por tratarse de un modelo de síntesis y no de generación de texto.
-- La licencia MIT permite uso comercial, pero el autor no ofrece garantías sobre la calidad del audio en dominios especializados.
-- No hay información pública sobre la composición del dataset de entrenamiento, lo que impide evaluar posibles sesgos de habla o de género en las dos voces.
-- El rendimiento en textos muy largos o con abundante terminología técnica no está documentado.
+- La model card reconoce que la entonación sigue la puntuación pero "todavía no es suficientemente expresiva".
+- El modelo solo soporta búlgaro; no se documenta capacidad multilingüe más allá del tratamiento de extranjerismos y acrónimos latinos.
+- La asignación automática de acento puede fallar en homógrafos (por ejemplo, "Въ̀лна" frente a "вълна̀"), por lo que la propia documentación recomienda marcar el acento manualmente cuando la precisión sea crítica.
+- No se dispone de información sobre sesgos, riesgo de alucinación (en un sistema TTS el riesgo se limita a errores de pronunciación o normalización) ni sobre el comportamiento con textos fuera de dominio.
+- La licencia MIT permite uso comercial sin restricciones documentadas, aunque no se especifican condiciones adicionales sobre los datos de entrenamiento ni sobre las voces utilizadas.
+- No se documentan métricas objetivas de calidad (MOS, WER, etc.) ni pruebas de estrés, por lo que la evaluación en producción requeriría validación propia.
+- El modelo se distribuye en formato ONNX; no se ofrecen pesos en safetensors ni GGUF, lo que limita su integración con ecosistemas que esperan esos formatos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/monydochev/bgmtts
 - Demo en el navegador: https://huggingface.co/spaces/monydochev/bgmtts-demo
-- Proyecto Glas BG: https://brainplusplus.bg/bg/glas-bg/
-- Muestras de audio: https://huggingface.co/monydochev/bgmtts/resolve/main/samples/features.wav
+- Proyecto Glas BG (BRAIN++): https://brainplusplus.bg/bg/glas-bg/
+- Muestras de audio: https://huggingface.co/monydochev/bgmtts/resolve/main/samples/features.wav (y el resto de archivos de la carpeta samples del repositorio)

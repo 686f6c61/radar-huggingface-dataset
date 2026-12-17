@@ -2,84 +2,88 @@
 
 ## Resumen
 
-mel-band-roformer-invert-clean es un modelo de separacion de fuentes de audio (source separation) publicado por el usuario becruily en Hugging Face. Se trata de un modelo basado en la arquitectura Mel-Band RoFormer, una variante de RoFormer (transformer con atencion rotatoria) adaptada al dominio espectral de bandas mel para tareas de separacion de stems musicales. El modelo no es un modelo de lenguaje: no procesa texto ni genera codigo, sino que opera sobre espectrogramas de audio.
+`becruily/mel-band-roformer-invert-clean` es un modelo de separacion de fuentes musicales basado en la arquitectura Mel-Band RoFormer, publicado por el usuario becruily en Hugging Face. Su tarea concreta y poco habitual es la restauracion de "acapellas invertidas": pistas vocales obtenidas al restar la instrumental oficial a la mezcla original (es decir, `cancion - instrumental`), una tecnica muy extendida en la comunidad de produccion musical y remezclas.
 
-El objetivo concreto del modelo es la limpieza de "inverts" de acapella, es decir, pistas obtenidas al restar a una cancion su instrumental oficial (song - official instrumental). Este proceso de resta genera artefactos: picos, pops, clicks y residuos de instrumentacion. El modelo ha sido entrenado para eliminar esos artefactos y dejar una pista vocal limpia, lo que lo hace relevante en flujos de produccion musical, remezclas y datasets de entrenamiento de modelos vocales.
+El problema que resuelve es que esa resta matematica no produce una vocal limpia: deja residuos de instrumentacion, picos, clics y artefactos de fase. El modelo actua como un denoiser especializado en ese tipo de senal, eliminando esos restos para aproximar una acapella utilizable.
 
-La informacion publicada es muy limitada: el repositorio ocupa 0,5 GB, cuenta con 45 descargas y 5 likes, y no se especifican licencia, idiomas ni pipeline en los metadatos. El autor remite a la configuracion del modelo mel-band-roformer-vocals como alternativa a la configuracion incluida.
+Es relevante porque cubre un nicho especifico (restauracion de stems derivados por inversion) que los separadores generalistas como Demucs o los RoFormer vocales estandar no abordan de forma optimizada. El repositorio ocupa aproximadamente 0,5 GB y acumula 52 descargas y 5 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mel-Band RoFormer (transformer con atencion rotatoria sobre bandas mel) |
+| Arquitectura | Mel-Band RoFormer (transformer con atencion en bandas de frecuencia, orientado a separacion de audio) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (depende de la ventana de audio configurada) |
+| Longitud de contexto | no disponible (depende de la ventana de audio configurada en el pipeline de inferencia) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de audio, no linguistico) |
+| Idiomas soportados | no aplica (modelo de audio, no de texto) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (repositorio de 0,5 GB; probablemente checkpoints PyTorch, sin confirmar) |
+| Formato de pesos | no disponible (el repo ocupa 0,5 GB; el autor indica usar la config del modelo `becruily/mel-band-roformer-vocals`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura Mel-Band RoFormer aplica el mecanismo de atencion rotatoria (RoPE) de RoFormer sobre representaciones espectrales divididas en bandas mel. Este diseno permite modelar dependencias de largo alcance entre componentes frecuenciales, algo critico en separacion de fuentes musicales, donde la informacion armonica y ritmica se distribuye a lo largo de toda la pista. El modelo opera sobre espectrogramas y reconstruye la senal mediante la fase estimada o la fase original, segun la implementacion del pipeline.
+La arquitectura Mel-Band RoFormer es una variante de RoFormer (Rotary Position Embedding Transformer) adaptada a separacion de audio, donde la atencion se aplica sobre bandas Mel segmentadas en frecuencia y tiempo. Este diseno reduce el coste computacional frente a atencion completa en el espectrograma y ha demostrado buen rendimiento en tareas de source separation.
 
-No se dispone de informacion sobre el volumen de datos de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de ajuste fino supervisado o funciones de perdida especificas mas alla de la tarea declarada. La model card unicamente indica el objetivo: limpiar inverts de acapella eliminando picos, pops, clicks y residuo instrumental. El autor sugiere usar la configuracion incluida en el repositorio o, alternativamente, la del modelo mel-band-roformer-vocals, lo que sugiere compatibilidad de pipeline con esa familia de checkpoints.
+El autor indica que el modelo fue entrenado especificamente para "limpiar inversos de acapella", es decir, pistas obtenidas mediante la resta `cancion - instrumental oficial`. La model card menciona que debe eliminar picos, pops, clics y cualquier residuo instrumental. No se proporcionan datos sobre numero de tokens, horas de audio de entrenamiento, composicion del dataset, ni si se empleo alguna fase de ajuste fino supervisado con pares (invert sucio, acapella limpia).
+
+Como innovacion practica, el modelo reutiliza la configuracion del modelo hermano `becruily/mel-band-roformer-vocals`, lo que sugiere que se trata de un ajuste fino o reentrenamiento sobre la misma arquitectura y pipeline de inferencia, cambiando unicamente la tarea objetivo.
 
 ## Capacidades
 
-- Limpieza de pistas vocales obtenidas por resta de instrumental oficial (inverts de acapella).
-- Eliminacion de artefactos de resta: picos, pops, clicks y residuos de instrumentacion.
-- Procesamiento de audio musical completo, no de fragmentos aislados de voz.
-- Compatibilidad con la configuracion de mel-band-roformer-vocals, lo que facilita su integracion en pipelines existentes de separacion.
-- No soporta tool calling, function calling ni razonamiento multi-paso: es un modelo puramente de audio.
-- No dispone de capacidades multilingues ni de generacion de texto.
-- No se documentan modos especiales (thinking, vision, audio-texto) mas alla del procesamiento de audio.
+- Restauracion de pistas vocales obtenidas por inversion (resta de instrumental oficial).
+- Eliminacion de picos, pops, clics y artefactos de fase en la senal vocal invertida.
+- Reduccion de residuos instrumentales que quedan tras la resta.
+- Procesamiento de audio estereo o mono segun la configuracion del pipeline (no detallado en la model card).
+- Integracion en pipelines de separacion basados en Mel-Band RoFormer usando la config del modelo `mel-band-roformer-vocals`.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un modelo puramente de audio.
+- No se menciona soporte de vision, audio-texto ni modo "thinking".
 
 ## Casos de uso
 
-- Remezclas y mashups: limpiar el invert vocal de una cancion antes de reutilizar la voz en una nueva produccion, eliminando clicks y residuos instrumentales que de otro modo quedarian audibles en la mezcla final.
-- Creacion de datasets vocales: generar pistas acapella limpias a partir de bibliotecas musicales donde solo se dispone de la cancion y su instrumental oficial, mejorando la calidad del material de entrenamiento para modelos de sintesis de voz o conversion de voz.
-- Restauracion de grabaciones: recuperar voces de grabaciones donde la separacion original dejo artefactos, aplicando el modelo como etapa de post-proceso sobre el resultado de un separador previo.
-- Produccion de karaoke y versiones alternativas: obtener stems vocales limpios para generar versiones instrumentales o vocales de catalogo con calidad suficiente para publicacion.
-- Investigacion en separacion de fuentes: usar el modelo como componente de limpieza en pipelines de evaluacion, comparando la calidad del invert antes y despues del procesado.
-- Post-proceso en herramientas de edicion musical: integrar el modelo en una cadena que reciba el resultado de un separador tipo Demucs o RoFormer y aplique una pasada de limpieza final antes de exportar el stem.
+- Restauracion de acapellas para remezclas: el modelo se aplica sobre la pista resultante de restar la instrumental oficial a la mezcla, limpiando clics y residuos para obtener una vocal mas utilizable en produccion musical.
+- Creacion de versiones a cappella de calidad: a partir de un par (cancion, instrumental) se genera una acapella limpia para publicar como bonus track o para uso en karaoke.
+- Entrenamiento de modelos de voz y covers: las acapellas restauradas sirven como dataset de entrenamiento para modelos de sintesis vocal o para covers con IA, donde los artefactos de la inversion degradarian la calidad.
+- Analisis musical y transcripcion: una vocal mas limpia mejora la precision de herramientas de transcripcion melodica, alineacion de letras o extraccion de pitch.
+- Postproduccion en DAW: insertar el modelo como paso de limpieza en un pipeline de separacion (por ejemplo, tras Demucs o tras la resta manual) para reducir el ruido de fondo antes de mezclar.
+- Archivo y remasterizacion de material legacy: recuperar pistas vocales de grabaciones donde solo se conserva la mezcla y una instrumental de baja calidad, limpiando los artefactos introducidos por la resta.
+- Investigacion en separacion de audio: servir como baseline especifico para tareas de restauracion de stems invertidos, un subproblema poco cubierto por los benchmarks habituales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas como SDR, SI-SDR, SIR, SAR ni comparaciones cuantitativas con otros separadores.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision; el repositorio ocupa 0,5 GB, por lo que el checkpoint cabe holgadamente en GPUs de consumo, aunque el consumo real depende de la longitud de audio procesada y del tamano de ventana.
-- GPU recomendadas: no disponible. Por el tamano del repositorio, es plausible su ejecucion en GPUs de consumo tipo RTX 3060 o superiores, pero no hay confirmacion del autor.
-- Cabe en GPU de consumo: probablemente si, dado el tamano del checkpoint, sin datos oficiales.
-- Opciones de despliegue: no disponible. Al ser un modelo de audio basado en RoFormer, lo habitual seria PyTorch con la implementacion del pipeline correspondiente; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a modelos de lenguaje).
+- VRAM estimada para inferencia: no disponible en la model card. El repositorio ocupa 0,5 GB, lo que sugiere un modelo de tamano moderado (probablemente en el rango de decenas de millones de parametros, coherente con Mel-Band RoFormer), pero no se confirma.
+- GPU recomendadas: no disponibles. Por el tamano del repo, es probable que quepa en GPUs consumer como RTX 3060, RTX 4070 o RTX 4090, pero es una estimacion no verificada.
+- Cabe en GPU consumer: probablemente si, dado el peso de 0,5 GB, aunque la VRAM real dependera de la longitud de audio procesada y del tamano de batch.
+- Opciones de despliegue: el autor indica usar la config del modelo `becruily/mel-band-roformer-vocals`, lo que apunta a pipelines de Mel-Band RoFormer (por ejemplo, implementaciones en PyTorch o ONNX). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de audio de este tipo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| mel-band-roformer-invert-clean | no disponible | no disponible | Limpieza de inverts vocales | no disponible | Hugging Face (45 descargas) |
-| mel-band-roformer-vocals (becruily) | no disponible | no disponible | Separacion vocal | no disponible | Hugging Face |
-| Demucs (Meta) | no disponible | no disponible | Separacion de stems | MIT (segun version) | Codigo abierto |
-| MDX-Net / UVR | no disponible | no disponible | Separacion de stems | variable | Codigo abierto |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| becruily/mel-band-roformer-invert-clean | Mel-Band RoFormer (restauracion de invert) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| becruily/mel-band-roformer-vocals | Mel-Band RoFormer (separacion vocal) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Demucs (htdemucs) | Hybrid transformer | no disponible | no disponible | no disponible | MIT (segun version) | GitHub / PyTorch Hub |
+| Mel-Band RoFormer (original, ZFTurbo) | Mel-Band RoFormer | no disponible | no disponible | no disponible | MIT (segun repo) | GitHub / Hugging Face |
 
-No se dispone de datos cuantitativos para establecer una comparacion de rendimiento entre estos modelos.
+La comparativa se limita a modelos de la misma familia y a separadores generalistas; no se dispone de datos cuantitativos para establecer diferencias de rendimiento.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos, pero al operar sobre musica, el rendimiento puede degradarse en generos con instrumentacion densa o percusion prominente.
-- Riesgo de artefactos residuales o sobre-suavizado de la voz si el invert de entrada contiene una cantidad alta de residuo instrumental.
-- No se especifica la licencia, por lo que el uso comercial no esta garantizado y requiere contactar con el autor.
-- No hay informacion sobre el dataset de entrenamiento, lo que impide evaluar posibles sesgos hacia determinados generos musicales o idiomas.
-- El modelo asume que la entrada es un invert (cancion menos instrumental oficial); aplicarlo a otras fuentes puede producir resultados impredecibles.
-- Sin benchmarks publicados, no es posible comparar su calidad objetiva frente a alternativas establecidas.
-- El repositorio tiene muy poca traccion (45 descargas, 5 likes), lo que reduce la probabilidad de validacion independiente.
+- La licencia no esta especificada en la informacion disponible; antes de uso comercial es imprescindible consultar al autor o revisar el repositorio.
+- El modelo esta disenado exclusivamente para invertir acapellas derivadas de la resta `cancion - instrumental oficial`; su comportamiento sobre otras fuentes (vocales ya limpias, mezclas sin instrumental de referencia) no esta documentado.
+- No se han publicado metricas objetivas (SDR, SI-SDR, etc.), por lo que la calidad de la restauracion no puede verificarse de forma cuantitativa.
+- Riesgo de artefactos y alucinacion auditiva: como cualquier modelo generativo de audio, puede introducir distorsiones o inventar contenido en pasajes con mucha instrumentacion residual.
+- El modelo depende de la configuracion de `mel-band-roformer-vocals`; cambios en esa configuracion o en la version del pipeline pueden afectar al resultado.
+- No hay informacion sobre sesgos (por ejemplo, sesgo hacia generos musicales concretos o hacia voces de un determinado registro).
+- El numero de descargas (52) y likes (5) es bajo, lo que sugiere poca validacion por parte de la comunidad.
+- No se especifican requisitos de hardware ni latencias, lo que dificulta planificar despliegues en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/becruily/mel-band-roformer-invert-clean
-- Modelo de referencia para configuracion: https://huggingface.co/becruily/mel-band-roformer-vocals
+- Modelo en Hugging Face: https://huggingface.co/becruily/mel-band-roformer-invert-clean
+- Modelo hermano con la configuracion recomendada: https://huggingface.co/becruily/mel-band-roformer-vocals

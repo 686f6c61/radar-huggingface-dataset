@@ -5,7 +5,7 @@
   "author": "Synthefy",
   "url": "https://huggingface.co/Synthefy/Nori-Causal",
   "created_at": "2026-12-14T14:46:53.000Z",
-  "updated_at": "2026-12-14T17:30:05.000Z",
+  "updated_at": "2026-12-17T06:02:46.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 19128,
+  "downloads_30d": 18458,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

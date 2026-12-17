@@ -2,92 +2,84 @@
 
 ## Resumen
 
-RK182X-ASR-Qwen3-ASR-0.6B es una conversión al formato RKNN del modelo de reconocimiento automático del habla Qwen3-ASR-0.6B, publicada por UGREENDEV. El objetivo no es ofrecer un modelo nuevo, sino empaquetar un ASR de 0,6 mil millones de parámetros para que se ejecute sobre la NPU integrada en los SoC Rockchip RK1820 y RK1828, con cuantización w4a16 tanto en el codificador como en el decodificador (LLM).
+RK182X-ASR-Qwen3-ASR-0.6B es una conversión a formato RKNN del modelo de reconocimiento automático de voz Qwen3-ASR-0.6B (0,6 mil millones de parámetros) de Qwen, publicada por el usuario UGREENDEV. El objetivo es ejecutar ASR sobre los aceleradores NPU Rockchip RK1820 y RK1828, chips orientados a dispositivos de borde (edge), mediante el runtime RKNN v1.1.0.
 
-El repositorio distribuye dos configuraciones (offline y online) compiladas con la versión v1.1.0 del RKNN Runtime, cada una con 8 núcleos de NPU asignados al encoder y otros 8 al LLM. Esto lo hace relevante para escenarios de transcripción en el borde (edge), donde no hay GPU disponible y se busca bajo consumo con inferencia local: dispositivos embebidos, cajas de audio, wearables o equipos industriales con Rockchip.
+La conversión cuantiza tanto el codificador como el decodificador tipo LLM a w4a16 (pesos de 4 bits, activaciones de 16 bits) y ofrece dos configuraciones: offline y online, ambas con 8 núcleos NPU asignados al encoder y 8 al LLM. El repositorio ocupa 1,5 GB e incluye checksums SHA-256 para verificar la integridad de los ficheros antes del despliegue.
 
-La ficha se centra en lo que documenta el autor; los detalles sobre arquitectura interna del modelo base, idiomas y datos de entrenamiento no aparecen en la model card y se marcan como no disponibles.
+Su relevancia radica en que permite desplegar un modelo ASR basado en arquitectura transformer-LLM en hardware Rockchip de bajo consumo, algo poco habitual, ya que la mayoría de conversiones de este tipo se limitan a GGUF para CPU/GPU o a formatos propietarios de otros fabricantes de NPU.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder con LLM (arquitectura del modelo base Qwen3-ASR-0.6B, detalles no disponibles); empaquetado como RKNN |
-| Parametros totales | 0,6 mil millones (según el nombre del modelo base) |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | w4a16 en encoder y w4a16 en LLM (pesos 4 bits, activaciones 16 bits) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (modelo base); se aplican además los términos de licencia de RKNN Toolkit y RKNN Runtime |
-| Formato de pesos | RKNN (runtime v1.1.0); configuración `Qwen3-ASR-0.6B-w4a16-8-offline` y `Qwen3-ASR-0.6B-w4a16-8-online` |
+| Arquitectura | Transformer encoder-decoder con decodificador tipo LLM (modelo base Qwen3-ASR-0.6B) |
+| Parámetros totales | 0,6 mil millones (según el nombre del modelo base) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | w4a16 (encoder y LLM) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | RKNN (runtime v1.1.0); configuraciones offline y online |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una conversión del Qwen3-ASR-0.6B original a RKNN, el formato de ejecución de Rockchip para sus NPU. La model card no describe la arquitectura interna del modelo base más allá de indicar que es un modelo ASR con un codificador y un LLM; no se detallan capas, mecanismos de atención ni innovaciones como decodificación especulativa o atención lineal.
+El modelo es una conversión del Qwen3-ASR-0.6B, un sistema de reconocimiento automático de voz que combina un encoder de audio con un decodificador de lenguaje de 0,6B parámetros. La conversión a RKNN mantiene esa estructura en dos componentes separados (encoder y LLM), cada uno cuantizado a w4a16 y mapeado a 8 núcleos NPU en los chips RK1820 y RK1828.
 
-En cuanto a entrenamiento, no se aporta información sobre volumen de tokens, composición del dataset ni si hubo RLHF o DPO. Lo único documentado es el proceso de conversión: cuantización w4a16 aplicada al encoder y al LLM, compilación con RKNN Runtime v1.1.0 y asignación de 8 núcleos de NPU a cada componente. Se ofrecen variantes offline y online, presumiblemente para ejecución sin conexión o con servicio remoto, aunque la model card no explica la diferencia funcional entre ambas.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO en el modelo base. Tampoco se detallan innovaciones técnicas específicas de la conversión más allá de la cuantización w4a16 y la separación encoder/LLM para el reparto de núcleos NPU. La model card indica que existen dos configuraciones (offline y online) con runtime RKNN v1.1.0, pero no describe sus diferencias funcionales.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR): transcripción de audio a texto, tarea declarada en el pipeline del repositorio.
-- Ejecución sobre NPU Rockchip RK1820 y RK1828 mediante RKNN Runtime v1.1.0.
+- Reconocimiento automático de voz (ASR): transcripción de audio a texto, tarea principal del modelo.
+- Procesamiento conversacional: la etiqueta `conversational` sugiere soporte de interacción por turnos, aunque no se detalla.
+- Ejecución en NPU Rockchip RK1820 y RK1828 mediante RKNN Runtime v1.1.0.
 - Dos modos de despliegue: configuración offline y configuración online.
-- Compatibilidad con endpoints (tag `endpoints_compatible`) según los metadatos del repositorio.
-- Naturaleza conversacional (tag `conversational`) heredada del modelo base.
-- Soporte de tool calling, agentes, visión, audio adicional o modo de razonamiento: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponibles.
+- Verificación de integridad mediante SHA-256.
+- No se documentan capacidades de tool calling, agentes, visión, audio generativo ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Transcripción local en dispositivos embebidos: el modelo se ejecuta en la NPU de un SoC RK1820 o RK1828, lo que permite transcribir audio sin enviarlo a la nube y con el bajo consumo propio de una NPU integrada.
-- Cajas de audio y asistentes de voz para el hogar: al ser un modelo de 0,6B cuantizado a w4a16, cabe en dispositivos con memoria limitada y puede gestionar la transcripción de comandos de voz en tiempo real sobre hardware Rockchip.
-- Subtitulado y actas de reuniones en equipos de borde: la configuración offline permite procesar grabaciones sin conexión, útil en entornos con requisitos de privacidad o redes restringidas.
-- Wearables y dispositivos portátiles: la reducción a 4 bits de los pesos y la ejecución en NPU facilitan integrar ASR en dispositivos con presupuesto energético muy ajustado.
-- Automatización industrial con reconocimiento de voz: operarios que dictan incidencias o comandos en terminales con SoC Rockchip, con la transcripción ejecutándose en el propio equipo.
-- Pipelines de accesibilidad: generación de transcripciones en tiempo real para personas con discapacidad auditiva en terminales de bajo coste basados en RK1820/RK1828.
-- Evaluación y prototipado de ASR en edge: útil para equipos que quieran medir la calidad de Qwen3-ASR-0.6B antes de comprometerse con hardware específico, siempre que dispongan de un dispositivo Rockchip compatible.
+- Transcripción en dispositivos de borde: el modelo se ejecuta sobre NPU RK1820/RK1828, lo que permite integrar ASR en hardware embebido con bajo consumo, adecuado para dispositivos IoT, altavoces inteligentes o terminales industriales sin conexión a la nube.
+- Subtitulado local de vídeo o audio: al ser un modelo de 0,6B cuantizado a w4a16, puede procesar flujos de audio en tiempo real o casi real en equipos con NPU Rockchip, generando subtítulos sin enviar datos a servidores externos.
+- Asistentes de voz embebidos: la etiqueta conversacional y el tamaño reducido permiten construir asistentes por voz en dispositivos con RK1820/RK1828, gestionando la transcripción de las intervenciones del usuario.
+- Cumplimiento normativo y privacidad: al ejecutarse íntegramente en local sobre NPU, el audio no sale del dispositivo, lo que facilita el cumplimiento de normativas de protección de datos en entornos sanitarios, jurídicos o corporativos.
+- Automatización de actas y notas de reuniones: en un dispositivo con RK1828 se puede transcribir audio grabado en local y posteriormente procesar el texto con otro modelo, evitando el envío de conversaciones confidenciales a servicios externos.
+- Sistemas de dictado en aplicaciones de campo: técnicos o inspectores que trabajan sin conectividad pueden dictar informes que se transcriben en el propio dispositivo con el modelo RKNN, reduciendo la dependencia de red.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Chips soportados: Rockchip RK1820 y RK1828 (NPU).
-- Runtime: RKNN Runtime v1.1.0 con el driver correspondiente; verificar la versión en el dispositivo con `rknn-smi -v` antes de ejecutar.
-- Núcleos de NPU: 8 para el encoder y 8 para el LLM en ambas configuraciones.
-- VRAM/RAM estimada para GPU: no aplica; el modelo está pensado para NPU Rockchip, no para GPU convencional. El tamaño del repositorio es de 1,5 GB.
-- GPU recomendadas (A100, H100, RTX 4090): no disponibles; este empaquetado no está orientado a GPU.
-- Despliegue con vLLM, llama.cpp, Ollama o TGI: no disponible; el formato RKNN requiere el runtime de Rockchip.
+- Hardware obligatorio: NPU Rockchip RK1820 o RK1828; el modelo no está pensado para ejecutarse en CPU ni GPU convencionales en formato RKNN.
+- Runtime: RKNN Runtime v1.1.0 y driver compatible; verificar la versión del dispositivo con `rknn-smi -v`.
+- Núcleos NPU: 8 para el encoder y 8 para el LLM en ambas configuraciones (offline y online).
+- VRAM/RAM estimada: no disponible; el repositorio completo ocupa 1,5 GB, pero el consumo en ejecución no se detalla.
+- Opciones de despliegue: exclusivamente mediante RKNN Runtime sobre los chips soportados; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Hardware objetivo |
 |---|---|---|---|---|---|
-| RK182X-ASR-Qwen3-ASR-0.6B | 0,6B | no disponible | RKNN (w4a16) | Apache 2.0 | Hugging Face, ModelScope |
-| Qwen3-ASR-0.6B (modelo base) | 0,6B | no disponible | safetensors (presumiblemente) | Apache 2.0 | Hugging Face |
-| Alternativas ASR edge de otros fabricantes | no disponible | no disponible | no disponible | no disponible | no disponible |
+| RK182X-ASR-Qwen3-ASR-0.6B | 0,6B | No disponible | RKNN | Apache 2.0 | NPU RK1820/RK1828 |
+| Qwen3-ASR-0.6B (base) | 0,6B | No disponible | Safetensors (original) | Apache 2.0 | GPU/CPU genéricos |
+| Whisper small | 244M | 30 s de audio por ventana | Safetensors/GGUF | MIT | GPU/CPU genéricos |
 
-La comparación relevante es con el modelo base Qwen3-ASR-0.6B: este repositorio no añade capacidades nuevas, sino que adapta el modelo a la NPU de Rockchip con cuantización w4a16. No se dispone de datos de benchmarks que permitan comparar la calidad de la versión RKNN frente al original.
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo funciona en chips Rockchip RK1820 y RK1828; no es portable a GPU, CPU genérica ni a otros aceleradores sin reconversión.
-- Requiere RKNN Runtime v1.1.0 y el driver correspondiente; una versión distinta puede provocar fallos de ejecución.
-- Los archivos de una configuración deben usarse conjuntamente; mezclar ficheros de distintas configuraciones no está soportado.
-- La cuantización w4a16 puede degradar la precisión de transcripción frente al modelo base en fp16/bf16; no se publican métricas que cuantifiquen esa pérdida.
-- Idiomas soportados no documentados: no se puede asumir cobertura multilingüe sin verificación previa.
-- Sesgos y riesgo de alucinación del modelo base: no documentados en la model card.
-- Restricciones de licencia: además de Apache 2.0 del modelo base, se aplican los términos de RKNN Toolkit y RKNN Runtime, que pueden condicionar el uso comercial del empaquetado.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de validación en producción.
-- El autor recomienda verificar los checksums SHA-256 antes del despliegue.
+- Dependencia total del hardware Rockchip RK1820/RK1828 y del RKNN Runtime v1.1.0; no es portable a otras plataformas sin reconversión.
+- La cuantización w4a16 puede degradar la precisión de transcripción respecto al modelo base en fp16/bf16; no se publican métricas de la pérdida de calidad.
+- Idiomas soportados no documentados; no se puede asumir cobertura multilingüe sin verificar el modelo base.
+- Longitud de contexto no disponible, lo que dificulta planificar audio de larga duración.
+- Riesgo de alucinación inherente a los modelos de lenguaje que componen el decodificador, especialmente en audio con ruido o habla solapada.
+- La licencia Apache 2.0 del modelo base permite uso comercial, pero el RKNN Toolkit y RKNN Runtime tienen sus propios términos de licencia que también aplican.
+- Es necesario verificar los checksums SHA-256 antes del despliegue; usar ficheros de configuraciones distintas mezclados puede provocar fallos.
+- El repositorio tiene pocas descargas (328) y ningún like, lo que indica una validación comunitaria limitada.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/UGREENDEV/RK182X-ASR-Qwen3-ASR-0.6B
 - Modelo base: https://huggingface.co/Qwen/Qwen3-ASR-0.6B
-- Documentación de configuración offline: `Qwen3-ASR-0.6B-w4a16-8-offline/README.md` dentro del repositorio
-- Documentación de configuración online: `Qwen3-ASR-0.6B-w4a16-8-online/README.md` dentro del repositorio
-- Descarga vía ModelScope: `modelscope download --model UGREENDEV/RK182X-ASR-Qwen3-ASR-0.6B`
-- Descarga vía Hugging Face CLI: `hf download UGREENDEV/RK182X-ASR-Qwen3-ASR-0.6B --revision v1.1.0`

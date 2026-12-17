@@ -5,9 +5,9 @@
   "author": "igorxvx",
   "url": "https://huggingface.co/igorxvx/pofiq-DeepSeek-V4.1-Flash-1214-RTX5060Ti-Config",
   "created_at": "2026-12-17T01:00:04.000Z",
-  "updated_at": "2026-12-17T01:01:55.000Z",
-  "license": null,
-  "license_family": "unknown",
+  "updated_at": "2026-12-17T01:23:33.000Z",
+  "license": "mit",
+  "license_family": "oss",
   "pipeline_tag": null,
   "library": null,
   "languages": [
@@ -15,10 +15,10 @@
   ],
   "tags": [
     "local-inference",
+    "windows",
     "xolotl",
-    "gguf",
     "experimental",
-    "en",
+    "license:mit",
     "region:us"
   ],
   "likes": 0,
@@ -26,13 +26,11 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 122880,
-  "storage_human": "122880 B",
+  "storage_bytes": 2056636538,
+  "storage_human": "2.1 GB",
   "context_length": null,
   "base_model": null,
-  "formats": [
-    "gguf"
-  ],
+  "formats": [],
   "is_conversational": false,
   "gated": false,
   "disabled": false,

@@ -2,86 +2,113 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-TT-Mixed-BFP4-BFP8-P150 es un checkpoint experimental derivado de Qwen/Qwen4-35B-A3B, publicado por Lottolabs, orientado especificamente al acelerador Tenstorrent Blackhole P150 con 32 GB de memoria. No se trata de un modelo entrenado desde cero, sino de una cuantizacion y un runtime personalizado que adaptan la arquitectura de Qwen4 a la pila de software tt-metal/ttnn de Tenstorrent. El checkpoint se distribuye con licencia Apache 2.0 y la model card lo declara explicitamente como un trabajo en curso (placeholder): la descarga de pesos, la cuantizacion BFP4/BFP8, la verificacion de calidad en BF16 sobre CPU y los benchmarks de servicio en P150 estan en proceso activo.
+Qwen4-35B-A3B-TT-Mixed-BFP4-BFP8-P150 es un paquete de pesos pre-cuantizados de Qwen4-35B-A3B, un modelo de lenguaje de tipo Mixture-of-Experts (MoE) de 35.000 millones de parametros totales y 3.000 millones activos, desarrollado originalmente por Qwen y adaptado por Lottolabs para ejecutarse en un acelerador Tenstorrent Blackhole P150 con 32 GB de GDDR6. El objetivo es permitir la inferencia de un modelo de 35B en un unico dispositivo de 32 GB, algo inviable en BF16, mediante una mezcla de cuantizacion BFP4/BFP8 nativa de Tenstorrent y una tabla de embeddings por capa (PLE) en INT8.
 
-El modelo hereda la arquitectura del Qwen4-35B-A3B original: 40 capas (30 de atencion lineal Gated DeltaNet con puerta de salida sigmoide y 10 de atencion completa con puerta), 256 expertos enrutados con top-8 activos mas un experto compartido, tamano oculto 2048 y vocabulario de 248.320 tokens. Incorpora ademas un cabezal de decodificacion especulativa MTP-1 y las denominadas Hyper-Connections de 4 flujos (hc_count=4, hc_lowrank=256), que el autor describe como una de las novedades arquitectonicas de Qwen4.
+El paquete se complementa con un bundle de servicio (`tt-model`) que se ejecuta con el comando `tt serve` y soporta contextos de hasta 131.072 tokens, con decodificacion especulativa MTP-1 y perfiles para 64 GB o 32 GB de RAM de host. Es relevante porque demuestra una ruta de despliegue de modelos MoE grandes sobre hardware no-GPU con cuantizacion de bajo bit y calibracion GPTQ de contexto largo.
 
-La relevancia de esta ficha es doble: por un lado documenta una de las primeras adaptaciones comunitarias de Qwen4 a hardware no-GPU (Blackhole P150); por otro, su estado es embrionario (0 descargas, 0 likes, creado el 4 de diciembre de 2026), por lo que debe tratarse como material de evaluacion tecnica y no como un artefacto listo para produccion.
+La calidad se ha validado por coincidencia de distribucion frente a la referencia BF16 (KL enmascarada de 0,0565 y Top-1 del 93,69 % en un gate de prefill de 42K), no mediante benchmarks de tareas como AIME25 o GPQA-Diamond, que aun no se han ejecutado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido MoE: 40 capas (30 Gated DeltaNet con atencion lineal y puerta sigmoide + 10 de atencion completa con puerta), 256 expertos enrutados (top-8) + 1 experto compartido, hidden size 2048, vocabulario 248.320, MTP-1 speculative drafter, Hyper-Connections de 4 flujos (hc_count=4, hc_lowrank=256) |
-| Parametros totales | 35B (segun el nombre del modelo; no se detalla en la model card) |
-| Parametros activos | A3B: aproximadamente 3B activos por token (top-8 de 256 expertos; no se da cifra exacta en la model card) |
-| Longitud de contexto | no disponible (la model card menciona QSA Sparse Indexer con budget=2048 y compress_ratio=4 para atencion completa de contexto largo, pero no declara la ventana maxima) |
-| Tipos de cuantizacion | Mixta: expertos enrutados en BFP4, proyecciones densas / Hyper-Connections / LM head en BFP8, tabla PLE en BF16 sin perdida en RAM del host |
+| Arquitectura | Transformer MoE (Mixture-of-Experts) con MTP-1 (multi-token prediction) y Per-Layer Embeddings (PLE) |
+| Parametros totales | 35B (35.000 millones) |
+| Parametros activos | 3B (3.000 millones) |
+| Longitud de contexto | 131.072 tokens (131K) |
+| Tipos de cuantizacion | BFP4 (expertos MoE enrutados y expertos compartidos/MTP), BFP8 (pesos densos y LM head), INT8 (tabla PLE), GPTQ con calibracion de 131K tokens |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (el checkpoint cuantizado aun no se ha publicado; se anuncia un paquete complementario tt-cli) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (carpeta `hf/`), `.tensorbin` TTNN TILE_LAYOUT (expertos y compartidos), tablas INT8 (PLE) |
+| Tamano del repositorio | 47,7 GB (~44 GB de artefactos efectivos) |
+| Modelo base | Qwen/Qwen4-35B-A3B |
+| Hardware objetivo | Tenstorrent Blackhole P150 (32 GB GDDR6) |
+| Revision de pesos fijada | `1b8abfb911113d1b9132de04472415a13f3b0a62` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer hibrido con mezcla de expertos. La columna vertebral combina 30 capas de atencion lineal Gated DeltaNet (con puerta de salida sigmoide aplicada de forma nativa en L1) y 10 capas de atencion completa con puerta; el MoE consta de 256 expertos enrutados con activacion top-8 mas un experto compartido, sobre un hidden size de 2048 y un vocabulario de 248.320 tokens. Se anade un cabezal MTP-1 de decodificacion especulativa y las Hyper-Connections de 4 flujos, que el autor implementa como reshape 1D-multicast zero-copy sobre 110 nucleos con ruta de decodificacion fused-sigmoid.
+El modelo subyacente es un transformer MoE de Qwen4 con 35B de parametros totales y 3B activos por token, lo que reduce el coste computacional por token frente a un modelo denso de tamano equivalente. Sobre esa base, Lottolabs aplica una cuantizacion mixta orientada a Tenstorrent: los pesos densos no-MoE, el LM head y el drafter MTP-1 se cargan en dispositivo como BFP8; los expertos MoE enrutados y los expertos compartidos/MTP se cuantizan a BFP4 nativo con GPTQ calibrado sobre 131K tokens (64 x 2.048), con `damp=0.01`, `blocksize=128`, `act_order=True` y `clip_search=2`. La tabla PLE (Per-Layer Embedding) se cuantiza a INT8 y reside en RAM de host o en mmap sobre NVMe.
 
-La aportacion de Lottolabs no es el entrenamiento, sino la adaptacion al hardware: un plan de precision mixta (expertos enrutados en BFP4, densas y LM head en BFP8), un indexador disperso QSA con budget=2048 y compress_ratio=4 para atencion completa de contexto largo, y una tabla PLE (Per-Layer N-gram Embedding) de 41 GB en 128 shards mantenida en BF16 sobre RAM del host mediante mmap zero-copy, con solo 4 KB por token de subida H2D y proyeccion con puerta mas conv1d depthwise dilatada (k=4, d=3, state_len=9) en dispositivo. El autor reporta verificacion en silicio P150 con PCC de 0.999977 (mixed) y 0.999986 (combine) para las Hyper-Connections, y PCC de 0.9928-0.9959 en un prefill/decode E2E sintetico de 4 capas para el kernel GDN fusionado. No se dispone de informacion sobre el dataset de entrenamiento del modelo base ni sobre si hubo RLHF/DPO.
+Los artefactos se organizan en tres directorios: `hf/` (~6,86 GiB) con pesos densos, LM head, drafter MTP-1, tokenizer y configuraciones; `experts_bfp4_gptq_131k/` (~17,1 GiB) con los expertos MoE enrutados; y `ple_int8/` (~20,8 GiB) con la tabla PLE. Ademas, la revision `r7` anade `shared_bfp4_gptq_131k/` con 80 ficheros `.tensorbin` (40 capas x gate_up y down compartidos, 67,53 MiB en total) calibrados con el mismo corpus balanceado. La regeneracion es reproducible al 99,96 %-99,9998 % de elementos, no byte a byte, por el orden de reduccion en coma flotante.
+
+La innovacion tecnica principal es la combinacion de cuantizacion BFP4/BFP8 con GPTQ de contexto largo y decodificacion especulativa MTP-1, que logra una tasa de aceptacion del 80,21 % en la auditoria de decodificacion trazada.
 
 ## Capacidades
 
-- Generacion de texto: el pipeline declarado es text-generation; el modelo es text-only segun la model card.
-- Razonamiento y codigo: se heredan las capacidades del Qwen4-35B-A3B base, aunque no se documentan evaluaciones especificas en esta publicacion.
-- Decodificacion especulativa: incluye un drafter MTP-1 integrado en el runtime para acelerar la generacion.
-- Contexto largo: el QSA Sparse Indexer (budget=2048, compress_ratio=4) esta disenado para indexacion causal dispersa en atencion completa de contexto largo.
-- Tool calling / function calling: no disponible (no se menciona en la model card).
-- Agentes y razonamiento multi-paso: no disponible.
-- Multilingue: no disponible.
-- Capacidades especiales: soporte nativo de Hyper-Connections de 4 flujos, kernel GDN fusionado con puerta sigmoide en L1 y tabla PLE en RAM del host con mmap zero-copy.
+- Generacion de texto autoregresiva con ventana de hasta 131.072 tokens.
+- Razonamiento y matematicas (heredados del modelo base Qwen4; sin benchmarks de tarea publicados en este paquete).
+- Generacion de codigo (capacidad del modelo base; no verificada especificamente en este paquete).
+- Decodificacion especulativa mediante drafter MTP-1 con aceptacion medida del 80,21 %.
+- Recuperacion de aguja en contexto largo (needle recall) verificada a 32K, 64K y 131K.
+- Modo texto unicamente: no hay soporte de vision ni audio en este paquete.
+- No se documenta soporte de tool calling, function calling ni agentes multi-paso en la informacion disponible.
+- Multilingue: no disponible (los idiomas no estan declarados en la model card).
 
 ## Casos de uso
 
-- Evaluacion de hardware Tenstorrent Blackhole P150: el checkpoint y su runtime tt-cli permiten medir en silicio el rendimiento de un MoE de 35B con cuantizacion mixta BFP4/BFP8 en un unico acelerador de 32 GB, un escenario de interes para equipos que evaluan alternativas a GPU.
-- Investigacion en cuantizacion de precisión mixta: la combinacion BFP4 para expertos enrutados y BFP8 para densas es un caso de estudio reproducible para analizar el impacto de la precision por modulo en modelos MoE.
-- Prototipado de decodificacion especulativa en hardware no-GPU: el drafter MTP-1 integrado permite experimentar con aceleracion de inferencia fuera del ecosistema CUDA.
-- Despliegue de inferencia de texto en entornos con RAM de host abundante: la tabla PLE de 41 GB en BF16 fuera de la DRAM del acelerador (0 B de overhead) demuestra un patron de offload que puede replicarse en otros modelos con embeddings por capa.
-- Benchmarking de atencion lineal hibrida: las 30 capas Gated DeltaNet con puerta sigmoide y las 10 de atencion completa ofrecen un banco de pruebas para comparar latencia y calidad frente a transformers densos.
-- Validacion de kernels fusionados: los resultados PCC reportados (0.999977 en Hyper-Connections, 0.9928-0.9959 en GDN E2E) sirven como referencia para verificar implementaciones propias de tt-metal.
+- Procesamiento de documentos largos: con 131K tokens de contexto y needle recall verificado a 131K, el modelo puede resumir o responder preguntas sobre contratos, informes o expedientes completos sin troceado.
+- Analisis de codigo en repositorios: el contexto de 131K permite cargar ficheros multiples y mantener coherencia entre modulos en tareas de revision o explicacion.
+- Generacion aumentada por recuperacion (RAG) de alta ventana: al soportar 131K tokens, se pueden insertar decenas de fragmentos recuperados en un unico prompt sin reordenacion agresiva.
+- Despliegue en entornos sin GPU: sobre un Blackhole P150 de 32 GB, el paquete ofrece una alternativa a GPUs de datacenter para inferencia de un MoE de 35B.
+- Servicio de chat de baja concurrencia: con `max_num_seqs=1` y throughput de 92-113 tok/s en decodificacion codiciosa, es adecuado para asistentes interactivos de un solo usuario.
+- Evaluacion y prototipado de cuantizacion de bajo bit: la calibracion GPTQ de 131K y los gates de KL/Top-1 publicados sirven como referencia reproducible para estudiar BFP4/BFP8 en MoE.
+- Auditoria de calidad de cuantizacion: los scripts `gptq_shared_131k.py` y los manifiestos permiten reproducir y comparar calibraciones frente a la referencia BF16.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que las tablas completas de rendimiento en P150 se publicaran a medida que se completen los hitos de descarga de pesos, cuantizacion y verificacion de calidad en CPU BF16.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, AIME25, GPQA-Diamond) en la informacion disponible. La model card indica explicitamente que AIME25 y GPQA-Diamond no se han ejecutado. Si se publican metricas de coincidencia de distribucion y de rendimiento del sistema:
+
+| Metrica | Valor |
+|---|---|
+| Gate de prefill 42K (KL enmascarada) | 0,0565 ± 0,0188 |
+| Gate de prefill 42K (Top-1) | 93,69 % ± 0,81 % |
+| Gate de prefill 42K (delta PPL) | +1,24 % ± 0,74 % |
+| Auditoria de decodificacion M=1 (KL enmascarada) | 0,0883 |
+| Auditoria de decodificacion M=1 (Top-1) | 89,04 % (98,95 % de acuerdo con head exacto) |
+| Auditoria MTP-1 verify (Top-1) | 89,14 % |
+| Tasa de aceptacion MTP-1 | 80,21 % |
+| Throughput greedy (decodificacion / extremo a extremo) | 113,0 / 92,0 tok/s |
+| Throughput muestreo T=0,7 | 99,6 / 83,3 tok/s |
+| Throughput con penalizacion | 101,7 / 87,1 tok/s |
+| Needle recall 32K | PASS, 79,9 tok/s |
+| Needle recall 64K | PASS, 70,2 tok/s |
+| Needle recall 131K | PASS, 60,0-63,0 tok/s |
 
 ## Requisitos de hardware
 
-- VRAM/DRAM: el objetivo declarado es un unico Tenstorrent Blackhole P150 con 32 GB de DRAM. La tabla PLE se mantiene en RAM del host (41 GB en BF16, 128 shards) con mmap zero-copy y solo 4 KB por token de subida H2D.
-- GPU: no aplica; el runtime es especifico de tt-metal/ttnn para Blackhole. No se documenta soporte para A100, H100 ni RTX 4090.
-- Consumer GPU: no disponible; el checkpoint esta disenado para el acelerador P150, no para GPUs de consumo.
-- Opciones de despliegue: runtime propio de Tenstorrent (tt-metal/ttnn) mas el paquete complementario tt-cli (Lottolabs/Qwen4-35B-A3B-TT-Mixed-BFP4-BFP8-P150-tt-model, aun placeholder). No se menciona vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: solo se reporta una medida parcial de las Hyper-Connections (113,1 µs por llamada trazada en silicio P150). No hay cifras de tokens por segundo ni de latencia extremo a extremo.
+- Dispositivo objetivo: un unico Tenstorrent Blackhole P150 con 32 GB de GDDR6.
+- RAM de host: perfil por defecto con 64 GB; perfil `single-mmap` con 32 GB usando mmap sobre NVMe para la tabla PLE.
+- Almacenamiento: ~44 GB de artefactos (47,7 GB de repositorio); con `single-mmap` se requiere espacio NVMe suficiente para la tabla PLE (~20,8 GiB).
+- No cabe en GPU de consumo: el paquete esta empaquetado en formatos TTNN (`.tensorbin`, BFP4/BFP8) especificos de Tenstorrent, no en GGUF ni safetensors estandar para CUDA.
+- Despliegue: mediante `tt serve` con el bundle `Lottolabs/Qwen4-35B-A3B-TT-Mixed-BFP4-BFP8-P150-tt-model`; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para estos pesos.
+- Latencia y throughput: 113,0 tok/s en decodificacion codiciosa en streaming y 92,0 tok/s extremo a extremo (incluyendo TTFT para respuestas de 128 tokens); 60-80 tok/s en contextos de 32K-131K.
+- Restriccion de concurrencia: `max_num_seqs=1` (una sola secuencia simultanea).
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-TT-Mixed-BFP4-BFP8-P150 (este) | 35B totales, ~3B activos | no disponible | Apache 2.0 | Checkpoint placeholder, 0 descargas | Runtime especifico para Blackhole P150 |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales, ~3B activos | no disponible | Apache 2.0 | Publicado en Hugging Face | Modelo original, orientado a GPU |
-| Qwen3.6-35B-A3B (runtime previo de Lottolabs) | 35B totales, ~3B activos | no disponible | no disponible | Runtime single-P150 previo | Base sobre la que se construyo este runtime |
+| Qwen4-35B-A3B (base, BF16) | 35B totales / 3B activos | no disponible en la informacion | Apache-2.0 | Hugging Face (Qwen) | Referencia de calidad; requiere ~70 GB en BF16, no cabe en P150 de 32 GB |
+| Qwen4-35B-A3B-TT-Mixed-BFP4-BFP8-P150 (este) | 35B totales / 3B activos | 131.072 | Apache-2.0 | Hugging Face (Lottolabs) | Cuantizado BFP4/BFP8/INT8 para Blackhole P150; calidad validada por KL/Top-1, no por benchmarks de tarea |
+| Alternativas MoE de ~30-35B en cuantizacion de 4 bits para GPU | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la informacion proporcionada |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+No se dispone de datos suficientes en la informacion proporcionada para establecer una comparativa numerica con modelos equivalentes de otros fabricantes.
 
 ## Limitaciones y advertencias
 
-- Estado placeholder: la model card indica explicitamente "Work in Progress"; los pesos cuantizados y los benchmarks completos aun no se han publicado, por lo que el checkpoint no es utilizable en produccion en este momento.
-- Disponibilidad practica nula: 0 descargas y 0 likes en el momento de la ficha; el paquete tt-cli complementario tambien es un placeholder.
-- Dependencia de hardware: el runtime es especifico de Tenstorrent Blackhole P150; no hay soporte documentado para GPU ni para otros aceleradores, lo que limita su portabilidad.
-- Requisito de RAM del host: la tabla PLE ocupa 41 GB en BF16 sobre memoria del sistema, ademas de los 32 GB del acelerador; el despliegue exige una maquina con RAM abundante.
-- Idiomas: no se declaran idiomas soportados; el modelo es text-only.
-- Riesgo de alucinacion y sesgos: no documentados en la model card; se heredan los del Qwen4-35B-A3B base, sin evaluacion publicada en esta publicacion.
-- Licencia: Apache 2.0 permite uso comercial, pero al tratarse de un artefacto experimental sin verificacion de calidad completa, no se recomienda su uso en produccion sin una validacion propia.
-- Sin datos de benchmarks: no es posible comparar su calidad frente al modelo base ni frente a alternativas.
+- Sesgos conocidos: no se documentan sesgos especificos en la model card; al derivar del modelo base Qwen4, hereda los sesgos de este, no evaluados aqui.
+- Riesgo de alucinacion: no se han ejecutado benchmarks de tarea (AIME25, GPQA-Diamond) que permitan acotar la tasa de error en razonamiento; la validacion se limita a coincidencia de distribucion con BF16.
+- Limitaciones de contexto: maximo 131.072 tokens; no hay prefix caching ni chunked prefill, lo que penaliza cargas con prompts repetidos o muy largos.
+- Concurrencia: `max_num_seqs=1`, no apto para servicios multiusuario de alto rendimiento.
+- Modalidad: solo texto; sin vision ni audio.
+- Atencion: atencion densa sin QSA upstream, lo que puede afectar la eficiencia en contextos muy largos frente al modelo base.
+- Licencia: Apache-2.0, permisiva para uso comercial, pero el paquete depende de `tt-metal` y del bundle `tt-model` con desviaciones respecto a la version estandar de `tt-metal`; conviene revisar esas desviaciones antes de produccion.
+- Portabilidad: los pesos `.tensorbin` y la cuantizacion BFP4/BFP8 son especificos de Tenstorrent; no son directamente utilizables en GPUs NVIDIA/AMD sin reconversion.
+- Reproducibilidad: la regeneracion de los ficheros GPTQ no es byte a byte identica (99,96 %-99,9998 % de elementos coincidentes) por el orden de reduccion en coma flotante; para resultados exactos hay que fijar la revision de pesos publicada.
+- Idiomas: no declarados; no se puede garantizar cobertura multilingue mas alla del modelo base.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Lottolabs/Qwen4-35B-A3B-TT-Mixed-BFP4-BFP8-P150
-- Paquete tt-cli complementario (placeholder): https://huggingface.co/Lottolabs/Qwen4-35B-A3B-TT-Mixed-BFP4-BFP8-P150-tt-model
+- Repositorio de pesos: https://huggingface.co/Lottolabs/Qwen4-35B-A3B-TT-Mixed-BFP4-BFP8-P150
+- Bundle de servicio: https://huggingface.co/Lottolabs/Qwen4-35B-A3B-TT-Mixed-BFP4-BFP8-P150-tt-model
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B

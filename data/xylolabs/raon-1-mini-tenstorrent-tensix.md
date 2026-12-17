@@ -2,90 +2,96 @@
 
 ## Resumen
 
-Raon-1-mini-Tenstorrent-Tensix es una distribucion cuantizada del modelo base KRAFTON/Raon-1-mini, publicada por Xylolabs y optimizada especificamente para el hardware Tensix de Tenstorrent. El repositorio no contiene un modelo nuevo entrenado desde cero, sino pesos en safetensors BF16 cuyas matrices lineales cuantizadas se alinean de forma bit-exacta a la rejilla de block-floating-point de TT-NN (`ttnn.bfloat4_b` y `ttnn.bfloat8_b`), de modo que el runtime de Tenstorrent los empaqueta sin perdida adicional de cuantizacion.
+Raon-1-mini-Tenstorrent-Tensix es una version cuantizada del modelo base KRAFTON/Raon-1-mini, publicada por Xylolabs y optimizada para el hardware de IA de Tenstorrent (arquitectura Tensix). El paquete redistribuye los pesos en formatos de punto flotante por bloques (`bfloat4_b` y `bfloat8_b`) que coinciden de forma exacta con la rejilla numerica de `ttnn`, la libreria de bajo nivel de TT-Metal, de modo que las matrices lineales cuantizadas se cargan sin conversion adicional en aceleradores Blackhole y Wormhole.
 
-La relevancia de esta ficha es fundamentalmente de despliegue: permite ejecutar el modelo Raon-1-mini sobre aceleradores Tenstorrent (arquitectura Tensix) empleando el stack tt-metal y TT-NN, evitando la conversion en caliente y el error de redondeo que introduciria un empaquetado generico. La calibracion combina estimacion OBS basada en Hessiana con descenso por coordenadas para minimizar la divergencia respecto a los pesos BF16 originales.
+El modelo resuelve un problema concreto de despliegue: ejecutar un LLM de gran tamano sobre silicio no-GPU con precision reducida y perdida de calidad controlada. El repositorio ocupa 32,7 GB y la carpeta principal empaquetada (BFP4m) pesa 27,392 GB, con una divergencia media de KL frente a BF16 de 0,063145 y un Top-1 del 89,52 %. La licencia es Apache 2.0 y el pipeline declarado es `text-generation`.
 
-El modelo base es de tipo text-generation y la distribucion hereda la licencia Apache 2.0. El tamano del repositorio es de 32,7 GB, con la carpeta `bfp4m/` ocupando 27,392 GB empaquetados. No se dispone de informacion sobre arquitectura interna, numero de parametros, longitud de contexto ni idiomas en la documentacion proporcionada.
+Su relevancia actual radica en que permite evaluar modelos abiertos sobre hardware alternativo a NVIDIA, con pesos ya adaptados al formato nativo del acelerador y sin necesidad de recompilar el grafo de cuantizacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base KRAFTON/Raon-1-mini) |
+| Arquitectura | no disponible (modelo base transformer, detalles no publicados en la informacion disponible) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bfloat4_b (block-floating-point 4 bits), bfloat8_b (block-floating-point 8 bits), bf16 para normas y embeddings |
+| Tipos de cuantizacion | `bfloat4_b`, `bfloat8_b` (block-floating-point), `bf16` para normas y embeddings |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (BF16 con matrices cuantizadas sobre rejilla TT-NN block-floating-point) |
-| Tamano empaquetado | 27,392 GB (carpeta `bfp4m/`) |
-| Repositorio total | 32,7 GB |
-| Commit del modelo base | `0e4f53b9` |
-| Hardware objetivo | Tenstorrent Tensix (tt-metal / TT-NN) |
+| Formato de pesos | safetensors (BF16 con matrices lineales en rejilla `ttnn.bfloat4_b` / `ttnn.bfloat8_b`) |
 
 ## Arquitectura y entrenamiento
 
-La distribucion no documenta la arquitectura interna del modelo base; la model card solo indica que se trata de KRAFTON/Raon-1-mini y que la relacion es de cuantizacion. La innovacion tecnica de esta publicacion reside en el proceso de cuantizacion post-entrenamiento, no en el entrenamiento del modelo.
+No se dispone de informacion sobre la arquitectura interna del modelo base KRAFTON/Raon-1-mini en la documentacion proporcionada. La model card de esta variante solo describe el proceso de cuantizacion: se aplica GPTQ con correccion OBS (Optimal Brain Surgeon) para proyectar los pesos lineales sobre la rejilla de punto flotante por bloques de Tenstorrent.
 
-El esquema de precision es mixto y selectivo por capas: las matrices gate/up de la MLP y de los expertos en capas intermedias se cuantizan a `bfloat4_b`; las proyecciones `down_proj`, los expertos compartidos, la atencion y las primeras y ultimas cuatro capas se mantienen en `bfloat8_b`; y las normas y los embeddings permanecen en `bf16`. La calibracion emplea estimacion OBS con informacion de Hessiana combinada con descenso por coordenadas. El resultado reportado es una divergencia media KL frente a BF16 de 0,063145 y un Top-1 del 89,52% en la carpeta `bfp4m/`. No se dispone de datos sobre tokens de entrenamiento, composicion del dataset ni fases de RLHF o DPO del modelo base.
+La estrategia de precision es mixta y selectiva. Las capas gate/up de MLP y los expertos de capas intermedias usan `bfloat4_b`; las proyecciones `down_proj`, los expertos compartidos, las primeras y ultimas cuatro capas y la atencion usan `bfloat8_b`; las normas y los embeddings permanecen en `bf16`. La mencion a "expertos" y "expertos compartidos" sugiere una arquitectura de mezcla de expertos (MoE), aunque el numero de expertos y parametros activos no se detalla.
+
+La cuantizacion se publica con metricas de fidelidad: KL medio frente a BF16 de 0,063145 y Top-1 del 89,52 %. El repositorio incluye la carpeta `bfp4m/` como unica variante empaquetada en esta release inicial (2026-12-04).
 
 ## Capacidades
 
-- Generacion de texto: el pipeline declarado es text-generation, por lo que hereda las capacidades generativas del modelo base KRAFTON/Raon-1-mini.
-- Inferencia en hardware Tenstorrent: los pesos se cargan directamente con TT-NN usando los tipos `ttnn.bfloat4_b` y `ttnn.bfloat8_b` sin recuantizacion adicional.
-- Compatibilidad con transformers: la model card indica que las carpetas pueden cargarse tambien con la libreria `transformers`.
-- Cuantizacion selectiva por capas: permite mantener capas sensibles (primeras y ultimas, atencion, normas) en mayor precision para preservar calidad.
-- Tool calling, agentes, razonamiento multi-paso, vision o audio: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
+- Generacion de texto autoregresiva (pipeline `text-generation`).
+- Ejecucion nativa en aceleradores Tenstorrent Tensix mediante TT-NN y TT-Metal.
+- Carga directa con `transformers` o con el stack TT-NN, segun indica la model card.
+- Capacidades de razonamiento, codigo, matematicas o vision: no disponibles en la informacion proporcionada.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible (el campo de idiomas no esta declarado).
+- Modo de razonamiento extendido (etiquetas think): no disponible.
 
 ## Casos de uso
 
-- Despliegue en aceleradores Tenstorrent: cargar la carpeta `bfp4m/` con TT-NN para servir el modelo sobre hardware Tensix sin pasar por una conversion de cuantizacion en tiempo de carga, aprovechando que las matrices ya estan alineadas a la rejilla nativa.
-- Evaluacion de calidad de cuantizacion: usar el par (modelo BF16 original, pesos `bfp4m/`) para medir el impacto de BFP4/BFP8 sobre tareas concretas partiendo de la KL media de 0,063 y el Top-1 del 89,52% como referencia.
-- Servicio de generacion de texto en entornos con aceleradores Tenstorrent: integrar el modelo en un backend de text-generation para cargas de trabajo donde el hardware disponible es Tensix en lugar de GPU convencional.
-- Investigacion en cuantizacion post-entrenamiento: reproducir el pipeline de tensix-bfp-gptq (OBS con Hessiana y descenso por coordenadas) sobre otros modelos para estudiar el compromiso precision-tamano.
-- Prototipado con transformers: cargar los safetensors con `transformers` para validar prompts y comportamiento antes de pasar al runtime TT-NN en produccion.
-- Benchmarking de hardware: comparar throughput y latencia de la misma carpeta `bfp4m/` entre TT-NN y una ejecucion de referencia en BF16 para cuantificar la ganancia del empaquetado nativo.
-- Distribucion de modelos en infraestructura propia: al ser Apache 2.0, permite empaquetar y redistribuir los pesos cuantizados dentro de productos y servicios internos.
+- Inferencia en aceleradores Tenstorrent: cargar la carpeta `bfp4m/` con `tensix-runner` y servir generacion de texto sobre tarjetas Blackhole o Wormhole, aprovechando que los pesos ya estan en la rejilla `ttnn.bfloat4_b`/`ttnn.bfloat8_b` sin conversion en tiempo de carga.
+- Evaluacion de calidad de cuantizacion: usar las metricas KL y Top-1 publicadas (0,063145 y 89,52 %) como referencia para comparar variantes BFP4/BFP8 frente al modelo base en BF16 en tareas de generacion.
+- Despliegue con restricciones de memoria: la variante empaquetada ocupa 27,392 GB frente a los 32,7 GB del repositorio completo, lo que reduce la huella de almacenamiento y de memoria en entornos con presupuesto ajustado.
+- Prototipado de pipelines de texto en entornos de investigacion con hardware no-GPU: integrar el modelo via `transformers` para validar prompts y flujos antes de portar la inferencia a TT-NN.
+- Benchmarking de silicio alternativo: medir throughput y latencia de un LLM cuantizado en Tensix para comparar con despliegues en GPU, usando el mismo modelo base como referencia.
+- Fine-tuning o adaptacion posterior: al estar bajo Apache 2.0 y en safetensors, el modelo puede servir como punto de partida para ajustes o para generar nuevas variantes de cuantizacion con el tooling `tensix-bfp-gptq`.
 
 ## Benchmarks y rendimiento
 
-La model card solo reporta metricas de fidelidad de la cuantizacion respecto a BF16, no benchmarks de tareas estandar (MMLU, HumanEval, GSM8K, etc.).
+La unica metrica publicada en la informacion disponible es la fidelidad de la cuantizacion frente a BF16:
 
 | Metrica | Valor |
 |---|---|
-| KL media frente a BF16 | 0,063145 |
-| Top-1 | 89,52% |
-| Tamano empaquetado (`bfp4m/`) | 27,392 GB |
+| KL medio frente a BF16 | 0,063145 |
+| Top-1 | 89,52 % |
+| Tamano empaquetado (BFP4m) | 27,392 GB |
 
-No se han publicado resultados de benchmarks de tareas en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica en el sentido convencional; el destino es memoria del acelerador Tenstorrent. El peso empaquetado de la carpeta `bfp4m/` es de 27,392 GB.
-- GPU recomendadas: no disponible; el hardware objetivo es Tenstorrent Tensix (tt-metal / TT-NN), no GPU CUDA.
-- GPU de consumo: no disponible para el formato cuantizado; la carga con `transformers` requeriria memoria suficiente para los safetensors BF16, cuyo tamano total no se detalla.
-- Opciones de despliegue: TT-NN (tipos `ttnn.bfloat4_b` / `ttnn.bfloat8_b`) mediante tensix-bfp-gptq y tensix-runner; `transformers` para carga directa.
-- Latencia y throughput: no disponible.
+- VRAM/memoria estimada: no disponible de forma explicita; el paquete empaquetado ocupa 27,392 GB, por lo que se requiere al menos esa cantidad de memoria del acelerador o del sistema para cargar los pesos completos.
+- GPU recomendadas: no aplica de forma nativa; el modelo esta orientado a aceleradores Tenstorrent Tensix (Blackhole, Wormhole). Puede cargarse con `transformers` en GPU, pero sin las ventajas del formato nativo.
+- Compatibilidad con GPU de consumo: no disponible; el tamano de 27,392 GB empaquetado supera la memoria de la mayoria de GPU consumer.
+- Opciones de despliegue: TT-NN / TT-Metal mediante `tensix-runner`, y `transformers` para carga generica. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria ni datos de rendimiento que permitan una comparacion rigurosa.
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Xylolabs/Raon-1-mini-Tenstorrent-Tensix | no disponible | no disponible | safetensors BFP4/BFP8 para Tensix | apache-2.0 | Hugging Face |
+| KRAFTON/Raon-1-mini (base) | no disponible | no disponible | safetensors (BF16) | no disponible en la informacion | Hugging Face |
+| Otras variantes cuantizadas de Raon-1-mini | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos suficientes para comparar con alternativas de la misma categoria (mismo tamano o misma tarea) en parametros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion introduce perdida de calidad: la KL media de 0,063145 y el Top-1 del 89,52% implican una divergencia no nula respecto al modelo BF16 original.
-- La distribucion esta pensada para hardware Tenstorrent; fuera de TT-NN el beneficio del formato block-floating-point se pierde y la carga con `transformers` puede requerir conversion.
-- No se documentan sesgos, riesgo de alucinacion ni limitaciones de idioma del modelo base en la informacion disponible; deben consultarse en la model card de KRAFTON/Raon-1-mini.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base por si existieran terminos adicionales.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion de la comunidad.
-- Los pesos dependen del commit `0e4f53b9` del modelo base; cambios en el modelo original pueden invalidar la correspondencia bit-exacta.
+- La cuantizacion introduce perdida de calidad medible: KL medio de 0,063145 y Top-1 del 89,52 % frente a BF16.
+- El modelo esta disenado para la rejilla numerica de TT-NN; usarlo fuera de Tenstorrent puede requerir conversion de pesos y perder las ventajas de rendimiento.
+- No se declaran idiomas soportados, por lo que el comportamiento multilingue no esta garantizado.
+- No hay informacion sobre sesgos, riesgo de alucinacion ni evaluaciones de seguridad en la documentacion proporcionada.
+- La licencia Apache 2.0 permite uso comercial, pero el proyecto es una iniciativa comunitaria independiente y no esta afiliado ni respaldado por Tenstorrent Inc.; las marcas Tenstorrent, Tensix, Blackhole y Wormhole pertenecen a Tenstorrent Inc.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en produccion.
+- La fecha de creacion indicada (2026-12-03) y la actualizacion (2026-12-16) deben verificarse antes de adoptar el modelo en un entorno productivo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Raon-1-mini-Tenstorrent-Tensix
+- Hugging Face: https://huggingface.co/Xylolabs/Raon-1-mini-Tenstorrent-Tensix
 - Modelo base: https://huggingface.co/KRAFTON/Raon-1-mini
-- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Repositorio tensix-runner: https://github.com/XylolabsInc/tensix-runner
+- Repositorio de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Runner de inferencia: https://github.com/XylolabsInc/tensix-runner

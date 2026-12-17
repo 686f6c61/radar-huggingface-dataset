@@ -45,5 +45,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Translate Text Quickstart - DeepL Documentation - DeepL Translator",
+      "url": "https://developers.deepl.com/docs/translate/translate-text-quickstart",
+      "snippet": "In this tutorial, you’ll translate your first text with the DeepL API, then batch several strings into a single request. By the end, you’ll …"
+    }
+  ]
 }

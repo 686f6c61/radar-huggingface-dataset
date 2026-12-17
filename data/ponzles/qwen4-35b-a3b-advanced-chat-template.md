@@ -2,50 +2,50 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Advanced-Chat-Template es un repositorio de plantilla de chat (chat template) en formato Jinja publicado por el usuario ponzles sobre el modelo base Qwen/Qwen4-35B-A3B. No se trata de un modelo de pesos completo, sino de un artefacto de configuracion conversacional: el repositorio tiene un tamano de 0.0 GB y las etiquetas lo identifican explicitamente como `chat-template`, `jinja`, `agentic`, `tool-use` y `reasoning`. Su funcion es definir como se formatean los turnos de conversacion, las llamadas a herramientas y los bloques de razonamiento antes de pasarlos al modelo base.
+`ponzles/Qwen4-35B-A3B-Advanced-Chat-Template` es una plantilla de chat (chat template) en formato Jinja2 para el modelo base `Qwen/Qwen4-35B-A3B`, publicada por el usuario ponzles en Hugging Face. No se trata de un modelo de pesos: el repositorio ocupa 0,0 GB y su `library_name` es `transformers`, con el tag `chat-template`, lo que indica que contiene la lógica de formateo de conversaciones (roles, tool calling, razonamiento y modo agéntico) que se aplica al modelo base durante la inferencia.
 
-El modelo subyacente, Qwen4-35B-A3B, es un modelo multimodal de tipo image-text-to-text de la familia Qwen, segun indican los tags y el pipeline declarado. La nomenclatura "35B-A3B" sugiere una arquitectura de mezcla de expertos (MoE) con aproximadamente 35 mil millones de parametros totales y unos 3 mil millones de parametros activos por token, aunque estos datos no se confirman en la informacion disponible. El autor declara el modelo base como relacion `finetune`, lo que indica que la plantilla se ha ajustado especificamente para el comportamiento conversacional de ese checkpoint.
+La plantilla está diseñada para habilitar flujos conversacionales avanzados sobre Qwen4-35B-A3B: uso de herramientas (tool-use), razonamiento multi-paso (reasoning), soporte agéntico y compatibilidad con LM Studio y endpoints compatibles con la API de OpenAI. El pipeline declarado es `image-text-to-text`, coherente con un modelo base multimodal, y la licencia es Apache 2.0.
 
-La relevancia de este repositorio es practica: las plantillas de chat correctas son criticas para que los modelos con soporte de tool calling y razonamiento multi-paso funcionen de forma fiable en entornos agenticos y en herramientas como LM Studio. Una plantilla mal disenada degrada el rendimiento del modelo aunque los pesos sean correctos. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que es un artefacto muy reciente y sin validacion comunitaria.
+Su relevancia radica en que las plantillas de chat determinan cómo se serializan los turnos, las llamadas a herramientas y los bloques de razonamiento; una plantilla bien construida es crítica para que el modelo base funcione correctamente en entornos agénticos y de tool calling. El repositorio tiene 11 likes y 0 descargas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Plantilla de chat Jinja sobre modelo base Qwen4-35B-A3B (arquitectura del base no disponible en detalle) |
-| Parametros totales | No disponible (el nombre sugiere ~35B en el modelo base, sin confirmar) |
-| Parametros activos | No disponible (el nombre sugiere ~3B activos, sin confirmar) |
+| Arquitectura | Plantilla de chat Jinja2 (no es un modelo de pesos); el modelo base Qwen4-35B-A3B es presumiblemente un transformer MoE segun su nomenclatura, dato no confirmado en la informacion disponible |
+| Parametros totales | No disponible (el repositorio no contiene pesos; el nombre del modelo base sugiere 35B totales) |
+| Parametros activos | No disponible (el nombre del modelo base sugiere A3B, es decir, 3B activos, sin confirmar) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el repositorio no contiene pesos) |
+| Tipos de cuantizacion | No disponible |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No aplica: repositorio de plantilla Jinja, sin pesos (0.0 GB) |
+| Formato de pesos | No aplica (repositorio de plantilla Jinja2, 0,0 GB); el modelo base usa formatos no especificados |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no contiene pesos ni un proceso de entrenamiento propio. Es un artefacto de configuracion que define la plantilla de conversacion en Jinja para el modelo base Qwen/Qwen4-35B-A3B. Las etiquetas `agentic`, `tool-use`, `reasoning` y `conversational` indican que la plantilla esta disenada para estructurar turnos de usuario y asistente, bloques de razonamiento (etiquetas think) y llamadas a herramientas en formato function calling. La etiqueta `lm-studio` sugiere compatibilidad con ese entorno de inferencia local.
+El artefacto publicado es una plantilla de chat en Jinja2, no una red neuronal. Su funcionamiento consiste en transformar una lista de mensajes (system, user, assistant, tool) en el prompt exacto que espera el modelo base Qwen4-35B-A3B, incluyendo la delimitación de turnos, los bloques de razonamiento (etiquetas think) y la estructura de las llamadas y respuestas de herramientas.
 
-No se dispone de informacion sobre el proceso de ajuste del modelo base, el volumen de datos de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO. Tampoco se detalla si el modelo base emplea atencion lineal, decodificacion especulativa u otras innovaciones. Toda la informacion tecnica sobre la arquitectura interna del modelo subyacente debe consultarse en la model card oficial de Qwen/Qwen4-35B-A3B.
+La model card incluye etiquetas que describen su propósito: `chat-template`, `jinja`, `agentic`, `tool-use`, `reasoning`, `lm-studio`, `conversational` y `qwen4`. El campo `base_model_relation: finetune` aparece en los metadatos, aunque al tratarse de una plantilla y no de pesos, no hay información sobre datos de entrenamiento, número de tokens, composición del dataset ni procesos de RLHF o DPO. No se dispone de detalles sobre innovaciones técnicas del modelo base en la información proporcionada.
 
 ## Capacidades
 
-- Formateo de conversaciones multi-turno mediante plantilla Jinja, con separacion de roles usuario, asistente y sistema.
-- Soporte de tool calling y function calling, segun las etiquetas `tool-use` y `agentic`.
-- Estructuracion de bloques de razonamiento mediante etiquetas think, segun la etiqueta `reasoning`.
-- Compatibilidad con flujos agenticos de varios pasos, al definir el formato de las llamadas a herramientas y sus resultados.
-- Integracion con LM Studio, segun la etiqueta `lm-studio`.
-- Capacidad multimodal heredada del modelo base image-text-to-text (procesamiento de imagen y texto), aunque la plantilla en si no anade capacidades.
-- Idiomas soportados: no disponible en la informacion proporcionada.
+- Formateo de conversaciones multi-turno con roles system, user, assistant y tool.
+- Soporte de tool calling / function calling mediante la serialización estructurada de llamadas y respuestas de herramientas.
+- Soporte de flujos agénticos y razonamiento multi-paso, con etiquetas think para separar el razonamiento de la respuesta final.
+- Compatibilidad con LM Studio y con endpoints compatibles con la API de OpenAI (`endpoints_compatible`).
+- Integración con la librería `transformers` mediante el mecanismo estándar de chat templates.
+- Capacidad multimodal heredada del pipeline `image-text-to-text` del modelo base (la plantilla no añade capacidades por sí misma).
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue de agentes con tool calling: la plantilla define el formato exacto de las llamadas a funciones y de sus resultados, lo que permite que el modelo base invoque herramientas de forma consistente en pipelines agenticos.
-- Razonamiento multi-paso con trazas: al estructurar los bloques de razonamiento con etiquetas think, facilita separar el razonamiento interno de la respuesta final en aplicaciones de analisis.
-- Uso en LM Studio: la etiqueta `lm-studio` indica que la plantilla esta pensada para cargarse directamente en ese entorno de inferencia local, simplificando pruebas de conversacion sin escribir codigo de formateo.
-- Integracion en transformers: al ser una plantilla Jinja compatible con la libreria `transformers`, se puede aplicar con `apply_chat_template` en scripts de Python para generar prompts correctos.
-- Evaluacion de modelos conversacionales: sirve como referencia para comparar como distintos formatos de plantilla afectan al comportamiento del modelo base en tareas de dialogo.
-- Prototipado de asistentes multimodales: dado que el modelo base es image-text-to-text, la plantilla permite construir conversaciones que combinan imagenes y texto con un formato de turnos consistente.
-- Estandarizacion de prompts en produccion: centralizar el formato de los mensajes en una plantilla versionada reduce errores de formato entre equipos y entornos.
+- Atención al cliente automatizada: la plantilla estructura conversaciones multi-turno con historial y roles, permitiendo que el modelo base mantenga contexto entre turnos en un servicio de chat.
+- Agentes con uso de herramientas: al serializar correctamente las llamadas a funciones, el modelo base puede invocar APIs externas (búsqueda, bases de datos, calculadoras) dentro de un bucle agéntico.
+- Asistentes de código en IDE: la plantilla facilita la integración con LM Studio o endpoints OpenAI-compatibles para autocompletado y explicación de código con tool calling.
+- Pipelines de razonamiento explícito: las etiquetas think permiten separar el razonamiento interno de la respuesta final, útil en tareas de matemáticas o análisis donde se quiere auditar el proceso.
+- Despliegue local en LM Studio: la etiqueta `lm-studio` indica que la plantilla está pensada para cargarse directamente en LM Studio para pruebas y uso personal.
+- Integración en servicios compatibles con OpenAI: el tag `endpoints_compatible` permite usar la plantilla en servidores que exponen la API de chat completions, facilitando la migración desde otros proveedores.
+- Evaluación comparativa de plantillas: investigadores pueden usar esta plantilla como referencia para medir el impacto del formateo en el rendimiento del modelo base en tareas agénticas.
 
 ## Benchmarks y rendimiento
 
@@ -53,27 +53,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El repositorio no contiene pesos (0.0 GB), por lo que no requiere VRAM propia: la plantilla se aplica en CPU o en el mismo proceso que ejecuta el modelo base.
-- Los requisitos de hardware dependen integramente del modelo base Qwen4-35B-A3B. Con ~35B parametros totales y ~3B activos (segun el nombre, sin confirmar), la VRAM necesaria para inferencia en precision completa seria elevada; las cuantizaciones reducidas serian necesarias para GPU de consumo.
-- GPU recomendadas: no disponible en la informacion proporcionada; depende del modelo base.
-- Opciones de despliegue: `transformers` (declarado como libreria), LM Studio (segun etiqueta) y, previsiblemente, cualquier runtime que acepte plantillas Jinja de chat, como vLLM o llama.cpp, aunque esto no se confirma en la informacion.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible para la plantilla (no contiene pesos). Para el modelo base Qwen4-35B-A3B, la VRAM dependería del tamaño real y la cuantización, datos no proporcionados.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: LM Studio (etiqueta explícita), `transformers` (librería declarada) y servidores compatibles con la API de OpenAI (`endpoints_compatible`). vLLM, llama.cpp, Ollama o TGI no se mencionan en la información disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de plantillas de chat ni datos de rendimiento del modelo base que permitan una comparacion rigurosa.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ponzles/Qwen4-35B-A3B-Advanced-Chat-Template | Plantilla Jinja2 | No aplica (0,0 GB) | No disponible | Apache 2.0 | Hugging Face |
+| Plantilla de chat oficial de Qwen | Plantilla Jinja2 | No aplica | No disponible | Apache 2.0 (segun Qwen) | Incluida en el repo del modelo base |
+| Plantillas de chat de Llama 3 | Plantilla Jinja2 | No aplica | No disponible | Licencia Llama | Incluida en el repo del modelo base |
+
+La comparativa con alternativas concretas no está disponible en la información proporcionada; las filas de Qwen y Llama son referencias genéricas de categoría y no deben tomarse como datos verificados en esta búsqueda.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos: no es un modelo ejecutable por si mismo, sino una plantilla que requiere el modelo base Qwen/Qwen4-35B-A3B.
-- Sin descargas ni likes: no hay evidencia de validacion por parte de la comunidad; conviene revisar el contenido de la plantilla antes de usarla en produccion.
-- La plantilla puede no ser compatible con versiones futuras del modelo base o de la libreria `transformers` si cambia el formato esperado de las etiquetas.
-- Riesgo de alucinacion y sesgos: heredados del modelo base; no se documentan en la informacion disponible.
-- Idiomas soportados: no disponible; la cobertura multilingue depende del modelo base.
-- Licencia Apache 2.0: permite uso comercial, pero debe verificarse que la licencia del modelo base sea compatible en el contexto de despliegue.
-- No se documentan limitaciones de contexto ni caveats especificos de produccion en la informacion proporcionada.
+- El repositorio no contiene pesos: es una plantilla de chat y no puede ejecutarse por sí solo; requiere el modelo base Qwen4-35B-A3B.
+- Sesgos conocidos: no disponibles; dependen del modelo base.
+- Riesgo de alucinación: no evaluado en la información proporcionada; depende del modelo base.
+- Limitaciones de contexto o idioma: no disponibles.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base Qwen4-35B-A3B, que no se detalla en la información proporcionada.
+- Caveat para producción: al ser una plantilla de un autor individual con 0 descargas, no hay evidencia de uso en producción ni de mantenimiento continuado; se recomienda validar el formateo frente a la plantilla oficial del modelo base.
+- El campo `base_model_relation: finetune` es inconsistente con la naturaleza de plantilla del repositorio; conviene tratarlo con cautela.
+- No se especifican versiones mínimas de `transformers` ni de Jinja2 necesarias para cargar la plantilla.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ponzles/Qwen4-35B-A3B-Advanced-Chat-Template
+- Repositorio en Hugging Face: https://huggingface.co/ponzles/Qwen4-35B-A3B-Advanced-Chat-Template
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- No se han encontrado otros enlaces (papers, blogs, repos o demos) en la información proporcionada.

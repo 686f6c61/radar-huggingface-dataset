@@ -5,7 +5,7 @@
   "author": "dimitarpg13",
   "url": "https://huggingface.co/dimitarpg13/semsimula-ladder-live-code-d384-l4-none-norc-sr2",
   "created_at": "2026-11-01T16:28:38.000Z",
-  "updated_at": "2026-12-03T22:01:25.000Z",
+  "updated_at": "2026-12-16T11:34:45.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -52,7 +52,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 712,
+  "downloads_30d": 711,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -79,9 +79,24 @@
   ],
   "sources": [
     {
-      "title": "JavaScript library - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/JavaScript_library",
-      "snippet": "A JavaScript library is a library of pre-written JavaScript code that allows for easier development of JavaScript-based applications, …Read more"
+      "title": "How To Screen Share On TikTok Live - Full Guide",
+      "url": "https://www.youtube.com/watch?v=z7NJ1Or94aU",
+      "snippet": "Oct 12, 2024 · Learn how to screen share on tiktok live in this video. For more videos like this then please leave a like.GuideRealm is …"
+    },
+    {
+      "title": "TIKTOK UPDATES| TIKTOK LIVE #tiktoktutorials #tiktokupdates …",
+      "url": "https://www.tiktok.com/@vidabonita11/video/7250147124560530730",
+      "snippet": "Jun 29, 2023 · TIKTOK UPDATES| TIKTOK LIVE #tiktoktutorials #tiktokupdates #tiktoktips #newupdates Dual Camera - Now you …"
+    },
+    {
+      "title": "How to Use Dual Camera on TikTok Live (Step‑by‑Step Guide) | TikTok",
+      "url": "https://www.tiktok.com/@tiktoklive_uk/video/7200677954270006534",
+      "snippet": "Feb 16, 2023 · 1960 Likes, 154 Comments. TikTok video from TikTok LIVE UK (@tiktoklive_uk): “Learn how to turn on and use the …"
+    },
+    {
+      "title": "How to split screen on TikTok live? - clrn.org",
+      "url": "https://www.clrn.org/how-to-split-screen-on-tiktok-live/",
+      "snippet": "Jul 2, 2025 · TikTok has rapidly evolved from a short-form video platform to a robust live-streaming environment. One of its more …"
     }
   ]
 }

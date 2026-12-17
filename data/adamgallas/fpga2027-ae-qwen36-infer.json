@@ -5,7 +5,7 @@
   "author": "adamgallas",
   "url": "https://huggingface.co/adamgallas/fpga2027-ae-qwen36-infer",
   "created_at": "2026-12-16T05:44:45.000Z",
-  "updated_at": "2026-12-16T13:02:21.000Z",
+  "updated_at": "2026-12-16T14:19:25.000Z",
   "license": "mixed-see-license-file",
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -17,6 +17,7 @@
     "gptq",
     "base_model:Qwen/Qwen3.6-35B-A3B",
     "base_model:finetune:Qwen/Qwen3.6-35B-A3B",
+    "doi:10.57967/hf/12496",
     "license:other",
     "region:us"
   ],

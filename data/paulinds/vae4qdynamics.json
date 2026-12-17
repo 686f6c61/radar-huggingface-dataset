@@ -5,7 +5,7 @@
   "author": "PaulinDS",
   "url": "https://huggingface.co/PaulinDS/VAE4QDynamics",
   "created_at": "2026-11-26T14:13:31.000Z",
-  "updated_at": "2026-12-11T13:25:23.000Z",
+  "updated_at": "2026-12-14T09:49:55.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -22,6 +22,7 @@
     "variational-autoencoder",
     "interpretable-machine-learning",
     "dataset:PaulinDS/VAE4QDynamics",
+    "arxiv:2612.18565",
     "license:apache-2.0",
     "region:us"
   ],

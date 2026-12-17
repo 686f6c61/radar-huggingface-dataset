@@ -2,96 +2,97 @@
 
 ## Resumen
 
-Inkling-2-Mini Uncensored + pi adapter (effort high) es una fusión de pesos publicada por el usuario paralaif sobre el modelo multimodal Inkling-2-Mini en su variante sin censura. El resultado combina el modelo base abliterado de RX5950XT con un adaptador LoRA entrenado por harness-hub mediante aprendizaje por refuerzo (TRL AsyncGRPO) para que el modelo funcione como motor del agente de programación pi con nivel de razonamiento alto. El objetivo declarado es mejorar la eficiencia del agente en tareas de terminal reduciendo el número de llamadas a herramientas y tokens consumidos.
+Inkling-2-Mini-Uncensored-pi-Strata es un modelo multimodal de texto e imagen derivado de Inkling-2-Mini, publicado por el usuario paralaif como un archivo `.strata` v1.1 (formato propietario del motor Strata, no compatible con safetensors, GGUF, vLLM, llama.cpp, Ollama ni transformers). El modelo resulta de fusionar el adaptador LoRA `harness-hub/Inkling-2-Mini-pi-adapted` (entrenado con RL, TRL AsyncGRPO, para el agente de programacion pi con esfuerzo de razonamiento `high`) sobre la base `RX5950XT/Inkling-2-Mini-Uncensored-Strata` en cuantizacion SQ-15, pensada para tarjetas de 16 GB de VRAM.
 
-La particularidad principal es el formato: no se distribuye en safetensors ni GGUF, sino como un fichero `.strata` v1.1 propietario del motor Strata, lo que lo hace incompatible con vLLM, llama.cpp, Ollama y transformers. El repositorio ocupa 15 GB e incluye un módulo de visión de 0,64 GB sin modificar, el tokenizador y la plantilla de chat oficiales. La arquitectura subyacente es un modelo image-text-to-text con mezcla de expertos, un drafter DSpark para decodificación especulativa y 24 capas, según los nombres de tensores descritos en la model card.
+La relevancia de esta ficha es acotada: el artefacto solo es utilizable dentro del ecosistema Strata (version 0.2.22 o posterior, motor Inkling 0.1.69) y su proposito es servir el adaptador sin que el motor tenga que soportar LoRA en tiempo de ejecucion. El autor reporta que el adaptador eleva Terminal-Bench 2.1 del 44,2 % al 56,9 % con un limite de una hora por tarea, atribuyendo la mejora a un menor numero de llamadas a herramientas y de tokens, no a una mayor capacidad sin limite de tiempo.
 
-La relevancia es acotada: se trata de una publicación de nicho para usuarios del motor Strata en tarjetas de 16 GB, con licencia Apache 2.0 y cero descargas en el momento de la ficha. No aporta innovaciones de arquitectura propias, sino un procedimiento de fusión cuidadoso que preserva el cambio del LoRA en matrices cuantizadas a 8 bits, un detalle técnico poco habitual.
+El repositorio ocupa 15,0 GB e incluye el archivo principal de 14,35 GB, el modulo de vision oficial de 0,64 GB, el tokenizador, la plantilla de chat y el script de fusion. No se dispone de datos sobre idiomas soportados, parametros ni contexto maximo en la informacion proporcionada, salvo la referencia a `--max-context 98304` en las instrucciones de ejecucion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal image-text-to-text con mezcla de expertos y drafter DSpark (decodificacion especulativa) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | hasta 98.304 tokens en la configuracion probada (`--max-context 98304`) |
-| Tipos de cuantizacion | Q8_ROW (int8 por fila con escala f32 absmax/127) y BF16 en las proyecciones de atencion; fichero `.strata` SQ-15 de 14,35 GB |
-| Idiomas soportados | no disponible |
+| Arquitectura | No disponible (se mencionan 24 capas, proyecciones de atencion y "expertos", lo que sugiere arquitectura MoE, sin confirmar) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | 98.304 tokens (valor de `--max-context` usado en las pruebas del autor; no confirmado como maximo del modelo) |
+| Tipos de cuantizacion | SQ-15 (formato `.strata`); matrices internas en BF16 y Q8_ROW (int8 con una escala f32 por fila, absmax/127) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.strata` v1.1 (exclusivo del motor Strata); no compatible con safetensors, GGUF ni transformers |
+| Formato de pesos | `.strata` v1.1 (propietario del motor Strata); no es safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Inkling-2-Mini, un transformer multimodal con mezcla de expertos y 24 capas. El adaptador fusionado es un PEFT LoRA con rango 32 y alpha 64 aplicado únicamente a las proyecciones de atención `wq_du`, `wk_dv`, `wv_dv` y `wo_ud` de las 24 capas, es decir, 96 matrices. El adaptador se entrenó con aprendizaje por refuerzo mediante TRL AsyncGRPO para operar como modelo de fondo del agente pi con esfuerzo de razonamiento alto. Los autores del adaptador reportan una mejora en Terminal-Bench 2.1 del 44,2% al 56,9% con un límite de una hora por tarea, atribuida a la reducción de llamadas a herramientas y tokens, no a una mayor capacidad con tiempo ilimitado.
+La informacion disponible describe el proceso de fusion, no la arquitectura completa del modelo base. El adaptador es un PEFT LoRA con rango r = 32 y alpha = 64 aplicado exclusivamente a las proyecciones de atencion `wq_du`, `wk_dv`, `wv_dv` y `wo_ud` de las 24 capas (96 matrices en total). La fusion consiste en sumar `2 · B·A` a esas matrices y reescribirlas en el formato que ya usaba el archivo `.strata`; el resto de bytes (expertos, borrador DSpark, embeddings) permanece identico y el tamano del archivo no cambia.
 
-La fusión tiene un detalle técnico relevante: en las matrices cuantizadas a 8 bits, el cambio del LoRA representa aproximadamente el 0,15% del peso, por debajo de un paso de int8, de modo que sumarlo sobre los valores dequantizados lo eliminaría por completo (medido: 0% superviviente). Por eso el script reconstruye esas matrices desde los pesos completos en precisión original, usando thinkingmachines/Inkling-2-Mini para las matrices no editadas y OpenUncensored/Inkling-2-Mini-Uncensored para las 20 matrices `wo_ud` de las capas 4 a 23 modificadas por el proceso de abliteración. Tras la fusión, el cambio del LoRA está presente al 100% en las matrices de 8 bits y aproximadamente al 70% en las BF16. El resto de bytes (expertos, drafter DSpark, embeddings) son idénticos al fichero de origen.
+El detalle tecnico mas relevante es el tratamiento de las matrices cuantizadas en 8 bits (Q8_ROW): como el cambio del LoRA representa aproximadamente el 0,15 % del peso, muy por debajo de un paso de int8, sumarlo sobre los valores desquantizados y redondear de nuevo lo eliminaria por completo (el autor midio que sobrevivia el 0 %). Por eso se parte del peso en precision completa de `thinkingmachines/Inkling-2-Mini` para las matrices no editadas y de `OpenUncensored/Inkling-2-Mini-Uncensored` (commit `4e5f06d7`) para las 20 matrices `wo_ud` de las capas 4 a 23 modificadas por el proceso de "uncensoring". Tras la fusion, el autor verifica que el cambio completo del LoRA esta presente en las matrices de 8 bits (ganancia aproximada de 1,0 frente a `2 · B·A`) y alrededor del 70 % en las BF16, perdida habitual en cualquier fusion en bf16. El adaptador se entreno con aprendizaje por refuerzo (TRL AsyncGRPO) para el agente pi con esfuerzo `high`.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal: acepta entrada de imagen y texto (pipeline image-text-to-text) gracias al módulo de visión oficial incluido sin cambios.
-- Razonamiento con nivel de esfuerzo configurable: el adaptador está entrenado para esfuerzo `high`; el nivel se selecciona por petición con `reasoning_effort` o como valor por defecto del servidor.
-- Uso como agente de programación: diseñado específicamente para el agente pi en tareas de terminal, con énfasis en reducir llamadas a herramientas y consumo de tokens.
-- Tool calling y function calling: expuesto mediante la API Chat Completions de Strata, con soporte declarado de `supportsReasoningEffort` y `max_tokens`.
-- Razonamiento multi-paso dentro de un bucle de agente, con contexto de hasta 98.304 tokens.
-- Variante sin censura: los pesos derivan de un modelo abliterado, orientado a reducir rechazos en contenido que los modelos alineados estándar bloquean.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generacion de texto conversacional y multimodal de entrada imagen-texto (pipeline `image-text-to-text`), con modulo de vision oficial incluido en el repositorio.
+- Razonamiento con niveles de esfuerzo configurables (`reasoning_effort`); el adaptador esta entrenado especificamente para `high`.
+- Uso como agente de programacion (coding agent) dentro del harness pi, con capacidad de invocar herramientas y ejecutar tareas de varios pasos.
+- Soporte de tool calling a traves de la API Chat Completions de Strata (el adaptador no se entreno con la API Responses).
+- Capacidades multilingues: no disponible.
+- Modo "uncensored" / abliterated: el modelo base ha sido modificado para reducir rechazos, con implicaciones que se detallan en limitaciones.
 
 ## Casos de uso
 
-- Agente de programación en terminal: integrado con pi mediante la API Chat Completions de Strata en `http://127.0.0.1:8081/v1`, el modelo ejecuta tareas acotadas en el tiempo con menos llamadas a herramientas, que es exactamente el escenario para el que se entrenó el adaptador.
-- Automatización de tareas de CI/CD con límite temporal: al priorizar la eficiencia en tokens y llamadas, encaja en pipelines donde cada paso tiene un presupuesto de tiempo y coste definido.
-- Asistencia sobre capturas de pantalla o diagramas: el módulo de visión permite enviar imágenes junto al texto, útil para depurar interfaces o interpretar esquemas técnicos.
-- Procesamiento de repositorios y logs largos: la ventana de 98.304 tokens permite cargar ficheros extensos o trazas de error completas en una sola petición.
-- Investigación sobre alineación y censura: la variante abliterada sirve para estudiar el comportamiento de modelos sin las capas de rechazo habituales, comparándola con el modelo original.
-- Despliegue local en hardware de consumo: con 14,35 GB de pesos y una RTX 5060 Ti de 16 GB más 62 GB de RAM, es viable en una estación de trabajo doméstica sin GPU de datacenter.
-- Experimentación con fusión de LoRA en modelos cuantizados: el script `tools/merge_lora_strata.py` y la metodología documentada sirven como referencia para replicar el proceso con otros adaptadores.
+- Agente de programacion en terminal: el modelo esta entrenado para operar como backend del agente pi con esfuerzo `high`, resolviendo tareas de Terminal-Bench 2.1 con menos llamadas a herramientas y menos tokens que la base, lo que reduce coste y latencia en flujos de trabajo acotados en tiempo.
+- Automatizacion de tareas de desarrollo en local: al caber en una GPU de 16 GB (probado en RTX 5060 Ti 16 GB con 62 GB de RAM del sistema y contexto de 98.304 tokens), permite ejecutar un agente de codigo en una estacion de trabajo sin depender de APIs externas.
+- Asistencia sobre capturas de pantalla o diagramas: el modulo de vision permite alimentar imagenes junto con texto, util para interpretar errores en pantalla, interfaces o documentacion grafica dentro de un flujo de depuracion.
+- Experimentacion con modelos sin censura en investigacion: util para estudiar comportamiento de modelos abliterated en tareas de red teaming o evaluacion de sesgos, siempre dentro del marco legal y etico aplicable.
+- Integracion en pipelines propios mediante la API Chat Completions de Strata (`http://127.0.0.1:8081/v1`), con soporte de `reasoning_effort` y `max_tokens` como campos de compatibilidad.
+- Evaluacion comparativa de adaptadores: el repositorio hermano con el adaptador de esfuerzo `none` permite comparar el efecto del nivel de razonamiento sobre la misma base en tareas de agente.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Modelo base | Con adaptador pi (effort high) | Condiciones |
-|---|---|---|---|
-| Terminal-Bench 2.1 | 44,2% | 56,9% | Limite de una hora por tarea, segun los autores del adaptador |
+El unico dato publicado en la informacion disponible es el reportado por los autores del adaptador:
 
-No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni otras evaluaciones estándar para esta fusión concreta.
+| Benchmark | Base | Con adaptador pi (effort high) | Condiciones |
+|---|---|---|---|
+| Terminal-Bench 2.1 | 44,2 % | 56,9 % | Limite de una hora por tarea |
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks en la informacion disponible. El autor del adaptador atribuye la mejora a un menor numero de llamadas a herramientas y de tokens, no a una mayor capacidad sin limite de tiempo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 14,35 GB para el fichero principal más 0,64 GB del módulo de visión; el fichero SQ-15 está dimensionado para tarjetas de 16 GB.
-- Configuración probada: RTX 5060 Ti de 16 GB con 62 GB de RAM del sistema en Linux, con `--max-context 98304`. Los expertos pueden residir en memoria del sistema.
-- GPU recomendadas: cualquier GPU con 16 GB o más de VRAM para el fichero SQ-15; con menos VRAM no está previsto el funcionamiento según el tamaño del fichero.
-- Despliegue: exclusivamente mediante el motor Strata, versión 0.2.20 o posterior (probado con 0.2.22 y motor Inkling 0.1.69) por un fallo conocido de lectura de prompt cuando los expertos están en memoria del sistema. No es compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: el archivo SQ-15 esta disenado para tarjetas de 16 GB; el autor lo probo en una RTX 5060 Ti de 16 GB con 62 GB de RAM del sistema, lo que implica descarga de expertos a memoria del sistema.
+- GPU recomendadas: no hay datos para A100, H100 u otras; el unico hardware verificado es RTX 5060 Ti 16 GB.
+- Cabe en GPU de consumo: si, en tarjetas de 16 GB o mas, con RAM del sistema suficiente (62 GB en la prueba).
+- Opciones de despliegue: exclusivamente el motor Strata (version 0.2.20 o posterior; probado con Strata 0.2.22 e Inkling engine 0.1.69) mediante `strata launch --family inkling-2-mini`. vLLM, llama.cpp, Ollama y transformers no pueden cargar el archivo `.strata`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (pi-Strata) | no disponible | 98.304 tokens | `.strata` | Apache 2.0 | Fusion LoRA para agente pi, solo motor Strata |
-| harness-hub/Inkling-2-Mini-pi-adapted | no disponible | no disponible | adaptador PEFT | no disponible | Adaptador original con esfuerzo `none`, mismo procedimiento |
-| RX5950XT/Inkling-2-Mini-Uncensored-Strata | no disponible | no disponible | `.strata` | no disponible | Modelo base abliterado en formato Strata |
-| thinkingmachines/Inkling-2-Mini | no disponible | no disponible | no disponible | no disponible | Modelo original sin censura ni adaptador |
+| Inkling-2-Mini-Uncensored-pi-Strata (este) | No disponible | 98.304 (configurado) | Terminal-Bench 2.1: 56,9 % | Apache 2.0 | Solo motor Strata |
+| Inkling-2-Mini-Uncensored-pi-preview-Strata | No disponible | No disponible | No disponible | Apache 2.0 | Solo motor Strata (adaptador effort `none`) |
+| RX5950XT/Inkling-2-Mini-Uncensored-Strata | No disponible | No disponible | No disponible | Apache 2.0 | Solo motor Strata (base sin adaptador pi) |
+| harness-hub/Inkling-2-Mini-pi-adapted | No disponible | No disponible | Terminal-Bench 2.1: 56,9 % (reportado por sus autores) | No disponible | Adaptador LoRA PEFT/vLLM |
 
-No se dispone de datos de rendimiento comparables entre estas variantes más allá del resultado de Terminal-Bench 2.1 citado para el adaptador.
+La comparativa se limita a variantes del mismo linaje, ya que no hay datos de parametros ni de rendimiento frente a modelos de otras familias.
 
 ## Limitaciones y advertencias
 
-- Formato propietario: el fichero `.strata` solo lo carga el motor Strata; no se puede usar con el ecosistema estándar de inferencia (vLLM, llama.cpp, Ollama, transformers).
-- Nivel de razonamiento: el adaptador se entrenó con esfuerzo `high`, pero el valor por defecto de Strata para Inkling es `low`; si no se configura explícitamente, el rendimiento será inferior al reportado.
-- API restringida: el adaptador no se entrenó con la API Responses; debe usarse Chat Completions.
-- Contenido sin censura: al derivar de un modelo abliterado, puede generar contenido que los modelos alineados rechazan; requiere filtrado propio si se despliega de cara al público.
-- Alucinación: no se han publicado evaluaciones de fiabilidad factual para esta fusión; el riesgo es el habitual en modelos de esta familia y no está cuantificado.
-- Idiomas: no se especifican los idiomas soportados, por lo que el rendimiento en castellano no está verificado.
-- Pérdida de fidelidad en la fusión: aproximadamente el 30% del cambio del LoRA se pierde en las matrices BF16 por el redondeo propio de la fusión en bf16.
-- Madurez: cero descargas y cero likes en el momento de la ficha, publicación muy reciente y sin validación independiente.
-- Bug conocido del motor: versiones anteriores a Strata 0.2.20 tienen un fallo de lectura de prompt cuando los expertos están en memoria del sistema.
+- Compatibilidad restringida: el archivo `.strata` v1.1 solo funciona con el motor Strata; no es cargable en vLLM, llama.cpp, Ollama ni transformers, lo que descarta su uso en la mayoria de stacks de produccion.
+- Version minima del motor: se requiere Strata 0.2.20 o posterior; versiones anteriores del motor Inkling tienen un bug conocido de lectura de prompt cuando los expertos residen en memoria del sistema.
+- Nivel de razonamiento: el adaptador esta entrenado para `reasoning_effort: high`, pero el valor por defecto de Strata para Inkling es `low`; si no se configura explicitamente, el rendimiento esperado no se alcanza.
+- API: el adaptador no se entreno con la API Responses; hay que usar Chat Completions.
+- Modelo "uncensored"/abliterated: la reduccion de rechazos implica mayor probabilidad de generar contenido sensible o inapropiado; requiere filtros y politicas de uso adicionales en cualquier despliegue.
+- Riesgo de alucinacion: no hay datos especificos publicados; aplica el riesgo general de los modelos de lenguaje, agravado en tareas de agente donde los errores se propagan entre pasos.
+- Perdida de la fusion: la fusion del LoRA conserva aproximadamente el 70 % del cambio en las matrices BF16, por lo que el comportamiento puede diferir ligeramente del adaptador original aplicado en tiempo de ejecucion.
+- Sesgos e idiomas: no disponible; no se documentan sesgos conocidos ni lista de idiomas soportados.
+- Licencia: Apache 2.0 en el repositorio, pero las condiciones de las fuentes base (`thinkingmachines/Inkling-2-Mini`, `OpenUncensored/Inkling-2-Mini-Uncensored`) no se detallan en la informacion disponible; conviene verificarlas antes de uso comercial.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay validacion de la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/paralaif/Inkling-2-Mini-Uncensored-pi-Strata
-- Modelo base abliterado: https://huggingface.co/RX5950XT/Inkling-2-Mini-Uncensored-Strata
-- Adaptador original: https://huggingface.co/harness-hub/Inkling-2-Mini-pi-adapted
-- Repositorio hermano con adaptador de esfuerzo `none`: https://huggingface.co/paralaif/Inkling-2-Mini-Uncensored-pi-preview-Strata
+- Hugging Face: https://huggingface.co/paralaif/Inkling-2-Mini-Uncensored-pi-Strata
+- Repositorio hermano (adaptador effort `none`): https://huggingface.co/paralaif/Inkling-2-Mini-Uncensored-pi-preview-Strata
+- Modelo base del adaptador: https://huggingface.co/harness-hub/Inkling-2-Mini-pi-adapted
+- Modelo base de la fusion: https://huggingface.co/RX5950XT/Inkling-2-Mini-Uncensored-Strata
 - Modelo original: https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - Modelo sin censura de referencia: https://huggingface.co/OpenUncensored/Inkling-2-Mini-Uncensored
 - Motor Strata: https://github.com/Niko1221/Strata

@@ -2,100 +2,98 @@
 
 ## Resumen
 
-EmbeddingGemma 2 EXLR8 Mixed K es una cuantizacion del modelo de embeddings `google/embeddinggemma-2`, publicada por el usuario `kindlingai` en Hugging Face. Se trata de una variante comprimida del modelo base orientada a tareas de recuperacion de informacion (retrieval), con especial atencion a la preservacion de la calidad del embedding tras la cuantizacion. El repositorio ocupa 0,9 GB y esta etiquetado como `base_model:quantized`, lo que indica que es una conversion de pesos del modelo original, no un modelo entrenado desde cero.
+EmbeddingGemma 2 (exlr8) es una versión cuantizada mediante la técnica exlr8-v4 (codebook de pares exacto en fp16) del modelo `google/embeddinggemma-2`, publicada por el usuario kindlingai. Se trata de un modelo de extracción de características (feature-extraction) orientado a la generación de embeddings, con cuatro torres (texto, visión, audio y global) que cubren 467 matrices cuantizadas más embeddings de vocabulario con escalado por fila en FP8. La cuantización permite reducir el tamaño del repositorio a 2,7 GB manteniendo el comportamiento del modelo original en BF16.
 
-La relevancia de esta publicacion radica en su enfoque empirico: el autor compara directamente las puntuaciones de recuperacion del modelo cuantizado frente al modelo en BF16 sobre un conjunto de tareas estandar (SciFact, NFCorpus, ArguAna, XPQA en varios idiomas y CSN en varios lenguajes de programacion). Los resultados muestran que la variante K4 (rama `main`) mantiene una diferencia media de apenas +0.0003 respecto a BF16, mientras que las variantes K3 y K2 degradan progresivamente la calidad.
+La relevancia de esta ficha radica en que ofrece tres niveles de compresión (K4, K3 y K2) con métricas de recuperación publicadas frente a la versión BF16, lo que permite evaluar el compromiso entre tamaño y precisión. El modelo base, EmbeddingGemma 2, está diseñado para tareas de retrieval, similitud semántica y búsqueda multimodal, y esta variante cuantizada facilita su despliegue en entornos con restricciones de memoria.
 
-No se dispone de informacion sobre el proceso de cuantizacion, la arquitectura interna del modelo base ni los detalles de entrenamiento en la informacion proporcionada. La model card se limita a presentar la tabla comparativa de rendimiento entre variantes.
+La información disponible no incluye el número de parámetros del modelo base ni la longitud de contexto, por lo que esos datos se indican como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base: google/embeddinggemma-2, orientado a embeddings) |
+| Arquitectura | Transformer multimodal (cuatro torres: texto, visión, audio y global), cuantizado con exlr8-v4 |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | K4 (rama `main`), K3 (rama `k3`), K2 (rama `k2`); comparado contra BF16 |
-| Idiomas soportados | no disponible (se evaluan tareas en arabe, chino, hindi y aleman, ademas de ingles) |
+| Tipos de cuantizacion | exlr8-v4 con codebook de pares fp16 (variantes K4, K3 y K2); embeddings de vocabulario en FP8 con escalado por fila |
+| Idiomas soportados | no disponible (los benchmarks incluyen árabe, chino, hindi y alemán, además de inglés) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (repo de 0,9 GB; el tag `base_model:quantized` sugiere pesos cuantizados) |
+| Formato de pesos | no disponible (repositorio de 2,7 GB con checksums SHA-256 por archivo) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base `google/embeddinggemma-2` en la documentacion proporcionada. Por el nombre y las tareas evaluadas (retrieval, STS, code search), se trata de un modelo de embeddings de texto, pero no se detallan el tipo de transformer, el numero de capas, la dimension del embedding ni la longitud de contexto.
+El modelo es una versión cuantizada de `google/embeddinggemma-2` (revisión fuente `f9972ac22e696a105c482202646979e33e4b5a1e`), que conserva las cuatro torres del modelo original: texto, visión, audio y global. La cuantización afecta a 467 matrices mediante la técnica exlr8-v4, que emplea un codebook de pares en fp16 exacto (`pmul1x-f16`), y a los embeddings de vocabulario, que se almacenan en FP8 con escalado por fila.
 
-Tampoco se documenta el proceso de cuantizacion empleado por `kindlingai`: no se especifica el algoritmo (GPTQ, AWQ, cuantizacion de bloques, etc.), el numero de bits por peso ni el esquema de escalas. Lo unico inferible es la existencia de tres variantes nombradas K4, K3 y K2, con degradacion creciente de calidad a medida que disminuye el indice K. No hay informacion sobre datos de entrenamiento, RLHF, DPO ni innovaciones tecnicas del modelo base.
+El proceso de calibración utilizó 60 conjuntos de datos multimodales con 3,70 millones de tokens de texto, 4,00 millones de parches de visión y 321 000 fotogramas de audio, verificando 323 de 323 sitios Hessian. La integridad se comprueba mediante checksums `xxhash64` por bloque en las 467 matrices y checksums SHA-256 por archivo en el directorio `hashes/`. El codificador utilizado fue `exlr8enc` v0.1.36 con el perfil `embedding_gemma2`, codebook `pmul1x-f16`, refinamiento `64,32,96`, damping 0.025 y ancho GSS 3. No se dispone de información sobre el entrenamiento original del modelo base (número de tokens, composición del dataset, RLHF/DPO).
 
 ## Capacidades
 
-- Generacion de embeddings de texto para tareas de recuperacion (retrieval) y busqueda semantica.
-- Similitud semantica de frases, evaluada mediante STS-B con correlacion de Spearman.
-- Recuperacion multilingue: se evaluan tareas XPQA en arabe, chino, hindi y aleman.
-- Busqueda de codigo: se evaluan tareas CSN en Python, Java y Go.
-- No se documentan capacidades de generacion de texto, tool calling, agentes, vision ni audio; el modelo es exclusivamente de embeddings.
+- Generación de embeddings para tareas de recuperación (retrieval) y similitud semántica, con ramas K4, K3 y K2 que ofrecen distintos niveles de compresión.
+- Procesamiento multimodal: las cuatro torres cubren texto, visión, audio y una representación global.
+- Soporte multilingüe evaluado en árabe, chino, hindi y alemán, además de inglés.
+- Recuperación de código evaluada en Python, Java y Go (conjuntos CSN).
+- Evaluación de similitud semántica mediante STS-B (correlación Spearman).
+- No se indica soporte de tool calling, agentes, modo de razonamiento ni otras capacidades generativas, dado que la tarea declarada es feature-extraction.
 
 ## Casos de uso
 
-- Busqueda semantica en produccion con requisitos de memoria ajustados: la variante K4 mantiene practicamente la calidad de BF16 (diferencia media +0.0003) con un repositorio de 0,9 GB, lo que permite desplegar recuperacion densa en entornos con VRAM limitada.
-- Recuperacion de documentos cientificos: el rendimiento en SciFact (0.8520 en K4 frente a 0.8514 en BF16) lo hace adecuado para sistemas de busqueda sobre literatura cientifica.
-- Busqueda de codigo en repositorios: las puntuaciones en CSN Python (0.9539), Java (0.9111) y Go (0.9679) en K4 permiten usar el modelo para indexar y recuperar fragmentos de codigo en herramientas de desarrollo.
-- Recuperacion multilingue en arabe, chino, hindi y aleman: las tareas XPQA muestran que K4 mantiene o mejora ligeramente BF16 en arabe (+0.0066) y chino (+0.0056), util para sistemas de busqueda con usuarios en esos idiomas.
-- Deduplicacion y agrupamiento de textos: las puntuaciones en STS-B (0.8744 en K4) permiten usar el modelo para medir similitud entre pares de frases en pipelines de limpieza de datos.
-- Sistemas de recomendacion basados en contenido: los embeddings pueden indexarse en una base vectorial para recuperar items similares a partir de descripciones textuales, con la ventaja de un modelo de menos de 1 GB.
-- Prototipado en entornos con poca GPU: dado el tamano del repo (0,9 GB), la variante K4 es viable en GPUs de consumo para experimentacion, aunque no se dispone de datos de latencia ni throughput.
+- Búsqueda semántica en producción: el modelo genera embeddings para indexar y recuperar documentos; la rama K4 mantiene un solapamiento top-10 del 89,7 % con BF16, lo que la hace adecuada cuando se busca reducir memoria sin perder precisión.
+- Recuperación de código fuente: los resultados en CSN Python (0,9539 en K4), Java (0,9167) y Go (0,9674) permiten usarlo en sistemas de búsqueda de fragmentos de código en repositorios.
+- Búsqueda multimodal: al incluir torres de visión y audio, puede indexar imágenes y audio junto con texto para recuperación cruzada.
+- Sistemas de recomendación basados en similitud: los embeddings de 768 dimensiones (según la métrica de coseno multimodal retenida) permiten calcular similitud entre ítems.
+- Clasificación y agrupamiento de documentos: los embeddings sirven como entrada para clustering o clasificación downstream en pipelines de análisis.
+- Recuperación multilingüe: los resultados en XPQA (árabe, chino, hindi, alemán) lo hacen apto para búsqueda en corpus multilingües.
+- Despliegue con restricciones de memoria: la variante K2 reduce el tamaño a costa de precisión (caída media de 0,0383), útil en entornos muy limitados donde prima el ahorro de memoria.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card. Las columnas K4, K3 y K2 corresponden a las ramas `main`, `k3` y `k2` respectivamente; Δ es la diferencia frente a BF16.
-
 | Tarea | BF16 | K4 (main) | Δ K4 | K3 (k3) | Δ K3 | K2 (k2) | Δ K2 |
-|---|---|---|---|---|---|---|---|
-| SciFact | 0.8514 | 0.8520 | +0.0005 | 0.8309 | −0.0205 | 0.7629 | −0.0886 |
-| NFCorpus | 0.3691 | 0.3646 | −0.0045 | 0.3624 | −0.0066 | 0.3332 | −0.0359 |
-| ArguAna | 0.5887 | 0.5881 | −0.0006 | 0.5903 | +0.0016 | 0.5832 | −0.0055 |
-| XPQA Arabic | 0.4657 | 0.4723 | +0.0066 | 0.4545 | −0.0112 | 0.3895 | −0.0762 |
-| XPQA Chinese | 0.6307 | 0.6363 | +0.0056 | 0.6364 | +0.0057 | 0.6217 | −0.0090 |
-| XPQA Hindi | 0.7437 | 0.7460 | +0.0023 | 0.7463 | +0.0027 | 0.7276 | −0.0160 |
-| XPQA German | 0.7526 | 0.7514 | −0.0013 | 0.7472 | −0.0054 | 0.6851 | −0.0675 |
-| CSN Python | 0.9550 | 0.9539 | −0.0012 | 0.9558 | +0.0007 | 0.9453 | −0.0097 |
-| CSN Java | 0.9163 | 0.9111 | −0.0052 | 0.9155 | −0.0007 | 0.9024 | −0.0139 |
-| CSN Go | 0.9667 | 0.9679 | +0.0012 | 0.9628 | −0.0038 | 0.9551 | −0.0116 |
-| STS-B (Spearman) | 0.8750 | 0.8744 | −0.0005 | 0.8720 | −0.0029 | 0.8613 | −0.0136 |
-| Media Δ | | | +0.0003 | | −0.0037 | | −0.0316 |
-| Solapamiento top-10 con BF16 (media retrieval) | | 90% | | 82% | | 64% | |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| SciFact | 0,8514 | 0,8544 | +0,0030 | 0,8489 | -0,0025 | 0,7460 | -0,1054 |
+| NFCorpus | 0,3691 | 0,3639 | -0,0052 | 0,3653 | -0,0038 | 0,3272 | -0,0419 |
+| ArguAna | 0,5887 | 0,5949 | +0,0063 | 0,6010 | +0,0123 | 0,5957 | +0,0070 |
+| XPQA Arabic | 0,4657 | 0,4719 | +0,0062 | 0,4611 | -0,0046 | 0,3841 | -0,0816 |
+| XPQA Chinese | 0,6307 | 0,6387 | +0,0081 | 0,6399 | +0,0093 | 0,5993 | -0,0314 |
+| XPQA Hindi | 0,7437 | 0,7460 | +0,0023 | 0,7467 | +0,0030 | 0,7200 | -0,0237 |
+| XPQA German | 0,7526 | 0,7497 | -0,0029 | 0,7411 | -0,0116 | 0,6779 | -0,0748 |
+| CSN Python | 0,9550 | 0,9539 | -0,0011 | 0,9541 | -0,0010 | 0,9398 | -0,0153 |
+| CSN Java | 0,9163 | 0,9167 | +0,0004 | 0,9146 | -0,0017 | 0,8971 | -0,0191 |
+| CSN Go | 0,9667 | 0,9674 | +0,0007 | 0,9651 | -0,0015 | 0,9504 | -0,0163 |
+| STS-B (Spearman) | 0,8750 | 0,8740 | -0,0009 | 0,8705 | -0,0044 | 0,8563 | -0,0186 |
+| Media Δ | | | +0,0015 | | -0,0006 | | -0,0383 |
+| Solapamiento top-10 con BF16 (media retrieval) | | 89,7 % | | 81,3 % | | 62,7 % | |
+| Coseno multimodal retenido (1 188 filas, 768-d) | | 0,9946 | | 0,9801 | | 0,9302 | |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa 0,9 GB, por lo que la variante K4 deberia caber en GPUs de consumo con al menos 2-4 GB de VRAM libre, aunque no se confirma en la informacion.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: probable dado el tamano del repo, pero no confirmado por el autor.
-- Opciones de despliegue: no disponible; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada: el repositorio ocupa 2,7 GB en disco, por lo que la inferencia requiere al menos esa cantidad de memoria más el overhead del runtime; no se dispone de cifras oficiales de VRAM.
+- GPU recomendadas: no disponibles en la información proporcionada.
+- Compatibilidad con GPU de consumo: no confirmada; el tamaño de 2,7 GB sugiere que podría caber en GPUs de consumo con 8 GB o más, pero no hay datos oficiales.
+- Opciones de despliegue: no se especifican en la model card; el codificador `exlr8` incluye un loader propio con paridad de decodificación, por lo que se requiere soporte de exlr8 para cargar los pesos.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento retrieval | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| kindlingai/embeddinggemma-2-exlr8-mixed-k (K4) | no disponible | no disponible | Media Δ +0.0003 vs BF16; top-10 overlap 90% | no disponible | Hugging Face |
-| google/embeddinggemma-2 (BF16) | no disponible | no disponible | Referencia de la tabla | no disponible | Hugging Face |
-| Otras alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
+| EmbeddingGemma 2 (exlr8) K4 | no disponible | no disponible | Media Δ +0,0015 vs BF16 | no disponible | Hugging Face (kindlingai) |
+| EmbeddingGemma 2 (BF16) | no disponible | no disponible | Referencia (base) | no disponible | Hugging Face (google) |
+| EmbeddingGemma 2 (exlr8) K2 | no disponible | no disponible | Media Δ -0,0383 vs BF16 | no disponible | Hugging Face (kindlingai) |
 
-No se dispone de informacion sobre modelos comparables de la misma categoria en la documentacion proporcionada.
+No se dispone de datos de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos del modelo base ni del proceso de cuantizacion.
-- Riesgo de alucinacion no aplicable directamente (modelo de embeddings), pero la cuantizacion puede introducir perdida de matiz semantico, especialmente en las variantes K3 y K2.
-- La variante K2 degrada la calidad de forma notable: media Δ −0.0316 y solapamiento top-10 de solo 64% frente a BF16; no se recomienda para produccion.
-- La variante K3 presenta una degradacion moderada (media Δ −0.0037, solapamiento 82%); su uso en produccion debe validarse por tarea.
-- La licencia no esta indicada en la informacion disponible, por lo que no se puede confirmar si permite uso comercial.
-- No se especifican los idiomas soportados oficialmente; las evaluaciones multilingues se limitan a arabe, chino, hindi y aleman ademas del ingles.
-- No se documenta la longitud de contexto del modelo base, lo que impide planificar el troceado de documentos largos.
-- El modelo es exclusivamente de embeddings: no genera texto ni soporta tool calling, agentes o razonamiento multi-paso.
-- El autor es un usuario individual (`kindlingai`), no el desarrollador original del modelo base; conviene verificar la reproducibilidad del proceso de cuantizacion.
+- La licencia no está indicada, por lo que no se puede confirmar si permite uso comercial; es necesario consultar el modelo base `google/embeddinggemma-2` para conocer las restricciones.
+- La variante K2 presenta una caída media de precisión de 0,0383 frente a BF16 y un solapamiento top-10 del 62,7 %, lo que la hace poco adecuada para tareas sensibles a la precisión.
+- SciFact en K2 cae 0,1054 puntos, lo que indica degradación notable en algunos dominios.
+- No se dispone de información sobre sesgos, riesgo de alucinación ni limitaciones de contexto o idioma más allá de los idiomas evaluados.
+- El uso requiere compatibilidad con el formato exlr8 y su loader específico; no se garantiza compatibilidad con herramientas estándar de inferencia.
+- La verificación de integridad depende de los checksums incluidos en el repositorio; se recomienda validarlos antes del despliegue.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/kindlingai/embeddinggemma-2-exlr8-mixed-k
 - Modelo base: https://huggingface.co/google/embeddinggemma-2
+- Repositorio exlr8: https://github.com/kindlingai/exlr8

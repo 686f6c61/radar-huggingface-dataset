@@ -2,89 +2,86 @@
 
 ## Resumen
 
-Conomo es un paquete compacto de reconocimiento de voz en streaming desarrollado y distribuido por Memo (bajo la organización memolabs en Hugging Face), pensado para transcripción local y en el dispositivo (on-device). Su propósito es alimentar la funcionalidad de voz de Memo Agent, que descarga y verifica el paquete durante su instalación, sin necesidad de cuenta ni token de Hugging Face para los ficheros públicos.
+Conomo es un paquete de reconocimiento automático del habla (ASR) distribuido por Memolabs para su software Memo. No se trata de un modelo de lenguaje generativo, sino de un sistema de transcripción de voz a texto empaquetado en formato ONNX para inferencia local, con un tamaño de archivo de 67,8 MB en su versión actual para Open Memo 0.9.1. El modelo trabaja con audio mono a 16 kHz y está compuesto por un encoder, un decoder y un joiner, lo que corresponde a una arquitectura de tipo RNN-T (transducer).
 
-El paquete resuelve el problema de la transcripción de voz sin depender de servicios en la nube: todo el reconocimiento se ejecuta localmente tras la instalación, lo que garantiza privacidad al no enviar audio a servidores remotos. Acepta audio mono a 16 kHz y soporta transcripción parcial en streaming, lo que lo hace adecuado para dictado y asistentes por voz con retroalimentación en tiempo real.
+El repositorio distribuye dos variantes: la versión actual para Open Memo 0.9.1, con cuantización dinámica INT8 por canal aplicada al encoder, y una versión original INT8 v1 para instalaciones existentes de Memo Agent, que incluye además un detector de voz Silero VAD bajo licencia MIT. La relevancia de este modelo radica en su enfoque de inferencia completamente local y en su tamaño reducido, adecuado para aplicaciones de dictado y transcripción en escritorio sin dependencia de servicios en la nube.
 
-Técnicamente, se distribuye como un conjunto de componentes ONNX con tokenizador y ficheros de configuración, un detector de voz (speech detector) con licencia MIT propia, y avisos de licencia y procedencia. El almacenamiento de pesos usa una representación mixta compacta con conversión adicional a INT8 (~373 MB comprimido, ~411 MB extraído), aunque el cálculo se mantiene en FP32 en el runtime soportado.
+La información pública disponible es limitada: el repositorio tiene 0 descargas y 1 like, y la model card no proporciona detalles sobre datos de entrenamiento, benchmarks ni parámetros totales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (componentes ONNX de ASR en streaming) |
+| Arquitectura | RNN-T (encoder, decoder y joiner en ONNX) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (audio mono 16 kHz, streaming) |
-| Tipos de cuantizacion | almacenamiento mixto compacto con conversion INT8; computo FP32 |
-| Idiomas soportados | ingles (en) |
-| Licencia | OpenMDW-1.1 (detector de voz: MIT) |
-| Formato de pesos | ONNX (paquete ZIP de ~373 MB comprimido, ~411 MB extraido) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (audio de entrada a 16 kHz mono) |
+| Tipos de cuantizacion | INT8 (cuantizacion dinamica por canal en el encoder) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Other (Apache 2.0 para la version Open Memo; OpenMDW 1.1 para Memo Agent v1; Silero VAD bajo MIT) |
+| Formato de pesos | ONNX (archivo tar.gz de 67,8 MB) |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura subyacente del modelo (transformer conformer, RNN-T, etc.). Lo que se conoce es la forma de distribucion: se trata de un paquete de componentes ONNX que incluye el modelo ASR, ficheros de tokenizador y configuracion, y un detector de voz independiente. El diseno esta orientado a inferencia local con soporte de transcripcion parcial en streaming, es decir, el modelo emite hipotesis de texto mientras el usuario sigue hablando, sin esperar al final del enunciado.
+Conomo emplea una arquitectura de transducer (RNN-T) compuesta por tres componentes separados en formato ONNX: un encoder, un decoder y un joiner, junto con el vocabulario de tokens. Este diseño es habitual en sistemas ASR de streaming y permite transcripción incremental. La versión para Open Memo 0.9.1 aplica cuantización dinámica INT8 por canal al encoder, lo que reduce el tamaño del artefacto a 67,8 MB.
 
-Sobre el entrenamiento no hay informacion publicada: no se conocen el numero de horas o tokens de audio, la composicion del corpus ni el procedimiento de optimizacion. La model card si aclara dos puntos relevantes: los pesos no fueron afinados con grabaciones ni historiales de transcripcion de usuarios de Memo, y el paquete no contiene datos personales. La cuantizacion es solo de almacenamiento (representacion mixta compacta con conversion INT8), mientras que la computacion en el runtime soportado se realiza en FP32.
+No se dispone de información sobre el conjunto de datos de entrenamiento, el número de horas de audio utilizadas, la composición del dataset ni si se aplicaron técnicas de ajuste fino o destilación. La versión Memo Agent v1 incluye un detector de voz Silero VAD bajo licencia MIT, lo que sugiere un pipeline de detección de actividad vocal previa a la transcripción.
 
 ## Capacidades
 
-- Reconocimiento automatico de habla (ASR) en ingles.
-- Transcripcion en streaming con resultados parciales durante la emision del audio.
-- Entrada de audio mono a 16 kHz.
-- Deteccion de voz incluida en el paquete (speech detector con licencia MIT), util para segmentar actividad vocal antes de transcribir.
-- Inferencia completamente local y on-device, sin envio de audio a servicios remotos.
-- Formato ONNX, lo que facilita la integracion con runtimes compatibles (ONNX Runtime y derivados).
-- No soporta idiomas distintos del ingles segun la informacion disponible; no hay capacidades de traduccion, diarizacion ni puntuacion documentadas.
+- Reconocimiento automático del habla en ingles con audio mono a 16 kHz.
+- Inferencia local mediante ONNX, sin necesidad de conexión a servicios externos.
+- Integración con el worker de Open Memo y con Silent Dictation (configurable mediante variables de entorno `SILENT_DICTATION_CONOMO_MODEL_DIR` y `SILENT_DICTATION_CONOMO_WORKER`).
+- Detección de actividad vocal en la versión Memo Agent v1 mediante Silero VAD.
+- No se documentan capacidades de generación de texto, razonamiento, código, visión, tool calling ni agentes.
 
 ## Casos de uso
 
-- Dictado por voz en aplicaciones de escritorio: gracias al streaming, el texto aparece de forma incremental mientras el usuario habla, sin esperas al final de la frase.
-- Asistentes de voz locales: Memo Agent lo emplea como motor de transcripcion en su configuracion inicial; puede integrarse en agentes similares que procesen comandos hablados sin conexion.
-- Transcripcion con privacidad por diseño: al ejecutarse on-device, es adecuado para entornos con requisitos de confidencialidad (salud, legal, consultorias) donde el audio no puede salir del equipo.
-- Subtitulado o anotacion en tiempo real de reuniones locales: la transcripcion parcial permite mostrar leyendas en vivo durante una sesion.
-- Activacion por palabra de voz o deteccion de habla: el detector de voz incluido permite filtrar silencios y reducir computo antes de invocar el ASR.
-- Integracion en pipelines ONNX existentes: al distribuirse en formato ONNX, puede acoplarse a aplicaciones que ya usen ONNX Runtime para otros componentes, unificando el stack de inferencia.
-- Herramientas de accesibilidad offline: transcripcion de voz para usuarios sin conexion estable o que prefieran no depender de servicios en la nube.
+- Dictado por voz en escritorio: el modelo transcribe audio de 16 kHz en local, adecuado para funciones de dictado integradas en aplicaciones como Silent Dictation sin enviar audio a la nube.
+- Transcripción de reuniones o notas de voz en ingles: el pipeline con Silero VAD de la versión Memo Agent permite segmentar y transcribir grabaciones locales.
+- Asistentes de escritorio con privacidad: al ejecutarse íntegramente en ONNX local, es apto para entornos donde el audio no puede salir del dispositivo.
+- Integración en aplicaciones Electron o de escritorio: el tamaño reducido (67,8 MB) facilita el empaquetado dentro de instaladores de software.
+- Accesibilidad: subtitulado o captura de voz en tiempo real en aplicaciones de escritorio en ingles.
+- Pipelines de automatización de notas: combinación con un detector de voz para procesar grabaciones por lotes en local.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La propia model card advierte que las comprobaciones locales y sobre corpus pequeños no establecen la precision del modelo para todos los hablantes, idiomas o entornos acusticos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Tamano del paquete: ~373 MB descargados, ~411 MB extraidos; la huella en memoria en ejecucion sera del orden de ese tamano (computo en FP32).
-- VRAM estimada: no disponible; al ser un paquete compacto orientado a on-device, es plausible su ejecucion en CPU o en GPUs de consumo, pero no hay cifras publicadas.
-- GPUs recomendadas: no disponible; el diseño local y el tamano reducido sugieren que no requiere aceleradores de centro de datos (A100/H100).
-- Consumer GPU: no hay requisitos publicados; dado el tamano (~0,4 GB de repo), deberia funcionar en hardware de consumo, aunque sin datos verificados.
-- Despliegue: requiere un runtime de voz compatible (no especificado); el formato ONNX sugiere compatibilidad con ONNX Runtime. Memo Agent lo descarga y verifica automaticamente durante su configuracion. No hay soporte documentado para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible; el soporte de streaming implica emision de resultados parciales, pero no se publican metricas de latencia ni de factor temporal real (RTF).
+- VRAM estimada: no disponible; el artefacto es de 67,8 MB en INT8, por lo que la huella de memoria es muy reducida y probablemente cabe en CPU.
+- GPU recomendadas: no disponible; el modelo está orientado a inferencia local en ONNX y no requiere GPU.
+- Compatibilidad con GPU de consumo: no disponible, pero el tamaño sugiere que puede ejecutarse en CPU sin problemas.
+- Opciones de despliegue: runtime ONNX (ONNX Runtime), integrado en el worker de Open Memo; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamano | Streaming | Formato | Idioma | Licencia |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Conomo (memolabs) | ~411 MB extraido | Si | ONNX | Ingles | OpenMDW-1.1 |
-| Whisper (OpenAI, tiny/base) | 39-74M parametros (~75-150 MB) | No nativo (ventanas) | PyTorch/GGUF/ONNX | Multilingue | MIT |
-| faster-whisper (CTranslate2, base) | ~74M parametros | Parcial (VAD + ventanas) | CTranslate2/ONNX | Multilingue | MIT |
+| Conomo (Memolabs) | no disponible | audio 16 kHz | no disponible | Other (Apache 2.0 / OpenMDW 1.1) | Hugging Face, ONNX |
+| Whisper (OpenAI) | no disponible en esta ficha | audio 16 kHz | no disponible | MIT | Hugging Face, multiples formatos |
+| Silero VAD | no disponible | audio | no disponible | MIT | Hugging Face, ONNX |
 
-Conomo se diferencia de Whisper en que el streaming es una capacidad de primera clase y en su distribucion como paquete autocontenido con detector de voz, a costa de estar limitado al ingles y carecer de documentacion publica de benchmarks. Whisper ofrece cobertura multilingue y un ecosistema mucho mas amplio, pero su streaming nativo es limitado.
+No se dispone de datos comparativos de rendimiento entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Idioma limitado al ingles; no hay soporte documentado para castellano ni otros idiomas.
-- La model card advierte explicitamente que las validaciones locales y sobre corpus pequeños no garantizan precision para todos los hablantes, idiomas o entornos acusticos: conviene evaluar con datos propios antes de uso en produccion.
-- No hay benchmarks publicados (WER, latencia, RTF), por lo que la calidad y el rendimiento no pueden contrastarse con alternativas.
-- Requiere un runtime de voz compatible que no esta especificado publicamente; no es un endpoint hospedado ni un paquete desplegable de forma aislada sin integracion adicional.
-- La licencia es OpenMDW-1.1 (no una licencia estandar muy extendida); es necesario revisar los ficheros de licencia y avisos incluidos en el archivo antes de uso comercial, ya que el paquete retiene avisos de origen y atribucion obligatorios. El detector de voz incluido tiene licencia MIT independiente.
-- La cuantizacion INT8 es solo de almacenamiento; la computacion en FP32 puede implicar mayor consumo de CPU/memoria que una ejecucion INT8 real.
-- Proyecto muy reciente (octubre de 2026) con practicamente cero trazabilidad comunitaria (0 descargas registradas, 1 like), lo que limita la deteccion de sesgos o problemas por parte de terceros.
-- Riesgo de alucinaciones tipico de sistemas ASR: no hay datos publicos sobre tasa de errores, alucinaciones en silencios ni robustez al ruido.
+- Solo soporta ingles; no hay soporte multilingue documentado.
+- No se dispone de datos de entrenamiento ni de evaluación, lo que dificulta estimar su precisión en dominios específicos.
+- La licencia es "other" con condiciones distintas según la variante (Apache 2.0 para Open Memo, OpenMDW 1.1 para Memo Agent v1); es necesario revisar cada licencia antes de uso comercial.
+- El modelo está diseñado para integrarse con el worker de Memo; su uso fuera de ese ecosistema puede requerir desarrollo adicional.
+- Al ser un modelo ASR, no ofrece capacidades de razonamiento, generación ni tool calling.
+- Riesgo de errores de transcripción en audio con ruido, acentos no representados en el entrenamiento o vocabulario técnico; no hay datos publicados para cuantificarlo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/memolabs/conomo
-- Archivo del paquete Conomo ASR INT8 v1: https://huggingface.co/memolabs/conomo/blob/main/conomo-asr-int8-v1.zip
-- Checksums y manifiesto de ficheros: https://huggingface.co/memolabs/conomo/blob/main/conomo-asr-int8-v1.json
-- Licencia OpenMDW-1.1: https://openmdw.ai/license/1-1/
-- Paper, repositorio de codigo y demo: no disponible
+- Hugging Face: https://huggingface.co/memolabs/conomo
+- Archivo del modelo Open Memo 0.9.1: https://huggingface.co/memolabs/conomo/blob/main/Open-Memo-conomo-851b191855f1e6ea0b1ac16991694ef216012b9835f84301e484bfcf27bddaac.tar.gz
+- Manifiesto del modelo: https://huggingface.co/memolabs/conomo/blob/main/conomo-model-manifest.json
+- Licencia Apache 2.0: https://huggingface.co/memolabs/conomo/blob/main/LICENSE.Apache-2.0
+- Archivo Memo Agent v1 INT8: https://huggingface.co/memolabs/conomo/blob/main/conomo-asr-int8-v1.zip
+- Manifiesto de checksums v1: https://huggingface.co/memolabs/conomo/blob/main/conomo-asr-int8-v1.json
+- Licencia OpenMDW 1.1: https://huggingface.co/memolabs/conomo/blob/main/LICENSE.OpenMDW-1.1
+- Licencia Silero VAD (MIT): https://huggingface.co/memolabs/conomo/blob/main/LICENSE.silero-vad

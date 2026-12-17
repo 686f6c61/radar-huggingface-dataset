@@ -2,83 +2,84 @@
 
 ## Resumen
 
-Violetto by Degrees es un paquete de pesos redistribuidos para un tutorial de inferencia en navegador. No se trata de un modelo nuevo ni de un fine-tuning: son los pesos de Paradigma Limite-1B-Violetto, cuantizados a Q4_K_M por mradermacher, reempaquetados por el usuario sadasat en 124 bundles comprimidos que permiten descarga progresiva por "grados" desde el navegador. El modelo subyacente es un LLM de aproximadamente 1.000 millones de parametros (el GGUF de origen pesa 669.623.744 bytes), publicado bajo licencia Apache-2.0.
+Violetto by Degrees es un repositorio de pesos empaquetados para inferencia en navegador, desarrollado por el usuario sadasat. No se trata de un modelo nuevo ni reentrenado: es una redistribución de Limite-1B-Violetto de Paradigma, en su cuantización Q4_K_M producida por mradermacher, reorganizada en 137 bundles con descarga progresiva para ejecutar inferencia directamente en el dispositivo del visitante mediante un tutorial de navegador.
 
-El problema que resuelve este repositorio es el de servir un modelo de lenguaje en una pagina web sin obligar al visitante a descargar cientos de megabytes antes de la primera respuesta. Los bundles no son checkpoints ejecutables de forma individual: contienen rangos del GGUF original comprimidos con gzip, y el tutorial los verifica, los dispersa en una imagen de memoria inicializada a cero y ejecuta la inferencia en el dispositivo del usuario. El primer grado transfiere 221.585.128 bytes de modelo; los seis grados suman 580.349.877 bytes (sin contar el runtime del navegador).
+El empaquetado divide los 669.623.744 bytes del GGUF fuente en 2.531 packs disjuntos agrupados en ocho "grados" de descarga. El primer grado transfiere 65.772.574 bytes y responde una pregunta concreta; los ocho grados suman 581.895.302 bytes. Los bundles no son checkpoints GGUF ni Transformers ejecutables por sí mismos: el runtime del tutorial verifica cada bundle, dispersa los rangos solicitados sobre una imagen rellenada con ceros y ejecuta la inferencia localmente.
 
-Es relevante ahora como ejemplo practico de despliegue client-side con descarga incremental: demuestra que un modelo de 1B cuantizado a Q4_K_M puede entregarse por fases y ejecutarse en el navegador, con verificacion por SHA-256 de cada bundle. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y su fecha de creacion figura como 2026-12-03.
+Su relevancia es metodológica más que de rendimiento: demuestra un esquema de descarga progresiva de pesos de un modelo de 1.000 millones de parámetros en el navegador, con verificación por SHA-256 y reconstrucción exacta del GGUF original.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Limite-1B-Violetto de Paradigma; el empaquetado no especifica la arquitectura interna) |
-| Parametros totales | aproximadamente 1.000 millones (por el nombre Limite-1B; el GGUF de origen ocupa 669.623.744 bytes) |
-| Parametros activos | no aplica (no se describe como MoE) |
+| Arquitectura | no disponible (heredada de Limite-1B-Violetto; no se describe en la información proporcionada) |
+| Parámetros totales | aproximadamente 1.000 millones (derivado del nombre Limite-1B-Violetto; no confirmado en la ficha) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (cuantizacion del GGUF de origen); los bundles son rangos gzip del GGUF, no cuantizaciones adicionales |
+| Tipos de cuantización | Q4_K_M (cuantización de origen, realizada por mradermacher) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF de origen (Q4_K_M), reempaquetado en bundles `bank/<sha256>.bin` con rangos comprimidos en gzip; no son GGUF ni checkpoints de Transformers ejecutables por separado |
+| Formato de pesos | Bundles propietarios `bank/<sha256>.bin` con rangos de un GGUF comprimidos con gzip; no son GGUF ejecutables individualmente |
+| Tamaño del repo | 1,2 GB |
+| GGUF fuente reconstruido | 669.623.744 bytes (SHA-256 `5be5ccafe0cbf21a0e0b4067d277ea99800c33288b5112718d9a53b99ec4ea64`) |
+| Bundles activos | 137 bundles, 2.531 packs disjuntos, 8 grados de descarga |
+| Bundles heredados | 124 bundles de la release anterior de seis grados (revisión `fd75a6d573e8326ffceb908154518d32f655ea6e`), no listados en el índice actual |
+| Token embedding | Publicado como 593 páginas de 256 filas de tokens |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura interna del modelo base. El repositorio es una redistribucion: los pesos originales de Paradigma Limite-1B-Violetto fueron cuantizados a Q4_K_M por mradermacher y posteriormente reempaquetados por sadasat. La model card indica explicitamente que "the packaging changed; the model was not retrained", por lo que no hay entrenamiento, RLHF ni DPO asociados a este repositorio.
+La información disponible no describe la arquitectura interna del modelo base. Lo que sí se detalla es el proceso de empaquetado: los pesos provienen de Limite-1B-Violetto de Paradigma, cuantizado a Q4_K_M por mradermacher, y el modelo no fue reentrenado. El autor indica explícitamente que "the packaging changed; the model was not retrained".
 
-La innovacion tecnica esta en el empaquetado, no en el modelo. `bank/index.json` lista 124 bundles que contienen 1.943 packs disjuntos distribuidos en seis grados de descarga. Cada bundle se nombra por el SHA-256 de sus bytes comprimidos y su tamano declarado cubre esos bytes comprimidos. El tutorial verifica el bundle antes de guardarlo, dispersa los rangos solicitados en una imagen de memoria inicializada a cero y ejecuta la inferencia en el dispositivo del visitante. Todos los packs juntos reconstruyen el GGUF de origen de 669.623.744 bytes con SHA-256 `5be5ccafe0cbf21a0e0b4067d277ea99800c33288b5112718d9a53b99ec4ea64`. El procedimiento de reconstruccion esta documentado en `tools/inspect.py` del proyecto.
+La innovación técnica está en el formato de distribución. El GGUF fuente se trocea en rangos comprimidos con gzip que se agrupan en packs y bundles; `bank/index.json` enumera los 137 bundles activos. El embedding de tokens se publica en 593 páginas de 256 filas, de modo que cada grado descarga únicamente las filas que sus preguntas leen o escriben. El tutorial verifica cada bundle antes de guardarlo, dispersa los rangos en una imagen rellenada con ceros y ejecuta la inferencia en el dispositivo del visitante. El procedimiento de reconstrucción está en `tools/reconstruct.py` y el método de selección de grados en `research/ladder/README.md`.
 
 ## Capacidades
 
-- Generacion de texto e inferencia local en el navegador del visitante, una vez reconstruido el GGUF a partir de los bundles.
-- Descarga progresiva por grados: el primer grado (221.585.128 bytes) permite empezar antes de completar los 580.349.877 bytes totales.
-- Verificacion de integridad por SHA-256 de cada bundle antes de persistirlo.
-- Capacidades especificas del modelo base (razonamiento, codigo, matematicas, tool calling, agentes, multilingue) no disponibles en la informacion proporcionada.
-- Los grados parciales se demuestran sobre preguntas concretas, no se evaluan como modelos matematicos de proposito general, segun la propia model card.
+- Inferencia local en navegador mediante descarga progresiva de pesos.
+- Verificación de integridad por SHA-256 de cada bundle antes de su almacenamiento.
+- Reconstrucción exacta del GGUF original a partir de los packs.
+- Respuesta a preguntas concretas en cada grado de descarga (el primer grado responde una pregunta probada; los ocho grados completan el modelo).
+- Capacidades generales del modelo base Limite-1B-Violetto: no disponibles en la información proporcionada.
+- Soporte de tool calling, agentes, visión, audio o modo de razonamiento: no disponible.
 
 ## Casos de uso
 
-- Demo educativa de inferencia en navegador: el tutorial de Violetto by Degrees usa estos bundles para mostrar como cargar y ejecutar un LLM de 1B en el cliente sin backend de inferencia, aprovechando la descarga por fases.
-- Descarga incremental en conexiones lentas: el reparto en seis grados permite que el visitante reciba primero 221.585.128 bytes y empiece a interactuar mientras se transfieren los 580.349.877 bytes restantes.
-- Verificacion de integridad en distribucion de pesos: cada bundle se valida por SHA-256 antes de guardarse, lo que sirve como referencia para pipelines que distribuyen artefactos de modelo a clientes no confiables.
-- Reconstruccion reproducible de un GGUF: `tools/inspect.py` documenta el procedimiento para reensamblar el archivo de 669.623.744 bytes, util para auditar la cadena de custodia entre el modelo original, la cuantizacion y el reempaquetado.
-- Prototipado de aplicaciones web sin servidor de inferencia: al ejecutarse en el dispositivo del visitante, el coste de GPU se traslada al cliente, adecuado para demos publicas de bajo trafico.
-- Estudio de tecnicas de empaquetado para despliegue edge: los 1.943 packs disjuntos y los seis grados sirven como caso de estudio de fragmentacion y compresion gzip de pesos de modelo.
+- Tutorial educativo de inferencia en navegador: el repositorio sirve como material para enseñar cómo trocear, verificar y reconstruir pesos de un LLM en el cliente, usando los 137 bundles y el runtime del tutorial.
+- Demostración de descarga progresiva: un sitio web puede cargar el primer grado (65.772.574 bytes) para responder una pregunta concreta y ampliar grados según la interacción del usuario, reduciendo el tiempo hasta la primera respuesta.
+- Evaluación de formatos de distribución de pesos: investigadores pueden usar `tools/reconstruct.py` para validar que la reconstrucción produce el SHA-256 esperado del GGUF fuente y estudiar el coste de la descarga parcial.
+- Pruebas de inferencia en dispositivos sin GPU: al ejecutarse en el navegador del visitante, el modelo puede correr en equipos de consumo sin infraestructura de servidor.
+- Archivado reproducible de releases: los 124 bundles heredados de la revisión `fd75a6d573e8326ffceb908154518d32f655ea6e` permiten que páginas fijadas a esa revisión sigan funcionando.
+- Integración en aplicaciones web con presupuesto de ancho de banda limitado: la selección de grados permite ajustar la transferencia (de 65,8 MB a 581,9 MB) según las preguntas que deba responder la aplicación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta cifras de transferencia (221.585.128 bytes para el primer grado, 580.349.877 bytes para los seis) y el tamano del GGUF reconstruido (669.623.744 bytes), no metricas de calidad como MMLU, HumanEval o GSM8K.
+No se han publicado resultados de benchmarks en la información disponible. El autor advierte explícitamente que los grados parciales se demuestran sobre preguntas específicas y no se evalúan como modelos matemáticos de propósito general.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el GGUF Q4_K_M de origen ocupa 669.623.744 bytes, por lo que la huella de pesos ronda los 0,67 GB y el consumo total dependera del runtime y del contexto.
-- GPU recomendadas: no disponibles en la informacion proporcionada; el caso de uso principal es inferencia en el navegador del visitante, no en GPU de servidor.
-- Cabe en GPU de consumo: previsiblemente si, dado el tamano del GGUF (menos de 1 GB), aunque no se confirma en la documentacion.
-- Opciones de despliegue: el tutorial del proyecto (repositorio GitHub de sadasat) para inferencia en navegador; el GGUF reconstruido podria cargarse con runtimes compatibles con GGUF, pero no se detalla en la model card.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; el modelo base es de aproximadamente 1.000 millones de parámetros en Q4_K_M (GGUF de 669.623.744 bytes), lo que orientativamente requiere menos de 1 GB de memoria para los pesos, aunque este dato no se confirma en la ficha.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; el diseño apunta a inferencia en el navegador del visitante, cuyo backend concreto no se especifica.
+- Opciones de despliegue: runtime del tutorial de Violetto by Degrees en navegador; el GGUF fuente puede emplearse con herramientas GGUF habituales una vez reconstruido, aunque no se documenta en la información disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| sadasat/violetto-by-degrees | ~1B (GGUF Q4_K_M reempaquetado) | no disponible | Apache-2.0 | Bundles gzip de rangos GGUF | Hugging Face, 0 descargas |
-| mradermacher/limite-1b-violetto-GGUF | ~1B | no disponible | Apache-2.0 (heredada) | GGUF Q4_K_M | Hugging Face |
-| paradigma-inc/limite-1b-violetto | ~1B | no disponible | Apache-2.0 | Pesos originales | Hugging Face |
-
-La comparativa se limita a la cadena de derivacion del propio modelo, ya que la informacion disponible no incluye alternativas de otros autores ni datos de rendimiento que permitan una comparacion cuantitativa.
+No disponible. La información proporcionada no incluye comparativas con otros modelos. Como referencia estructural, el modelo base es Limite-1B-Violetto de Paradigma en Q4_K_M de mradermacher, pero no se ofrecen datos de rendimiento para comparar.
 
 ## Limitaciones y advertencias
 
-- Los bundles no son ejecutables de forma individual: requieren el procedimiento de reconstruccion del tutorial para producir un GGUF valido.
-- Los grados parciales se han demostrado sobre preguntas concretas y no se evaluan como modelos matematicos de proposito general, segun la model card.
-- No hay informacion sobre sesgos, riesgo de alucinacion, limitaciones de contexto o cobertura idiomatica del modelo base.
-- El repositorio tiene 0 descargas y 0 likes, y fue creado y actualizado el mismo dia (2026-12-03), por lo que no hay evidencia de uso en produccion.
-- La licencia Apache-2.0 se hereda del modelo original y del reempaquetado, pero conviene revisar el aviso de distribucion (`NOTICE`) para conocer las revisiones de origen y los cambios aplicados.
-- Cualquier uso comercial debe atenerse a los terminos Apache-2.0 y a la atribucion exigida a Paradigma mediante su informe tecnico.
+- Los bundles no son ejecutables por sí mismos: no son GGUF ni checkpoints de Transformers válidos de forma individual; requieren el runtime del tutorial para verificar, dispersar y ejecutar.
+- Los grados parciales solo se han demostrado en preguntas concretas y no constituyen una evaluación de capacidades generales.
+- El modelo no fue reentrenado; cualquier limitación del modelo base Limite-1B-Violetto se hereda.
+- Los conteos de bytes (65.772.574 para el primer grado, 581.895.302 para los ocho) excluyen el runtime del navegador, por lo que la transferencia real es mayor.
+- El índice actual no lista los 124 bundles heredados; existen solo para mantener operativas páginas fijadas a la revisión anterior.
+- Idiomas soportados no disponibles; riesgo de alucinación y sesgos del modelo base no documentados en la información proporcionada.
+- Licencia Apache-2.0: permite uso comercial, pero debe atenderse el aviso de distribución (`NOTICE`) y citarse el informe técnico de Paradigma.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/sadasat/violetto-by-degrees
 - Proyecto y tutorial: https://github.com/sadasant/violetto-by-degrees
 - Modelo base original: https://huggingface.co/paradigma-inc/limite-1b-violetto
-- Cuantizacion Q4_K_M de referencia: https://huggingface.co/mradermacher/limite-1b-violetto-GGUF/tree/aadad2620806b669ea81ac50f67749aacaed6d04
-- Informe tecnico de Limite 1B - Violetto: https://doi.org/10.48550/arXiv.2611.21646
+- Cuantización GGUF de mradermacher: https://huggingface.co/mradermacher/limite-1b-violetto-GGUF/tree/aadad2620806b669ea81ac50f67749aacaed6d04
+- Informe técnico (DOI): https://doi.org/10.48550/arXiv.2611.21646

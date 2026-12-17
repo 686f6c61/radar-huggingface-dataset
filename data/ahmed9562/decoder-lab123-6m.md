@@ -2,85 +2,98 @@
 
 ## Resumen
 
-El modelo `ahmed9562/decoder-lab123.6M` es un modelo de lenguaje publicado en Hugging Face por el usuario `ahmed9562` bajo licencia MIT. Por el identificador se deduce que se trata de un decoder (arquitectura tipo transformer autoregresivo) de aproximadamente 123,6 millones de parametros, un tamano que lo situa en la gama de modelos pequenos orientados a experimentacion y despliegue en hardware modesto.
+DecoderLab-124M es un modelo de lenguaje base de 123.551.232 parámetros desarrollado por ahmed9562 como proyecto educativo de entrenamiento desde cero. Se trata de un transformer decoder-only de arquitectura GPT clásica, con 12 capas, anchura 768 y 12 cabezas de atención, entrenado sobre 10.000.007.168 tokens consumidos del corpus FineWeb-Edu. Su contexto máximo es de 1.024 tokens y emplea un vocabulario de 50.257 tokens.
 
-La model card del repositorio no aporta informacion tecnica sustantiva: unicamente declara la licencia MIT. No se especifican datos de entrenamiento, composicion del dataset, longitud de contexto, idiomas soportados ni resultados de evaluacion. El repositorio registra cero descargas y cero likes en el momento de la consulta, y fue creado el 14 de diciembre de 2026 sin actualizaciones posteriores.
+El modelo no es un checkpoint de Transformers AutoModel, sino un state-dict personalizado de PyTorch que requiere el proyecto Decoder Lab para su carga e inferencia. No dispone de API de inferencia alojada. Su relevancia es principalmente formativa: sirve como referencia reproducible de un pipeline completo de preentrenamiento (tokenizador, datos, entrenamiento y evaluación) con métricas documentadas, como una pérdida de validación final de 3,0886 (PPL 21,95) y un 30,15 % de precisión en HellaSwag bajo el protocolo del proyecto.
 
-Se trata, por tanto, de un artefacto de laboratorio o de prueba (el propio identificador incluye "lab") sin documentacion asociada. Cualquier evaluacion de sus capacidades requiere descargar los pesos y realizar pruebas empiricas, dado que no existe informacion publicada sobre su rendimiento.
+Es un modelo base sin alineación, no un asistente de instrucciones o chat, y no se ha realizado ninguna auditoría de seguridad, contaminación o memorización.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Decoder transformer (inferida del identificador; no confirmada en la model card) |
-| Parametros totales | ~123,6 M (segun el identificador del repositorio) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (no se publican pesos en GGUF ni cuantizaciones alternativas) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer decoder-only (RMSNorm, RoPE base 10.000, SwiGLU, embeddings atados) |
+| Parámetros totales | 123.551.232 |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | 1.024 tokens |
+| Tipos de cuantización | No disponible (checkpoint PyTorch en precisión de entrenamiento; no se documentan variantes cuantizadas) |
+| Idiomas soportados | Inglés (según la model card; no se detallan otros) |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | State-dict de PyTorch (`best.pt`) con `tokenizer.json` y `config.yaml`; no es formato Transformers ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo mas alla de lo que sugiere el nombre del repositorio ("decoder"), que apunta a un transformer autoregresivo de tipo decoder-only. No se documenta el numero de capas, dimension del modelo, numero de cabezas de atencion ni si emplea tecnicas como RoPE, GQA o atención lineal.
+El modelo sigue una arquitectura transformer decoder-only estándar: 12 capas, dimensión de modelo 768, 12 cabezas de atención, normalización RMSNorm, codificación posicional rotatoria (RoPE) con base 10.000, activación SwiGLU en el bloque feed-forward y pesos de embedding y de salida atados. El vocabulario es de 50.257 tokens y la ventana de contexto es de 1.024 tokens.
 
-Tampoco se publican datos sobre el proceso de entrenamiento: numero de tokens, composicion del corpus, uso de RLHF o DPO, ni ninguna innovacion tecnica destacable. La model card se limita a la declaracion de licencia MIT, sin seccion de uso previsto, limitaciones o consideraciones eticas.
+El entrenamiento se realizó desde cero sobre 10.000.007.168 tokens consumidos de FineWeb-Edu. No se documenta el uso de RLHF, DPO ni ningún tipo de ajuste por preferencias, ni innovaciones técnicas como decodificación especulativa o atención lineal. La model card reconoce varias lagunas de trazabilidad: la receta histórica de entrenamiento del tokenizador no está disponible, la revisión del dataset se reconstruyó en lugar de registrarse durante la preparación, el checkpoint original de estado de entrenamiento carece de instantáneas RNG completas por rango y existe una discrepancia contable histórica de 57 actualizaciones cuyo origen permanece sin confirmar.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva: capacidad esperable en un decoder transformer, aunque no verificada ni documentada por el autor.
-- Razonamiento, codigo y matematicas: no disponible; no hay evaluaciones publicadas.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; no se declaran idiomas en los metadatos.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generación de texto autoregresiva en inglés a partir de un prompt.
+- Modelo base de continuación de texto: no está ajustado para instrucciones ni para formato de chat.
+- Razonamiento y conocimiento factual limitados por el tamaño (124M) y por el corpus de entrenamiento (FineWeb-Edu, orientado a contenido educativo).
+- Sin soporte documentado de tool calling ni function calling.
+- Sin soporte documentado de agentes ni razonamiento multi-paso.
+- Capacidades multilingües no documentadas; la model card declara únicamente inglés.
+- Sin modo de pensamiento, visión, audio ni otras modalidades.
+- No incluye etiquetas think ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Experimentacion academica con arquitecturas decoder de ~123 M de parametros: util como base para estudiar el comportamiento de modelos pequenos en tareas controladas, dado que los pesos son abiertos y la licencia MIT permite modificarlos.
-- Fine-tuning ligero en hardware de consumo: un modelo de este tamano puede ajustarse con LoRA en una unica GPU consumer, lo que lo hace adecuado para prototipos de adaptacion a dominios especificos.
-- Pruebas de pipelines de inferencia: sirve como modelo de sustitucion para validar infraestructura (servidores de inferencia, tokenizadores, integracion con APIs) antes de desplegar modelos mayores.
-- Educacion y docencia: permite ilustrar el ciclo completo de carga, inferencia y evaluacion de un modelo de lenguaje sin requerir recursos de computo elevados.
-- Generacion de texto en entornos con restricciones de memoria: si el modelo funciona correctamente, su huella en FP16 seria de aproximadamente 250 MB, viable en CPU y GPUs de gama baja.
-- Base para comparativas de eficiencia: util para medir latencia y throughput de frameworks de inferencia en el rango de los cientos de millones de parametros.
-
-Advertencia: ninguno de estos casos esta respaldado por documentacion del autor; deben validarse empiricamente antes de usarse en produccion.
+- Docencia y formación en preentrenamiento de LLM: el modelo permite reproducir de principio a fin un pipeline de tokenización, entrenamiento y evaluación con métricas verificables (pérdida de validación 3,0886, PPL 21,95), lo que lo hace adecuado para cursos y talleres prácticos.
+- Experimentación académica con arquitecturas decoder-only a pequeña escala: su tamaño (123M) y su configuración explícita (12 capas, 768 de anchura, RoPE base 10.000) facilitan ablaciones controladas sobre normalización, activación o posición sin necesidad de grandes clústeres.
+- Generación de texto de continuación en entornos de bajo recursos: al caber en CPU y en GPU de consumo, puede ejecutarse en portátiles o máquinas sin acelerador dedicado mediante el CLI de Decoder Lab (`decoderlab-generate --device cpu`).
+- Evaluación comparativa de tokenizadores y corpus: al estar entrenado sobre FineWeb-Edu con un vocabulario de 50.257 tokens, sirve como línea base para estudiar el efecto del corpus y del tokenizador en tareas como HellaSwag.
+- Prototipado de pipelines de inferencia personalizados: su formato de state-dict PyTorch permite integrarlo en scripts propios de carga y generación sin depender de la librería Transformers.
+- Estudio de riesgos y sesgos en modelos base pequeños: al ser un modelo sin alineación y sin auditoría de seguridad, puede emplearse en trabajos que analicen repetición, toxicidad o memorización en modelos entrenados con corpus web filtrados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Benchmark | Resultado | Notas |
+|---|---|---|
+| Pérdida de validación | 3,0886 | PPL 21,95; medición final registrada |
+| HellaSwag (protocolo del proyecto) | 30,15 % accuracy | 34,66 % accuracy normalizada por caracteres; 10.042 ejemplos |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 250 MB en FP16 y unos 125 MB en cuantizacion de 8 bits, calculados a partir del numero de parametros indicado en el identificador; no confirmado por el autor.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de memoria libre deberia ser suficiente; tambien es viable la inferencia en CPU.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna (GTX 1050 en adelante) e incluso en Raspberry Pi para inferencia en CPU, siempre que la arquitectura sea compatible.
-- Opciones de despliegue: no se publican pesos en formatos GGUF ni instrucciones de uso; habria que convertir los pesos originales a llama.cpp, Ollama o vLLM, asumiendo que la arquitectura sea compatible con dichos frameworks.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: aproximadamente 0,5 GB en FP32 para los pesos (123,5M × 4 bytes), más overhead de activaciones y KV-cache para 1.024 tokens; en la práctica, menos de 1-2 GB en GPU.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; no requiere A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: sí, en cualquier GPU de consumo moderna (GTX 1050 Ti, RTX 2060, RTX 3060, RTX 4090, etc.) e incluso en CPU.
+- Opciones de despliegue: el proyecto Decoder Lab (CLI `decoderlab-generate`) es la vía documentada; no es compatible con vLLM, llama.cpp, Ollama ni TGI al no estar en formato Transformers ni GGUF.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Documentacion | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| ahmed9562/decoder-lab123.6M | ~123,6 M | no disponible | MIT | Solo licencia | Pesos en HF (0 descargas) |
-| GPT-2 small (OpenAI) | 124 M | 1024 tokens | MIT | Model card completa | Ampliamente disponible |
-| GPT-2 medium (OpenAI) | 355 M | 1024 tokens | MIT | Model card completa | Ampliamente disponible |
-| SmolLM-135M (Hugging Face) | 135 M | 2048 tokens | Apache 2.0 | Model card completa con benchmarks | Ampliamente disponible |
+| DecoderLab-124M | 123,5M | 1.024 | MIT | State-dict PyTorch | Hugging Face (repo propio) |
+| GPT-2 small | 124M | 1.024 | MIT | Transformers / safetensors | Hugging Face |
+| GPT-2 medium | 355M | 1.024 | MIT | Transformers / safetensors | Hugging Face |
+| Pythia-160M | 162M | 2.048 | Apache 2.0 | Transformers / safetensors | Hugging Face |
 
-La comparativa se basa en el rango de parametros, no en rendimiento medido, ya que no existen evaluaciones publicadas del modelo analizado. Frente a alternativas como GPT-2 small o SmolLM-135M, el modelo de `ahmed9562` carece de documentacion sobre entrenamiento y evaluacion, lo que limita su utilidad practica fuera de la experimentacion.
+La comparativa se limita a parámetros, contexto, licencia, formato y disponibilidad, ya que no hay datos de benchmarks comparables publicados para DecoderLab-124M más allá de HellaSwag. Frente a GPT-2 small (mismo orden de parámetros y contexto), la diferencia principal es el formato: DecoderLab-124M no es un checkpoint de Transformers y requiere su propio proyecto para cargarse.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no se describe el dataset de entrenamiento, el tokenizador ni la arquitectura exacta, lo que impide evaluar sesgos o calidad.
-- Riesgo de alucinacion desconocido: sin benchmarks ni evaluaciones, no puede estimarse la fiabilidad de sus salidas.
-- Idiomas y contexto no declarados: no es posible saber que idiomas cubre ni cual es su ventana de contexto maxima.
-- Sin garantias de funcionamiento: el repositorio tiene cero descargas y cero likes, y no hay evidencia de que los pesos sean cargables o esten completos.
-- Licencia MIT: permite uso comercial y modificacion, pero al no haber documentacion sobre el origen de los datos de entrenamiento, el usuario asume el riesgo legal derivado de posibles contenidos protegidos en el corpus.
-- No apto para produccion sin validacion previa: cualquier despliegue real requiere pruebas empiricas de calidad, latencia y robustez.
-- Ausencia de versionado o mantenimiento: el repositorio no se ha actualizado desde su creacion, lo que sugiere que no hay soporte del autor.
+- Modelo base sin alineación: no es un asistente de instrucciones ni de chat; el texto generado puede ser repetitivo, inexacto o dañino.
+- Sin auditoría de seguridad, contaminación o memorización realizada.
+- Sesgos conocidos: no documentados explícitamente, pero el entrenamiento sobre FineWeb-Edu (corpus web filtrado) puede heredar sesgos del contenido web en inglés.
+- Riesgo de alucinación: alto en conocimiento factual dada la escala de 124M parámetros y la ausencia de ajuste por preferencias.
+- Limitación de contexto: 1.024 tokens, insuficiente para tareas que requieran ventanas largas.
+- Limitación de idioma: declarado únicamente inglés; no hay evidencia de capacidades multilingües.
+- Restricciones de licencia: los pesos y archivos del proyecto están bajo MIT, pero los datasets y dependencias upstream (FineWeb-Edu, HellaSwag, Tokenizers, PyTorch, LM Evaluation Harness) mantienen sus propios términos.
+- Caveats de producción: el checkpoint es un state-dict PyTorch personalizado; solo deben cargarse checkpoints de PyTorch de confianza. La model card advierte de lagunas de trazabilidad (receta del tokenizador no disponible, revisión del dataset reconstruida, instantáneas RNG incompletas y una discrepancia contable de 57 actualizaciones sin confirmar).
+- No hay API de inferencia alojada ni integración con ecosistemas estándar (Transformers, vLLM, llama.cpp, Ollama, TGI).
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/ahmed9562/decoder-lab123.6M
-- No se han encontrado papers, blogs, repositorios adicionales ni demos asociados al modelo en la informacion disponible.
+- Hugging Face: https://huggingface.co/ahmed9562/decoder-lab123.6M
+- Repositorio del proyecto: https://github.com/ahmed9562/decoder-lab
+- Guía de artefactos: https://github.com/ahmed9562/decoder-lab/blob/main/docs/ARTIFACTS.md
+- Dataset FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
+- Dataset HellaSwag: https://huggingface.co/datasets/Rowan/hellaswag
+- Tokenizers: https://github.com/huggingface/tokenizers
+- PyTorch: https://pytorch.org/
+- LM Evaluation Harness: https://github.com/EleutherAI/lm-evaluation-harness

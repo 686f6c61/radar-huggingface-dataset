@@ -2,97 +2,94 @@
 
 ## Resumen
 
-Mistral-Multimodal-Embed-1B-Tenstorrent-Tensix es una distribucion cuantizada del modelo de embeddings multimodales mistralai/Mistral-Multimodal-Embed-1B, publicada por Xylolabs para su ejecucion sobre aceleradores Tenstorrent con arquitectura Tensix. El modelo base resuelve el problema de obtener representaciones vectoriales densas a partir de entradas de texto e imagen, lo que permite construir sistemas de recuperacion, busqueda semantica y clasificacion sobre contenido mixto.
+Mistral-Multimodal-Embed-1B-Tenstorrent-Tensix es una versión cuantizada del modelo de embeddings multimodales `mistralai/Mistral-Multimodal-Embed-1B`, publicada por Xylolabs para su ejecución sobre aceleradores Tenstorrent (arquitectura Tensix, mediante la pila `tt-metal`/`ttnn`). El modelo base es un encoder multimodal de aproximadamente 1.000 millones de parámetros orientado a `feature-extraction`: genera representaciones vectoriales de texto e imagen, no texto generativo.
 
-Esta variante no introduce un modelo nuevo: es un conjunto de pesos en safetensors BF16 cuyas matrices lineales cuantizadas se alinean de forma bit-exacta con la rejilla de bloque flotante de TT-NN (`ttnn.bfloat8_b`), de modo que el runtime de Tenstorrent las empaqueta sin perdida adicional por cuantizacion. El resultado empaquetado ocupa 1,557 GB y conserva una similitud coseno de 0,999829 en texto y 0,999822 en imagen respecto al modelo BF16 original.
+La aportación de esta variante no es arquitectónica sino de formato: los pesos se han reempaquetado como safetensors en BF16 cuyas matrices lineales cuantizadas caen de forma exacta en la rejilla de bloque `ttnn.bfloat8_b` (block-floating-point, bloque de 16 elementos), de modo que el hardware Tensix puede cargarlos sin recuantización en tiempo de ejecución. El repositorio ocupa 2,5 GB y la carpeta `bfp8/` empaquetada pesa 1,557 GB.
 
-La relevancia actual es de nicho pero concreta: permite desplegar un encoder multimodal de 1B parametros en hardware Tenstorrent (tt-metal/ttnn) manteniendo practicamente identicas las representaciones del modelo de referencia. La licencia Apache 2.0 facilita su uso comercial. No se dispone de informacion publicada sobre idiomas soportados ni sobre benchmarks de tareas aguas abajo.
+Es relevante ahora porque amplía el ecosistema de inferencia más allá de GPU NVIDIA/AMD: permite desplegar búsqueda semántica y recuperación multimodal sobre silicio Tenstorrent con una pérdida de fidelidad mínima (similitud coseno de 0,999829 en texto y 0,999822 en imagen frente al modelo BF16 de referencia). La licencia Apache 2.0 facilita su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal de embeddings (base: Mistral-Multimodal-Embed-1B); pesos cuantizados en block-floating-point para Tensix |
-| Parametros totales | 1B (heredado del modelo base) |
+| Arquitectura | Encoder multimodal transformer (modelo base Mistral-Multimodal-Embed-1B); pesos cuantizados en block-floating-point BFP8 sobre rejilla `ttnn.bfloat8_b` |
+| Parametros totales | ~1.000 millones (1B, segun nombre del modelo base); desglose exacto no disponible |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | `bfloat8_b` (block-floating-point, bloque 16) en capas lineales de texto, vision y temporales; `bf16` en embeddings, convoluciones, normalizaciones y sesgos |
+| Tipos de cuantizacion | BFP8 (`bfloat8_b`, bloques de 16) en capas lineales de texto, vision y temporales; BF16 en embeddings, convoluciones, normalizaciones y sesgos |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (BF16 con matrices lineales alineadas a la rejilla `ttnn.bfloat8_b`); tamano empaquetado 1,557 GB; repo 2,5 GB |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (BF16 con matrices cuantizadas bit-exactas en la rejilla `bfloat8_b`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un encoder multimodal de 1B parametros orientado a feature-extraction: produce embeddings de texto e imagen en un espacio compartido, con capas lineales separadas para cada modalidad y componentes temporales. Esta publicacion no entrena ni ajusta el modelo; aplica una cuantizacion post-entrenamiento de tipo block-floating-point (GPTQ sobre rejilla BFP) que fuerza cada matriz lineal cuantizada a caer exactamente sobre los valores representables por `ttnn.bfloat8_b`, con busqueda de exponente por bloque de 16 elementos. El resto de tensores (embeddings, convoluciones, normalizaciones y sesgos) se mantiene en BF16.
+El modelo es una cuantización del checkpoint `mistralai/Mistral-Multimodal-Embed-1B` (revisión `bfdaf7bd`), un encoder de embeddings multimodales de la familia Mistral con torre de texto y torre de visión, más capas lineales temporales (lo que sugiere soporte de entradas de vídeo o secuencias de frames). La model card no detalla el número de capas, dimensión oculta, cabezas de atención ni la composición del dataset de entrenamiento del modelo base.
 
-La innovacion tecnica reside en la alineacion bit-exacta con el formato nativo de TT-NN: al cargar los pesos, el runtime de Tenstorrent no necesita recuantizar, evitando la perdida acumulada habitual. La verificacion se realiza mediante similitud coseno frente al modelo BF16 (`bfdaf7bd`), con valores de 0,999829 (texto) y 0,999822 (imagen). No se dispone de informacion sobre el dataset de entrenamiento del modelo base, numero de tokens, ni si hubo RLHF o DPO.
+El proceso de cuantización, implementado en el repositorio `tensix-bfp-gptq`, aplica GPTQ con búsqueda de exponente por bloque de 16 elementos para que cada matriz lineal cuantizada quede exactamente sobre la rejilla `ttnn.bfloat8_b`, y verifica el resultado comparando la similitud coseno de los embeddings contra el modelo BF16 original. La cuantización afecta a las capas lineales de texto, visión y temporales; los embeddings, convoluciones, normalizaciones y sesgos permanecen en BF16. No se indica si hubo fine-tuning posterior ni qué técnicas de alineación se aplicaron al modelo base.
 
 ## Capacidades
 
-- Generacion de embeddings de texto para busqueda semantica, recuperacion y clustering.
-- Generacion de embeddings de imagen en el mismo espacio vectorial que el texto (multimodal).
-- Componentes temporales para secuencias (utilidad en video o series de frames, segun el modelo base).
-- Extraccion de caracteristicas para pipelines de feature-extraction (`pipeline_tag: feature-extraction`).
-- Ejecucion sobre aceleradores Tenstorrent mediante TT-NN (`ttnn.bfloat8_b`) y las herramientas tensix-bfp-gptq y tensix-runner.
-- Soporte de tool calling / function calling: no disponible (es un modelo de embeddings, no generativo).
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (thinking mode, vision, audio): vision integrada via embeddings; audio no disponible.
+- Generación de embeddings de texto para búsqueda semántica, clustering y recuperación.
+- Generación de embeddings de imagen, lo que habilita búsqueda y recuperación cross-modal (texto a imagen e imagen a texto).
+- Capas lineales temporales, lo que apunta a soporte de entradas secuenciales o de vídeo; el detalle de esta capacidad no está documentado.
+- Extracción de características como tarea principal (`pipeline_tag: feature-extraction`); no es un modelo generativo.
+- Ejecución nativa en hardware Tenstorrent Tensix (Blackhole/Wormhole) mediante `ttnn`, y carga también con `transformers`.
+- No se documenta soporte de tool calling, agentes, modo de razonamiento ni capacidades multilingües.
 
 ## Casos de uso
 
-- Busqueda semantica multimodal: indexar un corpus de imagenes y textos con embeddings del modelo y recuperar por similitud coseno; la cuantizacion BFP8 mantiene las representaciones practicamente identicas al BF16, por lo que los indices construidos con el modelo original siguen siendo validos.
-- Recuperacion aumentada (RAG) sobre documentos con figuras: generar embeddings de fragmentos de texto y de imagenes incrustadas para un mismo indice vectorial, aprovechando el espacio compartido texto-imagen.
-- Clasificacion zero-shot de imagenes: comparar el embedding de una imagen con embeddings de etiquetas textuales para asignar categorias sin entrenamiento adicional.
-- Deduplicacion y clustering de contenido mixto: agrupar imagenes y textos similares en grandes colecciones mediante similitud de embeddings.
-- Moderacion de contenido visual: calcular embeddings de imagenes entrantes y compararlos contra un conjunto de referencia de contenido no deseado.
-- Despliegue en hardware Tenstorrent: servir el encoder en aceleradores Tensix con TT-NN, reduciendo el coste energetico frente a GPU y evitando recuantizacion en carga gracias a la alineacion bit-exacta.
-- Sistemas de recomendacion visual: representar items e imagenes de catalogo como vectores para recuperacion por vecino mas cercano.
+- Búsqueda semántica en corpus documentales: indexar documentos con los embeddings de texto y recuperar los más relevantes por similitud coseno en una base vectorial; la ventana de contexto no está publicada, por lo que conviene trocear los documentos en pasajes.
+- Búsqueda visual en catálogos de producto: generar embeddings de las imágenes de un catálogo y permitir consultas en lenguaje natural sobre ellas gracias a la torre de visión del modelo.
+- Deduplicación y clustering de contenido multimodal: agrupar imágenes o textos casi idénticos por proximidad en el espacio de embeddings, útil en moderación o curación de datasets.
+- Sistemas RAG sobre documentación técnica con figuras: combinar embeddings de texto y de imagen para recuperar tanto párrafos como diagramas relevantes en una misma consulta.
+- Recomendación por similitud de contenido: calcular vecinos más cercanos entre ítems (artículos, vídeos, publicaciones) para alimentar un motor de recomendación basado en contenido.
+- Clasificación zero-shot de imágenes y textos: comparar el embedding de una entrada contra embeddings de etiquetas descriptivas y asignar la clase más próxima sin entrenamiento adicional.
+- Despliegue en infraestructura Tenstorrent: servir la extracción de características en aceleradores Tensix usando los pesos BFP8 sin recuantización, reduciendo el coste energético frente a GPU en cargas de indexación masiva.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas aguas abajo en la informacion disponible. Los unicos datos de rendimiento publicados son las metricas de fidelidad de cuantizacion frente al modelo BF16:
+La model card solo publica métricas de fidelidad de la cuantización frente al modelo BF16 de referencia:
 
 | Metrica | Valor |
 |---|---|
-| Similitud coseno texto vs BF16 | 0,999829 |
-| Similitud coseno imagen vs BF16 | 0,999822 |
-| Tamano empaquetado | 1,557 GB |
-| Formato de capas lineales | `ttnn.bfloat8_b` (bloque 16, bit-exacto) |
+| Similitud coseno (texto) frente a BF16 | 0,999829 |
+| Similitud coseno (imagen) frente a BF16 | 0,999822 |
+| Tamano empaquetado de `bfp8/` | 1,557 GB |
+
+No se han publicado resultados de benchmarks estándar (MTEB, MMLU, recuperación, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: aceleradores Tenstorrent con arquitectura Tensix (TT-NN / tt-metal); no es una distribucion pensada para GPU convencional.
-- VRAM equivalente: no aplica; el consumo depende de la memoria del dispositivo Tensix. El repo ocupa 2,5 GB y los pesos empaquetados 1,557 GB.
-- GPU recomendadas: no disponible (el modelo esta formateado para Tensix; en GPU habria que usar el modelo base BF16 o recuantizar).
-- Compatibilidad con GPU de consumo: no disponible para esta variante; el modelo base de 1B en BF16 requeriria del orden de 2-3 GB, pero esta publicacion no esta preparada para ese entorno.
-- Opciones de despliegue: TT-NN con `ttnn.bfloat8_b`, tensix-bfp-gptq y tensix-runner; carga tambien con `transformers` segun la model card.
-- Latencia y throughput: no disponible.
+- VRAM estimada: el repositorio completo ocupa 2,5 GB y la carpeta `bfp8/` empaquetada 1,557 GB; en inferencia con pesos BFP8 el consumo de memoria ronda esos 1,5-2 GB más activaciones, aunque no se publica una cifra oficial.
+- GPU recomendadas: no aplica de forma nativa; el formato está diseñado para aceleradores Tenstorrent Tensix (Blackhole, Wormhole). Puede cargarse con `transformers` en GPU convencionales, pero sin las ventajas del formato de bloque.
+- Cabe en GPU de consumo: sí, por tamaño (1B de parámetros en BFP8/BF16) cabría en tarjetas con 8-16 GB, aunque el formato `bfloat8_b` está pensado para `ttnn` y no para kernels CUDA estándar.
+- Opciones de despliegue: `ttnn` (TT-NN) sobre Tenstorrent mediante `tensix-bfp-gptq` y `tensix-runner`; carga con `transformers`; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato / hardware | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Mistral-Multimodal-Embed-1B-Tenstorrent-Tensix (este) | 1B | no disponible | safetensors BFP8 para Tensix | Apache 2.0 | Hugging Face (Xylolabs) |
-| mistralai/Mistral-Multimodal-Embed-1B (base) | 1B | no disponible | safetensors BF16 | Apache 2.0 | Hugging Face (Mistral AI) |
-| Alternativas de embeddings multimodales de ~1B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Mistral-Multimodal-Embed-1B-Tenstorrent-Tensix | ~1B | no disponible | safetensors BFP8 para Tensix | Apache 2.0 | Hugging Face (0 descargas) |
+| mistralai/Mistral-Multimodal-Embed-1B | ~1B | no disponible | safetensors BF16 | Apache 2.0 (segun modelo base) | Hugging Face |
+| Otros modelos de embedding multimodales de ~1B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+La comparativa se limita al modelo base, ya que no se dispone de datos de alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: solo produce embeddings; no admite generacion de texto, tool calling ni razonamiento multi-paso.
-- Dependencia de hardware: los pesos estan alineados a la rejilla `ttnn.bfloat8_b`; su uso fuera de TT-NN puede requerir conversion y no ofrece la ventaja de empaquetado sin perdida.
-- La cuantizacion BFP8 introduce una desviacion minima pero no nula (similitud coseno ~0,9998); en aplicaciones con umbrales muy estrictos conviene validar contra el modelo BF16.
-- Idiomas soportados no documentados: riesgo de cobertura desigual en lenguas distintas del ingles.
-- Sesgos y alucinacion: no hay informacion publicada sobre sesgos del modelo base; al ser un encoder, el riesgo de alucinacion se traslada a los sistemas de recuperacion que lo usan (falsos positivos por similitud).
-- Licencia Apache 2.0 permite uso comercial, pero se heredan las condiciones del modelo base; conviene revisar la model card de mistralai/Mistral-Multimodal-Embed-1B.
-- Repositorio con 0 descargas y 0 likes: ecosistema y soporte comunitario practicamente inexistentes; validar en produccion antes de adoptarlo.
-- Longitud de contexto no documentada: limita la planificacion de pipelines con documentos largos.
+- Es un modelo de extracción de características, no un generador: no produce texto ni responde preguntas directamente.
+- La cuantización BFP8 introduce una pérdida mínima pero no nula (similitud coseno ~0,9998); en aplicaciones sensibles a la precisión del ranking conviene validar contra el modelo BF16.
+- El formato `bfloat8_b` está acoplado a `ttnn`; fuera de hardware Tenstorrent la ventaja de rendimiento desaparece y la compatibilidad con herramientas estándar no está garantizada.
+- No se documentan idiomas soportados, longitud de contexto ni sesgos conocidos; el modelo base puede heredar sesgos de sus datos de entrenamiento, no publicados.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí el riesgo de recuperaciones erróneas por embeddings poco discriminativos en dominios muy especializados.
+- El repositorio tiene 0 descargas y 0 likes, y la model card no incluye guía de evaluación ni límites de uso; es un proyecto comunitario no afiliado a Tenstorrent Inc.
+- La licencia Apache 2.0 permite uso comercial, pero debe verificarse la licencia y condiciones del modelo base Mistral.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Mistral-Multimodal-Embed-1B-Tenstorrent-Tensix
+- Hugging Face: https://huggingface.co/Xylolabs/Mistral-Multimodal-Embed-1B-Tenstorrent-Tensix
 - Modelo base: https://huggingface.co/mistralai/Mistral-Multimodal-Embed-1B
-- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Repositorio tensix-runner: https://github.com/XylolabsInc/tensix-runner
+- Repositorio de cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Runner de inferencia: https://github.com/XylolabsInc/tensix-runner
+- Recursos gráficos del proyecto: https://raw.githubusercontent.com/XylolabsInc/tensix-bfp-gptq/main/assets/xylolabs-lockup.svg

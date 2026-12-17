@@ -2,90 +2,93 @@
 
 ## Resumen
 
-RK182X-ASR-Fun-ASR-Nano-2512 es una conversión al formato RKNN del modelo de reconocimiento automático del habla Fun-ASR-Nano-2512, desarrollado originalmente por FunAudioLLM y adaptado por UGREENDEV para su ejecución sobre las NPU Rockchip RK1820 y RK1828. No se trata de un modelo nuevo entrenado desde cero, sino de una versión cuantizada y empaquetada para inferencia en hardware embebido, lo que permite desplegar ASR en dispositivos de borde sin depender de GPUs dedicadas.
+RK182X-ASR-Fun-ASR-Nano-2512 es una conversión a formato RKNN del modelo de reconocimiento automático de voz Fun-ASR-Nano-2512, desarrollado originalmente por FunAudioLLM y adaptado por UGREENDEV para su ejecución sobre los aceleradores NPU Rockchip RK1820 y RK1828. El repositorio distribuye los pesos cuantizados y la configuración necesaria para desplegar ASR en dispositivos de borde con hardware Rockchip, en lugar de en GPU o CPU genéricas.
 
-La relevancia de esta ficha radica en que cubre un nicho muy concreto: pipelines de voz en tiempo real sobre silicio Rockchip. El repositorio incluye una única configuración publicada, `Fun-ASR-Nano-2512-w4a16-8-normal`, con encoder en fp16, LLM en w4a16 y una ventana de contexto de 2048 tokens para la parte lingüística. El paquete completo ocupa 1,3 GB y se distribuye bajo licencia Apache 2.0.
+La arquitectura subyacente es un modelo ASR de tipo encoder-decoder: un encoder de audio en fp16 y un decodificador LLM cuantizado en w4a16 (pesos de 4 bits, activaciones de 16 bits), con una longitud de contexto de 2048 tokens y caché KV en fp16. El paquete está etiquetado como compatible con RKNN Runtime v1.1.0 y se distribuye bajo licencia Apache 2.0, heredada del modelo original.
 
-Al estar orientado a NPU, el modelo no se ejecuta con los runners habituales de Hugging Face (transformers, vLLM), sino con el runtime RKNN v1.1.0 y los drivers correspondientes. Esto condiciona tanto el hardware objetivo como las herramientas de despliegue disponibles.
+Su relevancia radica en que permite transcribir voz localmente en placas Rockchip RK1820/RK1828 sin depender de la nube, con un consumo de memoria reducido gracias a la cuantización w4a16 y al reparto de la carga entre 8 núcleos NPU para el encoder y 8 para el LLM. El tamaño total del repositorio es de 1,3 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ASR basado en encoder + LLM (modelo base Fun-ASR-Nano-2512), convertido a RKNN |
+| Arquitectura | ASR encoder-decoder (encoder de audio + decodificador LLM) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | 2048 tokens (LLM) |
-| Tipos de cuantizacion | Encoder: fp16; LLM: w4a16; KVCache: fp16 |
+| Tipos de cuantizacion | Encoder: fp16; LLM: w4a16 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (modelo fuente); se aplican ademas los terminos de RKNN Toolkit y RKNN Runtime |
-| Formato de pesos | RKNN (runtime v1.1.0); repositorio con config.json, SHA256SUMS y binarios por configuracion |
+| Licencia | Apache 2.0 |
+| Formato de pesos | RKNN (runtime v1.1.0) |
+| Caché KV | fp16 |
+| Núcleos NPU | Encoder: 8; LLM: 8 |
+| Chips soportados | RK1820, RK1828 |
+| Modelo base | FunAudioLLM/Fun-ASR-Nano-2512 |
+| Tamaño del repositorio | 1,3 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo fuente Fun-ASR-Nano-2512 sigue un esquema de dos componentes: un encoder acústico que procesa la señal de audio y un LLM que genera la transcripción a partir de las representaciones del encoder. En esta versión RKNN, el encoder se mantiene en fp16 y el LLM se cuantiza a w4a16 (pesos de 4 bits, activaciones de 16 bits), con la KVCache también en fp16. La conversión asigna 8 núcleos NPU al encoder y 8 al LLM.
+El modelo es una conversión cuantizada de FunAudioLLM/Fun-ASR-Nano-2512. La arquitectura sigue el esquema encoder-decoder propio de los sistemas ASR basados en LLM: un encoder procesa la señal de audio y un decodificador de tipo LLM genera la transcripción. En esta versión RKNN, el encoder se mantiene en fp16 y el LLM se cuantiza a w4a16, lo que reduce el peso en memoria del decodificador a costa de una posible pérdida de precisión en la generación.
 
-No se dispone de información sobre el volumen de datos de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO en el modelo original, ya que la model card de esta conversión no los detalla. La innovación técnica destacable aquí no está en el entrenamiento, sino en el proceso de conversión y cuantización para NPU: empaquetado con checksums SHA-256, manifiesto de ficheros en `config.json` y compatibilidad verificada con RKNN Runtime v1.1.0.
+La conversión está pensada para ejecutarse sobre la NPU de los chips Rockchip RK1820 y RK1828, con 8 núcleos asignados al encoder y 8 al LLM, y una caché KV en fp16. El repositorio no proporciona detalles sobre el dataset de entrenamiento, el número de tokens vistos ni si el modelo original empleó RLHF o DPO; esos datos corresponden al modelo base FunAudioLLM/Fun-ASR-Nano-2512 y no están incluidos en la información disponible.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) sobre audio de entrada, generando transcripciones de texto.
-- Pipeline declarado como `automatic-speech-recognition` y etiqueta `conversational`, lo que sugiere uso en diálogo hablado.
-- Ejecución en NPU Rockchip RK1820 y RK1828 mediante RKNN Runtime.
-- Cuantización agresiva del LLM (w4a16) para reducir huella de memoria en dispositivo.
-- Verificación de integridad de ficheros mediante SHA-256 antes del despliegue.
-- Soporte de descarga selectiva por configuración desde Hugging Face y ModelScope.
-- No se documentan capacidades de tool calling, agentes, visión, audio generation ni modo thinking en la información disponible.
+- Reconocimiento automático de voz (ASR) con pipeline `automatic-speech-recognition`.
+- Transcripción de audio a texto mediante encoder de audio y decodificador LLM.
+- Ejecución local en NPU Rockchip RK1820 y RK1828 con RKNN Runtime v1.1.0.
+- Contexto de 2048 tokens en el decodificador, adecuado para segmentos de audio de duración moderada.
+- Cuantización w4a16 en el LLM para reducir el uso de memoria.
+- Compatibilidad declarada con endpoints (`endpoints_compatible` en las etiquetas del repositorio).
+- No se documentan capacidades de visión, tool calling, agentes ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Transcripción en dispositivos de borde: el modelo se ejecuta en NPU RK1820/RK1828, lo que permite transcribir audio localmente sin enviar datos a la nube, útil en entornos con requisitos de privacidad.
-- Asistentes de voz embebidos: la etiqueta `conversational` y la ventana de 2048 tokens del LLM permiten gestionar turnos de diálogo hablado en electrodomésticos o dispositivos IoT.
-- Subtitulado local de reuniones: integrado en un dispositivo con NPU Rockchip, puede generar transcripciones en tiempo real sin infraestructura de servidor.
-- Automatización de actas y notas de voz: en grabadoras o terminales portátiles, el modelo convierte audio a texto en el propio dispositivo.
-- Kioscos y terminales de atención presencial: transcripción de comandos de voz en hardware de bajo consumo con verificación de integridad de ficheros antes del arranque.
-- Pipelines de accesibilidad: conversión de voz a texto en dispositivos de asistencia para personas con discapacidad auditiva, aprovechando la inferencia local.
-- Prototipado en hardware Rockchip: sirve como referencia para evaluar ASR en plataformas RK182X antes de escalar a producción.
+- Transcripción local en dispositivos de borde: integración en placas con RK1820/RK1828 para convertir voz en texto sin enviar audio a la nube, útil en entornos con requisitos de privacidad o conectividad limitada.
+- Subtitulado y actas de reuniones en equipos empotrados: el contexto de 2048 tokens permite transcribir intervenciones de duración media en un único pase.
+- Asistentes de voz offline: el modelo puede alimentar un pipeline de comandos por voz en dispositivos domésticos o industriales que ejecutan inferencia en la NPU local.
+- Dictado y notas de voz en aplicaciones de escritorio o móviles con hardware Rockchip: la cuantización w4a16 reduce el espacio en disco (repositorio de 1,3 GB) y la memoria en ejecución.
+- Procesamiento por lotes de grabaciones en servidores con aceleradores RK182X: permite transcribir archivos de audio en entornos donde no hay GPU disponible.
+- Integración en sistemas de atención al cliente en kioscos o terminales físicos: la inferencia local evita latencia de red y costes de API en despliegues de alto volumen.
+- Verificación de integridad en despliegues: el repositorio incluye `SHA256SUMS` para validar los ficheros antes de poner el modelo en producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- NPU objetivo: Rockchip RK1820 y RK1828 (etiqueta de chip RK182X).
-- Runtime: RKNN Runtime v1.1.0, con driver coincidente; verificar con `rknn-smi -v` en el dispositivo.
-- VRAM: no aplica; el modelo se ejecuta en NPU, no en GPU. El repositorio completo ocupa 1,3 GB.
-- GPU recomendadas: no aplica para esta conversión; el modelo fuente podría ejecutarse en GPU, pero esta versión está empaquetada para NPU.
-- Cabe en GPU de consumo: no aplica; el formato RKNN no está pensado para GPUs.
-- Opciones de despliegue: RKNN Runtime v1.1.0 sobre RK1820/RK1828; descarga vía `hf download` o `modelscope download`.
+- Hardware objetivo: chips Rockchip RK1820 y RK1828 con NPU; no está pensado para GPU convencional.
+- Runtime: RKNN Runtime v1.1.0 y driver correspondiente; verificar la versión en el dispositivo con `rknn-smi -v`.
+- Memoria: el repositorio ocupa 1,3 GB; el encoder en fp16 y el LLM en w4a16 reducen el consumo frente a una versión en fp16 completa, aunque no se especifica la VRAM/RAM exacta necesaria.
+- Núcleos NPU: 8 para el encoder y 8 para el LLM.
+- Despliegue: mediante RKNN Runtime sobre el dispositivo Rockchip; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Hardware |
+| Modelo | Tipo | Contexto | Cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RK182X-ASR-Fun-ASR-Nano-2512 | no disponible | 2048 tokens (LLM) | RKNN | Apache 2.0 | NPU RK1820/RK1828 |
-| FunAudioLLM/Fun-ASR-Nano-2512 (modelo fuente) | no disponible | no disponible | safetensors (presumible) | Apache 2.0 | GPU/CPU |
-| Otros ASR en formato GGUF | no disponible | no disponible | GGUF | variable | CPU/GPU |
+| RK182X-ASR-Fun-ASR-Nano-2512 (este) | ASR encoder-decoder para NPU Rockchip | 2048 tokens | Encoder fp16, LLM w4a16 | Apache 2.0 | Hugging Face (UGREENDEV) |
+| FunAudioLLM/Fun-ASR-Nano-2512 | ASR encoder-decoder (modelo base) | no disponible | no disponible | Apache 2.0 | Hugging Face (FunAudioLLM) |
+| Otros modelos ASR de borde | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación directa con alternativas queda limitada porque no se dispone de especificaciones del modelo fuente ni de otros ASR empaquetados para RKNN en la información proporcionada.
+La comparación directa más relevante es con el modelo base FunAudioLLM/Fun-ASR-Nano-2512, del que esta versión es una derivada cuantizada y adaptada a RKNN. No se dispone de datos de benchmarks que permitan comparar el rendimiento de ambas versiones.
 
 ## Limitaciones y advertencias
 
-- Solo funciona en NPU RK1820 y RK1828; no es portable a GPU ni CPU con los runners habituales.
-- Requiere RKNN Runtime v1.1.0 y driver coincidente; versiones distintas pueden fallar.
-- La ventana de contexto del LLM es de 2048 tokens, lo que limita transcripciones largas en una sola pasada.
-- No se documentan los idiomas soportados; no asumir multilingüismo sin verificación.
-- Riesgo de alucinación inherente al componente LLM en la generación de transcripciones.
-- Sesgos: no disponibles en la información proporcionada.
-- Licencia Apache 2.0 para el modelo fuente, pero se aplican además los términos de RKNN Toolkit y RKNN Runtime, que pueden restringir el uso comercial del binario convertido.
-- Es un derivado cuantizado: la precisión puede degradarse respecto al modelo original, especialmente en el LLM a w4a16.
-- Debe desplegarse solo tras verificar los checksums SHA-256; mezclar ficheros de distintas configuraciones puede romper la inferencia.
+- Solo funciona en chips Rockchip RK1820 y RK1828; no es portable a GPU o CPU sin reconversión.
+- Requiere RKNN Runtime v1.1.0 y el driver correspondiente; versiones distintas pueden fallar.
+- La cuantización w4a16 del LLM puede degradar la precisión de la transcripción frente al modelo base en fp16.
+- El contexto de 2048 tokens limita la duración máxima de audio procesable en un solo pase.
+- No se especifican los idiomas soportados en la información disponible.
+- Riesgo de alucinación y errores de transcripción en audio ruidoso o con acentos no representados en el entrenamiento; no hay datos publicados al respecto.
+- La licencia Apache 2.0 del modelo base se mantiene, pero también aplican los términos de licencia de RKNN Toolkit y RKNN Runtime, que deben revisarse antes de uso comercial.
+- Los ficheros de una configuración deben usarse conjuntamente y verificarse con `SHA256SUMS` antes del despliegue.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/UGREENDEV/RK182X-ASR-Fun-ASR-Nano-2512
+- Repositorio Hugging Face: https://huggingface.co/UGREENDEV/RK182X-ASR-Fun-ASR-Nano-2512
 - Modelo base: https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-2512
-- Configuración incluida: `Fun-ASR-Nano-2512-w4a16-8-normal/README.md` dentro del repositorio
-- Repositorio en ModelScope: `UGREENDEV/RK182X-ASR-Fun-ASR-Nano-2512` (revisión `master`)
+- Documentación de configuración (inglés): https://huggingface.co/UGREENDEV/RK182X-ASR-Fun-ASR-Nano-2512/tree/main/Fun-ASR-Nano-2512-w4a16-8-normal
+- Licencia: https://huggingface.co/UGREENDEV/RK182X-ASR-Fun-ASR-Nano-2512/blob/main/LICENSE

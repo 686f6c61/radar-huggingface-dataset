@@ -2,98 +2,92 @@
 
 ## Resumen
 
-Cohere Transcribe 2.0 en formato GGUF es una conversión del modelo de reconocimiento automático de voz (ASR) CohereLabs/cohere-transcribe-2.0, publicada por el usuario Jayl930 para el motor transcribe2kr.cpp (y su upstream transcribe2.cpp). El modelo original lo desarrolla Cohere y está diseñado para transcripción de audio, con especial atención al idioma coreano en esta conversión concreta. El paquete incluye dos variantes cuantizadas a 8 bits: la versión de 2B parámetros (2,30 GB) y la versión Nano de aproximadamente 450M parámetros (0,49 GB).
+Cohere Transcribe 2.0 GGUF (transcribe2kr) es una conversión a formato GGUF de los modelos de reconocimiento automático del habla (ASR) CohereLabs/cohere-transcribe-2.0 (2B) y cohere-transcribe-2.0-nano (450M), realizada por el usuario Jayl930 para el motor transcribe2kr.cpp, un fork de transcribe2.cpp. El modelo resuelve transcripción de audio a texto en coreano con una arquitectura de tipo conformer (encoder convolucional + bloques de atención) y está pensado para ejecución local en CPU, GPU y Apple Neural Engine.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo ASR de Cohere en infraestructura local mediante el formato GGUF y el motor transcribe2kr.cpp, sin depender de servicios en la nube. La conversión preserva la calidad del modelo original con una degradación mínima en coreano: 2,46 % de CER frente al 2,48 % del PyTorch fp32 oficial en FLEURS Korean para la variante 2B, y 3,13 % frente a 3,09 % para la Nano.
-
-La licencia es Apache 2.0, lo que facilita el uso comercial. No obstante, conviene subrayar que estos ficheros GGUF solo cargan en transcribe2kr.cpp y transcribe2.cpp, no en otros motores GGUF como llama.cpp, dado que el layout de tensores es específico.
+La relevancia de esta ficha radica en que ofrece una alternativa cuantizada en 8 bits (Q8_0) de un modelo ASR de Cohere, con un CER de 2,46 % en FLEURS Korean (2B) y 3,13 % (Nano), prácticamente idéntico al checkpoint original en PyTorch fp32 (2,48 % y 3,09 %). El repo ocupa 4,6 GB e incluye pesos GGUF, un encoder Core ML opcional para Apple Silicon y scripts de conversión. La licencia es Apache 2.0, lo que permite uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ASR basada en transformer (detalles no disponibles); pesos convertidos con BatchNorm plegado en convoluciones |
-| Parametros totales | 455.945.095 (variante Nano); variante 2B: aproximadamente 2.000 millones |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0 (8 bits) |
-| Idiomas soportados | coreano (ko) |
+| Arquitectura | Conformer (encoder convolucional + atención), modelo ASR |
+| Parametros totales | 455.945.095 (variante Nano, según metadatos del Hub); variante 2B no disponible en metadatos |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q8_0 (8 bits, per channel) |
+| Idiomas soportados | Coreano (ko) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF version 2 (`cohere_asr_v2.t2.format_version`) |
-| Motor compatible | transcribe2kr.cpp y transcribe2.cpp (upstream) |
-| Tamano de ficheros | 2B q8_0: 2,30 GB; Nano q8_0: 0,49 GB |
-| Modelo base | CohereLabs/cohere-transcribe-2.0 y CohereLabs/cohere-transcribe-2.0-nano |
+| Formato de pesos | GGUF v2 (formato `cohere_asr_v2.t2`), más Core ML para el encoder (opcional) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo original más allá de que se trata de un sistema ASR. La conversión realizada con `transcribe2-convert` aplica renombrado y fusión de tensores, pliega las capas BatchNorm dentro de las convoluciones y embebe el banco de filtros mel y el tokenizador en el propio fichero GGUF. Posteriormente se cuantiza a Q8_0 con `transcribe2-quantize`.
+El modelo base es Cohere Transcribe 2.0, un sistema ASR con encoder de tipo conformer (bloques convolucionales con BatchNorm plegada en las convoluciones durante la conversión) y decoder de transcripción. La conversión a GGUF renombra y fusiona tensores, incrusta el filtro mel y el tokenizador en el archivo, y cuantiza a Q8_0 mediante `transcribe2-quantize`. El encoder Core ML opcional compila los bloques conformer del modelo 2B para ejecutarse en el Neural Engine de Apple Silicon (macOS 15), dejando el resto de la inferencia en GPU.
 
-No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO, ya que la model card de esta conversión no los incluye y no se ha proporcionado información adicional del modelo base.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO en el checkpoint original. La model card del autor de la conversión no detalla estos datos. La innovación destacable es la conversión a GGUF compatible exclusivamente con transcribe2kr.cpp y transcribe2.cpp (otros motores GGUF no pueden cargar estos archivos por diferencias de layout), junto con la opción de aceleración por Neural Engine.
 
 ## Capacidades
 
-- Reconocimiento automático de voz (ASR) en coreano.
-- Transcripción de audio a texto con salida en texto plano o JSON (`-ojson`).
-- Detección de actividad de voz (VAD) integrada mediante modelo Silero VAD v6 en formato GGUF.
-- Control de velocidad de procesamiento mediante `--max-tps` (tokens por segundo).
-- Modo de protección (`--guard`) para estabilidad durante la inferencia.
-- Procesamiento de ficheros de audio como reuniones (`meeting.m4a` en el ejemplo de uso).
-- Dos variantes de tamaño para equilibrar precisión y recursos: 2B y Nano 450M.
+- Transcripción de audio a texto en coreano (ASR).
+- Soporte de VAD (detección de actividad de voz) mediante Silero VAD v6 en formato GGUF.
+- Salida en JSON (`-ojson`) y modo de guarda (`--guard`) con límite de tokens por segundo (`--max-tps 8`).
+- Procesamiento de archivos de audio como `.m4a`.
+- Ejecución local en CPU, GPU y Apple Neural Engine (encoder Core ML opcional).
+- No se documentan capacidades de tool calling, agentes, visión, audio generativo ni multilingüismo más allá del coreano.
 
 ## Casos de uso
 
-- Transcripción de reuniones y actas: el modelo procesa ficheros de audio completos y puede emitir la salida en JSON, lo que facilita el postprocesado y la integración con sistemas de gestión documental.
-- Subtitulado de vídeo en coreano: la variante 2B ofrece un CER del 2,46 % en FLEURS Korean, adecuado para generar subtítulos con alta fidelidad.
-- Sistemas de dictado local: la variante Nano (0,49 GB) permite ejecutar transcripción en equipos con recursos limitados sin conexión a internet.
-- Análisis de llamadas de atención al cliente: el VAD integrado permite segmentar el audio y transcribir solo las intervenciones relevantes, reduciendo cómputo.
-- Pipelines de accesibilidad: conversión de audio a texto para personas con discapacidad auditiva en aplicaciones de escritorio o servidores locales.
-- Investigación en ASR coreano: al estar en GGUF y ser ejecutable con transcribe2.cpp, sirve como referencia reproducible para comparar cuantizaciones frente al modelo PyTorch original.
-- Archivado y búsqueda de contenido audiovisual: transcripción masiva de grabaciones para indexación y búsqueda por texto.
+- Transcripción de reuniones en coreano: el CLI acepta archivos `.m4a` y produce JSON con marcas de tiempo, usando VAD para segmentar el audio y `--max-tps` para controlar la velocidad de generación.
+- Subtitulado de contenido audiovisual en coreano: la salida JSON facilita la integración en pipelines de postproducción para generar subtítulos con precisión de 2,46 % CER en FLEURS Korean.
+- Investigación en ASR de bajo recurso: el modelo Nano (450M, 0,49 GB en Q8_0) permite experimentar en equipos modestos con una degradación mínima (3,13 % CER frente a 2,48 % del 2B).
+- Despliegue en Apple Silicon: el encoder Core ML opcional ejecuta los bloques conformer en el Neural Engine, reduciendo la carga de la GPU en Mac con macOS 15.
+- Integración en aplicaciones de transcripción local: el C API (`t2_context_params.coreml_encoder`) permite incrustar el motor en aplicaciones nativas sin dependencia de servicios en la nube.
+- Evaluación comparativa de cuantización: los archivos Q8_0 con SHA-256 documentados permiten reproducir benchmarks de CER frente al checkpoint fp32 original.
 
 ## Benchmarks y rendimiento
 
-Resultados en FLEURS Korean (100 clips), métrica CER (menor es mejor):
+| Benchmark | Modelo | Resultado | Referencia |
+|---|---|---|---|
+| FLEURS Korean (100 clips), CER | 2B Q8_0 | 2,46 % | PyTorch fp32: 2,48 % |
+| FLEURS Korean (100 clips), CER | Nano Q8_0 | 3,13 % | PyTorch fp32: 3,09 % |
+| FLEURS Korean (382 clips), CER | 2B Q8_0 + Core ML encoder | 2,25 % | Sin Core ML: 2,25 % |
 
-| Modelo | CER (GGUF q8_0) | CER (PyTorch fp32 oficial) |
-|---|---|---|
-| Cohere Transcribe 2.0 (2B) | 2,46 % | 2,48 % |
-| Cohere Transcribe 2.0 Nano (450M) | 3,13 % | 3,09 % |
-
-La cuantización a Q8_0 introduce una degradación mínima: incluso mejora ligeramente en la variante 2B y empeora 0,04 puntos en la Nano.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ya que el modelo es exclusivamente ASR.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2,5-3 GB para la variante 2B q8_0 y menos de 1 GB para la Nano q8_0, considerando pesos y estados intermedios.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para la variante 2B; la Nano puede ejecutarse en GPUs integradas o incluso en CPU.
-- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4090 y similares; la Nano funciona en equipos de gama baja.
-- Opciones de despliegue: transcribe2kr.cpp y transcribe2.cpp (CLI `transcribe2-cli`). No es compatible con vLLM, llama.cpp, Ollama ni TGI, ya que usan layouts GGUF distintos.
-- Latencia y throughput: no disponibles; el flag `--max-tps 8` sugiere un control configurable de velocidad, pero no se publican cifras de rendimiento.
+- VRAM estimada: 2B Q8_0 ocupa 2,30 GB en disco; Nano Q8_0 ocupa 0,49 GB. La VRAM de inferencia será ligeramente superior al tamaño del archivo por buffers de activación (no disponible el dato exacto).
+- GPU recomendadas: no especificadas en la información disponible; el modelo está diseñado para ejecución local en CPU, GPU y Apple Neural Engine.
+- Cabe en GPU consumer: sí, ambas variantes (2,30 GB y 0,49 GB) caben en GPUs consumer con 4 GB o más de VRAM.
+- Opciones de despliegue: transcribe2kr.cpp (CLI `transcribe2-cli`) y transcribe2.cpp; otros motores GGUF (llama.cpp, Ollama, vLLM, TGI) no son compatibles por diferencias de layout.
+- Latencia y throughput: no disponibles; el CLI permite limitar a 8 tokens por segundo con `--max-tps 8`.
+- Aceleración opcional: encoder Core ML (1,79 GB) para Apple Neural Engine en Apple Silicon con macOS 15; la preparación inicial tarda aproximadamente un minuto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | CER coreano (FLEURS) | Licencia | Formato |
+| Modelo | Parametros | Contexto | CER FLEURS Korean | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Cohere Transcribe 2.0 (2B) q8_0 | ~2B | no disponible | 2,46 % | Apache 2.0 | GGUF (transcribe2.cpp) |
-| Cohere Transcribe 2.0 Nano q8_0 | ~450M | no disponible | 3,13 % | Apache 2.0 | GGUF (transcribe2.cpp) |
-| Whisper large-v3 | ~1,55B | 30 s de audio | no disponible en esta ficha | MIT | safetensors, GGUF (whisper.cpp) |
-| Whisper small | ~244M | 30 s de audio | no disponible en esta ficha | MIT | safetensors, GGUF (whisper.cpp) |
+| Cohere Transcribe 2.0 GGUF (2B Q8_0) | ~2B | No disponible | 2,46 % | Apache 2.0 | GGUF para transcribe2kr.cpp |
+| Cohere Transcribe 2.0 Nano GGUF (450M Q8_0) | 455.945.095 | No disponible | 3,13 % | Apache 2.0 | GGUF para transcribe2kr.cpp |
+| Cohere Transcribe 2.0 original (PyTorch fp32) | No disponible | No disponible | 2,48 % | Apache 2.0 | Hugging Face (CohereLabs) |
+| Cohere Transcribe 2.0 Nano original (PyTorch fp32) | No disponible | No disponible | 3,09 % | Apache 2.0 | Hugging Face (CohereLabs) |
 
-No se han proporcionado resultados de benchmarks de Whisper en coreano en la información disponible, por lo que la comparación cuantitativa directa no es posible. La principal diferencia práctica es el motor: estos GGUF solo cargan en transcribe2.cpp, mientras que Whisper cuenta con ecosistema más amplio (whisper.cpp, faster-whisper, etc.).
+No se dispone de información sobre otros modelos ASR comparables en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta coreano según la model card; no se garantiza calidad en otros idiomas.
-- Compatibilidad restringida: los ficheros solo cargan en transcribe2kr.cpp y transcribe2.cpp; otros motores GGUF fallarán.
-- Riesgo de alucinación en audio con ruido, solapamiento de hablantes o acentos no representados en el entrenamiento; no se dispone de datos sobre sesgos concretos.
-- No se dispone de información sobre el dataset de entrenamiento, por lo que no se pueden evaluar sesgos demográficos o dialectales.
-- La licencia Apache 2.0 permite uso comercial, pero el autor declara no estar afiliado ni respaldado por Cohere; "Cohere" y "Transcribe" son marcas de sus propietarios.
-- El repositorio tiene 0 descargas y 0 likes, por lo que no hay validación comunitaria adicional más allá de los resultados de CER reportados por el autor.
-- No se dispone de información sobre la longitud máxima de audio procesable ni sobre el contexto del modelo.
+- Solo soporta coreano (`language: ko`); no hay soporte multilingüe documentado.
+- Los archivos GGUF son exclusivos de transcribe2kr.cpp y transcribe2.cpp; otros motores GGUF no pueden cargarlos.
+- Las transcripciones con el encoder Core ML no siempre son idénticas a las generadas por GPU.
+- El encoder Core ML requiere Apple Silicon y macOS 15, y su preparación inicial tarda aproximadamente un minuto.
+- Riesgo de alucinación en segmentos de audio con ruido o silencios largos; se recomienda usar VAD (`--vad-model assets/silero-vad-v6.gguf`) y `--guard`.
+- Los pesos son versiones modificadas de los originales (tensores renombrados y fusionados, BatchNorm plegada, cuantización Q8_0); no están afiliados ni respaldados por Cohere.
+- No se dispone de información sobre sesgos del modelo ni sobre limitaciones de longitud de contexto.
+- La licencia Apache 2.0 permite uso comercial, pero las marcas "Cohere" y "Transcribe" pertenecen a sus titulares.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Jayl930/cohere-transcribe-2.0-transcribe2kr-GGUF
-- Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0
+- Modelo base Cohere Transcribe 2.0: https://huggingface.co/CohereLabs/cohere-transcribe-2.0
 - Modelo base Nano: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
 - Motor transcribe2kr.cpp: https://github.com/jayl930/transcribe2kr.cpp
 - Motor upstream transcribe2.cpp: https://github.com/hydai/transcribe2.cpp

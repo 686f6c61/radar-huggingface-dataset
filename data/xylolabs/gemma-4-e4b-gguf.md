@@ -2,105 +2,106 @@
 
 ## Resumen
 
-Gemma 4 E4B es un modelo multimodal de Google DeepMind publicado bajo licencia Apache 2.0, dentro de la familia Gemma 4. Esta ficha concreta cubre la cuantizacion GGUF distribuida por Xylolabs a partir de los pesos originales de `google/gemma-4-E4B`, orientada a su uso con `llama.cpp`. La variante E4B pertenece al segmento "effective 4B" de la familia y, segun la model card upstream, procesa texto, imagen, video y audio (el audio esta disponible de forma nativa en los tamanos E2B, E4B y 12B). El repositorio incluye los pesos de texto en GGUF y los proyectores multimodales (`mmproj`) necesarios para entrada visual, aunque las torres de vision y audio del modelo original se han omitido del fichero principal y se sirven por separado.
+Gemma 4 E4B es un modelo de lenguaje multimodal desarrollado por Google DeepMind, perteneciente a la familia Gemma 4 publicada bajo licencia Apache 2.0. El modelo procesa texto e imagen como entrada (con soporte adicional de audio en las variantes E2B, E4B y 12B) y genera texto como salida. Con 7.518.069.290 parametros de pesos completos, esta orientado a despliegue en dispositivos locales como portatiles y GPUs de consumo.
 
-La relevancia de esta publicacion es practica: permite ejecutar un modelo de la familia Gemma 4 en hardware de consumo y en estaciones de trabajo con GPU unica, con cuantizacion Q4_K_M de 5,126 GB y una ventana de contexto declarada de 128K tokens en la tabla de compatibilidad de hardware del autor de la cuantizacion. El modelo base declara soporte para mas de 140 idiomas, aunque las etiquetas del repositorio solo listan ingles y coreano.
+La ficha que nos ocupa, Xylolabs/gemma-4-E4B-GGUF, es una conversion a formato GGUF del modelo base google/gemma-4-E4B, cuantizada para su uso con llama.cpp. La conversion omite las torres de vision y audio, por lo que esta variante concreta es solo de texto, aunque el autor proporciona ficheros mmproj para recuperar la multimodalidad si se desea. Incluye una matriz de importancia (imatrix) para mejorar la precision de las cuantizaciones.
 
-El modelo es un base model (no instruction-tuned): no incluye plantilla de chat ni formato instruct, por lo que se usa con continuacion de texto. Los metadatos del Hub indican 7.518.069.290 parametros en los pesos completos, un dato que conviene tratar con cautela porque no se detalla su desglose.
+Su relevancia radica en que permite ejecutar un modelo de la familia Gemma 4 en hardware de consumo (GPUs de 24 GB o superiores, Apple Silicon) con ventanas de contexto de hasta 128K tokens y cuantizaciones de ~5 GB, manteniendo una alta fidelidad respecto a los pesos BF16 originales segun las metricas de divergencia KL publicadas por el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal de la familia Gemma 4 (variante E4B); detalles internos de capas y atencion no disponibles en la informacion proporcionada |
-| Parametros totales | 7.518.069.290 segun metadatos del Hub (desglose no disponible) |
-| Parametros activos | no disponible (no se especifica si E4B es denso o MoE) |
-| Longitud de contexto | 128K tokens segun la tabla de hardware del autor de la cuantizacion; la familia Gemma 4 declara hasta 256K en la model card upstream |
-| Tipos de cuantizacion | Q4_K_M y Q4_K_M-proj8 (pesos de texto); mmproj en BF16 y Q8_0 (proyector multimodal); calibracion con imatrix |
-| Idiomas soportados | en, ko (etiquetas del repositorio); la familia declara mas de 140 idiomas en la model card upstream |
+| Arquitectura | Transformer hibrida con atencion local de ventana deslizante intercalada con atencion global completa; capas globales con Keys y Values unificadas y Proportional RoPE (p-RoPE) |
+| Parametros totales | 7.518.069.290 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 128K tokens (modelos pequenos de la familia); 256K en modelos medianos |
+| Tipos de cuantizacion | Q4_K_M, Q4_K_M-proj8 (publicadas con metricas); otras cuantizaciones GGUF disponibles en el repo |
+| Idiomas soportados | en, ko (segun metadatos del repo); la familia Gemma 4 declara soporte en mas de 140 idiomas |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp), con ficheros `mmproj` separados para multimodal |
+| Formato de pesos | GGUF (safetensors en el modelo base original) |
 
 ## Arquitectura y entrenamiento
 
-La model card upstream describe Gemma 4 como una familia con arquitecturas densas y de mezcla de expertos (MoE), con cinco tamanos: E2B, E4B, 12B, 26B A4B y 31B. La variante E4B es multimodal: procesa texto e imagen con soporte de relacion de aspecto y resolucion variable, ademas de video, y audio de forma nativa. Todos los modelos de la familia estan disenados como razonadores con modos de pensamiento configurables (etiquetas think). No se dispone en la informacion proporcionada del numero de tokens de entrenamiento, la composicion del dataset ni del detalle de las etapas de alineacion (RLHF/DPO) para este tamano concreto.
+El modelo base google/gemma-4-E4B emplea una arquitectura transformer con un mecanismo de atencion hibrido que intercala atencion local de ventana deslizante con atencion global completa, asegurando que la ultima capa sea siempre global. Para optimizar la memoria en contextos largos, las capas globales utilizan Keys y Values unificadas y aplican Proportional RoPE (p-RoPE). La familia Gemma 4 incluye variantes Dense y Mixture-of-Experts (MoE); E4B pertenece a las variantes Dense orientadas a dispositivos.
 
-Esta publicacion es una conversion a GGUF con cuantizacion, no un modelo nuevo: Xylolabs convierte los pesos de `google/gemma-4-E4B` y los calibra con una matriz de importancia (imatrix). La actualizacion del 7 de diciembre de 2026 introduce retencion completa en F32 de los embeddings por capa, calibracion imatrix y mejoras en las proyecciones para la variante Q4_K_M-proj8. Las torres de vision y audio se omiten del fichero principal y se sirven como proyectores `mmproj` aparte, lo que permite cargar solo el texto cuando no se necesita multimodalidad.
+La familia Gemma 4 se publica en versiones preentrenadas y ajustadas por instrucciones. El model card del modelo base menciona mejoras en razonamiento con modos de pensamiento configurables, capacidades de codigo y agentes, soporte nativo de function calling y soporte nativo del rol `system`. No se proporcionan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO.
+
+La conversion de Xylolabs a GGUF omite las torres de vision y audio, y proporciona ficheros mmproj (BF16 y Q8_0) para recuperar la multimodalidad mediante llama-mtmd-cli. Incluye un sidecar imatrix (gemma-4-E4B-Q4_K_M.imatrix, 3.95 MB) para mejorar la precision de las cuantizaciones.
 
 ## Capacidades
 
-- Generacion de texto por continuacion de prefijo (modelo base, sin formato instruct).
-- Razonamiento con modos de pensamiento configurables, segun la model card upstream de la familia.
-- Entrada multimodal: imagen con relacion de aspecto y resolucion variable, video y audio nativo en los tamanos E2B, E4B y 12B.
-- Capacidades multilingues declaradas por la familia (mas de 140 idiomas), aunque el repositorio solo etiqueta ingles y coreano.
-- Generacion de codigo y matematicas: la familia se presenta como apta para texto, codigo y razonamiento, sin cifras concretas para E4B.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada para esta variante.
+- Generacion de texto autoregresiva (modelo base: requiere prefijo de texto para continuar, no es un modelo de chat ajustado por instrucciones).
+- Razonamiento con modos de pensamiento configurables (segun la familia Gemma 4).
+- Generacion de codigo y capacidades agenticas mejoradas (segun la familia Gemma 4).
+- Soporte nativo de function calling y agentes autonomos (segun la familia Gemma 4).
+- Soporte nativo del rol `system` para conversaciones estructuradas.
+- Multimodalidad en el modelo base: texto e imagen (con soporte de audio en E2B, E4B y 12B); en esta conversion GGUF las torres de vision y audio se omiten, pero pueden recuperarse con los ficheros mmproj.
+- Capacidades multilingues: la familia declara mas de 140 idiomas; los metadatos de este repo indican en y ko.
+- Contexto extendido de hasta 128K tokens en los modelos pequenos de la familia.
 
 ## Casos de uso
 
-- Prototipado local de continuacion de texto: al ser un base model, se le pasa un prefijo y se usa para autocompletar documentacion, redactar borradores o generar variantes de texto sin necesidad de GPU de datacenter, gracias a los 5,126 GB de la cuantizacion Q4_K_M.
-- Analisis de imagenes en local: cargando `mmproj-gemma-4-E4B-Q8_0.gguf` con `llama-mtmd-cli` se pueden describir capturas, extraer texto de imagenes o responder preguntas sobre figuras sin enviar datos a un servicio externo.
-- Procesamiento de audio y video en el borde: la familia declara audio nativo en E4B y soporte de video, lo que permite transcripcion o resumen de contenido audiovisual en equipos con 24 GB de VRAM.
-- Investigacion sobre cuantizacion: el repositorio publica metricas de divergencia KL y acuerdo top-1 frente a BF16 en WikiText-2, lo que lo convierte en un banco de pruebas util para estudiar el impacto de Q4_K_M en un modelo multimodal.
-- Despliegue en estaciones de trabajo con GPU unica: la tabla de hardware del autor cubre desde RTX 3090/4090 (24 GB) hasta B300 (288 GB) con contexto de 128K, lo que facilita planificar infraestructura.
-- Base para fine-tuning o evaluacion comparativa: al ser un base model con licencia Apache 2.0, se puede usar como punto de partida para ajuste supervisado o como referencia en estudios de modelos pequenos multimodales.
+- Continuacion de texto y generacion de documentos: al ser un modelo base, se le proporciona un prefijo de texto y el modelo lo continua; util para generacion de borradores, completado de articulos o generacion de codigo a partir de un contexto dado.
+- Ejecucion local en portatiles y Apple Silicon: con la cuantizacion Q4_K_M (5.126 GB) cabe en equipos con 24 GB o mas y en Macs con Apple Silicon hasta 128K de contexto, lo que permite prototipado sin conexion.
+- Procesamiento de documentos largos: la ventana de 128K tokens permite resumir o extraer informacion de documentos extensos en una sola pasada, usando atencion hibrida para reducir el coste de memoria.
+- Generacion de codigo asistida: la familia Gemma 4 declara mejoras en benchmarks de codigo y soporte de function calling; el modelo base puede usarse para completar fragmentos de codigo o generar funciones a partir de contexto.
+- Pipelines de agentes y function calling: aunque esta conversion es un modelo base, la arquitectura subyacente soporta function calling nativo, por lo que puede integrarse en flujos de agentes si se usa la version ajustada por instrucciones del modelo base.
+- Multimodalidad recuperable: pasando los ficheros mmproj con llama-mtmd-cli, se puede usar el modelo para tareas de comprension de imagen (descripcion, extraccion de informacion) aunque la conversion principal omite las torres.
+- Despliegue en entornos con restricciones de licencia permisiva: la licencia Apache 2.0 facilita su uso comercial y su integracion en productos.
 
 ## Benchmarks y rendimiento
 
-El autor de la cuantizacion publica metricas de fidelidad de la cuantizacion frente a los pesos BF16 en WikiText-2, no benchmarks de capacidad (MMLU, HumanEval, GSM8K). Se reproducen a continuacion:
+El autor publica metricas de fidelidad de cuantizacion frente a los pesos BF16 GGUF, usando WikiText-2:
 
-| Cuantizacion | Tamano | KL WikiText-2 | top-1 WikiText-2 | KL held-out | top-1 held-out | Answer check |
+| Cuantizacion | Tamano | WikiText-2 KL | top-1 | Held-out KL | top-1 | Answer check |
 |---|---:|---:|---:|---:|---:|---:|
-| Q4_K_M-proj8 | 5,328 GB | 0,018954 | 93,765 % | 0,017435 | 94,500 % | 7/7 |
-| Q4_K_M | 5,126 GB | 0,027166 | 92,505 % | 0,024118 | 93,578 % | 7/7 |
+| Xylolabs Q4_K_M-proj8 | 5.328 GB | 0.018954 | 93.765% | 0.017435 | 94.500% | 7/7 |
+| Xylolabs Q4_K_M | 5.126 GB | 0.027166 | 92.505% | 0.024118 | 93.578% | 7/7 |
 
-No se han publicado resultados de benchmarks de capacidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El model card remite a BENCHMARKS.md del repositorio para la comparativa completa con otros ficheros y rivales.
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 5,2 GB para los pesos Q4_K_M; hay que sumar la cache KV, que crece con el contexto y puede ser considerable a 128K tokens.
-- GPU recomendadas segun el autor: RTX 3090/4090 (24 GB), RTX 5090 (32 GB), RTX 6000 Ada o 2 x 24 GB (48 GB), H100 (80 GB), RTX PRO 6000 Blackwell (96 GB), B200 (192 GB) y B300 (288 GB).
-- Cabe en GPU de consumo: si, en RTX 3090 y 4090 con 24 GB, y en RTX 5090 con 32 GB, segun la tabla del autor.
-- Plataformas unificadas: DGX Spark (128 GB), Mac Studio M5 Max (128 GB) y M5 Ultra (256 y 512 GB).
-- Opciones de despliegue: `llama.cpp` (build `cd959bae99ff4bed22bef2604f45241c09bbb8c8` o posterior), con `llama-completion` para texto y `llama-mtmd-cli` para multimodal. No se mencionan vLLM, TGI ni Ollama en la informacion proporcionada.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: Q4_K_M ocupa 5.126 GB en disco; Q4_K_M-proj8 ocupa 5.328 GB. El repositorio completo pesa 12.0 GB (incluye varias cuantizaciones y ficheros mmproj).
+- GPU recomendadas: el autor indica que cabe en GPUs de 24 GB o superiores; el modelo base esta orientado a portatiles, moviles y GPUs de consumo.
+- Cabe en GPU de consumo: si, en GPUs con 24 GB o mas (por ejemplo, RTX 3090/4090) y en Apple Silicon Macs hasta 128K de contexto.
+- Opciones de despliegue: llama.cpp (build concreta indicada por el autor o posterior), llama-completion, llama-mtmd-cli para multimodalidad, y cualquier runtime compatible con GGUF (Ollama, entre otros).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-La informacion proporcionada no incluye datos de rendimiento de capacidad de modelos comparables, por lo que la comparacion se limita a parametros y disponibilidad declarados.
-
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Gemma 4 E4B (esta ficha, GGUF) | 7.518.069.290 segun metadatos | 128K segun tabla del autor; hasta 256K en la familia | Apache 2.0 | GGUF | Base model, multimodal con mmproj separado |
-| Gemma 4 E2B | no disponible | hasta 256K (familia) | Apache 2.0 | no disponible | Tamano inferior de la familia, audio nativo |
-| Gemma 4 12B | no disponible | hasta 256K (familia) | Apache 2.0 | no disponible | Tamano superior, audio nativo |
-| Gemma 4 26B A4B | no disponible | hasta 256K (familia) | Apache 2.0 | no disponible | Variante MoE de la familia |
+| Xylolabs/gemma-4-E4B-GGUF | 7.518.069.290 | 128K | Apache 2.0 | GGUF | Conversion de google/gemma-4-E4B, solo texto salvo con mmproj |
+| google/gemma-4-E4B | no disponible (pesos completos 7.518.069.290) | 128K | Apache 2.0 | safetensors | Modelo base original, multimodal (texto, imagen, audio) |
+| google/gemma-4-E2B | no disponible | 128K | Apache 2.0 | safetensors | Variante menor de la misma familia, multimodal |
+| google/gemma-4-12B | no disponible | 256K | Apache 2.0 | safetensors | Variante mayor, multimodal con audio |
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento de E4B con alternativas de otros fabricantes.
+No se dispone en la informacion proporcionada de comparativas con modelos de otras familias (por ejemplo, Llama o Qwen) ni de datos de rendimiento en tareas que permitan una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Es un base model: no sigue instrucciones ni tiene plantilla de chat; usarlo como asistente requiere formato de continuacion o fine-tuning.
-- Las torres de vision y audio no estan en el fichero principal; sin cargar el `mmproj` correspondiente no hay entrada multimodal.
-- La tabla de hardware declara 128K de contexto, mientras que la model card de la familia declara hasta 256K; la diferencia no se explica en la informacion disponible.
-- El repositorio solo etiqueta ingles y coreano, pese a que la familia declara mas de 140 idiomas; el rendimiento real en castellano no esta documentado.
-- Riesgo de alucinacion y sesgos: no se documentan evaluaciones de sesgo ni tasas de alucinacion para esta variante.
-- La licencia Apache 2.0 la declara la model card original; conviene verificar los terminos de uso de Gemma 4 en la documentacion oficial de Google antes de un despliegue comercial.
-- Los metadatos de parametros (7.518 millones) no cuadran de forma evidente con la denominacion E4B; no se ofrece desglose, por lo que no debe usarse como cifra definitiva.
-- Requiere una build reciente de `llama.cpp`; versiones antiguas pueden no cargar correctamente los ficheros.
+- Es un modelo base, no ajustado por instrucciones: no responde a preguntas ni sigue instrucciones de forma fiable; requiere prefijo de texto para continuar.
+- La conversion GGUF omite las torres de vision y audio; para multimodalidad hay que cargar los ficheros mmproj con llama-mtmd-cli.
+- Sesgos conocidos: no se documentan en la informacion disponible; los modelos de lenguaje presentan sesgos de los datos de entrenamiento.
+- Riesgo de alucinacion: inherente a los modelos base; la generacion de continuaciones puede producir contenido factualmente incorrecto.
+- Limitaciones de idioma: los metadatos del repo declaran en y ko, aunque la familia declara mas de 140 idiomas; el rendimiento en otros idiomas no esta verificado en esta conversion.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar la licencia del modelo base original y sus terminos asociados.
+- Caveat de produccion: las metricas publicadas son de fidelidad de cuantizacion (KL y top-1 frente a BF16), no de calidad en tareas; no hay benchmarks de tareas en la informacion disponible.
+- El modelo base esta orientado a dispositivos; para tareas agenticas y de function calling se recomienda la version ajustada por instrucciones de la familia Gemma 4.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Xylolabs/gemma-4-E4B-GGUF
 - Modelo base: https://huggingface.co/google/gemma-4-E4B
-- Version concreta del modelo base citada: https://huggingface.co/google/gemma-4-E4B/blob/11b8250ef59eb3ebc5dae7b21144d7b84f2c06dd/README.md
-- Build de llama.cpp recomendada: https://github.com/ggml-org/llama.cpp/tree/cd959bae99ff4bed22bef2604f45241c09bbb8c8
+- Model card del modelo base (version concreta): https://huggingface.co/google/gemma-4-E4B/blob/11b8250ef59eb3ebc5dae7b21144d7b84f2c06dd/README.md
 - Coleccion Gemma 4 en Hugging Face: https://huggingface.co/collections/google/gemma-4
 - GitHub de Google Gemma: https://github.com/google-gemma
-- Blog de lanzamiento: https://blog.google/innovation-and-ai/technology/developers-tools/gemma-4/
-- Documentacion: https://ai.google.dev/gemma/docs/core
-- Informe tecnico (arXiv 2607.02770): https://arxiv.org/abs/2607.02770
+- Blog de lanzamiento de Gemma 4: https://blog.google/innovation-and-ai/technology/developers-tools/gemma-4/
+- Documentacion de Gemma: https://ai.google.dev/gemma/docs/core
+- Informe tecnico (arXiv): https://arxiv.org/abs/2607.02770
 - Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-- Pagina de modelos Gemma de DeepMind: https://deepmind.google/models/gemma/
-- Repositorio de herramientas de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Build de llama.cpp recomendada: https://github.com/ggml-org/llama.cpp/tree/cd959bae99ff4bed22bef2604f45241c09bbb8c8
+- Pagina de Google DeepMind Gemma: https://deepmind.google/models/gemma/
+- Repositorio Xylolabs (assets): https://github.com/XylolabsInc/tensix-bfp-gptq

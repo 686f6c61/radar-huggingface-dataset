@@ -2,106 +2,101 @@
 
 ## Resumen
 
-MiniCPM5-15B-A2.5B-DSpark-SAGE-REXL3 es una cuantizacion en formato EXL3 del modelo borrador (draft) de decodificacion especulativa DSpark para el modelo objetivo MiniCPM5-15B-A2.5B, desarrollado por OpenBMB. El repositorio lo publica el usuario vcruz305, que aplica su propio metodo de cuantizacion de precision mixta denominado SAGE sobre el draft original en BF16. No se trata de un modelo generativo autonomo, sino de un acelerador de inferencia: predice varios tokens por paso que el modelo objetivo verifica despues, sin alterar la distribucion de salida.
+MiniCPM5-15B-A2.5B-DSpark-SAGE-REXL3 es una cuantizacion en formato EXL3/REXL3 del modelo borrador (draft) de decodificacion especulativa `openbmb/MiniCPM5-15B-A2.5B-DSpark`, desarrollado por el usuario vcruz305 a partir del modelo original de OpenBMB. No es un modelo generativo autonomo: es un drafter que acelera la inferencia del modelo objetivo `MiniCPM5-15B-A2.5B` prediciendo varios tokens por paso y verificandolos con el modelo grande, sin alterar la distribucion de salida. Sigue la arquitectura DSpark de DeepSeek y comparte el tokenizador y los embeddings congelados del modelo objetivo.
 
-El modelo base MiniCPM5-15B-A2.5B es un transformer de tipo mezcla de expertos (MoE) con 15.000 millones de parametros totales y 2.500 millones activos por token. El draft DSpark sigue la arquitectura descrita en el paper DSpark y consta de 5 capas con unos 430 millones de parametros (excluyendo embeddings compartidos y cabeza LM), que genera 7 tokens por pase hacia delante leyendo estados ocultos de las capas [1, 7, 13, 19, 25] del modelo objetivo.
+El paquete se distribuye en dos subdirectorios con precisiones mixtas medidas: `4.12bpw/` (recomendado, 320.389.778 bytes) y `3.17bpw/` (277.791.314 bytes), cuantizados con SAGE, un metodo de cuantizacion en precision mixta propio del autor cuyo algoritmo no esta publicado. El borrador tiene 5 capas, 32 cabezas Q y 2 cabezas KV con `head_dim` 128, `block_size` 7 y toma estados ocultos de las capas `[1, 7, 13, 19, 25]` del objetivo. Su relevancia actual es practica: permite servir el modelo objetivo de 15B (2.5B activos, MoE) en una unica RTX 4090 o en un DGX Spark con una receta concreta de TabbyAPI y un fork de ExLlamaV3.
 
-La relevancia de esta ficha radica en que combina dos tecnicas de eficiencia: decodificacion especulativa (para reducir la latencia de generacion) y cuantizacion EXL3 de precision mixta (para reducir el espacio en VRAM del draft). Se ofrecen dos anchos de bits medidos, 4,12 bpw y 3,17 bpw, lo que permite elegir entre mayor tasa de aceptacion o menor huella de memoria.
+La ficha describe tanto el artefacto cuantizado como el modelo borrador subyacente, del que se dispone de especificaciones y datos de evaluacion en la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer draft para decodificacion especulativa DSpark (5 capas, 32 cabezas Q / 2 cabezas KV, head_dim 128) |
-| Parametros totales | ~0,43B (draft, excluyendo embeddings compartidos y cabeza LM) |
-| Parametros activos | No aplica (el modelo objetivo MiniCPM5-15B-A2.5B es MoE con 2,5B activos; el draft no es MoE) |
-| Longitud de contexto | No disponible para el draft (el modelo objetivo soporta contexto no especificado en la informacion; entrenamiento del draft con longitud maxima de 8.192 tokens) |
-| Tipos de cuantizacion | EXL3 con precision mixta SAGE; dos variantes: 4,12 bpw (320.389.778 B) y 3,17 bpw (277.791.314 B) |
-| Idiomas soportados | Ingles, chino, multilingue |
+| Arquitectura | Borrador de decodificacion especulativa DSpark (5 capas, 32 cabezas Q / 2 cabezas KV, `head_dim` 128, `block_size` 7, taps en capas [1, 7, 13, 19, 25]) |
+| Parametros totales | ~0,43B en el borrador (excluyendo embeddings compartidos y LM head); el modelo objetivo MiniCPM5-15B-A2.5B es MoE de 15B totales |
+| Parametros activos | 2,5B en el modelo objetivo (MoE); no aplica al borrador |
+| Longitud de contexto | No disponible para el borrador; el entrenamiento uso secuencias de hasta 8.192 tokens; el contexto del objetivo no se detalla en la informacion disponible |
+| Tipos de cuantizacion | EXL3/REXL3 con precision mixta SAGE en dos variantes: 4.12bpw y 3.17bpw |
+| Idiomas soportados | Ingles, chino y multilingue (heredados del modelo objetivo) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors con cuantizacion EXL3 (trellis autocontenido, `quant_method: "exl3"`), libreria exllamav3 |
+| Formato de pesos | EXL3 (`quant_method: "exl3"`), safetensors, libreria exllamav3 |
 
 ## Arquitectura y entrenamiento
 
-El draft DSpark es un modelo auxiliar de 5 capas que comparte el tokenizador, los embeddings de tokens congelados y la cabeza LM del modelo objetivo MiniCPM5-15B-A2.5B. En cada pase hacia delante genera 7 tokens candidatos (block_size 7) leyendo los estados ocultos de las capas 1, 7, 13, 19 y 25 del modelo objetivo. La supervision se realiza de forma conjunta sobre los estados ocultos intermedios y las distribuciones de salida, con una funcion de perdida que combina entropia cruzada, perdida L1 y perdida de confianza.
+El borrador DSpark es un modelo auxiliar de 5 capas que consume los estados ocultos intermedios del modelo objetivo en las capas 1, 7, 13, 19 y 25 y propone hasta 7 tokens por paso de forward. Comparte los embeddings de tokens y el LM head congelados del objetivo y se supervisa conjuntamente sobre sus estados ocultos intermedios y sus distribuciones de salida, con una funcion de perdida que combina entropia cruzada, L1 y una perdida de confianza. El entrenamiento uso aproximadamente 2 millones de prompts de instruccion de corpus abiertos (Open-PerfectBlend y datasets internos de matematicas y codigo), con completiones muestreadas del modelo objetivo a temperatura 1,0 y top_p 0,95 en modos thinking y no-thinking, totalizando unos 4 millones de ejemplos y 10.400 millones de tokens durante 10 epocas con AdamW y longitud maxima de 8.192 tokens.
 
-El entrenamiento del draft original se realizo sobre aproximadamente 2 millones de prompts de instruccion extraidos de corpus de dialogo abiertos (Open-PerfectBlend) y de datasets internos de matematicas y codigo. Para cada prompt se muestrearon completaciones del modelo objetivo con temperatura 1,0 y top_p 0,95, en modos thinking y non-thinking, generando unos 4 millones de ejemplos y aproximadamente 10.400 millones de tokens de entrenamiento durante 10 epocas, con AdamW y longitud maxima de secuencia de 8.192 tokens. El checkpoint original esta en BF16.
-
-La innovacion de esta publicacion concreta es la cuantizacion SAGE, un metodo de precision mixta propietario para EXL3 que asigna distintos valores de K a cada tensor trellis; los kernels leen K directamente del tensor al cargar. El metodo no esta publicado. El resultado son dos drafts autocontenidos en subdirectorios separados, listos para cargar con exllamav3.
+La cuantizacion aplicada en este repositorio es SAGE, un metodo de precision mixta para EXL3 en el que cada tensor usa un valor `K` distinto y los kernels lo leen del propio tensor en tiempo de carga. El metodo no esta publicado. El artefacto requiere el fork de ExLlamaV3 en el commit `105936553aaa3d108fe144a3d4eea1e3286bb775`, que registra la ruta del drafter DSpark y la clase `MiniCPM5MoEForCausalLM`.
 
 ## Capacidades
 
-- Decodificacion especulativa: genera 7 tokens candidatos por pase que el modelo objetivo verifica, acelerando la generacion autoregresiva sin modificar la distribucion de salida.
-- Modo thinking y non-thinking: el draft fue entrenado con completaciones de ambos modos del modelo objetivo.
-- Razonamiento matematico: tasa de aceptacion medida de 4,98 tokens por paso en modo thinking con temperatura 0 y 5,77 en non-thinking con temperatura 0.
-- Generacion de codigo: aceptacion de 4,41 (thinking, T=0) y 4,66 (non-thinking, T=0) tokens por paso.
-- Dialogo general: aceptacion de 3,67 (thinking, T=0) y 2,89 (non-thinking, T=0) tokens por paso.
-- Soporte multilingue: heredado del tokenizador del modelo objetivo (ingles, chino y otros idiomas).
-- Integracion con SGLang y vLLM mediante los algoritmos de decodificacion especulativa DSPARK.
+- Prediccion especulativa de hasta 7 tokens por forward pass para acelerar la decodificacion autoregresiva del objetivo sin modificar la distribucion de salida.
+- Soporte de modos thinking y no-thinking, entrenado con ejemplos de ambos.
+- Longitud media de aceptacion medida de 4,12 tokens en modo thinking con temperatura 0 y 3,82 en modo no-thinking con temperatura 0.
+- No genera texto de forma autonoma: su funcion es proponer tokens que el modelo objetivo verifica.
+- Multilingue en la medida en que lo es el modelo objetivo (ingles y chino como idiomas principales).
+- Integracion con recetas de despliegue de TabbyAPI y SGLang (el modelo objetivo dispone de instrucciones para SGLang en su model card).
 
 ## Casos de uso
 
-- Servicio de chat de baja latencia: desplegar el modelo objetivo MiniCPM5-15B-A2.5B con este draft en SGLang o vLLM permite reducir el tiempo hasta el primer token y el tiempo por token en produccion, ya que cada paso de verificacion acepta de media entre 2,6 y 5,8 tokens segun dominio y temperatura.
-- Generacion de codigo en asistentes IDE: la aceptacion media de 4,41-4,66 tokens por paso en el dominio de codigo con temperatura 0 lo hace adecuado para autocompletado y generacion de funciones en entornos de desarrollo, donde la latencia percibida es critica.
-- Razonamiento matematico interactivo: con aceptacion de hasta 5,77 tokens por paso en modo non-thinking a temperatura 0, es util en pipelines de resolucion de problemas donde se encadenan muchas llamadas al modelo objetivo.
-- Despliegue en GPU de gama alta con memoria limitada: la variante de 3,17 bpw ocupa 264,9 MiB, lo que permite alojar el draft junto al modelo objetivo cuantizado (2,86 bpw) en una sola GPU sin sacrificar espacio de KV cache.
-- Evaluacion comparativa de tecnicas de aceleracion: sirve como referencia para medir el impacto de la cuantizacion del draft en la tasa de aceptacion frente al draft original en BF16.
-- Investigacion en cuantizacion de precision mixta: permite estudiar el efecto de distintos anchos de bits (4,12 frente a 3,17 bpw) sobre la calidad de las predicciones especulativas en un modelo auxiliar pequeno.
+- Servicio de inferencia acelerado en una unica RTX 4090: la receta del autor combina este drafter con el paquete objetivo `MiniCPM5-15B-A2.5B-SAGE-REXL3-2.86bpw` en TabbyAPI, logrando decodificacion especulativa de hasta 7 tokens por paso en hardware consumer.
+- Despliegue en DGX Spark: la misma receta esta pensada para servir el objetivo de 15B MoE en un DGX Spark, donde la memoria unificada permite cargar el objetivo y el borrador de 305,5 MiB sin fragmentar el presupuesto de VRAM.
+- Reduccion de latencia en tareas de matematicas y codigo: los datos de aceptacion muestran longitudes medias de 4,98 y 4,41 en modo thinking a temperatura 0, por lo que el borrador es especialmente rentable en dominios de razonamiento estructurado.
+- Evaluacion de pipelines de decodificacion especulativa: el paquete con dos bitwidths (4.12bpw y 3.17bpw) permite medir el compromiso entre tamano del borrador y tasa de aceptacion en un mismo entorno.
+- Investigacion sobre cuantizacion en precision mixta: al ser un artefacto EXL3 con valores `K` autodescriptivos por tensor, sirve para estudiar el efecto de la cuantizacion del borrador sobre la tasa de aceptacion.
+- Integracion en entornos de produccion con ExLlamaV3: el fork especificado expone el drafter DSpark, de modo que se puede incorporar a servidores compatibles con exllamav3 para reducir la latencia por token del objetivo.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados corresponden a la longitud media de aceptacion (tokens generados divididos por pasos de verificacion especulativa) del draft original en BF16, no de la version cuantizada:
+Los datos disponibles corresponden al borrador original `openbmb/MiniCPM5-15B-A2.5B-DSpark` (longitud media de aceptacion = tokens generados totales divididos por pasos de verificacion especulativa, con `max_new_tokens` de 4.096 en thinking y 2.048 en no-thinking):
 
-| Dominio | Thinking (T=0) | Thinking (T=1,0) | Non-thinking (T=0) | Non-thinking (T=1,0) |
+| Dominio | Thinking (T=0) | Thinking (T=1.0) | No-thinking (T=0) | No-thinking (T=1.0) |
 |---|---:|---:|---:|---:|
 | Matematicas | 4,98 | 4,38 | 5,77 | 5,32 |
 | Codigo | 4,41 | 3,76 | 4,66 | 3,96 |
 | General | 3,67 | 2,97 | 2,89 | 2,59 |
 | Agregado | 4,12 | 3,46 | 3,82 | 3,40 |
 
-No se han publicado resultados de benchmarks de la version cuantizada con SAGE en la informacion disponible, ni metricas de calidad (MMLU, HumanEval, GSM8K) del modelo objetivo en este repositorio.
+No se han publicado resultados de benchmarks del artefacto cuantizado con SAGE en la informacion disponible; los valores anteriores son del borrador en BF16.
 
 ## Requisitos de hardware
 
-- VRAM para el draft: 305,5 MiB en la variante de 4,12 bpw y 264,9 MiB en la de 3,17 bpw.
-- VRAM adicional: la del modelo objetivo MiniCPM5-15B-A2.5B cuantizado (el pack de destino es de 2,86 bpw) mas la KV cache; no se especifica en la informacion disponible.
-- GPU recomendadas: no disponible en la informacion proporcionada. Por el tamano del draft, cabe en cualquier GPU consumer moderna, pero el requisito dominante es el modelo objetivo.
-- Cabe en GPU consumer: el draft si; el modelo objetivo de 15B en 2,86 bpw requiere al menos 8-12 GB solo para pesos, por lo que encaja en GPUs de 16-24 GB, aunque este dato no se confirma en la model card.
-- Opciones de despliegue: exllamav3 (formato nativo), SGLang con `--speculative-algorithm DSPARK` y vLLM con `--speculative-config` usando el metodo dspark.
-- Latencia y throughput: no disponible; la model card solo publica la longitud media de aceptacion, no tokens por segundo.
+- VRAM del borrador: 305,5 MiB para la variante 4.12bpw y 264,9 MiB para la 3.17bpw, segun los tamanos de fichero publicados.
+- VRAM total: la del modelo objetivo MiniCPM5-15B-A2.5B (MoE de 15B totales y 2,5B activos) mas el borrador; el paquete objetivo de referencia esta cuantizado a 2,86bpw.
+- GPU recomendadas: una RTX 4090 o un DGX Spark segun la receta del autor; no se detallan otros perfiles en la informacion disponible.
+- Despliegue: TabbyAPI sobre el fork de ExLlamaV3 en el commit `105936553aaa3d108fe144a3d4eea1e3286bb775`; el modelo objetivo dispone de instrucciones para SGLang. No se indica soporte de llama.cpp ni Ollama para este artefacto EXL3.
+- Latencia y throughput: no disponibles de forma directa; el efecto esperado es un multiplicador de hasta 4,12 tokens aceptados por paso de verificacion en el caso agregado de thinking a temperatura 0.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MiniCPM5-15B-A2.5B-DSpark-SAGE-REXL3 (este) | ~0,43B draft, 2 anchos de bits | EXL3 (safetensors) | Entrenado a 8.192 | Apache 2.0 | Hugging Face, 0 descargas |
-| openbmb/MiniCPM5-15B-A2.5B-DSpark | ~0,43B draft | BF16 | Entrenado a 8.192 | Apache 2.0 | Hugging Face (oficial) |
-| openbmb/MiniCPM5-15B-A2.5B-DSpark-GGUF | ~0,43B draft | GGUF | Entrenado a 8.192 | Apache 2.0 | Hugging Face (oficial) |
+| MiniCPM5-15B-A2.5B-DSpark-SAGE-REXL3 (este) | ~0,43B (borrador) | No disponible | Aceptacion agregada 4,12 (thinking, T=0) | Apache 2.0 | EXL3/REXL3, exllamav3 |
+| openbmb/MiniCPM5-15B-A2.5B-DSpark | ~0,43B (borrador) | No disponible | Aceptacion agregada 4,12 (thinking, T=0) | Apache 2.0 | BF16 y GGUF |
+| openbmb/MiniCPM5-15B-A2.5B-DSpark-GGUF | ~0,43B (borrador) | No disponible | No disponible | Apache 2.0 | GGUF |
 
-No se dispone de datos de rendimiento de los drafts alternativos en la informacion proporcionada, por lo que la comparacion se limita a formato, licencia y disponibilidad.
+No se dispone de datos de otros borradores de decodificacion especulativa comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El draft no es un modelo generativo autonomo: solo tiene sentido junto al modelo objetivo MiniCPM5-15B-A2.5B y no puede usarse de forma independiente.
-- La cuantizacion SAGE no esta publicada ni documentada; no es posible auditar el proceso de asignacion de precision mixta ni reproducirlo.
-- No se han publicado metricas de tasa de aceptacion de las versiones cuantizadas; el degradado respecto al BF16 original es desconocido.
-- La tasa de aceptacion cae notablemente con temperatura 1,0 (por ejemplo, de 4,12 a 3,46 en el agregado thinking), por lo que el beneficio de latencia es menor en generacion creativa o muestreada.
-- En el dominio general la aceptacion es la mas baja (2,89-3,67 tokens por paso), lo que limita la aceleracion en dialogos abiertos.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el autor no es el desarrollador original del modelo; se recomienda verificar la integridad de los pesos antes de usarlo en produccion.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo objetivo y el draft original deben cumplir sus propias condiciones (tambien Apache 2.0).
-- Riesgo de alucinacion y sesgos: heredados del modelo objetivo, no evaluados en esta publicacion.
-- Idiomas: la cobertura declarada es ingles, chino y multilingue; el rendimiento en castellano no esta medido.
+- El borrador no es un modelo autonomo: sin el modelo objetivo y el fork de ExLlamaV3 en el commit indicado no puede utilizarse.
+- El metodo de cuantizacion SAGE no esta publicado, lo que limita la reproducibilidad y la auditoria del artefacto.
+- Los benchmarks de aceptacion publicados corresponden al borrador en BF16; no hay mediciones de la tasa de aceptacion tras la cuantizacion SAGE.
+- La cuantizacion a 3.17bpw puede reducir la tasa de aceptacion frente a 4.12bpw; no se aportan datos comparativos.
+- Riesgo de alucinacion y sesgos: los hereda del modelo objetivo, ya que la verificacion se realiza contra el.
+- Cobertura idiomatica limitada principalmente a ingles y chino, segun las etiquetas del modelo.
+- La licencia Apache 2.0 permite uso comercial, pero las dependencias (fork de ExLlamaV3 y receta de TabbyAPI) deben verificarse por separado.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de validacion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/vcruz305/MiniCPM5-15B-A2.5B-DSpark-SAGE-REXL3
-- Modelo base (draft): https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B-DSpark
+- Hugging Face: https://huggingface.co/vcruz305/MiniCPM5-15B-A2.5B-DSpark-SAGE-REXL3
+- Modelo base (borrador original): https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B-DSpark
 - Modelo objetivo: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B
-- Pack de destino cuantizado: https://huggingface.co/vcruz305/MiniCPM5-15B-A2.5B-SAGE-REXL3-2.86bpw
-- Draft en GGUF: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B-DSpark-GGUF
-- Paper MiniCPM (arXiv:2506.07900): https://arxiv.org/pdf/2506.07900
-- Paper DSpark (arXiv:2607.05147): https://arxiv.org/abs/2607.05147
-- Repositorio GitHub: https://github.com/OpenBMB/MiniCPM
+- Paquete objetivo cuantizado: https://huggingface.co/vcruz305/MiniCPM5-15B-A2.5B-SAGE-REXL3-2.86bpw
+- Receta de despliegue (TabbyAPI, RTX 4090 / DGX Spark): https://github.com/vcruz305/MiniCPM5-15B-SAGE-EXL3-recipe
+- Fork de ExLlamaV3: https://github.com/vcruz305/exllamav3
+- Repositorio MiniCPM: https://github.com/OpenBMB/MiniCPM
+- Informe tecnico MiniCPM (arXiv:2506.07900): https://arxiv.org/pdf/2506.07900
+- Arquitectura DSpark (arXiv:2607.05147): https://arxiv.org/abs/2607.05147
 - Demo online: https://huggingface.co/spaces/openbmb/MiniCPM5-15B-A2.5B-Demo
-- Wiki de MiniCPM (chino): https://modelbest.feishu.cn/wiki/UtWxwcERfiRIpIkBOjuc3h9tn1D
-- UltraData: https://openbmb.cn/ultradata/
+- Pesos GGUF del borrador: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B-DSpark-GGUF

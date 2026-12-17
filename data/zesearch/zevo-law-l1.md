@@ -2,111 +2,113 @@
 
 ## Resumen
 
-Zevo-Law-L1 es un adaptador LoRA de tipo PEFT desarrollado por Zesearch sobre el modelo base meta-llama/Llama-3.1-8B-Instruct. Está especializado en tareas de derecho (law) y se ha generado mediante un proceso que el autor denomina "evolución autónoma de modelos" en nivel de autonomía L1, en el que el sistema Zevo selecciona los detalles de ejecución mientras el usuario especifica el conjunto de datos, el método y el modelo base. El resultado es un adaptador de aproximadamente 0,4 GB que se carga sobre los pesos originales de Llama 3.1 8B Instruct.
+Zevo-Law-L1 es un adaptador LoRA especializado en derecho en inglés, desarrollado por Zesearch sobre el modelo base meta-llama/Llama-3.1-8B-Instruct. Forma parte del programa Zevo de "evolución autónoma de modelos" en nivel de autonomía L1: el usuario especifica los datos de entrenamiento, el método y el modelo base, mientras que Zevo elige los detalles de ejecución. El checkpoint publicado corresponde a la iteración 3, seleccionada por validación, y se entrenó mediante SFT (supervised fine-tuning).
 
-El modelo resuelve el problema de adaptar un LLM generalista a razonamiento jurídico y respuesta a preguntas legales de opción múltiple, con un formato de respuesta estructurado en IRAC (Issue, Rule, Application, Conclusion). Es relevante porque ilustra una metodología de generación automática de adaptadores especializados y porque publica resultados de validación y test sobre benchmarks jurídicos como CaseHOLD, MMLU-Law y MMLU-Pro-Law.
+El modelo está orientado a tareas de razonamiento jurídico, en particular a la respuesta de preguntas legales de opción múltiple siguiendo el formato IRAC (Issue, Rule, Application, Conclusion). Su relevancia radica en que sirve como caso de estudio reproducible de un pipeline de evolución autónoma de modelos: el repositorio incluye el journal del run público y los metadatos de evaluación, y el paper asociado documenta la metodología.
 
-Se trata de un adaptador, no de un modelo completo: requiere descargar y cargar los pesos de Llama 3.1 8B Instruct (licencia Llama 3.1) y aplicar el adaptador encima. La arquitectura subyacente es la de Llama 3.1 8B Instruct (transformer decoder-only denso de 8.000 millones de parámetros), con una ventana de contexto de 128.000 tokens heredada del modelo base. El idioma declarado es únicamente inglés.
+Al tratarse de un adaptador LoRA y no de pesos completos, el repositorio ocupa solo 0,4 GB y requiere cargar el modelo base Llama-3.1-8B-Instruct por separado, con la revisión exacta indicada por el autor (0e9e39f249a16976918f6564b8830bc894c89659). El idioma declarado es únicamente inglés y la licencia es la de Llama 3.1.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA adapter sobre transformer decoder-only denso (Llama 3.1 8B Instruct) |
-| Parametros totales | 8.000 millones (modelo base); adaptador LoRA de tamano no especificado (repo de 0,4 GB) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 128.000 tokens (heredada del modelo base Llama 3.1 8B Instruct) |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada (el adaptador se distribuye en safetensors; el base admite cuantizacion estandar de Llama 3.1) |
-| Idiomas soportados | en (ingles) |
-| Licencia | llama3.1 (sujeta a los terminos del modelo base) |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere pesos base de Llama 3.1 8B Instruct |
-| Libreria | peft |
-| Modelo base | meta-llama/Llama-3.1-8B-Instruct (revision 0e9e39f249a16976918f6564b8830bc894c89659) |
-| Iteracion seleccionada | 3 |
-| Metodo de entrenamiento | SFT |
-| Run ID | 95bff91d-5d65-4b04-8e60-fa79bae5c5fc |
+| Arquitectura | Transformer decoder-only (Llama 3.1 8B) con adaptador LoRA |
+| Parametros totales | 8B en el modelo base; el adaptador LoRA no reporta su número de parámetros |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la información proporcionada (el modelo base Llama 3.1 8B soporta 128K tokens) |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantización dependería del modelo base) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | llama3.1 |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA), librería peft |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Llama 3.1 8B Instruct, un transformer decoder-only denso de 8.000 millones de parámetros con atención por grupos (GQA) y ventana de contexto de 128.000 tokens. El adaptador es de tipo LoRA (Low-Rank Adaptation) y se distribuye en formato PEFT, por lo que no contiene una copia de los pesos base: es necesario cargar el modelo base exacto indicado (revision `0e9e39f249a16976918f6564b8830bc894c89659`) y aplicar el adaptador encima.
+Zevo-Law-L1 no es un modelo entrenado desde cero, sino un adaptador LoRA sobre meta-llama/Llama-3.1-8B-Instruct, un transformer decoder-only denso de 8.000 millones de parámetros. El adaptador se entrenó con SFT (supervised fine-tuning) en la iteración 3 de un run de evolución autónoma de nivel L1, donde Zevo selecciona los detalles de ejecución y el usuario fija los datos, el método y el modelo base.
 
-El entrenamiento se realizó mediante SFT (supervised fine-tuning) dentro de un proceso de "evolución autónoma" gestionado por Zevo en nivel de autonomía L1. El checkpoint liberado es el seleccionado por validación de la iteración 3, que no tiene por qué ser la última iteración entrenada. Los resultados de test se evaluaron de forma independiente y no se usaron para la selección del checkpoint. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO. Tampoco se detalla la configuración del adaptador (rango, alpha, módulos objetivo).
+El checkpoint publicado es el retenido y seleccionado por validación, que no tiene por qué ser la última iteración entrenada. Los resultados de test se evaluaron de forma independiente y no se usaron para la selección del checkpoint. El autor indica que el repositorio contiene pesos de inferencia, ficheros de tokenizer y configuración, y metadatos de evaluación, pero excluye el estado del optimizador y los logs internos de ejecución. No se detalla en la información disponible el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento jurídico en inglés, con formato estructurado IRAC (Issue, Rule, Application, Conclusion).
-- Respuesta a preguntas legales de opción múltiple con formato de salida controlado ("Final Answer: <letter>").
-- Razonamiento multi-paso dentro de una misma respuesta (análisis jurídico encadenado).
-- Comprensión de casos judiciales y aplicación de doctrina (evaluado vía CaseHOLD).
-- Conocimiento jurídico general y avanzado (evaluado vía MMLU-Law y MMLU-Pro-Law).
-- Capacidades conversacionales heredadas del modelo base Llama 3.1 8B Instruct (chat template incluido en el repositorio).
-- Soporte de tool calling y function calling: no confirmado explícitamente para este adaptador; heredable del base pero no garantizado tras el fine-tuning.
-- Capacidades multilingües: limitadas al inglés según la model card.
-- Modo thinking explícito: no disponible; el razonamiento se induce vía prompt de sistema (IRAC), no mediante etiquetas think nativas.
+- Generación de texto en inglés con foco en razonamiento jurídico.
+- Respuesta a preguntas legales de opción múltiple con formato estructurado IRAC (Issue, Rule, Application, Conclusion) y línea final "Final Answer: <letra>", según el prompt de sistema del ejemplo de carga.
+- Conversación multi-turno mediante chat template (el tokenizer y el chat template se incluyen en el repositorio).
+- Capacidad de razonamiento jurídico evaluada en benchmarks específicos del dominio (CaseHOLD, MMLU-Law, MMLU-Pro-Law).
+- No se documentan capacidades de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido (etiquetas think) en la información disponible.
+- Capacidades multilingües: no disponibles; el modelo declara únicamente inglés.
 
 ## Casos de uso
 
-- Asistencia en exámenes y formación jurídica: el modelo responde preguntas de opción múltiple de derecho con razonamiento IRAC, útil para generar material de práctica o para evaluar la comprensión de doctrina por parte de estudiantes.
-- Clasificación y etiquetado de casos judiciales: dado su rendimiento en CaseHOLD (60,24 % en test), puede emplearse para tareas de holding identification en pipelines de análisis de jurisprudencia.
-- Pre-análisis de consultas legales: como primer filtro para estructurar una consulta en Issue/Rule/Application/Conclusion antes de la revisión por un profesional humano.
-- Generación de borradores de razonamiento jurídico: apoyo a la redacción de memorandos internos con estructura IRAC, siempre con revisión humana posterior.
-- Evaluación comparativa de adaptadores: sirve como referencia en experimentos sobre evolución autónoma de modelos y fine-tuning especializado en dominios verticales.
-- Investigación en NLP jurídico: base para estudiar la eficacia de SFT sobre Llama 3.1 8B en benchmarks como MMLU-Law y MMLU-Pro-Law.
-- Prototipado de asistentes legales en inglés: al ser un adaptador ligero (0,4 GB) sobre un base de 8B, permite iterar rápidamente en entornos de investigación con una sola GPU.
+- Evaluación de pipelines de evolución autónoma de modelos: el adaptador y su run público sirven como referencia reproducible para investigar cómo Zevo selecciona checkpoints y métodos de entrenamiento en tareas de dominio.
+- Clasificación y respuesta de preguntas legales de opción múltiple: el modelo está entrenado para emitir una respuesta final con letra y un razonamiento IRAC conciso, útil en prototipos de exámenes o cuestionarios jurídicos en inglés.
+- Investigación en fine-tuning con LoRA sobre Llama 3.1 8B: el adaptador es un ejemplo ligero (0,4 GB) de SFT en un dominio especializado, reutilizable como plantilla de carga con PEFT.
+- Asistente legal de primera línea para documentación interna: puede generar explicaciones estructuradas de conceptos jurídicos en inglés, siempre con revisión humana y sin sustituir el juicio profesional.
+- Benchmarking de modelos legales: sus puntuaciones en CaseHOLD, MMLU-Law y MMLU-Pro-Law permiten comparar adaptadores de dominio frente a baselines y referencias humanas del paper.
+- Educación jurídica y generación de material de estudio: el formato IRAC forzado en el prompt de sistema facilita producir explicaciones paso a paso para casos de práctica en inglés.
+- Análisis de jurisprudencia en tareas de recuperación y clasificación: CaseHOLD evalúa la capacidad de identificar la holding correcta en textos judiciales, lo que encaja con pipelines de clasificación documental.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Validacion (%) | Test (%) |
-|---|---:|---:|
-| CaseHOLD | 60,96 | 60,24 |
-| MMLU-Law | 56,47 | 60,74 |
-| MMLU-Pro-Law | 34,97 | 36,24 |
-| Promedio del suite | 50,80 | 52,41 |
+Los resultados publicados en la model card son porcentajes; las medias de suite ponderan por igual cada benchmark dentro del split. Validación y test usan conjuntos distintos y no son intercambiables.
 
-| Comparativa de referencia | Score (%) |
+| Metrica | Valor (%) |
 |---|---:|
-| Initial baseline Test (paper comparison) | 51,27 |
-| Human Ref. Test (paper comparison) | 48,63 |
+| Media de suite en validación | 50,80 |
+| Media de suite en test | 52,41 |
+| Baseline inicial en test (comparación del paper) | 51,27 |
+| Referencia humana en test (comparación del paper) | 48,63 |
 
-Nota: los promedios de validación y test usan conjuntos de evaluación distintos y no son intercambiables. La comparación con baseline y Human Ref. sigue las tablas del paper de referencia; "Human Ref." designa un checkpoint de referencia entrenado por humanos, no la precisión humana, y las comparaciones pueden involucrar modelos base distintos.
+Benchmarks de validación:
+
+| Benchmark | Valor (%) |
+|---|---:|
+| CaseHOLD | 60,96 |
+| MMLU-Law | 56,47 |
+| MMLU-Pro-Law | 34,97 |
+
+Benchmarks de test:
+
+| Benchmark | Valor (%) |
+|---|---:|
+| MMLU-Law | 60,74 |
+| MMLU-Pro-Law | 36,24 |
+| CaseHOLD | 60,24 |
+
+Notas del autor: el baseline y la referencia humana siguen las tablas del paper; los baselines compartidos del modelo inicial se promedian entre sus evaluaciones de referencia y se excluye el baseline marcado de Medicine L2; L4 usa el baseline de su modelo base seleccionado. "Human Ref." denota un checkpoint de referencia entrenado por humanos, no precisión humana, y las comparaciones pueden implicar modelos base distintos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador LoRA ocupa aproximadamente 0,4 GB; los pesos base de Llama 3.1 8B Instruct requieren alrededor de 16 GB en FP16/BF16, unos 8 GB en cuantización de 8 bits y unos 5-6 GB en 4 bits.
-- GPU recomendadas: A100 40/80 GB, H100 para despliegues de producción con contexto largo; RTX 4090 (24 GB) suficiente para FP16 con contexto moderado; RTX 3090 (24 GB) también viable.
-- Cabe en GPU de consumo: sí, en RTX 4090, RTX 3090, RTX 4080 (16 GB, justo en cuantización) y GPUs con 8 GB o más si se cuantiza el base a 4 bits.
-- Opciones de despliegue: transformers + peft (flujo indicado en la model card), vLLM (requiere fusionar el adaptador o usar soporte LoRA), llama.cpp/Ollama (previo merge del adaptador en los pesos base y conversión a GGUF), TGI con soporte de adaptadores.
+- VRAM estimada para inferencia: al ser un adaptador LoRA sobre Llama 3.1 8B, los requisitos los marca el modelo base. En FP16/BF16 se estiman aproximadamente 16 GB de VRAM para los pesos más overhead de activaciones y KV cache; en cuantización de 4 bits, del orden de 6-8 GB, aunque la cuantización no está documentada para este adaptador.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o A10G para despliegue en servidor; en consumer, RTX 4090 (24 GB) permite FP16 con contexto moderado, y GPUs de 8-12 GB pueden servir con cuantización del base.
+- Cabe en consumer GPU: sí, siempre que se cargue el modelo base en cuantización adecuada; el adaptador en sí ocupa 0,4 GB.
+- Opciones de despliegue: carga con transformers + peft (ejemplo oficial de la model card), vLLM o TGI con soporte de adaptadores LoRA, y llama.cpp/Ollama si se fusiona o convierte el adaptador sobre el base cuantizado.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Zevo-Law-L1 | 8B (base) + LoRA | 128k | Adaptador jurídico SFT | llama3.1 | Hugging Face (adaptador) |
-| meta-llama/Llama-3.1-8B-Instruct | 8B | 128k | Generalista instruct | llama3.1 | Hugging Face |
-| Modelos jurídicos especializados de 7-8B (p. ej. adaptadores legales sobre Llama/Mistral) | 7-8B | variable | SFT jurídico | variable | Hugging Face |
+No se han publicado comparativas directas con modelos de la misma categoría en la información disponible. Como referencia estructural, el modelo se apoya en Llama 3.1 8B Instruct (8B parámetros, contexto de 128K en el base, licencia llama3.1), y sus resultados en MMLU-Law, MMLU-Pro-Law y CaseHOLD pueden compararse con el baseline inicial del paper (51,27% de media en test) y con la referencia humana del paper (48,63%), aunque el autor advierte que estas comparaciones pueden implicar modelos base distintos.
 
-No se dispone en la información proporcionada de resultados de benchmarks de modelos comparables directos para establecer una comparación cuantitativa fiable; los únicos datos comparativos son el baseline inicial (51,27 %) y el Human Ref. (48,63 %) del paper de referencia.
+| Modelo | Parametros | Contexto | Media test | Licencia | Formato |
+|---|---|---|---|---|---|
+| Zevo-Law-L1 | 8B (base) + LoRA | No disponible | 52,41% | llama3.1 | Adaptador PEFT |
+| Baseline inicial (paper) | No disponible | No disponible | 51,27% | No disponible | No disponible |
+| Human Ref. (paper) | No disponible | No disponible | 48,63% | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo es un adaptador, no un modelo autónomo: requiere descargar y aceptar los términos de Llama 3.1 8B Instruct en Hugging Face.
-- Solo soporta inglés según la model card; no se garantiza calidad en castellano u otros idiomas.
-- Riesgo de alucinación jurídica: la model card advierte explícitamente que las salidas pueden ser incorrectas o sesgadas y que el modelo no sustituye el juicio legal profesional.
-- Los scores describen únicamente el suite de evaluación reportado y no establecen fiabilidad en entradas arbitrarias.
-- El checkpoint liberado es el seleccionado por validación de la iteración 3, no necesariamente el último entrenado; puede no ser óptimo para todos los usos.
-- Licencia llama3.1: uso comercial sujeto a los términos del modelo base de Meta; es necesario revisar las restricciones de la licencia Llama 3.1.
-- Proyecto con muy poca tracción (20 descargas, 0 likes) y creado recientemente; no hay evidencia de uso en producción.
-- No se especifican sesgos conocidos, composición del dataset de entrenamiento ni configuración del adaptador (rango, alpha, módulos), lo que dificulta la reproducibilidad.
-- El formato de salida está fuertemente condicionado por el prompt de sistema (IRAC + "Final Answer: <letter>"); fuera de ese esquema el comportamiento puede degradarse.
+- El modelo se publica para investigación sobre evolución autónoma de modelos; las puntuaciones describen únicamente la suite evaluada y no garantizan fiabilidad en entradas arbitrarias.
+- Los outputs pueden ser incorrectos o sesgados; el autor indica explícitamente que no sustituye el juicio legal profesional.
+- Idioma limitado a inglés; no hay soporte multilingüe declarado.
+- Licencia llama3.1: el uso está sujeto a la licencia del modelo base y a sus términos en Hugging Face, que requieren aceptar las condiciones upstream para acceder a los pesos base.
+- Es un adaptador, no pesos completos: hay que cargar la revisión exacta del base (0e9e39f249a16976918f6564b8830bc894c89659) y usar el tokenizer y chat template del repositorio.
+- El checkpoint es una iteración intermedia seleccionada por validación (iteración 3), no necesariamente la última entrenada.
+- Riesgo de alucinación en citas o normas jurídicas no verificado en la información disponible; se recomienda validación humana en cualquier uso profesional.
+- El repositorio excluye estado del optimizador y logs internos de ejecución, lo que limita la reproducibilidad completa del entrenamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Zesearch/Zevo-Law-L1
+- Modelo base: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
+- Paper: https://arxiv.org/pdf/2612.22933
 - Run público: https://console.zevoai.dev/runs/95bff91d-5d65-4b04-8e60-fa79bae5c5fc?from=public
 - Colección Zevo: https://huggingface.co/collections/Zesearch/zevo-6b14a9ed6ba099b8ab318b5f
 - Colección Law: https://huggingface.co/collections/Zesearch/zevo-law-6b14a9ed55c6efc2c72165ff
-- Modelo base: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
-- Paper de referencia: no disponible en la información proporcionada
-- Repositorio de código: no disponible en la información proporcionada
-- Demo: no disponible en la información proporcionada

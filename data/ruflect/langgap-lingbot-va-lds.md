@@ -2,87 +2,87 @@
 
 ## Resumen
 
-LangGap-LingBot-VA-LDS es un checkpoint de política robótica (policy) derivado del modelo base LingBot-VA de Robbyant, publicado por RuFlect bajo licencia Apache 2.0. No se trata de un modelo de lenguaje al uso, sino de un modelo de difusión para control robótico visual-motor (visuomotor policy) afinado con una técnica propietaria denominada Linear Decodability Supervision (LDS). El checkpoint corresponde al paso de entrenamiento 2325 de la variante "all-train" utilizada en la evaluación principal del benchmark LangGap.
+LangGap-LingBot-VA-LDS es un modelo de política orientado a robótica (pipeline `robotics`) publicado por RuFlect, obtenido mediante ajuste fino del modelo base `robbyant/lingbot-va-base` con la técnica Linear Decodability Supervision (LDS). Se trata del checkpoint de política "all-train" en el paso 2325, empleado en la evaluación principal de benchmarks del proyecto LangGap, y es distinto de las políticas RoboTwin-IF y de generalización con escenas retenidas.
 
-El modelo resuelve el problema de mapear observaciones visuales (dos cámaras) e instrucciones en lenguaje natural a acciones robóticas de 7 grados de libertad (7-D) en el entorno LIBERO. Su relevancia radica en que introduce una supervisión auxiliar (LDS) orientada a mejorar la linealidad de las representaciones internas, y en que publica de forma verificable (con `SHA256SUMS` y `model-release.json`) la identidad exacta del checkpoint evaluado y su procedencia.
+El modelo se distribuye en formato `diffusers`/`safetensors` con aproximadamente 5.090 millones de parámetros (5.088.872.670 según los metadatos del Hub) y un repositorio de 10,2 GB. Su propósito es actuar como cabecera de acción en tareas de manipulación robótica evaluadas en LIBERO, usando el códec nativo de acciones de 7 dimensiones y dos cámaras del marco LingBot-VA. Las cabeceras auxiliares de LDS se descartan en inferencia, por lo que el artefacto desplegable es únicamente el transformador de política más los ficheros de normalización.
 
-Arquitectura y tamaño: al ser un modelo de difusión para robótica, no dispone de una arquitectura transformer de lenguaje convencional. Los pesos suman 5.088.872.670 parámetros (aproximadamente 5,09 mil millones) y el repositorio ocupa 10,2 GB en formato safetensors, gestionado con la librería diffusers.
+La relevancia actual del modelo radica en que acompaña a un artículo de investigación (`arXiv:2611.27401`) sobre cómo mejorar el seguimiento de instrucciones en modelos de acción-mundo (*world action models*) más allá de la mera decodificabilidad lineal de las representaciones. La licencia Apache 2.0 facilita su reutilización, aunque el despliegue exige la configuración upstream de LingBot-VA y no es autónomo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusion para politica visuomotora robotica (LingBot-VA), con transformer propio y cabezas auxiliares LDS |
-| Parametros totales | 5.088.872.670 (aprox. 5,09 mil millones) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (las instrucciones en lenguaje natural se procesan mediante el text encoder del modelo base) |
+| Arquitectura | Transformador de política sobre LingBot-VA (modelo de acción-mundo); detalles internos exactos no disponibles |
+| Parametros totales | 5.088.872.670 (metadatos del Hub) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; cuantizaciones publicadas no indicadas) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria diffusers) |
+| Formato de pesos | Safetensors (formato `diffusers`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `robbyant/lingbot-va-base`, un modelo de difusión para políticas visuomotoras. El checkpoint publicado reemplaza el transformer del modelo base por el contenido del directorio `transformer/` de este repositorio y utiliza el tokenizer, el text encoder y el VAE del modelo base. La decodificación de acciones emplea el codec nativo de 7-D para LIBERO con dos cámaras, y la normalización de acciones se realiza con el `norm_stat.json` incluido (percentiles `q01`/`q99`).
+El modelo hereda la arquitectura de LingBot-VA, un marco de modelo de acción-mundo con un transformador de política que consume observaciones visuales de dos cámaras y produce acciones de 7 dimensiones según el códec nativo de LIBERO. El repositorio sustituye el transformador del base por el `transformer/` incluido y aplica la normalización de acciones de `norm_stat.json` usando los percentiles `q01`/`q99`. El tokenizador, el codificador de texto y el VAE provienen del modelo base upstream y no se redistribuyen aquí.
 
-El entrenamiento se estructura en dos fases: una base LIBERO continuada hasta el paso 30.000, seguida de una continuación específica del benchmark con Linear Decodability Supervision (LDS) hasta el paso 2325. La técnica LDS añade cabezas auxiliares que fuerzan la linealidad de las representaciones internas; estas cabezas se descartan en inferencia. Todos los escenarios de supervisión de localización disponibles se usan en este entrenamiento, por lo que esta release no representa una partición de escenas no vistas (held-out). No se especifican en la información disponible el número de tokens, la composición del dataset ni si hubo RLHF/DPO.
+El entrenamiento parte de la base LIBERO continuada hasta el paso 30.000 y aplica después una continuación específica de benchmark con LDS, alcanzando el paso 2325 en esta release. LDS (Linear Decodability Supervision) es la innovación central: una supervisión auxiliar que fuerza a las representaciones internas a ser linealmente decodificables hacia la instrucción, con el objetivo de mejorar el seguimiento de instrucciones en modelos de acción-mundo. Durante el entrenamiento se usan todas las escenas con supervisión de localización disponibles; esta release no representa un split con escenas retenidas. Las cabeceras auxiliares de LDS se eliminan en inferencia. No se dispone de datos sobre número de tokens, composición del dataset ni uso de RLHF/DPO.
 
 ## Capacidades
 
-- Control robótico visuomotor: genera acciones de 7-D a partir de observaciones de dos cámaras y de instrucciones en lenguaje natural, en el entorno LIBERO.
-- Política de difusión: produce trayectorias de acción mediante el proceso de difusión del modelo base.
-- Integración con instrucciones en lenguaje: utiliza el text encoder del modelo base para condicionar las acciones sobre comandos textuales.
-- Supervisión LDS: entrenado con cabezas auxiliares de linealidad de representación (descartadas en inferencia).
-- Compatibilidad con la configuración upstream `va_libero_train_cfg` y el codec de acciones LIBERO de 7-D.
-- No se documentan capacidades de tool calling, agentes multi-paso, visión general, audio ni modo thinking.
+- Generación de acciones robóticas de 7 dimensiones para manipulación en el entorno LIBERO.
+- Política visuomotora con entrada de dos cámaras y condicionamiento por instrucción textual (mediante el codificador de texto upstream).
+- Seguimiento de instrucciones mejorado mediante supervisión LDS, orientado a reducir la brecha entre representación y comportamiento.
+- Integración con el pipeline `robotics` de la librería `diffusers`.
+- No se documentan capacidades de generación de texto libre, código, matemáticas, visión general, tool calling, agentes multi-paso, audio ni modo de razonamiento explícito.
+- Capacidades multilingües: no disponibles.
 
 ## Casos de uso
 
-- Evaluación de referencia en LIBERO: el checkpoint está pensado como política "all-train" para la evaluación principal del benchmark LangGap, permitiendo reproducir los resultados publicados con la configuración upstream.
-- Manipulación robótica con dos cámaras: se usa como política visuomotora que consume observaciones de dos vistas y emite acciones de 7-D en tareas de manipulación del entorno LIBERO.
-- Investigación en supervisión de representaciones: al estar entrenado con LDS, sirve para estudiar cómo la linealidad de las representaciones internas afecta el rendimiento de políticas de difusión.
-- Reproducción verificable de experimentos: gracias a `SHA256SUMS` y `model-release.json`, permite auditar la identidad exacta del checkpoint evaluado en cada paso de entrenamiento.
-- Punto de partida para fine-tuning: al ser un checkpoint intermedio (paso 2325) sobre una base LIBERO, puede usarse como inicialización para continuar entrenamiento en tareas o escenas adicionales.
-- Comparación de políticas: permite contrastar esta variante LDS frente a la política RoboTwin-IF y la de generalización a escenas no vistas mencionadas en la model card.
-- Despliegue en pipelines de robótica simulada: se integra con la implementación upstream de LingBot-VA para ejecutar políticas en entornos simulados compatibles con LIBERO.
+- Evaluación de referencia en LIBERO: el checkpoint está pensado como política "all-train" para reproducir la evaluación principal del artículo, cargando la configuración `va_libero_train_cfg` y el códec de acciones nativo.
+- Investigación en supervisión de representaciones: sirve como punto de partida para estudiar cómo la decodificabilidad lineal afecta al seguimiento de instrucciones en modelos de acción-mundo, comparando con el base sin LDS.
+- Ajuste fino posterior en tareas de manipulación: al ser un checkpoint intermedio (paso 2325) con licencia Apache 2.0, puede reentrenarse con datos propios de un laboratorio o planta.
+- Integración en pipelines de simulación: puede conectarse a entornos LIBERO para generar trayectorias de demostración o evaluar políticas antes de transferir a hardware real.
+- Análisis de ablaciones: permite aislar el efecto de LDS frente a la política RoboTwin-IF y la política de generalización con escenas retenidas publicadas por el mismo autor.
+- Reproducibilidad de resultados: los ficheros `SHA256SUMS` y `model-release.json` permiten verificar la identidad del checkpoint y su procedencia en estudios comparativos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que este checkpoint se usa en la evaluación principal del artículo, pero no incluye cifras de éxito ni comparativas numéricas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Con 5,09 mil millones de parámetros en safetensors, la huella en memoria ronda los 10,2 GB en precisión de origen (fp32/fp16 según el checkpoint); no se documentan cuantizaciones alternativas.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: implementación upstream de LingBot-VA (https://github.com/Robbyant/lingbot-va); no se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 5.090 millones de parámetros en safetensors, una estimación razonable es de 10-11 GB en fp16/bf16 y de 3-6 GB con cuantización de 8 o 4 bits, aunque el autor no publica cuantizaciones.
+- GPU recomendadas: no especificadas por el autor. Por tamaño, encajan GPU de 16 GB o más (RTX 4090, A100, H100) para fp16 sin cuantizar.
+- Cabe en GPU de consumo: previsiblemente sí en tarjetas de 16 GB o superiores en fp16; en 8-12 GB requeriría cuantización no publicada.
+- Opciones de despliegue: la vía documentada es la implementación upstream de LingBot-VA (`github.com/Robbyant/lingbot-va`) con `diffusers`; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que además no son adecuados para un modelo de política robótica.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LangGap-LingBot-VA-LDS | 5,09 mil millones | no disponible | no disponible | Apache 2.0 | Hugging Face (RuFlect) |
-| robbyant/lingbot-va-base | no disponible | no disponible | no disponible | no disponible | Hugging Face (modelo base) |
-| Política RoboTwin-IF (LangGap) | no disponible | no disponible | no disponible | no disponible | Referenciada en la model card, no enlazada |
-| Política de generalización a escenas no vistas | no disponible | no disponible | no disponible | no disponible | Referenciada en la model card, no enlazada |
+| LangGap-LingBot-VA-LDS | 5.088.872.670 | No disponible | No publicado | Apache 2.0 | Hugging Face (RuFlect) |
+| robbyant/lingbot-va-base | No disponible | No disponible | No disponible | No disponible | Hugging Face (base upstream) |
+| Política RoboTwin-IF de LangGap | No disponible | No disponible | No disponible | No disponible | No disponible en la información proporcionada |
+| Política de generalización con escenas retenidas | No disponible | No disponible | No disponible | No disponible | No disponible en la información proporcionada |
 
-No se dispone de datos suficientes para comparar parámetros, contexto o rendimiento con alternativas de la misma categoría.
+No se dispone de datos suficientes para comparar con alternativas externas de la misma categoría (políticas visuomotoras para LIBERO).
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no debe usarse para generación de texto, código o matemáticas; su dominio es el control robótico en LIBERO.
-- El checkpoint está entrenado con todos los escenarios de supervisión de localización disponibles; no representa una partición held-out y, por tanto, no es válido para medir generalización a escenas no vistas.
-- La normalización de acciones debe ser la del `norm_stat.json` incluido (`q01`/`q99`); usar la normalización de RoboTwin produce resultados incorrectos.
-- Las cabezas auxiliares LDS se descartan en inferencia; conservarlas o reutilizarlas fuera de la implementación upstream no está documentado.
-- El release no incluye estado del optimizador ni cachés de entrenamiento, por lo que no permite reanudar el entrenamiento de forma directa.
-- No se documentan sesgos, tasas de alucinación ni limitaciones idiomáticas; al no ser un modelo generativo de texto, estos riesgos no aplican del mismo modo.
-- Licencia Apache 2.0: permite uso comercial con atribución, pero conviene verificar las condiciones del modelo base `robbyant/lingbot-va-base` antes de producción.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica escasa validación comunitaria externa.
+- No es un modelo autónomo: requiere la configuración upstream `va_libero_train_cfg`, el tokenizador, el codificador de texto y el VAE del modelo base, que no se incluyen en este repositorio.
+- El checkpoint está especializado en LIBERO con códec de acciones de 7 dimensiones y dos cámaras; no debe usarse con la normalización de RoboTwin.
+- Se entrenó con todas las escenas con supervisión de localización disponibles, por lo que no constituye un split con escenas retenidas y su generalización a escenas nuevas no está garantizada por esta release.
+- Es un checkpoint intermedio (paso 2325) de una continuación específica de benchmark; no representa el estado final de entrenamiento del proyecto.
+- No se publican datos de sesgos, tasas de alucinación ni comportamiento fuera de distribución; en robótica, los fallos de política pueden traducirse en acciones inseguras.
+- No se documentan idiomas soportados ni evaluación multilingüe del condicionamiento textual.
+- Licencia Apache 2.0: permite uso comercial con atribución y sin garantías; conviene revisar las licencias del modelo base y de los componentes upstream antes de producción.
+- El repositorio pesa 10,2 GB y no incluye estado del optimizador ni cachés de entrenamiento, lo que limita la reanudación exacta del entrenamiento.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/RuFlect/LangGap-LingBot-VA-LDS
+- Hugging Face: https://huggingface.co/RuFlect/LangGap-LingBot-VA-LDS
 - Modelo base: https://huggingface.co/robbyant/lingbot-va-base
-- Implementación upstream de LingBot-VA: https://github.com/Robbyant/lingbot-va
-- Código de Linear Decodability Supervision: https://github.com/RuFlect-Intelligence/Linear-Decodability-Supervision
+- Implementación upstream LingBot-VA: https://github.com/Robbyant/lingbot-va
+- Código LDS: https://github.com/RuFlect-Intelligence/Linear-Decodability-Supervision
+- Artículo: https://arxiv.org/abs/2611.27401

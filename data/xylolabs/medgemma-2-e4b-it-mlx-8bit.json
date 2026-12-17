@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/medgemma-2-E4B-it-MLX-8bit",
   "created_at": "2026-12-04T23:16:11.000Z",
-  "updated_at": "2026-12-16T02:43:01.000Z",
+  "updated_at": "2026-12-16T16:05:48.000Z",
   "license": "health-ai-developer-foundations",
   "license_family": "unknown",
   "pipeline_tag": "image-text-to-text",

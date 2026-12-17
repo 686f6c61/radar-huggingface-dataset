@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "jekunz/translationese-gf-source-zsm-target-eng-1000mb",
+  "slug": "jekunz-translationese-gf-source-zsm-target-eng-1000mb",
+  "author": "jekunz",
+  "url": "https://huggingface.co/jekunz/translationese-gf-source-zsm-target-eng-1000mb",
+  "created_at": "2026-02-18T14:31:49.000Z",
+  "updated_at": "2026-12-17T07:34:33.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gpt2",
+    "text-generation",
+    "translationese",
+    "goldfish",
+    "en",
+    "dataset:HuggingFaceFW/finetranslations",
+    "arxiv:2602.16469",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 3,
+  "trending_score": 0,
+  "parameters": 123849216,
+  "parameters_human": "123.8M",
+  "storage_bytes": 14864622272,
+  "storage_human": "14.9 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

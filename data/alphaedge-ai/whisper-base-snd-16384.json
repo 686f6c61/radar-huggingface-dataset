@@ -5,7 +5,7 @@
   "author": "alphaedge-ai",
   "url": "https://huggingface.co/alphaedge-ai/whisper-base-snd-16384",
   "created_at": "2026-05-29T10:00:58.000Z",
-  "updated_at": "2026-11-18T13:09:14.000Z",
+  "updated_at": "2026-12-14T15:02:47.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -29,7 +29,7 @@
     "region:eu"
   ],
   "likes": 0,
-  "downloads_30d": 45,
+  "downloads_30d": 36,
   "trending_score": 0,
   "parameters": 54427648,
   "parameters_human": "54.4M",

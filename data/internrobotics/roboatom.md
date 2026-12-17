@@ -2,92 +2,87 @@
 
 ## Resumen
 
-RoboAtom-Anno es una familia de modelos de anotacion de video para robotica desarrollada por InternRobotics. Su funcion es predecir acciones atomicas a partir de videos de robots y una instruccion de tarea: cada segmento predicho incluye una etiqueta de habilidad, una descripcion textual de la accion y los limites de fotogramas (frame boundaries). Se libera en dos variantes, 9B y 27B, ambas ajustadas a partir de modelos Qwen (Qwen3.5-9B y Qwen3.8-27B respectivamente).
+RoboAtom es un conjunto de modelos de anotacion de video para robotica desarrollado por InternRobotics. La familia RoboAtom-Anno, en variantes de 9B y 27B parametros, predice acciones atomicas a partir de videos de robots y una instruccion de tarea: cada segmento de salida incluye una etiqueta de skill, una descripcion de la accion y los limites de fotograma (inicio y fin) en los que ocurre. El modelo resuelve el problema de la segmentacion temporal de acciones y la generacion de supervision a gran escala para aprendizaje robotico, un cuello de botella habitual en pipelines de imitation learning y analisis de trayectorias.
 
-El modelo resuelve un problema concreto de la investigacion en robotica: la falta de supervision a escala a nivel de accion atomica en videos de manipulacion real. En lugar de anotar manualmente horas de video, RoboAtom-Anno actua como anotador automatico que segmenta temporalmente el video y describe cada subtarea, generando datos reutilizables para entrenar politicas de robot o para evaluar sistemas existentes.
+Ambas variantes son ajustes finos de modelos de la familia Qwen: la de 9B parte de Qwen3.5-9B y la de 27B de Qwen3.8-27B, lo que aporta una base multimodal de video-texto con capacidad de razonamiento sobre secuencias. El repositorio se distribuye en BF16 con safetensors, tokenizers y procesadores de video, bajo licencia Apache 2.0, y se publica junto a un benchmark propio (RoboAtom-Bench) y un cliente de inferencia con servidor HTTP local.
 
-Es relevante por su enfoque de "anotacion como modelo": un VLM multimodal (video-text-to-text) especializado en segmentacion temporal de acciones, con licencia Apache 2.0, publicado junto a un benchmark (RoboAtom-Bench) y un dataset. La ventana de contexto y los idiomas soportados no se detallan en la informacion disponible.
+Su relevancia actual radica en que automatiza el etiquetado temporal de videos de robot con granularidad de accion atomica, reduciendo el coste de anotacion manual necesario para entrenar politicas y evaluar sistemas roboticos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (video-text-to-text) derivada de Qwen3.5-9B / Qwen3.8-27B |
-| Parametros totales | 9B (RoboAtom-Anno-9B) / 27B (RoboAtom-Anno-27B) |
+| Arquitectura | Transformer multimodal video-texto (fine-tune de Qwen3.5-9B y Qwen3.8-27B) |
+| Parametros totales | 9B (RoboAtom-Anno-9B) y 27B (RoboAtom-Anno-27B) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (limite de generacion: 4096 tokens nuevos; muestreo de video: maximo 448 fotogramas a 2 FPS) |
-| Tipos de cuantizacion | BF16 (unico formato publicado) |
+| Longitud de contexto | no disponible (hasta 448 fotogramas de video muestreados a 2 FPS; hasta 4.096 tokens nuevos de generacion) |
+| Tipos de cuantizacion | BF16 (pesos publicados); no se documentan otras cuantizaciones |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-RoboAtom-Anno es un ajuste fino (fine-tune) de los modelos Qwen3.5-9B y Qwen3.8-27B, que aportan la torre de lenguaje y el procesamiento multimodal de video. La tarea de salida es estructurada: el modelo recibe un video de robot (muestreado uniformemente a 2 FPS, con ambos extremos incluidos, hasta 448 fotogramas) mas una instruccion de tarea, y produce una secuencia ordenada de segmentos atomicos, cada uno con etiqueta de skill, descripcion de accion y limites de fotograma en indices del video original (base cero, extremos inclusivos).
+RoboAtom-Anno se construye mediante ajuste fino sobre modelos Qwen multimodales de video-texto (Qwen3.5-9B y Qwen3.8-27B). El pipeline es de tipo video-text-to-text: el modelo recibe fotogramas de video sincronizados de varias camaras junto con una instruccion de tarea y genera una secuencia ordenada de segmentos de accion atomica, cada uno con etiqueta de skill, descripcion textual y limites de fotograma en indices del video original (base cero, ambos extremos incluidos). El muestreo por defecto es uniforme a 2 FPS con un maximo de 448 fotogramas.
 
-La generacion es determinista y esta limitada a 4096 tokens nuevos. El pipeline de inferencia incluye composicion sincronizada de camaras, muestreo de fotogramas y prompts basados en indices de fotograma. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO; el modelo se presenta como parte de un esfuerzo mayor de supervision a escala de acciones atomicas para aprendizaje de robots.
+No se han publicado en la informacion disponible detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. La model card menciona un dataset asociado (InternRobotics/RoboAtom) y un benchmark (RoboAtom-Bench) que acompanan a los pesos, pero no se detalla su contenido ni el proceso de anotacion. La generacion en inferencia es determinista con un limite de 4.096 tokens nuevos.
 
 ## Capacidades
 
-- Segmentacion temporal de acciones atomicas en videos de robot, con limites de fotograma precisos.
-- Etiquetado de habilidades (skill labels) y generacion de descripciones textuales por segmento.
-- Procesamiento de video multimodal con multiples camaras sincronizadas.
-- Comprension de instrucciones de tarea para condicionar la anotacion.
-- Salida estructurada en formato JSONL mediante el cliente de inferencia oficial.
-- Soporte de servicio local via CLI (`roboatom serve`) y cliente de prediccion (`roboatom infer`).
-- Compatibilidad con el ecosistema transformers (version 5.8.0) y endpoints compatibles.
-- No se documentan capacidades de tool calling, agentes, audio ni modo de razonamiento explicito.
+- Segmentacion temporal de acciones atomicas en videos de robot, con limites de fotograma inclusivos.
+- Generacion de etiquetas de skill y descripciones textuales de cada accion.
+- Procesamiento de video multi-camara sincronizado (composicion de camaras gestionada por la implementacion de inferencia).
+- Comprension de instrucciones de tarea en lenguaje natural combinadas con video.
+- Salida estructurada en segmentos ordenados, apta para evaluacion automatica frente a ground truth.
+- Generacion determinista con limite de tokens configurable.
+- No se documentan capacidades de tool calling, agentes multi-paso, vision general fuera del ambito robotico ni soporte multilingue explicito.
 
 ## Casos de uso
 
-- Anotacion automatica de datasets de robotica: procesar horas de video de manipulacion para generar segmentaciones atomicas etiquetadas, reduciendo el coste de anotacion manual antes de entrenar politicas de imitacion.
-- Generacion de supervision para aprendizaje por imitacion: usar los segmentos predichos como etiquetas de subtarea para entrenar modelos de politica que requieren descomposicion jerarquica de tareas largas.
-- Evaluacion de sistemas roboticos: comparar las predicciones de RoboAtom-Anno contra anotaciones ground truth en RoboAtom-Bench para medir la calidad de la segmentacion de un pipeline.
-- Curacion de datasets multimodales: filtrar y estructurar videos de robot por tipo de habilidad (agarrar, colocar, abrir) para construir subconjuntos equilibrados de entrenamiento.
-- Investigacion en comprension de video: utilizar el modelo como baseline de segmentacion temporal de acciones en videos de dominio robotico, con limites de fotograma en lugar de marcas temporales difusas.
-- Preprocesado para modelos de lenguaje robotico: convertir videos sin estructura en trayectorias textuales de subtareas que alimenten planificadores de alto nivel o agentes basados en LLM.
-- Analisis de demostraciones para teleoperacion: extraer la secuencia de habilidades de una demostracion humana para documentar o replicar el procedimiento en otro entorno.
+- Anotacion automatica de datasets roboticos: el modelo genera etiquetas de skill y descripciones por segmento a partir de videos de teleoperacion, reduciendo el coste de etiquetado manual previo al entrenamiento de politicas.
+- Evaluacion de politicas y trayectorias: comparando los segmentos predichos con ground truth en RoboAtom-Bench se puede medir la calidad de ejecucion de una tarea y detectar desviaciones en la secuencia de acciones.
+- Generacion de supervision para imitation learning: los segmentos con limites de fotograma permiten alinear acciones con fotogramas concretos para construir pares observacion-accion.
+- Analisis post-mortem de fallos en robots: el modelo identifica en que segmento y fotograma se desvia la ejecucion respecto a la instruccion, facilitando el diagnostico.
+- Indexacion y busqueda semantica de videos de robot: las descripciones textuales por segmento permiten construir indices consultables sobre grandes archivos de grabaciones.
+- Control de calidad en fabricacion y logistica: deteccion de acciones incompletas o fuera de orden en lineas robotizadas mediante segmentacion temporal sobre video multi-camara.
+- Investigacion en segmentacion temporal de acciones: uso como baseline o componente de pipelines de analisis de video robotico con el benchmark incluido.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona la existencia de RoboAtom-Bench y de un procedimiento de evaluacion (`roboatom infer` sobre `benchmark.jsonl` y un script de scoring), pero no incluye cifras numericas de rendimiento.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card referencia RoboAtom-Bench y un comando de evaluacion (`roboatom evaluate`), pero no incluye cifras de rendimiento en el material proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada: en BF16, la variante 9B requiere aproximadamente 18-20 GB solo para pesos, mas memoria para el procesamiento de hasta 448 fotogramas de video; la variante 27B requiere aproximadamente 54-56 GB en BF16.
-- GPU recomendadas: A100 80 GB o H100 para la variante 27B; A100 40 GB, L40S o RTX 6000 Ada para la variante 9B con margen para el procesamiento de video.
-- GPU de consumo: la variante 9B no cabe en GPUs de 24 GB en BF16 sin cuantizacion; no se publican pesos cuantizados, por lo que el despliegue en RTX 4090 requeriria cuantizacion propia no soportada oficialmente. La variante 27B no es viable en GPU de consumo.
-- Despliegue: servicio local oficial via `roboatom serve` (escucha en `http://127.0.0.1:3000`) con Python 3.11+, transformers 5.8.0 y PyTorch con CUDA. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. La generacion es determinista con un maximo de 4096 tokens nuevos por peticion.
+- VRAM estimada para inferencia: no disponible de forma explicita; en BF16, un modelo de 9B requiere del orden de 18-20 GB solo para pesos, y uno de 27B del orden de 54-56 GB, a lo que se suma la memoria de los fotogramas de video procesados (hasta 448 fotogramas).
+- GPU recomendadas: no especificadas por el autor; por tamano, la variante 9B es apta para GPU de 24 GB o superiores (RTX 4090, A6000) y la de 27B requiere GPU de 80 GB (A100, H100) o multi-GPU.
+- Cabe en GPU consumer: la variante 9B en BF16 es ajustada para 24 GB; no se documentan cuantizaciones que reduzcan el requisito.
+- Opciones de despliegue: servidor HTTP propio (`roboatom serve`) y cliente (`roboatom infer`); libreria transformers 5.8.0 con Python 3.11+ y PyTorch con CUDA. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| RoboAtom-Anno-9B | 9B | no disponible | Segmentacion temporal de acciones en video de robot | Apache 2.0 | Hugging Face (InternRobotics) |
-| RoboAtom-Anno-27B | 27B | no disponible | Segmentacion temporal de acciones en video de robot | Apache 2.0 | Hugging Face (InternRobotics) |
-| Qwen3.5-9B (base) | 9B | no disponible | VLM generico video-texto | no disponible | Hugging Face (Qwen) |
-| Qwen3.8-27B (base) | 27B | no disponible | VLM generico video-texto | no disponible | Hugging Face (Qwen) |
+No se dispone de datos de rendimiento de RoboAtom ni de modelos comparables en la informacion proporcionada para establecer una comparativa cuantitativa. Como referencia estructural, la familia se apoya en los modelos base Qwen3.5-9B y Qwen3.8-27B, pero no se han publicado cifras que permitan comparar parametros, contexto, rendimiento o licencia frente a alternativas de segmentacion temporal de acciones.
 
-No se dispone de datos de rendimiento comparativo entre RoboAtom-Anno y otros anotadores de video roboticos en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| RoboAtom-Anno-9B | 9B | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| RoboAtom-Anno-27B | 27B | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Dominio restringido: el modelo esta especializado en videos de robot y tareas de manipulacion; su uso fuera de ese dominio no esta validado.
-- Riesgo de alucinacion en las descripciones de accion y en los limites de fotograma, especialmente con videos largos o con oclusiones.
-- Muestreo fijo a 2 FPS y maximo de 448 fotogramas: acciones muy rapidas o videos de mas de aproximadamente 3,7 minutos pueden perder detalle o requerir truncado.
-- Solo se publican pesos en BF16; no hay versiones cuantizadas oficiales, lo que limita el despliegue en hardware de consumo.
-- No se documentan los idiomas soportados ni el comportamiento multilingue de las descripciones generadas.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones de los modelos base Qwen subyacentes.
-- Requiere versiones especificas (Python 3.11+, transformers 5.8.0) y el codigo de inferencia oficial para el preprocesado de video; no es un modelo plug-and-play con pipelines genericos.
-- El cliente de inferencia rechaza sobrescribir archivos de prediccion existentes, lo que exige gestionar nombres de salida en produccion.
+- Sesgos conocidos: no documentados; al estar ajustado sobre videos de robot, el dominio de aplicacion es acotado y puede degradarse fuera de escenarios roboticos.
+- Riesgo de alucinacion: no se han publicado analisis; en tareas de segmentacion temporal, el modelo podria generar limites de fotograma o descripciones inconsistentes con el video.
+- Limitaciones de contexto: el muestreo por defecto es de 2 FPS con un maximo de 448 fotogramas, lo que limita la duracion maxima de video analizable y la resolucion temporal de acciones muy breves.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion y sin garantias; conviene revisar las condiciones de los modelos base Qwen subyacentes.
+- Caveats para produccion: requiere Python 3.11+, transformers 5.8.0 y CUDA; la inferencia es determinista y con limite de 4.096 tokens nuevos, lo que puede truncar videos con muchas acciones; el cliente de inferencia no sobrescribe archivos de prediccion existentes; no se documentan cuantizaciones ni soporte multilingue; el repositorio ocupa 73,6 GB y las descargas se hacen por subcarpetas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/InternRobotics/RoboAtom
 - Pagina del proyecto: https://internrobotics.github.io/RoboAtom/
 - Repositorio de codigo: https://github.com/InternRobotics/RoboAtom
-- Paper (arXiv): https://arxiv.org/abs/2610.40207
-- Dataset RoboAtom: https://huggingface.co/datasets/InternRobotics/RoboAtom
+- Paper: https://arxiv.org/abs/2610.40207
+- Dataset: https://huggingface.co/datasets/InternRobotics/RoboAtom
 - Pesos RoboAtom-Anno-9B: https://huggingface.co/InternRobotics/RoboAtom/tree/main/RoboAtom-Anno-9B
 - Pesos RoboAtom-Anno-27B: https://huggingface.co/InternRobotics/RoboAtom/tree/main/RoboAtom-Anno-27B

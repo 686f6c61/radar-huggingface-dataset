@@ -5,7 +5,7 @@
   "author": "cun-research",
   "url": "https://huggingface.co/cun-research/CunCAPU",
   "created_at": "2026-12-13T03:09:25.000Z",
-  "updated_at": "2026-12-15T12:31:26.000Z",
+  "updated_at": "2026-12-16T23:04:42.000Z",
   "license": "cc-by-sa-4.0",
   "license_family": "oss",
   "pipeline_tag": "token-classification",
@@ -25,6 +25,8 @@
     "cuncapu",
     "token-classification",
     "vi",
+    "base_model:dragonSwing/vibert-capu",
+    "base_model:quantized:dragonSwing/vibert-capu",
     "license:cc-by-sa-4.0",
     "model-index",
     "region:us"
@@ -34,10 +36,10 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 87741100,
-  "storage_human": "88 MB",
+  "storage_bytes": 119847982,
+  "storage_human": "120 MB",
   "context_length": null,
-  "base_model": null,
+  "base_model": "dragonSwing/vibert-capu",
   "formats": [
     "onnx"
   ],

@@ -2,84 +2,85 @@
 
 ## Resumen
 
-JonasWeinert/key-pp-doclayoutv3-onnx es una exportación a ONNX en precisión fp16 del modelo de detección de layout documental PP-DocLayoutV3, desarrollado originalmente por el equipo PaddlePaddle de Baidu. El repositorio no introduce cambios en los pesos: redistribuye byte a byte el fichero `model_fp16.onnx` procedente del dataset `embedpdf/embed-pdf-viewer`, con el objetivo de servir como dependencia estable para la aplicación Key, un espacio de trabajo de investigación que analiza PDF localmente en el dispositivo del usuario.
+`JonasWeinert/key-pp-doclayoutv3-onnx` es un repositorio de distribucion que contiene las exportaciones ONNX de PP-DocLayoutV3, un modelo de deteccion de layout documental desarrollado por el equipo PaddlePaddle de Baidu. Su funcion es localizar y clasificar los elementos estructurales de una pagina (titulos, parrafos, columnas, tablas, figuras) y reconstruir el orden de lectura cuando se analizan PDF en local.
 
-El modelo resuelve la tarea de identificar la estructura de un PDF: encabezados, párrafos, columnas, tablas, figuras y orden de lectura. Se distribuye como un único fichero ONNX de aproximadamente 65,5 MB (0,1 GB de repositorio), lo que lo hace adecuado para inferencia local en clientes de escritorio mediante ONNX Runtime. La relevancia actual radica en su empaquetado reproducible (revisión fijada y verificación SHA-256) y en su licencia Apache 2.0, que permite su redistribución e integración comercial.
+El repositorio no introduce pesos nuevos: redistribuye sin modificar los ficheros ONNX publicados en el dataset `embedpdf/embed-pdf-viewer` (revision `0833193a430ce271aa434cf1eecfab19412ac6a0`), en dos variantes, fp32 (130.502.041 bytes) y fp16 (65.546.435 bytes), con sus hashes SHA-256 documentados. El modelo base es `PaddlePaddle/PP-DocLayoutV3`, bajo licencia Apache 2.0.
 
-La información pública disponible es escasa: no se documentan parámetros, longitud de contexto ni idiomas soportados, ya que se trata de un modelo de visión para detección de objetos sobre imágenes de página, no de un modelo generativo de lenguaje.
+Es relevante porque ofrece un artefacto listo para ONNX Runtime, pensado para ejecucion en CPU dentro de la aplicacion Key, con descarga fijada a una revision concreta y verificacion de integridad. La model card indica que en CPU el fichero fp32 es aproximadamente un quinto mas rapido que el fp16 con los mismos resultados.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de detección de objetos para layout documental; base PaddlePaddle/PP-DocLayoutV3) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantización | fp16 (fichero ONNX exportado en fp16) |
+| Arquitectura | Detector de objetos para layout documental (modelo base PP-DocLayoutV3 de PaddlePaddle); arquitectura interna no disponible |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no consta que sea MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | fp32 y fp16 (exportaciones ONNX) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`model_fp16.onnx`, 65.546.435 bytes) |
+| Formato de pesos | ONNX (`model_fp32.onnx`, `model_fp16.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna, el volumen de datos de entrenamiento ni el procedimiento de ajuste del modelo original PP-DocLayoutV3 en la documentación proporcionada. El repositorio es exclusivamente una redistribución: el fichero ONNX se toma sin modificar del dataset `embedpdf/embed-pdf-viewer`, en la ruta `models/PP-DocLayoutV3-ONNX/model_fp16.onnx`, revisión `0833193a430ce271aa434cf1eecfab19412ac6a0`, y se publica byte a byte idéntico.
+Se trata de un modelo de deteccion de objetos aplicado a layout de documentos, no de un modelo generativo. La model card de este repositorio no detalla la arquitectura interna (backbone, cabezas de deteccion, resolucion de entrada) ni el proceso de entrenamiento; esos datos corresponden al modelo original `PaddlePaddle/PP-DocLayoutV3`, cuya documentacion no se incluye en la informacion disponible.
 
-La innovación relevante de este empaquetado no es algorítmica sino de ingeniería de distribución: revisión fijada, verificación de integridad mediante SHA-256 (`e549a04370b88c3f26fe8a975d7f15d76cb15876b54588270c977426793445ad`) y formato ONNX fp16 para ejecución con ONNX Runtime en el dispositivo del usuario. El código que consume el modelo en la aplicación Key se encuentra en `crates/opendataloader-pdf-rs` del repositorio de Key.
+La innovacion practica del repositorio es de empaquetado y despliegue: exportaciones ONNX sin modificar respecto al dataset de origen, con tamano y SHA-256 publicados, pensadas para cargarse con ONNX Runtime. La aplicacion Key descarga `model_fp32.onnx` una sola vez desde una revision fijada, verifica el hash y lo conserva en el dispositivo. El codigo que lo ejecuta en Key se encuentra en `plugins/org.key.pdf/crates/opendataloader-pdf-rs`.
 
 ## Capacidades
 
-- Detección de layout documental en PDF: identificación de encabezados, párrafos, columnas, tablas y figuras.
-- Determinación del orden de lectura del contenido de una página.
-- Inferencia local en el dispositivo mediante ONNX Runtime, sin necesidad de enviar documentos a un servidor.
-- Ejecución en precisión fp16, con el consiguiente ahorro de memoria y ancho de banda frente a fp32.
-- Integración como componente de un pipeline de análisis de PDF (extracción estructurada previa a tareas posteriores).
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, tool calling, agentes, visión general, audio ni modo thinking.
+- Deteccion de layout documental en PDF: localizacion de titulos, parrafos, columnas, tablas y figuras.
+- Reconstruccion del orden de lectura a partir de los elementos detectados.
+- Inferencia local en CPU mediante ONNX Runtime, sin necesidad de GPU.
+- Ejecucion en dos precisiones (fp32 y fp16), con rendimiento superior del fp32 en CPU segun la model card.
+- Verificacion de integridad del fichero mediante SHA-256 antes del uso.
+- No consta soporte de generacion de texto, razonamiento, codigo, tool calling, agentes ni capacidades multimodales de otro tipo.
 
 ## Casos de uso
 
-- Análisis local de PDF en aplicaciones de escritorio: el modelo se descarga una sola vez en la primera ejecución, se verifica su SHA-256 y se mantiene en el dispositivo, permitiendo procesar documentos sin conexión y sin exponer su contenido a terceros.
-- Extracción estructurada de documentos científicos: detección de columnas, figuras y tablas para reconstruir el orden de lectura antes de alimentar un pipeline de extracción de texto o de RAG.
-- Digitalización de facturas y formularios: localización de regiones de tabla y encabezado para segmentar el documento y dirigir cada región a un extractor especializado (OCR, parser de tablas).
-- Preprocesado en sistemas de gestión documental: clasificación de bloques de página para indexar secciones, detectar tablas y conservar la jerarquía visual del original.
-- Accesibilidad y reflow de documentos: uso del orden de lectura detectado para generar versiones adaptadas de PDF en lectores de pantalla o en formatos reflowables.
-- Pipeline de conversión PDF a Markdown/HTML: el layout detectado permite asignar cada bloque a la etiqueta semántica correcta (título, párrafo, tabla) antes de la conversión.
-- Procesamiento por lotes en servidor con ONNX Runtime: al ser un fichero ONNX estándar, puede ejecutarse también en entornos con GPU o CPU para indexación masiva de corpus documentales.
+- Extraccion de estructura de PDF en aplicaciones de escritorio: el modelo identifica titulos, parrafos y tablas para segmentar el documento antes de extraer texto, con inferencia local en CPU y sin enviar el fichero a un servidor.
+- Reconstruccion del orden de lectura en documentos multi-columna: los elementos detectados permiten ordenar el contenido de articulos, revistas o informes con columnas antes de serializarlo a texto.
+- Deteccion de tablas y figuras para pipelines de conversion PDF a Markdown o HTML: el modelo marca las regiones que requieren tratamiento especifico (extraccion tabular, recorte de imagenes) frente al texto corrido.
+- Indexacion y busqueda documental: la segmentacion por bloques y el orden de lectura mejoran la calidad de los fragmentos que se indexan en un sistema RAG o en un buscador interno.
+- Procesamiento por lotes de archivadores PDF en servidores sin GPU: al ser un ONNX ejecutable en CPU, permite procesar volumenes de documentos con ONNX Runtime en infraestructura estandar.
+- Integracion en visores de PDF (como el propio Key o EmbedPDF): el modelo alimenta funciones de navegacion por secciones, resaltado de bloques y extraccion selectiva de contenido dentro del visor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento aportado por la model card es relativo: en CPU, `model_fp32.onnx` se ejecuta aproximadamente un quinto mas rapido que `model_fp16.onnx`, con los mismos resultados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el fichero fp16 ocupa 65,5 MB, por lo que la huella de pesos es mínima y el consumo dominante será el de las activaciones y la resolución de entrada.
-- GPU recomendadas: no disponible. Al ser un modelo de detección de layout de tamaño reducido, es plausible su ejecución en CPU, pero no se documentan requisitos ni GPU de referencia.
-- ¿Cabe en GPU de consumo? El tamaño del fichero (0,1 GB de repositorio) sugiere que sí, aunque no se especifican modelos concretos (RTX 4090, etc.) en la documentación.
-- Opciones de despliegue: ONNX Runtime (formato nativo del repositorio). No se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles.
+- Inferencia en CPU mediante ONNX Runtime; la model card describe explicitamente el uso en CPU dentro de la aplicacion Key.
+- Tamano de los artefactos: 130.502.041 bytes (fp32) y 65.546.435 bytes (fp16); el repositorio completo ocupa 0,2 GB.
+- VRAM estimada: no disponible; el caso de uso documentado es CPU.
+- GPU recomendadas: no disponibles; no se documenta aceleracion por GPU.
+- Opciones de despliegue: ONNX Runtime (unica libreria indicada en la model card).
+- Latencia y throughput: no disponibles; solo la comparacion relativa fp32 frente a fp16 en CPU.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas de modelos alternativos de layout documental en la información proporcionada, por lo que la comparación cuantitativa no está disponible. A modo de referencia estructural:
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| JonasWeinert/key-pp-doclayoutv3-onnx | Deteccion de layout documental (ONNX) | no disponible | no aplica | Apache 2.0 | Hugging Face, repo de 0,2 GB |
+| PaddlePaddle/PP-DocLayoutV3 | Deteccion de layout documental (modelo original) | no disponible | no aplica | Apache 2.0 | Hugging Face |
+| embedpdf/embed-pdf-viewer (dataset, exportaciones ONNX) | Deteccion de layout documental (ONNX) | no disponible | no aplica | no disponible | Hugging Face (dataset) |
 
-| Modelo | Formato | Licencia | Contexto/entrada | Disponibilidad |
-|---|---|---|---|---|
-| JonasWeinert/key-pp-doclayoutv3-onnx | ONNX fp16 | Apache 2.0 | Imagen de página (resolución no disponible) | Hugging Face |
-| PaddlePaddle/PP-DocLayoutV3 (original) | PaddlePaddle | no disponible en esta ficha | no disponible | Hugging Face |
-| Alternativas de layout documental | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks ni de especificaciones de parametros que permitan una comparacion cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Modelo de visión especializado en layout: no genera texto ni razona; su salida son detecciones de regiones y orden de lectura.
-- No se documentan sesgos conocidos, pero al ser un modelo entrenado por terceros (PaddlePaddle) y redistribuido sin modificación, hereda cualquier sesgo del modelo original.
-- Riesgo de errores de detección en documentos con layouts atípicos, escaneos de baja calidad o idiomas no representados en el entrenamiento original; no se dispone de datos al respecto.
-- Idiomas soportados: no disponibles. Al operar sobre imagen de página, la dependencia idiomática proviene del texto renderizado, no de un tokenizador.
-- Licencia Apache 2.0: permite uso comercial y redistribución, con obligación de conservar avisos de copyright y licencia; los derechos del modelo pertenecen a los autores originales (PaddlePaddle).
-- La integridad del fichero está garantizada por SHA-256, pero el repositorio no ofrece garantías de mantenimiento ni de actualizaciones.
-- Uso fuera de la aplicación Key: el autor indica que el fichero carga con ONNX Runtime, pero el código de referencia para ejecutarlo vive en el repositorio de Key (`crates/opendataloader-pdf-rs`), no en este repositorio.
+- No es un modelo de lenguaje: no genera texto ni responde preguntas; solo detecta y clasifica regiones de layout.
+- La arquitectura interna, el tamano en parametros y los datos de entrenamiento no estan documentados en este repositorio.
+- La model card no detalla sesgos, tasas de error ni comportamiento en idiomas o tipos de documento concretos.
+- El rendimiento en CPU depende de la variante: la fp16 es mas pequena en disco pero aproximadamente un quinto mas lenta que la fp32 en CPU segun la model card.
+- Los ficheros se redistribuyen sin modificar; cualquier correccion o actualizacion depende del modelo original y del dataset de origen.
+- La licencia Apache 2.0 permite uso comercial, pero la titularidad del modelo corresponde a los autores originales (PaddlePaddle); debe conservarse el aviso de licencia y la atribucion.
+- Para uso fuera de Key, la model card remite al codigo de la aplicacion (`plugins/org.key.pdf/crates/opendataloader-pdf-rs`), por lo que el preprocesado y postprocesado esperados no estan documentados de forma independiente.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/JonasWeinert/key-pp-doclayoutv3-onnx
+- Repositorio en Hugging Face: https://huggingface.co/JonasWeinert/key-pp-doclayoutv3-onnx
 - Modelo original: https://huggingface.co/PaddlePaddle/PP-DocLayoutV3
-- Origen del fichero ONNX (dataset): https://huggingface.co/datasets/embedpdf/embed-pdf-viewer/blob/0833193a430ce271aa434cf1eecfab19412ac6a0/models/PP-DocLayoutV3-ONNX/model_fp16.onnx
+- Exportacion fp32 en el dataset de origen: https://huggingface.co/datasets/embedpdf/embed-pdf-viewer/blob/0833193a430ce271aa434cf1eecfab19412ac6a0/models/PP-DocLayoutV3-ONNX/model.onnx
+- Exportacion fp16 en el dataset de origen: https://huggingface.co/datasets/embedpdf/embed-pdf-viewer/blob/0833193a430ce271aa434cf1eecfab19412ac6a0/models/PP-DocLayoutV3-ONNX/model_fp16.onnx

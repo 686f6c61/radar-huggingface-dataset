@@ -2,99 +2,96 @@
 
 ## Resumen
 
-aiproje-m2v-tr-512-bilge es un modelo de embeddings estaticos en turco desarrollado por el equipo AIPROJE. Se trata de un derivado destilado del modelo transformer BILGEM-AI/Bilge-embedding-1B (1.300 millones de parametros), del que se transfiere el conocimiento a una tabla de vectores estatica de aproximadamente 3 millones de parametros y 512 dimensiones. El resultado es un modelo que no requiere inferencia de transformer: cada texto se convierte en un vector L2-normalizado calculando la media de los embeddings de sus tokens, lo que permite obtener representaciones en milisegundos incluso sobre CPU.
+aiproje-m2v-tr-512-bilge es un modelo de embeddings estáticos en turco desarrollado por el equipo AIPROJE, destilado a partir del modelo docente BILGEM-AI/Bilge-embedding-1B (1.300 millones de parámetros) mediante la técnica Model2Vec. El resultado es una tabla de vectores estática de 143.745 tokens × 512 dimensiones (73,6 millones de valores) que convierte cualquier texto en un vector L2-normalizado calculando la media de los embeddings de sus tokens, sin necesidad de ejecutar un transformer.
 
-El modelo esta pensado para el ecosistema de IA en turco: ofrece un embedder ligero, de codigo abierto y ejecutable sin GPU, orientado a busqueda semantica, similitud de frases y flujos de RAG. Se integra en el servidor MCP Tilek de AIPROJE junto a otros modelos turcos y multilingues. Su licencia es la bilge-community-1.0, derivada del modelo base de TUBITAK BILGEM, aunque el autor declara explicitamente que no esta respaldado ni certificado por dicha institucion.
+El objetivo principal del proyecto es contribuir al ecosistema de IA en turco con un embedder pequeño, rápido y ejecutable en CPU, pensado para búsqueda semántica, recuperación y flujos RAG. Además del turco general (Wikipedia, CulturaX, BellaTurca), el entrenamiento incorpora terminología de repuestos de automóvil y conjuntos de preguntas y respuestas del ámbito automotriz, un vocabulario poco representado en los corpus abiertos.
 
-La relevancia actual reside en su relacion calidad/tamano: un vocabulario de 143.745 tokens adaptado a la morfologia del turco, un fichero de pesos de 294 MB en F32 y ausencia de limite practico de longitud de entrada, lo que lo hace apto para despliegues con recursos muy limitados.
+Su relevancia radica en el compromiso entre coste y rendimiento: al eliminar la inferencia de transformer, la latencia baja a milisegundos y el modelo cabe en 294 MB en F32, lo que permite desplegarlo en entornos sin GPU. El modelo se integra en el servidor MCP Tilek de AIPROJE junto a otros modelos turcos y multilingües.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Model2Vec estatico (StaticEmbedding + Normalize) |
-| Parametros totales | 73.597.440 (metadatos del Hub); ~3M segun la model card |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | sin limite practico (media de embeddings de tokens; no se aplica truncamiento) |
-| Tipos de cuantizacion | no disponible (pesos F32; al ser una tabla estatica admite reduccion a F16/int8 sin perdida estructural) |
-| Idiomas soportados | turco (principal), ingles (secundario) |
-| Licencia | bilge-community-1.0 (license_name: bilge-community-1.0) |
-| Formato de pesos | safetensors (model.safetensors, F32, 294 MB, forma [143745, 512]) |
+| Arquitectura | Model2Vec de embeddings estaticos (`StaticEmbedding` + `Normalize`) |
+| Parametros totales | 73.597.440 (tabla de embeddings 143.745 × 512) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Sin limite practico (media de tokens, sin truncamiento) |
+| Tipos de cuantizacion | No disponible (pesos distribuidos en F32) |
+| Idiomas soportados | Turco (principal), ingles (secundario) |
+| Licencia | bilge-community-1.0 (etiquetada como "other") |
+| Formato de pesos | safetensors (F32, 294 MB) |
+| Dimension del embedding | 512 |
+| Vocabulario | 143.745 tokens |
+| Modelo base | BILGEM-AI/Bilge-embedding-1B (finetune) |
+| Libreria | model2vec / sentence-transformers |
+| Tamano del repositorio | 0,3 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura Model2Vec: una unica matriz de embeddings de forma [143745, 512] combinada con una capa de normalizacion L2. No hay atencion ni capas transformer en inferencia; el vector de un texto es la media (EmbeddingBag) de los vectores de sus tokens. El vocabulario deriva del tokenizer nativo del modelo profesor, lo que preserva la segmentacion morfologica del turco.
+El modelo sigue la arquitectura Model2Vec: una tabla estática de embeddings de 143.745 × 512 valores que sustituye por completo al transformer del modelo docente. La inferencia consiste en tokenizar el texto y promediar los vectores de sus tokens, aplicando después normalización L2. No hay capas de atención ni cómputo por token más allá de la búsqueda en la tabla, por lo que la latencia es de milisegundos y el coste de memoria es fijo.
 
-El entrenamiento consistio en destilar las salidas del profesor sin instrucciones (prompts), de modo que consultas y documentos comparten el mismo espacio simetrico. El procedimiento fue: generacion de vectores objetivo reducidos a 512 dimensiones mediante PCA; inicializacion por Ridge en forma cerrada; ajuste fino con EmbeddingBag durante 6 epocas (4.883 pasos por epoca); funcion de perdida combinando distancia coseno y InfoNCE con temperatura 0,05 y peso 0,1. Se aplico replay de texto general (proporcion aproximada de 0,666) para mitigar el olvido catastrofico.
+El proceso de destilación partió de las salidas del modelo docente sin instrucciones (prompts), de modo que consultas y documentos quedan representados de forma simétrica en el mismo espacio. Los pasos fueron: (1) generación de vectores objetivo reducidos a 512 dimensiones mediante PCA; (2) inicialización por regresión Ridge en forma cerrada; (3) ajuste fino de 6 épocas con `EmbeddingBag`; (4) función de pérdida combinada de distancia coseno más `0.1 · InfoNCE(T=0.05)`; y (5) mezcla de lotes con texto general (replay, proporción general ≈ 0,666) para evitar el olvido catastrófico.
 
-El corpus consta de 5.000.000 de textos turcos: aproximadamente 3.328.000 (66,6%) de corpus generales (Wikipedia TR, CulturaX-tr, BellaTurca, prensa, web y resumenes cientificos) y aproximadamente 1.672.000 (33,4%) de datos propios de AIPROJE (unos 1.646.630 nombres unicos de repuestos de automocion y conjuntos de pregunta-respuesta del sector). No se aplico truncamiento. La curva de entrenamiento muestra mejora monotona: perdida de 0,2204 a 0,1994 y cosine de holdout de 0,1576 a 0,1520 entre la epoca 1 y la 6, sin senales de sobreajuste.
+El corpus de entrenamiento consta de 5.000.000 de textos en turco: aproximadamente 3.328.000 (66,6 %) de turco general procedente de Wikipedia TR, CulturaX-tr, BellaTurca, noticias, web, resúmenes científicos y conjuntos de preguntas y respuestas; y unos 1.672.000 (33,4 %) de dominio específico de AIPROJE, que incluyen cerca de 1.646.630 nombres únicos de repuestos de automóvil y conjuntos de preguntas y respuestas automotrices. No se aplicó truncamiento. La curva de entrenamiento muestra mejora monótona: la pérdida baja de 0,2204 en la época 1 a 0,1994 en la época 6, y el coseno de holdout de 0,1576 a 0,1520, sin signos de sobreajuste.
 
 ## Capacidades
 
-- Generacion de embeddings de frases y parrafos con salida L2-normalizada de 512 dimensiones.
-- Similitud semantica y busqueda semantica sobre texto en turco.
-- Recuperacion de informacion para pipelines de RAG (retrieval-augmented generation).
-- Representacion simetrica de consultas y documentos en un mismo espacio vectorial.
-- Cobertura de terminologia especializada en repuestos de automocion (codigos OEM, marcas, modelos y nombres de piezas) poco representada en corpus abiertos.
-- Inferencia sobre CPU con latencia de milisegundos y sin necesidad de GPU.
-- Capacidades multilingues limitadas: turco como idioma principal e ingles como secundario.
-- No soporta tool calling, function calling, razonamiento multi-paso ni modo thinking: es un modelo de embeddings, no generativo.
+- Generación de embeddings de texto de 512 dimensiones, normalizados L2, para similitud semántica y recuperación.
+- Búsqueda semántica y recuperación de información (retrieval) en turco.
+- Soporte para flujos RAG (generación aumentada por recuperación) como componente de indexación y consulta.
+- Representación simétrica de consultas y documentos, adecuada para escenarios de búsqueda directa.
+- Manejo de textos largos sin truncamiento, ya que la representación es una media de tokens.
+- Cobertura de terminología automotriz en turco: códigos OEM, marcas, modelos y nombres de repuestos.
+- Ejecución en CPU con inferencia por lotes.
+- Integración con `sentence-transformers` y con el servidor MCP Tilek de AIPROJE.
+- No es un modelo generativo: no produce texto, razonamiento, código ni matemáticas.
 
 ## Casos de uso
 
-- Busqueda semantica en catalogo de repuestos: indexar los aproximadamente 1,6 millones de nombres de producto y recuperar candidatos por similitud vectorial ante consultas de mecanicos, aprovechando la cobertura de codigos OEM y terminologia especifica.
-- RAG sobre documentacion tecnica en turco: generar embeddings de manuales y fichas para recuperar fragmentos relevantes antes de pasarlos a un LLM generativo, con coste de inferencia minimo al no requerir transformer.
-- Atencion al cliente automatizada: clasificar y enrutar consultas entrantes por similitud con preguntas frecuentes, con latencia de milisegundos que permite procesar grandes volumenes por CPU.
-- Deduplicacion y agrupamiento de registros: detectar productos o entradas de catalogo duplicados comparando embeddings coseno, util en tareas de limpieza de datos.
-- Moderacion y filtrado de contenido: comparar mensajes contra listas de referencia mediante similitud semantica en entornos con recursos limitados.
-- Despliegue en el servidor MCP Tilek: integrar el modelo como herramienta de busqueda y similitud junto a otros modelos turcos y multilingues del ecosistema AIPROJE.
-- Sistemas embebidos o edge computing: ejecutar recuperacion semantica en dispositivos sin GPU gracias al tamano reducido del modelo (294 MB en F32).
+- Búsqueda semántica en catálogos de repuestos de automóvil: el modelo indexa nombres de producto y códigos OEM y recupera piezas relevantes a partir de consultas en lenguaje natural, aprovechando el vocabulario automotriz incluido en el entrenamiento.
+- RAG sobre documentación técnica en turco: se usa como embedder para indexar manuales, fichas y artículos y recuperar fragmentos relevantes antes de pasarlos a un modelo generativo.
+- Atención al cliente automatizada: permite emparejar preguntas de usuarios con respuestas de una base de conocimiento turca en milisegundos, sin GPU, lo que reduce costes de infraestructura.
+- Clasificación y agrupamiento de textos turcos: los vectores L2-normalizados sirven para clustering, deduplicación y etiquetado por similitud en grandes volúmenes de documentos.
+- Sistemas de recomendación de contenido: se calcula la similitud entre descripciones de productos o artículos para sugerir elementos relacionados.
+- Detección de duplicados y moderación de contenido: la comparación coseno entre embeddings permite identificar textos casi idénticos o agrupar mensajes similares.
+- Búsqueda en bases de conocimiento internas: al ejecutarse en CPU, puede desplegarse en servidores modestos o en el borde para búsqueda local en turco.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una tabla de evaluacion comparativa con el modelo profesor sobre TR-MTEB, Mizan y STSb-TR, pero en la informacion proporcionada solo aparece el encabezado de dicha tabla (categorias y columnas: profesor Bilge-embedding-1B, base destilado), sin los valores numericos. El autor advierte ademas que ambas evaluaciones usan conjuntos de benchmark distintos, por lo que la comparacion es un perfil de capacidades y no una prueba identica.
-
-| Metrica | Profesor Bilge-embedding-1B | Base destilado | Modelo final |
-|---|---|---|---|
-| TR-MTEB / Mizan / STSb-TR | valores no disponibles en la informacion proporcionada | no disponible | no disponible |
-
-No se han publicado resultados numericos de benchmarks en la informacion disponible.
+La model card menciona evaluación sobre TR-MTEB, Mizan y STSb-TR, así como una comparación con las puntuaciones TR-TEB (47 conjuntos de datos) publicadas por el modelo docente, pero la información proporcionada se corta antes de mostrar la tabla completa de resultados. No se han publicado resultados numéricos completos de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo pesa 294 MB en F32; en F16 aproximadamente 147 MB y en int8 alrededor de 74 MB. Cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: no requiere GPU; funciona en CPU. Cualquier GPU (RTX 3060, RTX 4090, A100, H100) acelera el calculo de medias de embeddings, pero no es necesaria.
-- Cabe en GPU consumer: si, en practicamente cualquier modelo, e incluso en dispositivos de bajos recursos.
-- Opciones de despliegue: libreria model2vec, sentence-transformers, integracion con pipelines de RAG; no aplica vLLM ni TGI al no ser un modelo generativo.
-- Latencia y throughput: la model card indica inferencia en milisegundos sobre CPU y soporte de procesamiento por lotes; no se proporcionan cifras concretas de latencia ni de throughput.
+- VRAM estimada para inferencia: no requiere GPU; en F32 la tabla ocupa 294 MB y puede residir en memoria RAM.
+- GPU recomendadas: no aplica; el modelo está pensado para CPU. Cualquier GPU puede usarse, pero no aporta ventaja significativa.
+- Cabe en cualquier GPU de consumo e incluso en entornos sin GPU.
+- Opciones de despliegue: librería `model2vec`, `sentence-transformers`, integración en servidores MCP (Tilek) y pipelines personalizados en Python.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; la model card indica inferencia en milisegundos por texto y soporte de procesamiento por lotes en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Dimension | Contexto | Licencia | Notas |
-|---|---|---|---|---|---|
-| aiproje-m2v-tr-512-bilge | ~3M (73,6M en metadatos) | 512 | sin limite practico | bilge-community-1.0 | Estatico, turco, CPU |
-| BILGEM-AI/Bilge-embedding-1B (profesor) | 1.300M | no disponible | no disponible | no disponible | Transformer, requiere GPU, turco |
-| Otros embeddings estaticos Model2Vec | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| aiproje-m2v-tr-512-bilge | 73,6 M (estatico) | Sin limite practico | bilge-community-1.0 | Hugging Face |
+| BILGEM-AI/Bilge-embedding-1B (docente) | 1.300 M | No disponible | No disponible | Hugging Face |
+| Otros embedders turcos (p. ej. de sentence-transformers) | No disponible | No disponible | No disponible | Hugging Face |
 
-No se dispone de informacion suficiente sobre alternativas comparables de embeddings estaticos en turco para establecer una comparativa cuantitativa.
+La comparación cuantitativa con alternativas turcas no está disponible en la información proporcionada. Frente al modelo docente, la diferencia clave es el orden de magnitud en parámetros (73,6 M frente a 1.300 M) y la eliminación del cómputo de transformer, a cambio de una representación estática de menor expresividad.
 
 ## Limitaciones y advertencias
 
-- Modelo de embeddings, no generativo: no produce texto, no razona ni soporta tool calling; su uso se limita a representacion vectorial.
-- Al promediar embeddings de tokens pierde el orden y la composicion sintactica; puede degradarse en tareas que requieran matices gramaticales finos.
-- El sesgo y la calidad dependen de los corpus de origen (Wikipedia, CulturaX, BellaTurca y datos propios de AIPROJE); no se documentan evaluaciones de sesgo.
-- La cobertura de terminologia de repuestos de automocion proviene de datos privados de AIPROJE y puede introducir sesgos hacia ese dominio.
-- El modelo esta orientado principalmente al turco; su rendimiento en otros idiomas, incluido el castellano, no esta documentado.
-- Licencia bilge-community-1.0: es necesario revisar los terminos en https://bilge.gov.tr/license antes de un uso comercial; la model card indica que el modelo no esta respaldado ni certificado por TUBITAK BILGEM.
-- Los recuentos de parametros difieren entre los metadatos del Hub (73.597.440) y la model card (~3M); conviene verificar el dato antes de dimensionar un despliegue.
-- No se han publicado cifras numericas de benchmarks en la informacion disponible, lo que impide validar el rendimiento de forma independiente.
+- Es un modelo de embeddings estáticos: no captura interacciones contextuales entre tokens más allá de la media, por lo que su expresividad es inferior a la de un transformer.
+- Riesgo de alucinación no aplica directamente (no genera texto), pero sí puede producir recuperaciones erróneas por similitud superficial.
+- El sesgo del modelo depende de los corpus de entrenamiento (Wikipedia, CulturaX, BellaTurca y datos de AIPROJE); puede infrarrepresentar dominios distintos del general y del automotriz.
+- La licencia bilge-community-1.0 es "other" y remite a https://bilge.gov.tr/license; deben revisarse las condiciones antes de uso comercial.
+- El modelo no está aprobado, certificado ni respaldado por TÜBİTAK ni por TÜBİTAK BİLGEM; es un trabajo independiente de AIPROJE derivado del modelo docente.
+- Los pesos del modelo docente no se distribuyen en el repositorio; solo se incluye la tabla estática y el tokenizer.
+- El idioma principal es el turco; el rendimiento en otros idiomas, incluido el español, no está garantizado.
+- La evaluación publicada está incompleta en la información disponible y no permite comparar de forma directa con el modelo docente en el mismo conjunto de benchmarks.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/aiprojecom/aiproje-m2v-tr-512-bilge
-- Modelo base: https://huggingface.co/BILGEM-AI/Bilge-embedding-1B
-- Licencia: https://bilge.gov.tr/license
+- Hugging Face: https://huggingface.co/aiprojecom/aiproje-m2v-tr-512-bilge
+- Licencia Bilge: https://bilge.gov.tr/license
 - Servidor MCP Tilek: https://tilek.aiproje.com
-- Dataset de repuestos (pregunta-respuesta): https://huggingface.co/datasets/aiprojecom/turkce-otomobil-yedek-parca-soru-cevap-akil-yurutme
-- Dataset de repuestos (YouTube): https://huggingface.co/datasets/aiprojecom/turkce-otomotiv-yedek-parca-youtube-soru-cevap-akil-yurutme
-- Dataset sintetico de repuestos: https://huggingface.co/datasets/aiprojecom/turkce-sentetik-otomotiv-yedek-parca-akil-yurutme
+- Modelo docente: https://huggingface.co/BILGEM-AI/Bilge-embedding-1B

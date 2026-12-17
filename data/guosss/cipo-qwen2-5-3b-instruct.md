@@ -2,105 +2,108 @@
 
 ## Resumen
 
-CIPO-Qwen2.5-3B-Instruct es un ajuste fino del modelo Qwen2.5-3B-Instruct desarrollado por el usuario guosss, orientado a tareas de recuperación de información y respuesta a preguntas con soporte de herramientas de búsqueda. El modelo aplica Contextual Information Policy Optimization (CIPO), una variante de aprendizaje por refuerzo que combina una recompensa de coincidencia exacta con crédito por turno basado en cómo la evidencia recuperada afecta a la siguiente acción del agente. Se trata de un checkpoint intermedio del entrenamiento, concretamente el paso 160 de una programación de 200 pasos.
+CIPO-Qwen2.5-3B-Instruct es un ajuste fino (fine-tune) del modelo Qwen2.5-3B-Instruct publicado por el usuario guosss en Hugging Face. El modelo aplica CIPO (Contextual Information Policy Optimization), una técnica de aprendizaje por refuerzo orientada a tareas de recuperación y respuesta a preguntas (QA) con búsqueda multi-turno. El checkpoint publicado corresponde al paso 160 de un entrenamiento planificado de 200 pasos, seleccionado por obtener el mayor macro F1 en el conjunto de desarrollo dev875.
 
-El modelo parte de la arquitectura transformer densa de Qwen2.5-3B-Instruct, con 3.085.938.688 parámetros totales y pesos en formato safetensors. Su propósito es funcionar como política dentro de un bucle de búsqueda multi-turno (estilo agente ReAct con herramienta `web_search`), donde el modelo decide cuándo buscar, qué consulta formular y cómo sintetizar la respuesta final a partir de los pasajes recuperados.
-
-Es relevante ahora porque ejemplifica la tendencia a especializar modelos pequeños (3B) mediante RL para tareas agénticas de recuperación, un área donde los modelos grandes suelen desplegarse con costes elevados. No obstante, se distribuye bajo licencia de investigación de Qwen, lo que restringe su uso comercial, y no cuenta con descargas ni validación comunitaria en el momento de la ficha.
+El modelo está pensado para integrarse en bucles de búsqueda donde el modelo emite llamadas a la herramienta `web_search`, recibe pasajes recuperados y produce una respuesta corta final dentro de etiquetas answer. Con 3.085.938.688 parámetros y un tamaño de repositorio de 6,2 GB en safetensors, es un modelo compacto que puede ejecutarse en GPU de consumo. Su relevancia radica en que demuestra cómo un ajuste por refuerzo con crédito a nivel de turno puede mejorar el comportamiento de un LLM pequeño en tareas de QA con recuperación, aunque su licencia Qwen Research limita su uso a investigación y evaluación no comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen2), ajuste fino con RL (CIPO) sobre Qwen2.5-3B-Instruct |
+| Arquitectura | Transformer (familia Qwen2, derivado de Qwen2.5-3B-Instruct) |
 | Parametros totales | 3.085.938.688 |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | no disponible (heredada de Qwen2.5-3B-Instruct, no confirmada en la model card) |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors, presumiblemente BF16) |
-| Idiomas soportados | no disponible |
-| Licencia | qwen-research (Qwen Research License, solo investigación y evaluación no comercial) |
-| Formato de pesos | safetensors (librería transformers) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada |
+| Idiomas soportados | No disponible en la informacion proporcionada |
+| Licencia | qwen-research (Qwen Research License, solo investigacion y evaluacion no comercial) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino del checkpoint Qwen2.5-3B-Instruct, un transformer denso de 3B parámetros. El entrenamiento aplica CIPO (Contextual Information Policy Optimization), un esquema de aprendizaje por refuerzo que combina una recompensa de resultado por coincidencia exacta con un crédito a nivel de turno que mide cómo la evidencia recuperada influye en la siguiente acción del agente. La variante utilizada es la "bounded local", según indica la model card.
+El modelo parte de los pesos originales de Qwen2.5-3B-Instruct y se ajusta mediante CIPO (Contextual Information Policy Optimization), una variante de aprendizaje por refuerzo que combina una recompensa de resultado por coincidencia exacta (exact-match) con crédito a nivel de turno basado en cómo la evidencia recuperada influye en la siguiente acción del modelo. El checkpoint publicado usa la variante local acotada (bounded local variant) de CIPO.
 
-El conjunto de entrenamiento contiene 80.000 preguntas procedentes de Natural Questions, TriviaQA y 2WikiMultiHopQA. El checkpoint publicado corresponde al paso 160 de 200, seleccionado por tener el mejor macro F1 entre los checkpoints evaluados sobre el split de desarrollo dev875 (125 ejemplos por benchmark). La evaluación se realizó envolviendo el modelo en un bucle de búsqueda multi-turno con GrepSeek, el retriever `intfloat/e5-base-v2` y un índice de Wikipedia congelado, ejecutando llamadas a la herramienta `web_search` y puntuando la respuesta corta final en etiquetas answer. La validación usó decodificación greedy y un límite de 512 tokens de respuesta.
+El entrenamiento se inicializó desde Qwen2.5-3B-Instruct y se programó para 200 pasos; el paso 160 fue seleccionado por tener el mayor macro F1 en dev875. El conjunto de entrenamiento contiene 80.000 preguntas procedentes de Natural Questions, TriviaQA y 2WikiMultiHopQA. La evaluación se realizó envolviendo el modelo en un bucle de búsqueda multi-turno con GrepSeek, el retriever `intfloat/e5-base-v2` y un índice congelado de Wikipedia, ejecutando llamadas a `web_search` y puntuando la respuesta final en etiquetas answer. No se dispone de información sobre el número total de tokens de entrenamiento, la composición detallada del dataset ni el uso de RLHF o DPO más allá de la propia técnica CIPO.
 
 ## Capacidades
 
-- Generación de texto conversacional y respuesta a preguntas en formato instruct.
-- Razonamiento multi-turno orientado a agentes con uso de herramientas de búsqueda (`web_search`).
-- Formulación de consultas de búsqueda y síntesis de evidencia recuperada.
-- Respuesta a preguntas de un solo salto (NQ, TriviaQA) y multi-salto (HotpotQA, 2Wiki, MuSiQue, Bamboogle).
-- Respuesta a preguntas sobre entidades de popularidad variable (PopQA).
-- Emisión de respuestas cortas delimitadas en etiquetas answer.
-- Soporte de chat template de Qwen (`apply_chat_template`).
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generación de texto en formato conversacional (chat template de Qwen).
+- Respuesta a preguntas con recuperación (retrieval-augmented QA) en un bucle de búsqueda multi-turno.
+- Emisión de llamadas a herramienta `web_search` para recuperar pasajes.
+- Razonamiento multi-paso orientado a tareas de QA multi-salto (HotpotQA, 2WikiMultiHopQA, MuSiQue).
+- Producción de respuestas cortas finales delimitadas en etiquetas answer.
+- Capacidad de ejecutarse de forma autónoma (standalone) para generación de texto sin herramientas, según el ejemplo de la model card.
+- Capacidades multilingües: no disponible en la información proporcionada (heredadas potencialmente de Qwen2.5, pero no confirmadas para este checkpoint).
+- Modo de pensamiento (thinking), visión o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Respuesta a preguntas sobre corpus documental: el modelo puede integrarse en un pipeline RAG donde recibe pasajes recuperados por un retriever (por ejemplo, e5-base-v2) y genera respuestas cortas y verificables, adecuado por su entrenamiento específico en NQ y TriviaQA.
-- Agentes de búsqueda web multi-turno: sirve como política que decide cuándo invocar `web_search`, qué consulta emitir y cómo refinar la búsqueda a partir de resultados previos, gracias al crédito por turno de CIPO.
-- Asistentes de investigación sobre Wikipedia: con un índice congelado de Wikipedia y el runner GrepSeek, el modelo responde preguntas enciclopédicas de uno y varios saltos.
-- Preguntas multi-salto en dominios enciclopédicos: útil en escenarios que requieren encadenar evidencia de varias fuentes (HotpotQA, 2Wiki, MuSiQue), donde el modelo fue entrenado explícitamente.
-- Evaluación de pipelines RAG: sirve como componente de referencia para medir la calidad de recuperadores y runners en entornos de investigación, dado que la model card documenta el protocolo de evaluación completo.
-- Prototipado de agentes ligeros en investigación: al ser un modelo de 3B, permite iterar rápidamente en experimentos académicos de RL para agentes de recuperación sin requerir infraestructura de gran escala.
+- Respuesta a preguntas con búsqueda web en producción de bajo coste: el modelo puede gestionar bucles de búsqueda multi-turno (hasta cinco búsquedas por pregunta y tres pasajes por búsqueda en la evaluación) para responder preguntas de conocimiento general, integrándose con un retriever como `intfloat/e5-base-v2` y un índice de Wikipedia.
+- Sistemas de QA sobre bases de conocimiento internas: sustituyendo el índice de Wikipedia por un corpus propio y manteniendo el bucle `web_search`, el modelo puede responder preguntas sobre documentación técnica o bases de datos corporativas.
+- Evaluación de técnicas de RL para agentes de búsqueda: el checkpoint sirve como referencia reproducible para investigadores que comparan variantes de CIPO u otros métodos de optimización de políticas en tareas de QA con recuperación.
+- Asistente de búsqueda multi-salto para preguntas complejas: adecuado para HotpotQA, 2WikiMultiHopQA y MuSiQue, donde la respuesta requiere encadenar varias recuperaciones y razonar sobre la evidencia acumulada.
+- Generación de respuestas cortas y verificables: la salida delimitada en etiquetas answer facilita la extracción automática y la comparación con respuestas de referencia en pipelines de evaluación.
+- Prototipado de agentes con tool calling en entornos de investigación: al ser un modelo de 3B parámetros, permite iterar rápidamente en GPU de consumo antes de escalar a modelos mayores.
+- Benchmarking de retrievers y runners: el modelo puede usarse como componente fijo en experimentos que varían el retriever o el índice para medir su impacto en el F1 final.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card sobre dev875 (125 ejemplos por benchmark, F1):
+Resultados de desarrollo (dev875, 125 ejemplos por benchmark, F1; macro exact match = 0,360000):
 
-| Benchmark | F1 |
-|---|---:|
-| NQ | 0.427985 |
-| TQ (TriviaQA) | 0.664267 |
-| HotpotQA | 0.441444 |
-| 2Wiki | 0.379443 |
-| MuSiQue | 0.252112 |
-| Bamboogle | 0.459467 |
-| PopQA | 0.465467 |
-| Macro F1 | 0.441455 |
+| NQ | TQ | HotpotQA | 2Wiki | MuSiQue | Bamboogle | PopQA | Macro F1 |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0.427985 | 0.664267 | 0.441444 | 0.379443 | 0.252112 | 0.459467 | 0.465467 | 0.441455 |
 
-Macro exact match: 0.360000. No se han publicado comparaciones con otros modelos en la información disponible.
+Resultados de test (test3197, 3.197 preguntas, greedy decoding, hasta cinco búsquedas por pregunta y tres pasajes por búsqueda):
+
+| Benchmark | Questions | F1 | EM |
+|---|---:|---:|---:|
+| Natural Questions | 512 | 0.347555 | 0.240234 |
+| TriviaQA | 512 | 0.607253 | 0.521484 |
+| HotpotQA | 512 | 0.450098 | 0.359375 |
+| 2WikiMultiHopQA | 512 | 0.392219 | 0.332031 |
+| MuSiQue | 512 | 0.193137 | 0.128906 |
+| Bamboogle | 125 | 0.457562 | 0.352000 |
+| PopQA | 512 | 0.432610 | 0.382812 |
+| **Macro average** | **3.197** | **0.411491** | **0.330978** |
+
+Nota: el conjunto de test comparte 190 preguntas con dev875, incluidas las 125 de Bamboogle, que se mantuvieron para reportar el split completo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 6,2 GB solo para pesos, más overhead de activaciones y caché KV (estimación orientativa; no confirmada en la model card).
-- VRAM estimada en cuantización de 8 bits: alrededor de 3,1 GB de pesos (estimación orientativa).
-- VRAM estimada en cuantización de 4 bits: alrededor de 1,6 GB de pesos (estimación orientativa).
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para BF16; A100, H100 o RTX 4090 para mayor throughput.
-- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060 12 GB, RTX 4070, RTX 4090 y similares con al menos 8 GB para BF16.
-- Opciones de despliegue: transformers (soporte confirmado), text-generation-inference (tag presente), endpoints compatibles; vLLM, llama.cpp u Ollama no confirmados en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en BF16: aproximadamente 6,2 GB solo para pesos, más overhead de activaciones y KV cache; se recomienda al menos 8 GB de VRAM en BF16.
+- En cuantización de 8 bits o 4 bits (si se aplica con herramientas estándar como bitsandbytes o llama.cpp, no documentadas por el autor) el modelo podría caber en GPUs de 4-6 GB, aunque no hay datos oficiales de cuantización.
+- GPU recomendadas: cualquier GPU con soporte BF16 y al menos 8 GB de VRAM (RTX 3060 12 GB, RTX 4070, RTX 4090, A100, H100). Cabe en GPU de consumo.
+- Opciones de despliegue: transformers (según la model card), text-generation-inference (tag `text-generation-inference`), endpoints compatibles (`endpoints_compatible`). No se documentan vLLM, llama.cpp ni Ollama, aunque al ser un modelo Qwen2 estándar en safetensors deberían ser compatibles con conversión previa.
+- Latencia y throughput: no disponible en la información proporcionada. La evaluación usó greedy decoding con un límite de 512 tokens de respuesta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| CIPO-Qwen2.5-3B-Instruct | 3,09B | no disponible | RL para recuperación agéntica | qwen-research (no comercial) | Hugging Face |
-| Qwen2.5-3B-Instruct (base) | 3,09B | no disponible en esta ficha | Instruct generalista | qwen-research / Apache 2.0 según variante | Hugging Face |
-| Modelos RAG de 3B comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| CIPO-Qwen2.5-3B-Instruct | 3,09 B | No disponible | QA con recuperación (CIPO, RL) | qwen-research (no comercial) | Hugging Face (21 descargas) |
+| Qwen2.5-3B-Instruct (base) | 3,09 B | No disponible en esta ficha | Instrucción general | Qwen Research / Apache 2.0 según variante | Hugging Face |
+| Otros fine-tunes de Qwen2.5-3B para QA | No disponible | No disponible | Variable | Variable | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos con alternativas en la información proporcionada.
+No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, por lo que no se puede establecer una comparación cuantitativa de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Licencia qwen-research: restringe el uso a investigación y evaluación no comercial; no apta para producción comercial sin licencia adicional.
-- Checkpoint intermedio (paso 160 de 200), no el modelo final del entrenamiento; puede no representar el mejor rendimiento alcanzable.
-- El rendimiento reportado depende del runner GrepSeek, el retriever e5-base-v2 y un índice de Wikipedia congelado; fuera de ese entorno los resultados pueden degradarse.
-- El modelo está especializado en respuesta corta con etiquetas answer; usos generativos abiertos pueden verse afectados por este sesgo de formato.
-- Riesgo de alucinación en respuestas cuando la evidencia recuperada es insuficiente o irrelevante.
-- Idiomas soportados no documentados; el entrenamiento se centró en benchmarks en inglés.
-- Sin descargas ni likes en el momento de la ficha: ausencia de validación comunitaria.
-- Sesgos conocidos: no documentados en la información disponible.
-- Longitud de contexto efectiva no confirmada para esta variante.
+- Licencia qwen-research: limita el uso a investigación o evaluación no comercial; no apto para producción comercial sin autorización.
+- El modelo está especializado en QA con recuperación; su rendimiento en tareas generales de generación o conversación puede degradarse respecto al Qwen2.5-3B-Instruct original.
+- Riesgo de alucinación: como todo LLM, puede generar respuestas incorrectas; el bucle de búsqueda mitiga pero no elimina este riesgo.
+- Dependencia de componentes externos: el rendimiento reportado requiere el retriever `intfloat/e5-base-v2`, un índice de Wikipedia congelado y el runner de herramientas GrepSeek; sin ellos, el modelo no reproduce los resultados.
+- Solapamiento de splits: el test comparte 190 preguntas con dev875 (incluidas las 125 de Bamboogle), lo que puede inflar ligeramente las métricas reportadas.
+- Rendimiento bajo en MuSiQue (F1 0,193 en test), lo que indica dificultades en preguntas multi-salto complejas.
+- Idiomas soportados no documentados; no se garantiza un comportamiento multilingüe más allá del heredado de Qwen2.5.
+- Longitud de contexto no documentada en la información proporcionada.
+- Solo 21 descargas y 0 likes: modelo con validación comunitaria muy limitada.
+- El checkpoint corresponde al paso 160 de 200; no se documenta el rendimiento de los pasos restantes.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/guosss/CIPO-Qwen2.5-3B-Instruct
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
-- Retriever utilizado: https://huggingface.co/intfloat/e5-base-v2
-- Licencia Qwen Research: incluida en el repositorio (LICENSE)
-- Repositorio GrepSeek: no disponible en la información proporcionada
-- Paper de CIPO: no disponible en la información proporcionada
+- Retriever utilizado en la evaluación: https://huggingface.co/intfloat/e5-base-v2
+- Licencia: archivo LICENSE y NOTICE en el repositorio del modelo
+- Paper, blog, repositorio de código o demo de CIPO o GrepSeek: no disponibles en la información proporcionada

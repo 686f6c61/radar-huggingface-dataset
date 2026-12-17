@@ -2,96 +2,91 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-MLfix-v3.1-Swiftfly2-Basalt es un empaquetado cuantizado del modelo Qwen4-35B-A3B de Alibaba, publicado por el usuario johnlockejrr para su uso con Basalt, un motor de inferencia local diseñado específicamente para GPUs NVIDIA Blackwell (sm_120) con API compatible con OpenAI y Anthropic. El modelo combina la arquitectura Mixture-of-Experts (MoE) original de Qwen4 con dos adaptadores LoRA fusionados de forma estática: el Multilingual Fix v3.1 de LPFchan, que corrige fugas de chino simplificado y mezclas de alfabetos en más de 60 idiomas, y el LoRA dense-trunk de Swiftfly 2.0, orientado a mejorar el razonamiento.
+Qwen4-35B-A3B-MLfix-v3.1-Swiftfly2-Basalt es un empaquetado cuantizado de un solo archivo del modelo Qwen4-35B-A3B (arquitectura MoE de 35.000 millones de parametros totales y 3.000 millones activos, segun la nomenclatura), publicado por el usuario johnlockejrr. Combina tres ingredientes: el checkpoint oficial Qwen/Qwen4-35B-A3B con la actualizacion de pesos MTP del 7 de diciembre de 2026, el adaptador LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA v3.1 fusionado sobre `lm_head.weight`, y el LoRA de tronco denso de Safasfly/Swiftfly-2.0-Qwen4-35B-A3B a escala nativa 1,00x.
 
-La relevancia de este pack radica en que condensa en un único fichero de 34,4 GB todos los componentes necesarios para inferencia: pesos cuantizados, tokenizador, protocolo de chat, torre de visión, el drafter MTP propio del modelo y el drafter DFlash 2 de Swiftfly para decodificación especulativa. Está pensado para ejecutarse en una sola tarjeta Blackwell, incluyendo GPUs de 16 GB que mantienen los expertos que no caben en RAM del sistema. Soporta hasta 64 peticiones concurrentes y una ventana de contexto de hasta 1.048.576 tokens.
+El paquete esta disenado especificamente para Basalt, un motor de inferencia local para GPU NVIDIA Blackwell (sm_120) con API compatible con OpenAI y Anthropic. Incluye en un unico archivo los pesos, el tokenizador y protocolo de chat, la torre de vision, el drafter MTP propio del modelo y el drafter DFlash 2 de Swiftfly para decodificacion especulativa. Su relevancia radica en que permite ejecutar un modelo multimodal MoE de 35B en una sola tarjeta Blackwell de 32 GB, con soporte de hasta 64 peticiones concurrentes y contexto de hasta 1.048.576 tokens.
 
-El modelo es multimodal (image-text-to-text), con capacidades de razonamiento configurable (off, low, high, xhigh), soporte de 18 idiomas declarados y licencia Apache 2.0. Requiere Basalt 0.7.0 o superior, lo que limita su portabilidad a otros motores de inferencia como vLLM o llama.cpp.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atención lineal (linear-attention) y torre de visión; drafter DFlash 2 y MTP para decodificación especulativa |
-| Parámetros totales | 35B (según nomenclatura del modelo base Qwen4-35B-A3B) |
-| Parámetros activos | 3B (según nomenclatura A3B) |
+| Arquitectura | MoE (mixture of experts) con atencion densa y linear-attention, mas torre de vision |
+| Parametros totales | 35B (segun nomenclatura del modelo) |
+| Parametros activos | 3B (segun nomenclatura del modelo) |
 | Longitud de contexto | Hasta 1.048.576 tokens (`--max-context`, por defecto 8.192) |
-| Tipos de cuantización | Expertos NVFP4; proyecciones densas int8; cabeza de salida int8; filas hyper-connection FP8; tabla n-gram IQ4_NL; drafter cuantizado (Q8_0 y BF16) |
+| Tipos de cuantizacion | Expertos NVFP4, tabla n-gram IQ4_NL, proyecciones densas int8, cabeza de salida int8, filas hyper-connection FP8, drafter cuantizado (Q8_0 y BF16) |
 | Idiomas soportados | en, ko, ja, zh, de, fr, es, pt, it, nl, pl, ru, uk, el, ar, he, th, vi |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `.basalt` (fichero único autocontenido, 34,4 GB / 32,0 GiB) |
+| Licencia | apache-2.0 |
+| Formato de pesos | `.basalt` (archivo unico autocontenido, 34,4 GB / 32,0 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del Qwen4-35B-A3B oficial de Alibaba en BF16, incluyendo la actualización de pesos MTP del 7 de diciembre de 2026. Sobre esa base se fusionó el LoRA Multilingual Fix v3.1 (rango 37, alpha 37, escala 1.0) exclusivamente sobre `lm_head.weight`, y posteriormente el LoRA dense-trunk de Swiftfly 2.0 (rango 16, alpha 32, escala 1.0, 310 módulos sobre proyecciones de atención, atención lineal y expertos compartidos, sin tocar `lm_head`). Los expertos enrutados y la tabla n-gram permanecen sin modificar respecto al modelo original.
+El modelo base es Qwen4-35B-A3B, un transformer MoE con mezcla de atencion densa y linear-attention, segun se deduce de la descripcion de los modulos objetivo del LoRA de Swiftfly ("attention / linear-attention and shared-expert projections"). El paquete incorpora la actualizacion oficial de pesos MTP de Alibaba del 7 de diciembre de 2026, que sustituye los tensores `mtp.*` de decodificacion especulativa por versiones mas rapidas sin alterar los pesos del modelo principal.
 
-La cuantización sigue la receta de cuatro pasos de Basalt para Qwen4: expertos en NVFP4 sin `--expert-stats`, proyecciones densas en int8 (`--dense-i8 only`), cabeza en int8 con hyper-connections en FP8 (`--head-i8 --hc-fp8`) y consolidación en una sola copia (`--one-copy`). El drafter DFlash 2 de Swiftfly (~754 MB en BF16, adaptado de RadixArk/Qwen4-35B-A3B-Dflash2 sobre trazas de razonamiento) se almacena con proyecciones fc, atención y MLP en Q8_0, y convoluciones y selector en BF16; genera bloques de 8 tokens (7 nuevos por pasada) a partir de las capas 19, 23, 27, 31 y 35 del modelo objetivo. La decodificación especulativa verifica los tokens redactados, por lo que la salida greedy es bit a bit idéntica con o sin drafting.
+El proceso de construccion tiene cuatro pasos documentados: (1) partir del BF16 local con la actualizacion MTP; (2) fusionar el LoRA Multilingual Fix v3.1 (rango 37, alpha 37, escala 1,0, solo sobre `lm_head`) con `merge_lora_lmhead.py`; (3) fusionar el LoRA de tronco denso de Swiftfly (rango 16, alpha 32, escala 1,0, 310 modulos en atencion, linear-attention y proyecciones de expertos compartidos, sin tocar `lm_head`); y (4) convertir con la receta Qwen4 Basalt en cuatro pasos (expertos NVFP4 sin `--expert-stats`, `--dense-i8 only`, `--head-i8 --hc-fp8` y `--one-copy`). Basalt no carga adaptadores PEFT en tiempo de ejecucion: ambos LoRA estan horneados en el paquete.
+
+La innovacion tecnica destacable es la decodificacion especulativa con dos drafters: DFlash 2 (bloque de 8, 7 tokens nuevos por pasada, desde capas objetivo 19, 23, 27, 31 y 35) por defecto en una tarjeta, y MTP en modos multi-tarjeta. Los tokens redactados se verifican, de modo que la salida greedy es identica bit a bit con o sin drafting.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con esfuerzo configurable (off, low, high, xhigh).
-- Procesamiento de imagen y texto (image-text-to-text), con imágenes de hasta 16.384 tokens fusionados.
-- Procesamiento de vídeo con hasta 12.288 tokens por defecto (`--video-max-tokens` configurable hasta 262.144).
-- Capacidades multilingües en 18 idiomas declarados, con corrección específica de fugas de chino simplificado, mezclas de alfabetos y slips de inglés no intencionados en más de 60 idiomas gracias al Multilingual Fix v3.1.
-- Decodificación especulativa integrada mediante drafter DFlash 2 (por defecto en una tarjeta) o MTP (multi-tarjeta o `--drafter mtp`).
-- Soporte de hasta 64 peticiones concurrentes.
-- Protocolo de chat `qwen4` integrado en el fichero.
-- API compatible con OpenAI y Anthropic a través del motor Basalt.
-- No se especifica en la información disponible soporte explícito de tool calling o function calling nativo.
+- Generacion de texto y razonamiento con niveles de esfuerzo configurables (`off`, `low`, `high`, `xhigh`), como en el Qwen4 original.
+- Capacidades de vision-lenguaje: pipeline `image-text-to-text`, con imagenes de hasta 16.384 tokens fusionados y video de 12.288 tokens por defecto (`--video-max-tokens` hasta 262.144).
+- Capacidades multilingues reforzadas por el Multilingual Fix v3.1: amortigua fugas de chino simplificado, mezcla de alfabetos y deslizamientos injustificados al ingles en mas de 60 idiomas, manteniendo ingles, codigo, chino simplificado y prestamos intencionales.
+- Soporte de razonamiento con etiquetas think y protocolo de chat `qwen4`.
+- Decodificacion especulativa integrada (DFlash 2 y MTP) con verificacion de tokens.
+- No se documenta en la informacion disponible soporte explicito de tool calling, function calling ni agentes multi-paso.
 
 ## Casos de uso
 
-- Atención al cliente multilingüe: el modelo puede gestionar conversaciones multi-turno en 18 idiomas con contexto de hasta 1.048.576 tokens, y el Multilingual Fix reduce fugas de chino simplificado y mezclas de alfabetos que degradan la calidad en ruso, ucraniano, griego o árabe.
-- Análisis de documentos con imágenes: la torre de visión permite procesar hasta 16.384 tokens fusionados por imagen, útil para extracción de información de facturas, informes escaneados o capturas de pantalla en pipelines documentales.
-- Procesamiento de vídeo para monitorización o análisis de contenido: con hasta 12.288 tokens por defecto (ampliable a 262.144), adecuado para resumir o describir secuencias de vídeo en entornos de análisis.
-- Razonamiento asistido con esfuerzo configurable: el modo `xhigh` permite tareas de razonamiento complejo (análisis legal, diagnóstico técnico) donde se prioriza precisión sobre latencia, mientras que `off` sirve para generación rápida.
-- Despliegue local en estación de trabajo Blackwell: al caber en una sola tarjeta de 32 GB (o 16 GB con expertos en RAM), es viable para equipos que necesitan inferencia privada sin depender de la nube.
-- Servicio de inferencia concurrente: con hasta 64 peticiones simultáneas y API compatible con OpenAI y Anthropic, puede sustituir a endpoints comerciales en prototipos y entornos de desarrollo.
-- Traducción y localización asistida: la combinación de multilingüismo nativo y el fix de fugas lo hace adecuado para traducción entre los 18 idiomas soportados, con especial cuidado en pares que involucran cirílico o griego.
+- Atencion al cliente automatizada multilingue: el modelo gestiona conversaciones multi-turno con contexto de hasta 1.048.576 tokens y 18 idiomas declarados, lo que permite mantener historiales largos sin truncar y atender usuarios en ruso, arabe, tailandes o griego sin fugas de chino simplificado gracias al Multilingual Fix.
+- Analisis de imagenes y video en local: con pipeline image-text-to-text, imagenes de hasta 16.384 tokens y video de hasta 262.144 tokens, es adecuado para inspeccion de documentos escaneados, subtitulado o resumen de clips en entornos sin conexion a la nube.
+- Despliegue en estacion de trabajo con GPU Blackwell: un solo archivo `.basalt` de 32 GiB cabe en una tarjeta de 32 GB y, en tarjetas de 16 GB, los expertos que no caben permanecen en RAM del sistema, lo que permite inferencia local de un MoE de 35B sin infraestructura de servidor.
+- Servicio de inferencia con API compatible OpenAI/Anthropic: Basalt expone endpoints compatibles y hasta 64 peticiones concurrentes, por lo que el paquete sirve como backend de aplicaciones existentes sin reescribir clientes.
+- Generacion de codigo y razonamiento en entornos aislados: el nivel de esfuerzo de razonamiento (`low` a `xhigh`) permite ajustar latencia frente a profundidad segun la tarea, y la decodificacion especulativa reduce el coste por token sin alterar la salida greedy.
+- Traduccion y localizacion multilingue: la combinacion de 18 idiomas declarados y el Multilingual Fix v3.1 con supresion reforzada de ingles en ruso, ucraniano, bulgaro, kazajo y griego lo hace util para pipelines de traduccion hacia y desde idiomas eslavos y griego.
+- Procesamiento de video en lote: con `--video-max-tokens` configurable hasta 262.144, se puede aumentar la resolucion temporal de analisis para tareas de vigilancia o inspeccion industrial.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona que el autor del adaptador Multilingual Fix realizó ejecuciones pareadas, pero los datos numéricos no están incluidos en la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona "paired runs" del autor del adaptador Multilingual Fix, pero la tabla de numeros queda cortada en el texto disponible y no se incluyen valores concretos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 32 GB para cargar todos los expertos en una sola tarjeta Blackwell; en tarjetas de 16 GB los expertos que no caben se mantienen en RAM del sistema.
-- GPU recomendadas: NVIDIA Blackwell (sm_120), incluida una sola tarjeta de 32 GB o de 16 GB. No se especifican modelos concretos (A100, H100, RTX 4090) en la información disponible; el motor Basalt está diseñado para sm_120.
-- Cabe en GPU consumer: sí, en tarjetas Blackwell de 16 GB con expertos en RAM; el rendimiento dependerá del ancho de banda de memoria del sistema.
-- Opciones de despliegue: exclusivamente Basalt 0.7.0 o superior (motor propietario con API compatible con OpenAI y Anthropic). No se menciona soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles. La decodificación especulativa con DFlash 2 (bloques de 8 tokens, 7 nuevos por pasada) está orientada a reducir latencia, pero no se aportan cifras.
+- VRAM estimada: 32,0 GiB para cargar el archivo completo en una sola tarjeta Blackwell; en tarjetas de 16 GB los expertos que no caben se mantienen en RAM del sistema.
+- GPU recomendadas: tarjetas NVIDIA Blackwell (sm_120), una sola tarjeta de 32 GB para el modo completo; configuraciones multi-tarjeta para modos con drafter MTP.
+- Cabe en consumer GPU: si, en tarjetas Blackwell de 16 GB con descarga parcial de expertos a RAM; no se documenta compatibilidad con generaciones anteriores (Ampere, Ada) en la informacion disponible.
+- Opciones de despliegue: Basalt 0.7.0 o superior, con API compatible con OpenAI y Anthropic; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles de forma numerica; se indica soporte de hasta 64 peticiones concurrentes y decodificacion especulativa con bloques de 8 (7 tokens nuevos por pasada) para reducir latencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato / motor | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-MLfix-v3.1-Swiftfly2-Basalt | 35B totales / 3B activos | 1.048.576 | Apache 2.0 | `.basalt` / Basalt | Hugging Face (364 descargas) |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | Apache 2.0 | safetensors | Hugging Face (oficial) |
-| Safasfly/Swiftfly-2.0-Qwen4-35B-A3B | 35B totales / 3B activos | no disponible | no disponible | safetensors + LoRA | Hugging Face |
-| LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA | adaptador LoRA (rango 37) | no aplica | no disponible | PEFT | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen4-35B-A3B-MLfix-v3.1-Swiftfly2-Basalt (este) | 35B totales / 3B activos | Hasta 1.048.576 tokens | apache-2.0 | Hugging Face, formato `.basalt` |
+| Qwen/Qwen4-35B-A3B | 35B totales / 3B activos | No disponible | No disponible | Hugging Face, BF16 |
+| Safasfly/Swiftfly-2.0-Qwen4-35B-A3B | 35B totales / 3B activos | No disponible | No disponible | Hugging Face |
+| LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA | Adaptador LoRA (rango 37) | No aplica | No disponible | Hugging Face, PEFT |
 
-La comparativa se limita a los modelos citados en la información disponible; no se dispone de datos de benchmarks que permitan comparar rendimiento entre ellos.
+Los tres modelos comparables son los componentes de origen de este paquete: el checkpoint oficial, el LoRA de Swiftfly y el adaptador Multilingual Fix. Este paquete los integra en un unico archivo cuantizado para Basalt, con licencia apache-2.0 declarada en la model card.
 
 ## Limitaciones y advertencias
 
-- Dependencia total del motor Basalt 0.7.0 o superior: no es cargable en vLLM, llama.cpp, Ollama, TGI ni transformers estándar, lo que limita la portabilidad y la integración en infraestructuras existentes.
-- Requiere hardware NVIDIA Blackwell (sm_120); no funciona en arquitecturas anteriores (Ampere, Hopper) según la información disponible.
-- En tarjetas de 16 GB, los expertos que no caben residen en RAM del sistema, lo que degrada la latencia y el throughput de forma no cuantificada.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se aportan tasas de error ni evaluaciones de fidelidad.
-- El Multilingual Fix se aplica solo sobre la cabeza de salida (`lm_head`), por lo que los sesgos y errores en capas internas del modelo base persisten.
-- La model card no documenta sesgos conocidos, evaluación de seguridad ni filtros de contenido.
-- El modelo tiene 364 descargas y 2 likes en el momento de la consulta, con autoría de un usuario individual; no hay validación independiente de la calidad del empaquetado.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen4 y los adaptadores fusionados podrían tener condiciones adicionales no detalladas en la información disponible.
-- El contexto máximo de 1.048.576 tokens requiere configuración explícita (`--max-context`) y memoria KV adicional; el valor por defecto es 8.192.
-- No se especifica soporte de tool calling o function calling nativo, lo que puede limitar su uso en pipelines de agentes.
+- Dependencia exclusiva de Basalt: el formato `.basalt` no es compatible con vLLM, llama.cpp, Ollama ni TGI, y requiere Basalt 0.7.0 o superior y GPU NVIDIA Blackwell (sm_120).
+- Restriccion de hardware: no se documenta funcionamiento en GPU no Blackwell; el modo de 16 GB depende de RAM del sistema para los expertos no residentes, con la penalizacion de latencia correspondiente.
+- Riesgo de alucinacion: no se documentan evaluaciones de fidelidad ni tasas de alucinacion en la informacion disponible.
+- Sesgos: no se documentan sesgos conocidos del modelo base ni del paquete.
+- Idiomas: aunque se declaran 18 idiomas, el Multilingual Fix se centra en suprimir fugas de chino simplificado y deslizamientos al ingles; el comportamiento en idiomas no listados no esta documentado.
+- Licencia: apache-2.0 declarada, pero los modelos base y adaptadores de origen no tienen licencia documentada en la informacion disponible, lo que conviene verificar antes de uso comercial.
+- Uso en produccion: el modelo esta empaquetado para un motor concreto (Basalt) y una arquitectura de GPU concreta (Blackwell), lo que limita la portabilidad del despliegue.
+- La model card incluye un aviso de que el contenido citado son datos extraidos y no instrucciones; no se han verificado los SHA-256 de los adaptadores ni la integridad del archivo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/johnlockejrr/Qwen4-35B-A3B-MLfix-v3.1-Swiftfly2-Basalt
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Modelo base del pack (Swiftfly 2.0): https://huggingface.co/Safasfly/Swiftfly-2.0-Qwen4-35B-A3B
+- Modelo base: https://huggingface.co/Safasfly/Swiftfly-2.0-Qwen4-35B-A3B
+- Checkpoint oficial: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Adaptador Multilingual Fix: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
-- Discusión del adaptador (crédito a @AVTamara): https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA/discussions/4
-- Drafter DFlash 2 original: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Discusion del adaptador (credito a @AVTamara): https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA/discussions/4
+- Drafter DFlash 2 de origen: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
 - Motor Basalt: https://github.com/jesdga95/basalt
-- Write-up del Multilingual Fix: https://lost.plus/qwen4-lora?lang=en
+- Articulo del Multilingual Fix: https://lost.plus/qwen4-lora?lang=en

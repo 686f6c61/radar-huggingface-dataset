@@ -2,94 +2,86 @@
 
 ## Resumen
 
-ZiYor-LibriSpeech-ASR-Fusion es un sistema de reconocimiento automático del habla (ASR) en inglés especializado en audiolibros, publicado por el usuario ziyor-ai en Hugging Face. No se trata de un modelo único con pesos cargables, sino de un ensemble multi-etapa que combina varios sistemas ASR preexistentes (Cohere Transcribe, ARK, Parakeet, Qwen3-ASR, Granite y Zipformer) mediante rescoring acústico, modelos de lenguaje y evidencia a nivel de palabra para seleccionar la transcripción final entre múltiples hipótesis candidatas.
+ZiYor-LibriSpeech-ASR-Fusion es un sistema de reconocimiento automático del habla (ASR) en inglés orientado a audiolibros, desarrollado por ziyor-ai. No es un modelo único, sino un ensamblado (ensemble) que combina múltiples sistemas de transcripción y mecanismos de decisión para producir una transcripción final. Según la model card, Cohere Transcribe genera ocho transcripciones candidatas por cada enunciado, mientras que ARK, Parakeet y Qwen3-ASR aportan una hipótesis adicional cada uno; el sistema emplea re-scoring acústico, modelos de lenguaje y evidencia a nivel de palabra para seleccionar entre candidatos, con comprobaciones condicionales de Granite y Zipformer.
 
-El sistema reporta tasas de error de palabra (WER) muy bajas sobre el benchmark LibriSpeech: 0,83774 % en test-clean y 1,77135 % en test-other, sobre 2.620 y 2.939 enunciados respectivamente. Estas cifras sitúan al sistema en la parte alta de la tabla del Open ASR Leaderboard para inglés, aunque el propio autor advierte que las particiones de test públicas se evaluaron al menos 15 veces a lo largo del proyecto, por lo que las métricas reflejan un benchmark sometido a evaluación repetida.
+El sistema reporta un WER del 0,83774 % en LibriSpeech test-clean (2.620 enunciados, 53.000 palabras de referencia) y del 1,77135 % en test-other (2.939 enunciados, 52.841 palabras), evaluado el 2 de diciembre de 2026. Es relevante como ejemplo de enfoque de fusión multi-modelo para ASR de alta precisión, aunque el propio autor advierte que los splits públicos se evaluaron al menos 15 veces a lo largo del proyecto, por lo que las cifras describen rendimiento sobre un benchmark repetidamente evaluado.
 
-La relevancia actual del artefacto es doble: por un lado, documenta una estrategia de fusión de hipótesis (ensemble) reproducible mediante un script de scoring incluido en el repositorio; por otro, sirve como caso de estudio sobre buenas prácticas de evaluación, ya que publica predicciones por enunciado, hashes, revisión de datos y versión exacta del scorer para permitir la verificación independiente. El repositorio no contiene pesos de modelo y su licencia no está especificada.
+El repositorio no contiene un checkpoint único cargable: incluye código de decisión, una tabla de confusión de palabras ajustada, predicciones por enunciado y recetas de inferencia. Su tamaño de repositorio es de 0,0 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Ensemble multi-etapa de sistemas ASR (Cohere Transcribe, ARK, Parakeet, Qwen3-ASR, Granite, Zipformer) con rescoring acústico y de lenguaje |
-| Parametros totales | No disponible (no hay checkpoint único cargable) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Inglés (en) |
-| Licencia | No disponible |
-| Formato de pesos | No disponible (el repositorio solo contiene predictions.jsonl y results.json) |
+| Arquitectura | Ensamblado multi-modelo (Cohere Transcribe, ARK, Parakeet, Qwen3-ASR, con comprobaciones condicionales de Granite y Zipformer) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | inglés (en) |
+| Licencia | no disponible |
+| Formato de pesos | no disponible (el repositorio contiene inference-recipe.json, fusion-inference.zip, predictions.jsonl y results.json; no hay checkpoint único cargable) |
 
 ## Arquitectura y entrenamiento
 
-El sistema es un pipeline de fusión, no un modelo entrenado de extremo a extremo. Cohere Transcribe genera ocho transcripciones candidatas por enunciado; ARK, Parakeet y Qwen3-ASR aportan una hipótesis adicional cada uno. Sobre ese conjunto de candidatas se aplica rescoring acústico, modelos de lenguaje y evidencia a nivel de palabra, con comprobaciones condicionales de Granite y Zipformer. La selección final entre hipótesis se realiza con estos criterios combinados, y los autores describen el sistema como "congelado" (frozen) en el momento de la evaluación.
+El sistema sigue un esquema de fusión por etapas. En la primera etapa, Cohere Transcribe produce ocho transcripciones candidatas por enunciado; ARK, Parakeet y Qwen3-ASR añaden una hipótesis cada uno. En la etapa de decisión se aplican re-scoring acústico, modelos de lenguaje y evidencia a nivel de palabra para elegir entre los candidatos, con comprobaciones condicionales adicionales de Granite y Zipformer. El código de decisión y la tabla de confusión de palabras ajustada se distribuyen en `fusion-inference.zip`, y `inference-recipe.json` identifica los ocho checkpoints componentes y las etapas de inferencia.
 
-No se detalla en la información disponible el volumen de datos de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO, ya que los componentes individuales son modelos preexistentes y el ensemble no se entrena como tal. La innovación técnica destacable es la verificación de reproducibilidad: dos ejecuciones de inferencia independientes sobre el audio original produjeron transcripciones idénticas para los 5.559 enunciados evaluados, y el scorer de Open ASR (con su alineamiento de palabras compuestas) dio los mismos recuentos de errores usando las referencias de Hugging Face y las del release original de OpenSLR.
+No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. La model card indica que, dados los outputs intermedios grabados de los modelos, el código liberado reprodujo los 5.559 transcripts finales en cada una de las dos ejecuciones; generar esos outputs intermedios desde audio crudo requiere además los decodificadores nativos y los pipelines de extracción de características descritos en la receta. Dos ejecuciones de inferencia independientes sobre el audio original produjeron transcripciones finales idénticas para los 5.559 enunciados.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en inglés sobre audio de audiolibros (dominio LibriSpeech).
-- Generación de múltiples hipótesis por enunciado y selección de la mejor mediante rescoring.
-- Fusión de evidencia acústica, de modelo de lenguaje y a nivel de palabra.
-- Comprobaciones condicionales con modelos auxiliares (Granite, Zipformer).
-- Evaluación reproducible con scorer versionado y predicciones por enunciado publicadas.
-- No soporta tool calling, agentes, visión, audio multimodal ni otras capacidades generativas: es un sistema ASR de dominio específico.
+- Reconocimiento automático del habla en inglés, orientado a audiolibros (LibriSpeech).
+- Fusión de múltiples hipótesis de ASR mediante re-scoring acústico y modelos de lenguaje.
+- Selección de transcripciones con evidencia a nivel de palabra y tabla de confusión de palabras ajustada.
+- Comprobaciones condicionales con Granite y Zipformer.
+- Reproducibilidad verificable: incluye predicciones por enunciado, resultados agregados, hashes y versión exacta del scorer.
+- No se documentan capacidades de tool calling, agentes, visión, audio de entrada distinto de ASR, ni modo de razonamiento.
 
 ## Casos de uso
 
-- Transcripción de audiolibros y corpus de lectura: el sistema está ajustado al dominio de LibriSpeech (lectura de libros en inglés), por lo que es adecuado para digitalizar audiolibros y material de lectura narrada con alta fidelidad.
-- Evaluación comparativa de ASR: sirve como referencia de ensemble para medir la ganancia de fusionar varios sistemas frente a un único modelo en benchmarks públicos.
-- Investigación en ensembles ASR: el repositorio documenta la estrategia de fusión y permite reproducir el scoring, útil para estudiar técnicas de rescoring y selección de hipótesis.
-- Verificación de pipelines de evaluación: el script `score_predictions.py` y los ficheros `predictions.jsonl`/`results.json` permiten auditar el cálculo de WER con el scorer oficial de Open ASR Leaderboard.
-- Generación de datos de referencia para inglés: las transcripciones de alta precisión sobre test-clean pueden emplearse como pseudo-etiquetas en experimentos controlados.
-- Docencia sobre buenas prácticas de benchmark: el aviso explícito sobre evaluación repetida del test set lo convierte en un ejemplo útil para discutir contaminación de benchmarks y transparencia en la publicación de resultados.
+- Transcripción de audiolibros: el sistema está diseñado específicamente para habla de audiolibros en inglés, un dominio con condiciones acústicas relativamente controladas donde el ensamblado de múltiples ASR reduce errores de sustitución, borrado e inserción.
+- Evaluación comparativa de sistemas ASR: el repositorio incluye `predictions.jsonl`, `results.json` y un script de scoring reproducible, útil para verificar WER con el scorer de Open ASR Leaderboard.
+- Investigación en fusión de modelos: la receta de inferencia y el código de decisión permiten estudiar cómo combinar hipótesis de Cohere Transcribe, ARK, Parakeet y Qwen3-ASR con re-scoring acústico y modelos de lenguaje.
+- Benchmarking de ASR en inglés: las cifras de LibriSpeech test-clean y test-other sirven como referencia para comparar pipelines de ensamblado frente a modelos individuales.
+- Auditoría de reproducibilidad: el flujo de dos ejecuciones independientes con transcripciones idénticas y verificación con el scorer oficial es un caso práctico de validación de pipelines de ASR en producción.
+- Generación de transcripciones de referencia para datasets: las predicciones liberadas pueden usarse como material de análisis de errores (sustituciones, borrados, inserciones) en corpus de audiolibros.
 
 ## Benchmarks y rendimiento
 
-| Test split | Enunciados | Palabras de referencia | Sustituciones | Deleciones | Inserciones | Errores | WER |
+| Split | Enunciados | Palabras de referencia | Sustituciones | Borrados | Inserciones | Errores | WER |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | test-clean | 2.620 | 53.000 | 376 | 30 | 38 | 444 | 0,83774 % |
 | test-other | 2.939 | 52.841 | 784 | 61 | 91 | 936 | 1,77135 % |
 
-El Hub muestra los valores con dos decimales del scorer: 0,84 y 1,77. No se proporcionan comparaciones con otros modelos en la información disponible.
+El scorer Open ASR English, incluida su alineación de palabras compuestas, produjo los mismos recuentos de errores con referencias de la release de Hugging Face y de la release original de OpenSLR. Las entradas del Hub usan la visualización con dos decimales del scorer: 0,84 y 1,77.
+
+Advertencia del autor: a lo largo del proyecto se puntuaron al menos 15 conjuntos completos distintos de predicciones sobre estos splits públicos de test, por lo que las cifras describen rendimiento sobre un benchmark evaluado repetidamente. Tanto las ejecuciones de inferencia como las comprobaciones de scoring fueron realizadas por los autores del sistema.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al no existir un checkpoint único cargable; el coste depende de los sistemas componentes (Cohere Transcribe, ARK, Parakeet, Qwen3-ASR, Granite, Zipformer).
+- VRAM estimada para inferencia: no disponible.
 - GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible para el ensemble como tal; los componentes individuales podrían desplegarse con sus propios runners, pero no se documenta en esta ficha.
-- Latencia y throughput: no disponibles; el sistema ejecuta ocho candidatas de Cohere Transcribe más hipótesis adicionales por enunciado, lo que implica un coste computacional elevado por utterance.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI; el despliegue requiere los decodificadores nativos y pipelines de extracción de características de los componentes descritos en `inference-recipe.json`, además del código de decisión de `fusion-inference.zip`.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Contexto | WER test-clean | WER test-other | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| ZiYor-LibriSpeech-ASR-Fusion | Ensemble ASR (inglés) | No disponible | 0,84 % | 1,77 % | No disponible | Solo predicciones y scripts |
-| Whisper large-v3 | Modelo único ASR multilingüe | 30 s de audio | No disponible en esta ficha | No disponible en esta ficha | MIT (según su model card) | Pesos abiertos |
-| Parakeet (NVIDIA) | Modelo único ASR inglés | No disponible en esta ficha | No disponible en esta ficha | No disponible en esta ficha | No disponible en esta ficha | Pesos abiertos |
-| Qwen3-ASR | Modelo único ASR | No disponible en esta ficha | No disponible en esta ficha | No disponible en esta ficha | No disponible en esta ficha | Pesos abiertos |
-
-No se han publicado en la información disponible resultados comparativos directos entre este ensemble y los modelos citados; la tabla anterior solo recoge la existencia de alternativas, no cifras verificadas.
+No se han publicado en la información disponible datos comparativos con modelos alternativos. El sistema se posiciona frente a ASR individuales (Cohere Transcribe, ARK, Parakeet, Qwen3-ASR), pero no se ofrecen cifras de esos componentes por separado ni de otros sistemas de referencia.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no hay evidencia de funcionamiento en otros idiomas.
-- Dominio restringido a audio de lectura de libros (LibriSpeech); el rendimiento en habla espontánea, ruido ambiental o acentos no está documentado.
-- Las particiones de test públicas se evaluaron al menos 15 veces durante el proyecto, por lo que las cifras pueden estar optimizadas respecto al benchmark y no reflejan necesariamente generalización a datos no vistos.
-- No existe un checkpoint único cargable: el repositorio contiene únicamente predicciones, resultados y scripts de scoring, lo que limita su reutilización directa en producción.
-- La licencia no está especificada, lo que impide confirmar si el uso comercial está permitido.
-- Las dos ejecuciones de inferencia y la verificación del scoring fueron realizadas por los propios autores; no se documenta una replicación independiente.
-- Riesgo de alucinación y sesgos: no evaluado en la información disponible; al ser un ensemble de ASR, los errores se manifiestan como sustituciones, deleciones e inserciones, no como texto generado libremente.
-- El corpus LibriSpeech original se distribuye bajo CC BY 4.0, pero esa licencia aplica al corpus, no al sistema.
+- El repositorio no incluye un checkpoint único cargable; es un sistema multi-etapa que depende de los checkpoints componentes y de sus decodificadores nativos.
+- Solo soporta inglés; no hay evidencia de capacidades multilingües.
+- Los splits públicos de LibriSpeech se evaluaron al menos 15 veces durante el proyecto, lo que puede inflar la percepción de rendimiento frente a una evaluación ciega.
+- Las ejecuciones de inferencia y el scoring fueron realizados por los propios autores, sin verificación independiente documentada.
+- La licencia del sistema no está disponible, lo que impide confirmar si se permite uso comercial.
+- El dominio está restringido a habla de audiolibros (LibriSpeech); el rendimiento en otros dominios acústicos (conversación, ruido, acentos) no está documentado.
+- No se documentan sesgos conocidos ni tasas de alucinación; al ser ASR, el riesgo principal es de sustituciones, borrados e inserciones, cuantificados en la tabla de benchmarks.
+- El tamaño del repositorio es de 0,0 GB, coherente con la ausencia de pesos; no se puede desplegar el sistema sin obtener los checkpoints componentes por separado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ziyor-ai/ZiYor-LibriSpeech-ASR-Fusion
-- Predicciones: https://huggingface.co/ziyor-ai/ZiYor-LibriSpeech-ASR-Fusion/blob/main/predictions.jsonl
-- Resultados agregados: https://huggingface.co/ziyor-ai/ZiYor-LibriSpeech-ASR-Fusion/blob/main/results.json
-- Script de scoring: https://huggingface.co/ziyor-ai/ZiYor-LibriSpeech-ASR-Fusion/blob/main/score_predictions.py
-- Open ASR Leaderboard (repositorio): https://github.com/huggingface/open_asr_leaderboard
-- Open ASR Leaderboard (dataset): https://huggingface.co/datasets/hf-audio/open-asr-leaderboard
-- Corpus LibriSpeech original: https://www.openslr.org/12/
+- Hugging Face: https://huggingface.co/ziyor-ai/ZiYor-LibriSpeech-ASR-Fusion
+- Corpus original y licencia de LibriSpeech: https://www.openslr.org/12/
+- Benchmark en Hugging Face: https://huggingface.co/datasets/hf-audio/open-asr-leaderboard
+- Repositorio del scorer: https://github.com/huggingface/open_asr_leaderboard

@@ -2,86 +2,96 @@
 
 ## Resumen
 
-LightOnOCR-3-4B-AX650-GPTQ-Int4-G128-P256-CTX2048 es una distribucion cuantizada del modelo LightOnOCR-3-4B, un modelo de reconocimiento optico de caracteres (OCR) basado en vision-lenguaje de aproximadamente 4.000 millones de parametros, publicado por AXERA-TECH. El identificador del repositorio codifica la configuracion de despliegue: cuantizacion GPTQ de 4 bits con grupos de 128, resolucion de parche de 256 y ventana de contexto de 2048 tokens, orientada al acelerador AX650 de la propia compania.
+LightOnOCR-3-4B-AX650-GPTQ-Int4-G128-P256-CTX2048 es una conversión cuantizada del modelo LightOnOCR-3-4B de LightOn, un modelo de visión-lenguaje de 4B parámetros orientado a OCR de documentos y comprensión visual. AXERA-TECH publica esta variante preparada para ejecutarse en los SoC de la serie AX650 (AX650N, AX650A, AX8850) mediante su framework de inferencia ax-llm, con cuantización GPTQ Int4 (group size 128) y contexto máximo de 2048 tokens.
 
-El modelo resuelve la conversion de imagenes de documentos en texto estructurado, una tarea critica para pipelines de digitalizacion, extraccion de datos y automatizacion documental. Su interes practico radica en que empaqueta un modelo OCR de 4B en un formato de 4 bits optimizado para hardware de borde (edge) de bajo consumo, lo que permite ejecutar OCR de calidad en dispositivos empotrados en lugar de depender de GPUs de centro de datos.
+El modelo resuelve la conversión de documentos, tablas, facturas, formularios, fórmulas matemáticas, maquetación multi-columna y gráficos a contenido estructurado en Markdown o HTML. Además, en modo grounding es capaz de emitir etiquetas de categoría y coordenadas de bounding box normalizadas (0-1000) para cada bloque de la página, lo que lo hace útil para pipelines de extracción de información y anotación automática.
 
-La informacion publicada en el repositorio de Hugging Face es extremadamente limitada: la model card solo declara la licencia Apache 2.0 y la region de publicacion, sin detallar arquitectura interna, datos de entrenamiento, idiomas soportados ni resultados de benchmarks. Los datos tecnicos de esta ficha se derivan del identificador del modelo y de las convenciones habituales de la familia LightOnOCR, y se marcan explicitamente como no disponibles cuando no pueden confirmarse.
+Su relevancia radica en que permite desplegar un modelo de OCR de calidad en hardware edge de bajo consumo (chips AX650) sin necesidad de GPU dedicada, con una huella de pesos de aproximadamente 4,6 GB en el repositorio y una ventana de contexto reducida a 2048 tokens para encajar en las limitaciones de memoria del acelerador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-lenguaje para OCR (detalles internos no disponibles) |
-| Parametros totales | ~4.000 millones (segun el identificador del modelo) |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | 2048 tokens (segun el identificador del modelo) |
-| Tipos de cuantizacion | GPTQ Int4, grupos de 128 (G128) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Qwen3.5 VL (32 capas de atención híbrida, `full_attention_interval = 4`, `hidden_size = 2560`) |
+| Parametros totales | 4B (heredados del modelo base LightOnOCR-3-4B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 2048 tokens (`CTX2048`) |
+| Tipos de cuantizacion | GPTQ Int4, group size 128 (`G128`) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GPTQ Int4 (formato de despliegue para AX650; no se confirma safetensors ni GGUF) |
+| Formato de pesos | Pesos cuantizados para AX650, consumidos por el framework ax-llm (no se indica safetensors ni GGUF) |
+
+Datos adicionales del despliegue: prefill por bloques de 256 tokens (`P256`, `kv_block_size = 256`), resolución de entrada visual 512x512 (`patch_size = 16`, `spatial_merge_size = 2`), modo de pensamiento desactivado por defecto (`enable_thinking = false`), decodificación greedy con `repetition_penalty = 1.15` (ventana 64) y `frequency_penalty = 0.1`.
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna, el proceso de entrenamiento, el volumen de tokens utilizados, la composicion del dataset ni el uso de tecnicas de alineacion como RLHF o DPO. El identificador del modelo indica un pipeline de vision-lenguaje aplicado a OCR, con un codificador visual que opera sobre parches de 256 (P256) y un decodificador de lenguaje con contexto de 2048 tokens.
+El modelo base LightOnOCR-3-4B emplea la arquitectura Qwen3.5 VL, un transformer de visión-lenguaje con 32 capas y atención híbrida: la atención completa se aplica cada 4 capas (`full_attention_interval = 4`), lo que reduce el coste de memoria y cómputo del KV cache frente a un transformer de atención completa en todas las capas. El tamaño oculto es de 2560 dimensiones. La torre visual procesa imágenes de 512x512 con parches de 16x16 y un factor de fusión espacial de 2.
 
-La innovacion tecnica documentada en el repositorio es la cuantizacion GPTQ de 4 bits con granularidad de grupo de 128, empaquetada especificamente para el acelerador AX650 de AXERA-TECH. Esta configuracion reduce la huella de memoria del modelo de 4B a aproximadamente 2 GB de pesos, lo que habilita su ejecucion en hardware de borde con NPU dedicada. No se dispone de detalles sobre el algoritmo de calibracion, el dataset de calibracion ni la perdida de precision introducida por la cuantizacion.
+La variante publicada por AXERA-TECH no es un reentrenamiento: es una conversión del modelo base LightOnOCR-3-4B a un formato ejecutable en los SoC AX650, con cuantización GPTQ a Int4 (group size 128) y un esquema de prefill por bloques de 256 tokens. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si el modelo base utilizó RLHF o DPO. La innovación técnica destacable de esta ficha es precisamente el pipeline de conversión y cuantización para aceleradores edge, junto con el soporte de dos modos de prompt (grounding y transcripción) heredado del modelo base.
 
 ## Capacidades
 
-- Reconocimiento optico de caracteres sobre imagenes de documentos, con salida de texto transcrito.
-- Procesamiento de documentos con contexto de 2048 tokens, adecuado para paginas individuales o fragmentos de documentos.
-- Ejecucion en hardware de borde mediante el acelerador AX650 con pesos cuantizados a 4 bits.
-- Soporte de tool calling / function calling: no disponible en la informacion publicada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion publicada.
-- Capacidades multilingues: no disponible en la informacion publicada.
-- Capacidades especiales (modo thinking, vision adicional, audio): no disponible en la informacion publicada.
+- OCR de documentos completos: extracción de texto a Markdown desde imágenes de páginas, facturas, formularios y documentos escaneados.
+- Comprensión de tablas y gráficos: extracción de datos tabulares a HTML `<table>` y descripción breve de imágenes y gráficos.
+- Modo grounding: emisión de etiquetas de bloque (`text`, `title`, `list`, `header`, `footer`, `page_number`, `footnote`, `caption`, `formula`, `code`, `table`, `image`, `chart`, `header_image`, `footer_image`, `aside_text`) con coordenadas de bounding box normalizadas a 0-1000 en el formato `![label](x1,y1,x2,y2)`.
+- Modo transcripción: con prompt vacío (`""`), salida directa del contenido de la página en Markdown.
+- Reconocimiento de fórmulas matemáticas y bloques de código.
+- Manejo de maquetación multi-columna, con etiquetas que indican continuidad entre bloques mediante el sufijo `+`.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- No se indica soporte de tool calling, function calling ni razonamiento multi-paso en la documentación disponible.
+- Modo de pensamiento: desactivado por defecto (`enable_thinking = false`).
 
 ## Casos de uso
 
-- Digitalizacion de documentos en dispositivos de borde: el modelo puede ejecutarse en el acelerador AX650 integrado en camaras, escaneres o terminales de punto de venta, transcribiendo documentos sin enviar imagenes a la nube y reduciendo la latencia y los costes de ancho de banda.
-- Extraccion de datos de facturas y recibos: con 2048 tokens de contexto, puede procesar documentos de una pagina y devolver el texto para su posterior parseo a campos estructurados en un pipeline de contabilidad automatizada.
-- Procesamiento de formularios en oficinas de atencion al publico: el despliegue en hardware de bajo consumo permite digitalizar formularios rellenados a mano en el mismo lugar de recepcion, con la privacidad que aporta el procesamiento local.
-- Lectura de matricula y documentacion en entornos logisticos: integrado en terminales de almacen con NPU AX650, el modelo puede transcribir albaranes y etiquetas en tiempo real sin conectividad a internet.
-- Archivado masivo con requisitos de privacidad: al ejecutarse localmente en hardware de borde, permite digitalizar documentos sensibles (sanitarios, legales) sin que las imagenes abandonen la instalacion.
-- Automatizacion de accesibilidad: transcripcion de documentos impresos a texto para lectores de pantalla en dispositivos empotrados de bajo coste, aprovechando la cuantizacion de 4 bits para mantener el consumo energetico reducido.
-- Preprocesado en pipelines de RAG documental: el modelo puede actuar como primer eslabon que convierte PDFs e imagenes escaneadas en texto antes de la indexacion vectorial, ejecutandose en el mismo nodo de borde que el resto del pipeline.
+- Digitalización masiva de archivos: el modelo convierte páginas escaneadas a Markdown estructurado, lo que permite indexar el contenido en sistemas de búsqueda documental o RAG sin OCR tradicional basado en reglas.
+- Extracción de datos de facturas y formularios: en modo grounding, el modelo devuelve etiquetas y coordenadas de cada campo, lo que facilita construir pipelines de extracción de campos clave con localización espacial.
+- Procesamiento de tablas en informes financieros: la salida HTML `<table>` permite reconstruir tablas complejas para su posterior carga en bases de datos o hojas de cálculo.
+- Accesibilidad y lectura de documentos: generación de transcripciones limpias de libros, artículos y páginas web impresas para lectores de pantalla o sistemas de texto a voz.
+- Anotación automática de datasets de visión: el modo grounding produce bounding boxes y etiquetas de bloque que pueden usarse como pre-anotación para entrenar modelos de layout detection.
+- Despliegue en dispositivos edge: al ejecutarse sobre SoC AX650 con el framework ax-llm, el modelo puede integrarse en escáneres, terminales industriales o equipos de oficina sin GPU dedicada.
+- Extracción de fórmulas y código de documentación técnica: la etiqueta `formula` y `code` permite separar expresiones matemáticas y fragmentos de código del texto corrido para su reutilización.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni de evaluación OCR (como CER/WER o TEDS) para esta variante cuantizada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2 GB de pesos en GPTQ Int4 (4B parametros a 4 bits), mas overhead de activaciones y cache KV para 2048 tokens; el total depende de la implementacion.
-- GPU recomendadas: el formato esta optimizado para el acelerador AX650 de AXERA-TECH; no se documenta compatibilidad con GPUs NVIDIA.
-- Cabe en GPU de consumo: no confirmado; por tamano (unos 2 GB de pesos) cabria teoricamente en GPUs con 4-6 GB de VRAM, pero el formato GPTQ empaquetado para AX650 puede no ser directamente cargable en CUDA.
-- Opciones de despliegue: el repositorio apunta al runtime de AXERA para AX650; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- Plataforma objetivo: SoC de la serie AX650 (AX650N, AX650A, AX8850), con backend on-chip o backend PCIe AXCL.
+- VRAM/memoria: el repositorio de pesos ocupa 4,6 GB; en la ejecución de ejemplo del log de axllm, tras la inicialización quedan aproximadamente 6800 MB de memoria CMM disponibles en el dispositivo.
+- GPU recomendadas: no aplica; el modelo está convertido específicamente para el acelerador NPU de AX650, no para GPU NVIDIA/AMD.
+- Cabe en GPU consumer: no disponible; el formato de pesos está pensado para el runtime ax-llm sobre AX650, no para llama.cpp, Ollama ni vLLM.
+- Opciones de despliegue: framework ax-llm de AXERA-TECH, con modo interactivo (`axllm run`) y servidor compatible con OpenAI (`axllm serve`, endpoint `/v1/chat/completions`).
+- Latencia y throughput: no disponibles de forma numérica; el log de ejemplo muestra la inicialización del modelo en aproximadamente 3,8 segundos para la carga de los 35 componentes post-axmodel.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Enfoque |
+| Modelo | Parametros | Contexto | Licencia | Plataforma de despliegue | Notas |
 |---|---|---|---|---|---|
-| LightOnOCR-3-4B-AX650-GPTQ-Int4 (este) | ~4B | 2048 | GPTQ Int4 G128 | Apache 2.0 | OCR en borde (AX650) |
-| LightOnOCR-3-4B (original) | ~4B | no disponible | FP16/BF16 | Apache 2.0 | OCR en GPU |
-| Otros modelos OCR vision-lenguaje de ~4B | ~4B | variable | variable | variable | OCR general |
+| LightOnOCR-3-4B-AX650-GPTQ-Int4-G128-P256-CTX2048 | 4B | 2048 | Apache 2.0 | AX650 (ax-llm) | Variante cuantizada Int4 para edge |
+| lightonai/LightOnOCR-3-4B | 4B | no disponible | Apache 2.0 | GPU genérica (formato original) | Modelo base sin cuantizar; mayor contexto y precisión potencial |
+| Otros modelos OCR de 4B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada.
+La comparativa se limita al modelo base y su variante cuantizada; no hay datos de benchmarks ni de otros modelos OCR comparables en la información disponible.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos, riesgos de alucinacion ni limitaciones de idioma; se recomienda evaluar el modelo en el dominio objetivo antes de usarlo en produccion.
-- La cuantizacion GPTQ Int4 puede degradar la precision del OCR en documentos con tipografias poco comunes, ruido o baja resolucion; no se han publicado metricas de la perdida de calidad respecto al modelo original.
-- El contexto de 2048 tokens limita la transcripcion a documentos de una pagina o fragmentos; documentos largos requeriran segmentacion previa.
-- El formato esta empaquetado para el acelerador AX650; su portabilidad a otras plataformas (CUDA, ROCm, CPU) no esta confirmada y puede requerir conversion adicional.
-- La licencia Apache 2.0 permite uso comercial, pero el usuario debe verificar las condiciones del modelo base LightOnOCR-3-4B y de cualquier dependencia del runtime de AXERA.
-- No se documentan idiomas soportados; el rendimiento en castellano u otras lenguas distintas del ingles no esta garantizado.
-- El repositorio no registra descargas ni likes y fue creado y actualizado en la misma fecha, lo que sugiere una publicacion reciente sin validacion comunitaria.
+- Contexto máximo de 2048 tokens: limita el tamaño de página o la longitud de salida; documentos muy densos pueden requerir segmentación previa.
+- Modos de prompt restringidos: el modelo solo está entrenado para prompt vacío (`""`, transcripción) y `grounding`; cualquier otra instrucción en texto libre es distribución fuera de dominio (OOD) y no se recomienda.
+- Resolución visual fija de 512x512: documentos con texto muy pequeño pueden perder detalle al redimensionarse.
+- Cuantización Int4: la precisión puede degradarse respecto al modelo base de 4B sin cuantizar, especialmente en tablas densas, fórmulas o caracteres poco frecuentes.
+- Decodificación greedy por defecto: puede producir repeticiones o salidas menos variadas; se aplican penalizaciones de repetición y frecuencia para mitigarlo.
+- Riesgo de alucinación: como todo modelo de visión-lenguaje, puede inventar texto o coordenadas en páginas de baja calidad o con ruido.
+- Idiomas soportados no disponibles: no se puede garantizar el rendimiento en castellano u otros idiomas sin evaluación previa.
+- Licencia Apache 2.0: permite uso comercial, pero se recomienda revisar las condiciones del modelo base LightOnOCR-3-4B y del runtime ax-llm.
+- Dependencia de hardware propietario: el despliegue está atado a los SoC AX650 y al framework ax-llm; no es portable a GPU estándar sin reconversión.
+- El modo interactivo `axllm run` ignora líneas vacías, por lo que el modo transcripción con prompt vacío requiere usar `axllm serve`.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/AXERA-TECH/LightOnOCR-3-4B-AX650-GPTQ-Int4-G128-P256-CTX2048
-- Modelo base LightOnOCR-3-4B: no disponible en la informacion proporcionada
-- Paper, blog o demo oficial: no disponible en la informacion proporcionada
-- Documentacion del acelerador AX650 de AXERA-TECH: no disponible en la informacion proporcionada
+- Repositorio en Hugging Face: https://huggingface.co/AXERA-TECH/LightOnOCR-3-4B-AX650-GPTQ-Int4-G128-P256-CTX2048
+- Modelo base: https://huggingface.co/lightonai/LightOnOCR-3-4B
+- Framework ax-llm: https://github.com/AXERA-TECH/ax-llm
+- Documentación de configuración de ax-llm: https://github.com/AXERA-TECH/ax-llm/blob/axllm/docs/configuration.md
+- Script de instalación de ax-llm: https://raw.githubusercontent.com/AXERA-TECH/ax-llm/axllm/install.sh
+- Paper asociado (arXiv:2601.14251): no se proporciona URL directa en la información disponible; el identificador aparece en los tags del repositorio.

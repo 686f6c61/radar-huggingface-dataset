@@ -2,99 +2,109 @@
 
 ## Resumen
 
-TAPTIC/2026-12-02_glass_haptic_base es una política robótica de manipulación (denominada T-Rex en la model card) desarrollada por TAPTIC para la tarea concreta de coger un vaso de plástico y trasladarlo a un punto objetivo. No es un modelo de lenguaje general, sino un modelo de control visuo-táctil que combina un backbone de visión-lenguaje (Qwen3-VL-2B-Instruct) con un codificador táctil basado en VQ-VAE, entrenado sobre demostraciones de teleoperación con retorno háptico al operador.
+TAPTIC/2026-12-02_glass_haptic_base es una política robótica (policy) de manipulación visuotáctil desarrollada por TAPTIC y construida sobre el framework T-Rex del instituto HSP-IIT. El modelo ejecuta la instrucción "Gently grasp the plastic glass and move it to the target spot" y está especializado en la tarea concreta de agarrar un vaso de plástico y trasladarlo a una posición objetivo, usando como entrada imágenes de una cámara de muñeca y señales táctiles de un guante con retroalimentación de fuerza.
 
-El modelo forma parte de un estudio comparativo sobre el papel del tacto en la manipulación (el "touch study" de TAPTIC) y constituye la referencia "wrist-on" (cámara de muñeca activada) de las pruebas con vasos. Se compara explícitamente con `..._glass_nohaptic_base` (demostraciones sin háptica) y `..._glass_haptic_nowrist` (mismos datos, cámara de muñeca desactivada). Incorpora una corrección del tratamiento de las pausas de teleoperación (se conservan los fotogramas alrededor de las pausas de los operadores).
+Técnicamente no es un modelo de lenguaje, sino una política de robot basada en un VLM de 2B parámetros (Qwen3-VL-2B-Instruct) como backbone, acoplada a un codificador táctil VQ-VAE (vq2_v3_k64x2_delta). El checkpoint pesa 8,4 GB y planifica 1,6 s hacia delante con unas 0,26 s por decisión. Es relevante porque forma parte de un estudio de ablación sistemático sobre el papel del tacto en tareas de agarre: existe una variante sin retroalimentación táctil y otra con la cámara de muñeca desactivada, lo que permite cuantificar la contribución de cada modalidad.
 
-La relevancia es acotada y experimental: es un artefacto de investigación para evaluar políticas de manipulación con feedback táctil, no un modelo de propósito general. El repositorio pesa 8,4 GB y contiene los pesos (`model.pt`), el codificador táctil, estadísticas de normalización, configuración y un autotest con decisiones grabadas.
+La ficha se basa únicamente en la model card publicada; no hay información sobre licencia, idiomas ni benchmarks estándar de LLM.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Política visuo-táctil T-Rex sobre backbone Qwen3-VL-2B-Instruct + codificador táctil VQ-VAE (vq2_v3_k64x2_delta) |
-| Parametros totales | no disponible (pesos de 8,4 GB en `model.pt`) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (planifica 1,6 s hacia delante por decisión) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (instrucción de tarea en inglés) |
-| Licencia | no disponible |
-| Formato de pesos | `model.pt` (PyTorch), más `processor/`, `config.json`, `training_args.json`, `stats_data.json` |
+| Arquitectura | Política visuotáctil basada en VLM (Qwen3-VL-2B-Instruct) + codificador táctil VQ-VAE (vq2_v3_k64x2_delta) |
+| Parámetros totales | No disponible (backbone Qwen3-VL-2B-Instruct; checkpoint de 8,4 GB) |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No disponible (horizonte de planificación de 1,6 s) |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | No disponible (instrucción en inglés) |
+| Licencia | No disponible |
+| Formato de pesos | PyTorch (`model.pt`), más `training_args.json`, `stats_data.json`, `config.json`, `processor/` y checkpoint táctil `.pt` |
+| Tarea | "Gently grasp the plastic glass and move it to the target spot" |
+| Entrada | Cámara de muñeca + señal táctil (guante con feedback de fuerza) |
+| Latencia | ~0,26 s por decisión |
+| Memoria GPU | 7,9 GiB (verificado en NVIDIA L40S) |
+| Repositorio | 8,4 GB |
 
 ## Arquitectura y entrenamiento
 
-La política se construye sobre Qwen3-VL-2B-Instruct como modelo base de visión-lenguaje y añade un codificador táctil VQ-VAE (`vq2_v3_k64x2_delta.pt`) que procesa el feedback de un guante háptico. El modelo parte de T3, un modelo base preentrenado de forma intermedia con datos con feedback y el mismo número de grabaciones por tarea que la base sin feedback. La entrada incluye imágenes de cámara (incluida la de muñeca en esta variante), señal táctil y una instrucción textual de tarea ("Gently grasp the plastic glass and move it to the target spot.").
+La política se construye sobre T-Rex, un framework de políticas robóticas que utiliza un VLM como backbone para interpretar la instrucción y las observaciones visuales, y un codificador táctil independiente (VQ-VAE con configuración k64x2_delta) que comprime las señales de fuerza del guante en un espacio latente discreto. El modelo parte de T3, una base entrenada con datos de retroalimentación táctil activada y el mismo número de grabaciones por tarea que la base sin feedback.
 
-El entrenamiento se realizó sobre las demostraciones de `TAPTIC/grasp_plastic_glasses`, con grabaciones completas (incluida la fase de liberación y la última acción repetida tras el final) y 60 épocas (la receta usada para los modelos de vaso). Respecto a `2026-12-02_glass_haptic_endpad`, añade la corrección de pausas de teleoperación: se conservan los fotogramas alrededor de las pausas de los operadores. No se detalla en la información disponible el número de tokens, la composición exacta del dataset ni si hubo RLHF o DPO.
+El entrenamiento se realizó sobre las demostraciones de `TAPTIC/grasp_plastic_glasses`, grabadas con retroalimentación táctil al operador. La receta incluye las grabaciones completas (incluida la fase de liberación, con la última acción repetida más allá del final), los fotogramas alrededor de las pausas de teleoperación del operador y 60 épocas. Respecto a la variante anterior (`2026-12-02_glass_haptic_endpad`), incorpora la corrección de pausas de teleoperación y sustituye a esa carpeta en el estudio de tacto. Existen dos variantes de comparación: `..._glass_nohaptic_base` (sin demostraciones táctiles) y `..._glass_haptic_nowrist` (mismos datos, cámara de muñeca desactivada).
 
 ## Capacidades
 
-- Control robótico de manipulación: agarre suave de un vaso de plástico y traslado a un punto objetivo, con planificación de 1,6 s hacia delante.
-- Percepción multimodal: visión (cámaras, incluida la de muñeca) más señal táctil de guante.
-- Condicionamiento por instrucción textual de tarea.
-- Modo de ablación táctil (`touch_off=True`): el modelo recibe las entradas de "tacto ausente" con las que fue entrenado.
-- Registro de flags de decisión (`touch_off` / `wrist_off`) para trazabilidad experimental.
-- No se documentan capacidades de generación de texto, código, matemáticas, tool calling, agentes ni multilingüismo; es un modelo de política, no un LLM de propósito general.
+- Ejecución de una tarea robótica de manipulación específica: agarrar un vaso de plástico y trasladarlo a un punto objetivo.
+- Planificación de movimiento a 1,6 s de horizonte, con re-planificación cada 3-4 slots (2,5-3 decisiones por segundo).
+- Fusión de dos modalidades de entrada: visión (cámara de muñeca) y tacto (codificador VQ-VAE de fuerza).
+- Modo de ablación `touch_off`: el modelo recibe las entradas de "tacto ausente" con las que fue entrenado, permitiendo evaluar la contribución del tacto.
+- Registro de flags `touch_off` / `wrist_off` en cada salida para trazabilidad experimental.
+- Autotest integrado (`selftest`) con comparación determinista de salidas.
+- No dispone de generación de texto libre, tool calling, agentes ni capacidades multilingües en el sentido de un LLM general.
 
 ## Casos de uso
 
-- Estudio comparativo del papel del tacto en manipulación: usar esta variante como referencia "wrist-on" frente a `..._glass_nohaptic_base` y `..._glass_haptic_nowrist` para aislar la contribución del feedback háptico y de la cámara de muñeca.
-- Evaluación offline de políticas: comparar la distancia media entre el movimiento planificado y el del operador sobre grabaciones reservadas (22,9 mm en grabaciones con feedback del mismo tipo).
-- Ablación en robot real: ejecutar con `touch_off=True` para medir cuánto depende la política de la señal táctil en la tarea de agarre del vaso.
-- Reproducción de experimentos: el autotest incluido (`glass_haptic_base_selftest.npz`) permite verificar que el despliegue reproduce las decisiones guardadas (0,00 mm de diferencia en L40S).
-- Investigación en manipulación con contacto: analizar el comportamiento con cámaras enmascaradas cerca del contacto (+52,2 mm de error) para estudiar la dependencia visual en el momento crítico.
-- Recolección de datos estandarizada: el protocolo de registro (éxito, fallo, posiciones, tiempos, `slow_ns`, `latency_ms`, `touch_valid`, `commands`) sirve para comparar políticas en las mismas colocaciones de vaso.
+- Estudio de ablación del tacto en agarre: el modelo es la referencia "wrist-on" del estudio de tacto sobre vasos; se compara contra `..._glass_nohaptic_base` y `..._glass_haptic_nowrist` en las mismas colocaciones de vaso, alternando ensayos, para cuantificar el efecto de la retroalimentación táctil.
+- Manipulación de objetos frágiles en robot: la política está entrenada para agarrar sin deformar el vaso; su uso en producción requeriría validar la tasa de éxito y los modos de fallo (agarre fallido, vaso deformado, deslizamiento, liberación incorrecta).
+- Re-planificación en bucle cerrado a 2,5-3 Hz: integrable en un controlador robótico que re-planifica cada 3-4 slots y nunca deja agotar el plan de 1,6 s.
+- Evaluación offline reproducible: el archivo `selftest/glass_haptic_base_selftest.npz` contiene 8 decisiones de una demostración reservada con las salidas calculadas en el clúster de entrenamiento, útil para verificar la instalación (PASS con 0,00 mm / 0,00 deg en L40S; ~1 mm de diferencia en otro tipo de GPU).
+- Investigación en políticas visuotáctiles: la receta (VLM + VQ-VAE táctil, 60 épocas, grabaciones completas) sirve como referencia metodológica para otras tareas de agarre.
+- Benchmark interno de comparación entre modelos: la model card define un protocolo de registro (éxito, causa de fallo, posiciones de vaso y objetivo, tiempo, y por decisión `slow_ns`, `latency_ms`, `touch_valid`, `commands`) para comparar políticas en las mismas condiciones.
 
 ## Benchmarks y rendimiento
 
-Datos de la model card (distancia media entre el movimiento planificado y el del operador sobre el plan de 1,6 s; menor es mejor):
+Resultados offline publicados en la model card (distancia media entre el movimiento planificado y el del operador sobre el plan de 1,6 s; menor es mejor):
 
-| Grabaciones reservadas | Grabación completa | Release | Cámaras enmascaradas cerca del contacto | Touch off |
+| Grabaciones reservadas | Grabación completa | Liberación | Cámaras enmascaradas cerca del contacto | Tacto desactivado (limpio / cámaras enmascaradas) |
 |---|---|---|---|---|
-| Vasos con feedback de guante (TAPTIC, mismo tipo) | 22,9 mm | 28,9 mm | +52,2 mm | +0,17 / +0,06 mm |
+| Vasos con feedback de guante (TAPTIC) (mismo tipo) | 22,9 mm | 28,9 mm | +52,2 mm | +0,17 / +0,06 mm |
 | Vasos sin feedback de guante (NOHAPTIC) | 31,3 mm | 37,2 mm | +52,7 mm | +0,10 / +0,10 mm |
 
-Comprobaciones en el clúster de entrenamiento (job 7988): autotest en NVIDIA L40S con resultado PASS (0,00 mm, 0,00 grados, entradas táctiles idénticas; 0,26 s por decisión, 7,9 GiB de memoria GPU); comparación del wrapper con la evaluación offline sobre 27 decisiones de 3 demostraciones reservadas: 0,9 mm de media. En otro tipo de GPU se espera una diferencia de autotest de aproximadamente 1 mm, que sigue pasando.
+Verificaciones en el clúster de entrenamiento (job 7988):
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Comprobación | Resultado |
+|---|---|
+| Autotest en NVIDIA L40S | PASS: 0,00 mm, 0,00 deg, entradas táctiles idénticas; 0,26 s por decisión, 7,9 GiB de memoria GPU |
+| Wrapper frente a evaluación offline (27 decisiones de 3 demostraciones reservadas) | 0,9 mm de media (una muestra a la vez en lugar de un lote) |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 7,9 GiB de memoria GPU medidas en el autotest con NVIDIA L40S.
-- GPU recomendadas: NVIDIA L40S (verificada); no se especifican otras.
-- Cabe en GPU de consumo con al menos 8 GiB de VRAM (estimación a partir de la medición de 7,9 GiB), aunque no está verificado en la model card.
-- Despliegue mediante el script propio `scripts/taptic/deploy/taptic_policy.py` (rama `gcaddeo/taptic-piggybank` o `gcaddeo/taptic-force`), con el modelo base `~/models/Qwen3-VL-2B-Instruct`.
-- Latencia: 0,26 s por decisión; se recomienda replanificar cada 3-4 slots (2,5-3 decisiones por segundo) y no dejar que un plan se agote.
-- Throughput: no disponible.
+- VRAM estimada: 7,9 GiB de memoria GPU medidas en NVIDIA L40S durante el autotest.
+- GPU recomendadas: NVIDIA L40S (verificada en el clúster de entrenamiento); en otro tipo de GPU se espera una diferencia de autotest de ~1 mm, que sigue pasando.
+- Compatibilidad con GPU de consumo: no disponible (no se documenta).
+- Opciones de despliegue: script `scripts/taptic/deploy/taptic_policy.py` del repositorio T-Rex (commit `53b9952`, rama `gcaddeo/taptic-force`), con clase `TapticPolicy`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ~0,26 s por decisión; re-planificación cada 3-4 slots (2,5-3 decisiones por segundo); planificación con horizonte de 1,6 s.
+- Dependencias: backbone `Qwen3-VL-2B-Instruct` en ruta local (`~/models/Qwen3-VL-2B-Instruct`) y archivo táctil `touch_encoder/vq2_v3_k64x2_delta.pt`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Datos de entrenamiento | Cámara de muñeca | Feedback táctil | Métrica (grabación completa, mismo tipo) | Licencia |
+| Modelo | Datos de entrenamiento | Cámara de muñeca | Tacto | Métrica offline (mismo tipo) | Licencia |
 |---|---|---|---|---|---|
-| `2026-12-02_glass_haptic_base` (este) | Con feedback de guante | Sí | Sí | 22,9 mm | no disponible |
-| `..._glass_nohaptic_base` | Sin feedback de guante | no disponible | No | no disponible en esta ficha | no disponible |
-| `..._glass_haptic_nowrist` | Con feedback de guante | No | Sí | no disponible en esta ficha | no disponible |
+| `2026-12-02_glass_haptic_base` (este) | Grabaciones con feedback de guante | Activada | Activado | 22,9 mm | No disponible |
+| `..._glass_nohaptic_base` | Grabaciones sin feedback de guante | Activada | Desactivado | No disponible | No disponible |
+| `..._glass_haptic_nowrist` | Mismos datos que este | Desactivada | Activado | No disponible | No disponible |
+| `2026-12-02_glass_haptic_endpad` | Receta anterior (sin corrección de pausas) | Activada | Activado | No disponible | No disponible |
 
-Las tres variantes pertenecen al mismo estudio de tacto de TAPTIC y comparten receta (grabaciones completas, 60 épocas, corrección de pausas). No se dispone de datos de rendimiento de las variantes comparadas en la información proporcionada.
+La model card indica que este modelo sustituye a `2026-12-02_glass_haptic_endpad` en el estudio de tacto y que la comparación se realiza contra las variantes nohaptic y nowrist. No se proporcionan tablas comparativas de rendimiento entre ellas.
 
 ## Limitaciones y advertencias
 
-- Modelo de política específico para una única tarea (coger un vaso de plástico y moverlo a un punto objetivo); no generaliza a otras tareas sin reentrenamiento.
-- Licencia no especificada: no hay garantía de uso comercial; conviene contactar con el autor antes de cualquier despliegue productivo.
-- Idiomas y pipeline no declarados en la ficha de Hugging Face.
-- Dependencia fuerte de la visión en el momento del contacto: con ambas cámaras enmascaradas cerca del contacto el error aumenta más de 50 mm.
-- El uso del tacto es limitado en esta tarea: anular la señal táctil apenas cambia el error (+0,17 / +0,06 mm), lo que sugiere que la política aprovecha poco el feedback háptico.
-- Riesgo de fallos físicos documentados por el autor: agarre fallido, vaso deformado o exprimido, deslizamiento o caída, no liberar, liberar en el lugar equivocado, dudar o detenerse.
-- Los resultados offline solo ordenan modelos; la validación real requiere ejecución en robot con el protocolo de registro indicado.
-- En GPUs distintas de la L40S se espera una diferencia de autotest de aproximadamente 1 mm.
-- No se han publicado métricas de sesgo, alucinación ni evaluación multilingüe; no aplican en el sentido habitual de un LLM, pero tampoco están documentadas.
+- Tarea única: la política está entrenada solo para "agarrar un vaso de plástico y moverlo al punto objetivo"; no es un modelo generalista.
+- Licencia no disponible: no se puede determinar si el uso comercial está permitido; hay que consultar con el autor antes de cualquier despliegue en producción.
+- Idiomas no disponibles: la instrucción está en inglés y no hay información sobre otras lenguas.
+- Riesgo de fallo en agarre: la model card enumera modos de fallo esperados (agarre fallido, vaso apretado o deformado, deslizamiento o caída, no liberar, liberar en lugar incorrecto, titubeo o parada) que deben monitorizarse.
+- Dependencia de código fijado: el modelo solo está validado con el commit `53b9952` de la rama `gcaddeo/taptic-force`; commits posteriores pueden cambiar el comportamiento.
+- Sensibilidad a la GPU: en GPU distinta a la L40S se espera ~1 mm de diferencia en el autotest.
+- Dependencia del archivo táctil correcto: debe usarse `touch_encoder/vq2_v3_k64x2_delta.pt`; otro codificador invalida la política.
+- Los resultados offline solo ordenan modelos; la model card advierte explícitamente de que "el robot decide", es decir, la métrica offline no sustituye la evaluación en robot.
+- No hay información sobre sesgos, alucinación ni comportamiento fuera de la distribución de las demostraciones de entrenamiento.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/TAPTIC/2026-12-02_glass_haptic_base
-- Dataset de demostraciones: https://huggingface.co/TAPTIC/grasp_plastic_glasses
-- Modelo comparado (sin háptica): https://huggingface.co/TAPTIC/2026-12-02_glass_nohaptic_base
-- Modelo comparado (sin cámara de muñeca): https://huggingface.co/TAPTIC/2026-12-02_glass_haptic_nowrist
-- Modelo predecesor: https://huggingface.co/TAPTIC/2026-12-02_glass_haptic_endpad
-- Modelo base de visión-lenguaje: https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct
-- No se han encontrado papers, blogs ni demos adicionales en la búsqueda web.
+- Hugging Face: https://huggingface.co/TAPTIC/2026-12-02_glass_haptic_base
+- Repositorio de código T-Rex: https://github.com/hsp-iit/T-Rex (commit `53b9952c04a0348c07f1543de879dd4ccedd44fa`, rama `gcaddeo/taptic-force`)
+- Instrucciones de ejecución: `HOW_TO_RUN.md` en el repositorio del modelo
+- Dataset de demostraciones: `TAPTIC/grasp_plastic_glasses` (en Hugging Face)
+- README de referencia de despliegue: `deploy/taptic_piggybank_20261129/README.md` (secciones 2-5) en el repositorio T-Rex

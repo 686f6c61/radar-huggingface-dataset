@@ -2,46 +2,49 @@
 
 ## Resumen
 
-KrynexAI-v1-1M-Mobile-TFLite es un modelo de procesamiento de lenguaje natural extremadamente ligero, con 1 millón de parámetros, desarrollado por KrynexLabs. Está diseñado específicamente para inferencia en dispositivos móviles y sistemas de borde, utilizando el formato TensorFlow Lite (LiteRT). Su objetivo principal es ofrecer capacidades básicas de generación de texto en entornos con recursos computacionales muy limitados, como smartphones de gama baja o dispositivos IoT. El modelo se distribuye bajo licencia MIT y soporta los idiomas ruso e inglés.
+KrynexAI 1.0 (1M) es un modelo de lenguaje ultraligero de 1 millón de parámetros desarrollado por KrynexLabs y distribuido en formato TFLite/LiteRT para inferencia en dispositivo (on-device) en móviles y sistemas embebidos. Su propuesta es reducir al mínimo la huella de memoria y el tamaño del binario, permitiendo ejecución sin GPU y completamente offline en Android, iOS y Linux embebido.
 
-La relevancia de este modelo radica en su tamaño reducido, que permite su integración en aplicaciones móviles sin necesidad de conexión a internet ni de hardware especializado. Sin embargo, la información pública disponible es escasa: la model card solo especifica el número de parámetros, el formato y el uso previsto. No se detallan la arquitectura interna, el proceso de entrenamiento, ni los benchmarks de rendimiento, lo que limita la evaluación técnica profunda. A pesar de ello, su formato TFLite y su licencia permisiva lo convierten en una opción interesante para prototipos y aplicaciones donde la latencia y el consumo de memoria son críticos.
+El modelo se publica bajo licencia Apache 2.0 y declara soporte para ruso e inglés, con pipeline de generación de texto. La propia model card reconoce que 1M de parámetros es un compromiso: el modelo está pensado para clasificación, embeddings cortos, filtrado y etiquetado NLU ligero, y explícitamente no para tareas generativas complejas ni de contexto largo. Los tags del repositorio incluyen además "useless" y referencias a "tabular" y "regression", lo que sugiere que el autor no lo presenta como un modelo de propósito general.
+
+Su relevancia es acotada: sirve como ejemplo de SLM (small language model) extremo para entornos con restricciones severas de cómputo, no como alternativa a modelos de varios miles de millones de parámetros. No se proporcionan datos de arquitectura interna, contexto ni benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | No disponible (la model card solo indica tags "gpt" y "tensorflow"; no se detalla la arquitectura) |
 | Parametros totales | 1.000.000 (1M) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (formato TFLite, posiblemente int8, pero no confirmado) |
-| Idiomas soportados | ruso, ingles |
-| Licencia | MIT |
-| Formato de pesos | TFLite (LiteRT) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (formato TFLite/LiteRT; no se especifican variantes cuantizadas) |
+| Idiomas soportados | Ruso (ru), ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | TFLite / LiteRT |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna del modelo. Dado su tamaño de 1 millon de parametros, es probable que se trate de una red neuronal relativamente sencilla, posiblemente un transformer compacto o una red recurrente, pero no hay datos oficiales que lo confirmen. Tampoco se dispone de detalles sobre el conjunto de datos de entrenamiento, el numero de tokens utilizados, ni si se aplicaron tecnicas de ajuste como RLHF o DPO. La unica informacion disponible es que el modelo esta optimizado para TFLite, lo que implica una conversion a un formato eficiente para inferencia en dispositivos moviles.
+No se ha publicado informacion sobre la arquitectura interna del modelo. La model card unicamente incluye etiquetas como "gpt" y "tensorflow", y describe el artefacto como un modelo TFLite/LiteRT de 1 millon de parametros. No se detalla si se trata de un transformer, una red recurrente o una arquitectura hibrida, ni el numero de capas, dimensiones de embedding o mecanismo de atencion.
+
+Tampoco hay informacion sobre el proceso de entrenamiento: no se indica el numero de tokens, la composicion del dataset, si se aplico RLHF o DPO, ni si hubo ajuste fino posterior. Los tags "tabular" y "regression" sugieren que el autor contempla usos fuera de la generacion de texto pura, pero no se aporta evidencia tecnica al respecto. No hay innovaciones tecnicas documentadas (decodificacion especulativa, atencion lineal, etc.).
 
 ## Capacidades
 
-- Generacion de texto basica en ruso e ingles (segun la model card).
-- Inferencia en dispositivos moviles y sistemas de borde gracias a su formato TFLite.
-- No se documentan capacidades adicionales como tool calling, razonamiento multi-paso, vision o audio.
-- No se especifica soporte para tareas mas alla de la generacion de texto generica.
+- Generacion de texto basica, segun el pipeline declarado (`text-generation`), aunque la propia model card advierte que no esta pensado para tareas generativas complejas.
+- Clasificacion y etiquetado NLU ligero, segun la seccion de limitaciones del autor.
+- Generacion de embeddings cortos y filtrado de texto, mencionados como usos adecuados.
+- Soporte multilingue limitado a ruso e ingles.
+- Inferencia offline en dispositivo sin necesidad de GPU.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-No se han publicado casos de uso especificos por parte del desarrollador. Sin embargo, por sus caracteristicas (1M de parametros, TFLite, licencia MIT), podria emplearse en escenarios donde se requiera procesamiento de texto muy ligero, aunque estas aplicaciones son hipoteticas y no estan confirmadas:
-
-- Autocompletado de texto en teclados moviles: un modelo de este tamano podria sugerir palabras o frases cortas sin consumir muchos recursos.
-- Clasificacion de texto en tiempo real: por ejemplo, deteccion de spam o categorizacion de mensajes en aplicaciones de mensajeria.
-- Asistentes de voz offline: transcripcion o generacion de respuestas simples sin conexion.
-- Procesamiento de comandos de voz en dispositivos IoT: interpretacion de instrucciones breves en electrodomesticos inteligentes.
-- Sistemas de recomendacion basados en texto: analisis de resenas o comentarios cortos en aplicaciones moviles.
-- Chatbots de soporte basico: respuestas predefinidas o generacion de texto para consultas frecuentes.
-
-Es importante senalar que estas aplicaciones son inferencias basadas en el tamano y formato del modelo; no hay evidencia publica de que el modelo haya sido probado en estos escenarios.
+- Filtrado de texto en el dispositivo: el modelo puede ejecutarse en Android o iOS para descartar contenido irrelevante o spam antes de enviarlo a un servidor, gracias a su huella minima y a la ausencia de dependencia de red.
+- Clasificacion ligera de intenciones en asistentes de voz embebidos: con 1M de parametros cabe en sistemas con pocos megabytes de RAM, por lo que puede etiquetar comandos cortos en ruso o ingles en dispositivos IoT.
+- Preprocesado en pipelines de datos: generacion de embeddings cortos o etiquetas para filtrar corpus antes de pasarlos a un modelo mayor, reduciendo coste computacional.
+- Prototipado educativo de SLM: util para demostrar el ciclo completo de conversion a TFLite/LiteRT y despliegue en movil sin infraestructura de GPU.
+- Aplicaciones de bajo consumo en Linux embebido: integrable via TFLite Micro en dispositivos con restricciones de memoria, por ejemplo sensores con texto asociado.
+- Pruebas de compatibilidad de runtimes LiteRT: sirve como modelo de referencia minimo para validar versiones de TFLite Interpreter o MediaPipe Tasks antes de desplegar modelos mayores.
+- Filtrado de texto en el borde para privacidad: al no requerir red, permite procesar texto sensible localmente antes de decidir si se envia a un servicio externo.
 
 ## Benchmarks y rendimiento
 
@@ -49,28 +52,27 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Al ser un modelo de 1M de parametros en formato TFLite, su huella de memoria es muy reducida, probablemente inferior a 10 MB en disco y menos de 100 MB en RAM durante la inferencia.
-- No requiere GPU dedicada; puede ejecutarse en CPU de cualquier smartphone moderno, incluso en dispositivos de gama de entrada.
-- Compatible con dispositivos Android e iOS mediante TensorFlow Lite / LiteRT.
-- Opciones de despliegue: integracion directa en aplicaciones moviles usando la API de TFLite, o mediante frameworks como MediaPipe.
-- No se dispone de datos de latencia o throughput especificos, pero se espera que la inferencia sea casi instantanea dado el tamano del modelo.
+- VRAM/RAM estimada: no disponible de forma explicita; con 1M de parametros en formato TFLite el peso del modelo es del orden de pocos megabytes, aunque el autor no publica cifras concretas.
+- GPU recomendadas: no requiere GPU; el modelo esta disenado para inferencia en CPU en moviles y sistemas embebidos.
+- Compatibilidad con GPU de consumo: no aplica, no esta pensado para GPUs de escritorio.
+- Opciones de despliegue: TFLite Interpreter, LiteRT, MediaPipe Tasks (Android), TFLite Objective-C/Swift API (iOS), TFLite Micro (embebido). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el autor afirma "fast startup and inference without a GPU" pero sin cifras.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en el mismo rango de parametros y formato. No se ha encontrado ningun otro modelo de 1M de parametros especificamente orientado a TFLite en el momento de la consulta, por lo que no es posible establecer una comparativa fiable.
+No se dispone de datos de benchmarks ni de arquitectura comparables en la informacion proporcionada. Los modelos de la categoria SLM habituales (por ejemplo, variantes de decenas o cientos de millones de parametros) no son directamente comparables con un modelo de 1M de parametros orientado a TFLite. Se indica "no disponible" para la comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- La informacion publica es muy limitada: no se conocen la arquitectura, los datos de entrenamiento ni los resultados de evaluacion, lo que impide validar su calidad o comportamiento.
-- Al ser un modelo de solo 1M de parametros, su capacidad de generacion de texto coherente y contextual es muy limitada en comparacion con modelos de mayor tamano. Es probable que produzca respuestas cortas, repetitivas o incoherentes en tareas complejas.
-- No se han documentado sesgos especificos, pero cualquier modelo entrenado con datos no publicados puede contener sesgos no identificados.
-- Riesgo de alucinacion: no se ha evaluado, pero es esperable en modelos pequenos.
-- La licencia MIT permite uso comercial, pero se recomienda verificar que el modelo funcione correctamente antes de integrarlo en entornos de produccion.
-- El repositorio en Hugging Face muestra un tamano de 0.0 GB, lo que podria indicar que los archivos del modelo no estan disponibles o son extremadamente pequenos. Se debe comprobar la integridad de los archivos antes de su uso.
+- La model card reconoce explicitamente que 1M de parametros es un compromiso y que el modelo no esta destinado a tareas generativas complejas ni de contexto largo.
+- Los tags del repositorio incluyen "useless", lo que refleja que el propio autor no lo presenta como un modelo de proposito general.
+- No hay informacion sobre sesgos, datos de entrenamiento ni evaluaciones de calidad, por lo que el riesgo de alucinacion y de sesgos no puede acotarse.
+- Cobertura linguistica limitada a ruso e ingles; no se declara soporte para castellano.
+- La licencia Apache 2.0 permite uso comercial, pero la ausencia de documentacion tecnica y de benchmarks hace desaconsejable su uso en produccion sin evaluacion previa.
+- Compatibilidad de formato: el autor advierte de verificar la compatibilidad con la version del runtime TFLite utilizada.
+- El repositorio tiene un tamano de 0.0 GB y solo 73 descargas y 1 like en el momento de la consulta, lo que indica una adopcion muy baja.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/KrynexLabs/KrynexAI-v1-1M-Mobile-TFLite
-- Perfil de KrynexLabs en Hugging Face: https://huggingface.co/KrynexLabs
-- Documentacion de TensorFlow Lite: https://www.tensorflow.org/lite
-- Repositorio de TFLite Support: https://github.com/tensorflow/tflite-support
+- Hugging Face: https://huggingface.co/KrynexLabs/KrynexAI-v1-1M-Mobile-TFLite
+- No se han encontrado otros enlaces (paper, blog, repositorio de codigo o demo) en la informacion disponible.

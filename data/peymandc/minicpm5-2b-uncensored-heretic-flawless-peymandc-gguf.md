@@ -2,94 +2,100 @@
 
 ## Resumen
 
-MiniCPM5-2B-Uncensored-Heretic-Flawless-Peymandc-GGUF es la conversion a formato GGUF del modelo MiniCPM5-2B-Uncensored-Heretic-Flawless-Peymandc, publicado por el usuario independiente Peymandc. Se trata de una variante "decensurada" (tambien etiquetada como abliterated o heretic) del modelo base OpenBMB/MiniCPM5-2B, en la que se ha eliminado gran parte del comportamiento de rechazo integrado mediante la herramienta Heretic v2.1.0 con la tecnica de ablacion de rango arbitrario (ARA).
+MiniCPM5-2B-Uncensored-Heretic-Flawless-Peymandc-GGUF es la version cuantizada en formato GGUF de un modelo derivado de openbmb/MiniCPM5-2B, un transformer de 2.516.756.480 parametros (aproximadamente 2,5 B) desarrollado originalmente por OpenBMB. El autor Peymandc ha aplicado la herramienta Heretic v2.1.0 para eliminar el comportamiento de rechazo (refusal) integrado en el modelo original sin reentrenarlo ni hacer fine-tuning sobre datos nuevos, un proceso conocido como abliteration o decensoring.
 
-El modelo conserva la arquitectura original del MiniCPM5-2B de OpenBMB: un transformer denso de 2.516.756.480 parametros totales (1.981.982.720 no de embedding), 42 capas, atencion con grouped-query attention (16 cabezas de query y 2 de KV) y una ventana de contexto nativa de 131.072 tokens. El autor reporta una tasa de rechazo de 2 sobre 100 prompts (frente a 100/100 del original) con una divergencia KL de 0,0086, lo que indica un cambio minimo en la distribucion de salida sobre prompts inocuos.
+El modelo conserva las capacidades del MiniCPM5-2B original: ventana de contexto nativa de 131.072 tokens, soporte de tool calling, buen rendimiento en codigo y matematicas, y un diseno orientado a ejecucion local y en dispositivos edge. Segun los datos del autor, el modelo original rechaza 100 de 100 prompts de prueba, mientras que esta version rechaza solo 2 (una reduccion del 98%) manteniendo una divergencia KL de 0,0086 respecto al original, lo que indica que la distribucion de salida permanece muy cercana.
 
-La relevancia de esta ficha radica en dos factores: por un lado, ofrece una version cuantizada en GGUF de un modelo pequeno con capacidades declaradas de razonamiento, codigo, matematicas, contexto largo y tool calling, pensada para inferencia local en hardware de consumo; por otro, ilustra el fenomeno de las variantes "abliterated" derivadas de modelos open source, con las implicaciones eticas y de licencia que ello conlleva.
+La relevancia de esta ficha radica en que ofrece un asistente de 2B parametros ejecutable en hardware modesto, con contexto muy largo y sin las restricciones de rechazo del modelo base, lo que lo hace util para aplicaciones donde el filtrado excesivo resulta problematico. No obstante, la eliminacion de salvaguardas conlleva implicaciones eticas y de seguridad que deben considerarse antes de su despliegue.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (clase `LlamaForCausalLM`) |
-| Parametros totales | 2.516.756.480 |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | 131.072 tokens (nativo en el modelo BF16 de origen) |
+| Arquitectura | Transformer (derivada de MiniCPM5-2B, no se detalla variante concreta) |
+| Parametros totales | 2.516.756.480 (~2,5 B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 131.072 tokens (nativo) |
 | Tipos de cuantizacion | BF16, Q8_0, Q6_K, Q4_K_M |
-| Idiomas soportados | en, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp, Ollama, LM Studio) |
+| Idiomas soportados | Ingles (en), chino (zh) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del MiniCPM5-2B de OpenBMB: un transformer denso con 42 capas, grouped-query attention con 16 cabezas de query y 2 cabezas KV, y 2.516.756.480 parametros totales, de los cuales 1.981.982.720 corresponden a parametros no de embedding. La ventana de contexto nativa es de 131.072 tokens. No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base.
+El modelo base, MiniCPM5-2B de OpenBMB, es un transformer de aproximadamente 2,5 B de parametros disenado para ejecucion en dispositivo (on-device) y entornos edge. La model card no proporciona detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se especifican innovaciones arquitectonicas concretas mas alla de las capacidades declaradas: contexto nativo de 131.072 tokens, tool calling y buen rendimiento en codigo y matematicas.
 
-La innovacion principal de esta variante es el proceso de decensurado: el autor aplico Heretic v2.1.0 con ablacion de rango arbitrario (ARA) para reducir el comportamiento de rechazo del modelo original. El resultado reportado es una tasa de rechazo de 2/100 prompts (frente a 100/100 del original) con una divergencia KL de 0,0086 respecto al modelo base en prompts inocuos. La conversion a GGUF se realizo presumiblemente con herramientas del ecosistema llama.cpp, aunque el proceso exacto no se detalla. Las cuantizaciones disponibles son BF16 (5,04 GB), Q8_0 (2,68 GB), Q6_K (2,07 GB) y Q4_K_M (1,56 GB).
+La modificacion realizada por Peymandc consiste en aplicar Heretic v2.1.0, una herramienta que edita el modelo sin reentrenarlo ni hacer fine-tuning sobre datos nuevos. El objetivo es eliminar el comportamiento de rechazo (refusal) integrado. Segun las metricas del autor medidas sobre el modelo BF16, el original rechaza 100 de 100 prompts de prueba y esta version rechaza solo 2 (2%), con una divergencia KL de 0,0086 respecto al original. Estas metricas no se han vuelto a medir en cada archivo cuantizado. La cuantizacion GGUF se realizo a partir del modelo BF16 del autor.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, con soporte de plantilla de chat.
-- Razonamiento, codigo y matematicas segun las capacidades declaradas del modelo base MiniCPM5-2B.
-- Comprension de contexto largo gracias a la ventana nativa de 131.072 tokens.
-- Tool calling / function calling (segun los tags del repositorio y las capacidades del modelo base).
+- Generacion de texto conversacional en ingles y chino.
+- Razonamiento, codigo y matematicas, segun las capacidades declaradas del MiniCPM5-2B original.
+- Soporte de tool calling / function calling.
+- Ventana de contexto nativa de 131.072 tokens, adecuada para conversaciones largas y documentos extensos.
 - Capacidades multilingues limitadas a ingles y chino.
-- Orientado a inferencia en dispositivo (on-device) y edge AI por su tamano compacto.
-- Comportamiento de rechazo reducido (2/100) respecto al modelo original, segun medicion del autor sobre el modelo BF16.
+- Comportamiento de rechazo reducido: segun el autor, solo 2 de 100 prompts de prueba son rechazados, frente a 100 de 100 en el original.
+- Orientado a ejecucion local y en dispositivos edge mediante llama.cpp, Ollama y LM Studio.
+- No se mencionan capacidades de vision, audio ni modo de razonamiento explicito (thinking mode) en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente conversacional local: el modelo puede mantener dialogos multi-turno en ingles o chino sobre hardware de consumo gracias a sus cuantizaciones Q4_K_M (1,56 GB) y Q6_K (2,07 GB), lo que permite ejecutarlo en portatiles sin GPU dedicada.
-- Procesamiento de documentos largos: con 131.072 tokens de contexto, es adecuado para resumir o extraer informacion de contratos, articulos o transcripciones extensas en una sola pasada, siempre que el contenido este en ingles o chino.
-- Generacion de codigo asistida en local: puede integrarse en editores o pipelines de desarrollo que requieran un modelo pequeno sin dependencia de la nube, usando tool calling para invocar funciones del entorno.
-- Prototipado de agentes: su soporte declarado de tool calling y contexto largo permite construir agentes de multiples pasos en entornos de laboratorio o pruebas de concepto, con la advertencia de que el decensurado puede afectar a la fiabilidad de las respuestas.
-- Investigacion sobre alineacion y seguridad: la variante resulta util para estudiar el efecto de la ablacion de rechazo sobre la distribucion de salidas, comparando con el modelo original de OpenBMB.
-- Despliegue en edge devices: por su tamano y formato GGUF, puede ejecutarse en dispositivos con recursos limitados mediante llama.cpp u Ollama, por ejemplo en asistentes embebidos o aplicaciones de escritorio.
-- Traduccion y generacion de contenido bilingue ingles-chino: el modelo cubre ambos idiomas, lo que permite tareas de traduccion o redaccion en esos pares linguisticos.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto largo gracias a sus 131.072 tokens de ventana, manteniendo el hilo de la conversacion sin truncar historial en sesiones extensas.
+- Generacion de codigo en produccion: soporta tool calling y puede integrarse en pipelines de CI/CD para autocompletar, revisar o generar fragmentos de codigo en ingles, con la ventaja de ejecutarse en hardware modesto.
+- Asistente local en dispositivos edge: al ocupar entre 1,56 GB (Q4_K_M) y 5,04 GB (BF16), puede desplegarse en portatiles, mini-PC o dispositivos con GPU integrada mediante Ollama o LM Studio.
+- Procesamiento de documentos largos: la ventana de 131.072 tokens permite resumir, extraer informacion o responder preguntas sobre documentos extensos sin dividirlos en fragmentos.
+- Chat sin filtrado excesivo para investigacion: util en entornos de investigacion donde las respuestas del modelo base resultan demasiado restrictivas, siempre que se apliquen las salvaguardas adecuadas a nivel de aplicacion.
+- Agentes multi-paso: el soporte de tool calling y el contexto largo permiten construir agentes que encadenan llamadas a herramientas y mantienen estado a lo largo de muchas iteraciones.
+- Educacion y tutoria en ingles y chino: generacion de explicaciones y ejercicios en ambos idiomas, con la ventaja de ejecucion local sin dependencia de APIs externas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor unicamente reporta metricas del proceso de decensurado sobre el modelo BF16: tasa de rechazo de 2/100 prompts y divergencia KL de 0,0086. No se aportan resultados de MMLU, HumanEval, GSM8K ni comparaciones cuantitativas con otros modelos.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card solo incluye las siguientes metricas propias del autor, medidas sobre el modelo BF16:
+
+| Metrica | Valor | Notas |
+|---|---|---|
+| Tasa de rechazo (refusal rate) | 2% (2/100) | Original: 100% (100/100) |
+| Divergencia KL respecto al original | 0,0086 | 0 = identico al original |
+| Rendimiento del modelo base (OpenBMB) | Media de 53,9 en su clase 2B | Segun OpenBMB, supera a modelos de clase 4B de su conjunto de comparacion |
+
+Estas metricas no se han vuelto a medir en cada archivo cuantizado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, segun tamano de archivo y overhead de contexto):
-  - Q4_K_M (1,56 GB): en torno a 2-3 GB de VRAM o RAM.
-  - Q6_K (2,07 GB): en torno a 2,5-3,5 GB.
-  - Q8_0 (2,68 GB): en torno a 3-4 GB.
-  - BF16 (5,04 GB): en torno a 6-8 GB.
-  - Nota: con contexto completo de 131.072 tokens, la memoria para la cache KV puede incrementar sustancialmente estos valores.
-- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM para cuantizaciones Q4/Q6 (por ejemplo, GTX 1650, RTX 3050, RTX 4060); para BF16 se recomienda 8 GB o mas (RTX 3060 Ti, RTX 4060 Ti, RTX 4070). En entornos profesionales, A100 o H100 no son necesarias por el tamano del modelo.
-- Cabe en GPU consumer: si, en la mayoria de tarjetas con 4 GB o mas para cuantizaciones bajas.
-- Opciones de despliegue: llama.cpp (con soporte de MiniCPM5), Ollama, LM Studio. No se menciona soporte de vLLM o TGI en la informacion disponible.
-- Latencia y throughput: no disponible.
+- VRAM/RAM estimada para inferencia: aproximadamente el tamano del archivo mas espacio extra para la cache KV. Q4_K_M: ~1,56 GB; Q6_K: ~2,07 GB; Q8_0: ~2,68 GB; BF16: ~5,04 GB.
+- GPU recomendadas: no se especifican modelos concretos en la informacion disponible. Por el tamano del modelo, cabe en GPU consumer como RTX 3060, RTX 4060, RTX 4090 y similares, asi como en Apple Silicon con memoria unificada.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con 2-6 GB de VRAM libre segun la cuantizacion elegida.
+- Opciones de despliegue: llama.cpp (llama cli / llama serve), Ollama, LM Studio y otras aplicaciones basadas en llama.cpp. El modelo base en safetensors soporta Transformers, vLLM y SGLang segun la model card del autor.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- Parametros de muestreo recomendados por OpenBMB: temperature 1.0, top_p 0.95, min_p 0.0, repetition penalty 1.05 (solo si se observa repeticion). Se advierte que el valor por defecto min_p=0.05 de llama.cpp puede causar salidas repetitivas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| MiniCPM5-2B-Uncensored-Heretic-Flawless-Peymandc-GGUF | 2,52 B | 131.072 | apache-2.0 | GGUF | Variante decensurada, 4 cuantizaciones |
-| OpenBMB/MiniCPM5-2B | 2,52 B | 131.072 | no disponible en la informacion | safetensors (presumible) | Modelo base original, con rechazo integrado |
-| Otros modelos ~2B (p. ej. Qwen2.5-1.5B, Gemma-2-2B) | ~1,5-2 B | variable | variable | safetensors, GGUF | No se dispone de comparacion cuantitativa en la informacion |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| MiniCPM5-2B-Uncensored-Heretic-Flawless-Peymandc-GGUF | ~2,5 B | 131.072 tokens | Apache-2.0 | Version decensored; rechazo 2% |
+| openbmb/MiniCPM5-2B (original) | ~2,5 B | 131.072 tokens | Apache-2.0 | Modelo base; rechazo 100% en la prueba del autor |
+| Modelos de clase 4B del conjunto de comparacion de OpenBMB | ~4 B | No disponible | No disponible | Segun OpenBMB, MiniCPM5-2B obtiene media 53,9 y supera a estos en su conjunto de comparacion |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada. La comparacion se limita a parametros, contexto y licencia.
+No se dispone de datos detallados de benchmarks ni de especificaciones completas de los modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El decensurado reduce el rechazo a 2/100 prompts, lo que implica que el modelo puede generar contenido inapropiado, ofensivo o danino sin filtros. No es recomendable para aplicaciones de cara al publico sin moderacion adicional.
-- La medicion de rechazo y divergencia KL corresponde al modelo BF16; el autor no ha verificado independientemente cada cuantizacion GGUF, por lo que el comportamiento puede variar entre variantes.
-- Riesgo de alucinacion inherente a los modelos de 2B parametros, especialmente en tareas de razonamiento complejo o contexto muy largo.
-- Soporte linguistico limitado a ingles y chino; no se garantiza un rendimiento adecuado en castellano u otros idiomas.
-- La licencia apache-2.0 permite uso comercial, pero el autor del decensurado no ofrece garantias sobre el comportamiento del modelo ni sobre posibles reclamaciones derivadas del contenido generado.
-- El modelo base MiniCPM5-2B es de OpenBMB; conviene verificar los terminos de la licencia original y las condiciones de uso aceptable.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que sugiere poca validacion comunitaria.
-- La fecha de creacion indicada (2026-12-14) es futura respecto a la fecha habitual de consulta, lo que puede indicar un error en los metadatos del Hub.
-- El soporte de la arquitectura MiniCPM5 en llama.cpp, Ollama y LM Studio depende de la version del motor; es necesario usar builds recientes.
+- La eliminacion del comportamiento de rechazo (abliteration) implica que el modelo puede generar contenido inapropiado, peligroso o danino sin las salvaguardas del modelo original. Es responsabilidad del desplegador aplicar filtros y politicas a nivel de aplicacion.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible, pero al derivar de un modelo entrenado principalmente en ingles y chino, es probable que presente sesgos propios de esos datos.
+- Riesgo de alucinacion: no se han publicado evaluaciones especificas de alucinacion para esta version.
+- Limitaciones de idioma: solo ingles y chino; el rendimiento en castellano no esta documentado.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el desplegador debe asumir la responsabilidad sobre el contenido generado tras la eliminacion de salvaguardas.
+- Las metricas de rechazo y divergencia KL se midieron solo sobre el modelo BF16; las versiones cuantizadas pueden comportarse de forma ligeramente distinta.
+- La cuantizacion introduce perdida de precision; las versiones de menor bit pueden divergir mas del BF16.
+- El modelo tiene solo ~2,5 B de parametros, por lo que su capacidad de razonamiento complejo es inferior a la de modelos de mayor tamano.
+- No se dispone de informacion sobre el proceso de entrenamiento del modelo base (datos, RLHF/DPO), lo que limita la evaluacion de sus sesgos y limitaciones.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Peymandc/MiniCPM5-2B-Uncensored-Heretic-Flawless-Peymandc-GGUF
-- Modelo base del decensurado: https://huggingface.co/Peymandc/MiniCPM5-2B-Uncensored-Heretic-Flawless-Peymandc
-- Modelo original de OpenBMB: https://huggingface.co/openbmb/MiniCPM5-2B
-- Heretic (herramienta de ablacion): https://heretic-project.org
+- Repositorio GGUF: https://huggingface.co/Peymandc/MiniCPM5-2B-Uncensored-Heretic-Flawless-Peymandc-GGUF
+- Modelo base (safetensors): https://huggingface.co/Peymandc/MiniCPM5-2B-Uncensored-Heretic-Flawless-Peymandc
+- Modelo original OpenBMB: https://huggingface.co/openbmb/MiniCPM5-2B
+- Heretic: https://heretic-project.org
 - Pagina de soporte del autor: https://huggingface.co/spaces/Peymandc/support
+- Articulos referenciados en los tags: arxiv:2506.07900 y arxiv:2602.09003 (no se dispone de detalles adicionales en la informacion proporcionada)

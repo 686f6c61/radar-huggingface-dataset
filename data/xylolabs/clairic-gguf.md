@@ -2,105 +2,100 @@
 
 ## Resumen
 
-Clairic GGUF es la version cuantizada en formato GGUF de Cloudflare/clairic, un modelo multimodal de 27B parametros (26.895.998.464 pesos segun los metadatos del Hub) afinado a partir de Qwen/Qwen3.8-27B para tareas de extraccion estructurada de informacion. La conversion y cuantizacion la firma Xylolabs, que publica el modelo bajo licencia Apache 2.0 y lo orienta al ecosistema llama.cpp, incluyendo el codificador visual necesario para la entrada de imagenes.
+Clairic GGUF es la distribucion cuantizada en formato GGUF de Cloudflare/clairic, un modelo multimodal de 26.900 millones de parametros (27B) afinado a partir de Qwen/Qwen3.8-27B y especializado en extraccion estructurada de informacion a partir de texto e imagenes. Lo publica Xylolabs, que ha convertido los pesos originales a GGUF y los ha cuantizado en nueve variantes (de Q2_K a Q8_0) para su uso con llama.cpp, incluyendo el codificador de vision en un fichero mmproj separado.
 
-El modelo resuelve el problema de obtener salidas JSON que respeten un esquema predefinido a partir de documentos, imagenes y texto, un caso de uso habitual en pipelines de extraccion de datos, procesamiento de facturas o digitalizacion de formularios. Frente al checkpoint original, estas cuantizaciones omiten la cabeza de extraccion tipada de Cloudflare y el bloque de prediccion multi-token no utilizado, de modo que el modelo resultante se apoya en el formato GGUF y en el esquema JSON pasado en la peticion para forzar la estructura de salida.
+El modelo resuelve el problema de convertir entradas no estructuradas (documentos, formularios, imagenes con texto) en salidas JSON que cumplen un esquema predefinido, con soporte de `response_format` con `json_schema` en llama-server y `--json-schema` en llama-cli. Es relevante porque permite desplegar un modelo de 27B con vision y salida estructurada en hardware de consumo o en una unica GPU de 24-48 GB, algo que las alternativas propietarias de extraccion documental no ofrecen con licencia Apache 2.0.
 
-Es relevante ahora porque permite ejecutar un modelo multimodal de 27B en hardware de consumo: el quant Q4_K_M ocupa 16,8 GB y funciona en una RTX 4090 o RTX 3090 con 24 GB de VRAM y 32K de contexto, mientras que el Q8_0 (28,6 GB) se desplega en una unica H100 con hasta 256K de contexto. El repositorio acumula 14.727 descargas, lo que indica una adopcion notable pese a tener un solo like.
+La cuantizacion Q4_K_M ocupa 16,78 GB y mantiene un 93,93% de acuerdo top-1 con la inferencia en f32 sobre los pesos BF16, lo que la convierte en la opcion de referencia para GPUs de 24 GB con 32K de contexto. El repositorio completo ocupa 156,9 GB y acumula 15.776 descargas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text), fine-tune de Qwen/Qwen3.8-27B; sin cabeza de extraccion tipada ni bloque de prediccion multi-token en estos ficheros |
-| Parametros totales | 26.895.998.464 |
+| Arquitectura | Transformer multimodal (base Qwen/Qwen3.8-27B), con codificador de vision en mmproj separado |
+| Parametros totales | 26.895.998.464 (27B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | hasta 256K segun hardware (32K en 24 GB, 64K en 32 GB, 128K en 48 GB, 256K en 80 GB o mas) |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q3_K_M, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_M, Q6_K, Q8_0; proyector visual en BF16 |
+| Longitud de contexto | 32K con Q4_K_M en 24 GB; 64K con Q6_K en 32 GB; 128K con Q8_0 en 48 GB |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_M, IQ3_M, Q2_K; mmproj en BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp), con fichero mmproj separado para vision |
+| Formato de pesos | GGUF (llama.cpp); mmproj-clairic-BF16.gguf para vision; sidecar clairic.imatrix.gguf (23,38 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Cloudflare/clairic, un fine-tune de Qwen/Qwen3.8-27B especializado en extraccion estructurada, con una cabeza de extraccion tipada propia de Cloudflare que no se conserva en estas cuantizaciones. La arquitectura subyacente es un transformer multimodal con codificador visual, empaquetado en llama.cpp como un fichero de pesos principal mas un proyector `mmproj-clairic-BF16.gguf` de 931,15 MB que habilita la entrada de imagenes.
+El modelo base es Cloudflare/clairic, un fine-tune de Qwen/Qwen3.8-27B orientado a extraccion estructurada. La arquitectura subyacente es un transformer denso de 27B con capacidad multimodal (image-text-to-text), donde el codificador de vision se distribuye como fichero mmproj independiente en el ecosistema GGUF. Los pesos originales de Cloudflare incluian una cabeza de extraccion tipada y un bloque de prediccion multi-token que no estan presentes en estos ficheros GGUF: la conversion conserva el modelo de lenguaje y el codificador de vision, pero no esos componentes adicionales.
 
-Las cuantizaciones se han generado con una matriz de importancia (`clairic.imatrix.gguf`, 23,38 MB), lo que mejora la fidelidad de los quants bajos. El autor publica metricas de divergencia KL y acuerdo top-1 frente a inferencia en f32 sobre pesos BF16 con texto mixto: el Q8_0 alcanza KL 0,0100 y 98,25% de top-1, el Q4_K_M baja a KL 0,0518 y 93,93%, y el Q2_K cae a KL 0,2348 y 84,86%. No se detalla en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO. El modelo soporta un modo de razonamiento controlable mediante `enable_thinking`, que el ejemplo de ejecucion desactiva.
+No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO en el fine-tune de Cloudflare. La model card de esta distribucion no documenta innovaciones tecnicas adicionales mas alla de la propia cuantizacion: se ha generado un fichero imatrix (clairic.imatrix.gguf) para guiar la cuantizacion, y se recomienda llama.cpp e4b620af1 o posterior. El modelo soporta modo thinking mediante el parametro `enable_thinking` en la plantilla de chat, que la model card ejemplifica desactivado.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general, heredados del modelo base Qwen3.8-27B.
-- Entrada de imagenes y texto (pipeline image-text-to-text) mediante el proyector visual BF16.
-- Extraccion de informacion estructurada con salida JSON que sigue un esquema proporcionado en la peticion (`response_format` con `json_schema` en llama-server o `--json-schema` en llama-cli).
-- Soporte de plantillas de chat Jinja (`--jinja`) y control del modo de razonamiento con `enable_thinking`.
-- Capacidades conversacionales multi-turno.
+- Generacion de texto y razonamiento conversacional multi-turno.
+- Extraccion estructurada de informacion: salida JSON conforme a un esquema pasado en la peticion (`response_format` con `json_schema` en llama-server, `--json-schema` en llama-cli).
+- Entrada multimodal image-text-to-text: procesamiento de imagenes mediante el fichero mmproj (BF16) para tareas de extraccion sobre documentos escaneados, formularios o capturas.
+- Modo thinking configurable a traves de la plantilla de chat (`enable_thinking`), con etiquetas think.
+- Soporte de plantilla Jinja (`--jinja`) para chat templates.
 - Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Soporte de tool calling y de agentes multi-paso: no disponible en la informacion proporcionada.
+- Tool calling / function calling y soporte de agentes: no documentados explicitamente en la model card; el soporte de salida estructurada con JSON schema es la via principal de integracion con pipelines.
 
 ## Casos de uso
 
-- Extraccion de datos de facturas y albaranes: el modelo recibe la imagen del documento junto con un esquema JSON de campos (importe, fecha, CIF, lineas de detalle) y devuelve la estructura forzada por `json_schema`, lo que elimina el parseo posterior y encaja en un pipeline de contabilidad automatizada.
-- Digitalizacion de formularios escaneados: con el proyector visual y 32K de contexto en una RTX 4090, se pueden procesar lotes de formularios y mapear cada campo a un esquema fijo para su carga en base de datos.
-- Procesamiento de documentos contractuales largos: el Q8_0 desplegado en una H100 o en un Mac Studio con memoria unificada permite ventanas de hasta 256K tokens, suficientes para contratos completos con anexos, extrayendo clausulas y partes implicadas en JSON.
-- Enriquecimiento de catalogo de productos: a partir de imagenes y fichas tecnicas se extraen atributos normalizados (material, dimensiones, compatibilidad) siguiendo un esquema comun para alimentar un buscador facetado.
-- Extraccion de entidades en textos regulatorios o cientificos: el modelo puede devolver listas tipadas de entidades y relaciones con un esquema predefinido, integrable en un pipeline de ingestion documental.
-- Despliegue en local para sectores con requisitos de privacidad: al ejecutarse con llama.cpp en hardware propio (RTX 3090, DGX Spark, Mac Studio), los documentos sensibles no salen de la infraestructura del cliente, algo critico en banca, seguros o sanidad.
-- Prototipado rapido de APIs de extraccion: llama-server expone un endpoint compatible con OpenAI, lo que permite sustituir un servicio en la nube por este modelo sin reescribir el cliente.
+- Extraccion de campos de facturas y recibos: el modelo recibe la imagen del documento y un JSON schema con los campos a poblar (fecha, emisor, base imponible, IVA, total) y devuelve JSON valido via `response_format`, eliminando el parseo posterior.
+- Digitalizacion de formularios en papel: con el mmproj de vision y 32K de contexto en Q4_K_M, se pueden procesar formularios escaneados de varias paginas en una sola pasada y mapear cada campo a un esquema fijo.
+- Procesamiento de contratos y documentos legales: la ventana de 128K con Q8_0 en 48 GB permite extraer clausulas, partes y fechas de documentos largos manteniendo coherencia entre secciones.
+- Enriquecimiento de datos tabulares desde texto libre: pasar descripciones de producto o resenas a un esquema JSON con atributos normalizados (categoria, precio, marca, valoracion) para alimentar una base de datos.
+- Clasificacion y routing con salida tipada: usar JSON schema con un campo enum para clasificar tickets de soporte o correos por departamento y prioridad, con salida directamente consumible por un orquestador.
+- Extraccion de entidades en pipelines de informacion financiera: convertir informes o extractos en registros estructurados con importes, fechas y contrapartes, aprovechando la cuantizacion Q6_K en 32 GB para volumen alto con 64K de contexto.
+- Integracion en flujos de agentes con llama-server: exponer el modelo como endpoint compatible y forzar respuestas JSON en cada paso de un pipeline multi-etapa de extraccion y validacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor solo publica metricas de fidelidad de cuantizacion frente a la inferencia en f32:
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card solo reporta metricas de fidelidad de la cuantizacion: KL medio y acuerdo top-1 frente a inferencia en f32 sobre pesos BF16, medidos en texto mixto.
 
-| Quant | Tamano | KL media (texto mixto) | Top-1 |
+| Cuantizacion | Tamano | KL medio (texto mixto) | Top-1 |
 |---|---:|---:|---:|
-| Q8_0 | 28,62 GB | 0,0100 | 98,25% |
-| Q6_K | 22,11 GB | 0,0161 | 97,35% |
-| Q5_K_M | 19,36 GB | 0,0237 | 95,97% |
-| Q4_K_M | 16,78 GB | 0,0518 | 93,93% |
-| Q4_K_S | 15,63 GB | 0,0566 | 93,55% |
-| IQ4_XS | 15,35 GB | 0,0611 | 92,42% |
-| Q3_K_M | 13,55 GB | 0,1333 | 89,36% |
-| IQ3_M | 12,82 GB | 0,1393 | 88,59% |
-| Q2_K | 11,10 GB | 0,2348 | 84,86% |
+| Xylolabs Q8_0 | 28,62 GB | 0,0100 | 98,25% |
+| Xylolabs Q6_K | 22,11 GB | 0,0161 | 97,35% |
+| Xylolabs Q5_K_M | 19,36 GB | 0,0237 | 95,97% |
+| Xylolabs Q4_K_M | 16,78 GB | 0,0518 | 93,93% |
+| Xylolabs Q4_K_S | 15,63 GB | 0,0566 | 93,55% |
+| Xylolabs IQ4_XS | 15,35 GB | 0,0611 | 92,42% |
+| Xylolabs Q3_K_M | 13,55 GB | 0,1333 | 89,36% |
+| Xylolabs IQ3_M | 12,82 GB | 0,1393 | 88,59% |
+| Xylolabs Q2_K | 11,10 GB | 0,2348 | 84,86% |
 
 ## Requisitos de hardware
 
-- VRAM estimada: desde 11,1 GB (Q2_K) hasta 28,6 GB (Q8_0) solo para los pesos; hay que sumar el proyector visual de 931 MB y el espacio para la cache KV segun contexto.
-- RTX 4090 o RTX 3090 (24 GB): Q4_K_M con 32K de contexto.
-- RTX 5090 (32 GB): Q6_K con 64K de contexto.
-- RTX 6000 Ada o dos GPU de 24 GB (48 GB): Q8_0 con 128K de contexto.
-- H100 (80 GB), RTX PRO 6000 Blackwell (96 GB), DGX Spark (128 GB unificada), Mac Studio M5 Max (128 GB), B200 (192 GB), Mac Studio M5 Ultra (256 y 512 GB), B300 (288 GB): Q8_0 con 256K de contexto.
-- Cabe en GPU de consumo: si, en RTX 3090, 4090 y 5090 con los quants Q4 y Q6.
-- Opciones de despliegue: llama.cpp (llama-server, llama-cli) con build e4b620af1 o posterior; requiere `--jinja`, `-ngl 99` y el fichero `--mmproj` para vision.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: entre 11,10 GB (Q2_K) y 28,62 GB (Q8_0) solo para pesos; hay que anadir el KV cache segun contexto y el mmproj de vision en BF16.
+- Recomendaciones de la model card por memoria: 24 GB con Q4_K_M (16,8 GB) y 32K de contexto; 32 GB con Q6_K (22,1 GB) y 64K; 48 GB con Q8_0 (28,6 GB) y 128K.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX A6000 para las variantes Q8_0 y contextos largos; RTX 4090 (24 GB) o RTX 3090 para Q4_K_M con 32K.
+- Cabe en GPU de consumo: si, en RTX 4090/3090 con Q4_K_M o inferiores; las variantes Q2_K e IQ3_M (11-13 GB) pueden caber en GPUs de 16 GB.
+- Opciones de despliegue: llama.cpp (llama-server y llama-cli), con `--jinja` y `-ngl 99`; requiere llama.cpp e4b620af1 o posterior. No se mencionan otras opciones (vLLM, Ollama, TGI) en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| Clairic GGUF (este) | 26,9B | hasta 256K segun hardware | GGUF + mmproj | Apache 2.0 | Multimodal, extraccion estructurada con JSON schema |
-| Cloudflare/clairic (original) | 26,9B | no disponible | safetensors (presumible) | Apache 2.0 | Incluye cabeza de extraccion tipada y bloque de prediccion multi-token |
-| Qwen/Qwen3.8-27B (base) | 27B | no disponible | no disponible | no disponible | Modelo generalista del que deriva el fine-tune |
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la informacion proporcionada. La unica referencia directa es el modelo base Cloudflare/clairic (27B, licencia Apache 2.0), del que esta distribucion es una conversion cuantizada; el modelo original incluye la cabeza de extraccion tipada y el bloque de prediccion multi-token que no aparecen en los GGUF.
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada, por lo que la comparativa se limita a parametros, contexto y licencia.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Xylolabs/clairic-GGUF | 27B | 32K-128K segun cuantizacion | Apache 2.0 | GGUF | Cuantizaciones Q2_K a Q8_0 con mmproj BF16 |
+| Cloudflare/clairic | 27B | no disponible | Apache 2.0 | no disponible | Modelo base; incluye cabeza de extraccion tipada y bloque MTP |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | Sin datos en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Al omitirse la cabeza de extraccion tipada de Cloudflare, la garantia de estructura depende del esquema JSON pasado en la peticion y del motor llama.cpp; no equivale al comportamiento del checkpoint original.
-- El bloque de prediccion multi-token no esta incluido, por lo que no se puede aprovechar esa optimizacion de decodificacion.
-- Riesgo de alucinacion inherente a los modelos generativos, especialmente en extraccion de campos ausentes en el documento; conviene validar la salida contra el esquema y aplicar reglas de negocio.
-- Los quants por debajo de Q4_K_M degradan notablemente la fidelidad (Q3_K_M baja a 89,36% de top-1 y Q2_K a 84,86%), lo que puede afectar a la precision de la extraccion.
-- No se especifican los idiomas soportados; el rendimiento en castellano no esta documentado.
+- La cabeza de extraccion tipada de Cloudflare y el bloque de prediccion multi-token no estan en estos ficheros: la extraccion estructurada depende del JSON schema pasado en la peticion, no de componentes internos del checkpoint original.
+- Las cuantizaciones bajas degradan notablemente la fidelidad: Q2_K cae al 84,86% de acuerdo top-1 y Q3_K_M/IQ3_M al 88-89%, frente al 98,25% de Q8_0; no se recomiendan para extraccion sensible a errores.
+- Riesgo de alucinacion en campos extraidos: al ser un modelo generativo con salida JSON, puede inventar valores ausentes en el documento si el esquema no lo impide; conviene validar con reglas o campos opcionales.
+- Idiomas soportados no documentados: no hay garantia de rendimiento multilingue mas alla de lo que herede de Qwen/Qwen3.8-27B.
 - Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Licencia Apache 2.0 permite uso comercial, pero se recomienda revisar el fichero LICENSE del repositorio y las condiciones del modelo base Qwen.
-- Requiere una build concreta de llama.cpp (e4b620af1 o posterior); versiones anteriores pueden fallar con la plantilla de chat o el proyector visual.
-- El repositorio ocupa 156,9 GB y contiene todos los quants; descargar solo el fichero necesario.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base y el fine-tune de Cloudflare pueden tener condiciones adicionales no detalladas en esta model card.
+- Requiere llama.cpp e4b620af1 o posterior; versiones anteriores pueden no soportar correctamente la plantilla o el mmproj.
+- El repo completo ocupa 156,9 GB; descargar solo la cuantizacion necesaria y el mmproj.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Xylolabs/clairic-GGUF
+- Hugging Face: https://huggingface.co/Xylolabs/clairic-GGUF
 - Modelo base: https://huggingface.co/Cloudflare/clairic
-- Modelo del que deriva el fine-tune: https://huggingface.co/Qwen/Qwen3.8-27B
-- Repositorio de Xylolabs (herramientas de cuantizacion): https://github.com/XylolabsInc/tensix-bfp-gptq
-- Graficas de KL: https://huggingface.co/Xylolabs/clairic-GGUF/resolve/main/kl-dark.png
-- Graficas de top-1: https://huggingface.co/Xylolabs/clairic-GGUF/resolve/main/top1-dark.png
+- Modelo Qwen base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Repositorio de assets de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq

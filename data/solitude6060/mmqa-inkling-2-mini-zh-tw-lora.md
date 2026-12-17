@@ -2,86 +2,100 @@
 
 ## Resumen
 
-mmqa-inkling-2-mini-zh-tw-lora es un adaptador LoRA de rango 16 entrenado sobre el modelo multimodal Inkling-2-Mini (en su revisión cuantizada a 4 bits de Unsloth) para responder preguntas en chino tradicional sobre un documento de Wikipedia proporcionado, ya sea su texto, su imagen o ambos. Lo desarrolla el usuario solitude6060 y se publica bajo licencia CC-BY-SA-4.0, heredada de la licencia del conjunto de datos de entrenamiento.
+mmqa-inkling-2-mini-zh-tw-lora es un adaptador LoRA de rango 16 desarrollado por el usuario solitude6060 sobre el modelo multimodal Inkling-2-Mini en su variante cuantizada a 4 bits (unsloth/Inkling-2-Mini-unsloth-bnb-4bit). Su proposito concreto es responder preguntas en chino tradicional sobre un documento de Wikipedia proporcionado, ya sea su texto, su imagen o ambos, con respuestas fundamentadas exclusivamente en ese documento. Se entrena sobre el conjunto ysh1257/multimodal-ir-zh-tw-qa y se selecciona en el paso 1095 del optimizador por minima perdida de desarrollo (0.5113).
 
-El adaptador resuelve un problema acotado: el ajuste fino de un modelo multimodal para question answering anclado a documento (document-grounded QA) en chino tradicional, con énfasis en la capacidad de rechazo cuando la respuesta no está en el contexto. Según la model card, el ajuste eleva el F1 de caracteres en desarrollo de 0,51735 a 0,67997 y el F1 de rechazo de 0,63142 a 0,98759, siempre con el documento fuente dorado suministrado.
+El adaptador no modifica la torre de vision, el proyector, los embeddings ni la cabeza de salida: solo entrena proyecciones del modelo de lenguaje, con lo que el repo ocupa 1,6 GB y el entrenamiento cupo en una unica RTX 4090. La relevancia practica esta en el salto medido sobre el modelo base en tareas de QA documental multimodal en chino tradicional: en el split de test oficial, el Token F1 pasa de 0.551 a 0.740 y la tasa de respuestas juzgadas como incorrectas cae de 0.135 a 0.019, manteniendo un impacto minimo en benchmarks generales (TMMLU+ -0.32 pp, VisTW-MCQ -1.15 pp).
 
-Es relevante como ejemplo de adaptación de bajo coste (una sola RTX 4090, QLoRA, 2 épocas) de un modelo multimodal a una tarea y un idioma específicos, con una metodología de selección de checkpoint por pérdida de desarrollo y una separación document-level entre entrenamiento y desarrollo. No obstante, el alcance es limitado: no hay evaluación sobre documentos recuperados por un sistema de retrieval ni puntuaciones publicadas en test oficial.
+La ficha se limita a los datos publicados en la model card y en los metadatos de Hugging Face; los parametros totales del modelo base y la longitud de contexto nativa no figuran en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre modelo base multimodal Inkling-2-Mini; arquitectura interna del base no disponible en la informacion proporcionada |
-| Parametros totales | No disponible (el adaptador LoRA no declara recuento; el base no lo especifica en la informacion) |
-| Parametros activos | No disponible (no se indica que el base sea MoE) |
-| Longitud de contexto | Presupuesto de entrada de 4.096 tokens para el contexto del documento durante el entrenamiento; longitud de contexto nativa del base no disponible |
-| Tipos de cuantizacion | Base en 4-bit NormalFloat con doble cuantizacion (QLoRA); computo en BF16; el adaptador se distribuye en safetensors |
+| Arquitectura | Adaptador LoRA (PEFT) sobre modelo base multimodal image-text-to-text; rango 16, alpha 32, dropout 0, aplicado a proyecciones del modelo de lenguaje |
+| Parametros totales | No disponible (adaptador LoRA; el modelo base no detalla su numero de parametros en la informacion proporcionada) |
+| Parametros activos | No disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | Presupuesto de entrada de 4.096 tokens durante el entrenamiento; longitud nativa del modelo base no disponible |
+| Tipos de cuantizacion | Base en 4-bit NormalFloat con doble cuantizacion (BNB, via Unsloth); computo en BF16; adaptador en safetensors |
 | Idiomas soportados | Chino (zh), con enfasis en chino tradicional |
-| Licencia | CC-BY-SA-4.0 (el modelo base es Apache-2.0) |
-| Formato de pesos | safetensors (adapter_model.safetensors) |
+| Licencia | CC-BY-SA-4.0 (modelo base Apache-2.0; datos de entrenamiento CC-BY-SA-4.0) |
+| Formato de pesos | safetensors (adapter_model.safetensors, SHA-256 27d7870ebe5ea2dcf36a01c799b85bc9c451b1598ce7f351ee3325e8568604e4) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16, alpha 32 y dropout 0, aplicado sobre las proyecciones de lenguaje indicadas en adapter_config.json del modelo base unsloth/Inkling-2-Mini-unsloth-bnb-4bit. El entrenamiento emplea QLoRA: pesos base en 4-bit NormalFloat con doble cuantizacion, computo en BF16, carga mediante Unsloth y Transformers Trainer. Se trata de un adaptador de lenguaje sobre un modelo multimodal, por lo que conserva la capacidad de procesar imagen y texto del base.
+El adaptador se entrena con QLoRA: los pesos del modelo base se cargan en 4-bit NormalFloat con doble cuantizacion, el computo se hace en BF16 y se usa la carga de Unsloth junto con el Trainer de Transformers. El LoRA tiene rango 16, alpha 32 y dropout 0, y se aplica unicamente a las proyecciones del modelo de lenguaje listadas en adapter_config.json; la torre de vision, el proyector, los embeddings y la cabeza de salida permanecen congelados. La perdida se calcula solo sobre los tokens de respuesta y el fin de turno.
 
-Los datos proceden de 8.752 filas de entrenamiento del split oficial de ysh1257/multimodal-ir-zh-tw-qa, con un conjunto de desarrollo de 989 filas provenientes de 178 documentos de entrenamiento apartados mediante split a nivel de documento (semilla 42). El esquema fue de 2 épocas, 2.188 actualizaciones del optimizador, 8 ejemplos por actualización mediante acumulación de gradiente, tasa de aprendizaje máxima 1e-4, calentamiento lineal de 219 pasos, decaimiento coseno a 0 y norma máxima de gradiente 1.0. La pérdida se calcula solo sobre los tokens de respuesta y el token de fin de turno. La entrada se limita a 4.096 tokens de contexto y las imágenes se redimensionan a un máximo de 280 tokens visuales. La selección de checkpoint se hizo por pérdida de desarrollo cada 219 pasos, publicándose el mínimo (paso 1095, pérdida 0.5113). Todo el entrenamiento se ejecutó en una única NVIDIA RTX 4090.
+El entrenamiento usa 8.752 filas de ajuste del split oficial de train y reserva 989 filas de 178 documentos no vistos para desarrollo (split a nivel de documento, semilla 42). Se ejecutan 2 epocas, 2.188 actualizaciones del optimizador, 8 ejemplos por actualizacion mediante acumulacion de gradiente, tasa de aprendizaje maxima 1e-4, warm-up lineal de 219 pasos y decaimiento coseno hasta 0, con norma maxima de gradiente 1.0. La seleccion del checkpoint se hace por perdida de desarrollo cada 219 pasos. La entrada admite un presupuesto de contexto de 4.096 tokens y las imagenes se redimensionan a un maximo de 280 tokens visuales. Todo el entrenamiento se ejecuto en una sola NVIDIA RTX 4090. Los splits oficiales de test y held_out no se usaron para el ajuste ni para la seleccion del checkpoint.
 
 ## Capacidades
 
-- Respuesta a preguntas en chino tradicional anclada a un documento de Wikipedia suministrado, usando su texto, su imagen o ambos.
-- Rechazo explícito cuando la respuesta no figura en el documento, mediante la respuesta pautada «提供的資料沒有提到……」 y una breve explicación de la información faltante.
-- Procesamiento multimodal imagen-texto (pipeline image-text-to-text), heredado del modelo base.
-- Formato de entrada estructurado con título, cuerpo del documento y pregunta.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso en la información disponible.
-- Capacidad multilingüe limitada al chino (zh) según la model card; no se declaran otros idiomas.
+- Respuesta a preguntas en chino tradicional fundamentada en un documento proporcionado (texto, imagen o ambos).
+- Procesamiento de entradas multimodales image-text-to-text: acepta una imagen antes del texto de la pregunta para ejemplos visuales.
+- Manejo de preguntas sin respuesta en el documento: el adaptador aprende a rechazar explicitamente (Refusal F1 de 0.988 en desarrollo y 0.997 en test oficial).
+- Formato de chat multimodal nativo del modelo base, con un mensaje de sistema especifico que instruye a responder solo con la informacion aportada.
+- Generacion de respuestas cortas y largas (hasta 512 tokens nuevos con decodificacion greedy en las evaluaciones).
+- Capacidades generales heredadas del modelo base en chino tradicional (evaluadas con TMMLU+ y VisTW-MCQ), aunque ligeramente degradadas.
+- No se documenta soporte de tool calling, function calling, modo de razonamiento explicito ni capacidades de audio en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente de consulta sobre artículos de Wikipedia en chino tradicional: el adaptador recibe el texto del artículo y la pregunta del usuario y genera una respuesta extractiva anclada al documento, con rechazo cuando la información no está presente, lo que reduce respuestas inventadas en dominios enciclopédicos.
-- Verificación de afirmaciones contra una fuente documental: dado un documento y una afirmación, el modelo puede formular la respuesta respaldada por el texto o indicar la ausencia de evidencia, útil en flujos de fact-checking interno.
-- Preguntas sobre el contenido de una imagen dentro de un documento: al aceptar imagen y texto, permite responder cuestiones sobre figuras, mapas o tablas ilustrativas de un artículo cuando el texto no basta.
-- Atención al cliente sobre documentación propia: con el documento de producto o la FAQ como contexto, el adaptador puede responder en chino tradicional y rechazar consultas fuera de la base documental, aunque requeriría evaluación sobre documentos recuperados, no evaluada en esta ficha.
-- Generación de pares pregunta-respuesta anclados para curación de datos: el modelo puede emplearse para redactar respuestas de referencia a partir de documentos y preguntas existentes, con revisión humana posterior.
-- Prototipado de sistemas RAG en chino tradicional: sirve como componente de generación en un pipeline de recuperación más generación, siempre que se valide el comportamiento con documentos recuperados, ya que las métricas publicadas asumen el documento dorado.
-- Investigación sobre rechazo y calibración: el salto en F1 de rechazo (0,63142 a 0,98759) lo hace útil como caso de estudio de cómo el ajuste fino con instrucciones de abstención mejora la negativa a responder.
+- Atencion al cliente sobre documentacion corporativa: el adaptador responde preguntas de usuarios en chino tradicional citando solo el documento aportado (politicas, manuales, fichas de producto), con rechazo explicito cuando la respuesta no esta en el texto, gracias al Refusal F1 de 0.997 en test oficial.
+- QA sobre articulos de Wikipedia en chino tradicional: el caso de uso original del dataset; el modelo responde preguntas sobre el texto del articulo y sobre las imagenes incluidas, con Token F1 de 0.740 en el test oficial.
+- Asistencia a la lectura de documentos con imagenes: preguntas sobre diagramas, fotografias o ilustraciones de un documento junto con su texto, aprovechando la entrada multimodal con hasta 280 tokens visuales por imagen.
+- Verificacion documental en flujos de compliance: dado un contrato o normativa y una pregunta concreta, el modelo devuelve una respuesta extractiva o un rechazo justificado, lo que reduce el riesgo de respuestas inventadas (tasa de respuestas juzgadas incorrectas del 1.9% en test).
+- Extraccion de respuestas cortas para pipelines de indexacion: la metrica de short-answer token F1 (0.345 en test oficial) indica que el adaptador puede alimentar sistemas de respuesta breve sobre campos concretos, aunque con margen de mejora.
+- Prototipado de asistentes de estudio o consulta para usuarios de chino tradicional: el modelo cabe en una GPU de consumo y puede desplegarse en local para experimentar con QA documental multimodal sin infraestructura de datacenter.
+- Evaluacion comparativa de tecnicas LoRA/QLoRA: el adaptador y su configuracion reproducible (rango 16, alpha 32, 2 epocas, 1e-4) sirven como referencia para investigar ajuste fino eficiente de modelos multimodales.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card, con el mismo checkpoint base y las mismas entradas, decodificación greedy y un máximo de 512 tokens nuevos, siempre con el documento fuente dorado suministrado. Conjunto de desarrollo de 989 preguntas:
+Resultados de QA documental con el documento fuente oro proporcionado, decodificacion greedy y un maximo de 512 tokens nuevos, comparando el mismo checkpoint base con el adaptador desactivado y activado:
 
-| Metrica (desarrollo) | Baseline | Ajustado |
-|---|---:|---:|
-| F1 de caracteres | 0,51735 | 0,67997 |
-| F1 de rechazo | 0,63142 | 0,98759 |
+| Split | Version | Token F1 | Character F1 | Short-answer token F1 | LLM judge: correcto | LLM judge: incorrecto | Refusal F1 |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Desarrollo (989 preguntas) | Base, adaptador off | 0.514 | 0.517 | 0.222 | 0.649 | 0.179 | 0.631 |
+| Desarrollo (989 preguntas) | Este adaptador | 0.676 | 0.680 | 0.347 | 0.722 | 0.037 | 0.988 |
+| Test oficial (734 preguntas) | Base, adaptador off | 0.551 | 0.561 | 0.250 | 0.711 | 0.135 | 0.702 |
+| Test oficial (734 preguntas) | Este adaptador | 0.740 | 0.746 | 0.345 | 0.838 | 0.019 | 0.997 |
+| Held_out oficial (1.000 preguntas) | Base, adaptador off | 0.508 | 0.516 | 0.222 | 0.619 | 0.158 | 0.567 |
+| Held_out oficial (1.000 preguntas) | Este adaptador | 0.678 | 0.684 | 0.334 | 0.706 | 0.034 | 0.980 |
 
-No se han publicado resultados en los splits oficiales de test ni held_out en la información disponible. Tampoco se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) para este adaptador.
+Validacion publica en benchmarks de opcion multiple, mismo checkpoint base con adaptador desactivado y activado:
+
+| Benchmark | Preguntas | Base | Este adaptador | Cambio (pp) | Incorrecto -> correcto | Correcto -> incorrecto | Error estandar emparejado (pp) | Cambio macro por materia (pp) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| TMMLU+ | 2202 | 66.98% | 66.67% | -0.32 | 104 | 111 | 0.67 | -0.76 |
+| VisTW-MCQ | 869 | 64.44% | 63.29% | -1.15 | 59 | 69 | 1.3 | -0.55 |
+
+Notas de evaluacion segun la model card: Token F1 usa segmentacion mixta como en CMRC 2018 (cada caracter Han es un token, cada secuencia latina o de digitos es un token) y F1 de bolsa de tokens frente a la respuesta de referencia completa; Character F1 es el F1 de solapamiento de caracteres del scorer del proyecto; Short-answer token F1 se calcula frente al campo answer_short y excluye preguntas sin respuesta; el juez LLM es Claude Haiku 5.5 con rubrica de tres niveles (correcto, parcialmente correcto, incorrecto); Refusal F1 mide la decision de rechazo en preguntas sin respuesta.
 
 ## Requisitos de hardware
 
-- El adaptador en sí ocupa aproximadamente 1,6 GB en el repositorio; el consumo real lo determina el modelo base en 4 bits.
-- Entrenamiento validado en una única NVIDIA RTX 4090, lo que indica que la inferencia con el base cuantizado a 4 bits cabe en GPU de consumo con suficiente VRAM; la VRAM exacta necesaria no está disponible.
-- Para servir el base en 4 bits se recomienda una GPU con al menos 16-24 GB de VRAM, aunque la cifra concreta no se especifica en la información proporcionada.
-- Opciones de despliegue: PEFT con Transformers (cargando el adaptador sobre el base de Unsloth), y potencialmente vLLM o TGI si soportan el base multimodal y la cuantización 4-bit; llama.cpp y Ollama no están documentados para este base en la información disponible.
-- Latencia y throughput no disponibles.
+- VRAM estimada: no disponible de forma explicita. El repo del adaptador ocupa 1,6 GB; el modelo base cuantizado a 4 bits debe cargarse adicionalmente segun la revision exacta enlazada (unsloth/Inkling-2-Mini-unsloth-bnb-4bit).
+- GPU recomendadas para inferencia: no disponibles en la informacion proporcionada; el entrenamiento se realizo en una unica NVIDIA RTX 4090, lo que indica que el ajuste cupo en 24 GB de VRAM con cuantizacion 4-bit.
+- Cabe en GPU de consumo: si, el entrenamiento completo se ejecuto en una RTX 4090; no se documentan pruebas en GPUs de menor VRAM.
+- Opciones de despliegue: la model card solo describe el uso via PEFT junto al checkpoint base de 4 bits; no se mencionan vLLM, llama.cpp, Ollama ni TGI. El formato safetensors del adaptador es compatible con el ecosistema Transformers/PEFT.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye comparaciones con otros adaptadores o modelos de QA multimodal en chino tradicional, ni datos de modelos alternativos de la misma categoría.
+No se dispone de datos de otros adaptadores o modelos comparables en la informacion proporcionada. Como referencia interna, la model card compara el adaptador frente a su propio modelo base (mismo checkpoint, adaptador desactivado): en test oficial, Token F1 0.740 frente a 0.551, LLM judge correcto 0.838 frente a 0.711, y Refusal F1 0.997 frente a 0.702, con una degradacion de -0.32 pp en TMMLU+ y -1.15 pp en VisTW-MCQ.
 
 ## Limitaciones y advertencias
 
-- Todas las métricas se obtuvieron con el documento dorado suministrado; no se evaluó el rendimiento sobre documentos recuperados por un sistema de retrieval, lo que limita su validez en pipelines RAG reales.
-- Un solo seed de entrenamiento y sin intervalos de confianza publicados.
-- Las preguntas y respuestas de referencia fueron generadas y filtradas por modelos de lenguaje sobre documentos de Wikipedia; las puntuaciones miden la concordancia con esas referencias, no con anotación humana independiente.
-- Las puntuaciones de test oficial y held_out están pendientes de publicación.
-- El adaptador está orientado al chino (zh) y específicamente al chino tradicional; no se declara soporte de otros idiomas.
-- Licencia CC-BY-SA-4.0: impone obligaciones de atribución y de compartir bajo la misma licencia las obras derivadas, lo que puede condicionar el uso comercial; debe revisarse antes de integrarlo en productos propietarios. El texto e imágenes de Wikipedia del conjunto de datos tienen sus propios términos de atribución.
-- Riesgo de alucinación no cuantificado fuera del conjunto de desarrollo; el alto F1 de rechazo en desarrollo no garantiza el mismo comportamiento con documentos recuperados o dominios distintos.
-- Sesgos conocidos no documentados en la información disponible.
+- Todas las puntuaciones se obtuvieron con el documento fuente oro proporcionado; no se evaluo el comportamiento del adaptador sobre documentos recuperados por un sistema de retrieval.
+- Un unico entrenamiento con una sola semilla; no se reportan intervalos de confianza en la model card (los intervalos bootstrap por documento para Character F1 estan en el repositorio del proyecto).
+- Las preguntas y respuestas de referencia fueron generadas y filtradas por modelos de lenguaje sobre documentos de Wikipedia; las metricas miden acuerdo con esas referencias, no con anotaciones humanas.
+- El juez LLM es un unico modelo ejecutado sin calibracion humana.
+- La validacion publica en TMMLU+ y VisTW-MCQ muestra pequenas caidas (-0.32 pp y -1.15 pp) y, segun el autor, no establece retencion en otras tareas.
+- Licencia CC-BY-SA-4.0: el uso comercial es posible pero exige atribucion y compartir bajo la misma licencia las obras derivadas; el texto e imagenes de Wikipedia del dataset tienen sus propios terminos de atribucion.
+- El modelo esta orientado exclusivamente al chino tradicional; no se documenta rendimiento en otros idiomas.
+- El presupuesto de contexto usado en entrenamiento es de 4.096 tokens y las imagenes se limitan a 280 tokens visuales; entradas mas largas o imagenes de mayor resolucion quedan fuera de las condiciones evaluadas.
+- No se documentan mitigaciones de sesgo ni evaluaciones de seguridad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/solitude6060/mmqa-inkling-2-mini-zh-tw-lora
-- Modelo base: https://huggingface.co/unsloth/Inkling-2-Mini-unsloth-bnb-4bit/tree/22035f8bf3fd71a588d78591f8b3ec45c0994524
-- Conjunto de datos: https://huggingface.co/datasets/ysh1257/multimodal-ir-zh-tw-qa/tree/37dc3a69f2daab2f2b2fecebf5a9f97080f7ba5a
+- Modelo base (revision 4-bit): https://huggingface.co/unsloth/Inkling-2-Mini-unsloth-bnb-4bit/tree/22035f8bf3fd71a588d78591f8b3ec45c0994524
+- Dataset de entrenamiento: https://huggingface.co/datasets/ysh1257/multimodal-ir-zh-tw-qa/tree/37dc3a69f2daab2f2b2fecebf5a9f97080f7ba5a
+- No se proporcionan otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.

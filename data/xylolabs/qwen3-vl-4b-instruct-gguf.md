@@ -2,56 +2,56 @@
 
 ## Resumen
 
-Qwen3-VL-4B-Instruct-GGUF es una coleccion de cuantizaciones GGUF del modelo multimodal Qwen3-VL-4B-Instruct desarrollado por el equipo Qwen de Alibaba. Este repositorio, publicado por Xylolabs, empaqueta el modelo base en formatos optimizados para `llama.cpp`, desde `Q2_K` hasta `Q8_0`, incluyendo variantes propias de cuantizacion IQ (IQ1_M a IQ4_NL) calibradas con imatrix. El objetivo es permitir el despliegue del modelo en hardware de consumo y estaciones de trabajo sin GPU de datacenter.
+Qwen3-VL-4B-Instruct-GGUF es un repositorio de cuantizaciones GGUF calibradas con imatrix del modelo multimodal Qwen/Qwen3-VL-4B-Instruct, publicado por Xylolabs. El modelo base, desarrollado por el equipo Qwen de Alibaba, es un transformer de 4.022.468.096 parametros (aproximadamente 4B) con capacidades de vision y lenguaje, disenado para tareas de generacion de texto, razonamiento y comprension de imagenes. Este repositorio ofrece versiones cuantizadas desde Q2_K hasta Q8_0 para su ejecucion en llama.cpp.
 
-El modelo base es un transformer de vision-lenguaje de aproximadamente 4.022 millones de parametros (4B) que combina un codificador visual con un decodificador de lenguaje de la familia Qwen3. Al estar cuantizado a GGUF, conserva las capacidades multimodales del original (texto e imagen) siempre que se cargue el proyector multimodal `mmproj` correspondiente.
+La relevancia de esta publicacion radica en que permite desplegar un modelo vision-language de 4B en hardware de consumo y Apple Silicon, con cuantizaciones que van desde 1,67 GB (Q2_K) hasta 4,28 GB (Q8_0), manteniendo una fidelidad medida frente a la referencia BF16. El repositorio incluye metricas de divergencia KL y acuerdo top-1 sobre WikiText-2 y texto held-out, lo que facilita la seleccion de la cuantizacion segun el compromiso entre tamano y precision.
 
-La relevancia actual radica en que ofrece una via practica para ejecutar un VLM de 4B en local con `llama.cpp`, con tamanos de archivo que van desde 1,05 GB (IQ1_S) hasta 4,28 GB (Q8_0), y con evaluaciones de divergencia KL frente a la referencia BF16 publicadas por el autor de la cuantizacion.
+El modelo se distribuye bajo licencia Apache 2.0, lo que permite uso comercial, y el repositorio acumula 16.506 descargas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer vision-lenguaje (modelo base Qwen3-VL-4B-Instruct) |
-| Parametros totales | 4.022.468.096 (aprox. 4B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32K segun tabla de hardware del autor; contexto nativo del modelo base no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | Q2_K, Q3_K_M, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_M, Q6_K, Q8_0, IQ4_NL, IQ3_M, IQ3_S, IQ3_XXS, IQ2_M, IQ2_S, IQ2_XS, IQ2_XXS, IQ1_S, IQ1_M; proyector mmproj en BF16 y Q8_0 |
+| Arquitectura | Transformer (modelo base Qwen3-VL-4B-Instruct, multimodal vision-language) |
+| Parametros totales | 4.022.468.096 |
+| Parametros activos | no disponible (no es MoE segun los metadatos) |
+| Longitud de contexto | hasta 32K segun la model card (en configuracion Q8_0 con 24 GB+ de VRAM) |
+| Tipos de cuantizacion | Q2_K, Q3_K_M, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_M, Q6_K, Q8_0 (calibradas con imatrix); proyector multimodal mmproj en BF16 y Q8_0 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (para llama.cpp); proyectores mmproj en GGUF |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena un modelo nuevo: cuantiza el checkpoint `Qwen/Qwen3-VL-4B-Instruct` (revision `ebb281ec`) al formato GGUF. La arquitectura subyacente es un transformer multimodal de la familia Qwen3-VL, con un codificador visual acoplado a un decodificador de lenguaje; el modelo base incorpora las innovaciones de la serie Qwen3-VL, aunque la model card de esta cuantizacion no detalla la composicion del dataset ni el proceso de alineacion (RLHF/DPO) del original.
+El modelo base Qwen3-VL-4B-Instruct es un transformer multimodal de aproximadamente 4B de parametros que combina un codificador de vision con un modelo de lenguaje para tareas de comprension de imagen y generacion de texto. El repositorio de Xylolabs no aporta detalles sobre el entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO), por lo que esos datos no estan disponibles en la informacion proporcionada.
 
-La aportacion tecnica del repositorio es la calibracion con imatrix de las cuantizaciones y la publicacion de metricas de fidelidad frente a la referencia BF16: divergencia KL media y acuerdo top-1 sobre WikiText-2 y un corpus de prosa reservado. Las variantes por debajo de 4,5 bits por peso (IQ1, IQ2, IQ3) se marcan como "pending" y estan pensadas para entornos con memoria limitada.
+La innovacion tecnica de este repositorio concreto es el proceso de cuantizacion calibrada con imatrix (importance matrix), que ajusta los pesos cuantizados segun la importancia de cada parametro. La model card reporta metricas de fidelidad frente a la referencia BF16 GGUF: la divergencia KL media y el acuerdo top-1 sobre WikiText-2 y texto held-out. Ademas, se proporciona un proyector multimodal (mmproj) en BF16 y Q8_0 para habilitar la entrada de imagenes con `llama-mtmd-cli`.
 
 ## Capacidades
 
-- Generacion de texto conversacional en modo instruct.
-- Comprension de imagenes combinada con texto (multimodal), requiriendo el archivo `mmproj` en BF16 o Q8_0.
-- Razonamiento y respuesta a instrucciones heredados del modelo base Qwen3-VL-4B-Instruct.
-- Integracion con `llama.cpp` mediante `llama-cli`, `llama-mtmd-cli` y servidores compatibles con la API de endpoints.
-- Soporte de tool calling y function calling: no confirmado en la informacion proporcionada para esta cuantizacion.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generacion de texto conversacional y razonamiento, segun la pipeline text-generation y la etiqueta conversational.
+- Comprension de imagenes y entrada multimodal mediante el proyector mmproj (BF16 o Q8_0) con `llama-mtmd-cli`.
+- Soporte de cuantizacion para ejecucion en CPU, GPU y Apple Silicon a traves de llama.cpp.
+- Capacidades multilingues: no disponibles en los metadatos (el modelo base Qwen3-VL suele ser multilingue, pero no se confirma en la informacion proporcionada).
+- Tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
 - Modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente local de vision-lenguaje: con `llama-mtmd-cli` y el `mmproj` en Q8_0 (0,454 GB) o BF16 (0,839 GB), el modelo puede describir imagenes, responder preguntas sobre capturas o extraer texto de documentos en un portatil con GPU de consumo.
-- Procesamiento de documentacion tecnica: usar la variante Q5_K_M (2,89 GB) para resumir manuales con imagenes intercaladas manteniendo un 95,5% de acuerdo top-1 frente a BF16.
-- Clasificacion y etiquetado de imagenes en lotes: la variante Q4_K_M (2,50 GB) ofrece un equilibrio entre calidad (92,48% top-1 en WikiText-2) y huella de memoria para pipelines por lotes en una RTX 4090.
-- Despliegue en entornos con memoria muy limitada: las variantes IQ1_S (1,05 GB) o IQ2_XXS (1,247 GB) permiten ejecutar el modelo en dispositivos con poca VRAM o RAM, asumiendo perdida de fidelidad.
-- Prototipado de agentes multimodales: integrar el GGUF en `llama.cpp` como backend local para experimentar con flujos de razonamiento multi-paso sobre imagenes antes de pasar a un modelo mayor.
-- Chat de atencion al cliente con soporte de imagenes: el modelo puede gestionar conversaciones multi-turno donde el usuario adjunta capturas, con contexto de hasta 32K segun la tabla de hardware del autor.
-- Educacion y demostraciones offline: ejecutar el modelo en un Mac Studio o en una estacion sin conexion para demostraciones de IA multimodal sin dependencia de API externa.
+- Asistente conversacional local en Apple Silicon: el modelo en Q4_K_M (2,50 GB) o Q5_K_M (2,89 GB) cabe en Macs con memoria unificada y permite mantener conversaciones multi-turno con contexto de hasta 32K, sin depender de la nube.
+- Analisis de imagenes en el borde: usando `llama-mtmd-cli` con el proyector mmproj, se pueden procesar capturas de pantalla, documentos escaneados o fotos para extraer texto o describir contenido en equipos con GPU de 24 GB o Apple Silicon.
+- Prototipado rapido de aplicaciones vision-language: la cuantizacion Q8_0 (4,28 GB) ofrece un 98,22% de acuerdo top-1 con la referencia BF16, adecuada para validar pipelines multimodales antes de pasar a produccion con el modelo completo.
+- Generacion de codigo y asistencia tecnica en entornos con recursos limitados: la cuantizacion Q4_K_M mantiene un 92,48% de acuerdo top-1 y ocupa 2,50 GB, lo que permite integrarla en estaciones de trabajo modestas para autocompletado y explicacion de codigo.
+- Despliegue en servidores con multiples instancias: al ser GGUF y compatible con llama.cpp, se pueden levantar varias instancias del modelo Q4_K_M en una GPU de 24 GB para atender peticiones concurrentes de bajo coste.
+- Educacion e investigacion: el rango de cuantizaciones desde Q2_K (1,67 GB) hasta Q8_0 (4,28 GB) permite estudiar el impacto de la cuantizacion en la calidad del modelo con metricas objetivas de KL y top-1.
+- Clasificacion y resumen de documentos con componente visual: el modelo puede recibir imagenes de paginas y generar resumenes o extraer informacion estructurada, aprovechando la ventana de contexto de hasta 32K.
 
 ## Benchmarks y rendimiento
 
-El autor publica metricas de fidelidad de cuantizacion (divergencia KL media y acuerdo top-1 frente a BF16) sobre WikiText-2 y un corpus reservado. No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+La model card proporciona metricas de fidelidad de la cuantizacion frente a la referencia BF16 GGUF (divergencia KL media y acuerdo top-1) sobre WikiText-2 y texto held-out. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
-| Cuantizacion | Tamano | KL WikiText-2 | Top-1 WikiText-2 | KL held-out | Top-1 held-out |
+| Cuantizacion | Tamano | WikiText-2 KL | WikiText-2 top-1 | Held-out KL | Held-out top-1 |
 |---|---:|---:|---:|---:|---:|
 | Q2_K | 1,67 GB | 0,336552 | 76,05% | 0,353277 | 75,66% |
 | Q3_K_M | 2,08 GB | 0,109679 | 86,50% | 0,107540 | 86,75% |
@@ -64,25 +64,32 @@ El autor publica metricas de fidelidad de cuantizacion (divergencia KL media y a
 
 ## Requisitos de hardware
 
-- VRAM estimada: desde aproximadamente 1,05 GB (IQ1_S) hasta 4,28 GB (Q8_0) para los pesos; anadir el `mmproj` (0,454 GB en Q8_0 o 0,839 GB en BF16) si se usa entrada multimodal, mas la memoria del contexto KV.
-- GPU recomendadas segun el autor: RTX 4090/3090 (24 GB), RTX 5090 (32 GB), RTX 6000 Ada (48 GB), H100 (80 GB), RTX PRO 6000 (96 GB) y Mac Studio M5 Max (128 GB), todas con Q8_0 y contexto de 32K.
-- Cabe en GPU de consumo: si, practicamente cualquier GPU con 6 GB o mas puede ejecutar Q4_K_M; las variantes IQ1/IQ2 apuntan a entornos con menos de 4 GB.
-- Opciones de despliegue: `llama.cpp` (`llama-cli`, `llama-mtmd-cli`), servidores compatibles con la API de endpoints; Ollama, vLLM o TGI no se mencionan en la model card.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: entre 1,67 GB (Q2_K) y 4,28 GB (Q8_0) solo para los pesos; hay que sumar el proyector mmproj si se usa entrada multimodal y la memoria del contexto KV.
+- GPU recomendadas: la model card indica que el modelo cabe en GPUs de 24 GB o mas (por ejemplo, RTX 3090, RTX 4090, A5000, A100, H100) y en Apple Silicon Macs hasta 32K de contexto usando Q8_0.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas para cuantizaciones Q4_K_M y superiores; Q2_K y Q3_K_M pueden caber en GPUs de 4-6 GB.
+- Opciones de despliegue: llama.cpp (`llama-cli -hf Xylolabs/Qwen3-VL-4B-Instruct-GGUF:Q4_K_M`), `llama-mtmd-cli` para multimodal con `--mmproj`, y cualquier runtime compatible con GGUF (por ejemplo, Ollama o servidores basados en llama.cpp).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas directas con otros modelos en la informacion disponible. Como referencia de categoria, este modelo se situa en el segmento de VLM de 4B cuantizados a GGUF para ejecucion local, comparable en tamano a otros modelos de vision-lenguaje de 3-4B, pero no se dispone de datos de rendimiento comparativo en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Xylolabs/Qwen3-VL-4B-Instruct-GGUF | 4,02B | hasta 32K | Apache 2.0 | GGUF | Cuantizaciones Q2_K a Q8_0 calibradas con imatrix |
+| Qwen/Qwen3-VL-4B-Instruct (base) | 4,02B | no disponible en la informacion | Apache 2.0 | safetensors (presumible) | Modelo original sin cuantizar |
+| Otras cuantizaciones GGUF de Qwen3-VL-4B-Instruct | 4,02B | hasta 32K | Apache 2.0 | GGUF | No disponibles en la informacion proporcionada |
+
+No se dispone de datos de benchmarks comparativos con modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Las cuantizaciones por debajo de 4,5 bits por peso (IQ1, IQ2, IQ3) estan marcadas como "pending" y degradan notablemente la fidelidad; Q2_K baja al 76% de acuerdo top-1 frente a BF16.
-- La evaluacion publicada se limita a divergencia KL y top-1 sobre texto; no hay datos de rendimiento en tareas multimodales ni de razonamiento.
-- El modelo base puede alucinar y arrastrar sesgos de sus datos de entrenamiento; la cuantizacion agrava este riesgo en formatos de baja precision.
-- Para entrada multimodal es imprescindible cargar el archivo `mmproj` correspondiente; sin el, el modelo solo procesa texto.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3-VL-4B-Instruct.
-- El contexto de 32K indicado en la tabla de hardware es una recomendacion del autor; el contexto nativo del modelo base no se detalla en la informacion proporcionada.
-- No se dispone de informacion sobre idiomas soportados ni sobre tool calling verificado en esta cuantizacion.
+- La cuantizacion Q2_K presenta una fidelidad baja (76,05% de acuerdo top-1 en WikiText-2 y 0,336552 de KL), por lo que no es recomendable para tareas sensibles a la precision.
+- El modelo base es de 4B de parametros, por lo que su rendimiento en razonamiento complejo y conocimiento factual sera inferior al de modelos de mayor tamano; no hay benchmarks publicados en la informacion disponible para cuantificarlo.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones especificas de alucinacion para este repositorio.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Idiomas soportados: no disponibles en los metadatos; conviene verificar el comportamiento multilingue antes de usarlo en produccion con idiomas distintos del ingles o el chino.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se recomienda revisar las condiciones del modelo base Qwen/Qwen3-VL-4B-Instruct.
+- El contexto de hasta 32K se indica para Q8_0 en hardware de 24 GB o mas; en cuantizaciones menores o hardware con menos memoria el contexto efectivo puede reducirse.
+- El soporte multimodal requiere descargar y pasar el proyector mmproj; sin el, el modelo funciona solo como generador de texto.
 
 ## Enlaces
 

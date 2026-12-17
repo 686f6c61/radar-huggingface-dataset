@@ -5,7 +5,7 @@
   "author": "axiomorph-research",
   "url": "https://huggingface.co/axiomorph-research/Axiomorph-Chronos2-v2",
   "created_at": "2026-12-15T19:08:47.000Z",
-  "updated_at": "2026-12-16T08:00:48.000Z",
+  "updated_at": "2026-12-17T01:15:42.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 19,
   "trending_score": 0,
   "parameters": 119477664,
   "parameters_human": "119.5M",

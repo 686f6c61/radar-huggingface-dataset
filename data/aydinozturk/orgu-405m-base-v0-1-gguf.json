@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "aydinozturk/Orgu-405M-Base-v0.1-GGUF",
+  "slug": "aydinozturk-orgu-405m-base-v0-1-gguf",
+  "author": "aydinozturk",
+  "url": "https://huggingface.co/aydinozturk/Orgu-405M-Base-v0.1-GGUF",
+  "created_at": "2026-12-17T12:43:53.000Z",
+  "updated_at": "2026-12-17T12:45:16.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "tr"
+  ],
+  "tags": [
+    "gguf",
+    "llama",
+    "llama.cpp",
+    "turkish",
+    "causal-lm",
+    "text-generation",
+    "tr",
+    "base_model:aydinozturk/Orgu-405M-Base-v0.1",
+    "base_model:quantized:aydinozturk/Orgu-405M-Base-v0.1",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 405387520,
+  "parameters_human": "405.4M",
+  "storage_bytes": 812935296,
+  "storage_human": "813 MB",
+  "context_length": 2048,
+  "base_model": "aydinozturk/Orgu-405M-Base-v0.1",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

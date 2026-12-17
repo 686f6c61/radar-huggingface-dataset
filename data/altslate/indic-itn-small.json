@@ -5,7 +5,7 @@
   "author": "altslate",
   "url": "https://huggingface.co/altslate/indic-itn-small",
   "created_at": "2026-11-22T07:38:25.000Z",
-  "updated_at": "2026-12-11T13:54:25.000Z",
+  "updated_at": "2026-12-16T16:30:43.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

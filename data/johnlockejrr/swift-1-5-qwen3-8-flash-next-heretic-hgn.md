@@ -2,95 +2,88 @@
 
 ## Resumen
 
-Swift 1.5 Flash-Next Heretic HGN es una conversión comunitaria del checkpoint BF16 `jeffpeng3/Swift-1.5-Qwen3.8-Flash-Next-heretic` al formato de pesos propietario HGN v2, empleado por el servidor de inferencia halogen-flash-server sobre hardware AMD Strix Halo (arquitectura gfx1151). El modelo subyacente es un transformer de tipo mezcla de expertos (MoE) derivado de la arquitectura Qwen 3.8 Flash-Next, sometido a un post-entrenamiento Swift 1.5 y posteriormente "abliterado" mediante la técnica Heretic V2, que elimina deliberadamente el comportamiento de rechazo. El autor de la conversión es johnlockejrr, no vinculado a los proyectos upstream.
+Swift-1.5-Qwen3.8-Flash-Next-heretic-HGN es una cuantizacion de 4 bits del modelo jeffpeng3/Swift-1.5-Qwen3.8-Flash-Next-heretic, publicada por el usuario johnlockejrr en Hugging Face. Se trata de una variante derivada de la familia Qwen3.8 (etiquetada como qwen3_8 y qwen4_exp) con arquitectura MoE, sometida a un proceso de "abliteration" o "heretic" que elimina los mecanismos de rechazo del modelo base, y empaquetada en formato HGN (halogen-flash) para su ejecucion en hardware AMD Strix Halo con iGPU gfx1151.
 
-La relevancia de esta ficha es doble. Por un lado, documenta un caso de cuantización a 4 bits orientada a un acelerador integrado concreto (Strix Halo), con métricas de error de conversión publicadas tensor a tensor. Por otro lado, advierte de que los pesos en formato `.hgn` no son cargables por transformers, vLLM ni llama.cpp, lo que rompe la portabilidad habitual del ecosistema Hugging Face y limita su uso al contenedor halogen-flash-server. El repositorio ocupa 118,8 GB e incluye el checkpoint principal, una tabla n-gram de 51B parámetros en FP8 y una torre de visión opcional.
+El modelo esta orientado a generacion de texto en ingles y chino, con licencia swift-open-license-1.0 y acceso restringido en Hugging Face. Su relevancia radica en que combina tres tendencias actuales: modelos MoE eficientes en inferencia, tecnicas de desbloqueo de contenido (abliteration) y cuantizacion especifica para aceleradores integrados AMD, un nicho poco cubierto por las herramientas de despliegue habituales.
 
-El modelo está pensado para generación de texto en inglés y chino, sin filtros de seguridad, y su licencia swift-open-license-1.0 impone condiciones adicionales que deben revisarse antes de cualquier uso comercial. No se han publicado benchmarks de calidad sobre esta conversión concreta.
+El repositorio ocupa 118,8 GB, lo que sugiere pesos de alta precision combinados con variantes cuantizadas, y cuenta con 301 descargas y 7 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atención lineal y mecanismo de hyper-connections (perfil Qwen 3.8 Flash-Next); incluye cabeza MTP (multi-token prediction) |
-| Parametros totales | no disponible (el repo incluye una tabla n-gram de 51B parámetros adicional; el checkpoint principal no declara recuento) |
+| Arquitectura | MoE (Mixture of Experts), familia Qwen3.8 / Qwen4 experimental |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit (I4R para expertos enrutados, HT4 para proyecciones densas); FP8 para la tabla n-gram; BF16 para la torre de visión |
+| Tipos de cuantizacion | 4-bit (cuantizacion principal); formato HGN / halogen-flash |
 | Idiomas soportados | en, zh |
-| Licencia | swift-open-license-1.0 (etiqueta `license: other`) |
-| Formato de pesos | `.hgn` (HGN v2, hgn-spec 1.1.0); no compatible con safetensors, GGUF ni el widget del Hub |
+| Licencia | swift-open-license-1.0 (etiquetada como "other" en los tags) |
+| Formato de pesos | HGN (halogen), derivado de safetensors del modelo base |
+| Libreria de inferencia | halogen |
+| Hardware objetivo | AMD Strix Halo, iGPU gfx1151 |
+| Acceso | Restringido (gated), requiere aceptar condiciones |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen 3.8 Flash-Next, un transformer de mezcla de expertos que incorpora atención lineal en determinadas capas, proyecciones de expertos compartidos y mezcladores de hyper-connections. La conversión preserva además la cabeza MTP (tensores `mtp.*`), utilizada para decodificación especulativa o predicción multi-token. El pipeline de entrenamiento declarado es: base Qwen 3.8 Flash-Next, post-entrenamiento Swift 1.5 (ukisai), edición Heretic V2 en BF16 (jeffpeng3) y, finalmente, conversión a HGN v2 mediante la herramienta Quat3rnion/bf16-to-hgn con perfil `v2` y `--ht-beam 128`.
+La informacion disponible indica que el modelo base es jeffpeng3/Swift-1.5-Qwen3.8-Flash-Next-heretic, una variante de la familia Qwen3.8 con arquitectura MoE. Los tags "qwen3_8" y "qwen4_exp" sugieren que se trata de un modelo experimental de la generacion Qwen3.8 o un precursor de Qwen4. El sufijo "heretic" y el tag "abliterated" indican que se ha aplicado un proceso de abliteration, una tecnica que identifica y modifica las direcciones de activacion responsables de los rechazos de seguridad para eliminar las restricciones de contenido del modelo original.
 
-La edición Heretic V2 consiste, según la model card del checkpoint fuente, en un adaptador de rango 1 (`A_r1_lam4.0`) fusionado en 7 tensores de salida de atención de las capas 30 a 37; el resto de pesos es idéntico byte a byte a Swift 1.5. La conversión procesó 1.658 tensores de origen en 2.349 tensores de salida. El informe `verify` documenta un error relativo de energía de decodificación máximo del 5 %, con 52 de 100 familias de tensores a error cero: expertos enrutados al 0,94 %, cabeza MTP al 0,68 %, proyecciones densas y embeddings entre el 0,61 % y el 0,79 %, proyecciones auxiliares de gating hasta el 1,12 %, mezcladores de hyper-connections entre el 0,07 % y el 0,10 % y tabla n-gram al 0,07 %. No se detalla el volumen de tokens de entrenamiento ni la composición del dataset, que corresponden a los proyectos upstream y no se reproducen aquí.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO en el modelo base. La cuantizacion a 4 bits en formato HGN (halogen-flash) es una innovacion de despliegue orientada a reducir el consumo de memoria y acelerar la inferencia en iGPUs AMD Strix Halo (gfx1151), un objetivo de hardware poco habitual en el ecosistema de modelos open source, dominado por CUDA y GPUs NVIDIA.
 
 ## Capacidades
 
-- Generación de texto en inglés y chino.
-- Razonamiento multi-paso y conversación multi-turno (heredado de la familia Qwen 3.8).
-- Generación de código y matemáticas (capacidad declarada por la familia base; sin benchmarks en esta conversión).
-- Decodificación especulativa mediante la cabeza MTP incluida en el checkpoint.
-- Capacidad de visión opcional si se monta `qwen38-flash-next-vision.hgn` (torre BF16, 0,84 GiB); sin ella el motor es solo texto.
-- Tabla n-gram de 51B parámetros en FP8 para lookup de secuencias, probablemente orientada a acelerar la generación.
-- Sin comportamiento de rechazo: el modelo no declina peticiones por contenido (abliterated).
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades de audio: no disponibles.
+- Generacion de texto en ingles y chino.
+- Razonamiento y generacion de codigo (capacidades heredadas de la familia Qwen, aunque no se detallan en la informacion disponible).
+- Contenido sin restricciones de seguridad gracias al proceso de abliteration (heretic), lo que permite respuestas sin rechazos en dominios que el modelo base filtraria.
+- Ejecucion en hardware AMD Strix Halo mediante la libreria halogen y el formato HGN.
+- No se dispone de informacion sobre soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito (thinking mode).
 
 ## Casos de uso
 
-- Investigación sobre alineación y abliteración: el modelo permite estudiar cómo afecta la eliminación del rechazo a las respuestas en dominios sensibles, comparando contra el checkpoint BF16 original sin cuantizar.
-- Evaluación de cuantización 4-bit en hardware integrado: sirve para medir la degradación real de calidad de I4R/HT4 sobre un MoE frente al BF16 fuente, usando las métricas de error publicadas como referencia.
-- Despliegue en estaciones AMD Strix Halo: al estar empaquetado para halogen-flash-server sobre gfx1151, es adecuado para prototipos locales en equipos con memoria unificada y unos 62 GiB residentes más la tabla n-gram mapeada.
-- Generación de texto creativo sin filtros en inglés y chino: para entornos controlados donde se requiera ausencia de rechazos, con revisión humana posterior.
-- Procesamiento de documentos con componente visual: si se monta la torre de visión, puede emplearse en tareas de descripción de imágenes o extracción de información, aunque no hay benchmarks que lo validen.
-- Experimentación con decodificación especulativa: la cabeza MTP incluida permite probar técnicas de aceleración en el motor halogen-flash-server.
-- Traducción y generación bilingüe en, zh: uso realista limitado a esos dos idiomas declarados.
+- Investigacion en seguridad de IA: el modelo permite estudiar el comportamiento de modelos abliterated y evaluar hasta que punto la eliminacion de rechazos afecta a la utilidad y la seguridad, comparando respuestas con el modelo base no modificado.
+- Despliegue en equipos con AMD Strix Halo: gracias al formato HGN y la libreria halogen, puede ejecutarse en portatiles o mini-PCs con iGPU gfx1151 sin necesidad de GPU NVIDIA, algo relevante para entornos de desarrollo con hardware AMD.
+- Generacion de texto creativo sin filtros: util para escritura de ficcion, guiones o contenido editorial donde los rechazos del modelo base resultan molestos, en ingles o chino.
+- Prototipado de aplicaciones conversacionales en chino: el soporte nativo de zh permite construir asistentes o chatbots para mercados de habla china en entornos de laboratorio.
+- Experimentacion con cuantizacion 4-bit en MoE: el repositorio sirve como referencia para evaluar la perdida de calidad de la cuantizacion HGN frente a los pesos originales en tareas de generacion.
+- Evaluacion comparativa de tecnicas de abliteration: investigadores pueden medir el impacto del proceso heretic en benchmarks de razonamiento y conocimiento, comparando con el modelo base jeffpeng3/Swift-1.5-Qwen3.8-Flash-Next-heretic.
+- Educacion y demos locales: al ser un modelo cuantizado y ejecutable en hardware consumer AMD, es adecuado para talleres o demostraciones sin infraestructura de datacenter.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente "quality benchmarks pending" y deja como TODO el número de tokens por segundo, la latencia de prefill y las pruebas de concurrencia. Lo único medible publicado es el error de conversión (ver sección de arquitectura), que no equivale a rendimiento de calidad.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: aproximadamente 62 GiB residentes para `model.hgn` más la tabla n-gram de 47,7 GiB mapeada en memoria; total en disco de unos 110,6 GiB.
-- GPU recomendadas: AMD Strix Halo con gfx1151 es el objetivo declarado; el conversor documenta CUDA como cualificado en sm_89, pero la ejecución concreta de esta conversión no se ha validado en CUDA.
-- GPU de consumo: no cabe en GPUs consumer tipo RTX 4090 (24 GB) por el tamaño del checkpoint; requiere memoria unificada de gran capacidad o múltiples aceleradores.
-- Opciones de despliegue: exclusivamente halogen-flash-server (contenedor); no es compatible con vLLM, llama.cpp, Ollama, TGI ni transformers.
-- Latencia y throughput: no disponibles (marcados como TODO en la model card).
+- VRAM estimada: no disponible de forma exacta; el repositorio ocupa 118,8 GB, lo que sugiere que los pesos completos superan ampliamente la memoria de una GPU consumer, aunque la variante cuantizada a 4 bits en formato HGN esta disenada para caber en la memoria unificada de AMD Strix Halo (tipicamente 64-128 GB compartidos entre CPU e iGPU).
+- GPU recomendadas: AMD Strix Halo con iGPU gfx1151 (hardware objetivo explicito); no se mencionan GPU NVIDIA.
+- Cabe en GPU consumer: si, en equipos AMD Strix Halo con memoria unificada suficiente; no se confirma compatibilidad con RTX 4090 u otras GPU consumer NVIDIA.
+- Opciones de despliegue: libreria halogen (formato HGN); no se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Despliegue |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Swift 1.5 Qwen3.8 Flash-Next Heretic HGN (este) | no disponible (MoE + 51B n-gram) | no disponible | `.hgn` | swift-open-license-1.0 | Solo halogen-flash-server |
-| jeffpeng3/Swift-1.5-Qwen3.8-Flash-Next-heretic (fuente BF16) | mismo modelo base | no disponible | safetensors BF16 | no disponible | transformers, vLLM, llama.cpp |
-| ukisai/Swift1.5-Qwen3.8-Flash-Next (post-train sin abliterar) | mismo modelo base | no disponible | safetensors | swift-open-license-1.0 | transformers, vLLM, llama.cpp |
-| Qwen/Qwen3.8-Flash-Next (base original) | mismo modelo base | no disponible | safetensors | no disponible | transformers, vLLM, llama.cpp |
+| johnlockejrr/Swift-1.5-Qwen3.8-Flash-Next-heretic-HGN | no disponible (MoE) | no disponible | swift-open-license-1.0 | Gated en HF | Cuantizado 4-bit HGN para AMD Strix Halo |
+| jeffpeng3/Swift-1.5-Qwen3.8-Flash-Next-heretic | no disponible (MoE) | no disponible | no disponible | HF | Modelo base sin cuantizar del que deriva |
+| Familia Qwen3.8 oficial | no disponible | no disponible | no disponible | HF | Modelos originales sin abliteration; no se dispone de datos concretos en la informacion proporcionada |
 
-La comparativa relevante es de formato y portabilidad más que de rendimiento: este repositorio es el único de la cadena que no se puede cargar con las herramientas estándar, y a cambio ofrece una cuantización 4-bit optimizada para Strix Halo.
+No se dispone de informacion suficiente para una comparativa cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Modelo sin censura: el rechazo se ha eliminado de forma deliberada; el autor declara que el usuario es el único responsable del uso y debe cumplir la legislación aplicable.
-- Formato no portable: los pesos `.hgn` no cargan en transformers, vLLM ni llama.cpp, ni en el widget del Hub; quedan atados al contenedor halogen-flash-server.
-- Conversión no cualificada: es una conversión comunitaria sin validación por parte de los autores upstream; faltan pruebas de carga, generación y calidad.
-- Comparación CUDA pendiente: no se ha comparado la salida CUDA con el backend CPU byte a byte; el conversor solo documenta sm_89 como cualificado.
-- Error de cuantización: hasta un 5 % de error relativo en algunas familias de tensores, con expertos enrutados al 0,94 %; puede degradar tareas sensibles a precisión.
-- Idiomas limitados a inglés y chino; no se declara soporte de castellano.
-- Riesgo de alucinación: no cuantificado en esta conversión; el modelo base no publica tasas de alucinación en la información disponible.
-- Licencia swift-open-license-1.0 con etiqueta `other`: es imprescindible revisar el texto completo antes de uso comercial, ya que puede imponer restricciones adicionales.
-- Sesgos: no documentados en la información proporcionada; la abliteración puede amplificar respuestas sesgadas o dañinas.
-- Sin benchmarks de calidad ni métricas de throughput: no es posible estimar su rendimiento frente a alternativas sin pruebas propias.
+- El proceso de abliteration (heretic) elimina los rechazos de seguridad, por lo que el modelo puede generar contenido danino, ilegal o eticamente problematico sin filtros; no es apto para aplicaciones de cara al publico sin capas de moderacion adicionales.
+- La cuantizacion a 4 bits introduce perdida de precision respecto al modelo base; no se han publicado evaluaciones del impacto en calidad.
+- Solo soporta ingles y chino; no hay soporte multilingue amplio.
+- La licencia swift-open-license-1.0 es una licencia personalizada ("other" en los tags); es necesario revisar sus terminos antes de cualquier uso comercial, ya que no se detallan en la informacion disponible.
+- El acceso esta restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede limitar su distribucion y reproducibilidad.
+- La libreria halogen y el formato HGN son poco comunes; el ecosistema de herramientas (vLLM, llama.cpp, Ollama) no parece dar soporte, lo que dificulta la integracion en produccion.
+- No hay datos de benchmarks, contexto maximo ni parametros exactos, lo que impide evaluar su rendimiento frente a alternativas.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se dispone de evaluaciones especificas.
+- El hardware objetivo (AMD Strix Halo gfx1151) es un nicho; en otras plataformas el despliegue puede no ser viable.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/johnlockejrr/Swift-1.5-Qwen3.8-Flash-Next-heretic-HGN
-- Checkpoint fuente BF16: https://huggingface.co/jeffpeng3/Swift-1.5-Qwen3.8-Flash-Next-heretic
-- Post-entrenamiento Swift 1.5: https://huggingface.co/ukisai/Swift1.5-Qwen3.8-Flash-Next
-- Licencia: https://huggingface.co/ukisai/Swift1.5-Qwen3.8-Flash-Next/blob/main/LICENSE
-- Servidor de inferencia: https://github.com/peonist-ai/halogen-flash-server
-- Conversor: https://github.com/Quat3rnion/bf16-to-hgn
-- Especificación del formato: https://github.com/jtsylve/hgn-spec
+- Hugging Face: https://huggingface.co/johnlockejrr/Swift-1.5-Qwen3.8-Flash-Next-heretic-HGN
+- Modelo base: https://huggingface.co/jeffpeng3/Swift-1.5-Qwen3.8-Flash-Next-heretic
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.

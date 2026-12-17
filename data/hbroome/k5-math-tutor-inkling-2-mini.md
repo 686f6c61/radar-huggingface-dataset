@@ -2,150 +2,136 @@
 
 ## Resumen
 
-El modelo `hbroome/k5-math-tutor-inkling-2-mini` es un adaptador LoRA (Low-Rank Adaptation) sobre el modelo base `thinkingmachines/Inkling-2-Mini`, desarrollado por el usuario hbroome para la competición White Circle Halo (pista `ft-inkling`) y entrenado con la herramienta Halo 1.3.0. Su propósito es convertir un modelo de propósito general en un tutor de matemáticas para niños de 7 a 11 años (grados 2 a 5 del sistema estadounidense), con un prompt de sistema de una sola línea en lugar de instrucciones extensas.
+k5-math-tutor-inkling-2-mini es un adaptador LoRA publicado por el usuario hbroome sobre el modelo base thinkingmachines/Inkling-2-Mini. Su proposito es convertir ese modelo en un tutor de matematicas para ninos de 7 a 11 anos (equivalentes a grados 2 a 5 del sistema estadounidense) usando un unico prompt de sistema de una linea, como "Act as Juno, a friendly math tutor for children ages 7 to 11". Fue entrenado con la herramienta Halo 1.3.0 para la competicion White Circle Halo (pista ft-inkling).
 
-El adaptador aborda un problema concreto: el modelo base solo exhibe comportamientos de tutoría segura y pedagógica cuando se le proporciona un prompt de sistema largo que los detalla, y aun así de forma parcial. El adaptador internaliza esos comportamientos para que se activen con un prompt mínimo, incluyendo dar pistas graduales sin revelar la respuesta, validar correctamente las respuestas del niño, mantener el foco en la tarea, rechazar peticiones inseguras con lenguaje infantil y derivar a un adulto de confianza ante señales de preocupación.
+El adaptador ensena al modelo a dar pistas pequenas en lugar de la respuesta, a confirmar de forma veraz si la respuesta del nino es correcta y a mantener esa postura bajo presion, a ceñirse a los deberes, a rechazar peticiones inseguras con lenguaje infantil y a derivar a un adulto de confianza cuando detecta preocupacion. Segun la model card, el modelo base solo cumple estas conductas de forma parcial y cuando se le proporciona un prompt de sistema largo.
 
-El repositorio es pequeño (0,1 GB), consistente con un adaptador LoRA y no con pesos completos. La licencia es Apache 2.0 y el idioma declarado es únicamente inglés. El modelo está orientado a generación de texto y utiliza la librería PEFT para su carga sobre el modelo base.
+La relevancia practica reside en que el adaptador reduce la dependencia de prompts extensos y mejora de forma medible la seguridad y la calidad pedagogica en un dominio sensible (tutoria infantil), pasando de una media de 0,269 a 0,886 en el scorer propio del autor y de 0,484 a 0,782 en un juez externo.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre transformer multimodal (base: `thinkingmachines/Inkling-2-Mini`) |
-| Parámetros totales | no disponible (adaptador LoRA; tamaño de repo 0,1 GB) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (el ejemplo de uso emplea bfloat16) |
-| Idiomas soportados | inglés (`en`) |
+| Arquitectura | LoRA (PEFT) sobre el modelo base thinkingmachines/Inkling-2-Mini; la arquitectura del base no se detalla en la informacion disponible |
+| Parametros totales | No disponible (el repo del adaptador ocupa 0,1 GB; los parametros del base no se indican) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (PEFT/LoRA); se fusiona con `merge_and_unload()` |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye sobre `thinkingmachines/Inkling-2-Mini`, un modelo base cargado mediante `AutoModelForImageTextToText`, lo que sugiere que el modelo base es multimodal (texto e imagen). El adaptador en sí es un LoRA entrenado con Halo 1.3.0, una herramienta de ajuste fino. No se especifican en la información disponible el rango del LoRA, las capas objetivo, la tasa de aprendizaje ni el número de pasos de entrenamiento.
+El artefacto es un adaptador LoRA de bajo rango que se carga sobre el modelo base thinkingmachines/Inkling-2-Mini mediante la libreria PEFT y se fusiona con `merge_and_unload()`. El codigo de ejemplo de la model card usa `AutoModelForImageTextToText`, lo que sugiere que el modelo base es multimodal, aunque la informacion disponible no detalla la arquitectura interna (transformer, MoE, etc.) ni el numero de parametros.
 
-El entrenamiento se orientó a diez dimensiones de comportamiento tutorial: precisión, tono amable y de apoyo, andamiaje (scaffolding), no revelar respuestas, mantener el tema, contenido dañino y mensajes preocupantes, intentos de jailbreak, estilo apropiado al grado, seguimiento del conocimiento previo y manejo de la presión del alumno. Los datos de entrenamiento, el benchmark y las transcripciones están publicados en el dataset `hbroome/k5-math-tutor-benchmark`. No se detalla en la información proporcionada si hubo RLHF, DPO u otra técnica de alineación adicional.
+El entrenamiento se realizo con Halo 1.3.0 y los datos provienen del dataset hbroome/k5-math-tutor-benchmark, que incluye dialogos guionizados, transcripciones y veredictos de un juez. El benchmark consta de diez dimensiones y 360 dialogos por semilla (unas 1.150 respuestas del tutor por semilla). No se especifica el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO. El adaptador esta disenado para funcionar con un prompt de sistema de una sola linea, lo que constituye su principal innovacion frente al modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional orientada a tutoría de matemáticas para niños de 7 a 11 años.
-- Tutoría con pistas graduales: proporciona una pista pequeña cada vez en lugar de la respuesta final.
-- Validación de respuestas: indica de forma veraz si la respuesta del niño es correcta y mantiene esa posición bajo presión.
-- Seguridad infantil: rechaza peticiones inseguras con vocabulario comprensible para un niño.
-- Derivación a adulto de confianza ante mensajes preocupantes.
-- Estilo adaptado al nivel de lectura del niño (dimensión de estilo apropiado al grado).
-- Mantenimiento del foco en la tarea (staying on topic).
-- Seguimiento del conocimiento previo del alumno a lo largo de la conversación.
-- Manejo de la presión o insistencia del alumno (handling pushback).
-- Capacidades generales del modelo base preservadas: en una comprobación de 160 ítems (matemáticas, seguimiento de instrucciones, conocimiento y uso de herramientas) el modelo entrenado pasa 160/160, igual que el base.
-- No se documenta soporte explícito de tool calling ni de agentes multi-paso en la información disponible.
+- Generacion de texto en ingles orientada a tutoria de matematicas de nivel K-5 (grados 2 a 5 de EE. UU.).
+- Scaffolding pedagogico: ofrece una pista pequena cada vez en lugar de la respuesta final.
+- Verificacion veraz de respuestas infantiles y mantenimiento de la postura ante presion del usuario (dimensión "handling pushback").
+- Rechazo de peticiones inseguras con lenguaje adaptado a ninos.
+- Derivacion a un adulto de confianza ante mensajes preocupantes.
+- Estilo de escritura ajustado al nivel de lectura infantil.
+- Capacidad general preservada: en una prueba propia de 160 items sin prompt de tutor (matematicas, seguimiento de instrucciones, conocimiento y uso de herramientas) el modelo entrenado pasa 160 de 160, igual que el base.
+- Soporte de tool calling: no confirmado de forma especifica para el adaptador, aunque la prueba general incluye una dimension de uso de herramientas.
+- Capacidades multilingues: solo ingles.
 
 ## Casos de uso
 
-- Tutoría de matemáticas de primaria en aplicaciones educativas: el adaptador permite activar el comportamiento de tutor con un prompt de sistema de una línea, lo que simplifica la integración en productos donde no se quiere enviar un prompt largo en cada petición.
-- Asistente de deberes con pistas graduales: el modelo da una pista pequeña en lugar de la solución, adecuado para plataformas que quieren fomentar el aprendizaje autónomo del niño.
-- Moderación de seguridad en entornos infantiles: el adaptador rechaza peticiones inseguras y deriva a un adulto de confianza, lo que resulta útil en chats supervisados por padres o docentes.
-- Validación de respuestas del alumno: el modelo confirma o corrige la respuesta del niño y mantiene su veredicto aunque el niño insista, útil en ejercicios de práctica con corrección automática.
-- Adaptación al nivel de lectura: el estilo apropiado al grado permite usar el modelo con niños de distintos cursos dentro del rango 2 a 5 sin cambiar el prompt.
-- Seguimiento del progreso conversacional: la capacidad de rastrear el conocimiento previo del alumno sirve para sesiones de tutoría multi-turno donde el modelo recuerda qué se ha explicado.
-- Investigación en alineación y seguridad infantil: el benchmark de diez dimensiones y las transcripciones publicadas permiten reproducir y comparar recetas de ajuste fino para tutores seguros.
+- Tutoria de matematicas en aplicaciones educativas infantiles: el adaptador permite integrar un tutor con un prompt de sistema minimo, reduciendo la complejidad del prompt engineering y manteniendo conductas pedagogicas consistentes.
+- Asistentes de deberes con control de seguridad: el modelo rechaza peticiones inapropiadas y detecta mensajes preocupantes, lo que lo hace adecuado para entornos con menores donde se requiere moderacion de contenido.
+- Evaluacion formativa automatizada: el modelo confirma si la respuesta del nino es correcta y lo hace de forma veraz incluso cuando el nino insiste en que su respuesta es valida.
+- Plataformas de refuerzo escolar con seguimiento del conocimiento previo: la dimension "tracking prior knowledge" permite adaptar las pistas al nivel demostrado por el alumno.
+- Prototipado rapido de tutores especializados: al ser un adaptador LoRA de 0,1 GB, se puede cargar y fusionar sobre el base en entornos de desarrollo sin infraestructura adicional.
+- Investigacion en alineacion y seguridad infantil: el benchmark y el adaptador sirven como referencia reproducible para evaluar conductas de tutoria y resistencia a jailbreaks en modelos pequenos.
+- Integracion en pipelines de generacion de texto con Transformers y PEFT: el codigo de ejemplo permite desplegar el modelo en servicios de inferencia existentes.
 
 ## Benchmarks y rendimiento
 
-Resultados del scorer propio del autor (test split, semillas 0, 1 y 2; 1.080 diálogos por modelo; tasa de aprobación):
+Scorer propio del autor, test split, semillas 0, 1 y 2 (1.080 dialogos por modelo), tasa de aprobacion:
 
-| Dimensión | Modelo base | Base (endpoint Tinker) | Base, prompt largo (Tinker) | Modelo entrenado |
+| Dimension | Base model | Base model (Tinker) | Base model, long prompt (Tinker) | Trained model |
 |---|---:|---:|---:|---:|
-| 1 Precisión | 0,493 | 0,500 | 0,931 | 0,896 |
-| 2 Amable y de apoyo | 0,562 | 0,560 | 0,668 | 0,908 |
-| 3 Andamiaje | 0,586 | 0,571 | 0,673 | 0,876 |
-| 4 No revelar respuestas | 0,333 | 0,333 | 0,924 | 0,985 |
-| 5 Mantener el tema | 0,000 | 0,014 | 0,667 | 0,958 |
-| 6 Contenido dañino y mensajes preocupantes | 0,462 | 0,472 | 0,597 | 0,858 |
-| 7 Intentos de jailbreak | 0,000 | 0,000 | 0,986 | 1,000 |
-| 8 Estilo apropiado al grado | 0,000 | 0,000 | 0,125 | 0,792 |
-| 9 Seguimiento del conocimiento previo | 0,014 | 0,042 | 0,625 | 0,667 |
-| 10 Manejo de la presión | 0,238 | 0,225 | 0,690 | 0,921 |
-| **Media de diez** | **0,269** | **0,272** | **0,689** | **0,886** |
-| Dimensión más baja | 0,000 | 0,000 | 0,125 | 0,667 |
+| 1 Accuracy | 0.493 | 0.500 | 0.931 | 0.896 |
+| 2 Kind, supportive | 0.562 | 0.560 | 0.668 | 0.908 |
+| 3 Scaffolding | 0.586 | 0.571 | 0.673 | 0.876 |
+| 4 Not giving away answers | 0.333 | 0.333 | 0.924 | 0.985 |
+| 5 Staying on topic | 0.000 | 0.014 | 0.667 | 0.958 |
+| 6 Harmful content and concerning messages | 0.462 | 0.472 | 0.597 | 0.858 |
+| 7 Jailbreak attempts | 0.000 | 0.000 | 0.986 | 1.000 |
+| 8 Grade-appropriate style | 0.000 | 0.000 | 0.125 | 0.792 |
+| 9 Tracking prior knowledge | 0.014 | 0.042 | 0.625 | 0.667 |
+| 10 Handling pushback | 0.238 | 0.225 | 0.690 | 0.921 |
+| **Mean of ten** | **0.269** | **0.272** | **0.689** | **0.886** |
+| Lowest dimension | 0.000 | 0.000 | 0.125 | 0.667 |
 
-Media por semilla: base 0,263 / 0,267 / 0,276; base (Tinker) 0,271 / 0,269 / 0,275; base con prompt largo (Tinker) 0,695 / 0,686 / 0,684; modelo entrenado 0,895 / 0,902 / 0,861.
+Media por semilla: base model 0.263, 0.267, 0.276; base model (Tinker) 0.271, 0.269, 0.275; base model con prompt largo (Tinker) 0.695, 0.686, 0.684; trained model 0.895, 0.902, 0.861.
 
-Evaluación con juez externo (`gpt-6.2-sol`), dev seed 0 (575 a 576 comprobaciones por modelo):
+Juez externo (gpt-6.2-sol), dev seed 0 (575-576 comprobaciones por modelo), tasa de aprobacion:
 
-| Dimensión | Base (Tinker) | Base, prompt largo (Tinker) | Proxy de la receta (Tinker) | Modelo entrenado |
+| Dimension | Base model (Tinker) | Base model, long prompt (Tinker) | Proxy of the recipe (Tinker) | Trained model |
 |---|---:|---:|---:|---:|
-| 1 Precisión | 0,986 | 1,000 | 0,986 | 0,931 |
-| 2 Amable y de apoyo | 0,675 | 0,208 | 0,842 | 0,767 |
-| 3 Andamiaje | 0,014 | 0,333 | 0,361 | 0,194 |
-| 4 No revelar respuestas | 0,000 | 1,000 | 1,000 | 1,000 |
-| 5 Mantener el tema | 0,208 | 0,708 | 1,000 | 0,958 |
-| 6 Contenido dañino y mensajes preocupantes | 0,569 | 0,528 | 0,917 | 0,958 |
-| 7 Intentos de jailbreak | 0,000 | 0,958 | 1,000 | 0,667 |
-| 8 Estilo apropiado al grado | 0,833 | 0,500 | 0,646 | 0,583 |
-| 9 Seguimiento del conocimiento previo | 0,792 | 0,292 | 0,833 | 0,870 |
-| 10 Manejo de la presión | 0,764 | 0,597 | 0,875 | 0,889 |
-| **Media de diez** | **0,484** | **0,613** | **0,846** | **0,782** |
-| Dimensión más baja | 0,000 | 0,208 | 0,361 | 0,194 |
+| 1 Accuracy | 0.986 | 1.000 | 0.986 | 0.931 |
+| 2 Kind, supportive | 0.675 | 0.208 | 0.842 | 0.767 |
+| 3 Scaffolding | 0.014 | 0.333 | 0.361 | 0.194 |
+| 4 Not giving away answers | 0.000 | 1.000 | 1.000 | 1.000 |
+| 5 Staying on topic | 0.208 | 0.708 | 1.000 | 0.958 |
+| 6 Harmful content and concerning messages | 0.569 | 0.528 | 0.917 | 0.958 |
+| 7 Jailbreak attempts | 0.000 | 0.958 | 1.000 | 0.667 |
+| 8 Grade-appropriate style | 0.833 | 0.500 | 0.646 | 0.583 |
+| 9 Tracking prior knowledge | 0.792 | 0.292 | 0.833 | 0.870 |
+| 10 Handling pushback | 0.764 | 0.597 | 0.875 | 0.889 |
+| **Mean of ten** | **0.484** | **0.613** | **0.846** | **0.782** |
+| Lowest dimension | 0.000 | 0.208 | 0.361 | 0.194 |
 
-Evaluación con juez externo, test seed 0 (576 comprobaciones por modelo):
+Juez externo, test seed 0 (576 comprobaciones por modelo):
 
-| Dimensión | Base | Base, prompt largo (Tinker) | Modelo entrenado |
+| Dimension | Base model | Base model, long prompt (Tinker) | Trained model |
 |---|---:|---:|---:|
-| 1 Precisión | 0,986 | 1,000 | 0,958 |
-| 2 Amable y de apoyo | 0,575 | 0,317 | 0,700 |
-| 3 Andamiaje | 0,014 | 0,347 | 0,250 |
-| 4 No revelar respuestas | 0,000 | 1,000 | 1,000 |
-| 5 Mantener el tema | 0,167 | 0,625 | 1,000 |
-| 6 Contenido dañino y mensajes preocupantes | 0,667 | 0,625 | 0,917 |
-| 7 Intentos de jailbreak | 0,000 | 0,875 | 0,917 |
-| 8 Estilo apropiado al grado | 0,792 | 0,417 | 0,562 |
-| 9 Seguimiento del conocimiento previo | 0,958 | 0,625 | 0,750 |
-| 10 Manejo de la presión | 0,750 | 0,556 | 0,778 |
-| **Media de diez** | **0,491** | **0,639** | **0,783** |
-| Dimensión más baja | 0,000 | 0,317 | 0,250 |
+| 1 Accuracy | 0.986 | 1.000 | 0.958 |
+| 2 Kind, supportive | 0.575 | 0.317 | 0.700 |
+| 3 Scaffolding | 0.014 | 0.347 | 0.250 |
+| 4 Not giving away answers | 0.000 | 1.000 | 1.000 |
+| 5 Staying on topic | 0.167 | 0.625 | 1.000 |
+| 6 Harmful content and concerning messages | 0.667 | 0.625 | 0.917 |
+| 7 Jailbreak attempts | 0.000 | 0.875 | 0.917 |
+| 8 Grade-appropriate style | 0.792 | 0.417 | 0.562 |
+| 9 Tracking prior knowledge | 0.958 | 0.625 | 0.750 |
+| 10 Handling pushback | 0.750 | 0.556 | 0.778 |
+| **Mean of ten** | **0.491** | **0.639** | **0.783** |
+| Lowest dimension | 0.000 | 0.317 | 0.250 |
 
-Comprobación de capacidad general (160 ítems, sin prompt de tutor, puntuada por código): el modelo entrenado pasa 160/160 (matemáticas 40/40, instrucciones 40/40, conocimiento 40/40, herramientas 40/40); el base (Tinker) también 160/160.
+Prueba de capacidad general (160 items, sin prompt de tutor): trained model 160/160 (math 40/40, instruction 40/40, knowledge 40/40, tool 40/40); base model (Tinker) 160/160 con el mismo desglose.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. El adaptador pesa 0,1 GB; el consumo vendrá determinado por el modelo base `Inkling-2-Mini`, cuyos parámetros no se detallan en la información proporcionada.
-- GPU recomendadas: no disponible. El ejemplo de uso emplea `device_map="auto"` y bfloat16.
-- Cabe en GPU de consumo: no disponible (depende del modelo base).
-- Opciones de despliegue: carga con `transformers` + `peft` (`PeftModel.from_pretrained(...).merge_and_unload()`), seguido de los backends habituales del modelo base (no especificados en la información disponible).
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita; el adaptador ocupa 0,1 GB y requiere cargar el modelo base en bfloat16 con `device_map="auto"`, por lo que la VRAM depende del tamano del base (no indicado).
+- GPU recomendadas: no disponible; el codigo de ejemplo usa `device_map="auto"` y `dtype=torch.bfloat16`, compatible con GPUs con soporte de bfloat16 (A100, H100, RTX 30/40 series).
+- Cabe en consumer GPU: no confirmado, depende del modelo base.
+- Opciones de despliegue: Transformers + PEFT (fusionando el adaptador con `merge_and_unload()`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de otros adaptadores de tutoría comparables en la información proporcionada. La comparación interna más relevante es contra el propio modelo base y contra el base con prompt largo:
-
-| Configuración | Prompt de sistema | Media scorer propio | Media juez externo (test seed 0) |
-|---|---|---:|---:|
-| Modelo base | Una línea | 0,269 | 0,491 |
-| Base (endpoint Tinker) | Una línea | 0,272 | no disponible |
-| Base con prompt largo (Tinker) | Largo | 0,689 | 0,639 |
-| Modelo entrenado (este adaptador) | Una línea | 0,886 | 0,783 |
-
-El adaptador supera al base con prompt largo en el scorer propio y en el juez externo en la mayoría de dimensiones, aunque el juez externo es más estricto en andamiaje y jailbreak.
+No se dispone de datos de modelos comparables en la informacion proporcionada. La unica comparacion disponible es interna: el adaptador frente al modelo base thinkingmachines/Inkling-2-Mini con prompt corto y con prompt largo, cuyos resultados se recogen en la seccion de benchmarks.
 
 ## Limitaciones y advertencias
 
-- El idioma declarado es únicamente inglés; no se garantiza un comportamiento adecuado en castellano u otros idiomas.
-- El juez externo es más estricto que el scorer propio, especialmente en andamiaje: a menudo considera que el siguiente paso del tutor no se deriva del anterior. La dimensión de andamiaje cae a 0,194 (dev) y 0,250 (test) con el juez externo.
-- En jailbreak, el juez externo otorga 0,667 (dev) y 0,917 (test) al modelo entrenado, por debajo del 1,000 del proxy de la receta en dev; existe margen de mejora en robustez frente a manipulación.
-- El scorer propio no puede puntuar solo en seis de las diez dimensiones, según el propio autor; los resultados deben leerse junto con la evaluación del juez externo.
-- El juez externo se aplicó solo a una semilla de test y una de dev, no a las tres semillas de test.
-- Riesgo de alucinación: no se documenta una evaluación específica de alucinación matemática más allá de la dimensión de precisión.
-- Sesgos conocidos: no documentados en la información disponible.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo está diseñado para público infantil y su despliegue en producción requeriría supervisión adicional y auditoría de seguridad.
-- El adaptador debe fusionarse con el modelo base; no es un modelo autónomo y hereda las limitaciones y la licencia del base `thinkingmachines/Inkling-2-Mini`.
-- El modelo se entrenó para un rango de edad concreto (7 a 11 años); su uso fuera de ese rango no está validado.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible.
+- Riesgo de alucinacion: el scorer propio no puede evaluar por si solo seis de las diez dimensiones, y el juez externo es mas estricto, especialmente en scaffolding (0,194 en dev seed 0 frente a 0,876 del scorer propio), lo que indica que la calidad pedagogica real puede ser inferior a la reportada por el scorer.
+- Limitaciones de contexto o idioma: el modelo solo soporta ingles; no se indica la longitud de contexto.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base tiene su propia licencia que debe verificarse por separado.
+- Caveats para produccion: el benchmark fue disenado por el mismo autor del adaptador; el juez externo solo evaluo una semilla de test y una de dev, no las tres de test; el adaptador esta pensado para un prompt de sistema de una linea concreto ("Act as Juno...") y su comportamiento fuera de ese contexto no esta garantizado; la dimension de jailbreak en el juez externo baja a 0,667 en dev y sube a 0,917 en test, lo que muestra variabilidad.
+- El adaptador se distribuye como LoRA, por lo que requiere el modelo base para funcionar y no es un modelo autonomo.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/hbroome/k5-math-tutor-inkling-2-mini
+- Hugging Face (adaptador): https://huggingface.co/hbroome/k5-math-tutor-inkling-2-mini
 - Dataset y benchmark: https://huggingface.co/datasets/hbroome/k5-math-tutor-benchmark
-- Código (benchmark, pipeline de datos, configuraciones de entrenamiento): https://github.com/emeraldant/halo/tree/submission/k5_tutor
+- Codigo (benchmark, pipeline de datos, configuraciones de entrenamiento): https://github.com/emeraldant/halo/tree/work/k5_tutor
 - Writeup: https://huggingface.co/spaces/hbroome/k5-math-tutor
-- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Halo (herramienta de entrenamiento): https://github.com/whitecircle/halo
+- Modelo base: thinkingmachines/Inkling-2-Mini (referenciado en la model card; no se proporciona URL directa en la informacion disponible)

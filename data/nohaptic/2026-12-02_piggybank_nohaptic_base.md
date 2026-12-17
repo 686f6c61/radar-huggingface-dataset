@@ -2,106 +2,102 @@
 
 ## Resumen
 
-Piggybank no-haptic base es una política robótica de manipulación (visión-lenguaje-acción, VLA) desarrollada por NOHAPTIC para la tarea concreta de insertar una moneda en una hucha. No es un modelo de lenguaje general: es un checkpoint de control motor entrenado por imitación sobre demostraciones de teleoperación, que produce comandos de movimiento a partir de dos cámaras, la fuerza en las puntas de los dedos de una mano XHand y la pose del brazo. El modelo se apoya en Qwen3-VL-2B-Instruct como columna vertebral multimodal, combinada con un codificador táctil vector-cuantizado (`vq2_v3_k64x2_delta.pt`).
+Piggybank no-haptic (NOHAPTIC/2026-12-02_piggybank_nohaptic_base) es una política robótica (visuomotora y táctil) desarrollada por el grupo NOHAPTIC y entrenada sobre el framework T-Rex del instituto HSP-IIIT. Su tarea es ejecutar la instrucción "Insert the coin into the piggy bank" (introducir una moneda en una hucha) mediante control continuo a partir de dos cámaras, la fuerza en las yemas de los dedos de una mano XHand y la pose del brazo. No es un modelo de lenguaje generativo al uso, sino una política de imitación que se apoya en un backbone multimodal Qwen3-VL-2B-Instruct para fusionar percepción visual, táctil y propioceptiva y predecir comandos de acción.
 
-Forma la mitad "sin háptica" de un par experimental (frente a `..._piggybank_haptic_base`) diseñado para estudiar el efecto del feedback de guante en el operador durante la recogida de datos, no en la política. La política nunca recibe la señal del guante como entrada; la diferencia entre ambos brazos del par está en cómo se grabaron las demostraciones. Esta distinción es relevante para investigadores que evalúan hasta qué punto la calidad de la teleoperación condiciona el aprendizaje por imitación.
+La relevancia de esta versión concreta radica en que constituye la mitad "sin háptica" de un par experimental: la política se ha ajustado con demostraciones de teleoperación en las que el operador no recibía realimentación del guante háptico. Esto permite aislar el efecto de la realimentación háptica humana en la calidad de las demostraciones y en el rendimiento final de la política, un problema abierto en aprendizaje por imitación robotizado. La arquitectura es un transformer multimodal (Qwen3-VL-2B) acoplado a un codificador táctil VQ-VAE (vq2_v3_k64x2_delta) y a un cabezal de planificación de acciones.
 
-El modelo planifica 1,6 s hacia delante y requiere unos 0,26 s por decisión, con 7,9 GiB de memoria GPU en una NVIDIA L40S. El repositorio ocupa 8,4 GB e incluye pesos en `model.pt`, estadísticas de normalización, codificador táctil, un self-test con 8 decisiones y sumas de verificación SHA256.
+El modelo se publica con pesos en formato PyTorch (`model.pt`, 8,4 GB), estadísticas de normalización, configuración de entrenamiento y un autotest reproducible. Su uso está orientado a investigación en manipulación robótica y requiere el código fijado del repositorio T-Rex (commit 53b9952) y un checkpoint de Qwen3-VL-2B-Instruct descargado aparte.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Política VLA por imitación sobre columna vertebral Qwen3-VL-2B-Instruct más codificador táctil VQ (vq2_v3_k64x2_delta) |
-| Parametros totales | no disponible (pesos de 8,4 GB en `model.pt`) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (horizonte de planificación de 1,6 s) |
-| Tipos de cuantizacion | no disponible (checkpoint en punto flotante, sin variantes GGUF/AWQ publicadas) |
-| Idiomas soportados | no disponible (la instrucción de tarea es texto en inglés: "Insert the coin into the piggy bank.") |
-| Licencia | no disponible |
-| Formato de pesos | PyTorch (`checkpoint/model.pt`), más `touch_encoder/vq2_v3_k64x2_delta.pt` |
+| Arquitectura | Transformer multimodal (backbone Qwen3-VL-2B-Instruct) + codificador táctil VQ-VAE + cabezal de planificación de acciones |
+| Parametros totales | No disponible (pesos de 8,4 GB en `model.pt`; el backbone Qwen3-VL-2B-Instruct tiene ~2B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (política de control; planifica 1,6 s hacia delante por decisión) |
+| Tipos de cuantizacion | No disponible (pesos en punto flotante PyTorch; no se documentan cuantizaciones) |
+| Idiomas soportados | No disponible (modelo de política robótica; la instrucción es texto en inglés) |
+| Licencia | No disponible |
+| Formato de pesos | PyTorch (`checkpoint/model.pt`), más `training_args.json`, `stats_data.json`, `config.json` y `processor/` |
 
 ## Arquitectura y entrenamiento
 
-La política combina un modelo visión-lenguaje Qwen3-VL-2B-Instruct con un codificador táctil basado en cuantización vectorial (VQ, con configuración k64x2 y delta de fuerza) y un decodificador de acciones que emite comandos motores. Las entradas son dos cámaras, la fuerza en las puntas de los dedos de una mano XHand y la pose del brazo; la señal del guante de teleoperación nunca se usa como entrada de la política. La salida es una planificación de movimiento con horizonte de 1,6 s.
+La política se construye sobre T-Rex, un framework que combina un modelo de visión-lenguaje (Qwen3-VL-2B-Instruct) con un codificador táctil basado en VQ-VAE (`vq2_v3_k64x2_delta.pt`) y un cabezal que genera planes de acción a 1,6 s de horizonte. Las entradas de la política son dos cámaras, la fuerza en las yemas de los dedos de la mano XHand y la pose del brazo; el guante háptico nunca es entrada de la política. La salida son comandos de acción que se replanifican cada 3-4 slots (aproximadamente 2,5-3 decisiones por segundo).
 
-El entrenamiento es por imitación sobre las demostraciones de `NOHAPTIC/insert_coin_piggybank` (variante sin feedback de guante al operador), partiendo del modelo base sin feedback. Se usaron 27 épocas y unos 10.000 pasos de entrenamiento, el mismo presupuesto que los modelos de cristal y tarjeta del mismo autor. Se incluyen grabaciones completas en entrenamiento (incluido el tramo de liberación, con la última acción repetida más allá del final) y se conservan los fotogramas alrededor de las pausas de teleoperación. El autor advierte de un sesgo de comparación: las grabaciones sin háptica son de la colección antigua (26 de noviembre), mientras que las hápticas se regrabaron después con la moneda siempre visible, por lo que parte de la diferencia entre ambos brazos puede deberse a otros factores además del feedback del guante.
+El entrenamiento se realizó por imitación sobre las demostraciones de `NOHAPTIC/insert_coin_piggybank` (colección del 26 de noviembre de 2026), partiendo del modelo base sin realimentación háptica. Se usaron grabaciones completas (incluida la fase de release, con la última acción repetida más allá del final) y se conservaron los fotogramas alrededor de las pausas de teleoperación del operador. El ajuste fue de 27 épocas, unos 10.000 pasos de entrenamiento, el mismo número que los modelos de vaso y tarjeta del mismo proyecto. No se documenta uso de RLHF ni DPO; es aprendizaje por imitación supervisado.
 
 ## Capacidades
 
-- Control motor de manipulación para una tarea fija: insertar una moneda en la ranura de una hucha y soltarla.
-- Percepción multimodal: dos cámaras más fuerza táctil en las puntas de los dedos (XHand) más pose del brazo.
-- Planificación de trayectoria con horizonte de 1,6 s y replanificación cada 3-4 slots (2,5-3 decisiones por segundo).
-- Condicionamiento por instrucción de texto en inglés (`caption`) que describe la tarea.
-- Modo de ablación táctil (`touch_off=True`) para ejecutar con la entrada táctil anulada y registrar la decisión con la etiqueta correspondiente.
-- Auto-test reproducible con 8 decisiones grabadas y comparación numérica de salidas.
-- No se documentan capacidades de razonamiento general, código, matemáticas, tool calling, agentes multi-paso ni multilingüismo; el modelo está especializado en la tarea.
+- Control robótico visuomotor para la tarea de inserción de una moneda en una hucha, con planificación de 1,6 s hacia delante por decisión.
+- Fusión multimodal de dos cámaras, fuerza táctil en yemas de dedos (XHand) y pose del brazo.
+- Ejecución condicionada por instrucción textual en inglés ("Insert the coin into the piggy bank.").
+- Modo de ablación táctil (`touch_off=True`) que permite evaluar el uso de la señal táctil sin cambiar el resto de entradas.
+- Autotest reproducible con 8 decisiones grabadas de una demostración reservada, con salidas de referencia calculadas en el clúster de entrenamiento.
+- No se documentan capacidades de generación de texto, razonamiento general, código, matemáticas, tool calling ni agentes.
 
 ## Casos de uso
 
-- Investigación en aprendizaje por imitación sin háptica: sirve como brazo de control frente a `..._piggybank_haptic_base` para medir el impacto del feedback de guante en la calidad de las demostraciones y en el rendimiento final de la política.
-- Estudio de ablación táctil en robot real: con `touch_off=True` se cuantifica cuánto depende la política de la señal de fuerza (el autor reporta degradaciones de +0,09 mm en limpio y +0,28 mm con cámaras enmascaradas en sus grabaciones de test).
-- Estudio de robustez ante oclusión: el protocolo de "cámaras enmascaradas cerca del contacto" mide la pérdida al no ver el punto de contacto (+15,4 mm en las grabaciones sin háptica), útil para decidir si hace falta sensorización adicional.
-- Reproducción de experimentos: el self-test con 8 decisiones y las sumas SHA256 permiten verificar que el despliegue reproduce las salidas del clúster de entrenamiento (0,00 mm y 0,00 grados en L40S), requisito habitual en publicaciones de robótica.
-- Despliegue en laboratorio con GPU de gama profesional: con 7,9 GiB de VRAM y 0,26 s por decisión cabe en una L40S y deja margen para el resto del stack de control; útil para montajes de un solo brazo con dos cámaras.
-- Comparación entre centros: el autor pide ejecutar los modelos del par sobre las mismas colocaciones de moneda y hucha, alternando y con el mismo número de ensayos, registrando éxito, modo de fallo, posiciones y tiempos; este modelo es una de las dos piezas de ese protocolo.
-- Base para fine-tuning en tareas de inserción similares: al partir de Qwen3-VL-2B-Instruct y un codificador táctil reutilizable, puede servir de inicialización para otras tareas de inserción con contacto.
+- Investigación en aprendizaje por imitación con y sin realimentación háptica: el modelo permite comparar directamente la política entrenada con demostraciones sin guante frente a la versión con guante (`..._piggybank_haptic_base`) bajo la misma receta, aislando el efecto de la háptica en la calidad de las demostraciones.
+- Estudio de ablación táctil en robot real: gracias a `touch_off=True`, se puede medir cuánto depende la política de la señal de fuerza en las yemas durante la inserción, manteniendo el resto de entradas constante.
+- Evaluación de políticas de manipulación de precisión: la tarea de insertar una moneda en una ranura exige alineación fina; el modelo sirve como banco de pruebas para medir error de planificación (mm) y tasa de éxito en inserción.
+- Integración en pipelines de robótica de investigación con T-Rex: el checkpoint se carga con `TapticPolicy` usando el commit fijado `53b9952`, lo que permite reproducir experimentos de forma determinista.
+- Generación de datos de evaluación comparativa entre políticas: el modelo incluye un autotest con 8 decisiones de referencia para verificar que la inferencia en una GPU nueva coincide con la del clúster (diferencia esperada de ~1 mm en otro tipo de GPU).
+- Despliegue en robot con mano XHand y dos cámaras: la política planifica a 2,5-3 decisiones por segundo con 0,26 s por decisión y 7,9 GiB de memoria GPU en una NVIDIA L40S, lo que la hace viable en un bucle de control en tiempo real.
+- Estudio de robustez ante oclusión visual: la model card reporta el efecto de enmascarar ambas cámaras cerca del contacto (+15,4 mm en las grabaciones sin guante), útil para analizar la contribución de la visión en la fase de contacto.
 
 ## Benchmarks y rendimiento
 
-El autor publica métricas offline de distancia media entre el movimiento planificado y el del operador sobre el horizonte de 1,6 s (menor es mejor; solo ordenan modelos, la decisión final la toma el robot).
+La model card reporta métricas offline de distancia media entre el movimiento planificado y el del operador sobre el horizonte de 1,6 s (menor es mejor). No se reportan benchmarks estándar de LLM (MMLU, HumanEval, GSM8K).
 
-| Grabaciones de test | Grabación completa | Release (últimos 3,2 s) | Cámaras enmascaradas cerca del contacto | Touch off (limpio / cámaras enmascaradas) |
+| Grabaciones reservadas | Grabación completa | Release | Cámaras enmascaradas cerca del contacto | Touch off (limpio / cámaras enmascaradas) |
 |---|---|---|---|---|
-| Piggybank con feedback de guante (TAPTIC, grabaciones nuevas) | 25,7 mm | 79,7 mm | +10,8 mm | +0,09 / +0,42 mm |
-| Piggybank sin feedback de guante (NOHAPTIC, su propia clase) | 17,6 mm | 25,3 mm | +15,4 mm | +0,09 / +0,28 mm |
+| Piggybank con realimentación de guante (TAPTIC, grabaciones nuevas) | 25,7 mm | 79,7 mm | +10,8 mm | +0,09 / +0,42 mm |
+| Piggybank sin realimentación de guante (NOHAPTIC, tipo propio) | 17,6 mm | 25,3 mm | +15,4 mm | +0,09 / +0,28 mm |
 
 Comprobaciones en el clúster de entrenamiento (job 7964):
 
 | Comprobación | Resultado |
 |---|---|
-| Self-test en NVIDIA L40S | PASS: 0,00 mm, 0,00 grados, entradas táctiles idénticas; 0,26 s por decisión, 7,9 GiB de GPU |
-| Wrapper frente a evaluación offline (79 decisiones de 3 demostraciones reservadas) | 0,9 mm de media (una muestra a la vez en lugar de en lote) |
+| Autotest en NVIDIA L40S | PASS: 0,00 mm, 0,00 grados, entradas táctiles idénticas; 0,26 s por decisión, 7,9 GiB de memoria GPU |
+| Wrapper frente a evaluación offline (79 decisiones de 3 demostraciones reservadas) | 0,9 mm de media (una muestra cada vez en lugar de un lote) |
 
-En otro tipo de GPU se espera una diferencia de self-test de aproximadamente 1 mm, que sigue pasando. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ni tendrían sentido para una política motora.
+En otro tipo de GPU se espera una diferencia de autotest de aproximadamente 1 mm, que sigue pasando.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 7,9 GiB medidos en NVIDIA L40S durante el self-test, incluyendo el modelo Qwen3-VL-2B-Instruct y el codificador táctil.
-- GPU recomendadas: NVIDIA L40S (validada); en general, GPUs profesionales con al menos 12-16 GB de VRAM para dejar margen al resto del stack. No hay validación publicada en A100 ni H100.
-- GPU de consumo: no se documenta compatibilidad con RTX 4090 u otras consumer; por tamaño podría caber en tarjetas de 16 GB o más, pero no está verificado y el autor advierte de diferencias de aproximadamente 1 mm en el self-test según el tipo de GPU.
-- Despliegue: script `scripts/taptic/deploy/taptic_policy.py` (rama `gcaddeo/taptic-piggybank`, también funciona en `gcaddeo/taptic-force`) con la clase `TapticPolicy`; requiere descargar aparte `Qwen3-VL-2B-Instruct` en `~/models/`.
-- Latencia y throughput: 0,26 s por decisión; replanificar cada 3-4 slots para mantener 2,5-3 decisiones por segundo y no dejar que se agote el plan.
-- Almacenamiento: 8,4 GB de repositorio más los pesos de Qwen3-VL-2B-Instruct.
+- VRAM estimada para inferencia: 7,9 GiB de memoria GPU medidas en una NVIDIA L40S con el autotest.
+- GPU recomendadas: NVIDIA L40S (donde se validó el autotest); no se documentan otras GPU probadas. En otra GPU se espera una diferencia de ~1 mm en el autotest.
+- Cabe en GPU de consumo: no disponible (no se documenta prueba en RTX 4090 ni similares; los 7,9 GiB medidos sugieren que podría caber en GPUs de 12-16 GB, pero no está verificado en la información disponible).
+- Opciones de despliegue: script `scripts/taptic/deploy/taptic_policy.py` del repositorio T-Rex (commit `53b9952` de la rama `gcaddeo/taptic-force`), con el checkpoint `checkpoint/` y el codificador táctil `touch_encoder/vq2_v3_k64x2_delta.pt`. Requiere además un checkpoint local de `Qwen3-VL-2B-Instruct`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 0,26 s por decisión; replanificación cada 3-4 slots (2,5-3 decisiones por segundo); horizonte de planificación de 1,6 s. No se debe dejar que un plan se agote.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entradas | Rendimiento offline (grabación completa, su clase) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `NOHAPTIC/2026-12-02_piggybank_nohaptic_base` (este) | Política VLA por imitación, sin háptica en la recogida | 2 cámaras, fuerza XHand, pose del brazo | 17,6 mm (NOHAPTIC) | no disponible | Hugging Face, 0 descargas |
-| `..._piggybank_haptic_base` | Misma receta, recogida con feedback de guante | Idénticas | 25,7 mm en grabaciones TAPTIC nuevas | no disponible | Hugging Face |
-| Modelos de cristal y tarjeta del mismo autor | Misma familia, otras tareas | Idénticas | no disponible | no disponible | Hugging Face |
+| Modelo | Tipo | Parámetros | Contexto | Rendimiento offline (grabación completa) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| NOHAPTIC/2026-12-02_piggybank_nohaptic_base (este) | Política robótica T-Rex | No disponible (8,4 GB de pesos) | No disponible | 17,6 mm (grabaciones NOHAPTIC) | No disponible | Hugging Face |
+| `..._piggybank_haptic_base` (referencia de la model card) | Política robótica T-Rex | No disponible | No disponible | No disponible en la información proporcionada | No disponible | Referenciado en la model card |
+| Modelos de vaso y tarjeta del mismo proyecto | Políticas robóticas T-Rex | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparación con políticas VLA genéricas (por ejemplo, familias tipo RT-2 u OpenVLA) no está disponible en la información proporcionada; además, las métricas publicadas aquí son específicas de esta tarea y no son trasladables.
+La model card indica que la comparación directa es con `..._piggybank_haptic_base`, la misma receta sobre grabaciones con realimentación de guante. No se proporcionan resultados numéricos de ese modelo en la información disponible, por lo que no se puede establecer una comparativa cuantitativa completa.
 
 ## Limitaciones y advertencias
 
-- Modelo hiperespecializado: solo ejecuta la tarea de insertar una moneda en una hucha; no es un modelo de propósito general y no debe evaluarse como tal.
-- Sesgo de comparación reconocido por el autor: las grabaciones sin háptica son de una colección anterior, mientras que las hápticas se regrabaron con la moneda siempre visible; las diferencias entre ambos brazos pueden deberse a más factores que el feedback del guante.
-- Dependencia de hardware concreto: mano XHand con sensor de fuerza en las puntas, dos cámaras y una configuración de brazo determinada; el modelo no es portable a otro hardware sin reentrenamiento.
-- Riesgo de fallo físico: el autor enumera modos de fallo reales (fallo al agarrar la moneda, deslizamiento o caída, choque con el borde de la ranura, empuje excesivo, no soltar, detenerse); en producción exige las comprobaciones de seguridad de las secciones 2-5 del README de despliegue.
-- Degradación con oclusión: enmascarar las cámaras cerca del contacto empeora la distancia media en +15,4 mm en sus propias grabaciones, lo que indica fuerte dependencia de la visión en el momento crítico.
-- Reproducibilidad dependiente de GPU: el self-test da 0,00 mm en L40S pero se espera alrededor de 1 mm en otros modelos de GPU.
-- Licencia no disponible: no se puede confirmar el uso comercial; hay que contactar con el autor antes de cualquier despliegue productivo.
-- Idiomas y contexto: no se documentan capacidades multilingües ni una ventana de contexto en tokens; la instrucción de tarea es una cadena fija en inglés.
-- Madurez: 0 descargas y 0 likes en el momento de la consulta, con actualización el mismo día de la creación; sin revisión externa publicada.
+- Es una política de control específica para una tarea (insertar una moneda en una hucha) y un montaje concreto (dos cámaras, mano XHand, brazo); no es un modelo general y no se documenta su transferencia a otras tareas.
+- Los resultados offline solo ordenan modelos; la model card advierte explícitamente de que "el robot decide", es decir, la métrica de distancia no equivale a tasa de éxito real.
+- Caveat de comparación: las grabaciones no hápticas son de la colección antigua (26 de noviembre) y las hápticas se rehicieron después con la moneda siempre visible, por lo que las diferencias entre ambos modelos pueden deberse a algo más que la realimentación del guante.
+- Riesgo de alucinación: no aplica en el sentido de LLM, pero la política puede fallar en la tarea (no coger la moneda, dejarla caer, chocar con el borde de la ranura, no soltar, dudar o detenerse), tal como enumera la propia model card.
+- Dependencia de código fijado: el modelo requiere el commit `53b9952` de la rama `gcaddeo/taptic-force`; commits posteriores pueden cambiar el código y romper la reproducibilidad.
+- Restricciones de licencia: la licencia no está disponible en la información proporcionada, por lo que no se puede confirmar el uso comercial.
+- En otro tipo de GPU se espera una diferencia de autotest de ~1 mm; conviene validar el autotest antes de desplegar.
+- No se documentan sesgos, idiomas soportados ni límites de contexto, al no ser un modelo de lenguaje generativo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/NOHAPTIC/2026-12-02_piggybank_nohaptic_base
-- Modelo de comparación (brazo con háptica): `NOHAPTIC/..._piggybank_haptic_base` (referenciado en la model card; URL exacta no disponible)
-- Dataset de demostraciones: `NOHAPTIC/insert_coin_piggybank` (referenciado; URL exacta no disponible)
-- README de despliegue: `deploy/taptic_piggybank_20261129/README.md` (secciones 2-5)
-- Código: ramas `gcaddeo/taptic-piggybank` y `gcaddeo/taptic-force` (repositorio no indicado en la información disponible)
-- Columna vertebral multimodal: `Qwen3-VL-2B-Instruct` (ruta local `~/models/`; URL exacta no disponible)
-- Paper, blog o demo: no disponible
+- Hugging Face: https://huggingface.co/NOHAPTIC/2026-12-02_piggybank_nohaptic_base
+- Repositorio T-Rex (código de ejecución, commit fijado `53b9952`): https://github.com/hsp-iit/T-Rex
+- Instrucciones de ejecución del modelo: `HOW_TO_RUN.md` (incluido en el repositorio de Hugging Face)
+- README de despliegue de referencia: `deploy/taptic_piggybank_20261129/README.md` (en el repositorio T-Rex)
+- Modelo de comparación (haptic): `..._piggybank_haptic_base` (referenciado en la model card, sin URL directa en la información proporcionada)
+- Dataset de demostraciones: `NOHAPTIC/insert_coin_piggybank` (referenciado en la model card, sin URL directa en la información proporcionada)

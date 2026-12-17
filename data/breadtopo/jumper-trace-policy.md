@@ -2,100 +2,85 @@
 
 ## Resumen
 
-Jumper Trace Policy 1.1 es una política de clonación de comportamiento (behavior cloning) desarrollada por BreadTopo que traza un único cable jumper a partir de un extremo detectado. No es un modelo de lenguaje ni un detector de imágenes autónomo: es un componente especializado dentro de una tubería más amplia (BreadTopo) que combina un modelo de pose de extremos, un modelo de segmentación de instancias y un mapeo de placa para reconstruir pares de agujeros conectados por cables. El modelo se publica como un checkpoint PyTorch de tan solo 1.070.851 parámetros, entrenado desde inicialización aleatoria sobre trayectorias sintéticas del conjunto de datos público `jumper-tracing`.
+BreadTopo Jumper Trace Policy 2.0 es una política de clonación de comportamiento (behavior cloning) desarrollada por BreadTopo para el seguimiento de cables jumper sobre una protoboard a partir de imágenes. No es un modelo de lenguaje: es una red convolucional feed-forward de 1.138.699 parámetros que, partiendo de un extremo de cable detectado, predice el movimiento a seguir para trazar el cable hasta su otro extremo. Se integra en el pipeline fotográfico de BreadTopo junto con detección de extremos, segmentación de instancias de cables y mapeo de la placa para identificar los dos agujeros que conecta cada jumper.
 
-La relevancia de este modelo es acotada pero clara: automatiza una tarea de visión artificial muy específica (el trazado de cables en placas de prototipado tipo breadboard) que normalmente requiere inspección manual. Su arquitectura es una CNN feed-forward con tres bloques convolucionales de stride 2, un bloque convolucional dilatado y una lectura desde una ventana central de 5 × 5 del mapa de características, que alimenta dos cabezas separadas: una cabeza de acción (32 bins de dirección relativa más acciones de salto y terminación) y una cabeza de distancia de salto (escalar).
+La versión 2.0 es una release experimental que congela el encoder, el readout de características, la cabeza de acción y la cabeza de distancia de salto de la versión pública 1.0, y entrena únicamente una nueva cabeza de predicción de trayectoria (path head) con 67.848 parámetros. La entrada es un recorte de 128 × 128 píxeles alineado con la dirección de avance, con seis canales: RGB, historial de traza, mapa de calor de extremos candidatos y máscara de instancia del cable objetivo.
 
-Es importante subrayar que la model card es explícita: se trata de una evaluación de componente con agujeros de placa ground-truth e inputs de extremos y máscaras predichos, no de precisión autónoma de la política ni de una garantía end-to-end sobre fotos reales. No se reporta ningún test independiente sobre fotografías reales en esta versión.
+Su relevancia es de nicho pero concreta: automatiza una tarea de visión industrial y de electrónica (el trazado de conexiones en protoboard) que normalmente requiere inspección manual, con un modelo lo suficientemente pequeño como para ejecutarse en CPU o GPU de consumo dentro de un pipeline de visión.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | CNN feed-forward con lectura de ventana central, cabeza de acción y cabeza de distancia de salto |
-| Parámetros totales | 1.070.851 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje; entrada de 128 × 128 × 6 canales) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | en, zh (documentación y model card; el modelo no procesa texto) |
+| Arquitectura | Red convolucional feed-forward con bloques convolucionales con stride, un bloque convolucional dilatado y tres cabezas: acción, distancia de salto y predicción de trayectoria de cuatro puntos |
+| Parámetros totales | 1.138.699 (67.848 en la cabeza de predicción de trayectoria) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de visión, no de lenguaje); entrada de 128 × 128 píxeles con 6 canales |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | en, zh (etiquetas de la model card; el modelo no procesa texto) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | `model.pt` (PyTorch); SHA-256 `9f72506a3b57c0cf1f273c925a867ef3f98768c318753e446fe0e07c8167092f` |
+| Formato de pesos | PyTorch (`model.pt`), SHA-256 `ea69366668eeecde241cdfca8e1fd891cd86692ed6e2ac1611495112d3536567` |
+| Librería | PyTorch |
+| Versión pública | 2.0 (experimental) |
+| Inicialización | Jumper Trace Policy 1.0 público |
 
 ## Arquitectura y entrenamiento
 
-La política es una CNN feed-forward que procesa un recorte de 128 × 128 píxeles alineado con la dirección de trazado y compuesto por seis canales: RGB (3), historial de ruta trazada (1), mapa de calor de salida candidata (1) y máscara de instancia del cable objetivo (1). La red aplica tres bloques convolucionales con stride 2 seguidos de un bloque convolucional dilatado; una región central de 5 × 5 del mapa de características resultante alimenta una representación totalmente conectada que se ramifica en dos cabezas: la cabeza de acción (32 bins de dirección relativa más acciones de salto y terminación) y la cabeza de distancia de salto (un escalar que el controlador de trazado usa para elegir la distancia del salto).
+La red procesa un recorte de 128 × 128 píxeles alineado con la dirección actual de avance. La entrada combina RGB (3 canales), historial de traza (1 canal), mapa de calor de extremos candidatos (1 canal) y máscara de instancia del cable objetivo (1 canal). Tres bloques convolucionales con stride y un bloque convolucional dilatado generan un mapa de características; la red lee su ventana central de 5 × 5 y la proyecta a un vector de 256 dimensiones compartido por las tres cabezas. La cabeza de acción puntúa 32 direcciones relativas más las acciones de salto y parada; la cabeza de salto produce un escalar que el controlador usa para estimar la distancia de salto; la cabeza de trayectoria regresa cuatro posiciones 2D en coordenadas normalizadas del recorte, dirigidas a distancias nominales de 8, 16, 24 y 32 píxeles a lo largo del cable (los objetivos más allá del final del cable permanecen en el extremo).
 
-El entrenamiento parte de inicialización aleatoria (sin cargar checkpoints previos) sobre trayectorias sintéticas de jumpers y máscaras de instancia del dataset público `jumper-tracing`, combinando los índices de train y validación y reservando el split de test para la evaluación final. La receta registrada usa cuatro épocas, batch size 256, learning rate 0.0003, una época de warmup, semilla 2, 32 bins de dirección y ventana central de 5. La augmentación incluye 20% de dropout de canal de identidad, 25% de corrupción de huecos en la máscara de identidad local, ejemplos de cruces difíciles, 10% de dropout de ruta y color jitter de 0.06. El checkpoint 1.1 se fijó en la época 3 antes de la evaluación final de test, y el dispositivo de entrenamiento registrado fue Intel XPU. La guía de entrenamiento pública omite `--init-weights`, por lo que el modelo arranca desde inicialización aleatoria; reejecutar la receta puede producir pesos distintos según dispositivo y versiones de software.
+El entrenamiento de 2.0 actualizó solo la cabeza de predicción de trayectoria, partiendo de los pesos congelados de 1.0, con trayectorias sintéticas de cable y máscaras de instancia ground truth. El split de entrenamiento tiene 1.247 imágenes y 5.291 registros de cable; el split de selección de checkpoint tiene 96 imágenes y 416 registros de cable. Configuración: CUDA, 8 épocas, batch size 256, learning rate 0,0003, semilla 0. Se seleccionó el checkpoint de la época 6, con la menor pérdida Smooth L1 de validación en los puntos de trayectoria predichos. Cada ejemplo sitúa el origen de coordenadas en la posición actual del cable y rota la trayectoria anotada al mismo marco que el recorte; la supervisión toma cuatro puntos hacia delante a intervalos nominales de 8 píxeles y aplica pérdida Smooth L1 a los cuatro pares de coordenadas normalizadas. El dataset fijado (`BreadTopo/jumper-tracing`) es la referencia pública de los datos, aunque los checksums por imagen del entrenamiento original no estaban disponibles, por lo que no se pudo establecer igualdad exacta con las entradas leídas en aquella ejecución.
 
 ## Capacidades
 
-- Trazado de un cable jumper paso a paso desde un extremo detectado, prediciendo la dirección relativa en 32 bins.
-- Predicción de acciones de salto (para cruzar huecos u oclusiones) y de terminación del trazado.
-- Estimación de la distancia de salto mediante una cabeza escalar dedicada.
-- Integración con un modelo de pose de extremos y un modelo de segmentación de instancias para reconstruir pares de agujeros.
-- Procesamiento de recortes alineados con la dirección de trazado con seis canales de entrada (RGB, historial, mapa de calor de salida, máscara de instancia).
-- No soporta tool calling, function calling, agentes multi-paso, visión general ni audio: es un componente de visión especializado.
-- Capacidades multilingües limitadas a la documentación (en, zh); el modelo no procesa lenguaje.
+- Seguimiento de cables jumper sobre protoboard a partir de un extremo detectado, con predicción de movimiento relativo en 32 direcciones, salto y parada.
+- Estimación de distancia de salto mediante una cabeza escalar dedicada.
+- Regresión de trayectoria de cuatro puntos a distancias nominales de 8, 16, 24 y 32 píxeles.
+- Uso de máscara de instancia del cable objetivo como pista para seguir el cable correcto en cruces y zonas de proximidad entre cables.
+- Uso de mapa de calor de extremos candidatos para reconocer llegadas y planificar saltos.
+- Trazado bidireccional: el controlador combina coincidencias recíprocas y reintenta coincidencias unidireccionales desde el otro extremo, validando con una tolerancia de 12 píxeles en el percentil 90 de distancias al punto más cercano.
+- No es un modelo de lenguaje: no tiene capacidades de generación de texto, razonamiento, código, matemáticas, tool calling ni agentes.
 
 ## Casos de uso
 
-- Reconstrucción de pares de cables en placas breadboard: la política traza cada jumper desde un extremo detectado hasta su otro extremo, permitiendo reconstruir automáticamente la lista de pares de agujeros conectados a partir de una foto de la placa.
-- Digitalización de prototipos físicos: combinada con el modelo de pose de extremos y el de segmentación, permite generar un esquema o netlist del cableado de una placa ya montada, útil para documentar prototipos heredados.
-- Verificación de montajes: comparar el trazado predicho con el esperado para detectar cables mal conectados o faltantes en una placa ensamblada.
-- Asistencia en docencia y talleres de electrónica: reconstruir automáticamente el cableado de una breadboard para generar material didáctico o comprobar ejercicios de alumnos.
-- Automatización de control de calidad en fabricación de pequeños lotes: inspeccionar visualmente placas cableadas a mano y validar que los pares de agujeros coinciden con la especificación.
-- Generación de datasets etiquetados: usar el trazado como preanotación para acelerar el etiquetado manual de nuevas imágenes de cableado.
-- Investigación en clonación de comportamiento aplicada a visión: servir como referencia de política CNN compacta (1,07 M de parámetros) para tareas de seguimiento de trayectorias sobre imágenes.
+- Digitalización de prototipos en protoboard: el modelo traza cada jumper desde un extremo detectado hasta su pareja, y el pipeline lo combina con el mapeo de placa para reportar los dos agujeros conectados por cada cable, produciendo una netlist a partir de una fotografía.
+- Verificación automática de montajes: comparar la netlist extraída de una foto con el esquema esperado para detectar cables mal colocados en una línea de montaje o en un laboratorio docente.
+- Documentación de circuitos: generar diagramas de conexión legibles a partir de fotografías de prototipos, reduciendo el trabajo manual de transcripción de conexiones.
+- Inspección de calidad en fabricación de arneses y cableado de baja densidad: el modelo sigue cables individuales usando la máscara de instancia para no confundirlos en cruces, lo que permite auditar continuidad visual.
+- Herramientas educativas de electrónica: integrar el trazado automático en una aplicación que muestre al estudiante qué agujeros conecta cada jumper de su montaje.
+- Automatización de pruebas en banco: en un pipeline de visión que fotografía la placa antes y después de una modificación, el modelo permite detectar qué conexiones han cambiado comparando las netlists extraídas.
+- Reconstrucción de circuitos para mantenimiento: a partir de una foto de un equipo antiguo con cableado punto a punto, extraer las conexiones para documentar o replicar el diseño.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre test sintético congelado (94 imágenes, agujeros de placa ground-truth, extremos y máscaras predichos):
-
-| Métrica | Resultado |
-|---|---:|
-| Precisión estricta de pares de agujeros | 0.9222 |
-| Recall estricto de pares de agujeros | 0.6354 |
-| F1 estricto de pares de agujeros | 0.7524 |
-| Imágenes con conjunto exacto de pares | 47/94 (50,00%) |
-
-Comparación emparejada con la versión 1.0 en el mismo test congelado y protocolo:
-
-| Métrica | Versión 1.0 | Versión 1.1 | Diferencia |
-|---|---:|---:|---:|
-| F1 estricto de pares de agujeros | 0.7771 | 0.7524 | −2,47 pp |
-
-El intervalo de confianza al 95% de la diferencia (bootstrap no paramétrico emparejado, 100.000 remuestreos, semilla `20261202`) fue de −5,42 a +0,45 puntos porcentuales, lo que incluye el cero. Ajustes de evaluación: inferencia en CPU, tamaño de imagen 960, confianza 0.25, umbral de emparejamiento −0.8, distancia de llegada 8 px, máximo 400 pasos y dos hipótesis. Un par se considera correcto solo si ambos IDs de agujero coinciden con un par ground-truth; una imagen es exacta solo si su conjunto completo de pares predichos coincide con el ground-truth. No se reporta test independiente sobre fotos reales.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona una evaluación con tres comparativas sobre conjuntos de validación congelados, donde el control usa los pesos públicos 1.0 con trazado basado en acciones y los resultados 2.0 incluyen la nueva predicción de trayectoria y el emparejamiento por trazado inverso, pero el texto proporcionado está truncado y no incluye las cifras.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; con 1,07 M de parámetros el checkpoint ocupa del orden de pocos megabytes en FP32. No se publica una cifra oficial de VRAM.
-- GPU recomendadas: no disponible; la evaluación reportada se ejecutó en CPU.
-- Cabe en cualquier GPU consumer e incluso en CPU; el coste dominante no es el modelo sino los modelos auxiliares (pose de extremos, segmentación) y el bucle de trazado de hasta 400 pasos.
-- Opciones de despliegue: carga mediante el BC checkpoint loader y el adaptador de trazado de BreadTopo; no se debe cargar con la clase Ultralytics YOLO.
-- Latencia y throughput: no disponibles; dependen del controlador de trazado, del número de pasos y de los modelos auxiliares.
+- VRAM estimada para inferencia: muy baja. Con 1,14 millones de parámetros en fp32, los pesos ocupan aproximadamente 4,5 MB; la VRAM real vendrá dominada por los tensores de entrada (recortes de 128 × 128 × 6) y el resto del pipeline de visión (detector de extremos y modelo de segmentación), no por esta política.
+- GPU recomendadas: cualquier GPU con soporte CUDA, incluidas GTX 1060 o superiores; también es viable en CPU, dado el tamaño del modelo.
+- Cabe en GPU de consumo: sí, en cualquier GPU de consumo moderna y en muchas integradas, siempre que el resto del pipeline quepa.
+- Opciones de despliegue: PyTorch nativo (el repo usa `library_name: pytorch`); exportación a ONNX o TorchScript sería razonable pero no está documentada en la información disponible. No hay soporte de llama.cpp, Ollama, vLLM ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (políticas de trazado de cables en breadboard). El modelo es un componente específico del pipeline BreadTopo y no existen alternativas públicas documentadas en la información disponible.
+No disponible. No se han identificado en la información proporcionada modelos comparables de trazado de cables en protoboard ni políticas de clonación de comportamiento equivalentes en esta categoría.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado únicamente sobre escenas sintéticas; no se reporta validación sobre fotografías reales en esta versión.
-- La evaluación es de componente: usa agujeros de placa ground-truth y extremos y máscaras predichos, por lo que no refleja la precisión autónoma de la política ni una garantía end-to-end.
-- Los errores de los modelos auxiliares (pose de extremos, mapeo de placa, segmentación) se propagan al trazado.
-- Oclusiones, cruces densos, colores de cable similares y diferencias de cámara o iluminación pueden provocar pares faltantes o incorrectos.
-- Los ajustes del controlador y los modelos auxiliares forman parte del comportamiento de inferencia; cambiarlos altera los pares resultantes.
-- La versión 1.1 no mejora de forma estadísticamente significativa a la 1.0 en el test congelado (diferencia de −2,47 pp con intervalo que incluye el cero).
-- Licencia AGPL-3.0: impone obligaciones de copyleft fuerte para uso en red y distribución; revisar compatibilidad antes de uso comercial o integración en productos propietarios.
-- Riesgo de alucinación de pares: la política puede generar conexiones plausibles pero incorrectas; se recomienda inspección humana antes de usar los resultados para análisis de circuitos.
-- Sesgos conocidos: no documentados explícitamente; al entrenar sobre datos sintéticos, el modelo puede no generalizar a estilos de cableado, colores o iluminación no representados.
+- Release experimental (2.0): el propio autor la etiqueta como tal, por lo que no debe asumirse estabilidad de API ni de comportamiento en producción.
+- Dependencia del pipeline: el modelo no funciona de forma aislada; requiere detector de extremos, modelo de segmentación de instancias y mapeo de placa para producir resultados útiles.
+- Sin datos de benchmarks publicados en la información disponible: no hay cifras verificables de precisión de trazado ni de tasa de emparejamiento correcto.
+- Reproducibilidad del entrenamiento limitada: los checksums por imagen del entrenamiento original no estaban disponibles, por lo que no se pudo verificar igualdad exacta con el dataset público fijado.
+- Sesgos conocidos: no disponibles; al ser un modelo de visión entrenado con trayectorias sintéticas y un dataset propio, su generalización a condiciones de iluminación, tipos de cable o densidades de protoboard distintas de las del dataset no está documentada.
+- Riesgo de error en cruces: la máscara de instancia es la única pista para seguir el cable correcto cuando varios cables se cruzan o pasan cerca; errores de segmentación pueden propagarse al trazado.
+- Límite de pasos y salida de imagen: una trayectoria puede terminar sin encontrar pareja si sale del recorte o agota el presupuesto de pasos, lo que produce coincidencias incompletas.
+- Licencia AGPL-3.0: es una licencia copyleft fuerte; el uso comercial es posible, pero la distribución de obras derivadas o el uso como servicio en red puede obligar a liberar el código fuente. Conviene revisar el cumplimiento antes de integrarlo en productos propietarios.
+- Tamaño del repo: 0,0 GB según Hugging Face, lo que sugiere que los pesos pueden no estar subidos o son muy pequeños; verificar la disponibilidad real de `model.pt` antes de integrar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/BreadTopo/jumper-trace-policy
-- Código y GUI de BreadTopo: https://github.com/ikuika/BreadTopo
-- Guía de entrenamiento: https://github.com/ikuika/BreadTopo/blob/main/TRAINING.md
-- Dataset de trazado: https://huggingface.co/datasets/BreadTopo/jumper-tracing
-- Modelo de pose de extremos: https://huggingface.co/BreadTopo/jumper-endpoint-pose
-- Modelo de segmentación de instancias de jumpers: https://huggingface.co/BreadTopo/jumper-instance-segmentation
-- Licencia GNU AGPL-3.0: https://www.gnu.org/licenses/agpl-3.0.html
+- Pesos de inicialización 1.0: https://huggingface.co/BreadTopo/jumper-trace-policy/tree/3ec1c3569cf5a8ade49119e44074c3a19da9aa3f
+- Dataset fijado de entrenamiento: https://huggingface.co/datasets/BreadTopo/jumper-tracing/tree/eda7d3d96ada90c85e505888066a7694af0529ce
+- Dataset (referencia general): https://huggingface.co/datasets/BreadTopo/jumper-tracing

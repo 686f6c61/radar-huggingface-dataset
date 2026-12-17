@@ -2,50 +2,50 @@
 
 ## Resumen
 
-hemma-inkling-2-mini-v0.6-i1-GGUF es una coleccion de cuantizaciones en formato GGUF generada por mradermacher a partir del modelo base naiss-se/hemma-inkling-2-mini-v0.6. No se trata de un modelo original, sino de una distribucion de pesos comprimidos pensada para ejecucion local mediante llama.cpp y herramientas compatibles, con el objetivo de reducir los requisitos de memoria del modelo original sin reentrenarlo.
+`mradermacher/hemma-inkling-2-mini-v0.6-i1-GGUF` es la version cuantizada en formato GGUF del modelo base `naiss-se/hemma-inkling-2-mini-v0.6`, un modelo de lenguaje de arquitectura Mixture-of-Experts (MoE) con aproximadamente 26.070 millones de parametros totales, desarrollado por NAISS-SE y orientado principalmente al sueco y al ingles. La cuantizacion la firma mradermacher, un autor conocido por publicar versiones GGUF de modelos open source para su uso con llama.cpp y herramientas compatibles.
 
-El repositorio contiene cuantizaciones de tipo imatrix (matriz de importancia) y weighted, lo que sugiere que el proceso de cuantizacion ha tenido en cuenta estadisticas de calibracion para preservar mejor la calidad en bits bajos. Los metadatos del Hub indican un total de 26.070.385.152 parametros de pesos completos, es decir, aproximadamente 26.000 millones de parametros, con un tamano de repositorio de 51,7 GB que agrupa todas las variantes de cuantizacion publicadas.
+El modelo destaca por combinar una arquitectura MoE con cuantizacion NVFP4 (segun las etiquetas de la model card) y un ajuste posterior mediante GRPO (Group Relative Policy Optimization), una tecnica de aprendizaje por refuerzo. Se trata de un checkpoint intermedio de la serie Hemma Inkling, lo que implica que no es necesariamente una version final de produccion. Su relevancia radica en ofrecer un modelo MoE de ~26B parametros con soporte conversacional y capacidades de vision (la model card indica explicitamente que es un modelo de vision), disponible bajo licencia Apache 2.0 y con un amplio abanico de cuantizaciones que van desde 8,7 GB (IQ1_S) hasta 23,6 GB (Q6_K).
 
-La informacion disponible sobre el modelo base es muy limitada: no se especifican licencia, idiomas, pipeline ni detalles de arquitectura o entrenamiento mas alla de las etiquetas del repositorio (gguf, imatrix, conversational). Esta ficha documenta lo que puede verificarse a partir de los metadatos y de la model card, marcando explicitamente como "no disponible" todo aquello que no aparece en la informacion proporcionada.
+La disponibilidad de cuantizaciones intermedias con imatrix permite desplegar el modelo en hardware muy variado, desde GPUs de consumo con 12-16 GB de VRAM hasta servidores con GPUs profesionales, manteniendo un equilibrio ajustable entre calidad y huella de memoria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base sin especificar; se distribuye como GGUF para llama.cpp) |
-| Parametros totales | 26.070.385.152 (segun metadatos del Hub) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Mixture-of-Experts (MoE) |
+| Parametros totales | 26.070.385.152 (~26,1B) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q3_K_S, Q3_K_M, Q3_K_L, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q4_0, Q4_1, Q4_K_S, Q4_K_M, IQ4_XS, small-IQ4_NL, Q5_K_S, Q5_K_M, Q6_K, IQ1_S, IQ1_M (segun etiquetas de la model card) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones imatrix y weighted) |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K, i1-Q2_K_S, i1-IQ3_XXS, i1-IQ3_XS, i1-IQ3_S, i1-Q3_K_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_1, i1-Q4_K_M, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K |
+| Idiomas soportados | sueco (sv), ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones i1 con imatrix); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base naiss-se/hemma-inkling-2-mini-v0.6 en los datos proporcionados. La model card del repositorio de cuantizacion no describe la arquitectura, el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO. La unica informacion tecnica disponible es que las cuantizaciones se han generado con el pipeline de mradermacher, usando cuantizacion con matriz de importancia (imatrix) y variantes weighted, y que el formato de salida es GGUF compatible con llama.cpp.
+El modelo base `naiss-se/hemma-inkling-2-mini-v0.6` emplea una arquitectura Mixture-of-Experts (MoE), segun las etiquetas de la model card. La cuantizacion NVFP4 mencionada en las etiquetas sugiere que el modelo base fue entrenado o convertido con precision de 4 bits en formato NVFP4, una representacion de punto flotante de 4 bits optimizada para hardware NVIDIA. El ajuste posterior incluye GRPO (Group Relative Policy Optimization), una tecnica de aprendizaje por refuerzo que optimiza las respuestas del modelo mediante comparaciones dentro de grupos de muestras generadas.
 
-El proceso de cuantizacion imatrix implica calibrar los pesos con un conjunto de datos de referencia para estimar la importancia de cada tensor y asignar mas bits a las partes mas sensibles. Esto suele mejorar la calidad respecto a cuantizaciones uniformes en el mismo tamano, especialmente en rangos bajos como IQ2 e IQ3. No obstante, no se detalla el conjunto de calibracion empleado ni los parametros exactos del proceso.
+La model card del repositorio cuantizado no proporciona detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal. El modelo se etiqueta como "intermediate-checkpoint", lo que indica que forma parte de una serie de checkpoints intermedios durante el entrenamiento o ajuste. La presencia de la etiqueta "conversational" sugiere que ha sido ajustado para mantener dialogos multi-turno.
 
 ## Capacidades
 
-- Generacion de texto conversacional: la etiqueta "conversational" del repositorio sugiere un uso orientado a dialogos multi-turno, aunque no se documentan capacidades especificas.
-- Razonamiento y codigo: no disponible.
-- Matematicas: no disponible.
-- Vision: no disponible; no se menciona componente multimodal.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo thinking, audio u otras capacidades especiales: no disponible.
+- Generacion de texto conversacional en sueco e ingles, segun los idiomas declarados en la model card.
+- Capacidades de vision: la model card indica explicitamente "This is a vision model", aunque los archivos mmproj (proyeccion multimodal) se encuentran en el repositorio estatico separado (`mradermacher/hemma-inkling-2-mini-v0.6-GGUF`).
+- Ajuste mediante GRPO, lo que sugiere capacidades de razonamiento y seguimiento de instrucciones mejoradas respecto a un modelo base sin ajuste.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues limitadas a sueco e ingles segun los metadatos.
+- Modo de razonamiento extendido (thinking mode): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo: al distribuirse en GGUF, el modelo puede ejecutarse con llama.cpp u Ollama en equipos con GPU consumer o incluso en CPU, lo que permite prototipar asistentes conversacionales sin infraestructura cloud.
-- Experimentacion con cuantizaciones: el repositorio ofrece una bateria amplia de variantes (desde IQ1 hasta Q6_K), lo que permite comparar la degradacion de calidad frente al consumo de memoria en un mismo modelo.
-- Integracion en aplicaciones de escritorio: herramientas como LM Studio o llama.cpp permiten cargar estos GGUF en aplicaciones de escritorio para tareas de generacion de texto y chat.
-- Evaluacion de modelos base de terceros: util para investigadores que quieran probar el modelo naiss-se/hemma-inkling-2-mini-v0.6 en entornos con recursos limitados antes de comprometerse con una infraestructura mayor.
-- Servicio de inferencia ligero en CPU: las variantes de baja cuantizacion (Q2_K, IQ2) permiten ejecutar el modelo en servidores sin GPU para tareas de baja concurrencia.
-- Pruebas de regresion de pipelines de cuantizacion: util para validar la calidad de las tecnicas imatrix y weighted frente a cuantizaciones estandar en un modelo de ~26.000 millones de parametros.
+- Atencion al cliente en sueco: el modelo puede gestionar conversaciones multi-turno en sueco gracias a su ajuste conversacional y a su entrenamiento especifico en ese idioma, lo que lo hace adecuado para empresas nordicas que necesiten asistencia automatizada en su lengua local.
+- Procesamiento de documentos con imagenes: al ser un modelo de vision (con los archivos mmproj del repositorio estatico), puede extraer informacion de capturas, formularios o documentos escaneados en flujos de digitalizacion para administraciones publicas suecas.
+- Asistentes de codigo en entornos bilingues sueco-ingles: el modelo puede generar y explicar codigo en ingles mientras mantiene conversaciones y comentarios en sueco, util para equipos de desarrollo en Suecia.
+- Despliegue en hardware de consumo: las cuantizaciones IQ4_XS (14,5 GB) o Q4_K_M (17,6 GB) permiten ejecutar el modelo en GPUs de consumo como la RTX 4090 (24 GB) o incluso en configuraciones con 16 GB usando cuantizaciones IQ3, facilitando prototipado local sin infraestructura cloud.
+- Investigacion academica en PLN sueco: al ser un modelo open source bajo Apache 2.0 con checkpoint intermedio, es util para estudiar el efecto de GRPO y cuantizacion NVFP4 en modelos MoE de tamano medio.
+- Clasificacion y resumen de texto en sueco: el modelo puede utilizarse para tareas de resumen, extraccion de entidades y clasificacion de documentos en sueco, aprovechando su entrenamiento especifico en ese idioma.
+- Integracion en pipelines con llama.cpp: las cuantizaciones GGUF con imatrix permiten integrar el modelo en aplicaciones existentes basadas en llama.cpp, Ollama o servidores compatibles con la API de OpenAI (la etiqueta "endpoints_compatible" sugiere compatibilidad con endpoints estandar).
 
 ## Benchmarks y rendimiento
 
@@ -53,28 +53,51 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: depende de la cuantizacion. Para ~26.000 millones de parametros, una estimacion orientativa seria: Q2_K/IQ2 en torno a 9-11 GB, Q3_K/IQ3 en torno a 12-14 GB, Q4_K en torno a 15-17 GB, Q5_K en torno a 18-20 GB y Q6_K en torno a 21-23 GB, mas overhead de contexto KV cache. Estas cifras son estimaciones basadas en el numero de parametros, no datos verificados en la informacion proporcionada.
-- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano, cabria esperar que las variantes Q4 o superiores requieran GPUs de 24 GB o mas (RTX 3090/4090, A10, L4) o configuraciones multi-GPU; las variantes IQ2/Q2 podrian caber en GPUs de 12-16 GB.
-- Cabe en GPU consumer: probablemente las variantes de baja cuantizacion en GPUs de 12-16 GB; las de mayor calidad requeririan 24 GB o mas. No confirmado por el autor.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y cualquier runtime compatible con GGUF. La etiqueta "endpoints_compatible" del Hub sugiere compatibilidad con endpoints de inferencia de Hugging Face.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia segun cuantizacion (tamano del archivo GGUF, mas overhead de contexto y KV cache):
+  - i1-IQ1_S: ~8,7 GB
+  - i1-IQ2_M: ~10,8 GB
+  - i1-IQ3_S: ~12,7 GB
+  - i1-IQ4_XS: ~14,5 GB
+  - i1-Q4_K_M: ~17,6 GB (recomendada por el autor)
+  - i1-Q5_K_M: ~20,0 GB
+  - i1-Q6_K: ~23,6 GB
+- GPU recomendadas:
+  - GPUs de consumo: RTX 4090 (24 GB) puede ejecutar Q4_K_M, Q5_K_M y Q6_K con margen; RTX 4080 (16 GB) puede ejecutar IQ3_S o IQ4_XS; RTX 4070 Ti (12 GB) requiere cuantizaciones IQ2 o IQ3 bajas.
+  - GPUs profesionales: A100 (40/80 GB), H100 (80 GB) o L40S (48 GB) permiten ejecutar el modelo en Q6_K o en el formato original safetensors con precision completa, ademas de soportar contextos largos y mayor throughput.
+- Cabe en consumer GPU: si, en GPUs con 12 GB o mas usando cuantizaciones IQ2/IQ3, y con 16-24 GB usando IQ4_XS o Q4_K_M.
+- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF y la API de OpenAI (la etiqueta "endpoints_compatible" sugiere compatibilidad con endpoints estandar). vLLM y TGI no soportan GGUF de forma nativa, por lo que para esos motores seria necesario usar el modelo base en safetensors.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada. Al ser un modelo MoE, el throughput dependera del numero de parametros activos, dato no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han proporcionado datos de rendimiento ni caracteristicas del modelo base que permitan una comparacion rigurosa con alternativas de la misma categoria.
+No se dispone de datos de benchmarks ni de parametros activos del modelo, por lo que la comparativa se limita a caracteristicas estructurales frente a alternativas MoE de tamano similar.
+
+| Modelo | Parametros totales | Contexto | Idiomas | Licencia | Formato |
+|---|---|---|---|---|---|
+| hemma-inkling-2-mini-v0.6 (este) | ~26,1B (MoE) | no disponible | sv, en | Apache 2.0 | GGUF, safetensors |
+| Mixtral 8x7B | ~46,7B (MoE, ~12,9B activos) | 32K | multilingue | Apache 2.0 | GGUF, safetensors |
+| Qwen2.5-32B | ~32,5B (denso) | 128K | multilingue | Apache 2.0 | GGUF, safetensors |
+| DeepSeek-MoE-16B | ~16,4B (MoE, ~2,8B activos) | 4K | multilingue | MIT | GGUF, safetensors |
+
+La comparativa con estos modelos es aproximada: no se dispone de datos de rendimiento del modelo evaluado que permitan establecer una comparacion cuantitativa. La principal diferencia del modelo evaluado es su especializacion en sueco y su entrenamiento con GRPO y cuantizacion NVFP4, frente a alternativas mas generalistas y multilingues.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no se indica la licencia del modelo base ni de las cuantizaciones, por lo que no puede confirmarse el uso comercial. Es imprescindible consultar el repositorio original naiss-se/hemma-inkling-2-mini-v0.6 antes de cualquier uso en produccion.
-- Idiomas no documentados: se desconoce el soporte multilingue real del modelo.
-- Sin benchmarks: no hay datos publicados de MMLU, HumanEval, GSM8K ni similares, lo que impide evaluar su calidad objetivamente.
-- Riesgo de alucinacion: inherente a los modelos generativos; sin datos de alineacion ni evaluaciones, el riesgo no puede acotarse.
-- Degradacion por cuantizacion: las variantes IQ1, IQ2 y Q2_K pueden perder calidad de forma notable frente a los pesos originales, especialmente en tareas de razonamiento y codigo.
-- Modelo base poco documentado: la ausencia de model card detallada del modelo original limita la confianza para uso en produccion.
-- Sesgos conocidos: no disponible.
-- Restricciones de contexto: la longitud de contexto no esta documentada; no debe asumirse una ventana larga.
+- Checkpoint intermedio: el modelo se etiqueta como "intermediate-checkpoint", por lo que puede presentar un rendimiento inferior al de una version final y no se recomienda su uso en produccion sin evaluacion previa.
+- Sesgos conocidos: no se han documentado sesgos especificos en la informacion disponible, pero al estar entrenado principalmente en sueco e ingles, puede presentar sesgos culturales y linguisticos propios de esos datos.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad ni de tasas de alucinacion; como todo modelo de lenguaje, existe riesgo de generar informacion incorrecta, especialmente en cuantizaciones muy bajas (IQ1, IQ2).
+- Limitaciones de contexto: la longitud de contexto no esta disponible, lo que impide garantizar el rendimiento en conversaciones o documentos largos.
+- Limitaciones de idioma: el soporte multilingue se limita a sueco e ingles segun los metadatos; no se garantiza un rendimiento adecuado en castellano u otros idiomas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion, pero el modelo base y la cuantizacion deben conservar la licencia y los avisos correspondientes.
+- Caveats para produccion: al ser una cuantizacion GGUF generada por un tercero (mradermacher), la calidad puede variar respecto al modelo base; se recomienda validar las cuantizaciones IQ1/IQ2 frente a Q4_K_M o superiores antes de desplegar. Los archivos mmproj para vision estan en el repositorio estatico separado, no en este repositorio i1.
+- El repositorio ocupa 311,6 GB en total, lo que refleja la suma de todas las cuantizaciones; cada archivo individual es mucho menor, pero conviene descargar solo la cuantizacion necesaria.
 
 ## Enlaces
 
-- Repositorio de cuantizaciones: https://huggingface.co/mradermacher/hemma-inkling-2-mini-v0.6-i1-GGUF
+- Repositorio Hugging Face (cuantizacion i1): https://huggingface.co/mradermacher/hemma-inkling-2-mini-v0.6-i1-GGUF
+- Repositorio Hugging Face (cuantizacion estatica, incluye mmproj): https://huggingface.co/mradermacher/hemma-inkling-2-mini-v0.6-GGUF
 - Modelo base: https://huggingface.co/naiss-se/hemma-inkling-2-mini-v0.6
+- Pagina de resumen del autor para este modelo: https://hf.tst.eu/model#hemma-inkling-2-mini-v0.6-i1-GGUF
+- Guia de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

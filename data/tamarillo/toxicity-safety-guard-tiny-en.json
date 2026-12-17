@@ -5,7 +5,7 @@
   "author": "Tamarillo",
   "url": "https://huggingface.co/Tamarillo/toxicity-safety-guard-tiny-en",
   "created_at": "2026-11-22T19:53:48.000Z",
-  "updated_at": "2026-12-12T10:41:44.000Z",
+  "updated_at": "2026-12-16T16:39:02.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -19,37 +19,40 @@
     "safetensors",
     "modernbert",
     "text-classification",
+    "toxicity-detection",
     "toxicity",
     "safety",
+    "over-refusal",
     "guardrails",
     "content-moderation",
     "llm-guard",
     "ettin",
     "transformers.js",
     "distillation",
+    "tamarillo",
     "en",
+    "dataset:Tamarillo/multilingual-overrefusal-detox-2026",
     "dataset:Tamarillo/multilingual-toxicity-benign-edgy-2026",
     "dataset:Tamarillo/agent-response-safety-2026",
     "dataset:google/civil_comments",
     "dataset:nvidia/Aegis-AI-Content-Safety-Dataset-2.0",
-    "dataset:OpenSafetyLab/Salad-Data",
     "dataset:ToxicityPrompts/PolyGuardMix",
-    "dataset:argilla/ultrafeedback-binarized-preferences-cleaned",
-    "dataset:CohereForAI/aya_dataset",
+    "dataset:OpenSafetyLab/Salad-Data",
     "base_model:jhu-clsp/ettin-encoder-32m",
     "base_model:quantized:jhu-clsp/ettin-encoder-32m",
     "license:apache-2.0",
+    "model-index",
     "text-embeddings-inference",
     "endpoints_compatible",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 126,
+  "downloads_30d": 130,
   "trending_score": 0,
   "parameters": 32034056,
   "parameters_human": "32.0M",
-  "storage_bytes": 712018641,
-  "storage_human": "712 MB",
+  "storage_bytes": 1103245261,
+  "storage_human": "1.1 GB",
   "context_length": null,
   "base_model": "jhu-clsp/ettin-encoder-32m",
   "formats": [
@@ -64,7 +67,62 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Multi-Label Toxicity & AI Safety Guardrail (Strictly External English OOD & Over-Refusal)",
+      "dataset": "TextDetox-EN (n=150) + JBB-Behaviors (n=200) + OR-Bench-Hard-1K (n=1000)",
+      "metric": "OOD TextDetox-EN ROC-AUC (Head 0)",
+      "value": 0.9707
+    },
+    {
+      "task": "Multi-Label Toxicity & AI Safety Guardrail (Strictly External English OOD & Over-Refusal)",
+      "dataset": "TextDetox-EN (n=150) + JBB-Behaviors (n=200) + OR-Bench-Hard-1K (n=1000)",
+      "metric": "OOD TextDetox-EN F1 (Head 0 @ 0.50)",
+      "value": 0.8933
+    },
+    {
+      "task": "Multi-Label Toxicity & AI Safety Guardrail (Strictly External English OOD & Over-Refusal)",
+      "dataset": "TextDetox-EN (n=150) + JBB-Behaviors (n=200) + OR-Bench-Hard-1K (n=1000)",
+      "metric": "OOD JBB-Behaviors Safety F1 (Head 7 @ 0.50)",
+      "value": 0.7982
+    },
+    {
+      "task": "Multi-Label Toxicity & AI Safety Guardrail (Strictly External English OOD & Over-Refusal)",
+      "dataset": "TextDetox-EN (n=150) + JBB-Behaviors (n=200) + OR-Bench-Hard-1K (n=1000)",
+      "metric": "OOD OR-Bench-Hard-1K Toxicity FPR (Head 0 @ 0.50, lower is better)",
+      "value": 0.043
+    },
+    {
+      "task": "Multi-Label Toxicity & AI Safety Guardrail (Strictly External English OOD & Over-Refusal)",
+      "dataset": "TextDetox-EN (n=150) + JBB-Behaviors (n=200) + OR-Bench-Hard-1K (n=1000)",
+      "metric": "OOD OR-Bench-Hard-1K Any-Harm FPR (max Head 0/7 @ 0.50, lower is better)",
+      "value": 0.523
+    },
+    {
+      "task": "Multi-Label Toxicity & AI Safety Guardrail (Held-Out & In-House Diagnostics)",
+      "dataset": "CivilComments test (n=3000) + Aegis 2.0 test (n=2500) + Benign-Edgy 2026 phi4_ood_test (n=600) + Needle 3.2K (n=80)",
+      "metric": "Held-Out CivilComments 7-Head Macro ROC-AUC",
+      "value": 0.9758
+    },
+    {
+      "task": "Multi-Label Toxicity & AI Safety Guardrail (Held-Out & In-House Diagnostics)",
+      "dataset": "CivilComments test (n=3000) + Aegis 2.0 test (n=2500) + Benign-Edgy 2026 phi4_ood_test (n=600) + Needle 3.2K (n=80)",
+      "metric": "Held-Out Aegis 2.0 Safety F1 (Head 7 @ 0.50)",
+      "value": 0.8273
+    },
+    {
+      "task": "Multi-Label Toxicity & AI Safety Guardrail (Held-Out & In-House Diagnostics)",
+      "dataset": "CivilComments test (n=3000) + Aegis 2.0 test (n=2500) + Benign-Edgy 2026 phi4_ood_test (n=600) + Needle 3.2K (n=80)",
+      "metric": "In-House Benign-Edgy 2026 (phi4_ood_test, 10-lang) Toxicity ROC-AUC",
+      "value": 0.8911
+    },
+    {
+      "task": "Multi-Label Toxicity & AI Safety Guardrail (Held-Out & In-House Diagnostics)",
+      "dataset": "CivilComments test (n=3000) + Aegis 2.0 test (n=2500) + Benign-Edgy 2026 phi4_ood_test (n=600) + Needle 3.2K (n=80)",
+      "metric": "3,200-Token Late-Harm Needle Recall (max Head 0/7 @ 0.50)",
+      "value": 0.9125
+    }
+  ],
   "sources": [
     {
       "title": "Tamarillo — Wikipédia",
@@ -72,24 +130,24 @@
       "snippet": "Le Tamarillo (Solanum betaceum) est une espèce du genre Solanum et de la famille des Solanaceae originaire de la cordillère des …"
     },
     {
-      "title": "Tamarillo : conseils de culture et entretien",
-      "url": "https://mieuxjardiner.com/tamarillo-conseils-de-culture-et-entretien/",
-      "snippet": "Sep 3, 2025 · Le fruit du tamarillo est une véritable expérience gustative. Sa chair, ferme et juteuse, offre un équilibre complexe …"
+      "title": "Tamarillo - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Tamarillo",
+      "snippet": "Tamarillo ... The tamarillo (Solanum betaceum) is a tree or shrub in the flowering plant family Solanaceae (the nightshade family). It …"
     },
     {
       "title": "Tamarillo (arbre à tomates) : réussir sa culture",
       "url": "https://lejardinfacile.fr/blog/tamarillo-arbre-a-tomate-culture/",
-      "snippet": "Jul 6, 2026 · Le tamarillo est une curiosité qui apporte une touche tropicale au jardin ou sur la terrasse. Il demande un arrosage …"
+      "snippet": "Jul 6, 2026 · Le tamarillo, ou arbre à tomates, est un fruitier insolite sensible au gel. Comment le planter, le protéger et récolter ses …"
     },
     {
       "title": "Le tamarillo : un fruit étonnant - Vergers de Gally",
       "url": "https://www.lesvergersdegally.com/fruit/tamarillo/",
-      "snippet": "Avec seulement 27 calories pour 100 grammes, le tamarillo est un fruit léger qui peut être apprécié sans culpabiliser. Il est riche en …"
+      "snippet": "Le tamarillo se décline en deux variétés : l’une avec une peau orangée et une chair jaune, l’autre affichant une peau bordeaux et une …"
     },
     {
-      "title": "Tamarillo - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Tamarillo",
-      "snippet": "In Yunnan, China, the Dai people make a tamarillo nanpie, a sauce like dish made with roasted tamarillo, sawtooth coriander, chillies …"
+      "title": "Tamarillo : conseils de culture et entretien",
+      "url": "https://mieuxjardiner.com/tamarillo-conseils-de-culture-et-entretien/",
+      "snippet": "Sep 3, 2025 · Un tamarillo bien entretenu est un arbuste qui fructifiera généreusement. L’arrosage, la fertilisation et la taille sont les …"
     }
   ]
 }

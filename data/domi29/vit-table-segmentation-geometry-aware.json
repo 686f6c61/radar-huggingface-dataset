@@ -1,0 +1,94 @@
+{
+  "schema": 2,
+  "id": "domi29/vit-table-segmentation-geometry-aware",
+  "slug": "domi29-vit-table-segmentation-geometry-aware",
+  "author": "domi29",
+  "url": "https://huggingface.co/domi29/vit-table-segmentation-geometry-aware",
+  "created_at": "2026-12-17T10:04:58.000Z",
+  "updated_at": "2026-12-17T10:11:08.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-segmentation",
+  "library": "pytorch",
+  "languages": [],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "vision-transformer",
+    "vit",
+    "table-structure-recognition",
+    "table-recognition",
+    "table-segmentation",
+    "document-ai",
+    "document-understanding",
+    "semantic-segmentation",
+    "loss-function",
+    "geometric-regularization",
+    "pubtables-1m",
+    "image-segmentation",
+    "dataset:docling-project/PubTables-1M_OTSL",
+    "dataset:bsmock/pubtables-1m",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 87571456,
+  "parameters_human": "87.6M",
+  "storage_bytes": 352610256,
+  "storage_human": "353 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Table cell-region segmentation",
+      "dataset": "PubTables-1M (1,000-image test subset)",
+      "metric": "Region F1@0.5 (mask)",
+      "value": 0.92
+    },
+    {
+      "task": "Table cell-region segmentation",
+      "dataset": "PubTables-1M (1,000-image test subset)",
+      "metric": "Region F1@0.5 (bbox)",
+      "value": 0.92
+    },
+    {
+      "task": "Table cell-region segmentation",
+      "dataset": "PubTables-1M (1,000-image test subset)",
+      "metric": "Pixel F1",
+      "value": 0.99
+    },
+    {
+      "task": "Table cell-region segmentation",
+      "dataset": "PubTables-1M (1,000-image validation subset)",
+      "metric": "Region F1@0.5 (mask)",
+      "value": 0.93
+    },
+    {
+      "task": "Table cell-region segmentation",
+      "dataset": "PubTables-1M (1,000-image validation subset)",
+      "metric": "Region F1@0.5 (bbox)",
+      "value": 0.93
+    },
+    {
+      "task": "Table cell-region segmentation",
+      "dataset": "PubTables-1M (1,000-image validation subset)",
+      "metric": "Pixel F1",
+      "value": 0.99
+    }
+  ],
+  "sources": []
+}

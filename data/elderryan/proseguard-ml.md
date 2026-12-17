@@ -2,97 +2,104 @@
 
 ## Resumen
 
-ProseGuard-ML es un motor de deteccion de texto generado por IA que se ejecuta integramente en el cliente mediante Rust compilado a WebAssembly. Lo desarrolla ElderRyan (Ryan Kung) y se distribuye como un binario de 679 KiB (389 KiB comprimido con gzip) que incluye tanto el codigo como los parametros estadisticos cuantizados. No es un modelo neuronal: es un clasificador estadistico que combina modelos de Markov hasheados, un gradient boosting calibrado (LightGBM) y atribuciones SHAP exactas, todo sin dependencias externas.
+ProseGuard-ML es un clasificador de texto generado por IA desarrollado por ElderRyan (Ryan Kung) que se distribuye como un modulo WebAssembly de 679 KiB (389 KiB comprimido con gzip) con cero dependencias en tiempo de ejecucion. No es un modelo neuronal: combina caracteristicas estilometricas (PPM con hash, mezcla de distribuciones MLE, ritmo de sorpresa, exponente de Hurst, topologia de co-ocurrencia lexica), un NBSVM con feature hashing de 65.536 cubetas y un bosque LightGBM calibrado de 115 arboles con atribuciones TreeSHAP exactas.
 
-El modelo resuelve el problema de la verificacion de autoria en entornos donde no se puede enviar texto a un servidor: deteccion de texto generado por IA con atribucion a nivel de frase, latencia de 2,5 a 6,8 ms por documento y cero subidas de red. Soporta ingles, chino simplificado, chino tradicional y japones. Es relevante por su enfoque de eficiencia extrema: demuestra que una tarea habitualmente delegada a transformers de cientos de MB puede abordarse con menos de 1 MB de artefactos deterministas.
+Su relevancia radica en el despliegue: toda la inferencia ocurre en el navegador o en Node.js sin subir el texto a ningun servidor, con una latencia de 2,5 a 6,8 ms por documento. Esta pensado como filtro de primera pasada para deteccion de texto generado por IA en ingles, chino simplificado, chino tradicional y japones, con atribucion a nivel de frase.
 
-La familia se completa con dos modelos neuronales companeros: ProseGuard-mmBERT-small (encoder multilingue destilado de 22 capas, 51,8 MB en Web Q4) y ProseGuard-mmBERT-base (295,9 MB en INT8 ONNX), pensados para verificacion de alta exigencia donde el motor ligero no basta.
+El rendimiento es modesto en generadores fronterizos recientes: 0,864 ROC-AUC y 39,3% TPR@1%FPR en el conjunto OOD-2026 Modern. El propio autor recomienda emparejarlo con sus modelos neuronales complementarios (`ProseGuard-mmBERT-small` y `ProseGuard-mmBERT-base`) para verificacion de alto riesgo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Clasificador estadistico hibrido: Dual-PPM hasheado, MLE de mezcla distribucional, NBSVM hasheado y bosque LightGBM de 115 arboles |
-| Parametros totales | No aplica (modelo no neuronal; tablas binarias de 320 KiB + 154 KiB) |
-| Parametros activos | No aplica |
+| Arquitectura | Ensemble estadistico: Dual-PPM con hash (ordenes 1-3), mezcla MLE de distribuciones, NBSVM con feature hashing (65.536 cubetas), bosque LightGBM de 115 arboles calibrado, TreeSHAP exacto. No es un transformer |
+| Parametros totales | No disponible en terminos de parametros neuronales; los pesos son tablas binarias de 474 KiB en total (`ml_tables.bin` 320 KiB + `gbdt_forest.bin` 154 KiB) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos estadisticos empaquetados en tablas binarias; los companeros neuronales usan Web Q4 e INT8) |
-| Idiomas soportados | Ingles, chino simplificado, chino tradicional, japones |
+| Tipos de cuantizacion | No aplica; los parametros estadisticos se almacenan en tablas binarias empaquetadas de 65.536 cubetas |
+| Idiomas soportados | Ingles, chino simplificado, chino tradicional y japones |
 | Licencia | MIT |
-| Formato de pesos | Tablas binarias propietarias (`ml_tables.bin`, `gbdt_forest.bin`) y modulo WASM (`wasm32-unknown-unknown`) |
+| Formato de pesos | Tablas binarias propietarias (`weights/ml_tables.bin`, `weights/gbdt_forest.bin`) mas modulo `prose_guard_wasm.wasm` compilado con `wasm32-unknown-unknown` |
 
 ## Arquitectura y entrenamiento
 
-El motor mapea cada documento UTF-8 a un vector de 28 dimensiones construido a partir de seis componentes. Primero, un Dual-PPM que calcula razones de verosimilitud de transiciones de Markov hasheadas de orden 1 a 3, con shrinkage empirico de Bayes y estimacion de sorpresa de Shannon condicional. Segundo, un MLE de mezcla distribucional que estima la fraccion de mezcla IA del documento (alpha entre 0 y 1) mediante Newton-Raphson amortiguado sobre verosimilitudes de unigramas y bigramas suavizadas. Tercero, un ritmo de sorpresa de 9 dimensiones con exponente de Hurst por rango reescalado (R/S). Cuarto, topologia de red de coocurrencia lexica (coeficiente de clustering local y asortatividad de grado). Quinto, un NBSVM con feature hashing firmado de 65.536 cubos, TF sublinear y plegado CJK tradicional-simplificado sin coste adicional, con aislamiento de kana japones via hash-salt. Sexto, un bosque LightGBM de 115 arboles calibrado con isotonic + Platt sobre pliegues disjuntos, con atribuciones Shapley exactas asignadas en pila dentro de WebAssembly.
+ProseGuard-ML proyecta cada documento UTF-8 sobre un vector de 28 caracteristicas respaldado por dos tablas binarias inmutables. El pipeline incluye: Dual-PPM con ordenes 1 a 3 de ratios de verosimilitud de transiciones de Markov con contraccion de Bayes empirica y estimacion de sorpresa de Shannon condicional; una mezcla de distribuciones concavas que estima la fraccion de mezcla IA del documento (alpha en [0,1]) mediante Newton-Raphson amortiguado sobre verosimilitudes de unigramas y bigramas suavizados; derivadas de sorpresa condicional en 9 dimensiones junto con un exponente de Hurst por rango reescalado (R/S); topologia de red de co-ocurrencia de palabras (coeficiente de agrupamiento local y asortatividad de grado sobre grafos lexicos deslizantes); un NBSVM con feature hashing con signo de Rademacher y TF sublineal en 65.536 cubetas, con plegado de CJK tradicional a simplificado de coste cero y aislamiento de kana japones mediante salt de hash (`0x4A41_0000`); y un bosque LightGBM de 115 arboles entrenado con pliegues disjuntos (out-of-fold), calibracion de colas con Isotonic + Platt y atribuciones de Shapley exactas dependientes de la ruta, todo asignado en pila dentro de WebAssembly.
 
-No hay datos publicados sobre el corpus de entrenamiento (numero de tokens, composicion, proporciones por idioma) ni sobre el uso de RLHF o DPO, lo cual es coherente con un modelo no generativo. La innovacion tecnica principal es la ingenieria: cero dependencias en `Cargo.toml`, verificacion de integridad SHA-256 y CRC32 IEEE 802.3 en el cargador, y ejecucion determinista en el navegador sin llamadas de red.
+El entrenamiento se realizo sobre pliegues disjuntos para obtener predicciones out-of-fold y evitar sobreajuste en la calibracion. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo tecnicas de refuerzo como RLHF o DPO, que no aplican a un modelo de arboles y estadisticas. La innovacion tecnica principal es la ausencia total de dependencias en Rust (`[dependencies]` vacio en `Cargo.toml`) y el conjunto completo (modulo + pesos) por debajo de 1 MiB, con verificacion de integridad SHA-256 y CRC32 IEEE 802.3 en el cargador JavaScript.
 
 ## Capacidades
 
-- Deteccion de texto generado por IA con salida de porcentaje (`aiPct`) y veredicto.
-- Atribucion a nivel de frase, indicando que oraciones del documento son mas probables de ser generadas por IA.
-- Estimacion de la fraccion de mezcla IA del documento (`mleAlphaPct`).
-- Soporte multilingue para ingles, chino simplificado, chino tradicional y japones, con plegado automatico CJK y aislamiento de kana.
-- Parametrizacion por genero textual (`genreCode`) y sensibilidad (`sensitivityCode`).
-- Ejecucion local en navegador o Node.js via WebAssembly, sin subida de datos.
-- Verificacion de integridad del binario y de las tablas de pesos en el cargador.
-- No soporta tool calling, function calling, agentes ni generacion de texto: es exclusivamente un clasificador.
+- Clasificacion binaria de texto generado por IA frente a texto humano, con porcentaje de probabilidad (`aiPct`), veredicto y fraccion de mezcla estimada (`mleAlphaPct`).
+- Atribucion a nivel de frase: devuelve un array `sentences` con la puntuacion de cada frase del documento.
+- Deteccion multilingue en ingles, chino simplificado, chino tradicional y japones, con plegado CJK y aislamiento de kana.
+- Atribuciones explicables por instancia mediante TreeSHAP exacto (Shapley path-dependent) calculado en WebAssembly.
+- Ejecucion 100% local en navegador o Node.js sin subida de red, con latencia de 2,5 a 6,8 ms por documento.
+- Parametrizacion por genero (`genreCode`) y sensibilidad (`sensitivityCode`) en la API `analyzeArticle`.
+- Sin soporte de generacion de texto, razonamiento, codigo, matematicas, vision, tool calling ni agentes: es exclusivamente un clasificador.
 
 ## Casos de uso
 
-- Moderacion de contenido en plataformas editoriales: el motor puede clasificar articulos enviados por usuarios en el propio navegador antes de llegar al servidor, con latencia inferior a 7 ms y sin exponer el texto a terceros.
-- Verificacion de autoria en entornos educativos: integrado en un editor web, marca frases sospechosas de generacion automatica mientras el alumno escribe, manteniendo el texto en el dispositivo.
-- Filtro de primera pasada en pipelines de revision periodistica: descarta rapidamente documentos claramente humanos o claramente generados, dejando solo los casos ambiguos para los modelos companeros mmBERT.
-- Procesamiento por lotes en el cliente para herramientas de escritura: analiza borradores localmente y ofrece indicadores de estilo sin coste de servidor ni cuotas de API.
-- Analisis forense de documentos en entornos air-gapped: al no requerir red ni dependencias, puede desplegarse en sistemas aislados para triaje inicial de corpus sospechosos.
-- Extension de navegador para verificacion de fuentes: clasifica articulos en el momento de la lectura y muestra el porcentaje de IA junto con las frases atribuidas, sin enviar la URL ni el contenido a ningun backend.
-- Preprocesado para datasets de entrenamiento: etiqueta grandes volumenes de texto con un coste computacional minimo antes de pasar a anotacion humana o a modelos mayores.
+- Moderacion de contenido en plataformas editoriales: el modulo de 679 KiB se integra en el cliente y clasifica articulos enviados por usuarios en menos de 7 ms, sin enviar el texto a servidores externos y sin coste de infraestructura de inferencia.
+- Filtro de primera pasada en pipelines de verificacion academica: descarta rapidamente documentos claramente humanos o claramente generados y envia los casos limite (borderline) a `ProseGuard-mmBERT-small` o `ProseGuard-mmBERT-base`, reduciendo el coste de GPU del modelo neuronal.
+- Extension de navegador para lectores: analiza en local articulos, publicaciones o correos sospechosos sin salida de datos, lo que encaja con requisitos de privacidad de datos personales.
+- Deteccion de mezcla en textos hibridos: la estimacion `mleAlphaPct` y la atribucion por frase permiten localizar que parrafos concretos de un documento han sido generados por IA frente a los escritos por una persona.
+- Analisis de corpus multilingue CJK: el plegado de chino tradicional a simplificado y el aislamiento de kana permiten procesar contenido de medios chinos y japoneses con un unico binario, sin tokenizadores externos.
+- Auditoria reproducible en CI/CD: el cargador JavaScript verifica SHA-256 y CRC32 del modulo y de las tablas, de modo que un pipeline puede comprobar la integridad de los pesos antes de ejecutar la clasificacion sobre un lote de documentos.
+- Investigacion sobre estilometria: las 28 caracteristicas (ratios de Markov, sorpresa, Hurst, topologia lexica) y las atribuciones TreeSHAP exactas permiten inspeccionar que senales impulsan cada veredicto, algo poco frecuente en detectores neuronales.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Relacion con el split | ProseGuard-ML (679 KB WASM) | mmBERT-small (51,8 MB Q4) | mmBERT-base (295,9 MB INT8) |
-|---|---|---|---|---|
-| OOD-2026 (N=700), AUROC / TPR@1%FPR | Zero-shot | 0,9098 / 39,3% | 0,9832 / 76,8% | 0,9987 / 100,0% |
-| NLPCC-2025 ZH, AUROC / TPR@1%FPR | Zero-shot | 0,9647 / 58,3% | 0,9840 / 75,5% | 0,9922 / 90,3% |
-| C-ReD ZH, AUROC / TPR@1%FPR | Test retenido | 0,9985 / 97,1% | 0,9990 / 96,8% | 0,9989 / 97,5% |
-| AnxForever ZH Hybrid, AUROC / TPR@1%FPR | Test retenido | 0,9800 / 79,8% | 0,9845 / 83,6% | 0,9847 / 75,5% |
-| RAID + MAGE EN Attacks, AUROC / TPR@1%FPR | Test retenido | 0,8272 / 44,5% | 0,8975 / 53,9% | 0,8621 / 50,7% |
-| Latencia CPU por articulo | Apple M1 Max | 2,5 - 6,8 ms | 214 ms (~35 ms WebGPU) | 247 ms |
+| Conjunto | Metrica | Resultado |
+|---|---|---|
+| OOD-2026 Modern (338 humanos vs 56 IA, generadores de 2026) | ROC-AUC | 0,864 |
+| OOD-2026 Modern | TPR@1%FPR | 39,3% (IC 95%: 21-52%) |
+| OOD-2026 Modern | TPR@1%FPR frente a `Oxidane/TMR` | 39,3% vs 50,0% |
+| OOD-2026 Modern | TPR@1%FPR frente a `e5-small-lora` | 39,3% vs 25,0% |
+| OOD-2026 Modern | Deteccion de 12 pasajes de Claude Opus 5 a 1% FPR | 0 de 12 |
+| OOD-2026 Modern | Falsos positivos a umbral 0,5 en articulos PubMed de no nativos | 3,8% (7/183) |
+| NLPCC-2025 Chinese (N=1.400) | TPR@1%FPR | 58,3% |
+| C-ReD (N=1.400) | TPR@1%FPR | 97,1% |
+| AnxForever (N=1.400) | TPR@1%FPR | 79,8% |
+| RAID+MAGE (N=1.400) | TPR@1%FPR | 44,5% |
+
+No se han publicado resultados de benchmarks de APIs comerciales (GPTZero, Originality.ai, Pangram, ZeroGPT) sobre el conjunto OOD-2026 Modern en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el motor no usa GPU y ejecuta en CPU.
-- Memoria: el binario WASM ocupa 679 KiB y las tablas 474 KiB; el conjunto cabe holgadamente en cualquier dispositivo con un navegador moderno.
-- GPU recomendadas: ninguna. Los modelos companeros mmBERT pueden acelerarse con WebGPU (~35 ms en mmBERT-small).
-- Cabe en cualquier hardware consumer: moviles, portatiles y equipos de gama baja con soporte WebAssembly.
-- Opciones de despliegue: navegador via `wasm-loader.js` (ES/CommonJS), Node.js, o cualquier runtime WASM (`wasm32-unknown-unknown`).
-- Latencia: 2,5 a 6,8 ms por articulo en Apple M1 Max; throughput no publicado para otras plataformas.
+- VRAM estimada: 0 GB. El modelo no usa GPU; el binario WebAssembly (679 KiB) y las tablas (474 KiB) se ejecutan en CPU.
+- GPU recomendadas: no aplica; funciona en cualquier CPU con soporte WebAssembly, incluidos moviles y navegadores.
+- Cabe en cualquier dispositivo consumer: el paquete completo ocupa menos de 1 MiB sin comprimir y 389 KiB con gzip.
+- Opciones de despliegue: navegador via `wasm-loader.js` (ES/CommonJS), Node.js, y cualquier runtime WebAssembly (Wasmtime, Wasmer) si se compila el crate Rust. No requiere vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 2,5 a 6,8 ms por documento segun el autor; no se reportan cifras de throughput agregado en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamano | Idiomas | Licencia | Latencia CPU |
+| Modelo | Tipo | Tamano | Idiomas | TPR@1%FPR en OOD-2026 Modern | Licencia |
 |---|---|---|---|---|---|
-| ProseGuard-ML | Estadistico + GBDT en WASM | 679 KiB | EN, ZH, JA | MIT | 2,5 - 6,8 ms |
-| ProseGuard-mmBERT-small | Encoder destilado 22 capas | 51,8 MB (Q4) | EN, ZH, JA | No disponible | 214 ms |
-| ProseGuard-mmBERT-base | Encoder multilingue | 295,9 MB (INT8) | EN, ZH, JA | No disponible | 247 ms |
+| ProseGuard-ML | Ensemble estadistico + GBDT en WASM | 679 KiB (389 KiB gzip) | EN, ZH, JA | 39,3% | MIT |
+| ProseGuard-mmBERT-small | Encoder neuronal destilado de 22 capas | 51,8 MB (Web Q4) | Multilingue | No disponible | No disponible en la informacion proporcionada |
+| ProseGuard-mmBERT-base | Encoder neuronal | 295,9 MB (INT8 ONNX) | Multilingue | No disponible | No disponible en la informacion proporcionada |
+| Oxidane/TMR | No disponible | No disponible | No disponible | 50,0% | No disponible |
+| e5-small-lora | Modelo de embeddings con LoRA | No disponible | No disponible | 25,0% | No disponible |
 
-No se dispone de datos sobre detectores de IA de terceros (GPTZero, Originality.ai, OpenAI Classifier) en la informacion proporcionada, por lo que no se incluye comparacion con ellos.
+Los modelos comparables de la misma categoria (detectores de texto IA ligeros y desplegables en cliente) no estan caracterizados en detalle en la informacion disponible; la comparativa se limita a los datos de TPR@1%FPR reportados por el autor sobre el mismo split.
 
 ## Limitaciones y advertencias
 
-- Los modelos de n-gramas y ritmo por debajo de 1 MB fallan ante generadores de frontera que suprimen plantillas de transicion estandar y varian la cadencia de las frases; el propio autor cita Claude Opus 5 en OOD-2026 como caso problematico.
-- El rendimiento en ataques adversarios en ingles (RAID + MAGE) es notablemente inferior al de los companeros neuronales (AUROC 0,8272 frente a 0,8975).
-- No hay informacion publicada sobre sesgos por genero textual, dominio o variante dialectal.
-- Riesgo de falsos positivos en textos humanos muy formulaicos o con estilos repetitivos, dado el peso de las caracteristicas de n-gramas y ritmo.
-- La cobertura linguistica se limita a cuatro idiomas; no hay soporte declarado para espanol ni otras lenguas.
-- Aunque la model card declara licencia MIT, la informacion de Hugging Face no la registra en el campo de licencia; conviene verificar el archivo LICENSE del repositorio antes de uso comercial.
-- El repo figura con 0 GB y 0 descargas, lo que sugiere publicacion muy reciente o ausencia de artefactos subidos; verificar la disponibilidad real de los binarios.
-- Para verificacion de alto riesgo frente a modelos de frontera, el autor recomienda usar ProseGuard-ML solo como filtro de primera pasada junto a mmBERT-small o mmBERT-base.
+- Sin representaciones profundas de transformer, los modelos de n-gramas y ritmo por debajo de 1 MiB fallan frente a generadores fronterizos no vistos que suprimen plantillas de transicion y varian la cadencia de frases; el autor cita explicitamente Claude Opus 5, del que no detecta ninguno de los 12 pasajes a 1% FPR.
+- Tasa de falsos positivos del 3,8% (7 de 183) a umbral 0,5 sobre articulos PubMed escritos por no nativos, lo que desaconseja su uso como prueba unica en contextos academicos o de evaluacion de personas.
+- El TPR@1%FPR global es del 39,3% en el split moderno, insuficiente para verificacion de alto riesgo por si solo; el autor recomienda emparejarlo con los modelos neuronales complementarios.
+- No se han probado las APIs comerciales (GPTZero, Originality.ai, Pangram, ZeroGPT) sobre el mismo split, por lo que no hay comparacion directa con ellas.
+- La atribucion por frase y la estimacion de mezcla son heuristicas estadisticas, no una identificacion de autor ni una prueba forense.
+- No hay datos publicados sobre sesgos por dominio, genero textual o variante dialectal mas alla de los splits citados.
+- La licencia MIT permite uso comercial y modificacion sin restricciones, pero no exime de la responsabilidad sobre los falsos positivos en decisiones que afecten a personas.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y no se ha publicado informacion sobre mantenimiento o soporte a largo plazo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ElderRyan/ProseGuard-ML
-- Modelo companero small: https://huggingface.co/ElderRyan/ProseGuard-mmBERT-small
-- Modelo companero base: https://huggingface.co/ElderRyan/ProseGuard-mmBERT-base
+- Modelo en Hugging Face: https://huggingface.co/ElderRyan/ProseGuard-ML
+- Model card principal: https://huggingface.co/ElderRyan/proseguard
+- Modelo complementario pequeno: https://huggingface.co/ElderRyan/ProseGuard-mmBERT-small
+- Modelo complementario base: https://huggingface.co/ElderRyan/ProseGuard-mmBERT-base
 - Demo en vivo: https://aidetect.rist.edu.rs
 - Informe tecnico: Ryan Kung, "AIDetect: Sub-Megabyte Client-Side AI Text Detection via Hashed Statistical Models, Calibrated Gradient Boosted Trees, and Exact TreeSHAP in WebAssembly" (RIST-CS-AI-2026-03)

@@ -2,96 +2,94 @@
 
 ## Resumen
 
-TrueVision-AI es un clasificador de imágenes binario diseñado para distinguir fotografías reales (etiqueta `0`) de imágenes generadas por IA (etiqueta `1`). Lo desarrolla el usuario gopichand55k y se publica bajo licencia MIT en Hugging Face. El modelo parte de dos backbones de visión preentrenados, EfficientNet-B0 y SwinV2-Huge-192, que se afinan sobre los conjuntos `realworld_v3` y `realworld_v4` con particiones aisladas por grupo (cámaras `camA`, `camB`, `camC` frente a generadores `genFlux`, `genMJ`, `genSDXL`).
+TrueVision-AI es un clasificador de imagenes de dos clases (fotografia real frente a imagen generada por IA) desarrollado por el usuario gopichand55k y publicado en Hugging Face bajo licencia MIT. Se construye sobre backbones EfficientNet-B0 afinados, complementados con un checkpoint experimental SwinV2-Huge a 192 px, y se distribuye como un paquete de 440 MB que incluye pesos PyTorch, exportaciones ONNX y TorchScript, y una consola de analisis forense en Streamlit.
 
-La propuesta técnica no es solo el ajuste fino: el autor añade un pipeline de calibración con test-time augmentation multivista y extracción de características de alta frecuencia (Laplaciano) que eleva el recall de la línea base (`0,78`/`0,74`) hasta `0,94`/`0,93` en el checkpoint EfficientNet-B0 calibrado, y hasta `0,96`/`0,95` con el checkpoint SwinV2-Huge-192 en FP16. El repositorio incluye además exportaciones a ONNX y TorchScript para inferencia en producción.
+El modelo resuelve el problema de la deteccion de contenido sintetico en un contexto realista: las evaluaciones incluyen fotos comprimidas por WhatsApp, no solo imagenes de laboratorio. La propuesta combina inferencia neuronal con tecnicas clasicas de forense de imagen (analisis de nivel de error, espectro FFT 2D, residual de ruido de paso alto y priors de EXIF de camara verificados) y un calibrador MLP de 7 caracteristicas Laplacian/gradient.
 
-El modelo es relevante para tareas de moderación de contenido, verificación de autenticidad de imágenes y detección de contenido sintético en pipelines automatizados. Su tamaño reducido (EfficientNet-B0, ~5,29 M de parámetros) permite despliegue en CPU y GPU de consumo, mientras que la variante SwinV2 ofrece mayor capacidad a costa de un checkpoint de aproximadamente 1,03 GB.
+Es relevante ahora porque la proliferacion de generadores de imagen hace necesario filtrar contenido sintetico en plataformas, medios y pipelines de datos, y este modelo ofrece un umbral de decision calibrado (0,60) con una tasa de falsos positivos baja sobre fotos reales (4,8 % en el checkpoint por defecto), un compromiso practico para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN (EfficientNet-B0) y transformer de visión (SwinV2-Huge-192) |
-| Parametros totales | ~5,29 M (EfficientNet-B0); SwinV2-Huge-192: no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (clasificación de imágenes) |
-| Tipos de cuantizacion | FP32, FP16 (checkpoint SwinV2), exportaciones ONNX y TorchScript |
-| Idiomas soportados | no disponible (modelo de visión, sin procesamiento de texto) |
+| Arquitectura | EfficientNet-B0 (checkpoints principales) y SwinV2-Huge a 192 px (checkpoint experimental) |
+| Parametros totales | No disponible de forma explicita; EfficientNet-B0 tiene aproximadamente 5,3 M de parametros y SwinV2-Huge aproximadamente 877 M |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de vision, entrada de imagen 224x224 en EfficientNet-B0 y 192x192 en SwinV2-Huge) |
+| Tipos de cuantizacion | FP16 para el checkpoint SwinV2-Huge; no se documentan otras cuantizaciones |
+| Idiomas soportados | No disponible (modelo de vision, sin componente de texto) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (`.pt`), ONNX (`.onnx`), TorchScript (`.torchscript.pt`) |
+| Formato de pesos | PyTorch (.pt), ONNX (.onnx) y TorchScript (.torchscript.pt) |
 
 ## Arquitectura y entrenamiento
 
-El modelo combina dos backbones preentrenados de visión. EfficientNet-B0 es una red convolucional con escalado compuesto (~5,29 M de parámetros) que actúa como clasificador ligero; SwinV2-Huge-192 es un transformer jerárquico de visión de mayor capacidad, disponible como checkpoint FP16 de ~1,03 GB. Ambos se afinan para la tarea binaria real/IA con etiquetas canónicas (`0 -> real`, `1 -> ai_generated`).
+El modelo principal emplea un backbone EfficientNet-B0 con cabeza de clasificacion de 2 clases (0 = real, 1 = generada por IA), afinado sobre un conjunto de datos no detallado en la model card. La inferencia en produccion utiliza test-time augmentation multi-crop y un umbral de decision calibrado en 0,60. El checkpoint experimental `swinv2_huge_192_fp16` incorpora un calibrador MLP de 7 caracteristicas basado en senales Laplacian/gradient, con umbral de 0,50.
 
-El entrenamiento se realizó sobre los conjuntos `realworld_v3` y `realworld_v4` con particiones aisladas por grupo: las imágenes reales provienen de las cámaras `camA`, `camB` y `camC`, y las sintéticas de los generadores `genFlux`, `genMJ` y `genSDXL`. Esta separación por grupo busca evitar fugas entre dominios y mejorar la generalización a generadores no vistos. La innovación principal es el pipeline de calibración: test-time augmentation multivista combinado con características de alta frecuencia/Laplaciano (`scripts/check_image.py`), que eleva el recall respecto a los logits crudos del modelo base.
+No se especifican en la informacion disponible el numero de tokens ni el volumen del dataset de entrenamiento, la composicion exacta del mismo ni si se aplicaron tecnicas de RLHF o DPO (no aplicables en un clasificador de vision). La innovacion tecnica destacable es la combinacion de inferencia neuronal con senales forenses clasicas (EXIF de camara verificados, Error Level Analysis, espectro FFT 2D y residual de ruido de paso alto) dentro de la consola Streamlit, asi como la exportacion a ONNX y TorchScript para despliegue sin dependencia de PyTorch.
 
 ## Capacidades
 
-- Clasificación binaria de imágenes: real (`0`) frente a generada por IA (`1`).
-- Detección de imágenes sintéticas procedentes de generadores como Flux, Midjourney y SDXL (según los dominios de entrenamiento).
-- Inferencia con test-time augmentation multivista y calibración por alta frecuencia.
-- Exportación a ONNX y TorchScript para despliegue en distintos runtimes.
-- Checkpoint FP16 de SwinV2-Huge-192 para mayor capacidad.
-- Aplicación Streamlit incluida (`app/streamlit_app.py`) con extractor de medios para PDF, DOCX, ZIP e imágenes.
-- No soporta tool calling, agentes, texto ni audio: es un modelo exclusivamente de visión.
+- Clasificacion binaria de imagenes: fotografia real (clase 0) frente a imagen generada por IA (clase 1).
+- Inferencia con test-time augmentation multi-crop para mayor robustez.
+- Umbral de decision configurable (0,60 por defecto en EfficientNet-B0, 0,50 en SwinV2-Huge).
+- Exportacion a ONNX y TorchScript para despliegue en entornos sin PyTorch.
+- Consola forense con analisis de EXIF, Error Level Analysis, espectro FFT 2D y visualizacion de residual de ruido de paso alto.
+- Calibrador MLP de 7 caracteristicas Laplacian/gradient en el checkpoint experimental SwinV2-Huge.
+- Capacidad de procesar imagenes comprimidas (por ejemplo, media de WhatsApp) segun la evaluacion declarada.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues (es un clasificador de vision).
 
 ## Casos de uso
 
-- Moderación de contenido en plataformas: filtrar imágenes generadas por IA antes de su publicación, usando el checkpoint EfficientNet-B0 calibrado con TTA para clasificar lotes en CPU.
-- Verificación de autenticidad en medios: comprobar si una fotografía recibida de terceros es real o sintética, con el pipeline `check_image.py` que aplica calibración de alta frecuencia.
-- Detección de deepfakes en flujos de noticias: preprocesar imágenes adjuntas en un CMS y marcar las sospechosas para revisión humana, aprovechando el recall de `0,93` sobre generadas.
-- Cumplimiento normativo de contenido sintético: etiquetar automáticamente imágenes generadas por IA en repositorios documentales, usando la exportación ONNX en un servicio de inferencia.
-- Análisis forense de imágenes: extraer y clasificar imágenes incrustadas en PDF, DOCX y ZIP mediante la aplicación Streamlit incluida.
-- Control de calidad en datasets: filtrar imágenes sintéticas de un corpus de entrenamiento antes de usarlo para otros modelos, con particiones por grupo que reducen el sesgo de dominio.
-- Despliegue en dispositivos de borde: usar EfficientNet-B0 (~5,29 M de parámetros) en entornos con recursos limitados donde SwinV2 no es viable.
+- Moderacion de contenido en plataformas: el modelo puede filtrar imagenes subidas por usuarios y marcar como sospechosas las que superen el umbral de 0,60, con una tasa de falsos positivos del 4,8 % sobre fotos reales que reduce las revisiones manuales innecesarias.
+- Verificacion de autenticidad en medios de comunicacion: integrado en un pipeline de recepcion de imagenes, permite priorizar para revision humana las imagenes con probabilidad de IA elevada, usando la consola forense para inspeccionar EXIF, ELA y espectro FFT.
+- Limpieza de datasets de entrenamiento: al entrenar modelos generativos o de vision, el clasificador puede descartar imagenes sinteticas no deseadas de un corpus antes del entrenamiento, gracias a la exportacion ONNX para procesamiento por lotes.
+- Auditoria de cuentas en redes sociales: la exportacion a TorchScript permite desplegar el modelo en servicios backend sin PyTorch y analizar lotes de imagenes de una cuenta para detectar contenido generado.
+- Deteccion de fraude en seguros o reclamaciones: las imagenes adjuntas a siniestros pueden pasar por el clasificador para marcar posibles imagenes sinteticas antes de la tramitacion, con umbral ajustable segun el coste de falsos positivos.
+- Analisis forense pericial: la consola Streamlit combina la prediccion neuronal con EXIF verificado, ELA y residual de ruido, lo que permite a un analista documentar la evidencia visual de forma reproducible.
+- Filtrado en pipelines de datos web: al raspar imagenes de Internet, el modelo ONNX puede etiquetar y separar contenido real de generado antes de almacenarlo, aprovechando el bajo coste de EfficientNet-B0.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en la model card (no verificados de forma independiente):
+Datos declarados por el autor del modelo (no verificados):
 
-| Configuracion / etapa | Recall real (`0`) | Recall IA (`1`) | Notas |
-|---|---:|---:|---|
-| Modelo base (logits crudos) | 0,78 | 0,74 | Línea base sin calibrar |
-| Calibrado + TTA + frecuencia | 0,94 | 0,93 | TTA multivista + características Laplaciano |
-| SwinV2-Huge-192 (FP32) | 0,96 | 0,95 | Checkpoint FP16 de alta capacidad |
+| Checkpoint | Umbral | Falsos positivos en real (FPR) | Recall en IA | Rol recomendado |
+|---|---|---|---|---|
+| `efficientnet_b0_robust_v3` | 0,60 | 4,8 % (14/290) | 32,7 % | Produccion por defecto |
+| `efficientnet_b0_robust_v4` | 0,60 | 7,6 % (22/290) | 41,8 % | Sensibilidad equilibrada |
+| `swinv2_huge_192_fp16` | 0,50 | 35,9 % (104/290) | 56,4 % | Alta recall experimental |
 
-El conjunto de evaluación es `TrueVision Real vs AI-Generated Eval` (tipo `realworld_v4`). Las métricas de recall están marcadas como no verificadas (`verified: false`) en el model-index.
+Evaluacion sobre 345 imagenes retenidas (290 fotos reales, incluidas comprimidas por WhatsApp, y 55 imagenes generadas por IA). El model-index declara ademas, para el conjunto "TrueVision Real vs AI-Generated Eval", un recall de 0,94 para la clase real (0) y un recall de 0,93 para la clase IA (1), ambos marcados como no verificados.
 
 ## Requisitos de hardware
 
-- EfficientNet-B0 (~5,29 M de parámetros): inferencia viable en CPU y en GPU de consumo con muy poca VRAM; el peso del modelo es de pocos megabytes.
-- SwinV2-Huge-192: el checkpoint FP16 ocupa ~1,03 GB, por lo que requiere una GPU con al menos ~2 GB de VRAM libre para inferencia; una RTX 4090, A100 o H100 lo ejecutan sin problema.
-- Cabe en GPU de consumo: sí, ambas variantes; SwinV2-Huge-192 requiere una GPU con suficiente memoria para el checkpoint FP16.
-- Opciones de despliegue: PyTorch nativo, ONNX Runtime (exportación `truevision_efficientnet_b0_v3.onnx`), TorchScript (`truevision_efficientnet_b0_v3.torchscript.pt`) y la aplicación Streamlit incluida.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: el checkpoint EfficientNet-B0 en FP32 ocupa aproximadamente 20-30 MB de pesos y cabe en cualquier GPU consumer; el SwinV2-Huge en FP16 ronda los 1,7-2 GB de pesos y requiere del orden de 3-4 GB de VRAM considerando activaciones a 192x192.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para el checkpoint experimental SwinV2-Huge; para EfficientNet-B0 basta con CPU o GPU integrada.
+- Cabe en GPU consumer: si, en cualquier RTX 30/40 o equivalente; tambien en CPU para EfficientNet-B0.
+- Opciones de despliegue: PyTorch nativo, ONNX Runtime (exportacion `.onnx`), TorchScript (`.torchscript.pt`), y consola Streamlit incluida en el repositorio GitHub.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tarea | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto/entrada | Rendimiento declarado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| TrueVision-AI (EfficientNet-B0) | ~5,29 M | Clasificación real vs IA | no aplica | MIT | Hugging Face |
-| TrueVision-AI (SwinV2-Huge-192) | no disponible | Clasificación real vs IA | no aplica | MIT | Hugging Face |
-| Modelos de detección de imágenes IA de propósito general | no disponible | Detección de contenido sintético | no aplica | varía | no disponible |
+| TrueVision-AI (EfficientNet-B0 v3) | ~5,3 M | Imagen 224x224 | FPR 4,8 %, recall IA 32,7 % | MIT | Hugging Face, ONNX, TorchScript |
+| TrueVision-AI (SwinV2-Huge) | ~877 M | Imagen 192x192 | FPR 35,9 %, recall IA 56,4 % | MIT | Hugging Face, FP16 |
+| Clasificadores genericos de deteccion de IA (por ejemplo, organizaciones como Hive o Illuminarty) | No disponible | No disponible | No disponible | Propietaria o no disponible | APIs comerciales |
 
-No se dispone de datos de benchmarks de modelos comparables en la información proporcionada; la comparativa se limita a las dos variantes del propio modelo.
+No se dispone en la informacion proporcionada de resultados de modelos comparables de codigo abierto de la misma categoria; los datos de terceros no estan disponibles.
 
 ## Limitaciones y advertencias
 
-- Las métricas de recall (`0,94`/`0,93` y `0,96`/`0,95`) son declaradas por el autor y no están verificadas de forma independiente (`verified: false`).
-- El modelo se entrenó con generadores concretos (`genFlux`, `genMJ`, `genSDXL`); su generalización a generadores no vistos no está documentada.
-- No se han publicado datos sobre sesgos demográficos, geográficos o de contenido.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero sí existe riesgo de falsos positivos/negativos en la clasificación.
-- No procesa texto ni audio; su uso está restringido a clasificación de imágenes.
-- Licencia MIT: permite uso comercial, pero conviene revisar las condiciones de los backbones preentrenados originales (EfficientNet y SwinV2) antes de un despliegue en producción.
-- El repositorio tiene 0 descargas y 3 likes en el momento de la consulta, lo que indica escasa validación por parte de la comunidad.
-- La fecha de creación indicada (2026-11-30) es futura respecto a la información disponible; conviene verificar la vigencia del repositorio.
+- El recall sobre imagenes generadas por IA es bajo en los checkpoints EfficientNet-B0 (32,7 % y 41,8 %), lo que implica que una mayoria de imagenes sinteticas no se detecta con el umbral por defecto; el checkpoint SwinV2-Huge mejora el recall (56,4 %) a costa de un FPR del 35,9 %.
+- Los benchmarks declarados no estan verificados (`verified: false` en el model-index) y se basan en un conjunto pequeno (345 imagenes, solo 55 generadas por IA), por lo que la generalizacion a otros generadores o dominios es incierta.
+- Riesgo de alucinacion no aplica en sentido estricto (es un clasificador), pero si existe riesgo de falsos positivos y falsos negativos, especialmente en imagenes comprimidas, retocadas o de baja resolucion.
+- No se documentan sesgos conocidos ni la composicion del dataset de entrenamiento; no se puede evaluar el sesgo demografico o de dominio.
+- La licencia MIT permite uso comercial sin restricciones, pero el autor no ofrece garantias sobre el rendimiento en produccion.
+- El checkpoint experimental SwinV2-Huge requiere un calibrador MLP embebido (`calibrator_state_dict`) y un umbral distinto (0,50); usarlo sin el calibrador puede degradar los resultados.
+- La consola Streamlit y las utilidades forenses (EXIF, ELA, FFT) se distribuyen en un repositorio GitHub separado y no forman parte del paquete de Hugging Face.
+- No se especifican idiomas ni capacidades de texto; el modelo no es adecuado para tareas fuera de la clasificacion de imagenes.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/gopichand55k/truevision-ai-efficientnet-b0
-- Checkpoint SwinV2-Huge-192 FP16: https://huggingface.co/gopichand55k/truevision-ai-efficientnet-b0/blob/main/swinv2_huge_192_fp16.pt
-- Script de comprobación de imágenes: `scripts/check_image.py` (incluido en el repositorio)
-- Aplicación Streamlit: `app/streamlit_app.py` (incluida en el repositorio)
-- Benchmarks visuales: `benchmarks/base_vs_tuned_comparison.png`, `benchmarks/domain_robustness_benchmarks.png`, `benchmarks/model_size_comparison.png` (incluidos en el repositorio)
+- Repositorio GitHub (consola Streamlit y codigo fuente): https://github.com/gopichandkuru/TrueVision-AI

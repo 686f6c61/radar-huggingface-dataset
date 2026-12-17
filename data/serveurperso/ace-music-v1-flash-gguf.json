@@ -5,7 +5,7 @@
   "author": "Serveurperso",
   "url": "https://huggingface.co/Serveurperso/ACE-Music-V1-Flash-GGUF",
   "created_at": "2026-12-14T14:12:09.000Z",
-  "updated_at": "2026-12-15T19:26:31.000Z",
+  "updated_at": "2026-12-16T13:12:46.000Z",
   "license": "ace-music-v1-flash-community-license",
   "license_family": "non-commercial",
   "pipeline_tag": "text-to-audio",
@@ -88,15 +88,15 @@
     "license:other",
     "region:us"
   ],
-  "likes": 2,
+  "likes": 3,
   "downloads_30d": 7545,
   "trending_score": 0,
   "parameters": 181083522,
   "parameters_human": "181.1M",
-  "storage_bytes": 27519158144,
-  "storage_human": "27.5 GB",
+  "storage_bytes": 27803900928,
+  "storage_human": "27.8 GB",
   "context_length": null,
-  "base_model": "ACE-Music/ACE-Music-V1-Flash, m-a-p/SheetSage2, m-a-p/MERT-v2-FullSong, romananderson/ACE-Music-V1-Flash-utils",
+  "base_model": "ACE-Music/ACE-Music-V1-Flash, m-a-p/SheetSage2, m-a-p/MERT-v2-FullSong, romananderson/ACE-Music-V1-Flash-utils, HoppouAI/ACE-Music-v1-Flash-LM-Audio-Tokenizer",
   "formats": [
     "gguf"
   ],

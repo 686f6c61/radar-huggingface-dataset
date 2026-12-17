@@ -2,97 +2,94 @@
 
 ## Resumen
 
-Tess-4.5-26B-A3B-Tenstorrent-Tensix es una cuantizacion del modelo migtissera/Tess-4.5-26B-A3B, un fine-tune de thinkingmachines/Inkling-2-Mini, publicada por Xylolabs y optimizada especificamente para las NPU Tensix de Tenstorrent (arquitecturas Wormhole y Blackhole). El modelo base es un transformer con mezcla de expertos (MoE) de 26B parametros totales y 3B parametros activos por token, disenado para generacion de texto.
+Tess-4.5-26B-A3B-Tenstorrent-Tensix es una cuantizacion de los pesos de migtissera/Tess-4.5-26B-A3B (a su vez un fine-tune de thinkingmachines/Inkling-2-Mini) realizada por Xylolabs para aceleradores Tenstorrent Tensix (Wormhole y Blackhole). El modelo original es un transformer de mezcla de expertos (MoE) con 26.000 millones de parametros totales y unos 3.000 millones activos por token, segun la nomenclatura A3B del identificador.
 
-El problema que resuelve esta version concreta es la falta de pesos compatibles con el formato de coma flotante por bloques (block-floating-point) que utilizan las NPU Tensix, concretamente los formatos bfloat4_b y bfloat8_b. Para ello, Xylolabs aplica un pipeline de cuantizacion GPTQ adaptado a estos formatos (repositorio tensix-bfp-gptq), generando pesos que se cargan directamente en DRAM del dispositivo mediante la libreria ttnn.
+El problema que resuelve es la falta de pesos nativos en formatos block-floating-point (bfloat4_b y bfloat8_b) que las NPU Tensix consumen directamente a traves de tt-metal y ttnn. La cuantizacion híbrida asigna bfloat4_b a las proyecciones gate/up de los expertos enrutados y bfloat8_b al resto de matrices grandes (down de expertos, proyecciones de atencion y LM head), manteniendo embeddings, normalizaciones, convoluciones y pesos del router en bf16, y sesgos del router y consultas de bucle en fp32.
 
-La relevancia de esta publicacion es doble: por un lado, permite ejecutar un modelo MoE de 26B en hardware de inferencia de Tenstorrent con un empaquetado de 20,04 GB (frente a los 52,2 GB del repositorio completo), y por otro, ofrece una metrica de degradacion objetiva (KL medio de 0,0102 frente a los pesos F32 de referencia y una tasa de coincidencia top-1 del 95,56 % sobre WikiText-2). La licencia es Apache 2.0, aunque con la restriccion adicional de la politica de uso aceptable del modelo base.
+Es relevante porque demuestra un flujo de cuantizacion reproducible (el repositorio tensix-bfp-gptq) con una perdida media de KL de 0,0102 frente a los pesos F32 descomprimidos y una tasa de coincidencia top-1 del 95,56 % en fragmentos de 512 tokens de WikiText-2, empaquetando el modelo en unos 20,041 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE); modelo base derivado de thinkingmachines/Inkling-2-Mini |
-| Parametros totales | 26B (segun nomenclatura del modelo base) |
-| Parametros activos | 3B (segun nomenclatura del modelo base) |
+| Arquitectura | Transformer MoE (mezcla de expertos) con bucle "inkling2-loop" |
+| Parametros totales | 26B (segun el identificador del modelo) |
+| Parametros activos | ~3B (segun el identificador A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bfloat4_b (gate/up de expertos enrutados), bfloat8_b (down de expertos, proyecciones de atencion y LM head), bf16 (embeddings, normas, convoluciones y pesos del router), fp32 (sesgos del router y consultas de bucle) |
+| Tipos de cuantizacion | Block-floating-point: bfloat4_b (expertos gate/up), bfloat8_b (down de expertos, atencion, LM head), bf16 (embeddings, normas, convoluciones, router), fp32 (sesgos del router y loop queries) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0, sujeta ademas a la Model Acceptable Use Policy de Thinking Machines Lab |
-| Formato de pesos | safetensors con valores bf16 almacenados sobre rejilla block-floating-point Tensix (bfloat4_b / bfloat8_b), indexados en export.json; requiere ttnn para su carga |
+| Licencia | Apache 2.0 (con politica de uso aceptable de Thinking Machines Lab para modelos derivados de Inkling-2-Mini) |
+| Formato de pesos | safetensors con valores bf16 almacenados sobre rejilla block-floating-point Tensix, indexados en export.json |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de tipo mezcla de expertos con 26B parametros totales y aproximadamente 3B activos por token, segun la nomenclatura A3B. Es un fine-tune de thinkingmachines/Inkling-2-Mini realizado por migtissera. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO; esa informacion no esta disponible en la documentacion proporcionada.
+El modelo base es un transformer de mezcla de expertos con 26B de parametros totales y aproximadamente 3B activos por token, derivado de thinkingmachines/Inkling-2-Mini mediante fine-tuning por migtissera. El tag "inkling2-loop" sugiere un mecanismo de bucle iterativo en la arquitectura original; la model card no detalla su funcionamiento interno ni los datos de entrenamiento, numero de tokens ni si se aplico RLHF o DPO.
 
-La innovacion tecnica de esta version es el pipeline de cuantizacion para Tensix. Los pesos se almacenan como valores bf16 sobre la rejilla block-floating-point nativa de la NPU, de modo que al cargarlos con ttnn.as_tensor con dtype bfloat4_b o bfloat8_b se obtiene una representacion identica bit a bit a la almacenada (la model card incluye una comprobacion con torch.equal). La asignacion de precision es selectiva: las proyecciones gate/up de los expertos enrutados usan bfloat4_b (mayor compresion), mientras que las proyecciones down, la atencion y el LM head usan bfloat8_b para preservar calidad. Los elementos sensibles (embeddings, normas, router) se mantienen en bf16 o fp32. El empaquetado resultante ocupa 20,041 GB y presenta un KL medio de 0,0102 frente a los pesos F32 desquantizados, medido sobre tres fragmentos de 512 tokens de WikiText-2 (posiciones 256-510). Como referencia, la cuantizacion Q4_K_M de llama.cpp, recuantizada desde los pesos nativos, presenta un KL de 0,0120, ligeramente peor que la version Tensix.
+La aportacion de esta ficha es la cuantizacion especifica para Tensix: cada tensor de top.safetensors y layers-00 a layers-23 se almacena como valores bf16 sobre la rejilla block-floating-point objetivo (bfloat4_b o bfloat8_b), con precision por tensor declarada en export.json. La asignacion de precision es heterogenea: las proyecciones gate/up de expertos enrutados usan bfloat4_b (4 bits de bloque), mientras que las proyecciones down, atencion y LM head usan bfloat8_b (8 bits de bloque). Los embeddings, normalizaciones, convoluciones y pesos del router permanecen en bf16, y los sesgos del router y las consultas de bucle en fp32 para preservar precision en los puntos sensibles del enrutamiento. El resultado empaquetado ocupa 20,041 GB, con KL media de 0,0102 frente a F32 y coincidencia top-1 del 95,56 % en tres fragmentos de 512 tokens de WikiText-2 (posiciones 256-510).
 
 ## Capacidades
 
-- Generacion de texto autoregresiva, pipeline text-generation.
-- Razonamiento y generacion de codigo: capacidades heredadas del modelo base, aunque la model card no las detalla explicitamente.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible; el campo de idiomas no esta poblado.
-- Capacidad especial: inferencia nativa en NPU Tensix (Wormhole, Blackhole) mediante tt-metal, ttnn y tt-forge.
+- Generacion de texto autoregresiva (pipeline text-generation).
+- Razonamiento y generacion de codigo presumibles por su origen en Inkling-2-Mini, aunque no se documentan benchmarks especificos en la informacion disponible.
+- Inferencia en NPU Tenstorrent Tensix (Wormhole y Blackhole) mediante tt-metal, ttnn y tt-forge.
+- Carga por capas: tensores individuales accesibles desde layers-00 a layers-23 y top.safetensors, con precision por tensor en export.json.
+- Verificacion de round-trip: la model card muestra un ejemplo en el que ttnn.to_torch(w_tt).float() coincide exactamente con el tensor original en bf16.
+- Soporte de tool calling, agentes, multi-step reasoning, vision o audio: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Despliegue en hardware Tenstorrent: cargar los pesos del directorio bfp4/ directamente en DRAM de una NPU Wormhole o Blackhole con ttnn, aprovechando los formatos bfloat4_b y bfloat8_b nativos para reducir el ancho de banda de memoria frente a bf16.
-- Servicio de generacion de texto en entornos con NPU dedicada: usar el modelo como backend de un endpoint de completado donde el coste energetico y la ocupacion de memoria importan mas que la precision absoluta, dado el KL de 0,0102.
-- Evaluacion de pipelines de cuantizacion: emplear los pesos como referencia para validar herramientas de cuantizacion block-floating-point comparando la salida con los pesos F32 desquantizados sobre WikiText-2.
-- Investigacion en eficiencia de MoE: estudiar el efecto de asignar bfloat4_b solo a gate/up y bfloat8_b al resto, midiendo la degradacion en tareas concretas con la metrica de coincidencia top-1 del 95,56 %.
-- Prototipado en laboratorio con tt-forge: integrar el modelo en flujos de compilacion de grafos de Tenstorrent para experimentar con decodificacion y batching sobre silicio Tensix.
-- Comparativa de formatos: contrastar la calidad de la version Tensix (KL 0,0102) con la Q4_K_M de llama.cpp (KL 0,0120) para decidir el formato de despliegue en funcion del hardware disponible.
+- Despliegue en aceleradores Tenstorrent Wormhole o Blackhole: el modelo esta cuantizado especificamente para las rejillas bfloat4_b y bfloat8_b de Tensix, de modo que se carga directamente en DRAM de la NPU mediante ttnn.as_tensor con layout TILE_LAYOUT, sin conversion previa en el host.
+- Investigacion en cuantizacion block-floating-point: el repositorio tensix-bfp-gptq y el export.json permiten reproducir la asignacion de precision por tensor y medir el impacto de bfloat4_b en expertos gate/up frente a bfloat8_b en atencion y LM head.
+- Evaluacion de perdida de fidelidad en MoE: con una KL media de 0,0102 y coincidencia top-1 del 95,56 % en WikiText-2, sirve como referencia para estudiar cuanto degrada la cuantizacion a 4 bits de bloque el enrutamiento de expertos.
+- Prototipado de pipelines tt-forge: al estar empaquetado en 20,041 GB, cabe en configuraciones de memoria de NPU Tensix de gama alta y permite validar flujos de compilacion y ejecucion end-to-end con un modelo de 26B.
+- Generacion de texto en entornos de inferencia de bajo consumo: al reducir el peso empaquetado a ~20 GB frente a los ~52 GB del repositorio completo, facilita despliegues con restricciones de memoria en nodos Tensix.
+- Base para fine-tuning o destilacion sobre pesos cuantizados: los tensores se almacenan como bf16 sobre la rejilla objetivo, lo que permite inspeccionar y comparar la representacion cuantizada con el modelo base migtissera/Tess-4.5-26B-A3B.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Valor |
 |---|---|
-| KL medio frente a F32 (WikiText-2, 512 tokens, posiciones 256-510) | 0,0102 |
-| Coincidencia top-1 frente a F32 | 95,56 % |
-| KL de referencia Q4_K_M (llama.cpp, recuantizado) | 0,0120 |
-| Tamano empaquetado bfp4/ | 20,041 GB |
-| Tamano empaquetado Q4_K_M | 15,73 GB |
-| Tamano pesos nativos NVFP4/MXFP8 | 19,59 GB |
+| Perdida media KL frente a F32 | 0,0102 |
+| Coincidencia top-1 | 95,56 % |
+| Conjunto de evaluacion | WikiText-2, tres fragmentos de 512 tokens (posiciones 256-510) |
+| Tamano empaquetado | 20,041 GB |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card remite a BENCHMARKS.md para la comparativa completa, que no se incluye en los datos proporcionados.
 
 ## Requisitos de hardware
 
-- VRAM/DRAM: el directorio bfp4/ ocupa 20,041 GB empaquetados; la carga en dispositivo requiere al menos esa capacidad en DRAM de la NPU, mas el espacio de trabajo para activaciones y KV cache.
-- GPU/NPU recomendadas: NPU Tenstorrent Wormhole o Blackhole con soporte de tt-metal y ttnn. No esta pensado para GPU convencionales en este formato.
-- GPU de consumo: no aplica; los pesos estan en rejilla block-floating-point Tensix y no se cargan en CUDA sin conversion previa. Para GPU convencionales habria que usar el modelo base o la version Q4_K_M.
-- Opciones de despliegue: ttnn (carga directa con ttnn.as_tensor), tt-metal y tt-forge como stack de Tenstorrent. Para llama.cpp existe la variante Q4_K_M del modelo base, pero no es este repositorio.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/DRAM de NPU: aproximadamente 20,041 GB para los pesos empaquetados en bfp4; el repositorio completo ocupa 52,2 GB.
+- GPU/NPU recomendadas: Tenstorrent Wormhole y Blackhole (Tensix), unicas plataformas soportadas por esta cuantizacion segun los tags tt-metal, ttnn y tt-forge.
+- Compatibilidad con GPU consumer (RTX 4090, etc.): no disponible; los pesos estan en rejillas block-floating-point Tensix y no en formatos estandar como GGUF o safetensors bf16 convencionales.
+- Opciones de despliegue: tt-metal y ttnn (ejemplo en la model card con ttnn.open_device, ttnn.as_tensor, ttnn.TILE_LAYOUT y ttnn.DRAM_MEMORY_CONFIG); vLLM, llama.cpp, Ollama o TGI no se mencionan en la informacion disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Plataforma |
 |---|---|---|---|---|---|
-| Xylolabs/Tess-4.5-26B-A3B-Tenstorrent-Tensix | 26B totales / 3B activos | no disponible | safetensors BFP4/BFP8 para Tensix | Apache 2.0 + politica de uso de Thinking Machines | Hugging Face, 0 descargas |
-| migtissera/Tess-4.5-26B-A3B (base) | 26B totales / 3B activos | no disponible | NVFP4 (capas 0-19) y MXFP8 (capas 20-23) | Apache 2.0 | Hugging Face |
-| Q4_K_M recuantizado del base | 26B totales / 3B activos | no disponible | GGUF Q4_K_M | Apache 2.0 | Derivado del base |
-| thinkingmachines/Inkling-2-Mini | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Xylolabs Tess-4.5-26B-A3B-Tenstorrent-Tensix | 26B totales, ~3B activos | no disponible | safetensors BFP (bfloat4_b/bfloat8_b) | Apache 2.0 | Tenstorrent Tensix |
+| migtissera/Tess-4.5-26B-A3B | 26B totales, ~3B activos | no disponible | no disponible | no disponible | GPU generica |
+| thinkingmachines/Inkling-2-Mini | no disponible | no disponible | no disponible | no disponible | GPU generica |
 
-La comparativa se limita a las variantes del mismo modelo base, ya que la model card no ofrece datos de rendimiento en tareas que permitan contrastar con otras familias.
+La comparativa se limita a los tres modelos referenciados en la informacion disponible; no se han publicado datos de rendimiento en tareas para ninguno de ellos en los datos proporcionados, por lo que no es posible comparar MMLU, HumanEval u otras metricas.
 
 ## Limitaciones y advertencias
 
-- Los pesos estan en formato block-floating-point Tensix y solo son utilizables en hardware Tenstorrent; no se pueden cargar en GPU NVIDIA o AMD sin conversion.
-- La cuantizacion introduce degradacion medible: KL de 0,0102 y coincidencia top-1 del 95,56 % frente a F32, lo que implica que aproximadamente 1 de cada 22 tokens predichos difiere del modelo de referencia.
-- La licencia Apache 2.0 se ve restringida por la Model Acceptable Use Policy de Thinking Machines Lab, aplicable a cualquier uso derivado de Inkling-2-Mini; es necesario revisarla antes de un despliegue comercial.
-- No hay informacion sobre sesgos, idiomas soportados ni comportamiento en dominios especificos; no se puede evaluar el riesgo de alucinacion mas alla de lo inherente al modelo base.
-- El repositorio tiene 0 descargas y 1 like, lo que indica ausencia de validacion comunitaria; conviene tratar los pesos como no auditados por terceros.
-- La model card no documenta tool calling, agentes ni modo de razonamiento extendido; no se debe asumir su disponibilidad sin verificar contra el modelo base.
-- El repositorio completo ocupa 52,2 GB, aunque la descarga parcial con --include "bfp4/*" reduce el consumo a unos 20 GB.
+- La cuantizacion introduce una perdida media de KL de 0,0102 y una coincidencia top-1 del 95,56 %; el 4,44 % restante implica divergencias de token que pueden acumularse en generaciones largas.
+- Los pesos estan en rejillas block-floating-point Tensix y no son directamente utilizables en GPU o CPU sin el flujo de conversion adecuado; la model card solo documenta carga via ttnn.
+- La licencia Apache 2.0 se complementa con la Model Acceptable Use Policy de Thinking Machines Lab para modelos derivados de Inkling-2-Mini, lo que anade restricciones de uso mas alla de Apache 2.0.
+- No se documentan idiomas soportados, longitud de contexto, sesgos conocidos ni tasas de alucinacion en la informacion disponible.
+- El proyecto es una iniciativa comunitaria independiente y no esta afiliado, respaldado ni patrocinado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas registradas de Tenstorrent Inc.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica una validacion comunitaria muy limitada.
+- No se dispone de datos de entrenamiento, composicion del dataset ni si se aplico RLHF o DPO en el modelo base.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Tess-4.5-26B-A3B-Tenstorrent-Tensix
+- Hugging Face: https://huggingface.co/Xylolabs/Tess-4.5-26B-A3B-Tenstorrent-Tensix
 - Modelo base: https://huggingface.co/migtissera/Tess-4.5-26B-A3B
-- Modelo original: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Repositorio de codigo de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Documentacion de Tenstorrent: https://docs.tenstorrent.com
+- Modelo origen del fine-tune: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Repositorio de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
 - Politica de uso aceptable de Thinking Machines Lab: https://thinkingmachines.ai/model-acceptable-use-policy/
-- Licencia del modelo: https://huggingface.co/Xylolabs/Tess-4.5-26B-A3B-Tenstorrent-Tensix/blob/main/LICENSE
+- BENCHMARKS.md: referenciado en la model card como ./BENCHMARKS.md (no incluido en la informacion proporcionada)

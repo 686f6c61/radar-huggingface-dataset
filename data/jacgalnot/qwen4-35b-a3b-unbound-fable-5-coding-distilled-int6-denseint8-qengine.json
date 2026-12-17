@@ -5,7 +5,7 @@
   "author": "jacgalnot",
   "url": "https://huggingface.co/jacgalnot/Qwen4-35B-A3B-Unbound-Fable-5-Coding-Distilled-INT6-DenseINT8-QEngine",
   "created_at": "2026-12-16T12:02:49.000Z",
-  "updated_at": "2026-12-16T12:13:19.000Z",
+  "updated_at": "2026-12-16T14:52:35.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

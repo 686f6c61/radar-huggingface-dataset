@@ -2,98 +2,88 @@
 
 ## Resumen
 
-RK1828-MLLM-Gemma-4-E4B-it es una conversión al formato RKNN del modelo multimodal google/gemma-4-E4B-it, publicada por UGREENDEV para su ejecución sobre el acelerador NPU Rockchip RK1828. No se trata de un modelo entrenado desde cero, sino de una cuantización y empaquetado específico para hardware embebido: el repositorio contiene los artefactos listos para desplegar en el chip RK1828 con el runtime RKNN v1.1.0, incluyendo los módulos de visión, audio y el LLM cuantizados en w4a16.
+`UGREENDEV/RK1828-MLLM-Gemma-4-E4B-it` es una conversión al formato RKNN del modelo multimodal `google/gemma-4-E4B-it`, orientada a ejecutarse sobre la NPU RK1828. El repositorio lo publica UGREENDEV y está etiquetado como `any-to-any`, con soporte de visión, audio y lenguaje dentro de un mismo pipeline. No se trata de un modelo nuevo entrenado desde cero, sino de una cuantización y empaquetado específico para hardware, con pesos en w4a16 para visión, audio y LLM.
 
-El modelo base es un MLLM (multimodal large language model) de la familia Gemma 4, con pipeline declarado como `any-to-any`, lo que indica soporte de entrada y salida multimodal (texto, imagen y audio). El repositorio ofrece dos configuraciones precompiladas que se diferencian en la longitud de contexto del LLM (12k y 28k tokens) y en el formato de la KVCache (fp16 o int4), con resolución de visión fija de 384x384 y ventanas de audio de 756 mel-frames.
+La relevancia de esta ficha radica en que permite desplegar un modelo multimodal de la familia Gemma 4 en un chip de borde (edge) con NPU dedicada, algo poco habitual en el ecosistema open source. El repositorio ofrece dos configuraciones: una con contexto de 12 288 tokens y KVCache en fp16, y otra con contexto de 28 672 tokens y KVCache en int4, ambas con resolución de visión 384x384 y 756 mel_frames de audio.
 
-Su relevancia es acotada pero clara: permite ejecutar un modelo multimodal de la familia Gemma en un SoC con NPU dedicada sin necesidad de GPU, algo relevante para dispositivos de borde, electrónica de consumo y sistemas empotrados. La licencia declarada es Apache 2.0, aunque el uso está condicionado por los términos del runtime y toolkit de RKNN, y el despliegue solo es posible en el chip RK1828.
+El modelo base es `google/gemma-4-E4B-it`, aunque en la información disponible no se detallan sus parámetros exactos ni su arquitectura interna. La licencia declarada en el repositorio es Apache 2.0, si bien la model card remite al fichero `LICENSE` del modelo fuente y a los términos del RKNN Toolkit y RKNN Runtime.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MLLM (visión + audio + LLM) convertido a RKNN; arquitectura interna del modelo base no detallada en la información disponible |
-| Parametros totales | no disponible (el nombre "E4B" sugiere ~4B efectivos, sin confirmación en la información) |
+| Arquitectura | no disponible (modelo base: google/gemma-4-E4B-it; empaquetado RKNN para NPU RK1828) |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | 12288 tokens (config. estándar) o 28672 tokens (config. con KVCache int4) |
+| Longitud de contexto | 12 288 tokens (configuración KVCache fp16) o 28 672 tokens (configuración KVCache int4) |
 | Tipos de cuantizacion | w4a16 en visión, audio y LLM; KVCache fp16 o int4 según configuración |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (modelo base); aplican además los términos de RKNN Toolkit y RKNN Runtime |
-| Formato de pesos | RKNN (runtime v1.1.0); repositorio de 10,9 GB |
-| Resolucion de vision | 384x384 |
-| Ventana de audio | 756 mel-frames |
-| Nucleos NPU | 8 (visión), 8 (audio), 8 (LLM) |
+| Licencia | apache-2.0 (sujeta además a los términos de RKNN Toolkit y RKNN Runtime) |
+| Formato de pesos | RKNN (runtime v1.1.0); el repositorio incluye también tags gguf, aunque los ficheros descritos son RKNN |
 | Chips soportados | RK1828 |
+| Resolución de visión | 384x384 |
+| Audio | 756 mel_frames (chunk size) |
+| Núcleos NPU | 8 (visión), 8 (audio), 8 (LLM) |
+| Tamaño del repositorio | 10,9 GB |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no describe la arquitectura interna del modelo base ni su proceso de entrenamiento; se limita al empaquetado RKNN. Lo que sí se detalla es la estructura del despliegue: tres componentes diferenciados (visión, audio y LLM) compilados para la NPU del RK1828, cada uno ejecutándose en 8 núcleos NPU, con cuantización w4a16 en los tres módulos. La visión opera a 384x384 y el audio a 756 mel-frames por fragmento.
+La información disponible no describe la arquitectura interna del modelo base `google/gemma-4-E4B-it` (tipo de transformer, número de capas, mecanismo de atención, datos de entrenamiento, uso de RLHF o DPO). Lo que sí se detalla es el proceso de conversión: el modelo se ha cuantizado a w4a16 en los tres componentes (visión, audio y LLM) y se ha empaquetado para el runtime RKNN v1.1.0 sobre la NPU RK1828.
 
-La innovación técnica relevante aquí no está en el entrenamiento, sino en la conversión: la posibilidad de mantener dos perfiles de contexto (12k con KVCache en fp16 y 28k con KVCache en int4) demuestra un compromiso explícito entre memoria y longitud de contexto en un entorno con recursos muy limitados. No se proporcionan datos sobre número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO, ya que esa información corresponde al modelo base y no se incluye en esta ficha.
+El pipeline es multimodal `any-to-any`, con módulos separados de visión (resolución 384x384), audio (756 mel_frames) y LLM, cada uno asignado a 8 núcleos NPU. Se ofrecen dos configuraciones que difieren en la gestión de la KVCache: una en fp16 con 12 288 tokens de contexto y otra en int4 con 28 672 tokens, lo que permite intercambiar precisión de caché por longitud de contexto.
 
 ## Capacidades
 
-- Procesamiento multimodal any-to-any: entrada de texto, imagen y audio, con generación de texto.
-- Comprensión de imágenes a resolución 384x384, adecuada para tareas de descripción, OCR básico y VQA en dispositivos de borde.
-- Procesamiento de audio en fragmentos de 756 mel-frames, orientado a transcripción o comprensión de voz.
-- Conversación multi-turno con contexto de hasta 12k o 28k tokens según configuración.
-- Razonamiento y generación de texto heredados del modelo base Gemma 4 E4B.
-- Soporte de tool calling y function calling: no confirmado en la información disponible.
-- Capacidades de agente y razonamiento multi-paso: no confirmadas en la información disponible.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Modo thinking explícito: no disponible en la información proporcionada.
+- Generación de texto conversacional (etiqueta `conversational`).
+- Procesamiento multimodal any-to-any: entrada de imagen (384x384) y audio (756 mel_frames) además de texto.
+- Razonamiento y respuesta multi-turno dentro de la ventana de contexto configurada (12k o 28k tokens).
+- Ejecución en NPU RK1828 con 8 núcleos dedicados por componente.
+- No se documentan en la información disponible capacidades de tool calling, function calling, agentes, modo thinking ni multilingüismo explícito.
 
 ## Casos de uso
 
-- Asistentes de voz en dispositivos empotrados: el módulo de audio con ventanas de 756 mel-frames permite procesar voz en local sobre la NPU del RK1828, sin enviar datos a la nube, útil en electrodomésticos o wearables con requisitos de privacidad.
-- Descripción de imágenes en cámaras inteligentes: la entrada de visión a 384x384 posibilita tareas de captioning o detección descriptiva en dispositivos de vigilancia o domótica que integren el RK1828.
-- Interfaces conversacionales sin conectividad: con contexto de 12k tokens y ejecución totalmente local, el modelo puede gestionar diálogos multi-turno en terminales de atención al público o paneles de control industriales.
-- Procesamiento de documentos escaneados: combinando visión y texto, puede extraer y resumir información de facturas, etiquetas o formularios capturados por cámara en un dispositivo de mano.
-- Automatización industrial con entrada multimodal: en líneas de producción, el modelo puede recibir imágenes de inspección junto con instrucciones en texto y generar informes o alertas descriptivas.
-- Kioscos interactivos y señalización digital: la configuración de 28k tokens con KVCache int4 permite mantener conversaciones largas con contexto acumulado en pantallas interactivas con hardware de bajo consumo.
-- Prototipado de producto en hardware Rockchip: sirve como referencia para validar pipelines MLLM completos (visión + audio + LLM) en silicio RK1828 antes de diseñar un producto final.
+- Asistente multimodal en dispositivo de borde: el modelo puede recibir imagen, audio y texto en un mismo turno y responder de forma conversacional, lo que encaja en dispositivos con NPU RK1828 sin depender de la nube.
+- Transcripción y comprensión de audio en local: con 756 mel_frames por chunk, es adecuado para procesar fragmentos de audio y responder preguntas sobre ellos en un dispositivo empotrado.
+- Análisis de imágenes en cámaras o sensores: la entrada de visión a 384x384 permite clasificación, descripción o respuesta a preguntas sobre capturas en tiempo real.
+- Asistente de accesibilidad: combinación de audio y visión para describir escenas o leer texto en dispositivos de asistencia con hardware RK1828.
+- Chat multi-turno con contexto extendido: la configuración de 28 672 tokens con KVCache int4 permite conversaciones largas o documentos extensos en un dispositivo de borde.
+- Integración en productos de consumo con NPU: el empaquetado RKNN v1.1.0 y los checksums SHA-256 facilitan el despliegue reproducible en firmware o aplicaciones embebidas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Chip obligatorio: Rockchip RK1828. El modelo no está pensado para GPU ni CPU convencionales.
-- Runtime: RKNN Runtime v1.1.0, con driver correspondiente; verificar la versión en el dispositivo con `rknn-smi -v`.
-- Memoria: el repositorio completo ocupa 10,9 GB; la configuración de 28k con KVCache int4 reduce el consumo frente a la de 12k con fp16, aunque no se especifican cifras exactas de RAM/NPU.
-- NPU: 8 núcleos asignados a cada módulo (visión, audio, LLM).
-- Cabe en GPU de consumo: no aplica; el formato RKNN es específico de la NPU Rockchip.
-- Opciones de despliegue: exclusivamente el stack RKNN (toolkit y runtime) sobre RK1828; no compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- NPU: RK1828 exclusivamente (8 núcleos para visión, 8 para audio y 8 para LLM).
+- Runtime: RKNN Runtime v1.1.0 y driver compatible; verificar con `rknn-smi -v` antes de ejecutar.
+- VRAM/RAM: no disponible; el repositorio ocupa 10,9 GB en disco, pero no se detalla el consumo en ejecución.
+- GPU consumer: no aplica; el modelo está empaquetado para NPU RK1828, no para GPU.
+- Opciones de despliegue: runtime RKNN sobre RK1828; no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Hardware | Licencia |
+| Modelo | Parametros | Contexto | Hardware objetivo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RK1828-MLLM-Gemma-4-E4B-it | no disponible (~4B efectivos por nombre) | 12k / 28k | RKNN | NPU RK1828 | Apache 2.0 (+ términos RKNN) |
-| google/gemma-4-E4B-it | no disponible (~4B efectivos por nombre) | no disponible | safetensors (presumible) | GPU/CPU | Apache 2.0 |
-| Otros MLLM de borde (p. ej. Gemma 3n, Qwen2-VL-2B) | ~2-4B | variable | GGUF, safetensors | GPU, CPU, NPU según build | variable |
+| UGREENDEV/RK1828-MLLM-Gemma-4-E4B-it | no disponible | 12k / 28k tokens | NPU RK1828 | apache-2.0 | Hugging Face (695 descargas) |
+| google/gemma-4-E4B-it (modelo base) | no disponible | no disponible | GPU/CPU genérica | no disponible en esta ficha | Hugging Face |
+| Otras conversiones RKNN de MLLM | no disponible | no disponible | RK1828 | variable | no disponible |
 
-La comparación directa con alternativas es limitada porque este repositorio es una conversión de hardware, no un modelo independiente. Frente al modelo base original, la diferencia clave es la portabilidad a NPU RK1828 a costa de cuantización w4a16 y de la dependencia del runtime propietario.
+No se dispone de datos suficientes para comparar parámetros, rendimiento ni benchmarks frente a alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- Dependencia total del hardware RK1828 y del runtime RKNN v1.1.0; no es ejecutable en GPU, CPU ni otros aceleradores.
-- La cuantización w4a16 en visión, audio y LLM puede degradar la calidad respecto al modelo base en fp16/bf16, especialmente en tareas de precisión (OCR fino, matemáticas, razonamiento complejo).
-- La resolución de visión está fijada en 384x384, lo que limita la lectura de texto pequeño o detalles finos en imágenes.
-- El contexto máximo es de 28k tokens y solo con KVCache int4; la configuración de 12k con fp16 ofrece menor ventana.
-- No se documentan idiomas soportados ni sesgos conocidos del modelo base en esta ficha.
-- Riesgo de alucinación inherente a los modelos generativos, agravado por la cuantización agresiva.
-- La licencia Apache 2.0 del modelo base convive con los términos del RKNN Toolkit y Runtime, que pueden imponer restricciones adicionales al uso comercial o a la redistribución.
-- Los ficheros de una configuración deben usarse conjuntamente; mezclar configuraciones o versiones de runtime puede provocar fallos.
-- Verificar siempre la integridad con `sha256sum -c SHA256SUMS` antes del despliegue.
+- El modelo solo funciona en chips RK1828; no es portable a GPU ni a otras NPU sin reconversión.
+- Requiere RKNN Runtime v1.1.0 y driver compatible; versiones distintas pueden fallar.
+- Los ficheros de una configuración deben usarse conjuntamente; mezclar configuraciones (12k fp16 y 28k int4) no está soportado.
+- La cuantización w4a16 introduce pérdida de precisión frente al modelo base; no se documenta su impacto en calidad.
+- La licencia Apache 2.0 del repositorio convive con los términos del RKNN Toolkit y RKNN Runtime, que deben revisarse antes de uso comercial.
+- No se documentan sesgos, idiomas soportados ni riesgo de alucinación específicos.
+- El repositorio incluye la etiqueta `gguf` junto a `rknn`, pero los ficheros descritos son RKNN; conviene verificar el contenido real antes de asumir compatibilidad con llama.cpp.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/UGREENDEV/RK1828-MLLM-Gemma-4-E4B-it
+- Hugging Face: https://huggingface.co/UGREENDEV/RK1828-MLLM-Gemma-4-E4B-it
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
-- Descarga vía ModelScope: `modelscope download --model UGREENDEV/RK1828-MLLM-Gemma-4-E4B-it --revision master`
-- Descarga vía Hugging Face CLI: `hf download UGREENDEV/RK1828-MLLM-Gemma-4-E4B-it --revision v1.1.0`
-- Documentación de configuraciones: subdirectorios `Gemma-4-E4B-it-384x384-756frames-w4a16-8-12288/` y `Gemma-4-E4B-it-384x384-756frames-w4a16-8-28672-kv-int4/` dentro del repositorio
-- Papers, blogs o demos adicionales: no disponibles en la información proporcionada
+- Repositorio referenciado en la model card: https://huggingface.co/UGREENDEV/MLLM-Gemma-4-E4B-it-T20

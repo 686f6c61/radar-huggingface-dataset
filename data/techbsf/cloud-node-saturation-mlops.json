@@ -43,6 +43,25 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Tabular Regression",
+      "dataset": "Synthetic cloud node telemetry (compute_capacity.csv)",
+      "metric": "Test RMSE",
+      "value": 0.0285
+    },
+    {
+      "task": "Tabular Regression",
+      "dataset": "Synthetic cloud node telemetry (compute_capacity.csv)",
+      "metric": "Test MAE",
+      "value": 0.0222
+    },
+    {
+      "task": "Tabular Regression",
+      "dataset": "Synthetic cloud node telemetry (compute_capacity.csv)",
+      "metric": "Test R²",
+      "value": 0.8898
+    }
+  ],
   "sources": []
 }

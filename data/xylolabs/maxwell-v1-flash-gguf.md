@@ -2,100 +2,89 @@
 
 ## Resumen
 
-Maxwell-V1-Flash es un modelo de lenguaje de tipo mixture of experts (MoE) desarrollado por Maxwell (maxwell-model), distribuido bajo licencia Apache 2.0. La versión aquí descrita es la conversión a GGUF realizada por Xylolabs para su uso con llama.cpp, que cuantiza los pesos originales en formato BF16 a varios niveles de precisión (Q8_0, Q6_K, Q4_K_M, IQ4_XS y Q3_K_M). El modelo cuenta con aproximadamente 36.800 millones de parámetros totales según los metadatos del Hub, lo que lo sitúa en la gama de modelos de tamano medio-grande con activación dispersa.
+Maxwell-V1-Flash-GGUF es la version cuantizada en formato GGUF del modelo Maxwell-V1-Flash, un modelo de lenguaje de tipo Mixture-of-Experts (MoE) desarrollado por el Maxwell Team y convertido a GGUF por Xylolabs. El modelo base cuenta con 35.000 millones de parametros totales y 3.000 millones de parametros activos por token (ambos excluyendo embeddings), con soporte para contextos de hasta 256.000 tokens, y esta disenado para razonamiento, uso agentico y tareas de contexto largo con un coste de inferencia reducido.
 
-La relevancia de esta ficha radica en que la versión GGUF permite ejecutar un modelo MoE de ~37B parámetros en hardware de consumo mediante offload parcial de expertos a RAM del sistema, algo imposible con los pesos BF16 originales. Xylolabs publica métricas de fidelidad de cuantización (divergencia KL y acuerdo top-1 frente a BF16) que permiten elegir el nivel de cuantización adecuado según el hardware disponible.
-
-La model card no detalla la longitud de contexto nativa, los idiomas soportados ni la composición del dataset de entrenamiento del modelo base; estos datos no están disponibles en la información proporcionada.
+La relevancia de esta version GGUF radica en que permite ejecutar el modelo en llama.cpp, lo que facilita el despliegue en hardware de consumo y servidores sin GPU de gama alta. El repositorio incluye cuantizaciones desde Q8_0 hasta Q3_K_M, con datos de divergencia KL y acuerdo top-1 frente a BF16, lo que permite elegir el nivel de cuantizacion segun la memoria disponible. La licencia Apache 2.0 del modelo original se mantiene en la conversion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mixture of experts (MoE); requiere soporte específico de llama.cpp (PR #32643) |
-| Parametros totales | 36.810.559.422 (~36,8B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 32K tokens (configurado en los ejemplos de llama.cpp con `-c 32768`); contexto nativo del modelo base no disponible |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q4_K_M, IQ4_XS, Q3_K_M (imatrix incluida) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Mixture-of-Experts (MoE) con Maxwell Block Sparse Attention (MBSA), Manifold-Constrained Hyper-Connections y expertos enrutados de grano fino |
+| Parametros totales | 36.810.559.422 (metadatos del Hub); 35B segun la model card del modelo base (excluyendo embeddings) |
+| Parametros activos | 3B por token (excluyendo embeddings) |
+| Longitud de contexto | Hasta 256K tokens en el modelo base; 32K en los ejemplos de despliegue de la model card |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q4_K_M, IQ4_XS, Q3_K_M (los niveles Q5_K_M, Q4_K_S y Q2_K se omiten) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (para llama.cpp) |
+| Formato de pesos | GGUF (llama.cpp); modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Maxwell-V1-Flash emplea una arquitectura transformer con mezcla de expertos (MoE), según los tags del repositorio y la necesidad de una implementación específica en llama.cpp (pull request #32643) para cargar la arquitectura. El modelo cuenta con aproximadamente 36,8 mil millones de parámetros totales, aunque la model card no especifica cuántos se activan por token ni el número de expertos.
+El modelo base emplea una arquitectura MoE con un backbone mayoritariamente MoE que combina expertos enrutados de grano fino con expertos compartidos siempre activos, usando un sesgo de correccion de enrutamiento dinamico junto con una perdida de balanceo de carga ligera a nivel de secuencia. La innovacion principal es la Maxwell Block Sparse Attention (MBSA): cada grupo KV mantiene una cobertura fija de 8 bloques de prefijo y 8 bloques locales de 128 tokens, y anade hasta 16 bloques remotos seleccionados por un indexador aprendido, limitando la atencion principal a 4.096 tokens por grupo KV mientras la cache KV completa sigue disponible. El kernel MBSA es 6,7 veces mas rapido que GQA denso a 256K. Ademas, incorpora Manifold-Constrained Hyper-Connections, que usa multiples flujos residuales con agregacion aprendida dependiente de la entrada y mezcla restringida, ampliando el flujo de informacion sin evaluaciones adicionales de atencion ni feed-forward.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO u otras fases de alineación. La model card del repositorio GGUF remite al technical report del modelo original (enlace incluido en la sección de enlaces) para los detalles de entrenamiento, pero dichos datos no están presentes en la información proporcionada. La conversión a GGUF fue realizada por Xylolabs, que generó una matriz de importancia (imatrix) para mejorar la calidad de las cuantizaciones de baja precisión.
+El preentrenamiento uso aproximadamente 26 billones (26T) de tokens de datos multilingues, con el optimizador Muon en la mayoria de las matrices de pesos ocultas. El entrenamiento comienza denso y pasa a block-sparse en una fase posterior. No se dispone de informacion detallada sobre RLHF, DPO u otras etapas de alineacion en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de texto conversacional: la model card incluye la etiqueta "conversational" y los benchmarks de chat KL sugieren ajuste para diálogo multi-turno.
-- Razonamiento y generación de texto general: pipeline declarado como text-generation.
-- Soporte de plantillas de chat mediante `--jinja` en llama.cpp.
-- Capacidades multilingües: no disponibles (no se especifican idiomas).
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades especiales (visión, audio, thinking mode): no disponible en la información proporcionada.
+- Generacion de texto y razonamiento de contexto largo, con ventana de hasta 256K tokens en el modelo base.
+- Capacidades agenticas y de razonamiento multi-paso, segun la descripcion del modelo base.
+- Capacidades multilingues, dado que el preentrenamiento uso datos multilingues (aunque no se especifican los idiomas concretos).
+- Conversacional: el repositorio incluye la etiqueta "conversational" y el modelo base tiene un playground de chat.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de vision o audio: no disponible.
+- Modo de pensamiento (thinking): no disponible.
 
 ## Casos de uso
 
-- Asistente conversacional autoalojado: el modelo puede desplegarse con llama-server y `--jinja` para gestionar conversaciones multi-turno con hasta 32K tokens de contexto, adecuado para equipos que necesitan privacidad total sin depender de APIs externas.
-- Inferencia en estación de trabajo con GPU de consumo: con el quant Q4_K_M (22,4 GB) cabe en una RTX 5090 (32 GB) o, mediante `--n-cpu-moe 40`, en una RTX 4090/3090 (24 GB) manteniendo los expertos en RAM del sistema, lo que permite ejecutar un MoE de ~37B en hardware de gama alta de consumo.
-- Generación de texto por lotes en servidores con una sola GPU: con Q8_0 (39,3 GB) en una H100 (80 GB) o H200, el modelo puede servir peticiones concurrentes con fidelidad casi BF16 (KL de 0,0637 en WikiText-2, top-1 del 91,14%).
-- Prototipado e investigación en entornos Apple Silicon: los quants Q8_0 caben en Mac Studio con memoria unificada de 128 GB o superior, permitiendo experimentación local con el modelo completo sin cuantización agresiva.
-- Evaluación comparativa de técnicas de cuantización: la publicación de métricas KL y top-1 por nivel de cuantización convierte este repositorio en un caso de estudio útil para investigar el impacto de la cuantización en modelos MoE.
-- Despliegue en clústeres pequeños con múltiples GPUs de 24 GB: el quant Q6_K (30,4 GB) puede repartirse entre dos GPUs de 24 GB (48 GB totales) manteniendo 32K de contexto con KV en f16.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto largo gracias a su ventana de hasta 256K tokens y su naturaleza conversacional, manteniendo el historial completo de la interaccion.
+- Generacion de codigo en produccion: al ser un modelo MoE con solo 3B parametros activos, puede integrarse en pipelines de CI/CD o asistentes de codigo con un coste de inferencia bajo, aunque no se confirma soporte de tool calling.
+- Analisis de documentos extensos: la ventana de 256K tokens permite procesar informes, contratos o articulos largos en una sola pasada sin truncar el contexto.
+- Agentes autonomos: las capacidades agenticas y de razonamiento multi-paso del modelo base lo hacen adecuado para tareas que requieren planificacion y ejecucion secuencial.
+- Despliegue en hardware de consumo: la cuantizacion Q4_K_M (22,4 GB) cabe en GPUs de 24-32 GB, permitiendo ejecutar un modelo de 35B en equipos de escritorio con llama.cpp.
+- Procesamiento multilingue: el preentrenamiento con 26T tokens multilingues permite tareas de traduccion, resumen y generacion en varios idiomas, aunque no se detallan cuales.
+- Servidores de inferencia con memoria limitada: la cuantizacion Q3_K_M (17,8 GB) permite desplegar el modelo en GPUs de 24 GB con contexto de 32K, a costa de una mayor divergencia KL.
 
 ## Benchmarks y rendimiento
 
-La model card no incluye benchmarks de tareas estándar (MMLU, HumanEval, GSM8K, etc.). Sí publica métricas de fidelidad de cuantización frente a BF16:
+La model card proporciona datos de precision de las cuantizaciones frente a BF16 (divergencia KL y acuerdo top-1):
 
-| Quant | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 |
+| Cuantizacion | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Q8_0 | 39,26 GB | 0,063726 | 91,14% | 0,028775 | 94,28% | 0,055147 | 89,94% |
-| Q6_K | 30,37 GB | 0,109851 | 88,08% | 0,053008 | 91,80% | 0,093705 | 86,72% |
-| Q4_K_M | 22,35 GB | 0,419570 | 77,00% | 0,229617 | 83,10% | 0,400551 | 74,33% |
-| IQ4_XS | 19,88 GB | 0,518119 | 74,70% | 0,268583 | 81,61% | 0,464970 | 71,35% |
-| Q3_K_M | 17,80 GB | 0,770046 | 70,12% | 0,465470 | 77,63% | 0,815610 | 64,75% |
+| Xylolabs Q8_0 | 39,26 GB | 0,063726 | 91,14% | 0,028775 | 94,28% | 0,055147 | 89,94% |
+| Xylolabs Q6_K | 30,37 GB | 0,109851 | 88,08% | 0,053008 | 91,80% | 0,093705 | 86,72% |
+| Xylolabs Q4_K_M | 22,35 GB | 0,419570 | 77,00% | 0,229617 | 83,10% | 0,400551 | 74,33% |
+| Xylolabs IQ4_XS | 19,88 GB | 0,518119 | 74,70% | 0,268583 | 81,61% | 0,464970 | 71,35% |
+| Xylolabs Q3_K_M | 17,80 GB | 0,770046 | 70,12% | 0,465470 | 77,63% | 0,815610 | 64,75% |
 
-No se han publicado resultados de benchmarks de tareas en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 17,8 GB (Q3_K_M) y 39,3 GB (Q8_0) para los pesos; el contexto de 32K con KV en f16 añade memoria adicional no cuantificada en la model card.
-- GPU recomendadas según la tabla del autor: RTX 5090 (32 GB) para Q4_K_M; RTX 6000 Ada o 2x24 GB para Q6_K; H100 (80 GB), H200, B200 o B300 para Q8_0.
-- GPU de consumo: sí. RTX 4090/3090 (24 GB) con `--n-cpu-moe 40` (expertos en RAM del sistema) y Q4_K_M; RTX 5090 ejecuta Q4_K_M completo en VRAM.
-- Apple Silicon: Mac Studio M5 Max (128 GB), M5 Ultra (256/512 GB) con Q8_0.
-- Opciones de despliegue: llama.cpp (build 12603, commit `d890413af`, PR #32643) con llama-server; requiere compilación específica con `-DGGML_CUDA=ON` para GPU.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: entre 17,8 GB (Q3_K_M) y 39,3 GB (Q8_0) para los pesos, mas la cache KV para el contexto deseado.
+- GPU recomendadas: segun la tabla de hardware de la model card, 24 GB (offload), 32 GB para Q4_K_M, 48 GB para Q6_K y 80 GB para Q8_0, todas con contexto de 32K.
+- Cabe en GPU de consumo: si, en GPUs de 24 GB o mas (por ejemplo, RTX 4090) con offload parcial o cuantizaciones bajas; Q4_K_M cabe en 32 GB (por ejemplo, RTX 5090 o A6000).
+- Opciones de despliegue: llama.cpp (requiere la build 12603, commit `d890413af`, del PR #32643 que anade la arquitectura Maxwell), llama-server con `--jinja -ngl 99 -c 32768`. No se mencionan vLLM, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de tareas del modelo base ni de modelos comparables en la información proporcionada, por lo que no es posible establecer una comparativa rigurosa de rendimiento. A nivel de especificaciones:
-
-| Modelo | Parametros totales | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| Maxwell-V1-Flash (este) | ~36,8B (MoE) | 32K (configurado) | Apache 2.0 | GGUF |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos suficientes en la informacion proporcionada para comparar con modelos alternativos concretos. El modelo base Maxwell-V1-Flash compite en la categoria de MoE de ~35B con ~3B activos y contexto de 256K, pero no se han proporcionado resultados de benchmarks que permitan una comparacion rigurosa.
 
 ## Limitaciones y advertencias
 
-- No se han publicado datos sobre sesgos del modelo base; se desconoce su comportamiento en dominios sensibles.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no hay evaluaciones de factualidad en la información disponible.
-- Los idiomas soportados no están documentados, lo que impide garantizar calidad fuera del inglés (u otros idiomas no especificados).
-- El contexto nativo del modelo base no se declara; los 32K tokens son la configuración usada en los ejemplos, no necesariamente el máximo soportado.
-- Requiere una compilación específica de llama.cpp (PR #32643) que puede no estar integrada en versiones estables; esto complica el despliegue en producción.
-- Los quants Q2_K, Q4_K_S y Q5_K_M no están disponibles en este repositorio.
-- La licencia Apache 2.0 permite uso comercial, pero el usuario debe verificar la licencia del modelo base original y las condiciones de la conversión.
-- La fidelidad de cuantización cae notablemente por debajo de Q4_K_M (top-1 del 77% en WikiText-2 frente al 91,14% de Q8_0), lo que puede afectar tareas sensibles a la precisión.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinacion: no disponible; como todo modelo de lenguaje, existe riesgo inherente, pero no se documenta en la informacion proporcionada.
+- Limitaciones de contexto o idioma: el modelo base soporta hasta 256K tokens, pero los ejemplos de despliegue usan 32K; los idiomas concretos no estan disponibles.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se debe conservar el aviso de licencia y el archivo NOTICE que nombra la fuente original.
+- Caveats para produccion: requiere una build especifica de llama.cpp (PR #32643) que anade la arquitectura Maxwell; las cuantizaciones bajas (Q3_K_M, IQ4_XS) muestran una degradacion significativa (top-1 de 70,12% y 74,70% en WikiText-2 frente a 91,14% en Q8_0), por lo que se recomienda Q6_K o Q8_0 para aplicaciones sensibles a la precision. Los niveles Q5_K_M, Q4_K_S y Q2_K no estan disponibles.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/Xylolabs/Maxwell-V1-Flash-GGUF
 - Modelo base: https://huggingface.co/maxwell-model/Maxwell-V1-Flash
-- Página oficial: https://maxwell-llm.ai/
+- Pagina oficial: https://maxwell-llm.ai/
 - Playground: https://maxwell-llm.ai/playground
-- Technical report: https://github.com/maxwell-model/Maxwell-V1-Flash/blob/main/Maxwell_v1_flash_tech_report.pdf
-- Pull request de llama.cpp con soporte de arquitectura Maxwell: https://github.com/ggml-org/llama.cpp/pull/32643
-- Repositorio de llama.cpp: https://github.com/ggml-org/llama.cpp
-- Benchmarks completos: https://huggingface.co/Xylolabs/Maxwell-V1-Flash-GGUF/blob/main/BENCHMARKS.md
+- Informe tecnico: https://github.com/maxwell-model/Maxwell-V1-Flash/blob/main/Maxwell_v1_flash_tech_report.pdf
+- GitHub: https://github.com/maxwell-model/Maxwell-V1-Flash
+- PR de llama.cpp: https://github.com/ggml-org/llama.cpp/pull/32643

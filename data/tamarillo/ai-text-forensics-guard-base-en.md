@@ -2,113 +2,104 @@
 
 ## Resumen
 
-Tamarillo/ai-text-forensics-guard-base-en es un clasificador binario de texto en ingles disenado para forensia de texto generado por IA: distingue prosa humana de texto sintetico. Lo desarrolla Tamarillo y se construye sobre el backbone answerdotai/ModernBERT-large (395,8 M de parametros), con una cabeza de clasificacion `ModernBertForSequenceClassification` que emite dos clases (`0: human`, `1: ai_generated`) con pooling de media y sin `trust_remote_code`.
+Tamarillo/ai-text-forensics-guard-base-en (v3) es un clasificador de texto en ingles disenado para la deteccion forense de texto generado por IA. Lo desarrolla Tamarillo y se construye sobre el backbone answerdotai/ModernBERT-large (395,8 M de parametros), con una ventana nativa de 8.192 tokens mediante RoPE y entrenamiento efectivo hasta 2.048 tokens. La tarea es de clasificacion binaria: la etiqueta 0 corresponde a texto humano y la 1 a texto generado por IA.
 
-La version v3 incorpora la tecnica Effort-SVD (ICML 2025) aplicada a las 56 proyecciones de atencion (`attn.Wqkv` y `attn.Wo`) con `keep_ratio=0.80`, fusionada de vuelta sin sobrecoste en inferencia, junto con perdida contrastiva supervisada entre dominios y aumento simetrico de formato. El modelo nativo soporta 8.192 tokens de contexto RoPE, aunque se entreno hasta 2.048, y esta pensado para deteccion de texto IA en escenarios fuera de distribucion, incluidos textos humanizados por LLM, dominios no vistos y escritores no nativos.
+El modelo aborda un problema critico en seguridad de contenido: los detectores de texto IA suelen degradarse cuando se enfrentan a modelos generadores no vistos durante el entrenamiento, dominios nuevos (recetas, poesia), ataques de humanizacion o escritores no nativos de ingles (ESL). La version v3 introduce descomposicion ortogonal de subespacios Effort-SVD (ICML 2025) sobre las 56 proyecciones de atencion de ModernBERT-large, perdida contrastiva supervisada entre dominios y jitter simetrico de formato, manteniendo exactamente la misma huella de 395,8 M de parametros.
 
-Su relevancia actual radica en el equilibrio que declara entre deteccion (0,975 de ROC-AUC medio en un suite OOD de seis pruebas) y equidad hacia escritores ESL (5,0 % de FPR en ensayos IELTS no vistos), un punto donde detectores populares como desklib alcanzan casi el 50 % de falsos positivos. La licencia Apache-2.0 y los formatos safetensors/ONNX facilitan su integracion en pipelines de moderacion.
+Es relevante ahora porque publica evaluaciones estrictamente fuera de distribucion (OOD) con metricas de ROC-AUC y TPR a 5 % de FPR, incluyendo pruebas de justicia frente a escritores ESL y de contexto largo, y porque su licencia Apache-2.0 permite uso comercial sin restricciones. El modelo se distribuye en formatos safetensors y ONNX, con soporte para transformers y text-embeddings-inference.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT-large) con cabeza de clasificacion de secuencia; `classifier_pooling="mean"` |
+| Arquitectura | ModernBertForSequenceClassification (encoder transformer, RoPE, pooling medio) |
 | Parametros totales | 395.833.346 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 8.192 tokens nativos (RoPE); entrenado hasta 2.048 |
-| Tipos de cuantizacion | safetensors (FP32/FP16); ONNX disponible (el autor retiene el ONNX Gather-INT8 por no superar su umbral de paridad, `Δmax=0.057`) |
-| Idiomas soportados | ingles (`en`) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 8.192 tokens nativos (entrenado hasta 2.048) |
+| Tipos de cuantizacion | FP16/BF16 en safetensors; ONNX (Gather-INT8 no publicado por no superar la puerta de paridad) |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de ModernBERT-large, un encoder transformer con atencion RoPE y contexto nativo de 8.192 tokens, y anade una cabeza de clasificacion binaria con pooling de media. Sobre las 56 proyecciones de atencion (`attn.Wqkv` y `attn.Wo`) se aplica Effort-SVD con `keep_ratio=0.80`, una descomposicion en subespacio ortogonal que se fusiona de vuelta en la matriz original, de modo que el coste en inferencia es identico al del backbone estandar. Esto permite mantener el mismo tamano de 395,8 M de parametros mientras se modifica la geometria de los pesos.
+El modelo parte de answerdotai/ModernBERT-large, un encoder transformer moderno con atencion RoPE y ventana nativa de 8.192 tokens, adaptado como clasificador de secuencias con pooling medio (classifier_pooling="mean") y sin necesidad de trust_remote_code. La innovacion principal es la aplicacion de Effort-SVD (ICML 2025) con keep_ratio=0.80 sobre las 56 proyecciones attn.Wqkv y attn.Wo, que se fusionan de vuelta en el modelo estandar sin coste de inferencia adicional.
 
-El entrenamiento combina tres componentes declarados: perdida contrastiva supervisada entre dominios (peso 0,20), aumento simetrico de formato (peso 0,15) y una perdida KL emparejada sobre textos humanizados (peso 0,30). Los datos proceden del dataset abierto Tamarillo/ai-text-forensics-2026, ademas de liamdugan/raid y yaful/MAGE. La evaluacion se realiza con softmax sin calibrar (`T = 1.0`) sobre suites deduplicadas por MD5 y prefijo de 12 palabras.
+El entrenamiento combina perdida contrastiva supervisada entre dominios (peso 0.20), jitter simetrico de formato (0.15) y KL emparejada con Humanizer (0.30). Los datos provienen del dataset propio Tamarillo/ai-text-forensics-2026, junto con liamdugan/raid y yaful/MAGE. La evaluacion se realiza sobre suites estrictamente OOD deduplicadas por MD5 y prefijo de 12 palabras, usando softmax sin calibrar (T=1.0).
 
 ## Capacidades
 
-- Clasificacion binaria de texto: humano frente a generado por IA, con salida de probabilidad por clase.
-- Deteccion robusta fuera de distribucion: modelos generadores no vistos (Phi-4-mini, DeepSeek-R1-8B), dominios no vistos (recetas, poesia) y ataques no vistos (sustitucion de numeros, faltas de ortografia por perplejidad).
-- Deteccion de texto humanizado por LLM de segunda pasada.
-- Evaluacion en contexto largo: capacidad de detectar texto IA anadido tras pasajes humanos extensos (mas alla de 512/768 tokens).
-- Equidad hacia escritores no nativos (ESL): FPR contenido en ensayos IELTS.
-- No soporta tool calling, function calling, agentes ni generacion de texto: es exclusivamente un clasificador.
-- Capacidad multilingue limitada al ingles.
+- Clasificacion binaria de texto: humano (0) frente a generado por IA (1).
+- Deteccion robusta fuera de distribucion: modelos generadores no vistos (Phi-4-mini, DeepSeek-R1-8B), dominios nuevos (recetas, poesia) y ataques de humanizacion.
+- Manejo de contexto largo: evaluado en textos donde el contenido IA se anade tras texto humano extenso mas alla de 512/768 tokens.
+- Robustez frente a ataques de ofuscacion: variantes de RAID como number y perplexity_misspelling.
+- Justicia hacia escritores no nativos (ESL): bajo FPR en ensayos IELTS no vistos.
+- Integracion como pipeline de text-classification en transformers y text-embeddings-inference.
+- No dispone de generacion de texto, tool calling, agentes ni capacidades multimodales; es exclusivamente un detector.
 
 ## Casos de uso
 
-- Moderacion de contenido en plataformas: filtrado de resenas, comentarios o articulos sospechosos de generacion automatica, usando la probabilidad de la clase `ai_generated` como senal de triaje.
-- Verificacion academica: deteccion de ensayos generados por IA en entornos educativos, con la salvaguarda de que el FPR sobre escritores ESL es del 5,0 % en la suite IELTS declarada, muy inferior al de alternativas populares.
-- Deteccion de resenas falsas en comercio electronico: el modelo mantiene ROC-AUC de 0,989 en modelos no vistos y 0,892 en dominios no vistos (recetas, poesia), lo que sugiere transferencia a generos textuales variados.
-- Analisis forense de documentos largos: con contexto de hasta 2.048 tokens en entrenamiento y 8.192 nativos, puede procesar articulos o informes completos y detectar insercciones de IA al final de textos humanos largos (ROC-AUC de 0,924 en la prueba de estres de cola larga).
-- Deteccion de evasion por humanizacion: entrenado contra Humanizer-2026, cubre el caso de textos pasados por herramientas de reescritura para evadir detectores, con ROC-AUC de 0,997 en esa suite.
-- Integracion en pipelines de seguridad: al ser un encoder de 395,8 M y ofrecer ONNX, puede desplegarse como microservicio de bajo coste en flujos de Trust & Safety o en SDK de guardrails (el autor publica `duoi-bt/tamarillo-guardrails`).
-- Analisis de integridad documental en RRHH o legal: cribado de candidaturas, informes o declaraciones sospechosas de redaccion automatica, con la advertencia de que la decision final debe ser humana.
+- Moderacion de contenido en plataformas editoriales: el modelo puede puntuar articulos y comentarios para marcar posibles textos generados por IA antes de revision humana, aprovechando su ROC-AUC de 0,975 en la suite OOD-6.
+- Deteccion de fraude academico: aplicable a ensayos y trabajos en ingles, con especial utilidad en contextos con estudiantes no nativos gracias a su FPR del 5 % en IELTS ESL (frente al 49,5 % de desklib).
+- Verificacion de originalidad en medios: integrado en pipelines de CMS para detectar contenido humanizado por segunda pasada de LLM, con TPR@5 % de 0,997 en Humanized AI frente a ESL.
+- Analisis forense de documentos largos: su ventana de 8.192 tokens y el rendimiento en Long-Context Tail Stress (0,924 AUC) permiten analizar informes o articulos extensos donde el fragmento IA aparece al final.
+- Sistemas de guardrails para APIs de terceros: puede desplegarse como microservicio de clasificacion en text-embeddings-inference para auditar respuestas de modelos generativos en produccion.
+- Investigacion en deteccion de IA: el modelo y su dataset Apache-2.0 sirven como linea base reproducible en estudios sobre generalizacion OOD y sesgo contra escritores ESL.
+- Clasificacion en entornos con recursos limitados: la variante ONNX permite despliegue en CPU o entornos edge, aunque la version Gather-INT8 no se publica por no superar la puerta de paridad.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en el model-index (no verificados de forma independiente). Evaluacion sobre suites estrictamente OOD con softmax sin calibrar.
+Datos declarados por el autor (no verificados) sobre suites estrictamente OOD:
 
 | Metrica | Valor |
 |---|---|
 | OOD-6 Mean ROC-AUC | 0,97505 |
 | OOD-6 Mean TPR@5% FPR | 0,88403 |
-| OOD RAID Unseen Domains ROC-AUC | 0,89240 |
-| OOD RAID Unseen Domains TPR@5% FPR | 0,49670 |
-| OOD Long-Context Tail Stress ROC-AUC | 0,92410 |
-| OOD IELTS ESL Human FPR@0.50 (menor es mejor) | 0,05 |
+| OOD RAID Unseen Domains ROC-AUC | 0,8924 |
+| OOD RAID Unseen Domains TPR@5% FPR | 0,4967 |
+| OOD Long-Context Tail Stress ROC-AUC | 0,9241 |
+| OOD IELTS ESL Human FPR@0,50 (menor es mejor) | 0,05 |
 
-Desglose por suite declarado en la model card (ROC-AUC / TPR@5% FPR):
-
-| Suite | ROC-AUC | TPR@5% FPR |
-|---|---|---|
-| Humanizer-2026 | 0,997 | 0,98 |
-| DeepSeek-R1-8B | 0,999 | 0,99 |
-| RAID Unseen Models | 0,989 | 0,96 |
-| RAID Unseen Domains | 0,892 | 0,50 |
-| RAID Unseen Attacks | 0,992 | 0,97 |
-| dmitva Essays | 0,982 | 0,90 |
-
-El autor declara comparaciones con detectores externos: en RAID Unseen Domains, desklib obtiene 0,980 / 0,93 y fakespot 0,993 / 0,95, por encima de este modelo; en cambio, en FPR sobre IELTS ESL, desklib alcanza 49,5 % y fakespot 24,8 %, frente al 5,0 % de este modelo.
+La model card reporta mejoras frente a la version v2 en OOD-6 Mean (+0,39 pp en AUC, +4,4 pp en TPR@5 %) y en RAID Unseen Domains (+2,9 pp AUC, +30,5 pp TPR@5 %), con retrocesos menores en Humanizer-2026 (-0,18 pp) y dmitva (-0,58 pp).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,8 GB en FP16 y 1,6 GB en FP32 para los pesos; el repositorio ocupa 13,3 GB por incluir multiples artefactos.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para FP16; A100, H100 o RTX 4090 sobredimensionadas para este modelo, que es de clase encoder pequena.
-- Cabe en GPU de consumo: si, en GTX 1650, RTX 3060, RTX 4060 y superiores; tambien en CPU.
-- Opciones de despliegue: transformers, ONNX Runtime, Text Embeddings Inference (el modelo declara `text-embeddings-inference` y `endpoints_compatible`), y despliegue en Hugging Face Endpoints.
-- Latencia y throughput: no disponibles para este modelo concreto; el autor cita 9,1 ms en CPU para el hermano tiny (32,0 M) y 52 ms en CPU para el small (149,6 M), pero no publica cifras para el base.
+- VRAM estimada para inferencia: aproximadamente 1,6 GB en FP16/BF16 para los 395,8 M de parametros, mas overhead de activaciones segun longitud de secuencia (hasta 2.048 tokens).
+- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM; RTX 3060, RTX 4090, A100 o H100 son suficientes y sobradas.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna con 4 GB o mas.
+- Opciones de despliegue: transformers, text-embeddings-inference, ONNX Runtime; tambien es compatible con endpoints de Hugging Face.
+- Latencia y throughput: no disponible en la informacion proporcionada para esta variante base; la model card cita 9,1 ms en CPU para la variante tiny y 52 ms para la small, pero no para base.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | OOD-6 ROC-AUC | FPR en IELTS ESL | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | OOD-6 AUC / TPR@5% | RAID Unseen Domains | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Tamarillo/ai-text-forensics-guard-base-en (v3) | 395,8 M | 2.048 (8K nativo) | 0,9751 | 5,0 % | Apache-2.0 | Hugging Face, ONNX |
-| Tamarillo/ai-text-forensics-guard-tiny-en (v2.1) | 32,0 M | no disponible | no disponible | no disponible | Apache-2.0 | Hugging Face, FP16 WASM |
+| ai-text-forensics-guard-base-en (v3) | 395,8 M | 8.192 (entrenado a 2.048) | 0,975 / 0,884 | 0,892 / 0,50 | Apache-2.0 | Hugging Face |
+| desklib (referencia citada) | no disponible | no disponible | no disponible | 0,980 / 0,93 | no disponible | no disponible |
+| fakespot (referencia citada) | no disponible | no disponible | no disponible | 0,993 / 0,95 | no disponible | no disponible |
 | Tamarillo/ai-text-forensics-guard-small-en (v2) | 149,6 M | no disponible | no disponible | no disponible | Apache-2.0 | Hugging Face |
-| desklib (detector externo) | no disponible | no disponible | 0,980 / 0,93 (RAID Unseen Domains) | 49,5 % | no disponible | no disponible |
-| fakespot (detector externo) | no disponible | no disponible | 0,993 / 0,95 (RAID Unseen Domains) | 24,8 % | no disponible | no disponible |
+| Tamarillo/ai-text-forensics-guard-tiny-en (v2.1) | 32,0 M | no disponible | no disponible | no disponible | Apache-2.0 | Hugging Face |
+
+Segun la propia model card, el modelo aun queda por detras de desklib y fakespot en RAID Unseen Domains, pero es aproximadamente diez veces mas justo con escritores ESL (5,0 % de FPR frente al 49,5 % de desklib y el 24,8 % de fakespot).
 
 ## Limitaciones y advertencias
 
-- Solo ingles: no se declara soporte de otros idiomas, por lo que su uso en castellano u otras lenguas carece de garantias.
-- Riesgo de falsos positivos en escritores no nativos: aunque el FPR declarado es del 5,0 % en IELTS, sigue siendo una tasa no nula y las decisiones automatizadas deben acompanarse de revision humana.
-- Menor rendimiento en dominios no vistos: el TPR@5% FPR cae a 0,497 en RAID Unseen Domains, muy por debajo de los detectores externos desklib y fakespot en esa misma prueba.
-- Dependencia de la distribucion de entrenamiento: los resultados son declarados por el autor y no verificados; el rendimiento real puede degradarse con generadores o estilos no representados.
-- Riesgo de evasion adversarial: los detectores de texto IA son vulnerables a parafraseo, traduccion o edicion manual; el modelo mitiga parcialmente la humanizacion por LLM, pero no garantiza robustez universal.
-- El ONNX Gather-INT8 no se publica por no superar el umbral de paridad del autor (`Δmax=0.057`), lo que limita las opciones de cuantizacion agresiva.
-- Licencia Apache-2.0: permite uso comercial, pero el autor no ofrece garantias sobre el rendimiento en produccion ni sobre sesgos no medidos.
-- No es un modelo generativo: no puede explicar sus decisiones ni producir justificaciones textuales.
+- Solo soporta ingles; no hay evaluacion multilingue.
+- Los benchmarks son declarados por el autor y no estan verificados (verified: false en el model-index).
+- Riesgo de falsos positivos en textos formales o altamente estructurados, aunque el FPR en ESL es bajo (5 %).
+- Rendimiento inferior a desklib y fakespot en RAID Unseen Domains (0,892 AUC frente a 0,980 y 0,993), lo que limita su uso en dominios muy especificos como recetas y poesia.
+- No se publica la cuantizacion Gather-INT8 ONNX por no superar la puerta de paridad (delta maximo de 0,057), lo que restringe el despliegue en entornos muy limitados.
+- La deteccion de texto IA es un problema adversarial: los modelos humanizadores pueden degradar el rendimiento con el tiempo y requieren reevaluacion periodica.
+- Aunque la licencia Apache-2.0 permite uso comercial, la responsabilidad sobre decisiones tomadas a partir de las puntuaciones (por ejemplo, sanciones academicas) recae en el integrador.
+- El modelo no proporciona explicaciones ni atribucion de fragmentos: solo una etiqueta binaria y su probabilidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Tamarillo/ai-text-forensics-guard-base-en
-- Modelo base: https://huggingface.co/answerdotai/ModernBERT-large
-- Dataset de forensia: https://huggingface.co/datasets/Tamarillo/ai-text-forensics-2026
+- Backbone base: https://huggingface.co/answerdotai/ModernBERT-large
+- Dataset forense: https://huggingface.co/datasets/Tamarillo/ai-text-forensics-2026
 - Dataset RAID: https://huggingface.co/datasets/liamdugan/raid
 - Dataset MAGE: https://huggingface.co/datasets/yaful/MAGE
 - Demo en navegador: https://huggingface.co/spaces/Tamarillo/ai-text-forensics-guard-demo
-- Suite multimodal de forensia: https://huggingface.co/spaces/Tamarillo/multimodal-forensics-suite
+- Suite multimodal: https://huggingface.co/spaces/Tamarillo/multimodal-forensics-suite
 - SDK y scripts: https://github.com/duoi-bt/tamarillo-guardrails

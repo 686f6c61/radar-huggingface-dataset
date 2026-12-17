@@ -2,96 +2,90 @@
 
 ## Resumen
 
-Redline · Inkling 2 Mini es un adaptador LoRA de rango 16 entrenado sobre el modelo base thinkingmachines/Inkling-2-Mini, desarrollado por el usuario misbahsy en el contexto de la competición White Circle Halo (categoría ft-inkling). No es un modelo autónomo: se distribuye como adaptador PEFT que modifica 7.716.864 parámetros de atención del modelo base y requiere cargar este último en una revisión concreta (5703cc202c340ac1bfcaa761345d5fd4cfc1d21c) para funcionar.
+Redline es un adaptador LoRA de rango 16 entrenado sobre el modelo base thinkingmachines/Inkling-2-Mini para editar documentacion tecnica en ingles. Lo desarrolla el usuario misbahsy en el marco de la White Circle Halo Competition (categoria ft-inkling) y su objetivo es eliminar relleno y verbosidad de borradores generados por IA, convirtiendo frases como "In the event that" en "If" sin perder condiciones logicas del texto original.
 
-El adaptador está especializado en edición y corrección de documentación técnica en inglés. Su propósito no es generar texto desde cero, sino reescribir borradores existentes (por ejemplo, textos generados por IA) eliminando relleno y redundancias sin romper las instrucciones técnicas. Se entrenó con el framework Halo sobre una única GPU H200 en bfloat16, una época, semilla 42, tasa de aprendizaje 0,000065 y longitud empaquetada máxima de 4096 tokens, usando el dataset misbahsy/redline-docs.
+El adaptador entrena 7.716.864 parametros sobre las capas de atencion del modelo base, con un unico epoch sobre el dataset misbahsy/redline-docs. El repo pesa 15,5 MB y se distribuye en formato safetensors compatible con PEFT. Su relevancia practica radica en que ofrece una tarea muy acotada (edicion y proofreading de prosa tecnica) con evaluacion cuantitativa publicada mediante la metrica SARI, lo que permite comparar su comportamiento frente al modelo base sin ajustar.
 
-Es relevante por su enfoque acotado: en lugar de competir en capacidades generales, mide su utilidad con la métrica SARI sobre reconstrucciones de borradores técnicos, y advierte explícitamente de que sus puntuaciones son de referencia y no valoraciones de preferencia humana. La licencia Apache 2.0 facilita su reutilización, aunque el modelo base puede tener condiciones propias que conviene verificar por separado.
+La ficha se basa exclusivamente en la informacion publicada en Hugging Face: no hay datos de benchmarks estandar (MMLU, HumanEval, GSM8K) ni especificaciones del modelo base mas alla de las referencias enlazadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (rank 16) sobre transformer del modelo base Inkling-2-Mini; actualiza solo parámetros de atención |
-| Parametros totales | 7.716.864 parámetros entrenables en el adaptador (el modelo base no se distribuye aquí) |
+| Arquitectura | LoRA (rank 16) sobre capas de atencion de Inkling-2-Mini |
+| Parametros totales | 7.716.864 (solo el adaptador; el base no se especifica) |
 | Parametros activos | no disponible |
-| Longitud de contexto | máxima empaquetada en entrenamiento de 4096 tokens; contexto del modelo base no disponible |
-| Tipos de cuantizacion | no disponible (el adaptador se publica en safetensors bfloat16; cuantizaciones del base no especificadas) |
-| Idiomas soportados | inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adapter_model.safetensors, PEFT/LoRA); SHA256 ea05c354850821380c8d43d68f72562815b41026be5e795d691434e51159d64e |
+| Longitud de contexto | no disponible (entrenamiento con packed length de 4.096 tokens) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 que modifica únicamente las proyecciones de atención del modelo base thinkingmachines/Inkling-2-Mini, congelando el resto de pesos. Al ser un adaptador PEFT, hereda la arquitectura del modelo base (no detallada en la información disponible) y añade 7.716.864 parámetros entrenables. El entrenamiento se realizó con el framework Halo sobre una sola GPU H200 en bfloat16, durante una época, con semilla 42, tasa de aprendizaje 6,5e-5 y longitud empaquetada máxima de 4096 tokens. No se especifica el número total de tokens de entrenamiento ni si hubo fases de RLHF o DPO.
+Redline no es un modelo completo sino un adaptador LoRA de rango 16 aplicado sobre las capas de atencion de thinkingmachines/Inkling-2-Mini. El adaptador entrena 7.716.864 parametros con un unico epoch, en precision bfloat16, semilla 42, learning rate 0,000065 y longitud empaquetada de 4.096 tokens, sobre una unica GPU H200. El dataset de entrenamiento es misbahsy/redline-docs, orientado a edicion de documentacion tecnica en ingles.
 
-El dataset de entrenamiento es misbahsy/redline-docs, orientado a revisión de documentación técnica en inglés. La model card indica que las referencias de entrenamiento reflejan proyectos históricos y que el adaptador debe usarse con el tokenizador del modelo base y con "reasoning effort none". El flujo de uso previsto se apoya en una skill denominada redline-edit, pensada para edición y corrección, no para redacción desde cero. La evaluación se realizó sobre 150 borradores técnicos reconstruidos y sobre 30 revisiones históricas reales, con tres órdenes de lote con semilla.
+El flujo de inferencia se ejecuta a traves de Halo 1.3.0 (imagen Hopper) con el paquete redline.pyz y requiere el modelo base Inkling-2-Mini y su tokenizador en la revision 5703cc202c340ac1bfcaa761345d5fd4cfc1d21c, con el esfuerzo de razonamiento fijado a `none`. El adaptador se distribuye con SHA256 ea05c354850821380c8d43d68f72562815b41026be5e795d691434e51159d64e.
 
 ## Capacidades
 
-- Edición y reescritura de borradores de documentación técnica en inglés, eliminando relleno y redundancias.
-- Corrección de errores en modo "proof", que limita los cambios a la corrección de fallos.
-- Preservación del texto de entrada cuando detecta cambios en literales clave (números, identificadores, condiciones).
-- Procesamiento de párrafos en inglés de hasta 250 palabras por invocación en el flujo de referencia.
-- Integración con el framework Halo mediante la skill redline-edit.
-- No está diseñado para generación de texto desde cero.
-- No se documentan capacidades de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido.
-- Capacidad multilingüe limitada al inglés según la model card.
+- Edicion de prosa tecnica en ingles: reescritura para eliminar relleno y verbosidad manteniendo condiciones y valores del texto original.
+- Modo `edit` para reescritura completa y modo `proof` para correcciones puntuales.
+- Proteccion ante cambios peligrosos: el editor devuelve el texto original si detecta ciertas modificaciones en codigo o numeros.
+- Generacion de texto condicionada a un parrafo de hasta 250 palabras como entrada.
+- No soporta tool calling, agentes ni capacidades multimodales segun la informacion disponible.
+- Capacidad multilingue limitada al ingles (unico idioma declarado).
 
 ## Casos de uso
 
-- Revisión de documentación técnica generada por IA: el adaptador reescribe borradores en inglés eliminando frases de relleno y manteniendo la validez de las instrucciones, que es precisamente el objetivo declarado del proyecto.
-- Corrección de erratas en manuales de desarrollador: el modo "proof" permite limitar la intervención a errores objetivos sin alterar el estilo ni el contenido semántico.
-- Limpieza de guías de integración de API: al preservar literales clave como nombres de endpoints o parámetros, reduce el riesgo de romper ejemplos de código en la documentación.
-- Normalización de notas de versión y changelogs: útil para condensar entradas redundantes manteniendo cifras y referencias a versiones.
-- Preprocesado en pipelines de publicación: puede insertarse como paso de edición previo a la revisión humana, con la advertencia de que toda reescritura debe revisarse antes de publicar.
-- Edición asistida en flujos Halo: la skill redline-edit permite invocarlo desde el framework de referencia sobre un archivo de borrador y generar un archivo revisado.
-- Corrección de documentación histórica de proyectos: el entrenamiento con revisiones históricas reales lo hace adecuado para tareas de mantenimiento de documentación heredada, aunque con cautela por el descenso de SARI observado en ese conjunto.
+- Limpieza de borradores generados por IA: pasar un parrafo de hasta 250 palabras por el modo `edit` para reducir verbosidad antes de publicar documentacion interna o externa, aprovechando que el adaptador fue entrenado especificamente para esa tarea.
+- Revision de pull requests de documentacion: usar el modo `proof` sobre fragmentos de README o guias tecnicas para corregir estilo sin alterar bloques de codigo ni valores numericos, gracias a la salvaguarda que revierte cambios en codigo y numeros.
+- Normalizacion de prosa en pipelines de documentacion: integrar el paquete redline.pyz en un flujo batch que procese parrafos de hasta 250 palabras y aplique ediciones consistentes en toda la base de documentacion.
+- Comparacion y auditoria de ediciones: el Space misbahsy/redline expone 300 ediciones para revisar manualmente el comportamiento del adaptador antes de adoptarlo en produccion.
+- Redaccion asistida de guias para desarrolladores: emplear el modo `edit` para condensar explicaciones largas en pasos concisos, manteniendo las condiciones logicas del texto fuente.
+- Evaluacion de proveedores de modelos: usar las metricas SARI publicadas (64,86 frente a 53,46 del base en 150 pasajes) como referencia para comparar adaptadores de edicion de prosa tecnica en un proceso de seleccion interno.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Modelo base | Redline | Conjunto |
-|---|---|---|---|
-| SARI medio (corpus) | 53,46 | 64,86 | 150 borradores técnicos reconstruidos, tres órdenes de lote con semilla |
-| SARI medio (corpus) | 41,61 | 39,03 | 30 revisiones históricas reales |
+| Evaluacion | Redline (SARI) | Inkling-2-Mini base (SARI) |
+|---|---|---|
+| 150 pasajes que Gemma hizo mas verbosos | 64,86 | 53,46 |
+| 30 revisiones reales de Git | 39,03 | 41,61 |
 
-Las cifras son puntuaciones SARI de referencia, no valoraciones de preferencia humana. En el conjunto reconstruido el adaptador mejora al base en 11,4 puntos; en el conjunto de revisiones históricas reales empeora en 2,58 puntos, lo que sugiere una brecha entre el entorno sintético de evaluación y las revisiones reales.
+Los resultados son la media de tres ejecuciones. SARI mide el solapamiento con las ediciones de referencia. No hubo lectores independientes que valorasen las ediciones. En las revisiones reales de Git el modelo base obtiene una puntuacion superior, por lo que la mejora del adaptador no es uniforme en todos los dominios.
 
 ## Requisitos de hardware
 
-- El adaptador en sí ocupa un espacio mínimo (repo de 0,0 GB según Hugging Face); el coste real lo determina el modelo base Inkling-2-Mini, cuyos requisitos no se detallan en la información disponible.
-- El entrenamiento se realizó en una sola GPU H200 en bfloat16, lo que da una referencia del orden de magnitud del modelo base, pero no se publican cifras de VRAM para inferencia.
-- No se especifica si el modelo base cabe en GPU de consumo; no disponible.
-- Despliegue previsto mediante el framework Halo 1.3.0 en imagen Hopper y el ejecutable redline.pyz del dataset redline-docs; no se documentan opciones con vLLM, llama.cpp, Ollama ni TGI.
-- No se publican datos de latencia ni throughput.
+- El adaptador pesa 15,5 MB en disco; el requisito real de VRAM depende del modelo base Inkling-2-Mini, cuyas especificaciones no se detallan en la informacion disponible.
+- El autor ejecuta la inferencia en una unica GPU H200 con la imagen Halo 1.3.0 Hopper.
+- No se indica si el modelo base y el adaptador caben en GPU de consumo (RTX 4090 u otras); no disponible.
+- Opciones de despliegue: paquete redline.pyz sobre Halo 1.3.0 con el modelo base en la revision 5703cc202c340ac1bfcaa761345d5fd4cfc1d21c y esfuerzo de razonamiento `none`. No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Enfoque | Licencia |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Redline · Inkling 2 Mini | LoRA sobre Inkling-2-Mini | 7,7 M entrenables | 4096 (entrenamiento) | Edición de documentación técnica en inglés | Apache 2.0 |
-| Modelo base Inkling-2-Mini | Modelo completo | no disponible | no disponible | Generación de texto general | no disponible |
-| Alternativas de edición gramatical y estilo | no disponible | no disponible | no disponible | Corrección de texto | no disponible |
+| Redline (LoRA sobre Inkling-2-Mini) | 7.716.864 (adaptador) | no disponible | SARI 64,86 en 150 pasajes; 39,03 en 30 revisiones Git | apache-2.0 | Hugging Face (misbahsy/redline-inkling) |
+| Inkling-2-Mini (base) | no disponible | no disponible | SARI 53,46 en 150 pasajes; 41,61 en 30 revisiones Git | no disponible | Hugging Face (thinkingmachines/Inkling-2-Mini) |
 
-No se dispone de información sobre modelos comparables de la misma categoría en la documentación proporcionada.
+No se dispone de datos de otros adaptadores comparables de edicion de prosa tecnica en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: requiere el modelo base thinkingmachines/Inkling-2-Mini en la revisión exacta 5703cc202c340ac1bfcaa761345d5fd4cfc1d21c.
-- Solo soporta inglés; no se documenta cobertura de otros idiomas.
-- Riesgo de cambio de significado: la model card advierte de que incluso una edición con cifras idénticas puede alterar una condición o el actor de una frase.
-- El editor preserva la entrada ante cambios detectados en literales clave, pero puede pasar por alto cambios de significado; la comprobación no se aplica en la evaluación del adaptador en bruto.
-- El SARI cae por debajo del base en revisiones históricas reales (39,03 frente a 41,61), lo que indica menor fiabilidad fuera del conjunto reconstruido.
-- Las referencias de entrenamiento reflejan proyectos históricos y pueden no alinearse con documentación actual.
-- No se reclama autoría humana, preferencia humana, visibilidad en buscadores ni rendimiento frente a detectores.
-- Toda reescritura debe revisarse antes de su uso en producción.
-- La licencia Apache 2.0 cubre el adaptador; las condiciones del modelo base deben verificarse por separado.
-- Sin descargas ni likes registrados en Hugging Face en el momento de la consulta, lo que limita la validación comunitaria.
+- El adaptador solo procesa ingles y parrafos de hasta 250 palabras por pasada.
+- En las 30 revisiones reales de Git el modelo base supera al adaptador (41,61 frente a 39,03), por lo que la mejora no es generalizable a todos los dominios.
+- Las ediciones no fueron valoradas por lectores independientes; la evaluacion se limita a SARI frente a referencias.
+- El modelo puede inventar opciones de comando cuando se le pide redactar a partir de notas; el autor recomienda verificar condiciones y valores por defecto manualmente.
+- La salvaguarda que devuelve el texto original ante ciertos cambios en codigo o numeros es heuristica; conviene revisar el resultado antes de publicar.
+- Requiere fijar el esfuerzo de razonamiento a `none` y usar una revision concreta del modelo base y del tokenizador; otras combinaciones no estan validadas.
+- La licencia Apache 2.0 del adaptador no exime de comprobar la licencia del modelo base Inkling-2-Mini, no disponible en la informacion proporcionada.
+- El modelo tiene 24 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/misbahsy/redline-inkling
-- Dataset de entrenamiento y evaluación: https://huggingface.co/datasets/misbahsy/redline-docs
-- Writeup del proyecto: https://huggingface.co/spaces/misbahsy/redline
-- Skills de Halo (redline-edit): https://github.com/misbahsy/halo/tree/work/redline/skills
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Dataset de entrenamiento: https://huggingface.co/datasets/misbahsy/redline-docs
+- Space de comparacion de ediciones: https://huggingface.co/spaces/misbahsy/redline
+- Descarga del paquete redline.pyz: https://huggingface.co/spaces/misbahsy/redline/resolve/main/redline-skills.zip

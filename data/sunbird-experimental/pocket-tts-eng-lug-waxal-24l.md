@@ -2,56 +2,57 @@
 
 ## Resumen
 
-pocket-tts-eng-lug-waxal-24l es un modelo experimental de síntesis de voz (text-to-speech) desarrollado por Sunbird AI, una organización centrada en tecnologías del lenguaje para lenguas africanas. Se trata de una de las ramas de un experimento controlado que investiga si entrenar Pocket TTS con menos idiomas elimina el acento antinatural que se percibía en el luganda generado por el modelo multilingüe de 20 idiomas. El modelo cubre inglés y luganda, este último con ocho hablantes del corpus Waxal.
+`pocket-tts-eng-lug-waxal-24l` es un modelo experimental de síntesis de voz (text-to-speech) desarrollado por Sunbird AI, derivado de los pesos de Pocket TTS de Kyutai (CC-BY 4.0) y entrenado con grabaciones propias de Sunbird. Se trata de un modelo de 24 capas con 316 millones de parámetros (336.068.290 parámetros en los metadatos del Hub) que cubre dos idiomas: inglés y lugandés, este último con ocho hablantes del corpus Waxal.
 
-Arquitectura Pocket TTS de 24 capas con 316 millones de parámetros (336.068.290 según los pesos en safetensors), derivada de los pesos originales de Kyutai (licencia CC-BY 4.0) y reentrenada sobre grabaciones propias de Sunbird AI. El checkpoint servido es el del paso 3000 de entrenamiento, seleccionado mediante evaluación ASR sobre el conjunto compartido de validación.
+El modelo forma parte de un brazo de comparación controlada cuyo objetivo es determinar si entrenar Pocket TTS con menos idiomas elimina el acento no natural que se percibe en el lugandés generado por el modelo multilingüe de 20 idiomas (`Sunbird/sunflower-pocket-tts-multilingual`, tag `run3-best`). Comparte receta, tokenizador, datos de inglés y pesos iniciales con el modelo profesor; solo cambian el conjunto de idiomas y los hablantes de lugandés.
 
-La relevancia del modelo es fundamentalmente investigadora: forma parte de una comparación controlada reproducible (mismo recetario, tokenizador, datos de inglés y pesos de partida que el profesor multilingüe) y no está pensado para producción. Su interés radica en documentar el efecto de la composición del dataset sobre la naturalidad y la inteligibilidad en lenguas de bajos recursos como el luganda.
+El checkpoint publicado corresponde al paso 3000, seleccionado mediante ASR sobre el conjunto de evaluación compartido. El autor indica explícitamente que es un modelo experimental y no apto para producción.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Pocket TTS (transformer de 24 capas con flow matching, tipo LSD) |
-| Parámetros totales | 336.068.290 (316 M según model card) |
+| Arquitectura | Pocket TTS de 24 capas, derivada de los pesos de Kyutai |
+| Parámetros totales | 316 M (336.068.290 según metadatos del Hub) |
 | Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (duración máxima de audio de entrenamiento: 30 s; prompt de voz: 5 s) |
+| Longitud de contexto | no disponible (texto condicionado a prompt de voz de 4-10 s; `max_duration_sec` 30 s y `max_voice_prompt_sec` 5 s en entrenamiento) |
 | Tipos de cuantización | no disponible |
-| Idiomas soportados | inglés (eng), luganda (lug) |
-| Licencia | other (see-card; pesos base CC-BY 4.0 de Kyutai) |
+| Idiomas soportados | inglés (eng) y lugandés (lug) |
+| Licencia | other / see-card (derivada de CC-BY 4.0 de Kyutai) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un Pocket TTS de 24 capas con 316 M de parámetros, construido sobre los pesos de Kyutai (CC-BY 4.0) y adaptado con un tokenizador propio de Sunbird (`tokenizer.json`). El entrenamiento emplea flow matching de tipo LSD con un multiplicador de batch de flujo de 4, pérdida EOS con peso 0,1, dropout de texto y de voz de 0,2, optimizador con learning rate constante de 2e-4, warmup de 1000 pasos, batch de 64, EMA con decaimiento 0,999 y 10.000 pasos máximos. Se parte de pesos preentrenados (`start_from_pretrained: true`) y se reinicia el embedding de texto (`reset_text_embedding: true`). La semilla es 42 y el hash de configuración es `4334e0cf0736`.
+El modelo sigue la arquitectura Pocket TTS de Kyutai, con 24 capas y un objetivo de flujo de tipo LSD (`flow.type: lsd`) sobre latentes Mimi. Se inicializa desde pesos preentrenados (`start_from_pretrained: true`) con reinicio del embedding de texto (`reset_text_embedding: true`) y tokenizador propio (`tokenizer.json` de Sunbird). El entrenamiento usa semilla 42, batch de 64, learning rate constante de 2e-4 con 1000 pasos de calentamiento, `text_dropout` y `voice_dropout` de 0.2, `eos_loss_weight` de 0.1 y EMA con decaimiento 0.999. Se planificaron 10.000 pasos, con validación y checkpoint cada 1.000 pasos.
 
-Los datos de entrenamiento suman 20,03 horas únicas en 9735 filas (20,07 h por época) más 80 filas de validación. El inglés aporta 4087 filas y 4,49 h (35 % de la época, repetido ×1,56) con 46 hablantes de los corpus salt_eng, salt_swa, slr32_afr, slr32_sot, slr32_tsn y slr32_xho. El luganda aporta 4007 filas y 15,55 h (65 % de la época, repetido ×0,84) con ocho hablantes waxal_lug_0001 a waxal_lug_0008, cada uno con entre 1,42 y 2,15 h. Las filas y los latentes Mimi provienen de `Sunbird/sunflower-pocket-tts-training-data` (manifests v2). La selección del checkpoint se hizo por CER excedente medio sobre lug_salt, lug_waxal y eng_salt: el paso 3000 obtuvo +0,174, el mejor de la curva (paso 1000: +0,766; paso 10000: +0,498).
+Los datos de entrenamiento de `eng-lug-waxal` suman 20,03 horas únicas y 9.735 filas (20,07 horas por época), con 80 filas de validación. El inglés aporta 4.087 filas y 4,49 horas (35 % de la época, repetido ×1,56) y el lugandés 4.007 filas y 15,55 horas (65 %, repetido ×0,84) procedentes de los hablantes `waxal_lug_0001` a `waxal_lug_0008`. Las filas y los latentes Mimi provienen de `Sunbird/sunflower-pocket-tts-training-data` (manifiestos v2).
+
+La selección del checkpoint se hizo con CER excedente medio (capped) sobre `lug_salt`, `lug_waxal` y `eng_salt`: el paso 3000 obtuvo +0,174, el mejor de la serie (paso 1000: +0,766; paso 2000: +0,210; paso 4000: +0,235; paso 10000: +0,498).
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) a partir de texto y un prompt de audio de 4 a 10 segundos del hablante objetivo.
-- Clonación de voz zero-shot mediante `get_state_for_audio_prompt` sobre un fragmento de referencia.
-- Generación bilingüe inglés-luganda en un mismo modelo.
-- Manejo de textos de hasta 30 segundos de audio de salida por generación (límite de duración de entrenamiento).
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo puramente TTS.
-- No dispone de modo thinking, visión ni audio de entrada más allá del prompt de voz.
-- Capacidad multilingüe limitada a los dos idiomas entrenados.
+- Síntesis de voz condicionada a un prompt de audio de 4 a 10 segundos del hablante objetivo.
+- Generación de audio en inglés y lugandés.
+- Clonación de voz mediante `get_state_for_audio_prompt` a partir de un WAV de referencia.
+- Generación de audio de hasta 30 segundos por muestra en entrenamiento (`max_duration_sec: 30.0`).
+- API de Python mediante la librería `pocket_tts` (`TTSModel.load_model`, `generate_audio`).
+- No dispone de tool calling, agentes, razonamiento multi-paso ni capacidades multimodales más allá del audio de entrada (prompt de voz) y salida (audio).
 
 ## Casos de uso
 
-- Investigación sobre equidad lingüística en TTS: sirve como brazo controlado para medir si reducir el número de idiomas mejora la naturalidad del luganda respecto al modelo multilingüe de 20 idiomas, usando el mismo conjunto de evaluación `bilingual_eng_lug_v1`.
-- Generación de audiolibros y contenido divulgativo en luganda: el modelo puede narrar textos largos dividiéndolos en fragmentos de hasta 30 s y manteniendo la voz de un hablante de referencia.
-- Locución para radios comunitarias y medios locales en Uganda: permite producir cuñas y boletines en luganda e inglés con una voz consistente a partir de un prompt de pocos segundos.
-- Accesibilidad para personas con discapacidad visual: lectura de textos en inglés y luganda en aplicaciones móviles, siempre que se valide la inteligibilidad con ASR antes de desplegar.
-- Prototipado de asistentes de voz bilingües en entornos de investigación: útil para estudiar el cambio de código inglés-luganda y la consistencia de hablante, aunque no para producción.
-- Evaluación comparativa de pipelines TTS: al compartir recetario y datos con el profesor multilingüe, permite aislar el efecto de la composición del dataset en métricas como CER, WER, similitud de hablante (WavLM) y UTMOS.
-- Docencia y reproducción de experimentos: el repositorio Pocket-TTS-Lab incluye configuración, estadísticas y scripts para replicar el entrenamiento.
+- Investigación comparativa de entrenamiento multilingüe en TTS: el modelo sirve como brazo controlado para medir si reducir el número de idiomas elimina el acento no natural en lugandés frente al modelo multilingüe de 20 idiomas.
+- Evaluación de clonación de voz en lenguas de bajos recursos: permite comparar similitud de hablante (WavLM) y naturalidad (UTMOS) entre hablantes de Waxal y grabaciones reales.
+- Generación de voz sintética para lugandés en prototipos de accesibilidad: lectura de textos en lugandés con voces de los ocho hablantes disponibles, siempre en entorno experimental.
+- Benchmarking de pipelines ASR-TTS: el modelo se integra en ciclos de evaluación con SunflowerASR para medir CER excedente y WER sobre conjuntos fijos como `bilingual_eng_lug_v1`.
+- Estudio de degradación por paso de entrenamiento: los checkpoints intermedios (1000 a 10000) permiten analizar la relación entre pasos y métricas de calidad.
+- Validación de recetas de ajuste fino desde pesos preentrenados: la configuración reproducible (semilla, hash de config, YAML de entrenamiento) sirve como referencia para replicar experimentos en otras combinaciones de idiomas.
+- Docencia y divulgación sobre TTS multilingüe: el código, configuraciones y análisis están publicados en el repositorio `SunbirdAI/Pocket-TTS-Lab`.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre `bilingual_eng_lug_v1` (198 pares fijos de texto y prompt de voz). CER se expresa como exceso sobre el CER del propio ASR en las grabaciones originales (menor es mejor).
+Evaluación sobre `bilingual_eng_lug_v1` (198 pares fijos de texto y prompt de voz del split de test, una semilla de muestreo por ítem). CER se mide como exceso sobre las grabaciones originales con SunflowerASR (capped por frase); UTMOS es un predictor de naturalidad entrenado en inglés y solo sirve como guía relativa.
 
-| Condición | Modelo | n | CER excedente | WER | Cortes | Desbordes | Sim. hablante | LID p(idioma) | UTMOS | Rango tonal (st) |
+| Condición | Modelo | n | CER sobre grabaciones | WER | Cortadas | Runaway | Similitud de hablante | LID p(idioma) | UTMOS | Dispersión de tono (st) |
 |---|---|---|---|---|---|---|---|---|---|---|
 | lug_salt | ground_truth | 39 | (0,017 CER) | 0,111 | 0 | 0 | 0,962 | 1,00 | 3,71 | 3,69 |
 | lug_salt | multilingual-24l | 39 | +0,039 | 0,192 | 0 | 0 | 0,950 | 0,98 | 3,86 | 3,35 |
@@ -65,43 +66,45 @@ Evaluación sobre `bilingual_eng_lug_v1` (198 pares fijos de texto y prompt de v
 | eng_salt | multilingual-24l | 39 | +0,039 | 0,087 | 0 | 0 | 0,925 | 0,54 | 3,93 | 3,19 |
 | eng_salt | multilingual-6l | 39 | +0,029 | 0,075 | 0 | 0 | 0,925 | 0,59 | 3,90 | 3,85 |
 
-En la condición eng_salt no se dispone de la fila completa del modelo eng-lug-waxal en la información proporcionada. La tabla de checkpoints intermedios muestra que el paso 3000 minimiza el CER excedente (+0,174) frente a pasos posteriores, lo que sugiere sobreajuste a partir del paso 4000.
+La tabla de la model card queda truncada en la fila de `eng_salt` para `eng-lug-waxal-step-3000`; no se dispone de esos valores. En los datos visibles, el modelo obtiene peor CER y WER que las alternativas multilingües en `lug_salt` y `lug_waxal`, con similitud de hablante comparable (0,944-0,961).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Con 336 M de parámetros en fp32 el peso ronda 1,3 GB; en fp16, unos 0,7 GB, más memoria para el codificador de voz y el decodificador Mimi.
-- GPU recomendadas: no disponibles. Por tamaño, cualquier GPU consumer con 4-8 GB de VRAM debería poder alojar los pesos, aunque no hay datos oficiales de latencia ni throughput.
-- Cabe en GPU consumer (RTX 3060, RTX 4090, etc.) con margen amplio por el tamaño del modelo, aunque conviene verificar con el stack real.
-- Opciones de despliegue: la librería oficial `pocket_tts` (carga vía `TTSModel.load_model` con `config.yaml` en HF). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Tamaño del repositorio: 1,4 GB, lo que sugiere pesos en precisión de 32 bits o mixta para 316 M de parámetros.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; por el tamaño de pesos, cabría en GPUs de consumo con 4-8 GB en cuantización de 16 bits.
+- GPU recomendadas: no disponible; no se especifican modelos concretos.
+- Compatibilidad con GPU de consumo: no confirmada explícitamente, pero el tamaño de 316 M de parámetros es compatible con GPUs de consumo medias.
+- Opciones de despliegue: librería `pocket_tts` (carga vía `hf://`), con configuración `config.yaml`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / duración | Idiomas | CER excedente (lug_salt) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| pocket-tts-eng-lug-waxal-24l | 336 M (24 capas) | audio hasta 30 s; prompt 5 s | eng, lug | +0,337 | other (see-card) | Hugging Face |
-| sunflower-pocket-tts-multilingual (24l) | no disponible (misma familia) | no disponible | 20 idiomas (incluye eng, lug) | +0,039 | no disponible | Hugging Face (Sunbird) |
-| sunflower-pocket-tts-multilingual (6l) | no disponible (variante 6 capas) | no disponible | 20 idiomas | +0,010 | no disponible | Hugging Face (Sunbird) |
+| Modelo | Parámetros | Idiomas | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| eng-lug-waxal-24l (este) | 316 M | eng, lug | no disponible | other / see-card | Hugging Face, experimental |
+| sunflower-pocket-tts-multilingual (24l) | no disponible (misma familia) | 20 idiomas | no disponible | no disponible | Hugging Face (Sunbird) |
+| sunflower-pocket-tts-multilingual (6l) | no disponible (misma familia) | 6 idiomas | no disponible | no disponible | Hugging Face (Sunbird) |
+| Pocket TTS (Kyutai, base) | no disponible | no disponible | no disponible | CC-BY 4.0 | Pesos base de Kyutai |
 
-Los tres modelos comparten recetario y conjunto de evaluación, por lo que la comparación es directa. El modelo multilingüe de 24 capas obtiene mejor CER en lug_salt y lug_waxal que la variante bilingüe experimental, mientras que esta última logra mayor UTMOS en lug_salt (4,09 frente a 3,86), lo que sugiere mayor naturalidad percibida a costa de inteligibilidad.
+En la evaluación compartida, los modelos multilingües de 24 y 6 capas superan a este modelo en CER y WER en las tres condiciones visibles, con similitud de hablante similar.
 
 ## Limitaciones y advertencias
 
-- Modelo marcado explícitamente como experimental y no apto para producción por el autor.
-- Inteligibilidad limitada en luganda: CER excedente de +0,337 en lug_salt y WER de 0,560, con 4 generaciones cortadas, muy por encima del modelo multilingüe.
-- LID baja en luganda: probabilidad de 0,88 en lug_salt y 0,30 en lug_waxal de que MMS-LID identifique el idioma correcto, lo que indica posibles desviaciones de pronunciación o idioma.
-- Riesgo de sobreajuste: el CER empeora a partir del paso 4000, por lo que el checkpoint servido es una instantánea temprana.
-- Dataset reducido: 20,03 h únicas, con solo 8 hablantes de luganda y 46 de inglés; la cobertura de voces y acentos es limitada.
-- Duración máxima de generación de 30 s derivada del entrenamiento; textos más largos requieren troceado manual.
-- Licencia `other`/`see-card`: es necesario revisar los términos del autor antes de cualquier uso comercial; los pesos base de Kyutai son CC-BY 4.0 y exigen atribución.
-- UTMOS está entrenado en inglés y solo sirve como guía relativa para luganda.
-- No se documentan sesgos demográficos, de género ni de acento más allá de la composición del corpus.
-- No hay datos publicados sobre cuantización, latencia ni consumo de VRAM.
+- Modelo experimental: el autor indica explícitamente que no es apto para producción.
+- Peor rendimiento que los modelos multilingües de la misma familia en CER y WER en `lug_salt` y `lug_waxal` según los datos visibles.
+- En `lug_salt` genera 4 muestras cortadas (frente a 0 en los multilingües) y el WER sube a 0,560.
+- La probabilidad de identificación de idioma (LID) en `lug_salt` baja a 0,88 frente a 0,98-1,00 de los multilingües.
+- La evaluación con UTMOS usa un predictor entrenado en inglés, por lo que la naturalidad en lugandés solo es orientativa.
+- La tabla de evaluación de la model card está truncada en `eng_salt` para este modelo; faltan métricas de inglés.
+- Licencia `other` con nombre `see-card`: es necesario revisar la tarjeta para conocer las restricciones de uso comercial, ya que los pesos derivan de CC-BY 4.0 de Kyutai y de grabaciones de Sunbird AI.
+- Solo cubre inglés y lugandés; no hay soporte para otras lenguas.
+- No se han publicado datos de cuantización, latencia ni requisitos de hardware específicos.
+- Riesgo de alucinación en el sentido de audio no fiel al texto (runaway y cortes), aunque en la evaluación visible el runaway es 0.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Sunbird-experimental/pocket-tts-eng-lug-waxal-24l
-- Repositorio de código y experimentos: https://github.com/SunbirdAI/Pocket-TTS-Lab
-- Modelo profesor multilingüe: https://huggingface.co/Sunbird/sunflower-pocket-tts-multilingual
-- Datos de entrenamiento: https://huggingface.co/Sunbird/sunflower-pocket-tts-training-data
-- Pesos base de Kyutai (Pocket TTS, CC-BY 4.0): no disponible en la información proporcionada
+- Hugging Face: https://huggingface.co/Sunbird-experimental/pocket-tts-eng-lug-waxal-24l
+- Repositorio de código, configuraciones y análisis: https://github.com/SunbirdAI/Pocket-TTS-Lab
+- Modelo multilingüe de referencia: `Sunbird/sunflower-pocket-tts-multilingual` (tag `run3-best`)
+- Conjunto de datos de entrenamiento: `Sunbird/sunflower-pocket-tts-training-data` (manifiestos v2)
+- Pesos base de Kyutai Pocket TTS (CC-BY 4.0)

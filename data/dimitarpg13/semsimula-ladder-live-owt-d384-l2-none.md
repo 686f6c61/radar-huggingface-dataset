@@ -1,112 +1,105 @@
 # dimitarpg13/semsimula-ladder-live-owt-d384-l2-none
 
 ## Resumen
+semsimula-ladder-live-owt-d384-l2-none es un modelo de lenguaje de investigación de 76,8 millones de parámetros desarrollado por dimitarpg13 dentro del programa SemSimula. No es un transformer: se trata de un modelo de lenguaje conservativo basado en mecánica lagrangiana, con un potencial escalar y un campo de intercambio, derivado de la familia PARFLM (Fock-PARFLM). Está entrenado sobre OpenWebText con un presupuesto fijo de 532.480.000 tokens.
 
-`semsimula-ladder-live-owt-d384-l2-none` es un modelo de lenguaje de investigación desarrollado por el usuario dimitarpg13 dentro del programa "SemSimula", una línea de trabajo que explora arquitecturas de lenguaje no basadas en atención y fundamentadas en mecánica lagrangiana y modelos de energía. Este modelo concreto es el brazo "no-exchange" (sin campo de intercambio) de la generación 3 del estudio "ladder", con profundidad L=2, dimensión oculta de 384 y gradientes vivos en todas las rutas aplicables. No es un transformer: se trata de un modelo de potencial escalar conservativo (Fock-PARFLM) con canales de contexto y registros virtuales.
+Esta variante concreta es el brazo "no-exchange" con profundidad L=2 de la generación 3 del estudio escalera (ladder study) pre-registrado del autor. Su rasgo distintivo frente a la generación 2 es que todos los caminos de gradiente están activos ("live gradients"): la pérdida ahora llega a tokens anteriores a través de Vφ y de los canales de contexto ξ, algo que en la generación 2 estaba desconectado. El resultado declarado es una perplejidad de validación de 53,12 en OpenWebText (bloque 512), un 20,7 % mejor que su gemelo de generación 2.
 
-El modelo resuelve un problema de investigación fundamental: ¿puede un modelo de lenguaje sin atención, con inferencia de memoria constante y basado en dinámica física, competir con arquitecturas convencionales a igual presupuesto de tokens? Con 76,8 millones de parámetros y 532,48 millones de tokens de entrenamiento sobre OpenWebText, alcanza una perplejidad de validación de 53,12 (media de las últimas tres evaluaciones), lo que supone una mejora del 20,7 % respecto a su gemelo de generación 2 con fuentes desacopladas.
+Su relevancia es metodológica más que práctica: sirve como evidencia experimental sobre mecanismos alternativos a la atención, con inferencia de memoria constante, y como punto de comparación controlado (mismo presupuesto de tokens, mismo corpus y mismo tokenizador) frente a un GPT-2 emparejado y frente a otros brazos de la escalera.
 
-Su relevancia es principalmente científica: documenta de forma pre-registrada el efecto de convenciones de gradiente, profundidad y mecanismos de registro sobre la calidad del modelado, con comparaciones controladas a presupuesto de tokens idéntico. No está pensado como modelo de producción, sino como evidencia empírica en el estudio de alternativas a la atención.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Fock-PARFLM (modelo de potencial escalar conservativo, sin atención, con canales de contexto y registros virtuales; dinámica tipo Langevin con integrador BAOAB y potencial gaussiano anisotrópico) |
-| Parámetros totales | 76,8 M |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (entrenado con bloques de 512 tokens) |
-| Tipos de cuantización | no disponible |
+| Arquitectura | Fock-PARFLM: modelo de lenguaje conservativo (energy-based) con potencial escalar, mecánica lagrangiana, espacio de Fock, registros virtuales y canal inverso; sin atención (attention-free), no transformer |
+| Parametros totales | 76,8 M |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | bloque de entrenamiento/evaluación de 512 tokens; ventana máxima no disponible |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | inglés (en) |
-| Licencia | CC-BY-4.0 |
-| Formato de pesos | PyTorch (pytorch); no se especifican safetensors ni GGUF |
+| Licencia | cc-by-4.0 |
+| Formato de pesos | PyTorch (librería pytorch); tamaño del repositorio 0,6 GB; formatos concretos no disponibles |
 
 ## Arquitectura y entrenamiento
+La arquitectura es un modelo de lenguaje conservativo (conservative language model) formulado como sistema físico: la fuerza sobre cada token es el gradiente de un potencial escalar Vθ(ξ, h) + Vφ en las coordenadas propias del token, con el contexto fijo, más la fuerza registro-a-token del canal inverso. Emplea espacio de Fock, registros virtuales, un potencial gaussiano anisótropo, integración mediante BAOAB y formulación geométrica riemanniana con métrica de Jacobi. La inferencia tiene memoria constante, al no existir mecanismo de atención sobre el historial.
 
-La arquitectura es un modelo de lenguaje conservativo en espacio de Fock (Fock-PARFLM) que sustituye la atención por un potencial escalar Vθ(ξ, h) + Vφ evaluado en las coordenadas de cada token, con el contexto mantenido fijo, más una fuerza de registro a token del canal inverso. Incorpora geometría riemanniana con métrica de Jacobi, un potencial gaussiano anisotrópico y un integrador BAOAB para la dinámica. La inferencia es de memoria constante y libre de atención. El modelo tiene profundidad L=2 y dimensión d=384.
-
-El entrenamiento se realizó sobre OpenWebText con un presupuesto exacto de 532.480.000 tokens (32.500 pasos × 32 × 512), idéntico al de todos los brazos de la generación 2 y al GPT-2 emparejado de la comparativa. La innovación de esta generación 3 es que los gradientes fluyen en vivo por Vφ (como fuentes de pares) y por ξ (canales de contexto), mientras que en la generación 2 ambas fuentes estaban desacopladas y los tokens anteriores nunca se entrenaban como contexto. El recuento de parámetros es idéntico al del gemelo de generación 2; se verificó que el pase hacia delante es bit a bit idéntico (máx. |Δlogit| = 0) y que el gradiente desde un paso de capa hacia tokens anteriores pasa de exactamente 0 a no nulo. El entrenamiento se ejecutó en una única sesión de Colab a 1,64 s/paso, sin activaciones del watchdog ni picos, con un 0,2 % de aciertos de recorte (1 de 650 pasos registrados, norma máxima 1,01). El estudio es pre-registrado: punto 53, banda 50–57, congelado antes de la ejecución.
+El entrenamiento usa OpenWebText (Skylion007/openwebtext) con un presupuesto exacto de 532.480.000 tokens (32.500 pasos × 32 × 512), idéntico al de todos los brazos de la generación 2 y al GPT-2 emparejado de la comparativa, de modo que las diferencias de la tabla reflejan el modelo y no el presupuesto. La innovación de esta generación 3 es la convención de gradientes: `vphi_grad_path='live'` y `xi_grad_path='live'` en `model_parf_multixi.py`, de forma que la pérdida alcanza tokens anteriores a través de Vφ (como fuentes de pares) y de ξ (canales de contexto). El paso hacia delante es bit-idéntico al del gemelo de generación 2 (máx. |Δlogit| = 0 verificado antes del entrenamiento). No se indica en la información disponible si hubo RLHF, DPO u otras fases de alineamiento.
 
 ## Capacidades
-
-- Generación de texto en inglés: modelado autoregresivo de siguiente token sobre corpus de web en inglés.
-- Modelado de lenguaje de investigación: métrica principal de perplejidad sobre OpenWebText.
-- Inferencia de memoria constante: al ser libre de atención, el coste de memoria no crece con la longitud de contexto de la forma habitual en transformers.
-- Canales de contexto y registros virtuales: mecanismo de "Fock space" que permite manipular registros virtuales durante la generación.
-- Gradientes vivos en Vφ y ξ: capacidad de entrenamiento con rutas de gradiente completas hacia tokens anteriores.
-- No se documentan soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
-- Capacidades multilingües: solo inglés declarado.
+- Generación de texto en inglés mediante pipeline `text-generation`.
+- Modelado de lenguaje autorregresivo con perplejidad de validación de 53,12 en OpenWebText (bloque 512).
+- Inferencia de memoria constante, sin coste de atención cuadrático en la longitud de secuencia.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible; el modelo declara únicamente inglés.
+- Capacidades especiales (modo thinking, visión, audio): no disponible; es un modelo exclusivamente de texto y de carácter investigador.
 
 ## Casos de uso
-
-- Investigación en arquitecturas sin atención: el modelo sirve como punto de comparación controlado para estudiar si la atención es imprescindible en modelado de lenguaje, gracias a su presupuesto de tokens idéntico y a su pre-registro.
-- Ablación de mecanismos: permite aislar el efecto de los registros virtuales (8,0 % de mejora frente al modelo solo conservativo a igual profundidad y convención) y de la convención de gradiente (20,7 % frente al gemelo de generación 2).
-- Estudio de escalado en profundidad: la comparación L=2 frente a L=4 (53,12 frente a 50,10, con coste de 1,9× por paso) ofrece datos limpios sobre el retorno de la profundidad en esta familia de modelos.
-- Reproducibilidad de experimentos: el código (`model_parf_multixi.py`), las semillas y las condiciones de ejecución documentadas permiten replicar el entrenamiento en una sola sesión de Colab.
-- Enseñanza de modelos basados en energía: útil como ejemplo didáctico de modelos de lenguaje fundamentados en mecánica lagrangiana, potenciales escalares e integradores estocásticos.
-- Evaluación de inferencia de memoria constante: escenario de prueba para medir latencia y memoria en despliegues sin atención, aunque sin datos publicados de throughput.
-- Línea base para estudios de mecánica estadística del aprendizaje: la monitorización de ω·dt (mediana 3,40) y del reparto de Vφ (|share| < 0,05) permite analizar la dinámica interna del entrenamiento.
+- Estudio de ablación de mecanismos: el modelo está diseñado como brazo de una escalera pre-registrada (L=2, sin campo de intercambio, gradientes vivos) y permite aislar el efecto de la convención de gradientes comparándolo con su gemelo de generación 2 (66,98 de perplejidad), manteniendo parámetros y corpus idénticos.
+- Investigación sobre alternativas a la atención: sirve para evaluar si un modelo conservativo con potencial escalar y registros virtuales puede competir con arquitecturas transformer bajo presupuesto de tokens igualado.
+- Experimentos de física computacional aplicada a NLP: su formulación lagrangiana, con integrador BAOAB y métrica de Jacobi, permite reproducir y auditar la dinámica del sistema, algo útil en trabajos de mecánica estadística aplicada a modelos generativos.
+- Evaluación de inferencia de memoria constante: al no usar atención, es adecuado para medir consumo de memoria y latencia en secuencias largas frente a un transformer de tamaño comparable.
+- Reproducción de resultados pre-registrados: el autor publica criterios congelados antes de la ejecución (punto 53, banda 50–57), por lo que el modelo sirve como caso de estudio de metodología experimental reproducible.
+- Docencia y divulgación: con 76,8 M de parámetros y un repositorio de 0,6 GB, es manejable en entornos educativos para ilustrar modelos basados en energía y su entrenamiento.
+- Prototipado de generación de texto en inglés de baja escala: puede usarse como generador de texto experimental en tareas internas donde no se requiera calidad de producción.
 
 ## Benchmarks y rendimiento
+Datos declarados por el autor (no verificados, `verified: false`):
 
-Datos declarados por el autor en el model-index (no verificados):
+| Modelo | Perplejidad (OpenWebText val, bloque 512) | Frente a este modelo | vs GPT-2 | Parámetros |
+|---|---:|---:|---:|---:|
+| Este modelo (L=2, Gen 3) | 53,12 | — | 1,066× | 76,8 M |
+| no-exchange, gradientes vivos, L=4 (Gen 3) | 50,10 | +6,0 % | 1,006× | 76,8 M |
+| attention_potential, todo vivo (Gen 3, L=2) | 54,21 | −2,0 % | 1,088× | 77,4 M |
+| attention_potential con enrutado endurecido (Gen 3, L=2) | 52,90 | +0,4 % | 1,062× | 77,4 M |
+| conservative-only, gradientes vivos (Gen 3, L=2) | 57,76 | −8,0 % | 1,160× | 76,6 M |
+| attention_potential, campo de intercambio vivo (Gen 2, L=2) | 61,11 | −13,1 % | 1,227× | 77,4 M |
+| arm attention (Gen 2, L=2) | 63,51 | −16,4 % | 1,275× | 77,4 M |
+| no-exchange con fuentes desconectadas (Gen 2, L=2) | 66,98 | −20,7 % | 1,345× | 76,8 M |
+| gpt2-matched (L=8) | 49,81 | +6,6 % | 1,000× | 33,7 M |
 
-| Modelo | PPL (OpenWebText, bloque 512, asentada) | vs GPT-2 | Parámetros |
-|---|---:|---:|---:|
-| Este modelo (L=2, Gen 3) | 53,12 | 1,066× | 76,8 M |
-| No-exchange, live, L=4 (Gen 3) | 50,10 | 1,006× | 76,8 M |
-| Attention_potential, todo live (Gen 3, L=2) | 54,21 | 1,088× | 77,4 M |
-| Attention_potential con routing endurecido (Gen 3, L=2) | 52,90 | 1,062× | 77,4 M |
-| Conservative-only, live (Gen 3, L=2) | 57,76 | 1,160× | 76,6 M |
-| Attention_potential, campo de intercambio live (Gen 2) | 61,11 | 1,227× | 77,4 M |
-| Brazo attention (Gen 2, L=2) | 63,51 | 1,275× | 77,4 M |
-| No-exchange con fuentes desacopladas (Gen 2, L=2) | 66,98 | 1,345× | 76,8 M |
-| GPT-2 emparejado (L=8) | 49,81 | 1,000× | 33,7 M |
-
-Detalles adicionales declarados: la PPL asentada es la media de las últimas tres evaluaciones (53,01; 53,29; 53,07); la mejor fue 51,27 en el paso 31.000 y la final 53,07. En el paso 3.000, 123,59 frente a 140,61 del gemelo de generación 2 (−12,1 %). El criterio pre-registrado era ≤ 137,1. No hay resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
+Notas del autor: la perplejidad "settled" es la media de las tres últimas evaluaciones (53,01, 53,29 y 53,07); la mejor fue 51,27 en el paso 31.000 y la final 53,07. La comparación de profundidad indica que el modelo L=4 es un 5,7 % mejor, con un coste de 1,9× por paso (3,12 frente a 1,64 s/paso). En el paso 3.000 la perplejidad era 123,59 frente a 140,61 del gemelo Gen 2 (−12,1 %). El criterio pre-registrado era ≤ 137,1 con punto en 53 y banda 50–57: se cumplió. Vφ resultó inerte (|share| < 0,05; valor −0,0002). Salud del entrenamiento: 0 watchdog, 0 picos, 0,2 % de clip-hit (1 de 650 pasos registrados, norma máxima 1,01), una sesión de Colab, ejecución desde cero, 1,64 s/paso.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible; el tamaño del repositorio es de 0,6 GB, lo que sugiere que los pesos en precisión completa caben en GPU de consumo.
-- GPU recomendadas: no especificadas; el entrenamiento se ejecutó en una única sesión de Colab, lo que indica que el modelo es entrenable e inferible en GPU de consumo.
-- GPU de consumo: con 76,8 M de parámetros, es probable que quepa en cualquier GPU con 4 GB o más, aunque no se documenta oficialmente.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI; la librería declarada es PyTorch y el código requiere `model_parf_multixi.py`.
-- Latencia y throughput: no disponibles. El único dato de coste es 1,64 s/paso durante el entrenamiento en Colab.
+- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño del repositorio (0,6 GB) y los 76,8 M de parámetros, la inferencia en precisión nativa cabe holgadamente en GPUs de consumo, aunque el dato exacto no está publicado.
+- GPU recomendadas: no disponible; el propio autor entrenó en una sesión de Colab, lo que indica que el entrenamiento cupo en hardware de gama media de consumo o en GPU en la nube de Colab.
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con varios GB de VRAM; modelos concretos no disponibles.
+- Opciones de despliegue: el modelo es PyTorch (`library_name: pytorch`) y no se declara compatibilidad con vLLM, llama.cpp, Ollama ni TGI; al no ser un transformer y no publicarse pesos GGUF, el despliegue estándar sería mediante código PyTorch propio del repositorio.
+- Latencia y throughput: no disponibles para inferencia; el único dato de velocidad es el de entrenamiento (1,64 s/paso, 3,12 s/paso en L=4).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | PPL OpenWebText | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Perplejidad OWT (bloque 512) | Licencia | Disponibilidad |
 |---|---:|---|---:|---|---|
-| Este modelo (Gen 3, L=2) | 76,8 M | bloque 512 | 53,12 | CC-BY-4.0 | Hugging Face |
-| GPT-2 emparejado (L=8) | 33,7 M | bloque 512 | 49,81 | no disponible | Hugging Face |
-| No-exchange live L=4 (Gen 3) | 76,8 M | bloque 512 | 50,10 | CC-BY-4.0 | Hugging Face |
-| Conservative-only live (Gen 3, L=2) | 76,6 M | bloque 512 | 57,76 | CC-BY-4.0 | Hugging Face |
+| semsimula-ladder-live-owt-d384-l2-none | 76,8 M | bloque 512 | 53,12 | cc-by-4.0 | Hugging Face (dimitarpg13) |
+| semsimula-ladder-live-owt-d384-l4-none | 76,8 M | bloque 512 | 50,10 | no disponible | Hugging Face (dimitarpg13) |
+| semsimula-ladder-live-owt-d384-l2-none-norc | 76,6 M | bloque 512 | 57,76 | no disponible | Hugging Face (dimitarpg13) |
+| semsimula-ladder-owt-d384-l2-none (Gen 2) | 76,8 M | bloque 512 | 66,98 | no disponible | Hugging Face (dimitarpg13) |
+| gpt2-matched (L=8) | 33,7 M | bloque 512 | 49,81 | no disponible | Hugging Face (dimitarpg13) |
 
-La comparativa interna del programa es la más informativa: el GPT-2 emparejado, con menos de la mitad de parámetros, supera ligeramente a este modelo (49,81 frente a 53,12), mientras que la variante L=4 del mismo brazo lo mejora un 5,7 %. No se dispone de comparaciones con modelos de la misma categoría fuera del programa SemSimula.
+Los comparables directos son los demás brazos de la misma escalera experimental, todos entrenados con el mismo presupuesto de tokens, corpus y tokenizador. No se dispone de datos de benchmarks frente a modelos externos al programa.
 
 ## Limitaciones y advertencias
-
-- Modelo exclusivamente de investigación: no está diseñado ni validado para uso en producción.
-- Solo inglés: no se declaran capacidades multilingües.
-- Sin datos de benchmarks estándar: no hay MMLU, HumanEval, GSM8K ni evaluaciones de seguridad; la única métrica es la perplejidad.
-- Riesgo de alucinación: no evaluado; al ser un modelo pequeño entrenado sobre web, es esperable un comportamiento generativo poco fiable.
-- Sesgos: no documentados; OpenWebText hereda los sesgos del contenido web en inglés.
-- Licencia CC-BY-4.0: permite uso comercial con atribución, pero el modelo no ha sido validado para ello.
-- Dependencia de código específico: requiere el archivo `model_parf_multixi.py` y la configuración del programa; no hay formatos estándar (GGUF, safetensors) declarados.
-- Contexto limitado: entrenado con bloques de 512 tokens; no se documenta la longitud de contexto efectiva en inferencia.
-- Resultados no verificados: la perplejidad del model-index está marcada como `verified: false`.
-- Comparaciones internas: las mejoras porcentuales se refieren a otros brazos del mismo programa, no a modelos externos de referencia.
+- Es un modelo de investigación con 76,8 M de parámetros: su calidad de generación está muy por debajo de la de modelos de producción, con una perplejidad de 53,12.
+- Riesgo de alucinación: no evaluado en la información disponible; por su escala y entrenamiento únicamente en OpenWebText, la generación de hechos fiables no está garantizada.
+- Idiomas: solo inglés; no hay soporte multilingüe declarado.
+- Contexto: el entrenamiento y la evaluación se realizan con bloques de 512 tokens; el comportamiento más allá de esa ventana no está documentado.
+- Licencia cc-by-4.0: permite uso comercial con atribución, pero el modelo se publica como material de investigación sin garantías de idoneidad para producción.
+- Resultados no verificados: el benchmark de perplejidad está marcado como `verified: false` y procede del propio autor.
+- Arquitectura no estándar: al no ser un transformer, no es compatible con las herramientas habituales de despliegue (vLLM, llama.cpp, Ollama, TGI) y requiere código PyTorch específico.
+- Convención de gradientes específica: los resultados dependen de la configuración `live` de Vφ y ξ; comparar con los brazos Gen 2 sin tenerla en cuenta lleva a conclusiones erróneas.
+- El propio autor señala que Vφ resultó inerte en este brazo (|share| < 0,05), por lo que esa vía de gradiente no aporta señal apreciable pese a estar activa.
+- Cualquier uso en producción debería tratarse como experimental y someterse a evaluación propia.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none
-- Colección Gen 3: https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-cfc-baoab-live-gradients-6abf371ea3c83f127057020c
 - Gemelo Gen 2 (no-exchange): https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-none
-- Variante L=4 (Gen 3): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l4-none
-- Variante attention_potential (Gen 3): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-attention-potential
-- Variante attention_potential con routing endurecido (Gen 3): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-attention-potential-rfqk
-- Variante conservative-only (Gen 3): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc
-- Variante attention_potential con campo de intercambio live (Gen 2): https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-attention-potential-rglive
-- Brazo attention (Gen 2): https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-attention
-- GPT-2 emparejado: https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-gpt2-matched
+- Brazo L=4 con gradientes vivos (Gen 3): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l4-none
+- Brazo attention_potential con gradientes vivos (Gen 3, L=2): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-attention-potential
+- Brazo attention_potential con enrutado endurecido (Gen 3, L=2): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-attention-potential-rfqk
+- Brazo conservative-only con gradientes vivos (Gen 3, L=2): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc
+- Brazo attention_potential con campo de intercambio vivo (Gen 2): https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-attention-potential-rglive
+- Brazo attention (Gen 2, L=2): https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-attention
+- Brazo gpt2-matched (L=8): https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-gpt2-matched
+- Colección Gen 3 (gradientes vivos, CfC, BAOAB): https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-cfc-baoab-live-gradients-6abf371ea3c83f127057020c
 - Dataset OpenWebText: https://huggingface.co/datasets/Skylion007/openwebtext

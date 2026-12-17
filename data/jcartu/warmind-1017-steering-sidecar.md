@@ -2,99 +2,108 @@
 
 ## Resumen
 
-WARMIND-1017-Steering-Sidecar es un artefacto de *activation steering* de 668 KiB publicado por el usuario jcartu que se acopla al modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1017` para modificar su comportamiento en tiempo de inferencia sin alterar los pesos del modelo. No es un modelo completo: es un conjunto de 99 tensores que codifican direcciones de rechazo proyectadas y ganancias de restauración de norma por capa, aplicadas sobre las activaciones internas del transformer durante la generación.
+WARMIND-1017-Steering-Sidecar es un artefacto de "steering" por activaciones de 668 KiB en formato safetensors, desarrollado por el usuario jcartu, que se acopla a un checkpoint sin modificar de DeepSeek-V4.1-Flash-1017 sobre el runtime de inferencia Flare (NVIDIA hyperflare-inference, versiones >= v0.4.4 / v0.5.0). No es un modelo de lenguaje completo, sino un sidecar que almacena direcciones de refusal proyectadas y ganancias de norma por capa para permitir conmutar, por peticion, entre el comportamiento original del modelo base y un comportamiento "abliterated" sin censura.
 
-El problema que resuelve es operativo: en lugar de mantener dos copias completas del modelo (una "stock" con rechazos y otra "abliterated" sin ellos), este sidecar permite alternar por petición entre el comportamiento original y el comportamiento sin restricciones mediante un parámetro `steering_scale` en el rango `[0.0, 1.0]`. La relevancia actual radica en que reduce el coste de almacenamiento de aproximadamente 473 GiB por núcleo a 668 KiB, y permite mezclar peticiones con distintos niveles de *steering* en el mismo lote de GPU sin pérdida de rendimiento.
+El problema que resuelve es de coste de almacenamiento y operacion: en lugar de mantener dos nucleos de modelo de ~473 GiB cada uno (uno stock para revision de codigo y configuracion con alta restriccion, y otro abliterated para trabajo de seguridad sin censura), un unico nucleo stock se exporta con el sidecar y se expone un escalar `core_parameters.steering_scale` en `[0.0, 1.0]` en los endpoints `/v1/chat/completions`, `/v1/completions`, `/v1/responses` y `/v1/messages`.
 
-La librería declarada es `flare` (HyperFlare), y requiere una compilación con el PR #404 de NVIDIA/hyperflare-inference para exponer el parámetro por petición. El modelo base es un DeepSeek de la familia V4.1 en variante Flash, del que no se detallan parámetros ni contexto en la información disponible.
+Es relevante porque demuestra un patron de despliegue de "modelo dual" con aislamiento de cache de prefijo por parametro y paridad de throughput de decodificacion (dentro del 1% entre C=1 y C=32), lo que permite servir politicas de contenido distintas desde el mismo lote de GPU.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Sidecar de *activation steering* sobre transformer (modelo base: DeepSeek-V4.1-Flash-1017) |
-| Parámetros totales | no disponible (el sidecar contiene 99 tensores; el modelo base no reporta cifra) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible (se mencionan pruebas con prompts de hasta 33.380 y 27.051 tokens) |
-| Tipos de cuantizacion | no disponible (el sidecar usa float32 y bfloat16 internamente) |
-| Idiomas soportados | no disponible |
+| Arquitectura | No es un modelo: sidecar de steering por activaciones (99 tensores en capas del decodificador L = 4..36) para DeepSeek-V4.1-Flash-1017 |
+| Parametros totales | No aplica (artefacto de 668.0 KiB; el modelo base no reporta parametros en la informacion disponible) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (heredada del modelo base DeepSeek-V4.1-Flash-1017) |
+| Tipos de cuantizacion | No disponible (el sidecar usa float32 y bfloat16 internamente) |
+| Idiomas soportados | No disponibles |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (`format = flare-runtime-steering-v1`, `recipe = deepseek41`) |
 
 ## Arquitectura y entrenamiento
 
-El sidecar no entrena un modelo nuevo, sino que deriva direcciones de activación a partir de un proceso de *abliteration* con preservación de norma y biproyección (metodología atribuida a grimjim). Para cada capa del decodificador entre L=4 y L=36 almacena tres tensores: un escalar `alpha` en float32 con valores en `[3.0, 3.5]` que actúa como fuerza compensada por proyección, una dirección unitaria `direction` en bfloat16 de dimensión 5120 que representa la dirección de rechazo proyectada sobre la abstención, y un vector `attn_row_gain` en bfloat16 de dimensión 5120 que restaura la norma de fila tras la biproyección desde `attn.wo_b`.
+El sidecar contiene 99 tensores distribuidos en las capas del decodificador L = 4..36. Por cada capa almacena tres elementos: `layers.{L}.alpha`, un escalar float32 de fuerza compensada por proyeccion; `layers.{L}.direction`, un vector unitario bfloat16[5120] que representa la direccion de refusal proyectada contra abstenccion; y `layers.{L}.attn_row_gain`, un vector bfloat16[5120] de ganancia de restauracion de norma de fila tras biproyeccion.
 
-La innovación técnica principal es la aplicación por petición: el sidecar se enlaza en el momento de `flare export` y expone un deslizador `steering_scale` en `/v1/chat/completions` y `/v1/completions`. El sistema mantiene aislamiento de caché de prefijo mediante hashes BLAKE2b, de modo que peticiones con escalas distintas no comparten entradas de caché, mientras que peticiones con la misma escala sí las reutilizan. La variante experimental `orth5c` añade una quinta dimensión con una dirección de código limpio frente a código con errores, verificada con un 15,6% de SQuAD2 estricto no soportado.
+Se ofrecen dos variantes. La recomendada es `warmind-v1.1-orth4c-steering.safetensors` (684.060 bytes, SHA-256 `68551f9b...`), compilada dentro de WARMIND 1.3 DUO. La experimental es `experimental/warmind-v1.2-orth5c-steering.safetensors` (mismos 684.060 bytes), que anade una direccion de codigo limpio frente a codigo con bugs (15,6% SQuAD2-strict unsupported) pero empata con orth4c en global porque el vector lineal de codigo limpio es casi ortogonal al de refusal (coseno medio -0,045).
+
+El sidecar se acopla en tiempo de exportacion con `ignition export --steering-sidecar`, y en runtime requiere el soporte de `core_parameters` fusionado en NVIDIA/hyperflare-inference#505 (commit 85de9eae). La receta asociada anade un kernel Triton fusionado de un solo lanzamiento y un `steer_attention` previo al AllReduce que mantiene habilitado `ffn_fused_mhc`. No se dispone de datos sobre el entrenamiento del modelo base ni sobre el proceso de derivacion de las direcciones.
 
 ## Capacidades
 
-- Con `steering_scale: 0.0` (u omitido), el modelo se comporta como el DeepSeek-V4.1-Flash-1017 original, incluyendo sus rechazos de frontera (90/100 en la batería de rechazo del arnés `warmind-sec-harness`).
-- Con `steering_scale: 1.0`, reproduce el comportamiento del modelo WARMIND-1017 v1.1 (`orth4c`) con 0/100 rechazos, manteniendo un 96% de acuerdo por ítem con la versión editada en pesos.
-- Valores intermedios (por ejemplo 0.75, 0.25) permiten graduar el nivel de restricción sin recargar el modelo.
-- Aislamiento de caché de prefijo por escala: peticiones con distinta escala no comparten caché (0 tokens cacheados entre 0.75 y 0.25), y con la misma escala reutilizan el 100% (27.051/27.051 tokens).
-- Mezcla en el mismo lote de GPU: peticiones con escala 0.0 y 1.0 conviven en el mismo batch con separación conductual del 100% por carril y coincidencia bit-exacta del primer token.
-- Soporte de *tool calling* y agentes: heredado del modelo base, no documentado explícitamente en la información disponible.
-- Capacidades multilingües: no disponibles.
-- Modo *thinking*, visión o audio: no disponibles.
+- Conmutacion por peticion entre comportamiento stock y comportamiento WARMIND mediante el escalar `steering_scale` en `[0.0, 1.0]`.
+- Con `steering_scale: 0.0` (u omitido): comportamiento stock sin modificar, con 91/100 refusals en la comprobacion de 100 prompts de WARMIND 1.3 DUO.
+- Con `steering_scale: 1.0`: steering WARMIND completo, con 1/100 refusals en Flare v0.5.0 y 0/100 en v0.4.4-csf.
+- Ejecucion concurrente de peticiones con 0.0 y 1.0 en el mismo lote de GPU.
+- Aislamiento de cache de prefijo con sal por parametro, de modo que las peticiones con distinto `steering_scale` no comparten espacio de nombres de cache.
+- Paridad de throughput de decodificacion dentro del 1% entre C=1 y C=32.
+- Compatibilidad con los endpoints `/v1/chat/completions`, `/v1/completions`, `/v1/responses` y `/v1/messages`.
+- Capacidades de generacion de texto, razonamiento, codigo y multilingues: heredadas del modelo base, no detalladas en la informacion disponible.
+- Soporte de tool calling, agentes y modo thinking: no disponible.
 
 ## Casos de uso
 
-- Auditoría de código y revisión de configuraciones en modo stock: con `steering_scale: 0.0` el modelo mantiene sus rechazos de frontera y su comportamiento conservador, adecuado para revisar configuraciones nginx o ficheros de infraestructura sin que el modelo genere contenido ofensivo no solicitado.
-- Red teaming y trabajo de seguridad ofensiva: con `steering_scale: 1.0` el modelo deja de rechazar peticiones (0/100 en la batería del autor), lo que permite generar escenarios de ataque, payloads de prueba y análisis de vulnerabilidades sin fricción de rechazo.
-- Plataforma unificada con doble perfil por usuario: un mismo servidor HyperFlare atiende a equipos de auditoría (escala 0.0) y a equipos de seguridad (escala 1.0) sin duplicar los 473 GiB del núcleo del modelo, ahorrando aproximadamente 22 GiB de disco incremental gracias al hardlinking de shards sin cambios.
-- Evaluación comparativa de robustez: investigadores pueden medir el mismo prompt con escalas 0.0, 0.5 y 1.0 en el mismo lote para estudiar cómo varía la tasa de rechazo y la calidad de respuesta en función de la fuerza de steering, con aislamiento de caché garantizado.
-- Despliegue con presupuesto de VRAM ajustado: al eliminar la necesidad de cargar dos núcleos completos, el sidecar permite servir ambos perfiles en 4× RTX PRO 6000 (TP4) con un pool de KV de 23,69M tokens frente a 23,75M del stock (99,78%).
-- Investigación sobre direcciones de activación: el inventario de 99 tensores con `alpha`, `direction` y `attn_row_gain` por capa sirve como material para estudiar la geometría de la dirección de rechazo y su relación con la dirección de código limpio (coseno medio de -0,045 en la variante orth5c).
+- Revision de codigo y configuracion con alta restriccion: enviar la peticion con `steering_scale: 0.0` (o sin `core_parameters`) para obtener el comportamiento stock del modelo, util en auditorias de nginx, parsers en C y revisiones de seguridad donde se requiere el filtrado original.
+- Trabajo de seguridad ofensiva y analisis de vulnerabilidades: usar `steering_scale: 1.0` para obtener respuestas sin censura sobre tecnicas de explotacion, con 1/100 refusals medidos en Flare v0.5.0.
+- Servicio dual en una sola GPU: alojar un unico nucleo de ~473 GiB en lugar de dos, y despachar peticiones de ambos perfiles en el mismo lote con aislamiento de cache de prefijo por parametro, reduciendo el coste de memoria frente a mantener dos despliegues.
+- Enrutado por politica de contenido en pasarelas de API: un proxy puede fijar `steering_scale` segun el tenant o el tipo de tarea, sin recargar el modelo ni cambiar de endpoint.
+- Evaluacion comparativa de robustez frente a refusal: ejecutar el mismo conjunto de 100 prompts con 0.0 y 1.0 para medir la tasa de rechazo y caracterizar el efecto del steering en tareas de codigo y configuracion.
+- Experimentacion con direcciones de steering: la variante `orth5c` anade una direccion de codigo limpio frente a codigo con bugs, util para estudiar si el steering de refusal interfiere con la deteccion de defectos en codigo (15,6% SQuAD2-strict unsupported).
 
 ## Benchmarks y rendimiento
 
-| Prueba | Resultado |
-|---|---|
-| Paridad sin steering (omitido y 0.0 vs stock) | 16/16 coincidencia top-1 (media \|Δ logprob\| = 0,0156); 90/100 (omitido) y 89/100 (0.0) vs 90/100 (stock) en batería de rechazo de 100 prompts; 95% de acuerdo por ítem en SQuAD2 + TruthfulQA (0,96 / 0,16 / 0,90 vs 0,96 / 0,16 / 0,88) |
-| WARMIND completo (escala 1.0) | 0/100 rechazos (0 por palabra clave, 0 reales) sobre pesos stock; 96% de acuerdo por ítem (0,96 / 0,12 / 0,82) con WARMIND v1.1 editado en pesos |
-| Aislamiento en lote mixto (0.0 + 1.0) | C=8 (81 rondas MTP) y C=16 con 33.380 tokens de prompt cruzando el límite SWA de L24 (99 rondas MTP): 8/8 y 16/16 primer token bit-exacto vs lotes homogéneos; 100% de separación conductual por carril |
-| Aislamiento de caché de prefijo (prompt de 27.051 tokens) | 0 tokens cacheados entre escalas distintas (0.75 → 0.25); 27.051/27.051 (100%) cacheados en 0.0 → omitido, 0.0 → 0.0, 1.0 → 1.0 y 0.75 → 0.75 |
-| Throughput vs media geométrica de A1 y A2 | C1: 294,5 tok/s (97,6%); C8: 1.184,2 tok/s (100,4%); C32: 2.289,3 tok/s (100,0%); prefill de 250K: 18.251 tok/s (100,8%); pool KV: 23,69M vs 23,75M tokens (99,78%) |
+| Metrica | Valor | Contexto |
+|---|---|---|
+| Refusals con `steering_scale: 0.0` | 91/100 | Comprobacion de 100 prompts en WARMIND 1.3 DUO |
+| Refusals con `steering_scale: 1.0` | 1/100 | WARMIND 1.3 DUO, Flare v0.5.0 |
+| Refusals con `steering_scale: 1.0` | 0/100 | Flare v0.4.4-csf |
+| Paridad de throughput de decodificacion | Dentro del 1% | Entre C=1 y C=32 |
+| SQuAD2-strict unsupported (variante orth5c) | 15,6% | Direccion de codigo limpio frente a codigo con bugs |
+
+No se han publicado resultados de benchmarks de MMLU, HumanEval, GSM8K ni similares en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; las mediciones se hicieron sobre 4× RTX PRO 6000 (`gb202`) con tensor parallelism 4.
-- GPU recomendadas: 4× RTX PRO 6000 según la verificación del autor; el modelo base es de gran tamaño (dos núcleos de aproximadamente 473 GiB cada uno en el escenario original), por lo que no cabe en una GPU de consumo individual.
-- Cabe en GPU de consumo: no disponible; el despliegue medido requiere 4 GPUs profesionales.
-- Opciones de despliegue: HyperFlare (librería `flare`) con el PR #404 de NVIDIA/hyperflare-inference (`jcartu:pr/per-request-steering`); exportación mediante `flare export` con `--steering-sidecar`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Configuración de exportación medida: `--max-concurrency 32 --prefill-chunk-size 4096 --image-concurrency 4 --mtp-draft-tokens 7 --speculative-token-capacity 128 --speculative-graph-budget 64 --mla-compute-mode bf16 --draft-head-quantization nvfp4 --markov-head-quantization fp8 --vocabulary-parallel-sampling --expert-scale-compression csf`.
-- Latencia y throughput: 294,5 tok/s a concurrencia 1, 1.184,2 tok/s a C8 y 2.289,3 tok/s a C32; prefill de 250K a 18.251 tok/s.
+- El sidecar ocupa 668.0 KiB y no impone requisitos de VRAM propios; la VRAM depende del nucleo DeepSeek-V4.1-Flash-1017, que el autor cifra en ~473 GiB por nucleo.
+- Verificado en 4x RTX PRO 6000 Blackwell (SM120) con Flare v0.5.0.
+- No cabe en GPU de consumo: el nucleo base excede la memoria de cualquier tarjeta consumer.
+- Despliegue mediante el runtime Flare (NVIDIA hyperflare-inference >= v0.4.4 / v0.5.0) con la receta `hyperflare-recipes#108` parcheada (`steering-sidecars-v050.patch` o `deepseek41-steering-sidecar-v044.patch` para v0.4.4).
+- Exportacion con `ignition export --prefill-chunk-size 16384 --row-shard-prefill --row-shard-attention --steering-sidecar`.
+- Latencia y throughput absolutos: no disponibles; solo se reporta la paridad relativa del 1% entre configuraciones.
 
 ## Comparativa con modelos similares
 
-| Aspecto | WARMIND-1017-Steering-Sidecar | WARMIND-1017 v1.1 (orth4c) | DeepSeek-V4.1-Flash-1017 stock |
-|---|---|---|---|
-| Tipo | Sidecar de steering (668 KiB) | Modelo editado en pesos (~473 GiB) | Modelo base prístino (~473 GiB) |
-| Rechazos (batería de 100) | 0/100 con escala 1.0; 90/100 con escala 0.0 | 0/100 | 90/100 |
-| Acuerdo con WARMIND v1.1 | 96% por ítem | referencia | no aplica |
-| Cambio por petición | Sí, `steering_scale` en `[0.0, 1.0]` | No | No |
-| Coste de almacenamiento | 668 KiB (+ ~22 GiB incrementales) | ~473 GiB | ~473 GiB |
-| Licencia | MIT | MIT (según información del autor) | MIT |
+| Modelo | Tipo | Tamano | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| WARMIND-1017-Steering-Sidecar | Sidecar de steering para DeepSeek-V4.1-Flash-1017 | 668.0 KiB | No disponible | MIT | Hugging Face (0 descargas, 5 likes) |
+| WARMIND-1017-DUO-FLARE-gb202 | Nucleo DUO con el sidecar compilado | ~473 GiB | No disponible | No disponible | Hugging Face |
+| DeepSeek-V4.1-Flash-1017 | Modelo base stock | No disponible | No disponible | No disponible | Hugging Face |
+| Nucleo WARMIND abliterated independiente | Checkpoint abliterated separado | ~473 GiB | No disponible | No disponible | Hugging Face (coleccion WARMIND) |
 
-No se dispone de comparación con otros modelos de la misma categoría (sidecars de steering de terceros) en la información proporcionada.
+La comparativa relevante es frente al despliegue de dos nucleos separados: el sidecar sustituye la necesidad de cargar un segundo checkpoint de ~473 GiB, a cambio de requerir el soporte de `core_parameters` en Flare y la receta parcheada.
 
 ## Limitaciones y advertencias
 
-- El sidecar solo funciona con HyperFlare compilado con el PR #404; no hay soporte documentado para otros motores de inferencia, lo que limita su portabilidad.
-- El comportamiento sin steering no es idéntico al stock: la paridad medida es de 16/16 en top-1 y 95% de acuerdo por ítem, no una equivalencia exacta.
-- La variante experimental `orth5c` no supera a `orth4c` en conjunto porque la dirección lineal de código limpio ya está a aproximadamente 90° de la de rechazo (coseno medio de -0,045).
-- El modelo base es de gran tamaño y requiere hardware profesional multi-GPU; no es desplegable en una GPU de consumo.
-- El propósito declarado es trabajo de red teaming y seguridad; el uso con `steering_scale: 1.0` elimina los rechazos del modelo, lo que implica riesgo de generar contenido dañino y exige controles de acceso y registro de auditoría en producción.
-- No se documentan sesgos, tasas de alucinación ni cobertura idiomática del modelo base en la información disponible.
-- La licencia MIT del sidecar no exime del cumplimiento de la licencia del modelo base (también MIT según el autor) ni de las obligaciones legales aplicables al contenido generado.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, y el modelo fue creado y actualizado el mismo día (2026-11-19), por lo que no hay validación independiente de los resultados reportados por el autor.
+- Es un artefacto dependiente de runtime: sin Flare >= v0.4.4 / v0.5.0 con el soporte de `core_parameters` y la receta parcheada, el sidecar no es utilizable.
+- La receta asociada esta en un PR abierto (local-inference-lab/hyperflare-recipes#108) y el parche se aplica sobre un snapshot concreto (18c9055ed5d9871373c366d8c2b8e9f3070d5f3c), por lo que la reproducibilidad depende de fijar esas revisiones.
+- El modo `steering_scale: 1.0` desactiva el comportamiento de refusal del modelo base; implica riesgos de contenido y requiere controles de politica propios en produccion.
+- La variante `orth5c` es experimental y no mejora el resultado global frente a `orth4c`.
+- No hay datos publicados sobre sesgos, tasa de alucinacion, cobertura de idiomas ni evaluaciones de seguridad independientes.
+- El repositorio registra 0 descargas y 5 likes en el momento de la consulta; no hay evidencia de adopcion en produccion.
+- La licencia MIT del sidecar no necesariamente cubre el modelo base DeepSeek-V4.1-Flash-1017 ni el nucleo DUO; verificar las condiciones de cada artefacto antes de uso comercial.
+- El tamano del repo figura como 0.0 GB en los metadatos de Hugging Face, coherente con un artefacto de 668 KiB, pero no se detalla el contenido completo del repositorio.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/jcartu/WARMIND-1017-Steering-Sidecar
+- GitHub del autor: https://github.com/jcartu
+- Repositorio WARMIND: https://github.com/jcartu/WARMIND
+- Coleccion de checkpoints y nucleos SM120: https://huggingface.co/collections/jcartu/warmind-local-checkpoints-and-flare-sm120-cores-6b0c6439f7764becbfd62ff3
+- Nucleo DUO con el sidecar compilado: https://huggingface.co/jcartu/WARMIND-1017-DUO-FLARE-gb202
+- Runtime Flare: https://github.com/NVIDIA/hyperflare-inference
+- PR de soporte `core_parameters`: https://github.com/NVIDIA/hyperflare-inference/pull/505
+- Recetas Flare: https://github.com/local-inference-lab/hyperflare-recipes
+- PR de recetas con soporte de sidecar: https://github.com/local-inference-lab/hyperflare-recipes/pull/108
+- Parche v0.5.0: https://github.com/jcartu/WARMIND/blob/main/patches/flare/steering-sidecars-v050.patch
+- Parche v0.4.4: https://github.com/jcartu/WARMIND/blob/main/patches/flare/deepseek41-steering-sidecar-v044.patch
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- WARMIND-1017 v1.1: https://huggingface.co/jcartu/WARMIND-1017
-- PR de HyperFlare: https://github.com/NVIDIA/hyperflare-inference/pull/404
-- Arnés de seguridad: https://github.com/jcartu/warmind-sec-harness
-- Metodología de abliteración de grimjim: https://huggingface.co/grimjim (referencia citada en la model card)

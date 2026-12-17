@@ -2,97 +2,94 @@
 
 ## Resumen
 
-T5Gemma 2 1B-1B line-pooled es un ajuste fino del modelo encoder-decoder google/t5gemma-2-1b-1b, desarrollado por el usuario khalit dentro de un proyecto que compara arquitecturas encoder-decoder frente a decoder-only en tareas de entrada larga y salida corta. El modelo resuelve una tarea concreta de analisis de transcripciones: dado un transcript de conversacion con lineas numeradas y una pregunta con opciones de respuesta definidas, devuelve un JSON con los numeros de linea que sirven de evidencia, la opcion elegida y un resumen.
+`khalit/t5gemma2-1b-1b-line-pooled` es un ajuste fino de `google/t5gemma-2-1b-1b`, un modelo encoder-decoder de la familia T5Gemma 2 (construido sobre Gemma 3), orientado a una unica tarea: leer transcripciones de conversaciones con lineas numeradas y una pregunta con opciones definidas, y devolver un JSON con las lineas de evidencia, la opcion de respuesta y un resumen. Lo desarrolla el usuario de Hugging Face `khalit` como parte del proyecto comparativo `encoder-decoder-vs-decoder-only`, que evalua modelos encoder-decoder frente a decoder-only en tareas de entrada larga y salida corta.
 
-La innovacion principal es el pooling por lineas: en lugar de que el decodificador atienda a un vector por token, las salidas del encoder correspondientes a cada linea se promedian en un unico vector antes de la atencion cruzada. Los numeros de linea, la pregunta y las instrucciones conservan sus propios vectores para que las referencias sigan siendo legibles. Esto reduce drasticamente la longitud de la memoria de atencion a costa de una pequena perdida de puntuacion (0,811 a 0,802 en preguntas de entrenamiento). No se anaden pesos nuevos; el pooling se activa mediante el parametro `pool_lines` de `train_config.json`.
-
-El modelo tiene 1,70B parametros declarados en la model card (2.115.977.456 segun los metadatos del Hub, que incluyen el encoder y el decodificador), se distribuye en safetensors y esta pensado exclusivamente para transcripciones en ingles. Es relevante como pieza de investigacion reproducible: el codigo, los datos publicos y la configuracion de entrenamiento estan disponibles, y el ajuste se hizo con recursos de consumo (dos RTX 5090).
+La innovacion principal es el pooling por lineas: las salidas del encoder sobre el contenido de cada linea se promedian en un unico vector antes de la atencion cruzada, de modo que el decoder atiende sobre una memoria mucho mas corta (una representacion por linea en lugar de una por token), manteniendo vectores propios para los numeros de linea, la pregunta y las instrucciones. El modelo tiene 2.115.977.456 parametros segun los metadatos del Hub (la model card indica 1,70B), un tamano de repositorio de 4,3 GB y esta entrenado sobre contextos de hasta 16.384 tokens. Su relevancia radica en que muestra que el pooling agresivo de la memoria del encoder reduce coste de atencion con una perdida pequena de calidad (0,802 frente a 0,811 en preguntas de entrenamiento).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (T5Gemma 2, basado en Gemma 3) con pooling de lineas en la atencion cruzada |
-| Parametros totales | 1,70B declarados en la model card; 2.115.977.456 segun metadatos del Hub |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 16.384 tokens (tamano de secuencia usado en entrenamiento) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles |
+| Arquitectura | Encoder-decoder transformer (T5Gemma 2, basado en Gemma 3) con pooling por lineas en la memoria del encoder |
+| Parametros totales | 2.115.977.456 (metadatos del Hub); 1,70B segun la model card |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Hasta 16.384 tokens durante el entrenamiento; longitud maxima de inferencia no disponible |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; no se documentan variantes GGUF o cuantizadas) |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Gemma Terms of Use (modelo derivado de Gemma) |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (libreria `transformers`, con codigo de arquitectura propio del repositorio) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/t5gemma-2-1b-1b, un encoder-decoder que combina un encoder y un decodificador de aproximadamente 1B parametros cada uno, derivado de la familia Gemma 3. Sobre esa base, el ajuste introduce un mecanismo de pooling: las representaciones de salida del encoder para cada linea del transcript se promedian en un solo vector, de modo que la atencion cruzada del decodificador opera sobre una memoria mucho mas corta. Los tokens de numeracion de linea, la pregunta y las instrucciones no se agrupan, lo que preserva la capacidad de citar numeros de linea concretos. La arquitectura modificada no esta en `transformers`; se define en el repositorio del proyecto y se carga con su propio codigo, que construye el modelo desde la configuracion del modelo base y despues inyecta estos pesos.
+El modelo parte de `google/t5gemma-2-1b-1b`, un encoder-decoder de aproximadamente 1B de parametros en el encoder y 1B en el decoder. El ajuste introduce una modificacion en la memoria de atencion cruzada: las representaciones del encoder correspondientes al contenido de cada linea de la transcripcion se promedian en un solo vector, mientras que los numeros de linea, la pregunta y las instrucciones conservan sus propios vectores. Esto permite que el decoder atienda sobre una secuencia mucho mas corta y que los numeros de linea citados sigan siendo legibles en la salida. El pooling se activa mediante el campo `pool_lines` de `train_config.json`, que lee el cargador del repositorio. No se anaden pesos nuevos.
 
-El entrenamiento fue completo (todos los parametros), durante una sola epoca, sin etapa de adaptacion, con AdamW de 8 bits, tasa de aprendizaje 1e-5, lotes de 32 secuencias de hasta 16.384 tokens y paralelismo de datos sobre dos RTX 5090. Los datos son pares (transcript, pregunta) procedentes de dialogos de call-center de AppTek, Taskmaster, visitas clinicas ACI-Bench y episodios de podcast SPoRC, etiquetados por LLM: un modelo abierto local para las preguntas generales y Claude Sonnet para las preguntas de eventos raros sobre vulnerabilidad, quejas e insatisfaccion. Solo la parte de preguntas generales con licencia permisiva es publica, como el dataset khalit/transcript-qa.
+El ajuste fino es de parametros completos, end-to-end, durante una epoca, sin etapa de adaptacion intermedia. Se uso AdamW de 8 bits, tasa de aprendizaje 1e-5, lotes de 32 secuencias de hasta 16.384 tokens y paralelismo de datos en dos GPU RTX 5090. Los datos de entrenamiento son pares (transcripcion, pregunta) procedentes de dialogos de centro de llamadas de AppTek, Taskmaster, visitas clinicas ACI-Bench y episodios de podcast SPoRC, etiquetados por LLM: un modelo abierto local para las preguntas generales y Claude Sonnet para las preguntas de eventos raros sobre vulnerabilidad, quejas e insatisfaccion. Solo la parte de preguntas generales con licencia permisiva es publica, como el dataset `khalit/transcript-qa`.
 
 ## Capacidades
 
-- Generacion de texto estructurado en formato JSON con tres campos: `evidence` (lista de numeros de linea), `answer` (opcion elegida) y `summary` (resumen).
-- Razonamiento extractivo sobre entradas largas: localiza evidencia en transcripciones de hasta 16.384 tokens.
-- Seleccion de respuesta entre opciones predefinidas (tarea de eleccion multiple sobre el contenido del transcript).
-- Resumen de la evidencia citada.
-- Procesamiento de conversaciones multi-turno con lineas numeradas (dialogos de call-center, visitas clinicas, podcasts).
-- No soporta tool calling ni function calling.
-- No es un modelo de chat ni un agente conversacional; no tiene modo thinking ni capacidades de vision o audio.
-- Capacidad multilingue limitada al ingles.
+- Generacion de texto en formato JSON estructurado con los campos `evidence` (numeros de linea), `answer` (opcion elegida) y `summary`.
+- Extraccion de evidencia sobre transcripciones largas con lineas numeradas, gracias al pooling por lineas y a contextos de hasta 16.384 tokens.
+- Respuesta a preguntas de opcion multiple sobre el contenido de la conversacion.
+- Resumen breve de la conversacion orientado a justificar la respuesta.
+- Procesamiento de entradas largas con salida corta (tarea para la que fue disenado el proyecto comparativo).
+- No es un modelo de chat ni soporta tool calling, function calling, agentes o razonamiento multi-paso.
+- Sin capacidades de vision, audio ni modo de pensamiento.
+- Multilingue: no; solo ingles.
 
 ## Casos de uso
 
-- Analisis de calidad en call-centers: dado un transcript de una llamada con lineas numeradas y una pregunta sobre insatisfaccion o queja, el modelo devuelve las lineas exactas que evidencian el problema y una respuesta categorizada, lo que permite auditar conversaciones a escala sin revision manual linea a linea.
-- Revision de visitas clinicas: sobre transcripciones de consultas (tipo ACI-Bench), localizar en que lineas se mencionan sintomas, diagnosticos o recomendaciones y resumir la evidencia para revision posterior por personal cualificado.
-- Busqueda de evidencia en podcasts: con episodios transcritos y numerados, responder preguntas del tipo "en que momento se habla de X" citando las lineas concretas, util para generar indices o capitulos tematicos.
-- Etiquetado asistido de datasets: usar el modelo para preanotar pares (transcript, pregunta) con evidencia y respuesta, que luego se revisan o se usan como senal de entrenamiento en un pipeline mayor.
-- Evaluacion comparativa de arquitecturas: como referencia reproducible en estudios que comparan encoder-decoder frente a decoder-only en tareas de entrada larga y salida corta, gracias al codigo y la configuracion publicados.
-- Extraccion de evidencia para sistemas de cumplimiento: en entornos donde se exige justificar una decision con el fragmento textual exacto del transcript, el campo `evidence` proporciona trazabilidad directa a las lineas citadas.
-- Prototipado en hardware de consumo: al caber en dos RTX 5090 para entrenamiento y ser un modelo de 1,7B, sirve para experimentar con pooling de memoria y tareas extractivas sin infraestructura de datacenter.
+- Analisis de calidad en centros de llamadas: el modelo recibe la transcripcion numerada de una llamada y una pregunta con opciones (por ejemplo, si se ofrecio informacion sobre plazos) y devuelve la opcion elegida junto con las lineas exactas que la justifican, lo que permite auditar agentes humanos con trazabilidad.
+- Revision de visitas clinicas: sobre transcripciones de ACI-Bench, se pueden formular preguntas de opcion multiple sobre sintomas, medicacion o recomendaciones y obtener evidencia citada por numero de linea para revision clinica o de calidad.
+- Extraccion de evidencia en podcasts o entrevistas largas: con entradas de hasta 16.384 tokens, el modelo localiza las lineas relevantes de un episodio (por ejemplo, SPoRC) para responder preguntas factuales con resumen.
+- Evaluacion comparativa de arquitecturas: es una pieza del proyecto `encoder-decoder-vs-decoder-only`, util para reproducir experimentos sobre el compromiso entre longitud de memoria del decoder y calidad en tareas de entrada larga y salida corta.
+- Filtrado y anotacion de datos de dialogo: el JSON de salida (evidencia, respuesta, resumen) puede alimentar pipelines de etiquetado o control de calidad de datasets de conversaciones.
+- Investigacion sobre pooling de memoria en encoder-decoder: sirve como referencia reproducible (codigo en commit `25daddb`, configuracion en `train_config.json`) para estudiar reduccion de coste de atencion cruzada sin pesos nuevos.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre el split de test limpio de khalit/transcript-qa, evaluados con su `score.py`, una sola semilla. Las puntuaciones son concordancia con el etiquetador LLM del dataset, no exactitud frente a etiquetas humanas.
+Resultados en el split de test limpio de `khalit/transcript-qa`, evaluados con su `score.py`, una semilla:
 
-| Modelo | Preguntas de entrenamiento | Preguntas retenidas sin gemela | Evidencia |
+| Modelo | Preguntas de entrenamiento | Preguntas no vistas, sin gemela | Evidencia |
 |---|---|---|---|
 | Este modelo (con pooling) | 0,802 | 0,679 | 0,717 |
 | Mismo modelo sin pooling | 0,811 | 0,686 | 0,727 |
 | Suelo (respuesta mayoritaria, sin evidencia) | 0,553 | 0,582 | 0,204 |
 
-El autor advierte que diferencias de 0,01 a 0,05 entre modelos quedan dentro de lo que podria mover una segunda semilla. No hay benchmarks estandar (MMLU, HumanEval, GSM8K) publicados para este ajuste.
+Las puntuaciones miden acuerdo con el etiquetador LLM del dataset, no exactitud frente a etiquetas humanas; diferencias de 0,01 a 0,05 entre modelos estan dentro de lo que podria mover una segunda semilla. No se han publicado otros benchmarks (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; para un modelo de 1,7B en fp16 se situa en torno a 3,5-4 GB de pesos, y en cuantizaciones de 8 o 4 bits aproximadamente la mitad o un cuarto, pero no se han publicado mediciones para este ajuste.
-- GPU recomendadas: el entrenamiento se realizo con dos RTX 5090 (32 GB cada una); para inferencia cabe en GPUs de consumo con suficiente VRAM, aunque no se especifican modelos concretos.
-- Cabe en GPU de consumo: si, previsiblemente en tarjetas con 8 GB o mas en fp16, aunque el dato no esta confirmado en la informacion disponible.
-- Opciones de despliegue: no se puede usar `transformers` estandar ni vLLM/llama.cpp/Ollama directamente, porque la arquitectura modificada (pooling de lineas) se define en el repositorio del proyecto y requiere su cargador. El flujo documentado es clonar el repositorio en el commit `25daddb`, sincronizar dependencias con `uv` y ejecutar `src.train.generate` con el backend `hf_encdec`.
-- Latencia y throughput: no disponible. La decodificacion es greedy y el prompt debe ser el de entrenamiento (`src/train/data.record_prompt`).
+- VRAM estimada para inferencia: no disponible de forma explicita; con 2,12B parametros en safetensors (4,3 GB de repositorio), la inferencia en fp16/bf16 requiere del orden de 4-5 GB de VRAM mas la memoria de activaciones para contextos de hasta 16.384 tokens.
+- GPU recomendadas: el entrenamiento se realizo en dos RTX 5090; para inferencia cabe en GPU consumer de gama alta (RTX 4090, RTX 5090) y en GPUs de datacenter (A100, H100).
+- Cabe en GPU consumer: si, en tarjetas con al menos ~8 GB de VRAM en bf16, sujeto a la longitud de contexto efectiva.
+- Opciones de despliegue: el cargador del repositorio `encoder-decoder-vs-decoder-only` (backend `hf_encdec`); la arquitectura no esta en `transformers`, por lo que no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| khalit/t5gemma2-1b-1b-line-pooled | 1,70B | 16.384 tokens | Encoder-decoder con pooling por lineas, tarea extractiva | Gemma Terms of Use | Pesos en HF, codigo en GitHub |
-| google/t5gemma-2-1b-1b (base) | ~1B+1B | no disponible en la informacion | Encoder-decoder general | Gemma Terms of Use | Pesos en HF |
-| Mismo modelo sin pooling (variante del proyecto) | 1,70B | 16.384 tokens | Encoder-decoder sin pooling | Gemma Terms of Use | Referenciado en la model card, no como repo independiente |
+| `khalit/t5gemma2-1b-1b-line-pooled` | 2,12B (1,70B segun model card) | hasta 16.384 tokens en entrenamiento | QA sobre transcripciones con evidencia | Gemma Terms of Use | Hugging Face, 14 descargas |
+| `google/t5gemma-2-1b-1b` (base) | ~1B encoder + ~1B decoder | no disponible | proposito general encoder-decoder | Gemma Terms of Use | Hugging Face |
+| Mismo modelo sin pooling (variante del proyecto) | 2,12B | hasta 16.384 tokens | QA sobre transcripciones | Gemma Terms of Use | repositorio del proyecto |
 
-No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoria en la informacion proporcionada.
+Frente a la base `google/t5gemma-2-1b-1b`, este ajuste anade la tarea especifica de QA con evidencia y el pooling por lineas, a cambio de perder generalidad y soporte de otros formatos. Frente a la variante sin pooling, reduce la longitud de la memoria del decoder con una perdida de 0,009 en preguntas de entrenamiento, 0,007 en preguntas no vistas y 0,010 en evidencia. No se dispone de comparativas con modelos decoder-only del mismo proyecto en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo procesa conversaciones en ingles y unicamente en el formato de tarea entrenado; no es un modelo de chat.
-- Entrenado y evaluado contra etiquetas generadas por LLM, por lo que hereda los errores de los etiquetadores (modelo abierto local y Claude Sonnet).
-- Resultados de una sola semilla, sin intervalos de confianza; las diferencias pequenas entre variantes no son concluyentes.
-- El pooling por lineas reduce la memoria de atencion a costa de una perdida medible de puntuacion (aproximadamente 0,01 en las metricas reportadas).
-- La arquitectura no es compatible con `transformers` estandar: requiere el codigo del repositorio en el commit exacto, lo que complica el despliegue en produccion y la integracion con servidores de inferencia convencionales.
-- Licencia Gemma Terms of Use: uso sujeto a las restricciones de la seccion 3.2 y a la Gemma Prohibited Use Policy; es un modelo derivado de Gemma y hay que aceptar los terminos del modelo base en Hugging Face.
-- Riesgo de alucinacion en las citas de lineas y en los resumenes, especialmente fuera del dominio de entrenamiento (call-center, clinico, podcast).
-- Parte del dataset de entrenamiento (preguntas sobre vulnerabilidad, quejas e insatisfaccion, etiquetadas con Claude Sonnet) no es publica, lo que limita la reproducibilidad completa del ajuste.
+- Solo ingles y solo el formato de tarea entrenado (JSON con `evidence`, `answer` y `summary`); no es un modelo de chat.
+- Entrenado y evaluado contra etiquetas generadas por LLM, por lo que hereda los errores de los etiquetadores.
+- Resultados con una sola semilla y sin intervalos de confianza; las diferencias pequenas entre variantes no son concluyentes.
+- La arquitectura se define en el repositorio y no en `transformers`; es necesario clonar el codigo en el commit `25daddb` y aceptar los terminos de Gemma del modelo base antes de cargar los pesos.
+- Licencia Gemma Terms of Use: sujeto a las restricciones de uso de la seccion 3.2 y a la Gemma Prohibited Use Policy; es un modelo derivado de Gemma.
+- El dataset publico solo cubre la parte de preguntas generales; las preguntas de eventos raros (vulnerabilidad, quejas, insatisfaccion) no estan disponibles publicamente.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; la salida cita numeros de linea, pero no hay garantia de que la evidencia sea correcta.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/khalit/t5gemma2-1b-1b-line-pooled
 - Modelo base: https://huggingface.co/google/t5gemma-2-1b-1b
-- Dataset publico: https://huggingface.co/datasets/khalit/transcript-qa
-- Repositorio del proyecto: https://github.com/khalit7/encoder-decoder-vs-decoder-only (commit `25daddb`)
+- Dataset: https://huggingface.co/datasets/khalit/transcript-qa
+- Repositorio de codigo: https://github.com/khalit7/encoder-decoder-vs-decoder-only (commit `25daddb`)
+- Articulo: https://levelup.gitconnected.com/encoder-decoder-vs-decoder-only-llm-e9812c936f32
 - Politica de uso prohibido de Gemma: https://gemma.ai/resources/prohibited-use/

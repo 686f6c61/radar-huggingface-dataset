@@ -2,98 +2,100 @@
 
 ## Resumen
 
-ProseGuard es una suite de deteccion de texto generado o editado por IA, desarrollada por ElderRyan, que cubre ingles, chino simplificado y tradicional, y japones. Se distribuye en un unico repositorio de Hugging Face con tres niveles progresivos: un motor estadistico en Rust compilado a WebAssembly de 679 KiB sin dependencias, un verificador neuronal destilado basado en mmBERT-small con cabezas multiples, y un verificador maestro de 22 capas basado en mmBERT-base.
+ProseGuard es un sistema de deteccion de texto generado por IA desarrollado por ElderRyan, disenado para funcionar tanto en navegador como en servidor. Se construye sobre los modelos jhu-clsp/mmBERT-small y jhu-clsp/mmBERT-base (familia ModernBERT multilingue) y se distribuye como un paquete con cuatro niveles de despliegue: un clasificador ligero basado en LightGBM y TreeSHAP de 679 KiB en WASM, y tres niveles neuronales con cuantizacion Q4 e INT8 que van de 51,8 MB a 296 MB.
 
-El modelo resuelve el problema de distinguir texto humano de texto producido o retocado por modelos de lenguaje de ultima generacion, incluyendo ataques adversariales, parafraseo, reescritura y pulido estilistico. La propuesta es relevante porque combina despliegue en el navegador (WebGPU y WebAssembly) con inferencia en servidor, y porque incorpora evaluacion explicita de sesgo contra autores no nativos de habla inglesa (ESL fairness).
+El modelo resuelve la clasificacion de texto en tres categorias (humano, asistido por IA y nativo de IA), junto con una puntuacion continua de intensidad de edicion y una ventana deslizante de 64 tokens para localizar fragmentos generados por IA dentro de textos largos escritos por humanos. Su relevancia actual radica en que ofrece deteccion local sin enviar manuscritos a servicios externos, con soporte para ingles, chino simplificado y tradicional, y japones, y con pesos bajo licencia MIT.
 
-Tecnicamente se apoya en la familia mmBERT (Marone et al., 2025) mediante destilacion de conocimiento, con ventanas de hasta 8.192 tokens y un pipeline de clasificacion de tres vias (humano, IA, IA editada). La licencia es MIT y el repositorio ocupa 2,4 GB, aunque el autor documenta descargas selectivas por nivel.
+La longitud de contexto declarada es de 8.192 tokens, con evaluaciones realizadas a max_length=1024. El entrenamiento neuronal excluyo corpus con licencia no comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (mmBERT) con cabezas multiples de clasificacion; nivel 1 es un motor estadistico + LightGBM compilado a WASM |
-| Parametros totales | no disponible (mmBERT-small y mmBERT-base como modelos base; no se detalla el recuento exacto) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | hasta 8.192 tokens en los verificadores neuronales; 2.048 tokens en el ejemplo de inferencia ONNX |
-| Tipos de cuantizacion | FP32 (safetensors), INT8 (ONNX), Q4 (paquete web WASM/WebGPU) |
-| Idiomas soportados | ingles, chino simplificado, chino tradicional, japones, multilingue |
+| Arquitectura | Transformer encoder (ModernBERT / mmBERT) con destilacion de conocimiento; nivel ML adicional basado en LightGBM con TreeSHAP |
+| Parametros totales | No disponible (el repo ocupa 2,4 GB en total; los pesos individuales no se detallan) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 8.192 tokens (evaluado a 1.024) |
+| Tipos de cuantizacion | Q4 (web, 51,8 MB), INT8 (ONNX, 136 MB y 296 MB) |
+| Idiomas soportados | Ingles, chino simplificado y tradicional, japones, multilingue |
 | Licencia | MIT |
-| Formato de pesos | safetensors, ONNX, WASM binario, binarios propietarios de tablas (ml_tables.bin, gbdt_forest.bin) |
+| Formato de pesos | ONNX, safetensors, WASM |
 
 ## Arquitectura y entrenamiento
 
-La suite se organiza en tres niveles. El nivel 1 (`ml/`) es un motor estadistico en Rust compilado a WebAssembly con tablas de 320 KB y un bosque LightGBM de 154 KB, con explicabilidad mediante TreeSHAP y latencias de 2,5 a 6,8 ms por articulo. El nivel 2 (`mmbert-small/`) es un verificador neuronal destilado de mmBERT-small con cabezas multiples (clasificacion de tres vias, prediccion de edicion y probabilidades por token), disponible en FP32, ONNX INT8 y un paquete Q4 para navegador. El nivel 3 (`mmbert-base/`) es el verificador maestro de 22 capas sobre mmBERT-base, en FP32 y ONNX INT8.
+ProseGuard se apoya en la familia mmBERT de JHU CLSP, un encoder transformer multilingue de tipo ModernBERT. El sistema combina dos tamanos de backbone (mmBERT-small y mmBERT-base) con destilacion de conocimiento, y anade un nivel puramente estadistico basado en LightGBM que expone explicaciones exactas mediante TreeSHAP. Los niveles neuronales producen probabilidades para tres clases (Human, AI-Assisted, AI-Native), una tasa de edicion continua y un pico de ventana deslizante de 64 tokens que permite senalar tramos concretos dentro de un documento largo.
 
-El entrenamiento emplea destilacion de conocimiento desde el modelo base hacia el small, y el autor indica que los conjuntos con licencia NC (`AIGC-text-bank`, `WildAI`) se excluyeron estrictamente de los gradientes de entrenamiento y se usaron solo para evaluacion fuera de distribucion. No se especifica en la informacion disponible el numero de tokens de entrenamiento ni la composicion exacta del dataset, ni si hubo RLHF o DPO.
+El entrenamiento neuronal excluyo explicitamente corpus con licencia no comercial. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO (poco habituales en un clasificador encoder). La calibracion de las salidas se realiza mediante un fichero calibration.json con temperatura y un parametro window_blend que mezcla la prediccion global con el maximo de la ventana deslizante.
 
 ## Capacidades
 
-- Deteccion de texto generado por IA en ingles, chino y japones, con clasificacion de tres vias (humano, IA, IA editada).
-- Deteccion de texto editado o pulido por IA (continuacion, reescritura, polish) segun los benchmarks AnxForever.
-- Robustez frente a ataques adversariales y parafraseo fuera de distribucion (RAID + MAGE, 12 ataques).
-- Evaluacion de sesgo contra autores no angloparlantes (ESL fairness sobre 183 articulos biomedicos).
-- Inferencia en navegador mediante WebAssembly y WebGPU, sin dependencias en el nivel 1.
-- Explicabilidad por frases y por token, con puntuacion AI por oracion y veredicto agregado.
-- Soporte de despliegue en servidor mediante ONNX Runtime con cuantizacion INT8.
-- No se documenta soporte de tool calling, agentes ni vision en la informacion disponible.
+- Clasificacion de texto en tres clases: Human, AI-Assisted y AI-Native, con probabilidades calibradas.
+- Puntuacion continua de intensidad de edicion para medir cuanto se ha modificado un texto.
+- Localizacion de fragmentos generados por IA dentro de textos largos mediante ventana deslizante de 64 tokens.
+- Deteccion multilingue en ingles, chino simplificado, chino tradicional y japones.
+- Ejecucion completamente local: en navegador via WebGPU/WASM (nivel ML y nivel Small Q4) y en servidor via ONNX Runtime.
+- Explicabilidad exacta en el nivel ML mediante TreeSHAP.
+- Inferencia por lotes y por pasaje con truncado configurable (hasta 1.024 tokens en evaluacion, 8.192 de contexto maximo).
+- No soporta generacion de texto, tool calling, agentes ni vision: es un modelo exclusivamente discriminativo.
 
 ## Casos de uso
 
-- Moderacion de contenido en plataformas editoriales: el nivel 3 permite clasificar articulos completos de hasta 8.192 tokens con un AUROC de 0,9987 en el benchmark OOD-2026, adecuado para revision previa a publicacion.
-- Verificacion en el navegador sin enviar datos al servidor: el nivel 1, de 679 KiB y 2,5-6,8 ms por articulo, permite integrar un aviso de "posible texto IA" en un editor web sin coste de infraestructura.
-- Deteccion de trabajos academicos generados por IA: el benchmark de ESL fairness (0,00 por ciento de falsos positivos en el nivel 2 sobre 183 articulos de autores no angloparlantes) lo hace apto para revisiones con bajo riesgo de penalizar a autores legitimos.
-- Analisis forense de documentos en chino: los benchmarks NLPCC-2025, C-ReD y AnxForever cubren DeepSeek-V3 y DeepSeek-R1 con TPR@1%FPR de hasta el 97,5 por ciento, util para auditoria de contenidos en medios chinos.
-- Deteccion de reescritura y pulido en flujos de traduccion o copywriting: la cabeza de prediccion de edicion distingue texto original de texto retocado, lo que permite auditar pipelines de post-edicion automatica.
-- Extension de navegador o plugin de correo: el paquete Q4 de 51,8 MB (45,1 MiB gzip) con WebGPU a unos 35 ms por articulo permite clasificar texto en cliente en portatiles convencionales.
-- Investigacion en deteccion de IA: la disponibilidad de tres niveles con latencias y metricas publicas permite comparar un motor estadistico, un destilado y un maestro en el mismo corpus.
+- Moderacion de contenido en plataformas editoriales: el nivel Base INT8 (296 MB) permite clasificar articulos o manuscritos en servidor con ~430 ms de latencia en CPU, discriminando entre texto humano, asistido y nativo de IA antes de publicacion.
+- Revision academica y editorial: la ventana deslizante de 64 tokens localiza pasajes sospechosos dentro de documentos largos, lo que permite a editores revisar solo los tramos marcados en lugar del texto completo.
+- Filtrado en navegador para plataformas de escritura: el nivel ML (679 KiB WASM, 2,3 ms en M1 Max) ofrece cribado instantaneo en el cliente sin enviar el borrador a ningun servidor, util para herramientas de escritura que quieren avisar al usuario en tiempo real.
+- Deteccion en entornos con requisitos de privacidad: el nivel Small Q4 (51,8 MB) se ejecuta integramente en el navegador con WebGPU/WASM, adecuado para instituciones que no pueden exportar manuscritos a APIs externas.
+- Analisis de corpus multilingues: el soporte de chino simplificado, tradicional y japones permite aplicar el mismo pipeline a contenidos asiaticos, con el nivel Base INT8 optimizado para maximo recall en chino.
+- Integracion en pipelines de revision de contenidos generados por LLM: la salida de tres clases y la tasa de edicion permiten enrutar automaticamente documentos a revision humana cuando la probabilidad de AI-Native supera un umbral configurable.
+- Investigacion sobre deteccion de IA: el paquete incluye scripts de evaluacion (src/eval_ood_ci.py) y resultados precalculados (eval_results/ood2026_modern_scores.json) que facilitan la reproduccion y comparacion con otros detectores.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Tarea y cobertura | ml/ (679 KB WASM) | mmbert-small/ (Q4 web) | mmbert-base/ (INT8) |
-|---|---|---|---|---|
-| OOD-2026 (N=700) | Zero-shot LLMs 2026 + humano pre-2022 (AUROC / TPR@1%FPR) | 0,9098 / 39,3 % | 0,9832 / 76,8 % | 0,9987 / 100,0 % |
-| OOD-2026 claude-opus-5 | Recall@1%FPR / puntuacion media IA (n=12) | 0,0 % (19,6 %) | 41,7 % (95,1 %) | 100,0 % (95,7 %) |
-| OOD-2026 ESL fairness | FPR en 183 papers biomedicos no angloparlantes (@1%FPR) | 1,09 % (2/183) | 0,00 % (0/183) | 0,55 % (1/183) |
-| NLPCC-2025 ZH | DeepSeek-V3 zero-shot + ataques (AUROC / TPR@1%FPR) | 0,9647 / 58,3 % | 0,9840 / 75,5 % | 0,9922 / 90,3 % |
-| C-ReD ZH | 5 generos x 9 LLMs (AUROC / TPR@1%FPR) | 0,9985 / 97,1 % | 0,9990 / 96,8 % | 0,9989 / 97,5 % |
-| AnxForever ZH | Puro + continuacion/reescritura/pulido (AUROC / TPR@1%FPR / recall pulido) | 0,9800 / 79,8 % / 59,9 % | 0,9845 / 83,6 % / 72,7 % | 0,9847 / 75,5 % / 74,2 % |
-| RAID + MAGE EN | 12 ataques adversariales + parafraseo OOD (AUROC / TPR@1%FPR) | 0,8272 / 44,5 % | 0,8975 / 53,9 % | 0,8621 / 50,7 % |
-| Latencia por articulo | Apple M1 Max | 2,5-6,8 ms (WASM) | 214 ms CPU / ~35 ms WebGPU | 247 ms CPU |
+| Prueba | Resultado | Notas |
+|---|---|---|
+| TextSight OOD-2026 (TPR@1%FPR) | mmBERT-base: 96,4 % (IC 46-100 %); mmBERT-small INT8: estable, IC 86-100 % | 338 pasajes humanos modernos vs 56 pasajes de IA de 2026 (12 de Claude Opus 5); muestra pequena |
+| TextSight OOD-2026 frente a Oxidane/TMR | ProseGuard supera a Oxidane/TMR (50,0 %) y e5-small-lora (25,0 %) | Mismo split |
+| Falsos positivos en textos de no nativos (PubMed, umbral 0,5) | mmBERT-small INT8: 13,7 %; ProseGuard-ML: 3,8 %; mmBERT-base: 4,4 % | Articulos publicados y corregidos, no ensayos crudos |
+| RAID+MAGE (parafraseo adversarial en ingles) | 51-54 % TPR@1%FPR | GPTZero reporta 92,9 % y Desklib v1.01 76,5 % en el leaderboard de RAID (split distinto) |
+| Latencia (M1 Max) | ML: 2,3 ms; Small Q4 web: ~320 ms (CPU 1 hilo); Small INT8: ~200 ms; Base INT8: ~430 ms | Segun tabla de tiers del autor |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K y similares) en la informacion disponible, dado que el modelo es un clasificador y no un generador.
 
 ## Requisitos de hardware
 
-- Nivel 1: sin requisitos de GPU; 679 KiB de WASM y unos 2,7 MB con tablas, ejecutable en cualquier navegador o en Node.js.
-- Nivel 2 en navegador: paquete Q4 de 51,8 MB; requiere WebGPU para los ~35 ms por articulo, o CPU para unos 214 ms.
-- Nivel 2 en servidor: ONNX INT8 de 136 MB y FP32 de 538 MB; cabe en CPU y en GPU consumer con holgura (por ejemplo, RTX 4090 o superiores).
-- Nivel 3 en servidor: ONNX INT8 de 295,9 MB y FP32 de 1,2 GB; apto para GPU consumer de 8 GB o mas, y para CPU con latencia de 247 ms por articulo en M1 Max.
-- Opciones de despliegue: ONNX Runtime (CPUExecutionProvider documentado), navegador con WebAssembly/WebGPU, Node.js, y carga directa con transformers para los safetensors.
-- Throughput: no disponible; solo se documenta latencia por articulo.
+- VRAM estimada: no disponible de forma explicita; los niveles cuantizados (Q4 de 51,8 MB e INT8 de 136-296 MB) caben holgadamente en cualquier GPU consumer y en CPU.
+- GPU recomendadas: no se especifican; el nivel web usa WebGPU o WASM en el navegador, y los niveles ONNX se ejecutan con CPUExecutionProvider por defecto.
+- Cabe en GPU consumer: si, con margen amplio (pesos por debajo de 300 MB).
+- Opciones de despliegue: ONNX Runtime (CPU), WebGPU, WebAssembly, y carga de pesos con transformers/Hugging Face Hub; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un clasificador encoder de este tamano).
+- Latencia y throughput: ~2,3 ms (ML, M1 Max), ~200 ms (Small INT8, CPU), ~320 ms (Small Q4 web, CPU 1 hilo), ~430 ms (Base INT8, CPU). Throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Tipo | Contexto | Rendimiento (OOD-2026, TPR@1%FPR) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ProseGuard | no disponible (mmBERT-small/base) | hasta 8.192 tokens | Deteccion IA multilingue con tres niveles y explicabilidad | MIT | Hugging Face + demo web |
-| Modelos de deteccion de IA basados en RoBERTa (familia generica) | ~125 M | 512 tokens tipicamente | Clasificador binario humano/IA | variable | Hugging Face |
-| Detectores comerciales (p. ej., APIs de deteccion) | no disponible | variable | Clasificacion propietaria en la nube | propietaria | API de pago |
-
-No se dispone de datos publicos comparables de otros detectores en la informacion proporcionada; la comparativa se limita a categorias generales.
+| ProseGuard (mmBERT-base INT8) | Clasificador encoder | 8.192 | 96,4 % (IC 46-100 %) | MIT | Hugging Face, WASM/ONNX |
+| Oxidane/TMR | Detector de IA | No disponible | 50,0 % | No disponible | Hugging Face |
+| e5-small-lora | Detector de IA | No disponible | 25,0 % | No disponible | Hugging Face |
+| GPTZero | API comercial | No disponible | 92,9 % en RAID (split distinto) | Propietaria | API |
+| Desklib v1.01 | Detector de IA | No disponible | 76,5 % en RAID (split distinto) | No disponible | Leaderboard RAID |
 
 ## Limitaciones y advertencias
 
-- El rendimiento cae de forma notable en texto adversarial: en RAID + MAGE el mejor nivel alcanza 0,8975 de AUROC y 53,9 % de TPR@1%FPR, lejos de los resultados en texto no atacado.
-- La deteccion de texto de modelos frontera muy recientes es desigual: en claude-opus-5 el nivel 1 obtiene 0 % de recall y el nivel 2 un 41,7 %, aunque el nivel 3 alcanza el 100 % sobre solo 12 muestras.
-- Riesgo de falsos positivos en autores no nativos: incluso el mejor nivel registra un 0,55 % de FPR en el conjunto ESL, y el nivel 1 sube al 1,09 %.
-- La cobertura linguistica se limita a ingles, chino y japones; el resto de idiomas no esta validado.
-- El repositorio mezcla tres niveles y requiere descarga selectiva; descargar todo supone 2,4 GB.
-- No se documentan sesgos demograficos mas alla del analisis ESL, ni el volumen o composicion del corpus de entrenamiento.
-- La licencia MIT permite uso comercial, pero el autor no ofrece garantias sobre el rendimiento en dominios no evaluados.
-- El uso como prueba definitiva de autoria es desaconsejable: las metricas son probabilisticas y dependen del modelo generador y del dominio.
+- La muestra de evaluacion OOD-2026 es muy pequena (56 pasajes de IA, 12 de Claude Opus 5); los intervalos de confianza son amplios (46-100 % para mmBERT-base).
+- Los falsos positivos en textos de no nativos son dependientes del nivel: mmBERT-small INT8 marca el 13,7 % de articulos de PubMed a umbral 0,5, similar a Oxidane/TMR.
+- En parafraseo adversarial en ingles (RAID+MAGE) el rendimiento cae al 51-54 % TPR@1%FPR, muy por debajo de GPTZero (92,9 %) y Desklib v1.01 (76,5 %).
+- No se ha comparado con APIs comerciales (GPTZero, Originality.ai, Pangram, ZeroGPT) en el split OOD-2026; el autor no emite afirmaciones al respecto.
+- Riesgo de sesgo linguistico: el soporte se limita a ingles, chino y japones; otros idiomas no estan cubiertos.
+- Los resultados de los niveles neuronales se calibraron excluyendo corpus no comerciales, lo que puede afectar la generalizacion a dominios con licencias restrictivas.
+- Es un modelo exclusivamente de clasificacion: no genera texto ni ofrece explicaciones en lenguaje natural (salvo TreeSHAP en el nivel ML).
+- Licencia MIT: permite uso comercial, pero el autor no ofrece garantias sobre la precision en dominios no evaluados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ElderRyan/proseguard
-- Demo en navegador: https://aidetect.rist.edu.rs
-- Modelo base mmBERT: https://huggingface.co/jhu-clsp/mmBERT-base
-- Referencia del paper de mmBERT: Marone et al., 2025 (arXiv:2509.06888)
+- Hugging Face: https://huggingface.co/ElderRyan/proseguard
+- Demo en vivo: https://aidetect.rist.edu.rs
+- Aplicacion de produccion: https://prosegrain.com
+- Paper: https://rist.edu.rs/papers/aidetect/
+- Modelo base: https://huggingface.co/jhu-clsp/mmBERT-base
+- Dataset de evaluacion: https://huggingface.co/datasets/textsightai/ai-text-detection-benchmark-2026
+- DOI: https://doi.org/10.57967/hf/12143
+- arXiv: 2509.06888

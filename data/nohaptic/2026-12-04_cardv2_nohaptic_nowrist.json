@@ -33,5 +33,16 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Bitcoin Multisig for DAO Treasuries: Governance, Key Ceremonies, …",
+      "url": "https://www.spark.money/research/bitcoin-multisig-governance-dao-treasury",
+      "snippet": "Sep 4, 2026 · How DAOs and organizations use Bitcoin multisig for treasury management, including governance models, key holder …Read more"
+    },
+    {
+      "title": "DAO Treasury Audit Guide for Multisig and Governance",
+      "url": "https://www.blockchain-council.org/cryptocurrency/dao-treasury-audit-guide-multisig-spending-proposals-on-chain-governance/",
+      "snippet": "May 21, 2026 · DAO treasury audit practices have become essential as DAO treasuries increasingly manage diversified, institutional …Read more"
+    }
+  ]
 }

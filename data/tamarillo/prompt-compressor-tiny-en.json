@@ -5,7 +5,7 @@
   "author": "Tamarillo",
   "url": "https://huggingface.co/Tamarillo/prompt-compressor-tiny-en",
   "created_at": "2026-11-28T06:09:44.000Z",
-  "updated_at": "2026-12-05T07:49:06.000Z",
+  "updated_at": "2026-12-16T13:51:02.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "token-classification",
@@ -19,6 +19,7 @@
     "safetensors",
     "modernbert",
     "token-classification",
+    "prompt-compressor",
     "prompt-compression",
     "context-compression",
     "llmlingua",
@@ -36,12 +37,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 59,
+  "downloads_30d": 61,
   "trending_score": 0,
   "parameters": 32031746,
   "parameters_human": "32.0M",
-  "storage_bytes": 641632989,
-  "storage_human": "642 MB",
+  "storage_bytes": 962514261,
+  "storage_human": "963 MB",
   "context_length": null,
   "base_model": "jhu-clsp/ettin-encoder-32m",
   "formats": [
@@ -58,55 +59,61 @@
   "renamed_at": null,
   "benchmarks": [
     {
-      "task": "Extractive Prompt Compression (Public Reader-QA Benchmarks @ rate=0.50 & 0.65)",
-      "dataset": "HotpotQA + SQuAD-v2 + GSM8K (wrapped) + XQuAD (Phi-4-mini-instruct Reader, n=490 public + n=100 Agent JSON)",
-      "metric": "3-Public-EN Mean incl. GSM8K (wrapped) @ rate=0.50",
-      "value": 0.7021
+      "task": "Extractive Prompt Compression (7-Suite Reader-QA & Agent Fact-Survival)",
+      "dataset": "HotpotQA + SQuAD-v2 + Long-RAG-2K (unmodified EN, n=350) + GSM8K (wrapped, n=100) + Agent Fact-Survival (n=150)",
+      "metric": "3-Unmodified-Public-EN Mean @ rate=0.50 (n=350)",
+      "value": 0.6451
     },
     {
-      "task": "Extractive Prompt Compression (Public Reader-QA Benchmarks @ rate=0.50 & 0.65)",
-      "dataset": "HotpotQA + SQuAD-v2 + GSM8K (wrapped) + XQuAD (Phi-4-mini-instruct Reader, n=490 public + n=100 Agent JSON)",
-      "metric": "4-Public-Suite Mean incl. GSM8K (wrapped) @ rate=0.50",
-      "value": 0.6094
+      "task": "Extractive Prompt Compression (7-Suite Reader-QA & Agent Fact-Survival)",
+      "dataset": "HotpotQA + SQuAD-v2 + Long-RAG-2K (unmodified EN, n=350) + GSM8K (wrapped, n=100) + Agent Fact-Survival (n=150)",
+      "metric": "3-Unmodified-Public-EN Mean @ rate=0.65 (n=350)",
+      "value": 0.6806
     },
     {
-      "task": "Extractive Prompt Compression (Public Reader-QA Benchmarks @ rate=0.50 & 0.65)",
-      "dataset": "HotpotQA + SQuAD-v2 + GSM8K (wrapped) + XQuAD (Phi-4-mini-instruct Reader, n=490 public + n=100 Agent JSON)",
-      "metric": "5-Suite Mean incl. GSM8K (wrapped) & Agent JSON @ rate=0.50",
-      "value": 0.6875
+      "task": "Extractive Prompt Compression (7-Suite Reader-QA & Agent Fact-Survival)",
+      "dataset": "HotpotQA + SQuAD-v2 + Long-RAG-2K (unmodified EN, n=350) + GSM8K (wrapped, n=100) + Agent Fact-Survival (n=150)",
+      "metric": "Long-RAG-2K (1,200-2,200 tok) QA F1 @ rate=0.65 (n=80)",
+      "value": 0.5945
     },
     {
-      "task": "Extractive Prompt Compression (Public Reader-QA Benchmarks @ rate=0.50 & 0.65)",
-      "dataset": "HotpotQA + SQuAD-v2 + GSM8K (wrapped) + XQuAD (Phi-4-mini-instruct Reader, n=490 public + n=100 Agent JSON)",
-      "metric": "4-Public-Suite Mean incl. GSM8K (wrapped) @ rate=0.65",
-      "value": 0.6537
+      "task": "Extractive Prompt Compression (7-Suite Reader-QA & Agent Fact-Survival)",
+      "dataset": "HotpotQA + SQuAD-v2 + Long-RAG-2K (unmodified EN, n=350) + GSM8K (wrapped, n=100) + Agent Fact-Survival (n=150)",
+      "metric": "Agent Fact-Survival @ rate=0.50 (n=150)",
+      "value": 1
+    },
+    {
+      "task": "Extractive Prompt Compression (7-Suite Reader-QA & Agent Fact-Survival)",
+      "dataset": "HotpotQA + SQuAD-v2 + Long-RAG-2K (unmodified EN, n=350) + GSM8K (wrapped, n=100) + Agent Fact-Survival (n=150)",
+      "metric": "Agent Fact-Survival @ rate=0.35 (n=150)",
+      "value": 0.996
     }
   ],
   "sources": [
     {
       "title": "Tamarillo — Wikipédia",
       "url": "https://fr.wikipedia.org/wiki/Tamarillo",
-      "snippet": "Le Tamarillo (Solanum betaceum) est une espèce du genre Solanum et de la famille des Solanaceae originaire de la cordillère des …Read more"
+      "snippet": "Le Tamarillo (Solanum betaceum) est une espèce du genre Solanum et de la famille des Solanaceae originaire de la cordillère des …"
     },
     {
       "title": "Tamarillo - Wikipedia",
       "url": "https://en.wikipedia.org/wiki/Tamarillo",
-      "snippet": "In Yunnan, China, the Dai people make a tamarillo nanpie, a sauce like dish made with roasted tamarillo, sawtooth coriander, chillies …Read more"
+      "snippet": "Tamarillo ... The tamarillo (Solanum betaceum) is a tree or shrub in the flowering plant family Solanaceae (the nightshade family). It …"
     },
     {
       "title": "Tamarillo (arbre à tomates) : réussir sa culture",
       "url": "https://lejardinfacile.fr/blog/tamarillo-arbre-a-tomate-culture/",
-      "snippet": "Jul 6, 2026 · Le tamarillo est une curiosité qui apporte une touche tropicale au jardin ou sur la terrasse. Il demande un arrosage …Read more"
+      "snippet": "Jul 6, 2026 · Le tamarillo, ou arbre à tomates, est un fruitier insolite sensible au gel. Comment le planter, le protéger et récolter ses …"
     },
     {
       "title": "Le tamarillo : un fruit étonnant - Vergers de Gally",
       "url": "https://www.lesvergersdegally.com/fruit/tamarillo/",
-      "snippet": "Avec seulement 27 calories pour 100 grammes, le tamarillo est un fruit léger qui peut être apprécié sans culpabiliser. Il est riche en …Read more"
+      "snippet": "Le tamarillo se décline en deux variétés : l’une avec une peau orangée et une chair jaune, l’autre affichant une peau bordeaux et …"
     },
     {
       "title": "Tamarillo : conseils de culture et entretien",
       "url": "https://mieuxjardiner.com/tamarillo-conseils-de-culture-et-entretien/",
-      "snippet": "Sep 3, 2025 · Le fruit du tamarillo est une véritable expérience gustative. Sa chair, ferme et juteuse, offre un équilibre complexe …Read more"
+      "snippet": "Sep 3, 2025 · Un tamarillo bien entretenu est un arbuste qui fructifiera généreusement. L’arrosage, la fertilisation et la taille sont les …"
     }
   ]
 }

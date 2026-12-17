@@ -2,99 +2,101 @@
 
 ## Resumen
 
-Inkling-2-Mini continuous-line photo drawing LoRA es un adaptador PEFT de rango 16 entrenado sobre el modelo multimodal thinkingmachines/Inkling-2-Mini para una tarea muy concreta: convertir una fotografía de un objeto en un dibujo de una sola linea continua de boligrafo. El adaptador no genera la imagen directamente, sino que escribe un "programa de pluma" (pen program) que, ejecutado en un sandbox restringido, produce el trazo. En un segundo turno, el modelo observa su propia ruta superpuesta sobre la foto junto al resultado entintado y decide si reescribir el programa o responder `KEEP_DRAWING`.
+`madpanch/inkling-2-mini-photo-line-art` es un adaptador LoRA de rango 16 entrenado sobre el modelo multimodal `thinkingmachines/Inkling-2-Mini` (revision `fcd43a4241eb71e9f56f5f4d4bb125438cc613d9`). Lo desarrolla el usuario madpanch (equipo liderado por @Panchangam18) para la White Circle Halo Competition, en la pista `ft-inkling`. Su proposito es convertir una fotografia de un objeto en un dibujo a linea continua de boligrafo: el modelo genera un "programa de pluma" y, en un segundo turno, inspecciona su propia ruta superpuesta sobre la foto junto al render de tinta para decidir si reescribe el programa o responde `KEEP_DRAWING`.
 
-Lo desarrolla el usuario madpanch (equipo liderado por @Panchangam18) en el marco de la White Circle Halo Competition, pista `ft-inkling`, y se entrena con la herramienta Halo sobre TRL. El adaptador parte del checkpoint base sin SFT previo y aplica GRPO online de dos turnos con una recompensa compuesta: 0,7 x puntuacion geometrica determinista de alineacion de contornos mas 0,3 x juicio de un modelo `claude-sonnet-5-5`. Es un artefacto de investigacion para una competicion, no un producto, y su interes radica en el uso de RL online sobre un modelo multimodal con feedback visual en bucle.
+El adaptador se entreno con GRPO en linea (dos turnos, 4 intentos por actualizacion) usando el framework Halo y TRL, sin SFT previo. La recompensa combina una metrica determinista de alineacion de contornos (peso 0,7) con una puntuacion de un juez `claude-sonnet-5-5` (peso 0,3). El checkpoint publicado corresponde a la actualizacion 30 de un plan de 50, seleccionado tras evaluar los checkpoints 10, 20, 30 y 40 sobre cuatro fotos reservadas del Metropolitan Museum (CC0).
 
-El checkpoint publicado corresponde a la actualizacion 40 de 50 planificadas, porque la ventana de entrenamiento (78.000 s) se agoto antes de completar el schedule. Entrenado en un Modal B200 durante unas 21 horas, con unos 2.000 s por actualizacion, la mayor parte del tiempo dedicada al muestreo. El conjunto de datos son solo 10 fotografias del Met Open Access (CC0).
+Es relevante como ejemplo temprano de entrenamiento por refuerzo en linea aplicado a generacion de arte vectorial/pluma con un modelo multimodal, y porque publica codigo de evaluacion y un checkpoint alternativo (`checkpoint-40/`). El tamano del adaptador es minimo (7.716.864 parametros entrenables) y la licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer multimodal Inkling-2-Mini; atencion con `relative_position_bias` |
-| Parametros totales | no disponible (adaptador: 7.716.864 parametros entrenables) |
-| Parametros activos | no disponible |
-| Longitud de contexto | hasta 6.144 tokens de finalizacion por turno; vLLM configurado con `--max-model-len 8192` |
-| Tipos de cuantizacion | BF16 en entrenamiento; vLLM con `--quantization inkling2`; no se documentan GGUF ni otras |
-| Idiomas soportados | no disponible |
+| Arquitectura | LoRA (PEFT) sobre el modelo base multimodal `thinkingmachines/Inkling-2-Mini` (arquitectura del base no disponible en la informacion) |
+| Parametros totales | No disponible (adaptador con 7.716.864 parametros entrenables; rango 16, alpha 32) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (el max-model-len de ejemplo en vLLM es 8192; limite de 6.144 tokens de completion por turno durante el entrenamiento) |
+| Tipos de cuantizacion | No disponible (el ejemplo de vLLM usa `--quantization inkling2`) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT); exportable a formato de motor vLLM mediante Halo |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); exportable a formato de motor vLLM mediante `export_engine_adapter.py` |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 y alpha 32, con dropout 0, aplicado exclusivamente sobre la self-attention del modelo de lenguaje (`q_proj`, `k_proj`, `v_proj`, `o_proj` y `relative_position_bias`), sumando 7.716.864 parametros entrenables. El modelo base es multimodal (pipeline `image-text-to-text`) y la inferencia se realiza con `Inkling2LoopForConditionalGeneration`; el adaptador no modifica el codificador visual, solo la politica de generacion del programa de pluma.
+El adaptador es un LoRA de rango 16 y alpha 32 con dropout 0 aplicado a las proyecciones de autoatencion del modelo de lenguaje (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `relative_position_bias`). El entrenamiento parte del modelo base sin SFT ni adaptador previo. Se usa GRPO en linea de dos turnos con un recolector de imagenes propio (`photo_ink/native.py`), construido sobre `DistributedTrainerMixin` de Halo y `GRPOTrainer` de TRL. Cada actualizacion muestrea 4 intentos (borrador mas inspeccion/revision) sobre una foto de entrenamiento con la politica actual, normaliza z los 4 rewards terminales y aplica un paso de optimizador. Emplea ratio de importancia a nivel de secuencia, epsilon = 0.005 y sin KL contra una referencia.
 
-El entrenamiento es GRPO online de dos turnos construido sobre `DistributedTrainerMixin` de Halo y `GRPOTrainer` de TRL. En cada actualizacion se muestrean 4 intentos (borrador mas inspeccion/revision) sobre una unica foto de entrenamiento con la politica actual, se normalizan z los 4 rewards terminales y se da un paso de optimizador con ratio de importancia a nivel de secuencia, epsilon = 0,005 y sin KL contra referencia. La recompensa combina 0,7 de puntuacion geometrica determinista de alineacion de contornos (con penalizacion por acumulacion de tinta en zonas claras y lisas) y 0,3 de un juez `claude-sonnet-5-5` que promedia parecido, detalle y oficio. Episodios invalidos o truncados puntuan 0; una revision rota recae en el borrador con penalizacion de 0,15. Hiperparametros: lr 3e-5 constante, AdamW en BF16, max grad norm 1,0, temperatura 1,0, semilla 12121980. Datos: 10 fotografias del Met con mascaras de primer plano DeepLabV3 en orden fijo.
+La recompensa de entrenamiento es 0,7 x puntuacion determinista de alineacion geometrica de contornos (con penalizacion por acumulacion de tinta en zonas claras y lisas) mas 0,3 x puntuacion de un juez `claude-sonnet-5-5` (media de parecido, detalles y factura). Los episodios invalidos o truncados puntuan 0; una revision fallida vuelve al borrador con una penalizacion de 0,15. Los datos son 10 fotografias de entrenamiento del Metropolitan Museum Open Access (CC0) con mascaras de primer plano de DeepLabV3, en orden fijo. Hiperparametros: lr 3e-5 constante, AdamW en BF16, max grad norm 1.0, temperatura 1.0, hasta 6.144 tokens de completion por turno, semilla 12121980. El entrenamiento se ejecuto en una Modal B200 durante unas 21 horas (unos 2.000 s por actualizacion, mayoritariamente muestreo); la ventana de 78.000 s termino tras la actualizacion 40.
 
 ## Capacidades
 
-- Generacion de programas de dibujo de linea continua a partir de una fotografia de un objeto.
-- Razonamiento visual en dos turnos: inspecciona su propia ruta superpuesta sobre la foto y el entintado renderizado antes de decidir.
-- Capacidad de revision: reescribe el programa de pluma o emite `KEEP_DRAWING` (aunque en la practica rara vez o nunca elige esta ultima opcion).
-- Procesamiento multimodal imagen-texto heredado del modelo base Inkling-2-Mini.
-- Salida estructurada interpretable como codigo ejecutable en un sandbox de pluma restringido.
-- No se documentan capacidades de tool calling, agentes genericos, audio ni thinking mode especificas del adaptador.
+- Generacion de programas de pluma a partir de una fotografia (pipeline `image-text-to-text`).
+- Razonamiento visual en dos turnos: inspecciona su ruta superpuesta sobre la foto y el render de tinta, y decide reescribir el programa o responder `KEEP_DRAWING`.
+- Dibujo a linea continua de boligrafo con control geometrico de contornos y penalizacion de acumulacion de tinta.
+- Capacidad multimodal heredada del modelo base Inkling-2-Mini (vision y texto); el detalle de otras capacidades del base no esta disponible en la informacion proporcionada.
+- Soporte de tool calling / function calling: no disponible en la informacion.
+- Soporte de agentes y razonamiento multi-paso: limitado al bucle de dos turnos (borrador e inspeccion/revision) descrito en la model card.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Investigacion en RL multimodal con feedback visual: el adaptador sirve como referencia reproducible de GRPO online de dos turnos con recompensa compuesta (geometrica mas juez LLM) para estudiar estabilidad y senal de recompensa.
-- Generacion de arte de linea para objetos de museo: dado un catalogo de fotografias de ceramica, figuras o jarrones sobre fondo liso, produce trazos de una sola linea utilizables como ilustracion editorial o material divulgativo.
-- Prototipado de pipelines de dibujo programatico: el modelo emite un programa de pluma que puede integrarse en un motor de renderizado para generar variantes y estudiar el efecto de la geometria frente a la estetica.
-- Evaluacion de metricas de alineacion de contornos: util para validar metricas deterministas de centerline frente a jueces LLM en tareas de dibujo.
-- Docencia y demos de RL aplicado a vision: ejemplo completo y abierto (codigo, datos y pesos) para explicar GRPO con recompensas no diferenciables.
-- Estudio de calibracion de la decision de "mantener o revisar": permite analizar por que el modelo casi nunca elige `KEEP_DRAWING` y como corregirlo con cambios en la recompensa.
-- Base para fine-tuning posterior en dominios de dibujo mas amplios (personas, escenas), partiendo de este adaptador como inicializacion.
+- Ilustracion automatica de objetos fotografiados: el modelo recibe una foto con mascara de primer plano y genera un programa de pluma que reproduce el contorno como linea continua, util para fichas de producto o catalogos.
+- Generacion de arte de linea para merchandising y editorial: el programa de pluma es texto estructurado que puede renderizarse a distintas resoluciones y reutilizarse como SVG o trazo vectorial.
+- Prototipado rapido de dibujos para animacion: el bucle de dos turnos permite obtener un borrador y una revision automatica sin intervencion humana, acelerando la iteracion sobre bocetos.
+- Evaluacion de tecnicas de RL para modelos multimodales: el adaptador y su codigo de evaluacion sin API (`photo_ink/online_eval.py`) sirven como referencia reproducible para experimentos de GRPO en linea sobre tareas de dibujo.
+- Filtrado y seleccion de fotografias para dibujo: la puntuacion geometrica determinista permite ordenar candidatas por facilidad de trazado antes de pasar al render final.
+- Integracion en pipelines de generacion de contenido con vLLM: el adaptador se sirve con `--enable-lora --max-lora-rank 32` sobre el modelo base, permitiendo atender peticiones de dibujo junto a otras tareas del mismo modelo.
+- Investigacion sobre recompensas hibridas (metrica determinista mas juez LLM): el codigo de entrenamiento documenta el esquema de recompensa y la normalizacion z de 4 intentos, replicable en otras tareas visuales.
 
 ## Benchmarks y rendimiento
 
-Evaluacion keyless con 4 fotos reservadas del Met x 3 semillas, receta identica y mismo tope de tokens; puntuacion solo con la metrica geometrica determinista, sin juez API. Episodios invalidos o truncados cuentan como 0.
+Evaluacion sin API sobre 4 fotos reservadas del Metropolitan Museum x 3 semillas (12121980, 12122080, 12122180), 12 episodios por checkpoint, con la metrica determinista de geometria (sin juez):
 
-| Semilla | Base Mini | Adaptador (step 40) |
-|---|---:|---:|
-| 12121980 | 0,4198 | 0,2923 |
-| 12122080 | 0,3752 | 0,3317 |
-| 12122180 | 0,3206 | 0,3998 |
-| **Media** | **0,3719** | **0,3413** |
+| Checkpoint | Media (12 episodios) | Semilla 12121980 | Semilla 12122080 | Semilla 12122180 | Validos | Pares ganados / perdidos vs base |
+|---|---:|---:|---:|---:|---:|---:|
+| Base Mini | 0.3719 | 0.4198 | 0.3752 | 0.3206 | 11/12 | |
+| Update 10 | 0.3708 | 0.3501 | 0.3195 | 0.4426 | 11/12 | 5 / 7 |
+| Update 20 | 0.3151 | 0.2820 | 0.3442 | 0.3191 | 9/12 | 3 / 8 |
+| Update 30 (este adaptador) | 0.4245 | 0.4208 | 0.4321 | 0.4205 | 12/12 | 8 / 4 |
+| Update 40 (`checkpoint-40/`) | 0.3413 | 0.2923 | 0.3317 | 0.3998 | 11/12 | 2 / 10 |
 
-Victorias/derrotas/empates por pares: 2/10/0 de 12. Dibujos finales validos: base 11/12, adaptador 11/12. El autor advierte que 12 episodios pareados son insuficientes para establecer una mejora o regresion general. Un piloto previo de GRPO offline (checkpoint distinto, no publicado) obtuvo 0,2955 frente a 0,3794 del base en las mismas fotos y semillas.
+El autor advierte que la actualizacion 30 se eligio tras ver estas puntuaciones sobre las mismas cuatro fotos, por lo que su ventaja sobre el base (0.053, error estandar emparejado 0.0415) es optimista. Los otros tres checkpoints puntuaron igual o por debajo del base y la curva no es monotona. Doce episodios emparejados son insuficientes para establecer una mejora o regresion general. Un adaptador piloto previo de GRPO offline (no publicado) obtuvo 0.2955 frente a 0.3794 del base sobre las mismas fotos y semillas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el adaptador anade 7,7 M de parametros, por lo que el requisito dominante es el del modelo base Inkling-2-Mini en BF16.
-- GPU de entrenamiento: un Modal B200, unas 21 h para 40 actualizaciones (unos 2.000 s por update, mayoritariamente muestreo).
-- GPU recomendadas para inferencia: A100/H100 o B200 segun el peso del modelo base; no se documenta el minimo.
-- Cabe en GPU consumer: no disponible (depende del modelo base, no cuantizado a GGUF en la informacion disponible).
-- Despliegue: Transformers + PEFT (`Inkling2LoopForConditionalGeneration` + `PeftModel`), o vLLM con la imagen `public.ecr.aws/whitecircle/halo:vllm-0.34.0rc1.dev1133`, `--quantization inkling2`, `--moe-backend triton`, `--enable-lora --max-lora-rank 32 --lora-target-modules qkvr wo_ud` y `--max-model-len 8192`. Requiere exportar el adaptador antes con `export_engine_adapter.py`.
-- Latencia y throughput: no disponibles. El autor advierte que no deben compararse brazos entre motores de inferencia, porque Transformers y vLLM muestrean de forma distinta.
+- VRAM estimada: no disponible en la informacion; depende del modelo base Inkling-2-Mini, que no se detalla. El adaptador en si ocupa 7.716.864 parametros entrenables y el repo pesa 0.0 GB.
+- GPU recomendadas: el entrenamiento se ejecuto en una Modal B200 (unos 21 h). Para inferencia no se indican GPU concretas.
+- Cabe en GPU consumer: no disponible.
+- Despliegue: Transformers + PEFT (`Inkling2LoopForConditionalGeneration` con `PeftModel`), y vLLM mediante exportacion previa con `scripts/after_training/export_engine_adapter.py` e imagen `public.ecr.aws/whitecircle/halo:vllm-0.34.0rc1.dev1133-1.3.1`; ejemplo con `--max-lora-rank 32 --max-model-len 8192`.
+- Latencia y throughput: no disponibles. El autor advierte que no se deben comparar brazos entre motores de inferencia porque Transformers y vLLM muestrean de forma distinta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este adaptador (Inkling-2-Mini photo line-art) | 7,7 M entrenables sobre base | 6.144 tokens/turno | LoRA + GRPO online, dibujo de linea | Apache 2.0 | Hugging Face (repo 0,0 GB) |
-| Inkling-2-Mini (base) | no disponible | no disponible | Multimodal base sin especializar | no disponible | Hugging Face |
-| Piloto GRPO offline (no publicado) | no disponible | no disponible | GRPO offline sobre el mismo base | no disponible | No disponible |
+| `madpanch/inkling-2-mini-photo-line-art` (este) | Adaptador LoRA r=16, 7.716.864 entrenables | No disponible | 0.4245 media en 12 episodios (metrica geometrica) | Apache 2.0 | Hugging Face, 42 descargas |
+| `thinkingmachines/Inkling-2-Mini` (base) | No disponible | No disponible | 0.3719 media en 12 episodios | No disponible | Hugging Face |
+| Adaptador piloto GRPO offline (no publicado) | No disponible | No disponible | 0.2955 frente a 0.3794 del base | No disponible | No disponible |
+| Otros adaptadores de dibujo a linea | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de otros adaptadores comparables de dibujo de linea en la informacion proporcionada.
+No se dispone de datos de modelos comparables de la misma categoria fuera de los checkpoints del propio autor.
 
 ## Limitaciones y advertencias
 
-- Entrenado con solo 10 fotos y evaluado en 4, todas de objetos de museo (ceramicas, figuras, jarrones) sobre fondos lisos; no cabe esperar transferencia a personas, escenas o fotos con ruido visual.
-- El schedule quedo incompleto: unas 40 de 50 actualizaciones planificadas.
-- El modelo rara vez o nunca elige `KEEP_DRAWING`, incluso cuando mantener el borrador puntuaria mejor.
-- La metrica keyless mide acuerdo de linea central con bordes fotograficos, no control de presion ni estetica global; la recompensa de entrenamiento depende en parte de un juez LLM propietario.
-- Es un artefacto de investigacion para una competicion, no un producto; no hay garantias de robustez en produccion.
-- Los programas de pluma generados deben tratarse como codigo no confiable y ejecutarse solo en el sandbox restringido (`photo_ink/continuous_line_art_rl`).
-- No se documentan sesgos, idiomas ni riesgos de alucinacion especificos mas alla de los del modelo base.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base y de los datos (Met Open Access CC0) antes de redistribuir.
-- No comparar resultados entre motores de inferencia (Transformers frente a vLLM) por diferencias de muestreo.
+- El resultado de la actualizacion 30 es optimista: se eligio tras ver las puntuaciones sobre las mismas cuatro fotos de evaluacion, y la muestra (12 episodios) es demasiado pequena para concluir una mejora general.
+- La curva de rendimiento no es monotona: los checkpoints 10, 20 y 40 puntuan igual o por debajo del base.
+- El entrenamiento uso solo 10 fotografias del Metropolitan Museum (CC0) en orden fijo, lo que limita la generalizacion a otros dominios visuales.
+- La recompensa de entrenamiento incluye un juez `claude-sonnet-5-5`, por lo que el adaptador puede heredar sesgos del juez; la evaluacion publicada es sin juez.
+- Los programas de pluma generados deben tratarse como codigo no confiable y ejecutarse en un entorno aislado (la model card lo advierte explicitamente).
+- No se deben comparar resultados entre Transformers y vLLM: los motores muestrean de forma distinta.
+- Idiomas soportados y contexto maximo del modelo base no estan documentados en la informacion disponible.
+- El adaptador depende de una revision concreta del base (`fcd43a4241eb71e9f56f5f4d4bb125438cc613d9`); usar otra revision puede romper la compatibilidad.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base tiene su propia licencia no detallada aqui.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/madpanch/inkling-2-mini-photo-line-art
+- Hugging Face: https://huggingface.co/madpanch/inkling-2-mini-photo-line-art
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Dataset de entrenamiento: https://huggingface.co/datasets/madpanch/photo-line-art-met
-- Writeup del proyecto: https://huggingface.co/spaces/madpanch/photo-line-art
-- Repositorio Halo: https://github.com/whitecircle/halo
-- Codigo de evaluacion (rama submission): https://github.com/Panchangam18/halo/tree/submission
+- Dataset: https://huggingface.co/datasets/madpanch/reference-line-art
+- Writeup: https://huggingface.co/spaces/madpanch/reference-line-art
+- Framework Halo: https://github.com/whitecircle/halo
+- Codigo de evaluacion de la competicion: https://github.com/Panchangam18/halo/tree/submission

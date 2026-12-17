@@ -2,94 +2,85 @@
 
 ## Resumen
 
-Aion-1.0-Instruct-2.3B-Tenstorrent-Tensix es una distribucion cuantizada del modelo instructivo microsoft/Aion-1.0-Instruct-2.3B, publicada por Xylolabs y optimizada especificamente para el acelerador Tensix de Tenstorrent a traves del stack TT-Metal y TT-NN. El objetivo no es ofrecer un modelo nuevo, sino entregar pesos que ya se encuentran alineados a la rejilla de block-floating-point nativa del hardware (ttnn.bfloat4_b y ttnn.bfloat8_b), de modo que TT-NN los empaquete sin una segunda perdida por cuantizacion.
+Aion-1.0-Instruct-2.3B-Tenstorrent-Tensix es una version cuantizada en block-floating-point (BFP) del modelo instructivo microsoft/Aion-1.0-Instruct-2.3B, publicada por Xylolabs para ejecutarse sobre aceleradores Tenstorrent (arquitectura Tensix). El paquete contiene pesos safetensors en BF16 cuyas matrices lineales cuantizadas caen de forma bit-exacta en la rejilla de los formatos nativos `ttnn.bfloat4_b` y `ttnn.bfloat8_b` de TT-NN, lo que permite cargarlos directamente en el stack tt-metal sin conversion adicional.
 
-El modelo base es un transformer decoder de 2.300 millones de parametros, afinado para instrucciones, con licencia MIT. La contribucion de Xylolabs reside en el proceso de calibracion: combina el estimador OBS basado en la matriz de Hessiana con descenso por coordenadas para asignar bits de forma que se minimice la divergencia respecto al modelo BF16 original.
-
-La ficha es relevante para quienes despliegan inferencia en hardware Tenstorrent (Grayskull, Wormhole, Blackhole) y necesitan un modelo pequeno, de licencia permisiva, con pesos listos para TT-NN. Se ofrecen dos variantes con distintos compromisos de tamano y fidelidad: bfp4 (2,111 GB empaquetados, KL medio 0,0375, top-1 90,37 %) y bfp8 (2,816 GB, KL medio 0,000716, top-1 98,69 %).
+Se ofrecen dos variantes: BFP4 (MLP y expertos en `bfloat4_b`, atencion en `bfloat8_b`, normas y embeddings en BF16, 2,111 GB empaquetados) y BFP8 (capas lineales del decoder en `bfloat8_b`, normas y embeddings en BF16, 2,816 GB). El modelo base tiene 2,3B parametros y esta orientado a generacion de texto e instrucciones. La relevancia actual es la cuantizacion especifica para hardware Tenstorrent, un nicho en crecimiento frente a las alternativas centradas en GPU NVIDIA o AMD.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (modelo base instructivo; detalles de atencion no disponibles) |
-| Parametros totales | 2.300 millones (2,3B) |
-| Parametros activos | no disponible (no es MoE segun la informacion) |
+| Arquitectura | Transformer decoder-only (modelo base Aion-1.0-Instruct-2.3B); pesos cuantizados en block-floating-point para Tensix |
+| Parametros totales | 2,3B (segun nombre del modelo base) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bfloat4_b, bfloat8_b (block-floating-point), bf16 en normas y embeddings |
+| Tipos de cuantizacion | BFP4 (`ttnn.bfloat4_b` en MLP/expertos, `bfloat8_b` en atencion), BFP8 (`ttnn.bfloat8_b` en lineales del decoder); normas y embeddings en BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (BF16 con matrices lineales en rejilla BFP4/BFP8) |
+| Formato de pesos | safetensors (BF16 con matrices cuantizadas bit-exactas en rejilla bfloat4_b/bfloat8_b) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base microsoft/Aion-1.0-Instruct-2.3B es un transformer decoder de 2,3B parametros afinado para seguir instrucciones. La informacion disponible no detalla la composicion del dataset de entrenamiento, el numero de tokens, ni si se aplico RLHF o DPO; estos datos deben consultarse en la model card del modelo base.
+El modelo subyacente es microsoft/Aion-1.0-Instruct-2.3B, un transformer decoder-only de 2,3B parametros afinado para instrucciones. La aportacion de esta release no es el entrenamiento del modelo base, sino la cuantizacion post-entrenamiento (OBS/GPTQ) realizada por Xylolabs para alinear los pesos con la aritmetica block-floating-point de los nucleos Tensix de Tenstorrent. Los pesos resultantes conservan el layout safetensors y se cargan directamente mediante `transformers` o TT-NN con las herramientas tensix-bfp-gptq y tensix-runner.
 
-La innovacion tecnica de esta distribucion es el pipeline de cuantizacion post-entrenamiento orientado al hardware Tensix. Cada carpeta contiene safetensors en BF16 cuyas matrices lineales han sido ajustadas para caer de forma bit-exacta en la rejilla ttnn.bfloat4_b o ttnn.bfloat8_b. La calibracion emplea el estimador OBS con matriz de Hessiana combinado con descenso por coordenadas, lo que permite reducir el error de reconstruccion frente a una cuantizacion ingenua. En la variante bfp4 las capas MLP y de expertos usan bfloat4_b mientras la atencion permanece en bfloat8_b; en bfp8 todas las capas lineales del decoder usan bfloat8_b, con normas y embeddings en bf16 en ambos casos.
+La cuantizacion BFP4 combina precision reducida en MLP/expertos con `bfloat8_b` en atencion, mientras que BFP8 mantiene todas las lineales del decoder en `bfloat8_b`. La release cita metricas de fidelidad frente a BF16: KL media de 0,037496 y Top-1 del 90,37% para BFP4, y KL media de 0,000716 y Top-1 del 98,69% para BFP8. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto e instrucciones en ingles (idiomas no confirmados en la informacion disponible).
-- Razonamiento y respuesta conversacional multi-turno, heredados del modelo base instructivo.
-- Generacion de codigo y tareas de matematicas basicas propias de un modelo de 2,3B (sin benchmarks publicados en esta ficha).
-- Soporte de tool calling / function calling: no disponible en la informacion.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
-- Capacidades multimodales (vision, audio): no disponibles; el pipeline es text-generation.
-- Modo thinking explicito: no disponible en la informacion.
-- Ejecucion nativa en hardware Tenstorrent Tensix mediante TT-NN, con pesos listos para empaquetado sin cuantizacion adicional.
+- Generacion de texto e instrucciones en el modelo base Aion-1.0-Instruct-2.3B.
+- Pesos cuantizados bit-exactos en la rejilla `ttnn.bfloat4_b` y `ttnn.bfloat8_b`, listos para TT-NN y tt-metal.
+- Carga directa con `transformers` o con el stack TT-NN de Tenstorrent.
+- Soporte de dos niveles de precision (BFP4 y BFP8) con metricas de fidelidad publicadas frente a BF16.
+- Capacidades especificas del modelo base (tool calling, agentes, multilingue, thinking mode) no estan documentadas en la informacion disponible de esta ficha.
 
 ## Casos de uso
 
-- Despliegue en aceleradores Tenstorrent: cargar la carpeta bfp8 o bfp4 con tensix-runner para ejecutar inferencia en Grayskull, Wormhole o Blackhole sin recompilar ni recuantizar, aprovechando que los pesos ya estan en la rejilla ttnn nativa.
-- Asistentes conversacionales ligeros on-premise: un modelo de 2,3B con licencia MIT encaja en entornos con recursos limitados donde se requiere un chatbot instructivo sin dependencia de la nube.
-- Clasificacion y extraccion de informacion: usar el modelo para tareas de etiquetado, resumen o extraccion de entidades en pipelines de procesamiento de documentos, con la variante bfp8 por su mayor fidelidad (top-1 98,69 %).
-- Prototipado en hardware de bajo consumo: la variante bfp4 (2,111 GB empaquetados) permite iterar rapidamente en placas Tensix con memoria limitada, aceptando una perdida de fidelidad moderada (KL 0,0375).
-- Generacion de codigo asistida en entornos de desarrollo integrados: el modelo instructivo puede completar funciones y explicar fragmentos de codigo, integrandose en herramientas locales.
-- Investigacion en cuantizacion: servir como referencia reproducible para comparar el impacto de BFP4 frente a BFP8 en un mismo modelo base, con metricas KL y top-1 ya publicadas.
-- Evaluacion de pipelines TT-Metal: usar el modelo como banco de pruebas para validar versiones de TT-NN y tensix-bfp-gptq antes de desplegar modelos mayores.
+- Inferencia en aceleradores Tenstorrent: desplegar el modelo en tarjetas Blackhole o Wormhole usando TT-NN y tt-metal, aprovechando los formatos nativos `bfloat4_b`/`bfloat8_b` sin conversion adicional.
+- Evaluacion de cuantizacion BFP: comparar BFP4 frente a BFP8 en tareas de generacion de texto usando las metricas KL y Top-1 publicadas como referencia de fidelidad.
+- Prototipado de pipelines de generacion de texto en entornos con hardware Tenstorrent, cargando los safetensors con `transformers` para validar comportamiento antes del despliegue en TT-NN.
+- Servicio de asistente textual de baja huella de memoria: la variante BFP4 (2,111 GB empaquetados) reduce el espacio de pesos frente a BF16, adecuada para entornos con memoria limitada.
+- Integracion en flujos de investigacion sobre cuantizacion post-entrenamiento: el repositorio tensix-bfp-gptq permite reproducir el proceso OBS/GPTQ sobre otros modelos.
+- Benchmarking de hardware Tensix: usar el modelo como carga de trabajo de referencia para medir throughput y latencia en tt-metal con precisiones BFP4 y BFP8.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona metricas de fidelidad de la cuantizacion respecto al modelo BF16, no benchmarks de tareas estandar (MMLU, HumanEval, GSM8K). Se reproducen a continuacion los datos disponibles:
-
-| Variante | Formato | Tamano empaquetado (GB) | KL medio vs BF16 | Top-1 |
+| Variante | Formatos | Tamano empaquetado (GB) | KL media a BF16 | Top-1 |
 |---|---|---:|---:|---:|
-| bfp4 | MLP/expertos bfloat4_b, atencion bfloat8_b, normas/embeddings bf16 | 2,111 | 0,037496 | 90,37 % |
-| bfp8 | Capas lineales del decoder bfloat8_b, normas/embeddings bf16 | 2,816 | 0,000716 | 98,69 % |
+| Xylolabs BFP4 (`bfp4/`) | MLP/expertos `bfloat4_b`, atencion `bfloat8_b`, normas/embeddings `bf16` | 2,111 | 0,037496 | 90,37% |
+| Xylolabs BFP8 (`bfp8/`) | Lineales del decoder `bfloat8_b`, normas/embeddings `bf16` | 2,816 | 0,000716 | 98,69% |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: la variante bfp4 ocupa 2,111 GB empaquetados y la bfp8 2,816 GB; el repo completo pesa 9,2 GB.
-- GPU recomendadas: el destino principal es hardware Tenstorrent Tensix (Grayskull, Wormhole, Blackhole) mediante TT-NN. Para GPU convencionales no se documentan requisitos especificos.
-- Compatibilidad con GPU de consumo: no confirmada; al ser pesos en formatos ttnn.bfloat4_b/ttnn.bfloat8_b, no son directamente cargables en CUDA sin conversion.
-- Opciones de despliegue: TT-NN con tensix-runner y tensix-bfp-gptq; la model card indica que tambien puede cargarse con transformers, aunque el formato BFP esta pensado para TT-NN.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/espacio de pesos: 2,111 GB empaquetados en BFP4 y 2,816 GB en BFP8; el repo completo ocupa 9,2 GB.
+- Hardware objetivo: aceleradores Tenstorrent con nucleos Tensix (Blackhole, Wormhole) mediante tt-metal y TT-NN.
+- Compatibilidad con GPU consumer: no documentada en la informacion disponible; los formatos `bfloat4_b`/`bfloat8_b` son especificos de TT-NN.
+- Opciones de despliegue: TT-NN / tt-metal con tensix-runner; carga alternativa con `transformers` sobre los safetensors.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / destino | Notas |
-|---|---|---|---|---|---|
-| Aion-1.0-Instruct-2.3B-Tenstorrent-Tensix (bfp8) | 2,3B | no disponible | MIT | safetensors BFP8/BFP4 para TT-NN | Top-1 98,69 %, KL 0,000716 |
-| Aion-1.0-Instruct-2.3B-Tenstorrent-Tensix (bfp4) | 2,3B | no disponible | MIT | safetensors BFP4/BFP8 para TT-NN | Top-1 90,37 %, KL 0,037496 |
-| microsoft/Aion-1.0-Instruct-2.3B (base) | 2,3B | no disponible | MIT | safetensors BF16 | Referencia de fidelidad |
-| Otros modelos instructivos ~2-3B (p. ej. Qwen, Llama, Gemma) | 2-3B | variable | variable | safetensors, GGUF | No comparables en hardware Tensix; datos no disponibles en esta ficha |
+| Modelo | Parametros | Contexto | Licencia | Hardware objetivo |
+|---|---|---|---|---|
+| Aion-1.0-Instruct-2.3B-Tenstorrent-Tensix (BFP4/BFP8) | 2,3B | no disponible | MIT | Tenstorrent Tensix |
+| microsoft/Aion-1.0-Instruct-2.3B (BF16) | 2,3B | no disponible | no disponible en esta ficha | GPU generica |
+| Otros modelos instructivos de ~2-3B | no disponible | no disponible | variable | GPU generica |
+
+La comparativa se limita al modelo base del que deriva; no se dispone de datos de alternativas equivalentes para hardware Tenstorrent en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo pequeno (2,3B): capacidad de razonamiento y conocimiento factual limitada frente a modelos de mayor tamano; riesgo elevado de alucinacion en dominios especializados.
-- Idiomas soportados no documentados; no se garantiza un rendimiento multilingue solido.
-- Longitud de contexto no disponible; no debe asumirse una ventana larga.
-- La variante bfp4 introduce una perdida de fidelidad notable (top-1 90,37 %, KL 0,0375); para produccion con requisitos de calidad se recomienda bfp8.
-- Los pesos estan en formatos especificos de Tenstorrent (ttnn.bfloat4_b / ttnn.bfloat8_b); no son directamente utilizables en CUDA, ROCm ni en runtimes convencionales sin conversion.
-- Licencia MIT permisiva, incluido uso comercial, pero conviene verificar las condiciones del modelo base y de las dependencias (tensix-bfp-gptq, tensix-runner).
-- Sin benchmarks de tareas publicados en esta ficha; las decisiones de produccion deben basarse en evaluaciones propias.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema de validacion limitado.
+- La cuantizacion BFP4 introduce perdida de fidelidad medible: KL media de 0,037496 y Top-1 del 90,37% frente a BF16, lo que puede degradar tareas sensibles a precision.
+- BFP8 mantiene mayor fidelidad (KL 0,000716, Top-1 98,69%) a costa de mayor tamano (2,816 GB frente a 2,111 GB).
+- Los formatos `bfloat4_b`/`bfloat8_b` son especificos de TT-NN; su uso fuera de Tenstorrent no esta documentado.
+- No se dispone de informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni longitud de contexto del modelo base en esta ficha.
+- Proyecto comunitario independiente: no afiliado, respaldado ni patrocinado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
+- Licencia MIT en esta release; verificar la licencia del modelo base microsoft/Aion-1.0-Instruct-2.3B antes de uso comercial.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Aion-1.0-Instruct-2.3B-Tenstorrent-Tensix
+- Hugging Face: https://huggingface.co/Xylolabs/Aion-1.0-Instruct-2.3B-Tenstorrent-Tensix
 - Modelo base: https://huggingface.co/microsoft/Aion-1.0-Instruct-2.3B
 - Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
 - Repositorio tensix-runner: https://github.com/XylolabsInc/tensix-runner

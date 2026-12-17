@@ -2,105 +2,94 @@
 
 ## Resumen
 
-ProcAI v3.1 es un modelo de lenguaje en ingles de 93 millones de parametros desarrollado por Miroslav Vanek (MirecekVan) que prescinde por completo del nucleo transformer convencional. En su lugar combina 14 bloques de recurrencia lineal con compuertas paralelas (PGLR) y solo 2 bloques de atencion de ventana deslizante de 512 tokens, con una dimension oculta de 640 y un vocabulario de 12.000 tokens con embeddings atados. Fue entrenado desde cero en una unica GPU RTX 3070 Laptop de 8 GB y esta disenado explicitamente para inferencia en CPU.
+ProcAI v3.1 es un modelo de lenguaje en inglés de 93 millones de parámetros desarrollado por MirecekVan, entrenado desde cero en una única GPU RTX 3070 Laptop durante aproximadamente cuatro días. Su rasgo diferencial es que no utiliza un núcleo transformer: combina 14 bloques de recurrencia lineal con compuertas paralelas (PGLR) y 2 bloques de atención de ventana deslizante, lo que le permite mantener el estado de una conversación completa en un tamaño fijo de unos 5,4 MB, independientemente de su longitud.
 
-La innovacion principal es que el estado de generacion tiene tamano fijo (aproximadamente 1,35 millones de numeros, unos 5 MB) independientemente de la longitud de la conversacion: el coste por token es identico en la posicion 100 y en la 1.000.000. Esto lo convierte en un artefacto de investigacion interesante para estudiar arquitecturas recurrentes eficientes, no en un asistente listo para produccion. El autor lo describe literalmente como "un artefacto de investigacion, no un asistente".
+El modelo está diseñado explícitamente para inferencia en CPU y como artefacto de investigación sobre arquitecturas no transformer y evaluación honesta a pequeña escala. Se distribuye bajo licencia Apache-2.0 con pesos en formato `.pt` personalizado, no compatible con `from_pretrained` de Transformers. Su vocabulario es un BPE a nivel de byte de 12k tokens con un dígito por token, orientado a tareas aritméticas cortas.
 
-La version 3.1 anade 14.500 pasos de continuacion sobre tareas sinteticas cortas con perdida solo en la respuesta, lo que eleva el acierto en aritmetica retenida del 2 % al 63 %, a costa de un 5 % mas de perplejidad en texto ordinario. El modelo es base, sin ajuste de instrucciones ni de seguridad, y solo soporta ingles.
+Es relevante ahora como referencia reproducible y de bajo coste para estudiar alternativas a la atención cuadrática y para comparar el rendimiento de arquitecturas recurrentes frente a transformers del mismo tamaño en tareas acotadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida no-transformer: 14 bloques PGLR (recurrencia lineal con compuertas) + 2 bloques de atencion de ventana deslizante (ventana 512, 8 cabezas, RoPE) |
-| Parametros totales | 93 millones |
+| Arquitectura | Híbrida no transformer: 16 bloques (14 PGLR recurrentes + 2 de atención de ventana deslizante), `d=640` |
+| Parametros totales | 93,0 M |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | Ventana de atencion de 512 tokens; estado fijo que permite prompts de hasta 1M de tokens con recall degradado mas alla de ~500 tokens |
-| Tipos de cuantizacion | no disponible (pesos en fp32 y bf16; no se publican variantes GGUF ni cuantizadas) |
-| Idiomas soportados | Ingles |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `.pt` (PyTorch, `torch.load` con `weights_only=True`); fp32 (373 MB) y bf16 (187 MB); tokenizador BPE JSON embebido |
+| Longitud de contexto | Arbitraria con estado fijo; recall exacto dentro de ~250 tokens; ventana deslizante de 512 |
+| Tipos de cuantizacion | fp32 y bf16 (ficheros oficiales); no se documentan otras |
+| Idiomas soportados | Inglés |
+| Licencia | Apache-2.0 (pesos); código del repositorio bajo MIT |
+| Formato de pesos | `.pt` personalizado (PyTorch `torch.load`), no safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-Cada uno de los 16 bloques sigue el patron RMSNorm → convolucion causal depthwise (k=4) → RMSNorm → mixer → RMSNorm → MLP SiLU, con conexiones residuales. El mixer es de dos tipos: PGLR en 14 bloques, una recurrencia lineal con compuertas paralelas donde compuertas de olvido y entrada junto con un candidato tanh actualizan un estado matricial por token; el entrenamiento resuelve la recurrencia para todas las posiciones a la vez mediante un escaneo asociativo de Hillis-Steele, y la generacion requiere un unico multiply-add por canal y token. Los bloques 5 y 11 usan atencion causal de ventana deslizante con 8 cabezas y RoPE para proporcionar recall exacto dentro de la ventana, algo en lo que las recurrencias puras fallan. La dimension oculta es 640 y el vocabulario de 12.000 tokens usa embeddings atados; los numeros se tokenizan digito a digito.
+Cada uno de los 16 bloques sigue la secuencia RMSNorm, convolución causal depthwise (k=4), RMSNorm, mezclador, RMSNorm y MLP con SiLU, con conexiones residuales. Catorce bloques usan PGLR, una recurrencia lineal con compuertas paralelas donde las compuertas de olvido y entrada y un candidato tanh actualizan un estado matricial por token; durante el entrenamiento la recurrencia se resuelve para todas las posiciones mediante un escaneo asociativo de Hillis-Steele, y en generación requiere una multiplicación-suma por canal y token. Los bloques 5 y 11 usan atención causal de ventana deslizante con 8 cabezas, RoPE y ventana de 512, aportando el recall exacto que las recurrencias puras no consiguen. El estado por conversación es fijo: un búfer de convolución por bloque, un vector por bloque PGLR y una caché KV de 512 entradas en los dos bloques de atención, en total unos 1,35 M de números (~5,4 MB); puede guardarse, restaurarse y bifurcarse.
 
-El entrenamiento consta de 120.000 pasos desde cero sobre 1,97 mil millones de tokens (Muon + AdamW, schedule WSD, bf16, ~70 horas de computo en una RTX 3070 Laptop de 80 W), seguidos de 14.500 pasos de continuacion (0,24 mil millones de tokens) sobre tareas sinteticas cortas con perdida solo en la respuesta y un replay de ~110 millones de tokens del corpus original. Los datos base son 1,9 millones de documentos (9,4 GB de texto) provenientes de FineWeb-Edu, DCLM-baseline, Cosmopedia, FineMath y CodeSearchNet; la receta exacta del corpus nunca se registro, por lo que no puede reconstruirse byte a byte.
+El entrenamiento partió de cero con 120.000 pasos sobre 1,97B tokens (Muon + AdamW, schedule WSD, bf16, ~68 h de tiempo de paso en una RTX 3070 Laptop de 80 W), seguidos de 14.500 pasos de continuación sobre 0,24B tokens de tareas sintéticas cortas más un replay de ~127M tokens del corpus original, terminando con 5.000 pasos de solo respuesta. El corpus base son 1,9M de documentos y 9,6 GB de texto de FineWeb-Edu, DCLM-baseline, Cosmopedia, FineMath y CodeSearchNet; la receta exacta no se registró y no es reconstruible byte a byte. El autor documenta también resultados negativos (predicción multi-token, filtrado por sorpresa, cuatro optimizadores alternativos, rejection sampling y fine-tuning con mezcla de razonamiento). El tokenizador es un BPE a nivel de byte de 12k tokens con un dígito por token, embebido en los ficheros `.pt`.
 
 ## Capacidades
 
-- Generacion de texto en ingles sobre un modelo base sin ajuste de instrucciones.
-- Aritmetica corta: sumas y restas de 2-3 digitos con 68-88 % de acierto; productos superiores a 12x12 con 25 %; division con 30 %; suma de 4 digitos con 1 de cada 40.
-- Razonamiento de tareas cortas: 36 de 53 tareas fijas de evaluacion resueltas por coincidencia de subcadena en v3.1 (frente a 18 en v3).
-- Estado de conversacion persistente: el estado puede guardarse a fichero, restaurarse y bifurcarse (API `procai.state`, demo en `scripts/state_demo.py`).
-- Sin soporte de tool calling ni function calling.
-- Sin modo de razonamiento extendido, vision ni audio.
-- Sin capacidades multilingues: solo ingles.
-- Sin generalizacion de longitud: `27 + 35` se responde correctamente como `64`, pero el modelo no extrapola a operandos mas largos de los vistos en entrenamiento.
+- Generación de texto en inglés a nivel de modelo base, sin ajuste de instrucciones ni de seguridad.
+- Aritmética corta: suma y resta de 2 y 3 dígitos, multiplicaciones pequeñas, división exacta, sumas de tres términos y orden de operaciones, con precisión del 63 % en el conjunto de aritmética retenido.
+- Razonamiento y formato en tareas cortas: 36/53 en la suite ProcAI-53 (substring) y 34/53 cuando la primera cosa escrita debe ser la respuesta.
+- Estado de conversación de tamaño fijo (~5,4 MB) con capacidad de guardar, restaurar y bifurcar el estado, lo que permite conversaciones de longitud arbitraria con coste de memoria constante.
+- Recall exacto dentro de ~250 tokens y dentro de la ventana deslizante de 512.
+- No dispone de tool calling, function calling, capacidades de agente, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Investigacion en arquitecturas recurrentes eficientes: el modelo sirve como banco de pruebas reproducible para estudiar recurrencias lineales con compuertas frente a atencion, con codigo de entrenamiento y evaluacion publicados en el repositorio.
-- Inferencia en CPU de bajo coste: con ~60 tok/s en una sola conversacion y ~1.500 tok/s en lote (B=128) en un i7-11800H, encaja en escenarios de generacion de texto donde no hay GPU disponible.
-- Procesamiento de documentos muy largos con estado fijo: un prompt de 1M de tokens se prellena en ~45 s en la GPU del portatil consumiendo menos de 1 GiB, lo que permite experimentar con flujos de lectura de documentos extensos aunque el recall mas alla de 500 tokens sea deficiente.
-- Demostraciones educativas de mecanismos de atencion y recurrencia: la separacion explicita entre bloques PGLR y bloques de atencion de ventana facilita explicar en clase que aporta cada mecanismo.
-- Pruebas de aritmetica basica controlada: util como baseline para medir cuanto aprende un modelo de 93M en sumas y restas de 2-3 digitos con tokenizacion digito a digito.
-- Experimentos de bifurcacion de estado: la capacidad de guardar y bifurcar el estado de conversacion permite explorar tecnicas de branching en generacion sin recalcular el prefijo.
-- Evaluacion de tecnicas de entrenamiento descartadas: el repositorio conserva los experimentos fallidos (prediccion multi-token, filtrado por sorpresa, cuatro optimizadores alternativos, rejection sampling y fine-tuning con mezcla de razonamiento), utiles como referencia negativa.
+- Investigación en arquitecturas no transformer: el modelo sirve como línea base reproducible para comparar recurrencias lineales con compuertas frente a transformers de tamaño similar en tareas acotadas, con código de entrenamiento y evaluación público.
+- Inferencia en CPU y dispositivos de bajos recursos: con ~100 tok/s en un i7-11800H y pesos de 187 MB en bf16, es adecuado para entornos sin GPU donde el coste de memoria debe ser constante.
+- Evaluación de estado fijo y bifurcación de conversaciones: la posibilidad de guardar, restaurar y bifurcar el estado de ~5,4 MB permite experimentar con ramificación de diálogos y checkpoints de conversación sin crecer en memoria.
+- Benchmark de aritmética de dígitos: el tokenizador con un dígito por token y el conjunto retenido de 400 problemas lo convierten en una prueba controlada para medir aprendizaje de aritmética corta en modelos pequeños.
+- Estudio de currículos de fine-tuning: la comparación entre v3 y v3.1 documenta el efecto de pasos de continuación con pérdida enmascarada y pasos de solo respuesta (+18 puntos en aritmética retenida en 5.000 pasos).
+- Docencia y divulgación: el cuaderno de laboratorio público, incluidos los resultados negativos, sirve para ilustrar el coste real de entrenar un modelo desde cero y qué técnicas no funcionaron.
 
 ## Benchmarks y rendimiento
 
-| Metrica | v3 base | v3.1 |
+Resultados declarados por el autor (no verificados):
+
+| Tarea | v3 base | v3.1 |
 |---|---|---|
-| 53 tareas fijas (`eval_reason.py`), coincidencia de subcadena | 18/53 | 36/53 |
-| Mismas tareas, la primera salida debe ser la respuesta | 15/53 | 34/53 |
-| Aritmetica retenida (400 problemas nunca vistos) | 9 (2 %) | 252 (63 %) |
-| Perdida en texto sin digitos | 2,234 | 2,283 (+5 % perplejidad) |
+| ProcAI-53, substring (/53) | 18/53 | 36/53 |
+| ProcAI-53, límite de palabra (/53) | 17/53 | 36/53 |
+| ProcAI-53, primera respuesta (/53) | 15/53 | 34/53 |
+| Aritmética retenida (400 problemas) | 9 (2 %) | 252 (63 %) |
+| Pérdida en texto sin dígitos | 2,234 | 2,283 (+5 % perplejidad) |
 
-Rendimiento medido en i7-11800H + RTX 3070 Laptop:
+Desglose de la aritmética retenida por niveles (40 problemas cada uno): suma/resta de 2 dígitos 27/35, de 3 dígitos 27/29, multiplicación por <=12 28, por <=25 10, división exacta 12, suma de tres términos 23, orden de operaciones 22, problemas verbales de dos pasos 39, suma de 4 dígitos 1.
 
-| Escenario | CPU | GPU |
-|---|---|---|
-| Una conversacion | ~60 tok/s | ~180 tok/s |
-| En lote (B=128) | ~1.500 tok/s | ~12.000 tok/s |
-| Prefill de 1M tokens | ~7 min | ~45 s, menos de 1 GiB |
+Velocidad medida (i7-11800H + RTX 3070 Laptop): ~100 tok/s en CPU y ~340 tok/s en GPU para una conversación.
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: menos de 1 GiB para el prefill de 1M tokens en GPU; los pesos bf16 ocupan 187 MB y los fp32 373 MB.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de memoria; el autor lo entreno y probo en una RTX 3070 Laptop de 8 GB. Cabe holgadamente en GTX 1650, RTX 3050, RTX 4060 y superiores.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna e incluso en iGPU con suficiente memoria compartida.
-- Opciones de despliegue: el modelo usa codigo personalizado (`custom-code`) y se carga con `torch.load`; no hay soporte publicado para vLLM, llama.cpp, Ollama ni TGI. El repositorio incluye `chat.py` como punto de entrada.
-- Latencia y throughput: ~60 tok/s en CPU de una conversacion, ~180 tok/s en GPU; ~1.500 tok/s (CPU) y ~12.000 tok/s (GPU) en lote de 128.
+- VRAM estimada: los pesos ocupan 373 MB en fp32 y 187 MB en bf16; el estado de conversación añade ~5,4 MB.
+- GPU recomendadas: cualquier GPU con al menos ~1 GB de VRAM libre; el autor entrenó e infirió en una RTX 3070 Laptop de 80 W.
+- Cabe holgadamente en GPU de consumo (RTX 3060, RTX 4090, etc.) y también ejecuta en CPU.
+- Opciones de despliegue: no hay soporte de `from_pretrained`, vLLM, llama.cpp, Ollama ni TGI; el repositorio de GitHub es la API y se usa con `torch.load(path, weights_only=True)` y los scripts `chat.py`, `eval_reason.py` y `scripts/eval_arith.py`.
+- Latencia y throughput: ~100 tok/s en CPU (i7-11800H) y ~340 tok/s en GPU (RTX 3070 Laptop).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Arquitectura | Licencia | Notas |
-|---|---|---|---|---|---|
-| ProcAI v3.1 | 93M | Ventana 512, estado fijo para prompts largos | Hibrida PGLR + atencion ventana | Apache 2.0 | Base, solo ingles, sin benchmarks estandar |
-| GPT-2 small | 124M | 1.024 | Transformer | MIT | Referencia clasica de modelos pequenos en ingles |
-| Qwen2.5-0.5B | 494M | 32.768 | Transformer | Apache 2.0 | Mayor capacidad, ajuste de instrucciones disponible |
-| SmolLM2-135M | 135M | 8.192 | Transformer | Apache 2.0 | Entrenado en varios billones de tokens, con version instruct |
-
-La comparacion directa es dificil porque ProcAI v3.1 no publica resultados en benchmarks estandar y su proposito es la investigacion arquitectonica, no la competicion en tareas. Frente a GPT-2 small o SmolLM2-135M, ofrece un estado de generacion de tamano constante y un coste por token independiente de la longitud, pero con menor conocimiento factual y sin ajuste de instrucciones.
+No se dispone de comparativas publicadas con modelos de la misma categoría en la información proporcionada. Como referencia de tamaño, un modelo transformer de ~90-100 M de parámetros tendría un contexto fijo típico de 2k-8k tokens y requeriría una caché KV que crece con la longitud, frente al estado fijo de ~5,4 MB de ProcAI v3.1; sin embargo, no hay datos de rendimiento comparables disponibles.
 
 ## Limitaciones y advertencias
 
-- Modelo base sin ajuste de seguridad ni de instrucciones: no debe desplegarse como asistente sin capas adicionales.
-- Solo ingles; no hay soporte multilingue.
-- El recall mas alla de ~500 tokens no funciona: la ventana de atencion es de 512 y las recurrencias puras no compensan la perdida.
-- Perplejidad un 5 % superior a la version v3 en texto ordinario, como coste del ajuste en tareas sinteticas.
-- Aritmetica limitada a operandos cortos: sin generalizacion de longitud ni a productos grandes o divisiones.
-- Los hechos que el modelo no aprendio durante el entrenamiento permanecen incorrectos; riesgo alto de alucinacion en conocimiento factual.
-- La receta exacta del corpus de entrenamiento no se registro y no puede reconstruirse; los datasets de origen tienen licencias distintas (algunos con acceso restringido) que no se aclararon individualmente antes de la publicacion, lo que supone un riesgo legal para uso comercial pese a la licencia Apache 2.0 del modelo.
-- Requiere codigo personalizado para cargar y ejecutar; no hay integracion con los runners de inferencia habituales.
+- Modelo base sin ajuste de instrucciones ni de seguridad: no debe usarse como asistente, para responder deberes ni para búsqueda de hechos.
+- Riesgo alto de alucinación y de respuestas incorrectas fuera de tareas aritméticas cortas; el propio autor lo declara fuera de alcance para cualquier caso donde la corrección importe.
+- Solo inglés; no hay capacidades multilingües.
+- Recall exacto limitado a ~250 tokens; más allá depende de la ventana deslizante de 512 y del estado recurrente, con pérdida de fidelidad.
+- La aritmética aprendida es corta: suma de 4 dígitos solo 1/40 y multiplicación por <=25 10/40; el 63 % global no se traslada a operandos más grandes.
+- El corpus de entrenamiento no se registró con receta exacta, por lo que el entrenamiento no es reproducible byte a byte.
+- Pesos en formato `.pt` personalizado sin soporte en ecosistemas estándar (Transformers, vLLM, llama.cpp), lo que limita su integración en producción.
+- Los resultados de benchmarks son declarados por el autor y no están verificados.
+- Licencia Apache-2.0 para los pesos y MIT para el código del repositorio; no se documentan restricciones adicionales de uso comercial.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/MirecekVan/procai-v3-1
-- Repositorio GitHub: https://github.com/mirecekvan/procai
-- Documentacion de arquitectura: https://github.com/mirecekvan/procai/blob/main/docs/ARCHITECTURE.md
-- Plan de razonamiento: https://github.com/mirecekvan/procai/blob/main/docs/REASONING_PLAN.md
-- Ideas y experimentos descartados: https://github.com/mirecekvan/procai/blob/main/docs/ideas.md
+- Repositorio de código, entrenamiento y evaluaciones: https://github.com/mirecekvan/procai
+- Demo de estado: `scripts/state_demo.py` en el repositorio
+- Documento de resultados negativos: `docs/ideas.md` en el repositorio

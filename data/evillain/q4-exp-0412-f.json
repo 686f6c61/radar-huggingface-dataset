@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "Evillain/q4-exp-0412-f",
+  "slug": "evillain-q4-exp-0412-f",
+  "author": "Evillain",
+  "url": "https://huggingface.co/Evillain/q4-exp-0412-f",
+  "created_at": "2026-12-15T23:51:13.000Z",
+  "updated_at": "2026-12-17T06:41:03.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "qwen4_moe",
+    "license:apache-2.0",
+    "humming",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 16,
+  "trending_score": 0,
+  "parameters": 29644171923,
+  "parameters_human": "29.64B",
+  "storage_bytes": 152813896022,
+  "storage_human": "152.8 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

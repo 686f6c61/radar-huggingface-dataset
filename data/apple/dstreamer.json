@@ -44,14 +44,14 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "Apple (France)",
-      "url": "https://www.apple.com/fr/",
-      "snippet": "Tout l’univers Apple, avec les iPhone, iPad, Apple Watch, Mac et Apple TV. Ainsi que les accessoires, le divertissement et notre …Read more"
-    },
-    {
       "title": "Apple",
       "url": "https://www.apple.com/",
-      "snippet": "Discover the innovative world of Apple and shop everything iPhone, iPad, Apple Watch, Mac, and Apple TV, plus explore …Read more"
+      "snippet": "Discover the innovative world of Apple and shop everything iPhone, iPad, Apple Watch, Mac, and Apple TV, plus explore …"
+    },
+    {
+      "title": "Apple (France)",
+      "url": "https://www.apple.com/fr/",
+      "snippet": "Tout l’univers Apple, avec les iPhone, iPad, Apple Watch, Mac et Apple TV. Ainsi que les accessoires, le divertissement et notre …"
     },
     {
       "title": "Gérer le compte Apple",
@@ -66,7 +66,7 @@
     {
       "title": "iCloud",
       "url": "https://www.icloud.com/",
-      "snippet": "Log in to iCloud to access your photos, mail, notes, documents and more. Sign in with your Apple Account or create a new account …Read more"
+      "snippet": "Log in to iCloud to access your photos, mail, notes, documents and more. Sign in with your Apple Account or create a new account …"
     }
   ]
 }

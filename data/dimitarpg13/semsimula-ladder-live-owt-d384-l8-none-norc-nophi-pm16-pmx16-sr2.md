@@ -2,121 +2,103 @@
 
 ## Resumen
 
-El modelo `semsimula-ladder-live-owt-d384-l8-none-norc-nophi-pm16-pmx16-sr2` es un modelo de lenguaje de investigación desarrollado por el autor independiente dimitarpg13 dentro del proyecto SemSimula. Se trata de un modelo de generación de texto en inglés que abandona la arquitectura transformer convencional en favor de un enfoque de "modelo de lenguaje conservativo" basado en mecánica lagrangiana y potenciales escalares, con integración exacta de un flujo amortiguado. Con 76,6 millones de parámetros y ocho capas, está entrenado sobre OpenWebText con un presupuesto de 532,48 millones de tokens.
+`semsimula-ladder-live-owt-d384-l8-none-norc-nophi-pm16-pmx16-sr2` es un modelo de lenguaje de investigación de 76,6 millones de parámetros desarrollado por el autor de Hugging Face `dimitarpg13` dentro de la familia SemSimula. No es un transformer: se trata de un modelo de lenguaje conservativo basado en mecánica lagrangiana y potencial escalar, con integración exacta de flujo amortiguado (BAOAB) y sin mecanismo de atención. Esta variante concreta corresponde a la generación 3 del "ladder study" del autor y añade 16 pozos de modo Poisson (PMX-K16) a un núcleo conservativo de ocho capas.
 
-El modelo forma parte de un "estudio de escalera" (ladder study) pre-registrado en el que se comparan variantes con y sin pozos de potencial (Poisson-mode wells) a distintas profundidades, manteniendo constantes datos, semilla, horario y tamaño de lote. La variante que nos ocupa integra 16 pozos de modo Poisson en el flujo amortiguado sobre el núcleo conservativo de ocho capas, y constituye la "Generación 3" del proyecto.
+El modelo se entrenó sobre OpenWebText con un presupuesto exacto de 532.480.000 tokens (32.500 pasos × 32 × 512), el mismo corpus, tokenizador y lotes de validación que el resto de modelos de la escalera experimental, lo que permite comparaciones pareadas por paso. Su relevancia es fundamentalmente científica: sirve para medir el efecto de componentes arquitectónicos concretos (profundidad, pozos de modo, fuerza de pares enrutada) sobre la perplejidad, no como modelo de producción.
 
-Su relevancia es fundamentalmente investigadora: explora si la física de segundo orden y las geometrías riemannianas (métricas de Jacobi, geodésicas) pueden ofrecer alternativas viables a la atención, midiendo el efecto de cada mecanismo con comparaciones emparejadas por paso. No está pensado para uso en producción, sino como evidencia empírica sobre arquitecturas no-transformer y modelos basados en energía.
+El resultado declarado por el autor es una perplejidad de validación de 48,55 en bloques de 512 tokens, un 1,46 % mejor que la variante sin pozos de ocho capas (SR2-NP-L8, 49,27) y un 10,44 % mejor que la variante de dos capas con pozos (54,21). Frente a un GPT-2 emparejado en ancho, profundidad y parámetros, el modelo conservativo queda un 10,17 % por detrás (44,07 frente a 48,55).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de lenguaje conservativo (no-transformer, sin atención), basado en mecánica lagrangiana, potencial escalar y flujo amortiguado con integrador exacto (BAOAB); registros de modo Poisson |
-| Parámetros totales | 76.600.361 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible; el bloque de entrenamiento y evaluación es de 512 tokens |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | Modelo de lenguaje conservativo no transformer, sin atención, con potencial escalar lagrangiano, pozos de modo Poisson (16) e integrador exacto amortiguado BAOAB |
+| Parametros totales | 76.600.361 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (entrenado y evaluado con bloques de 512 tokens) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | no disponible (librería pytorch; repositorio de 1,2 GB) |
+| Formato de pesos | Pesos PyTorch (librería `pytorch`); tamaño del repositorio 1,2 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un modelo conservativo de segundo orden sin atención ni fuerza de par enrutada ("no-pair-force"), con un flujo de modo rígido amortiguado exacto ("exact damped stiff-mode flow"). Sobre este núcleo de ocho capas se integran exactamente 16 pozos de modo Poisson ("Poisson-mode wells"), compartidos entre capas, con profundidad configurada por capa. El modelo emplea mecánica lagrangiana con potencial gaussiano anisotrópico, integración BAOAB y geometría riemanniana (geodésicas y métrica de Jacobi). Los 6.304 parámetros adicionales respecto al núcleo sin pozos corresponden a los centros de los 16 modos (6.144), una profundidad por modo y capa (128) y una anchura y semivida por modo (32).
+El modelo pertenece a la familia SemSimula de "conservative language models": en lugar de la autoatención de un transformer, modela la dinámica del estado oculto mediante mecánica lagrangiana con un potencial escalar y fuerzas conservativas, integradas numéricamente con el esquema BAOAB (integrador de segundo orden para dinámica de Langevin). La variante `pm16-pmx16` incorpora 16 pozos de modo Poisson ("Poisson-mode wells") integrados de forma exacta en el flujo amortiguado, compartidos entre capas y con una profundidad por modo y capa. El modelo no usa fuerza de pares enrutada (`no-pair-force`, `norc`) ni componente `phi` (`nophi`), y emplea métrica de Jacobi sobre geometría riemanniana según las etiquetas de la model card.
 
-El entrenamiento usa OpenWebText con un presupuesto exacto de 532.480.000 tokens (32.500 pasos × 32 × 512), idéntico en corpus, tokenizador, horario, lotes, tasa de aprendizaje y semilla que el resto de la escalera, lo que permite comparaciones emparejadas por paso. No se menciona RLHF ni DPO; el objetivo es modelado de lenguaje autorregresivo medido por perplejidad. El registro de salud de la ejecución indica ausencia de pasos omitidos y de disparos de watchdog o picos; la norma global del gradiente superó 1,0 en 4 de 662 pasos registrados (máximo 1,81 en el paso 18.800, recuperado de inmediato), con dos reanudaciones desde checkpoints con estado del optimizador y muestreador de lotes restaurados.
+El entrenamiento se realizó sobre `Skylion007/openwebtext` con exactamente 532.480.000 tokens (32.500 pasos, batch 32, secuencia 512), el mismo presupuesto que el resto de modelos de la escalera. La comparación con SR2-NP-L8 es pareada por paso (mismos lotes de evaluación): los pozos aportan una ventaja inicial del 5,5 % en el paso 1.500 (final del warm-up), se igualan en el paso 3.500 y mantienen una ventaja media de 0,0070 nats entre los pasos 5.500 y 21.000. El autor señala dos reanudaciones desde checkpoint (paso 13.160 y paso 25.625) con estado del optimizador y muestreador de lotes restaurados, sin pasos omitidos; la norma global del gradiente superó 1,0 en 4 de 662 pasos registrados (máximo 1,81 en el paso 18.800).
 
 ## Capacidades
 
 - Generación de texto autorregresiva en inglés (pipeline `text-generation`).
-- Modelado de lenguaje medido por perplejidad sobre OpenWebText.
-- Investigación de mecanismos: ablación emparejada de pozos de potencial y profundidad.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no; solo inglés.
-- Capacidades especiales: modo de física conservativa de segundo orden, integrador exacto, geometría riemanniana; sin atención.
-- Capacidades de visión, audio o "thinking mode": no disponible.
+- Modelado de lenguaje y evaluación de perplejidad sobre OpenWebText.
+- Inferencia con pesos PyTorch; no se declara soporte de `generate()` estándar de transformers ni de formatos GGUF.
+- No se declara soporte de tool calling, function calling ni agentes.
+- No se declara modo de razonamiento extendido, visión, audio ni capacidades multimodales.
+- Capacidad multilingüe limitada al inglés según el campo `language`.
 
 ## Casos de uso
 
-- Investigación en arquitecturas no-transformer: sirve como punto de comparación controlado para estudiar si los mecanismos de física conservativa pueden sustituir a la atención en modelado de lenguaje, gracias a su presupuesto de tokens y configuración idénticos a los del resto de la escalera.
-- Ablación de mecanismos: permite aislar el efecto de los pozos de potencial (16 modos) frente al núcleo sin pozos, comparando curvas de perplejidad emparejadas por paso.
-- Estudio de escalado en profundidad: al existir variantes de 2 y 8 capas con y sin pozos, se usa para medir cómo interactúan profundidad y mecanismos de potencial a presupuesto de tokens fijo.
-- Reproducibilidad de experimentos pre-registrados: su configuración fija (semilla, horario, lotes) lo hace adecuado como referencia para replicar resultados de la Generación 3.
-- Enseñanza de modelos basados en energía: ilustra de forma concreta la implementación de un modelo de lenguaje lagrangiano con integrador BAOAB y potencial gaussiano anisotrópico.
-- Evaluación de perplejidad en inglés sobre OpenWebText: útil para comparar familias de modelos pequeños (~76 M de parámetros) en la misma partición de validación y con los mismos lotes.
+- Investigación en arquitecturas alternativas al transformer: el modelo permite reproducir el "ladder study" del autor y medir el efecto aislado de los pozos de modo Poisson y de la profundidad con presupuesto de tokens fijo.
+- Ablaciones controladas de mecanismos: al compartir corpus, tokenizador, lotes de validación y semilla con SR2-NP-L8, sirve como brazo experimental para comparaciones pareadas por paso sin recalcular evaluaciones.
+- Estudio de modelos basados en energía y física: útil para investigadores que exploran modelos de lenguaje conservativos, integradores simplécticos y dinámica lagrangiana aplicada a secuencias.
+- Validación de esquemas de integración numérica: el integrador BAOAB con pozos exactos permite estudiar estabilidad, normas de gradiente y salud del entrenamiento en modelos pequeños.
+- Docencia y divulgación: con 76,6 M de parámetros y 1,2 GB de repositorio, es viable reproducir el entrenamiento y la evaluación en hardware de laboratorio.
+- Referencia de línea base en estudios de escalado de profundidad: los resultados a 2 y 8 capas con y sin pozos documentan cuándo un componente arquitectónico deja de aportar.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor (no verificados):
+Datos declarados por el autor en el `model-index` de la model card (no verificados):
 
-| Modelo | Capas | Pozos | Parámetros | PPL asentada (OpenWebText val., bloque 512) |
-|---|---:|---:|---:|---:|
-| **Este modelo (L8-PMX-K16-NP)** | 8 | 16 | 76.600.361 | **48,55** |
-| SR2-NP-L8 | 8 | 0 | 76.594.057 | 49,27 |
-| PMX-K16-NP | 2 | 16 | 76.440.514 | 54,21 |
-| SR2-NP | 2 | 0 | 76.434.307 | 58,51 |
-| GPT-2 FF14 emparejado | 8 | — | 76.614.144 | 44,07 |
-| GPT-2 W2 emparejado (mismo horario y LR) | 8 | — | 33.691.776 | 48,37 |
-| GPT-2 emparejado (cosine propio a 6e-4) | 8 | — | 33.691.776 | 49,81 |
-
-Comparación por pasos frente a SR2-NP-L8 (mismos lotes de evaluación):
-
-| Paso | Fase | SR2-NP-L8 | Este modelo | Brecha (nats) | Ratio |
+| Modelo | Capas | Pozos | Parámetros | PPL validación (bloque 512) | Diferencia frente a este modelo |
 |---|---:|---:|---:|---:|---:|
-| 500 | warm-up | 501,33 | 494,87 | −0,013 | 0,987 |
-| 1.500 | warm-up | 193,10 | 182,47 | −0,057 | 0,945 |
-| 3.500 | estable | 112,99 | 112,16 | −0,007 | 0,993 |
-| 5.000 | estable | 94,44 | 94,78 | +0,004 | 1,004 |
-| 10.000 | estable | 70,30 | 70,33 | +0,000 | 1,000 |
-| 20.000 | estable | 58,76 | 57,57 | −0,021 | 0,980 |
-| 25.000 | decay | 55,06 | 54,24 | −0,015 | 0,985 |
-| 30.000 | decay | 49,34 | 48,52 | −0,017 | 0,983 |
-| Asentada (31.500–32.500) | — | 49,27 | 48,55 | −0,015 | 0,985 |
+| Este modelo (L8-PMX-K16-NP) | 8 | 16 | 76.600.361 | 48,55 | — |
+| SR2-NP-L8 | 8 | 0 | 76.594.057 | 49,27 | −1,46 % |
+| PMX-K16-NP | 2 | 16 | 76.440.514 | 54,21 | −10,44 % |
+| SR2-NP | 2 | 0 | 76.434.307 | 58,51 | −17,02 % |
+| GPT-2 emparejado FF14 | 8 | — | 76.614.144 | 44,07 | +10,17 % |
+| GPT-2 emparejado W2 (mismo schedule y LR) | 8 | — | 33.691.776 | 48,37 | +0,37 % |
+| Brazo gpt2-matched (cosine propio a 6e-4) | 8 | — | 33.691.776 | 49,81 | −2,53 % |
 
-Notas del autor: la PPL asentada es la media de las últimas tres evaluaciones (48,57; 48,69; 48,39); la mejor fue 46,75 en el paso 31.000. Los pozos reducen la perplejidad un 7,35% a dos capas y un 1,46% a ocho; la profundidad la reduce un 15,8% sin pozos y un 10,4% con ellos.
+La métrica "settled" es la media de las tres últimas evaluaciones (48,57; 48,69; 48,39). El mejor valor registrado fue 46,75 en el paso 31.000, atribuido por el autor a los lotes de evaluación y no a una mejora del modelo. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; con ~76,6 M de parámetros en fp32 el peso ocupa unos 0,3 GB, y en fp16/bf16 unos 0,15 GB, más estados del integrador y activaciones.
-- GPU recomendadas: no especificadas por el autor; por tamaño, cualquier GPU consumer moderna (RTX 3060 o superior) debería alojar los pesos en memoria.
-- Cabe en GPU consumer: sí, por tamaño de parámetros; sin datos de latencia oficiales.
-- Opciones de despliegue: la model card solo declara `pytorch`; no se mencionan vLLM, llama.cpp, Ollama ni TGI, y al ser una arquitectura no-transformer es improbable que esos motores la soporten sin trabajo específico.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en FP32: aproximadamente 0,31 GB solo de pesos (76,6 M × 4 bytes), más estados de activación; en FP16/BF16, unos 0,15 GB de pesos.
+- Cabe en cualquier GPU de consumo actual (RTX 3060, RTX 4090, etc.) e incluso en CPU; el repositorio completo ocupa 1,2 GB.
+- GPU recomendadas: no se especifican; por tamaño, cualquier GPU con al menos 2 GB de VRAM es suficiente para inferencia en precisión reducida.
+- Opciones de despliegue: los pesos son PyTorch; no se declara soporte de vLLM, llama.cpp, Ollama ni TGI, y al no ser un transformer es improbable que funcionen sin adaptación.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | PPL (OpenWebText val.) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | PPL OpenWebText (bloque 512) | Licencia | Disponibilidad |
 |---|---:|---|---:|---|---|
-| Este modelo (L8-PMX-K16-NP) | 76,6 M | bloque 512 | 48,55 | CC-BY-4.0 | Hugging Face |
-| SR2-NP-L8 (misma familia, sin pozos) | 76,6 M | bloque 512 | 49,27 | CC-BY-4.0 | Hugging Face |
-| GPT-2 FF14 emparejado (misma anchura y profundidad) | 76,6 M | bloque 512 | 44,07 | no disponible | Hugging Face |
-| GPT-2 W2 emparejado (mismo horario y LR) | 33,7 M | bloque 512 | 48,37 | no disponible | Hugging Face |
+| Este modelo (L8-PMX-K16-NP) | 76,6 M | No disponible | 48,55 | CC-BY-4.0 | Hugging Face |
+| SR2-NP-L8 | 76,6 M | No disponible | 49,27 | No disponible | Hugging Face |
+| GPT-2 emparejado FF14 | 76,6 M | No disponible | 44,07 | No disponible | Hugging Face |
+| GPT-2 emparejado W2 | 33,7 M | No disponible | 48,37 | No disponible | Hugging Face |
 
-Comparación con modelos de propósito general de tamaño similar: no disponible en la información proporcionada.
+La comparación relevante es interna a la escalera del autor: frente al GPT-2 emparejado en parámetros, el modelo conservativo queda un 10,17 % por detrás en perplejidad, y frente a un GPT-2 de menos de la mitad de parámetros (33,7 M) queda prácticamente empatado (+0,37 %). No se dispone de comparación con modelos de la misma categoría (modelos conservativos o basados en energía) fuera de esta familia.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación, no de producción: no hay evidencia de uso en aplicaciones reales ni de robustez fuera de la distribución de OpenWebText.
-- Solo inglés; sin capacidades multilingües declaradas.
-- Longitud de contexto no especificada; el entrenamiento y la evaluación usan bloques de 512 tokens.
-- Riesgo de alucinación: no evaluado; al ser un modelo de 76 M de parámetros y 0,53 B de tokens, su calidad de generación es limitada.
-- Sesgos: no documentados; OpenWebText hereda los sesgos del contenido web filtrado por enlaces de Reddit.
-- Licencia CC-BY-4.0: permite uso comercial con atribución, pero conviene revisar las condiciones del dataset de origen.
-- Resultados de benchmarks declarados por el autor y marcados como no verificados.
-- Sin soporte documentado en motores de inferencia estándar (vLLM, llama.cpp, TGI) por su arquitectura no-transformer.
-- El autor indica que a ocho capas los pozos aportan poco (1,46% frente a 7,3% a dos capas); no debe interpretarse como una mejora generalizable a mayor profundidad o mayor presupuesto de tokens.
-- No hay modelo con estos pozos entrenado más allá de 0,53 B de tokens; la comparación a 2,13 B solo existe para la variante sin pozos.
+- Modelo de investigación: no está pensado para uso en producción ni para aplicaciones de usuario final.
+- Solo inglés; no se declara soporte multilingüe.
+- Perplejidad de 48,55 en OpenWebText, claramente por detrás de un GPT-2 emparejado (44,07), lo que indica menor calidad de modelado del lenguaje.
+- Riesgo de alucinación no evaluado; no hay benchmarks de tareas downstream (razonamiento, código, matemáticas).
+- No se declara soporte de tool calling, agentes ni formatos de despliegue estándar (GGUF, vLLM, TGI), lo que dificulta su integración.
+- La licencia CC-BY-4.0 permite uso comercial con atribución, pero el modelo se distribuye sin garantías y con métricas no verificadas (`verified: false`).
+- El resultado "settled" depende de los lotes de evaluación compartidos con la escalera; el autor advierte de que el mejor valor (46,75) es un artefacto de lote, no una mejora real.
+- Los pozos de modo Poisson aportan poco a ocho capas (1,46 %) frente a dos capas (7,35 %); no hay modelos con pozos entrenados más allá de 0,53B tokens, por lo que su comportamiento a mayor escala es desconocido.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l8-none-norc-nophi-pm16-pmx16-sr2
-- Núcleo sin pozos SR2-NP-L8: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l8-none-norc-nophi-sr2
-- Variante de dos capas con pozos PMX-K16-NP: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-nophi-pm16-pmx16-sr2
-- Variante de dos capas sin pozos SR2-NP: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-nophi-sr2
-- SR2-NP-L8-2B (2,13 B tokens, sin pozos): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l8-none-norc-nophi-sr2-2b
-- GPT-2 FF14 emparejado: https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-gpt2-matched-ff14
-- GPT-2 emparejado (2 capas): https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-gpt2-matched
-- Colección Generación 3: https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-cfc-baoab-live-gradients-6abf371ea3c83f127057020c
+- SR2-NP-L8 (variante sin pozos, 8 capas): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l8-none-norc-nophi-sr2
+- PMX-K16-NP (variante con pozos, 2 capas): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-nophi-pm16-pmx16-sr2
+- SR2-NP (variante sin pozos, 2 capas): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-nophi-sr2
+- SR2-NP-L8-2B (entrenado a 2,13B tokens): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l8-none-norc-nophi-sr2-2b
+- GPT-2 emparejado FF14: https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-gpt2-matched-ff14
+- Brazo gpt2-matched: https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-gpt2-matched
+- Colección Gen 3: https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-cfc-baoab-live-gradients-6abf371ea3c83f127057020c
 - Dataset OpenWebText: https://huggingface.co/datasets/Skylion007/openwebtext

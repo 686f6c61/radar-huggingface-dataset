@@ -2,68 +2,62 @@
 
 ## Resumen
 
-Recurrent Diffusion Arithmetic es una coleccion de checkpoints de investigacion en PyTorch publicada por el autor FloorIsAwake (vinculado al repositorio FloorIsGround/research-papers) para estudiar como distintas arquitecturas y objetivos de entrenamiento afrontan la aritmetica modular exacta. El modelo no es un LLM de proposito general, sino un banco de experimentos de pequena escala (entre 3,6 y 8,0 millones de parametros) disenado para medir generalizacion de longitud: entrenado con modulos de ancho de bits entre 8 y 16, se evalua en cero disparos sobre anchos mayores (`w=32`) y sobre cadenas de acarreo adversariales de 64 bits con 48 bits de acarreo.
+Recurrent Diffusion Arithmetic es un conjunto de checkpoints de investigación publicados por FloorIsAwake (repositorio FloorIsGround/research-papers) que acompañan al artículo *Recurrent Depth Versus Discrete Diffusion for Exact Modular Arithmetic, Long Carries, and Composed Elliptic-Curve Operations*. No es un modelo de lenguaje generalista: es una familia de modelos pequeños (entre 3,6 y 8,0 millones de parámetros) entrenados específicamente para resolver aritmética modular exacta, cadenas de acarreo adversarias y composición de operaciones sobre curvas elípticas.
 
-La propuesta tecnica combina un transformer recurrente con pesos compartidos ("looped transformer") y un objetivo de difusion discreta enmascarada. El nucleo recurrente incluye bloques con convolucion corta con compuerta (`k=5`) y atencion con sesgos ALiBi direccionales (LSB/MSB/global), con un residuo de ancla de bucle. Se comparan variantes con y sin convolucion corta, con y sin comparticion de pesos, y con distintos objetivos (difusion con autocorreccion T2T, suma directa y solo mascara).
+La propuesta técnica combina un transformer recurrente con pesos compartidos ("looped transformer") y difusión discreta enmascarada sobre tokens de bits, con el objetivo de estudiar la generalización en longitud (extrapolación a anchos de bit `w=32` y a aritmética de 256 bits sobre secp256k1) a partir de entrenamiento únicamente en moduli primos de 8 a 16 bits. El repositorio incluye además ablaciones controladas (sin short-conv, no recurrente, con embedding de paso limitado) y semillas múltiples para separar el efecto de la arquitectura del de la inicialización.
 
-Su relevancia es acotada pero clara: sirve como referencia reproducible para investigadores interesados en razonamiento algoritmico exacto, generalizacion fuera de distribucion en longitud y en el papel del "recurrent depth" frente a la difusion discreta. No esta pensado para despliegue en produccion ni para tareas de lenguaje natural.
+Su relevancia es metodológica: ofrece un banco de pruebas reproducible y de bajo coste computacional para estudiar si la profundidad recurrente o la difusión discreta son el ingrediente que habilita la extrapolación exacta en tareas aritméticas, un problema abierto en el razonamiento de modelos neuronales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Looped transformer (nucleo recurrente con pesos compartidos) con preludio Gated ShortConv y atencion ALiBi direccional; variantes ablatadas sin convolucion corta y sin comparticion de pesos |
-| Parametros totales | 3.649.664 (Full_LoopedCarry), 3.650.688 (ClampedStepEmb), 3.841.856 (NoShortConv), 7.982.912 (NonLooped) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (checkpoints en BF16 PyTorch) |
-| Idiomas soportados | no disponible (modelo aritmetico, sin capacidad de lenguaje natural) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (PyTorch) |
+| Arquitectura | Transformer recurrente con pesos compartidos (looped transformer) con preludio Gated ShortConv y bloques GatedShortConvBlock + ALiBiAttentionBlock direccional (slopes LSB/MSB/global); variantes con y sin short-conv y no recurrentes |
+| Parametros totales | 3.649.664 (`Full_LoopedCarry`), 3.650.688 (`Ablation_ClampedStepEmb`), 3.841.856 (`Ablation_NoShortConv`), 7.982.912 (`Ablation_NonLooped`) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (la tarea opera sobre cadenas de bits de ancho variable `w`; se evalúa hasta `w=32` y 256 bits) |
+| Tipos de cuantizacion | No disponible (checkpoints en BF16 para entrenamiento; no se documentan cuantizaciones) |
+| Idiomas soportados | No aplica (modelo aritmético, no lingüístico) |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (PyTorch, `library_name: pytorch`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se articula en torno a `LoopedCarryDiffusion`: un preludio con convolucion corta con compuerta (`k=5`) seguido de un nucleo recurrente con pesos compartidos compuesto por `GatedShortConvBlock` y `ALiBiAttentionBlock` con pendientes direccionales para LSB, MSB y contexto global. Se anade un residuo de ancla de bucle y ruido de bucle (`loop_noise_std=0.02`), sin embedding de paso. Las variantes ablatadas eliminan la convolucion corta (`use_short_conv=False`), eliminan la comparticion de pesos (`use_loop_sharing=False`, cuatro nucleos no compartidos, `K=4`) o introducen un embedding de paso recortado a cuatro filas (`min(step, 3)`).
+El núcleo de `Full_LoopedCarry` es un `LoopedCarryDiffusion`: un preludio con `ShortConv` con puerta (`k=5`) seguido de un núcleo recurrente con pesos compartidos que alterna `GatedShortConvBlock` y `ALiBiAttentionBlock` con pendientes direccionales (LSB, MSB y global), más una residual de anclaje de bucle ("loop anchor residual") y ruido de bucle `loop_noise_std=0.02`, sin embedding de paso. Las ablaciones eliminan el short-conv (`use_short_conv=False`), descomparten los pesos en 4 núcleos de profundidad fija (`use_loop_sharing=False`, `K=4`) o añaden un `step_emb` aprendible de 4 filas con clamp `min(step, 3)`.
 
-El entrenamiento se realizo estrictamente sobre modulos primos disjuntos con anchos de bits `W in {8, 10, 12, 14, 16}`, durante 5.500 pasos, con `batch_size=256`, optimizador AdamW con `lr=8e-4` y precision CUDA BF16. La seleccion de checkpoints se hizo sobre primos de validacion (`val12`/`val16`). El objetivo principal `diffusion_t2t` combina difusion discreta enmascarada (25% de entrada totalmente enmascarada y 75% con `t ~ U(0.05, 1.0)`) con autocorreccion sobre tokens visibles T2T (`self_correct_prob=0.25`) y supervision profunda en el bucle (0,3 intermedios + 0,7 final). Los controles `direct_sum` y `mask_only` igualan digest de parametros iniciales y flujo de batches por par (arquitectura, semilla).
+El entrenamiento se realizó estrictamente sobre moduli primos disjuntos de ancho de bit `W in {8, 10, 12, 14, 16}`, durante 5.500 pasos con `batch_size=256`, optimizador AdamW con `lr=8e-4` y CUDA BF16, seleccionando checkpoints únicamente sobre primos de validación (`val12`/`val16`). Se comparan tres objetivos: `diffusion_t2t` (difusión discreta enmascarada con 25% de todo-máscara y 75% con `t ~ U(0.05, 1.0)`, autocorrección de tokens visibles con `self_correct_prob=0.25` y supervisión profunda de bucle 0,3 intermedio / 0,7 final), `direct_sum` (control de entropía cruzada sobre todos los bits con entrada siempre todo-MASK, con digest inicial de parámetros y flujo de batches idénticos por arquitectura y semilla) y `mask_only` (difusión enmascarada sin corrupción de tokens visibles, `self_correct_prob=0.0`).
 
 ## Capacidades
 
-- Aritmetica modular exacta: suma (`add_mod`), resta (`sub_mod`) y doble suma modular (`dbl_add_mod`) sobre modulos primos.
-- Generalizacion de longitud en cero disparos: entrenado con `W` hasta 16, evaluado con exito en `w=32` (100% en la mayoria de variantes con `K=6`).
-- Cadenas de acarreo adversariales: evaluacion en `w64_L48` con `K=24` iteraciones, con tasas de acierto entre el 11,3% y el 94,9% segun variante.
-- Composicion de operaciones de curva eliptica (secp256k1, 256 bits) con jacobiano directo suministrado, con tasas de acierto en cero disparos entre el 28,7% y el 78,5%.
-- Difusion discreta con autocorreccion de tokens visibles (T2T) y supervision profunda del bucle.
-- No soporta tool calling, function calling, agentes, vision, audio ni capacidades multilingues.
-- No dispone de modo de razonamiento conversacional ni de generacion de texto libre.
+- Aritmética modular exacta con extrapolación de ancho: `add_mod`, `sub_mod` y `dbl_add_mod`, con precisión del 100,0% en zero-shot a `w=32` con `K=6` bucles para `Full_LoopedCarry`.
+- Cadenas de acarreo adversarias (`Adv w64_L48`, `K=24` en modelos con bucle o `K=4` en el no recurrente), con tasas de acierto del 48,4% en la configuración principal.
+- Composición de operaciones sobre curvas elípticas: evaluación zero-shot de aritmética de 256 bits sobre secp256k1 con Jacobiano directo suministrado, con resultados entre el 33,0% y el 78,5% según semilla y objetivo.
+- Difusión discreta enmascarada con autocorrección de tokens visibles (objetivo `diffusion_t2t`).
+- Profundidad recurrente ajustable en inferencia mediante el número de bucles `K` (evaluado con `K=4` y `K=6`).
+- No dispone de generación de lenguaje, tool calling, capacidades de agente, visión ni audio: es un modelo de dominio cerrado orientado a tareas aritméticas.
 
 ## Casos de uso
 
-- Investigacion en generalizacion de longitud: el modelo permite estudiar si una arquitectura recurrente con difusion discreta extrapola de `W<=16` a `w=32` en tareas aritmeticas exactas, comparando variantes con y sin comparticion de pesos.
-- Estudio del papel del acarreo en redes neuronales: las cadenas adversariales `w64_L48` con `K=24` sirven para medir como distintas arquitecturas propagan informacion de acarreo a lo largo de 48 bits.
-- Referencia reproducible para ablaciones controladas: los pares `direct_sum` y `mask_only` con digest de parametros identico permiten aislar el efecto del objetivo de entrenamiento sin confundirlo con la inicializacion.
-- Analisis de comparticion de pesos: comparar `Full_LoopedCarry` (3,6 M) frente a `Ablation_NonLooped` (8,0 M) informa sobre el coste/beneficio del "recurrent depth" frente a profundidad fija.
-- Validacion de tecnicas de difusion discreta en dominios simbolicos: util para quien investigue diffusion language models aplicados a tareas no linguisticas con supervision exacta.
-- Reproduccion de resultados de un paper: el repositorio incluye hashes SHA-256 por checkpoint y una suite de reproduccion en GitHub, lo que facilita replicar las tablas del articulo.
-- Docencia en razonamiento algoritmico: por su tamano reducido (inferior a 8 M de parametros) puede ejecutarse en CPU o GPU de gama baja para demostraciones.
+- Investigación sobre generalización en longitud: usar los checkpoints para reproducir el experimento de extrapolación de `w=8..16` a `w=32` y medir cómo varía la precisión exacta con el número de bucles `K`, comparando `Full_LoopedCarry` frente a `Ablation_NonLooped`.
+- Estudio de difusión discreta frente a profundidad recurrente: los pares `diffusion_t2t`, `direct_sum` y `mask_only` con semillas 2026-2028 y digest de parámetros idéntico permiten aislar el efecto del objetivo de entrenamiento sin confundirlo con la inicialización.
+- Verificación de aritmética modular en criptografía: evaluar la precisión zero-shot en operaciones de 256 bits sobre secp256k1 como paso previo al diseño de rutinas neuronales de composición de puntos en curvas elípticas.
+- Análisis de robustez ante cadenas de acarreo adversarias: el conjunto `Adv w64_L48` sirve como test de estrés para medir si el modelo mantiene precisión cuando las cadenas de acarreo se construyen de forma adversarial.
+- Ablaciones de componentes arquitectónicos: comparar `Full_LoopedCarry` con `Ablation_NoShortConv` y `Ablation_ClampedStepEmb` para cuantificar la contribución del short-conv direccional y del embedding de paso.
+- Reproducción de resultados de artículo: el repositorio incluye una suite de reproducción en GitHub y hashes SHA-256 por checkpoint para validar la integridad de los pesos antes de ejecutar los experimentos.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card (porcentaje de acierto; `K` indica iteraciones de bucle o pasos de difusion):
+Resultados publicados en la model card (precisión exacta; `K` indica número de bucles en inferencia):
 
-| Modelo | Parametros | Zero-shot `w=32` | Zero-shot 256b secp256k1 | Adv `w64_L48` (`K=24`) |
+| Modelo | Parametros | Zero-Shot `w=32` | Zero-Shot 256b secp256k1 | Adv `w64_L48` |
 |---|---:|---:|---:|---:|
 | `stage12_full_looped_carry` | 3.649.664 | 100,0% (K=6) | 59,2% (K=6) | 48,4% |
 | `stage12_clamped_step_emb` | 3.650.688 | 100,0% (K=6) | 59,0% (K=6) | 48,4% |
 | `stage12_no_short_conv` | 3.841.856 | 100,0% (K=6) | 43,0% (K=6) | 94,9% |
-| `stage12_non_looped` | 7.982.912 | 100,0% (K=4) | 53,3% (K=4) | 48,4% |
+| `stage12_non_looped` | 7.982.912 | 100,0% (K=4) | 53,3% (K=4) | 48,4% (K=4) |
 | `matched_no_short_conv_diffusion_t2t_seed2026` | 3.841.856 | 100,0% (K=6) | 50,2% (K=6) | 11,3% |
 | `matched_no_short_conv_diffusion_t2t_seed2027` | 3.841.856 | 100,0% (K=6) | 59,0% (K=6) | 55,1% |
 | `matched_no_short_conv_diffusion_t2t_seed2028` | 3.841.856 | 99,8% (K=6) | 36,1% (K=6) | 48,4% |
-| `matched_no_short_conv_direct_sum_seed2026` | 3.841.856 | 100,0% (K=6) | 56,6% (K=6) | 48,4% |
-| `matched_no_short_conv_direct_sum_seed2027` | 3.841.856 | 100,0% (K=6) | 58,6% (K=6) | 44,9% |
-| `matched_no_short_conv_direct_sum_seed2028` | 3.841.856 | 100,0% (K=6) | 46,9% (K=6) | 34,8% |
-| `matched_no_short_conv_mask_only_seed2026` | 3.841.856 | 96,5% (K=6) | 28,7% (K=6) | 14,5% |
 | `matched_full_looped_carry_diffusion_t2t_seed2026` | 3.649.664 | 100,0% (K=6) | 78,5% (K=6) | 48,4% |
 | `matched_full_looped_carry_diffusion_t2t_seed2027` | 3.649.664 | 100,0% (K=6) | 46,7% (K=6) | 48,4% |
 | `matched_full_looped_carry_diffusion_t2t_seed2028` | 3.649.664 | 100,0% (K=6) | 46,7% (K=6) | 48,4% |
@@ -71,43 +65,38 @@ Resultados reportados en la model card (porcentaje de acierto; `K` indica iterac
 | `matched_full_looped_carry_direct_sum_seed2027` | 3.649.664 | 100,0% (K=6) | 47,1% (K=6) | 49,2% |
 | `matched_full_looped_carry_direct_sum_seed2028` | 3.649.664 | 100,0% (K=6) | 46,7% (K=6) | 48,4% |
 | `matched_full_looped_carry_mask_only_seed2026` | 3.649.664 | 100,0% (K=6) | 67,6% (K=6) | 48,4% |
+| `matched_no_short_conv_direct_sum_seed2026` | 3.841.856 | 100,0% (K=6) | 56,6% (K=6) | 48,4% |
+| `matched_no_short_conv_direct_sum_seed2027` | 3.841.856 | 100,0% (K=6) | 58,6% (K=6) | 44,9% |
+| `matched_no_short_conv_direct_sum_seed2028` | 3.841.856 | 100,0% (K=6) | 46,9% (K=6) | 34,8% |
+| `matched_no_short_conv_mask_only_seed2026` | 3.841.856 | 96,5% (K=6) | 28,7% (K=6) | 14,5% |
 
-La varianza entre semillas es alta (por ejemplo, `w=32` en `full_looped_carry_diffusion_t2t` oscila entre 46,7% y 78,5% segun semilla), lo que sugiere que las diferencias entre objetivos deben interpretarse con cautela. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible; las métricas anteriores son las específicas del artículo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en BF16 para todos los checkpoints (maximo 7,98 M de parametros); en FP32, alrededor de 32 MB por checkpoint.
-- GPU recomendadas: cualquier GPU CUDA con soporte BF16 (RTX 3060 en adelante); tambien ejecutable en CPU.
-- Cabe holgadamente en GPU de consumo: RTX 4090, RTX 3090, RTX 4060 Ti, e incluso en iGPU con suficiente memoria compartida.
-- Opciones de despliegue: al ser un modelo de investigacion con arquitectura propia, requiere el codigo del repositorio de reproduccion en GitHub; no es compatible directamente con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada; por el tamano del modelo, se espera latencia de milisegundos en GPU moderna.
+- VRAM estimada para inferencia: inferior a 1 GB en BF16 para los modelos de 3,6-3,8 M de parámetros y alrededor de 1 GB para la variante no recurrente de 8,0 M; el repositorio completo ocupa 0,3 GB.
+- GPU recomendadas: cualquier GPU NVIDIA con soporte BF16 (A100, H100, RTX 4090, RTX 3090) es sobrada; el entrenamiento se realizó en CUDA BF16 y el modelo cabe en GPUs de gama de entrada e incluso en CPU.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna e incluso en iGPU o CPU para inferencia puntual.
+- Opciones de despliegue: PyTorch con safetensors como vía principal; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, y no son aplicables al no ser un modelo de lenguaje.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---:|---|---|---|---|
-| Recurrent Diffusion Arithmetic (este) | 3,6-8,0 M | no disponible | Aritmetica modular exacta, curvas elipticas | no disponible | Hugging Face |
-| GPT-2 small | 124 M | 1.024 tokens | Lenguaje general | MIT | Hugging Face |
-| TinyLlama 1.1B | 1,1 B | 2.048 tokens | Lenguaje general | Apache 2.0 | Hugging Face |
-| Modelos de razonamiento aritmetico especializados (por ejemplo, NALU, transformers con posicional aprendido) | variable | no disponible | Aritmetica | variable | variable |
-
-No se dispone de una comparativa directa publicada con modelos de la misma categoria (razonamiento aritmetico exacto con difusion discreta y transformers recurrentes) en la informacion proporcionada. Los modelos de lenguaje general citados no son comparables en tarea ni en escala, y se incluyen solo como referencia de orden de magnitud.
+No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (transformers recurrentes o modelos de difusión discreta entrenados para aritmética modular exacta con extrapolación de ancho); las alternativas más cercanas serían los propios checkpoints de ablación del mismo repositorio, ya listados en la tabla de benchmarks.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigacion: no es un LLM, no genera lenguaje natural ni mantiene conversaciones; su uso esta restringido a tareas aritmeticas y de curva eliptica.
-- Alta varianza entre semillas: las tasas de acierto en cero disparos varian de forma notable (por ejemplo, 28,7%-78,5% en secp256k1), lo que limita conclusiones fuertes sobre superioridad de una variante.
-- El rendimiento en `w64_L48` con `K=24` es heterogeneo (11,3%-94,9%); no hay garantia de generalizacion fuera de los regimenes evaluados.
-- Licencia no especificada: no se puede asumir uso comercial sin consultar al autor.
-- Idiomas: no aplica; no hay capacidades multilingues.
-- Sesgos conocidos: no documentados en la informacion disponible; al entrenar sobre primos disjuntos, puede presentar sesgos hacia la distribucion de modulos de entrenamiento.
-- Riesgo de alucinacion: no aplica en el sentido habitual, pero el modelo puede producir bits incorrectos sin senal de incertidumbre calibrada.
-- Dependencia del codigo del repositorio: los checkpoints no son cargables con `transformers` ni con pipelines estandar; requieren la implementacion del autor.
-- Sin datos sobre contexto maximo, cuantizacion ni latencia: no se puede planificar un despliegue en produccion con la informacion disponible.
+- Dominio cerrado: el modelo solo resuelve las tareas aritméticas para las que fue entrenado (`add_mod`, `sub_mod`, `dbl_add_mod`, cadenas de acarreo y composición sobre curvas elípticas); no es un modelo de propósito general.
+- Alta varianza entre semillas: en la tarea de 256 bits sobre secp256k1, `Full_LoopedCarry` con `diffusion_t2t` oscila entre el 46,7% y el 78,5% según la semilla, y `Ablation_NoShortConv` entre el 36,1% y el 59,0%; no debe asumirse un rendimiento estable sin evaluar la semilla concreta.
+- Precisión incompleta en las tareas más duras: incluso el mejor checkpoint se queda en el 59,2% en 256 bits secp256k1 y en el 48,4% en cadenas de acarreo adversarias `w64_L48`, por lo que no es apto para uso criptográfico real.
+- Entrenamiento limitado a moduli primos de 8 a 16 bits: el rendimiento fuera de ese régimen depende por completo de la extrapolación y no está garantizado.
+- Licencia no disponible: no se especifica licencia en la model card ni en los metadatos, por lo que el uso comercial queda sin marco legal explícito y requiere contactar con el autor.
+- Repositorio de investigación con 0 descargas y 0 likes: no hay evidencia de uso en producción ni de mantenimiento continuado.
+- Los checkpoints están pensados para reproducir el artículo; la carga requiere el código del repositorio de GitHub, no una librería estándar de inferencia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/FloorIsAwake/recurrent-diffusion-arithmetic
-- Paper (PDF): https://github.com/FloorIsGround/research-papers/blob/main/papers/recurrent-diffusion-arithmetic/paper/main.pdf
-- Codigo y suite de reproduccion: https://github.com/FloorIsGround/research-papers/tree/main/papers/recurrent-diffusion-arithmetic
-- Coleccion de papers: https://github.com/FloorIsGround/research-papers
+- Artículo (PDF): https://github.com/FloorIsGround/research-papers/blob/main/papers/recurrent-diffusion-arithmetic/paper/main.pdf
+- Código y suite de reproducción: https://github.com/FloorIsGround/research-papers/tree/main/papers/recurrent-diffusion-arithmetic
+- Colección de artículos: https://github.com/FloorIsGround/research-papers

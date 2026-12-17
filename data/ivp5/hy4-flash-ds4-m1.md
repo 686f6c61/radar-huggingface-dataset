@@ -2,106 +2,95 @@
 
 ## Resumen
 
-Hy4-flash-ds4-m1 es una conversión no oficial del modelo Tencent Hy4-flash, empaquetada en formato GGUF y optimizada para ejecutarse en Apple Silicon, concretamente en un Apple M1 Max con 64 GB de memoria unificada. La publica el usuario ivp5 como vista previa de pruebas ("tester preview") y se apoya en el runner Metal alojado en el repositorio ds4-m1 de GitHub. No es un modelo nuevo entrenado desde cero, sino una reempaquetación con cambios de layout y cuantización sobre los pesos originales de Tencent y el GGUF intermedio de AngelSlim.
+Hy4-flash-ds4-m1 es un paquete de pesos cuantizados en formato GGUF del modelo Hy4-flash de Tencent, preparado por el usuario ivp5 para su ejecución local en Apple Silicon mediante el motor ds4-m1. No es un modelo nuevo: es una redistribución optimizada del modelo base tencent/Hy4-flash, combinando un primer shard convertido con un segundo shard sin modificar procedente de AngelSlim/Hy4-flash-GGUF, con un total de cinco ficheros y 110,69 GB en disco.
 
-El paquete no es autocontenido: el repositorio aporta un primer shard convertido, dos listas de proyecciones y una máscara de tokens (unos 47,3 GB), mientras que el segundo shard debe descargarse sin modificar desde AngelSlim (unos 63,4 GB). En total, cinco ficheros que suman aproximadamente 110,7 GB en disco. El runner lee en streaming las capas enrutadas (expertos) bajo demanda, mantiene residentes los pesos densos y gestiona una caché de bancos de expertos de hasta 18 GiB.
+El objetivo del paquete es permitir ejecutar un agente de programación local sobre un Mac con 64 GB de memoria unificada (probado en un M1 Max), con un contexto por defecto de 4.096 tokens y soporte de decodificación especulativa. El repositorio de Hugging Face ocupa 47,3 GB e incluye el primer shard convertido, dos listas de proyección y una máscara de tokens; el segundo shard se descarga directamente desde AngelSlim.
 
-La relevancia es acotada: se trata de una conversión experimental orientada a validar la inferencia de un modelo grande de tipo Mixture-of-Experts en hardware de consumo de Apple, con un contexto por defecto de 4.096 tokens en modo streaming (ampliable a 32.768 tokens en configuración residente). No hay métricas de benchmarks publicadas y el autor advierte explícitamente de que no se reclama paridad con la nube.
+Su relevancia radica en que demuestra inferencia de un modelo de gran tamaño en hardware de consumo Apple con velocidades medidas y verificadas (hasta 59 tok/s en decodificación y 226 tok/s en prefill en tareas cortas), además de incluir un agente y un servidor compatible con la API de OpenAI.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), segun la estructura de capas enrutadas descrita en la model card; no se detalla el numero de capas ni de expertos |
+| Arquitectura | no disponible (modelo base tencent/Hy4-flash; el paquete usa GGUF con expertos enrutados y cache compartida) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | 4.096 tokens por defecto en modo streaming (incluida la respuesta); 32.768 tokens en configuracion residente con `DS4_M1_STREAM_LAYERS=0` |
-| Tipos de cuantizacion | Mezcla de kernels de 4 bits y 8 bits seleccionados por dos listas de proyecciones; el segundo shard de AngelSlim es IQ2_AH |
+| Longitud de contexto | 4.096 tokens por defecto |
+| Tipos de cuantizacion | GGUF cuantizado (el shard de AngelSlim es IQ2_AH; el primer shard es convertido por el autor) |
 | Idiomas soportados | no disponible |
-| Licencia | tencent-hy-1.0 (licencia "other" en Hugging Face, con enlace a LICENSE y mencion a la seccion 10) |
-| Formato de pesos | GGUF (con shards, listas de proyecciones y mascara de tokens para el verificador de draft) |
+| Licencia | tencent-hy-1.0 (etiquetada como "other") |
+| Formato de pesos | GGUF (5 ficheros, 110.688.786.542 bytes en total) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe el entrenamiento del modelo original; se limita a indicar que Tencent produjo el modelo base y que AngelSlim genero el GGUF de origen. La conversion de ivp5 modifica el layout y la cuantizacion de 443 proyecciones densas, y emplea dos listas para seleccionar kernels de 4 y 8 bits. El segundo shard se usa sin modificar.
+No se dispone de información detallada sobre la arquitectura interna ni sobre el proceso de entrenamiento del modelo base tencent/Hy4-flash en la información proporcionada. Los datos del paquete indican que el motor ds4-m1 lee filas de n-gramas bajo demanda, emplea una caché compartida para los expertos enrutados y solapa el cómputo en Metal con lecturas de SSD, lo que sugiere una arquitectura con mezcla de expertos (MoE) y decodificación especulativa.
 
-El aspecto tecnico mas destacable es el motor de inferencia: el launcher hace streaming de todas las capas enrutadas por defecto, lee los expertos seleccionados bajo demanda, solapa trabajo independiente con lecturas de almacenamiento y reutiliza slots entre capas. Los pesos densos permanecen residentes. El worker fusiona la proyeccion down y la suma ponderada en lotes elegibles. La caché admite hasta 18 GiB de bancos de expertos adicionales, redondeados a la memoria disponible en el arranque, y puede rechazar la admision. Existe ademas una mascara de tokens que acompana al verificador de draft (decodificacion especulativa). No se especifican tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO.
+El paquete incluye un mecanismo de decodificación especulativa con borradores (drafts) y pases de verificación: en las tareas medidas se aceptaron entre 1.094 y 1.255 borradores de 2.191 a 2.413 propuestos, con 2,57 a 3,01 tokens generados por pase de verificación en las reparaciones difíciles y 5,75 en la edición corta. No se han publicado datos sobre número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y respuestas a instrucciones en formato de un objeto JSON por linea, con reutilizacion de un unico worker para peticiones repetidas.
-- Razonamiento de varios pasos y edicion de codigo: la model card describe un intercambio de dos turnos con herramienta reproducido en un M1 Max de 64 GB.
-- Soporte de tool calling: el modo batch acepta una respuesta de herramienta y el chequeo de instalacion incluye IDs de tokens de la respuesta de la herramienta.
-- Comparacion exacta de resultados de tests suministrados: una peticion puede devolver los nombres coincidentes sin generar tokens ni ejecutar tests.
-- Reparacion de codigo mediante `--repair` a traves de la interfaz de peticion unica.
-- Generacion de codigo Python propuesta, con revision y ejecucion a cargo del usuario.
-- Capacidades multilingues: no disponible.
-- Modo thinking: no disponible (la model card no menciona etiquetas think).
+- Generación de texto y edición de código dentro de un agente local que modifica ficheros de proyecto directamente.
+- Reparación de problemas de programación competitiva (LiveCodeBench Hard) con verificación contra tests públicos y ocultos.
+- Modo de razonamiento extendido mediante la opción `--propose --think`, que reserva espacio para una edición propuesta.
+- Servidor local con API compatible con OpenAI en `http://127.0.0.1:8000/v1`, con streaming, tool calling y stop strings verificados (ocho comprobaciones en vivo superadas).
+- Decodificación especulativa nativa para acelerar la generación.
+- Capacidades multilingües: no disponible.
+- Visión, audio u otras modalidades: no disponible.
 
 ## Casos de uso
 
-- Reparacion de bugs en codigo Python: se guarda un test que falla y los tests que pasan, se pide un cambio con `--repair`, se inspecciona el diff y se ejecutan ambos conjuntos de forma aislada. Solo se cuenta la reparacion si corrige el fallo y preserva los casos que funcionaban.
-- Validacion de reglas de negocio sobre historiales: el autor probo dos reglas de reserva opuestas sobre 157.781 historiales cada una, con la reparacion correspondiente, para comprobar el comportamiento del modelo en una familia de tareas.
-- Procesamiento por lotes de peticiones cortas: enviando varios objetos JSON por linea con stdin abierto se reutiliza el worker y se reduce el coste de arranque en prompts repetidos.
-- Clasificacion y comparacion de resultados de tests en CI: la peticion de comparacion exacta devuelve los nombres coincidentes sin generar tokens, util para verificar salidas esperadas frente a observadas.
-- Asistencia a la depuracion de registros de incidentes: la model card incluye una secuencia de prueba con un registro de incidentes, adecuada para resumir y razonar sobre trazas.
-- Ordenacion y transformacion de datos estructurados: el ejemplo de la model card ordena listas de numeros devolviendo JSON, util para tareas de normalizacion dentro de un pipeline.
-- Evaluacion local de modelos grandes en hardware Apple: sirve para medir latencia y viabilidad de un MoE con streaming de expertos en un M1 Max antes de invertir en infraestructura.
+- Agente de programación local en Mac: ejecutando `./ds4-agent --hy4 --chdir /path/to/project`, el modelo edita ficheros de un proyecto real; en las pruebas superó las 157.781 comprobaciones de una tarea de reservas y 27-28 tests en tres problemas de LiveCodeBench Hard.
+- Revisión de parches propuestos: con `--propose --think`, el agente genera una propuesta de edición que se valida contra el checker del usuario sin modificar el fichero original, útil en revisiones de código asistidas.
+- Servidor de chat local para aplicaciones: `./ds4-server --hy4` expone una API compatible con OpenAI con streaming y tool calling, adecuada para integrar un asistente en una aplicación de escritorio o web local.
+- Asistencia en tareas de programación competitiva: el modelo resolvió reparaciones con 1.775-1.878 tokens generados por tarea en 62-66 segundos de decodificación, un escenario donde la verificación automática contra tests es viable.
+- Automatización de ediciones cortas y repetitivas: en la tarea de reserva generó 138 tokens en 2,34-2,44 segundos con 59 tok/s, apropiado para ediciones pequeñas con comprobación inmediata.
+- Prototipado de agentes multi-paso en investigación: el paquete permite experimentar con decodificación especulativa, caché de expertos y solapamiento Metal/SSD en hardware de consumo sin depender de GPUs de centro de datos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye mediciones de latencia comparando dos builds experimentales con el mismo presupuesto de memoria en un M1 Max de 64 GB:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los datos medidos por el autor en un M1 Max de 64 GB son los siguientes:
 
-| Secuencia de peticiones | Primera, fija / compartida | Dos siguientes, fija / compartida |
-|---|---:|---:|
-| Ordenacion | 14,99 / 21,49 s | 8,74 / 2,83 s |
-| Registro de incidentes | 21,17 / 19,89 s | 9,36 / 1,56 s |
+| Tarea | Resultado | Decode (tok/s) | Prefill (tok/s) | Borradores aceptados | Tokens/pase | Tiempo total |
+|---|---|---|---|---|---|---|
+| Booking | tests PASS 157.781/157.781 | 56,6 (138 en 2,44 s) | 197,4 (464 en 2,35 s) | 114/162 | 5,75 | 6,67 s |
+| Booking, lanzador final | tests PASS 157.781/157.781 | 59,0 (138 en 2,34 s) | 226,3 (464 en 2,05 s) | 114/162 | 5,75 | 9,63 s |
+| Subsequence powers (3345) | tests PASS 28/28 | 28,0 (1.775 en 63,30 s) | 240,0 (948 en 3,95 s) | 1.158/2.191 | 2,88 | 69,83 s |
+| Subarray boundaries (3382) | tests PASS 28/28 | 27,0 (1.791 en 66,33 s) | 134,1 (1.073 en 8,00 s) | 1.094/2.227 | 2,57 | 77,94 s |
+| Staircase paths (3414) | tests PASS 27/27 | 30,0 (1.878 en 62,67 s) | 259,9 (998 en 3,84 s) | 1.255/2.413 | 3,01 | 70,06 s |
 
-Ambos builds usan solapamiento y reduccion fusionada. La compilacion de Metal puede dominar el arranque y la primera compilacion puede tardar varios segundos.
+Las reparaciones duras generaron 5.444 tokens en total. Las tres reparaciones difíciles promediaron 2,81 tokens por pase de verificación; la edición corta, 5,75. El problema 3414 se extrajo de un concurso nuevo tras congelar código y evaluador.
 
 ## Requisitos de hardware
 
-- Memoria: el paquete completo ocupa unos 110,7 GB en disco (47,3 GB del repositorio mas 63,4 GB del segundo shard de AngelSlim), que debe permanecer en disco.
-- Hardware de referencia: Apple M1 Max con 64 GB de memoria unificada; el autor no garantiza funcionamiento en otros equipos.
-- Caché de expertos: hasta 18 GiB adicionales de bancos de expertos, redondeados a la memoria disponible al arrancar; el worker puede rechazar la admision.
-- Contexto: 4.096 tokens por defecto en streaming; se puede solicitar la configuracion residente de 32.768 tokens con `DS4_M1_STREAM_LAYERS=0`, a costa de mas memoria para expertos residentes.
-- Ajustes: `DS4_M1_EXPERT_CACHE_MIB=0` mantiene solo el banco de trabajo; `DS4_M1_STREAM_LAYERS=1` a `41` limita el streaming a las primeras capas enrutadas consecutivas.
-- Despliegue: exclusivamente mediante el runner Metal del repositorio ds4-m1 en el commit `252ae1187596d3acd04024d89f8fbb0285dfbb35`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Concurrencia: se debe mantener un unico worker activo a la vez.
-- GPU recomendadas, VRAM para tarjetas y throughput estimado: no disponible.
+- Almacenamiento: 110,69 GB en SSD local para los cinco ficheros del modelo, más espacio para la compilación.
+- Memoria: probado en un Apple M1 Max con 64 GB de memoria unificada; el runner decide cuánto mantener residente al arrancar.
+- GPU: exclusivamente Apple Silicon (arm64 macOS con Xcode Command Line Tools y Python 3); no se documenta soporte para GPUs NVIDIA o AMD.
+- Contexto: 4.096 tokens por defecto.
+- Despliegue: motor nativo ds4-m1 con dos comandos (`ds4-agent` y `ds4-server`); el servidor expone una API compatible con OpenAI. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput medidos: 27-59 tok/s en decodificación y 134-260 tok/s en prefill según la tarea; entre 6,67 y 77,94 segundos de tiempo total por tarea incluyendo arranque y comprobaciones del agente.
+- Recomendación operativa: ejecutar un solo proceso de modelo a la vez; otras aplicaciones y páginas de fichero en caché pueden alterar los resultados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Hy4-flash-ds4-m1 (ivp5) | no disponible | 4.096 / 32.768 tokens | GGUF con runner Metal propio | tencent-hy-1.0 | Repo de Hugging Face, 0 descargas |
-| tencent/Hy4-flash | no disponible | no disponible | no disponible | tencent-hy-1.0 | Modelo base oficial de Tencent |
-| AngelSlim/Hy4-flash-GGUF | no disponible | no disponible | GGUF (IQ2_AH entre otros) | no disponible | GGUF de origen usado como segundo shard |
-
-No se dispone de datos de rendimiento comparables entre estas variantes ni de alternativas de la misma categoria en la informacion proporcionada.
+No se dispone de datos de modelos comparables en la información proporcionada. La única referencia interna es la comparación del propio autor entre dos builds experimentales del mismo paquete con el mismo presupuesto de memoria (una asignaba caché por capa y otra compartía slots entre capas), cuyos tiempos no se detallan completamente en el fragmento disponible.
 
 ## Limitaciones y advertencias
 
-- Conversion experimental ("tester preview") sin garantia de paridad con la nube; el autor lo indica de forma explicita.
-- El modelo puede repetir contenido, detenerse antes de tiempo o generar codigo inseguro; cualquier cambio debe inspeccionarse y probarse de forma aislada.
-- Dependencia estricta de un runner y un commit concretos del repositorio; no funciona con herramientas de inferencia estandar.
-- El segundo shard debe descargarse aparte y permanecer en disco; el paquete no es autocontenido.
-- Contexto por defecto limitado a 4.096 tokens en modo streaming.
-- Idiomas soportados y sesgos conocidos: no disponible.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible.
-- Licencia tencent-hy-1.0 con condiciones especificas (incluida la seccion 10); es necesario revisar LICENSE y NOTICE antes de cualquier uso comercial.
-- El runner tiene sus propias licencias, distintas de las del modelo.
-- Solo se ha validado en un M1 Max de 64 GB; otro hardware o peticiones pueden dar resultados distintos.
-- La comparacion de resultados de tests no ejecuta los tests ni arranca el worker; es una comprobacion de coincidencia, no una validacion funcional.
+- Licencia tencent-hy-1.0: es necesario revisar el fichero LICENSE del repositorio antes de cualquier uso comercial; la etiqueta "other" no aclara los términos.
+- El modelo puede generar código incorrecto: el propio autor recomienda revisar el código generado antes de usarlo y emplear checkouts desechables o el modo de propuesta verificada.
+- Contexto limitado a 4.096 tokens por defecto, insuficiente para repositorios grandes o conversaciones muy largas.
+- Requiere 110,69 GB de SSD libre y un Mac con 64 GB de memoria unificada; no es viable en equipos con menos memoria.
+- Un solo proceso de modelo simultáneo; el rendimiento depende de la carga del sistema y de la caché de ficheros.
+- El paquete depende de un segundo shard alojado en otro repositorio (AngelSlim/Hy4-flash-GGUF), lo que introduce una dependencia externa para la instalación.
+- No hay información sobre sesgos, idiomas soportados ni tasas de alucinación.
+- Los benchmarks presentados son mediciones del autor en tareas concretas, no resultados estándar comparables con otros modelos.
+- El repositorio tiene 0 likes y 995 descargas, con fecha de creación en diciembre de 2026; se trata de un paquete reciente y poco validado por la comunidad.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/ivp5/Hy4-flash-ds4-m1
+- Repositorio Hugging Face: https://huggingface.co/ivp5/Hy4-flash-ds4-m1
 - Modelo base: https://huggingface.co/tencent/Hy4-flash
-- GGUF de origen: https://huggingface.co/AngelSlim/Hy4-flash-GGUF
-- Segundo shard concreto: https://huggingface.co/AngelSlim/Hy4-flash-GGUF/blob/c50d4dd30be42f2b91138e5731de0e2f32ad56b2/Hy4-flash-IQ2_AH-00002-of-00002.gguf
-- Repositorio del runner: https://github.com/ivp5/ds4-m1
-- Instrucciones de compilacion para Mac: https://github.com/ivp5/ds4-m1/blob/252ae1187596d3acd04024d89f8fbb0285dfbb35/HY4.md
-- Fichero release.json: https://huggingface.co/ivp5/Hy4-flash-ds4-m1/blob/main/release.json
-- Aviso legal del modelo: https://huggingface.co/ivp5/Hy4-flash-ds4-m1/blob/main/NOTICE
-- Licencia Tencent Hy: https://huggingface.co/ivp5/Hy4-flash-ds4-m1/blob/main/LICENSE
+- Repositorio GGUF de origen: https://huggingface.co/AngelSlim/Hy4-flash-GGUF
+- Motor ds4-m1: https://github.com/ivp5/ds4-m1/tree/28eb8ce956ee1baf78e09080697e1f6953ad0000
+- Documentación de instalación y resolución de problemas: https://github.com/ivp5/ds4-m1/blob/28eb8ce956ee1baf78e09080697e1f6953ad0000/HY4.md
+- Tabla completa de mediciones: https://github.com/ivp5/ds4-m1/blob/28eb8ce956ee1baf78e09080697e1f6953ad0000/docs/PERFORMANCE.md#hy4-on-m1-max

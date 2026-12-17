@@ -1,98 +1,101 @@
 # alexc09/PhoneAgent-0.8B-LiteRT
 
 ## Resumen
+PhoneAgent-0.8B-LiteRT es la version empaquetada para LiteRT-LM de PhoneAgent-0.8B, un modelo de lenguaje de 0,8B parametros desarrollado por alexc09 como fine-tune LoRA de Qwen/Qwen3.5-0.8B. Su proposito es actuar como asistente en el propio telefono, resolviendo peticiones como "ponme al dia" o "responde a Sam que voy tarde" mediante llamadas a herramientas sobre los datos locales del dispositivo: correo, mensajes, WhatsApp, llamadas, buzon de voz, calendario, contactos, recordatorios y notas guardadas.
 
-PhoneAgent-0.8B-LiteRT es la distribución en formato `.litertlm` del modelo PhoneAgent-0.8B, un asistente conversacional de pequeno tamano disenado para ejecutarse integramente en el telefono. Lo desarrolla alexc09 como un fine-tune LoRA de Qwen/Qwen3.5-0.8B, fusionado en los pesos base y posteriormente convertido para el runtime LiteRT-LM de Google. Su proposito es resolver tareas cotidianas de asistencia personal sobre los datos propios del dispositivo: buscar en correo, mensajes, WhatsApp, llamadas, buzón de voz, calendario, contactos, recordatorios y notas, y preparar la respuesta o accion correspondiente.
+El modelo esta especializado en tool calling y function calling con 18 herramientas predefinidas, y se distribuye como archivos `.litertlm` para el runtime on-device de Google. El archivo recomendado, `PhoneAgent-0.8B-int8.litertlm` (753 MiB), cuantiza los pesos a int8 con una escala por canal de salida y activaciones en float32, y obtiene 93/138 en el conjunto de test propio del autor, sin perdida frente a la precision completa en GPU.
 
-El modelo esta entrenado especificamente para invocar 18 herramientas telefonicas (`search`, `get_item`, `list_cal_events`, `create_cal_event`, `move_cal_event`, `lookup_contact`, `draft_reply`, `draft_message`, `create_reminder`, `list_reminders`, `complete_reminder`, `forward_item`, `call`, `remember`, `forget`, `set_timer`, `open_directions`, `update_reminder`), y rinde mejor cuando se le proporcionan exactamente esas definiciones. Un rasgo de diseno central es que nunca envia nada por si mismo: las respuestas, mensajes nuevos y reenvios quedan como borradores a la espera de que el usuario pulse Enviar; las llamadas abren el marcador y las direcciones abren la app de mapas, listas para el toque del usuario; los eventos de calendario nuevos o movidos y el borrado de notas guardadas requieren confirmacion. Recordatorios, temporizadores y notas se crean o modifican directamente.
-
-La relevancia de esta version concreta reside en el empaquetado: ofrece pesos cuantizados int8 e int4-int8 en ficheros que incluyen los grafos del modelo, el tokenizer, los tokens de parada y una plantilla de chat, listos para LiteRT-LM. La variante recomendada, `PhoneAgent-0.8B-int8.litertlm`, ocupa 754 MiB y alcanza 92/138 en el test interno del autor, frente a 93/138 del modelo a precision completa sobre GPU con vLLM.
+Su relevancia radica en que demuestra que un modelo sub-1B puede gestionar flujos de agente con herramientas sobre datos personales en un movil de gama alta, con latencias de 10,2 s por peticion en GPU (Adreno 740) y 41,0 s en CPU, y con un diseno de seguridad que exige confirmacion del usuario antes de enviar mensajes o modificar eventos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivado de Qwen/Qwen3.5-0.8B), fine-tune LoRA fusionado |
-| Parametros totales | 0,8B (aproximadamente, segun el nombre del modelo) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 16.384 tokens por defecto en el fichero; recomendado 8.192; KV cache construida para 32.771 tokens (no probado por encima de 16.384) |
-| Tipos de cuantizacion | int8 (pesos int8 con una escala por canal de salida, activaciones float32); int4-int8 (pesos int4 en bloques de 32 tras rotacion Hadamard de 1024, proyecciones de salida int8, activaciones float32) |
+| Arquitectura | Transformer (fine-tune LoRA de Qwen/Qwen3.5-0.8B, fusionado en los pesos) |
+| Parametros totales | 0,8B |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 16.384 tokens por defecto en el archivo; 8.192 recomendado; KV cache construida para 32.771 tokens; probado hasta 16.384 |
+| Tipos de cuantizacion | int8 con una escala por canal de salida y activaciones float32 (archivo `.litertlm`); pesos completos y GGUF en el repo base |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.litertlm` (LiteRT-LM); pesos a precision completa y GGUF disponibles en el repo base alexc09/PhoneAgent-0.8B |
+| Formato de pesos | `.litertlm` (LiteRT-LM); GGUF y pesos completos en `alexc09/PhoneAgent-0.8B` |
 
 ## Arquitectura y entrenamiento
+El modelo parte de Qwen/Qwen3.5-0.8B, un transformer de 0,8B parametros, y se adapta mediante un fine-tune LoRA que posteriormente se fusiona en los pesos y se convierte al formato `.litertlm` para el runtime LiteRT-LM de Google. El entrenamiento se realizo sobre 4.000 conversaciones recogidas en el dataset `alexc09/PhoneAgent-data`, orientadas a tareas de asistente telefonico con llamadas a herramientas.
 
-El modelo parte de Qwen/Qwen3.5-0.8B, un transformer de 0,8B parametros, sobre el que se aplico un fine-tune LoRA posteriormente fusionado en los pesos. El entrenamiento se centro en el uso de herramientas telefonicas: el autor publica 4.000 conversaciones de entrenamiento en el dataset alexc09/PhoneAgent-data. No se especifican en la informacion disponible el numero total de tokens de entrenamiento, la composicion detallada del dataset ni si se emplearon tecnicas de RLHF o DPO.
-
-La innovacion tecnica principal es el empaquetado para LiteRT-LM, el runtime on-device de Google: cada fichero `.litertlm` contiene los grafos del modelo, el tokenizer, los tokens de parada y la plantilla de chat. La cuantizacion int4 emplea bloques de 32 con una rotacion Hadamard de 1024 dimensiones antes de cuantizar, y mantiene las proyecciones de salida en int8. El modelo fue entrenado y probado sin modo de razonamiento (la plantilla se renderiza con `enable_thinking=False`). En inferencia se recomienda decodificacion greedy (`top_k=1`), cargar solo las firmas `prefill_128` y `decode`, y abrir el motor con `max_num_tokens=8192`.
+El conjunto de herramientas cubre 18 funciones: `search`, `get_item`, `list_cal_events`, `create_cal_event`, `move_cal_event`, `lookup_contact`, `draft_reply`, `draft_message`, `create_reminder`, `list_reminders`, `complete_reminder`, `forward_item`, `call`, `remember`, `forget`, `set_timer`, `open_directions` y `update_reminder`. El modelo rinde mejor con esas definiciones exactas. El diseno de seguridad es parte integral del comportamiento aprendido: las respuestas, mensajes nuevos y reenvios se generan como borradores que esperan al usuario; las llamadas y direcciones abren la app correspondiente sin ejecutar la accion; los eventos de calendario nuevos o movidos y el borrado de notas requieren confirmacion; los recordatorios, temporizadores y notas guardadas se aplican directamente. No se menciona el uso de RLHF o DPO en la informacion disponible.
 
 ## Capacidades
-
-- Generacion de texto conversacional orientada a tareas de asistencia personal.
-- Tool calling / function calling sobre 18 herramientas telefonicas predefinidas (busqueda, calendario, contactos, recordatorios, mensajes, llamadas, temporizadores, notas, direcciones).
-- Razonamiento multi-paso dentro de un turno de agente: buscar, recuperar elementos, redactar borradores y preparar acciones encadenadas.
-- Redaccion de borradores de respuesta y de mensajes nuevos, y reenvio de elementos, siempre sujetos a confirmacion del usuario.
-- Creacion y modificacion directa de recordatorios, temporizadores y notas guardadas.
-- Apertura del marcador para llamadas y de la app de mapas para indicaciones, sin ejecucion automatica.
-- Capacidades multilingues limitadas al ingles.
-- No dispone de vision, audio ni modo de razonamiento activable en esta version.
+- Generacion de texto conversacional en ingles para peticiones de asistente personal.
+- Tool calling y function calling con 18 herramientas de datos del telefono (correo, SMS, WhatsApp, llamadas, buzon de voz, calendario, contactos, recordatorios, notas).
+- Razonamiento multi-paso para encadenar busquedas, recuperacion de elementos y generacion de borradores.
+- Redaccion de borradores de respuesta y mensajes nuevos, y reenvio de elementos.
+- Creacion y modificacion de eventos de calendario, recordatorios y temporizadores.
+- Busqueda y recuperacion en datos locales del dispositivo.
+- Ejecucion on-device mediante LiteRT-LM, con backend CPU y GPU.
+- No se documentan capacidades de vision, audio ni modo de razonamiento extendido en la informacion disponible.
 
 ## Casos de uso
-
-- Asistente de bandeja de entrada en el movil: ante peticiones como "Catch me up", el modelo invoca `search` sobre correo, mensajes y WhatsApp para resumir lo pendiente, apoyandose en una ventana de hasta 8.192 tokens recomendados para cubrir varios hilos en un solo turno.
-- Respuesta rapida a mensajes: con `draft_reply` y `draft_message` genera un borrador listo para que el usuario pulse Enviar, lo que elimina el riesgo de envios accidentales en produccion.
-- Gestion de agenda: `list_cal_events`, `create_cal_event` y `move_cal_event` permiten consultar disponibilidad y proponer cambios de eventos, que quedan a la espera de confirmacion del usuario.
-- Recordatorios y temporizadores por voz o texto: `create_reminder`, `list_reminders`, `complete_reminder`, `update_reminder` y `set_timer` se ejecutan directamente, adecuados para automatizacion sin friccion en el dispositivo.
-- Navegacion y llamadas: `open_directions` abre la app de mapas y `call` el marcador con el contacto localizado via `lookup_contact`, integrable en asistentes de conduccion o manos libres.
-- Memoria personal ligera: `remember` y `forget` permiten guardar y eliminar notas o preferencias del usuario, utiles para asistentes que conservan contexto entre sesiones.
-- Despliegue on-device con requisitos ajustados: la variante int4-int8 (464 MiB, 1.454 MiB de RAM a 4k de contexto) cabe en telefonos con poca memoria libre, lo que habilita asistentes locales sin conexion ni envio de datos a la nube.
+- Asistente de "ponme al dia" en el movil: el modelo busca en correo, mensajes, llamadas y calendario y resume lo pendiente en una respuesta de texto, aprovechando la ventana de 8.192 tokens recomendada para incluir el historial reciente.
+- Redaccion de respuestas a mensajes: ante "responde a Sam que voy tarde", el modelo localiza el hilo con `search`, recupera el mensaje con `get_item` y genera un borrador con `draft_reply` que el usuario envia manualmente.
+- Gestion de agenda por voz o texto: creacion y movimiento de eventos con `create_cal_event` y `move_cal_event`, con confirmacion obligatoria del usuario antes de aplicar cambios.
+- Recordatorios y temporizadores: alta, listado y completado de recordatorios (`create_reminder`, `list_reminders`, `complete_reminder`, `update_reminder`) y temporizadores (`set_timer`), aplicados directamente sin confirmacion.
+- Navegacion y llamadas: `call` abre el marcador con el numero listo y `open_directions` abre la app de mapas, evitando que el modelo ejecute la accion sin intervencion del usuario.
+- Memoria personal ligera: `remember` y `forget` permiten guardar y eliminar notas o preferencias del usuario que el modelo consulta en turnos posteriores.
+- Integracion en apps Android con LiteRT-LM: el archivo `.litertlm` incluye grafos, tokenizer, stop tokens y plantilla de chat, y se carga con las firmas `prefill_128` y `decode` para reducir el pico de RAM a la mitad.
 
 ## Benchmarks y rendimiento
+El autor publica resultados en su propio conjunto de 138 tareas de test retenidas:
 
-| Modelo / variante | Test interno (/138) | Delta vs. precision completa | RAM pico a 4k / 8k contexto | Tamano |
-|---|---|---|---|---|
-| PhoneAgent-0.8B (precision completa, vLLM, GPU) | 93 | referencia | no disponible | no disponible |
-| PhoneAgent-0.8B-int8.litertlm | 92 | -1 | 2.033 MiB / 2.254 MiB | 754 MiB |
-| PhoneAgent-0.8B-int4-int8.litertlm | 85 | -8 | 1.454 MiB / 1.675 MiB | 464 MiB |
+| Metrica | Valor |
+|---|---|
+| Test propio (int8, LiteRT-LM) | 93/138 (+0 frente a precision completa en vLLM) |
+| Diferencia dentro del ruido | menos de ~16 tareas (dos errores estandar) |
+| RAM pico del motor a 4k de contexto | 2.004 MiB |
+| RAM pico del motor a 8k de contexto | 2.198 MiB |
 
-El test interno consta de 138 tareas reservadas. Segun el autor, una diferencia inferior a unas 16 tareas queda dentro del ruido (dos errores estandar de la diferencia). Las puntuaciones se midieron con LiteRT-LM 0.20.0 sobre CPU Linux x86-64 con 4 hilos, decodificacion greedy, contexto de 16.384 tokens y todas las firmas cargadas. La RAM indicada corresponde al pico del proceso completo del motor durante un turno real de agente de entre 3.100 y 3.600 tokens, con el motor abierto a 4.096 u 8.192 tokens y solo las firmas `prefill_128` y `decode` cargadas. No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Rendimiento en Samsung Galaxy S23 Ultra con contexto de 8.192 tokens y decodificacion greedy, media de 10 peticiones:
+
+| Dispositivo | Primera palabra | Total por peticion | Velocidad de prompt | Velocidad de generacion | Energia por peticion | Aviso termico |
+|---|---|---|---|---|---|---|
+| CPU (4 nucleos) | 24,7 s (6 respuestas de texto) | 41,0 s | 61 tok/s | 16,3 tok/s | 67,0 mWh | moderado |
+| GPU (Adreno 740) | 5,2 s (6 respuestas de texto) | 10,2 s | 311 tok/s | 27,9 tok/s | 24,1 mWh | moderado |
+
+Las medidas de score se tomaron en LiteRT-LM 0.20.0 sobre CPU x86-64 Linux con 4 hilos, decodificacion greedy, contexto de 16.384 tokens y todas las firmas cargadas. La primera palabra es la media solo de las respuestas de texto, porque LiteRT-LM retiene una llamada a herramienta hasta completarla. La energia incluye toda la pantalla encendida y la carga del modelo. No se publican resultados de benchmarks estandar como MMLU, HumanEval o GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM/RAM de inferencia: 2.033 MiB (int8, contexto 4k) a 2.254 MiB (int8, 8k); 1.454 MiB (int4-int8, 4k) a 1.675 MiB (int4-int8, 8k), medidos como pico del proceso del motor en CPU. La memoria de la app anfitriona se suma aparte.
-- GPU: no se requiere GPU; el runtime probado es el backend CPU de LiteRT-LM con 4 hilos. No hay datos de aceleracion por GPU o NPU en la informacion disponible.
-- Cabe en telefonos de gama media y alta: la variante int4-int8 esta pensada explicitamente para dispositivos con poca RAM libre.
-- Opciones de despliegue: LiteRT-LM 0.20.0 o superior (backend CPU). Para otras plataformas, el repo base alexc09/PhoneAgent-0.8B ofrece pesos a precision completa y ficheros GGUF para llama.cpp.
-- Latencia y throughput: no se publican cifras concretas. El autor indica que la decodificacion es varias veces mas lenta con contexto de 16k que con 8k, y que cargar solo `prefill_128` y `decode` reduce el pico de RAM a menos de la mitad.
-- Configuracion recomendada: `max_num_tokens=8192`, `selected_signatures=["prefill_128", "decode"]`, sampler greedy (`top_k=1`, `top_p=1.0`, `temperature=1.0`, `seed=0`), `max_output_tokens=2048`.
+- VRAM/RAM estimada para inferencia: 2.004 MiB de pico del motor a 4k de contexto y 2.198 MiB a 8k, con el archivo int8 y solo las firmas `prefill_128` y `decode` cargadas; la memoria de la app va aparte.
+- GPU recomendadas: Adreno 740 (Samsung Galaxy S23 Ultra) es la unica GPU documentada; el backend GPU de LiteRT-LM usa activaciones FLOAT32.
+- CPU: 4 nucleos documentados en el telefono de pruebas; el autor recomienda el backend CPU de LiteRT-LM 0.20.0 o superior.
+- Cabe en moviles de gama alta con 2-3 GB de RAM libre; no se documenta compatibilidad con GPU de escritorio ni consumer.
+- Opciones de despliegue: LiteRT-LM 0.20.0 o superior (runtime on-device de Google); pesos completos y GGUF para llama.cpp en el repo base `alexc09/PhoneAgent-0.8B`.
+- Latencia y throughput: 10,2 s por peticion en GPU y 41,0 s en CPU; 311 tok/s de prompt y 27,9 tok/s de generacion en GPU; 61 tok/s de prompt y 16,3 tok/s de generacion en CPU.
+- Consumo: 24,1 mWh por peticion en GPU y 67,0 mWh en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Formato on-device |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PhoneAgent-0.8B-LiteRT | 0,8B | 16.384 (recomendado 8.192) | Tool calling telefonico, 18 herramientas | Apache 2.0 | `.litertlm` (int8, int4-int8) |
-| Qwen/Qwen3.5-0.8B (base) | 0,8B | no disponible | Modelo generalista | no disponible | Pesos originales |
-| PhoneAgent-0.8B (repo base) | 0,8B | no disponible | Mismo fine-tune, precision completa | Apache 2.0 | Safetensors, GGUF |
+| PhoneAgent-0.8B-LiteRT | 0,8B | 16.384 (8.192 recomendado) | Asistente telefonico con 18 herramientas, on-device | Apache 2.0 | Hugging Face, formato `.litertlm` |
+| Qwen/Qwen3.5-0.8B | 0,8B | no disponible | Modelo base generalista | no disponible | Hugging Face |
+| PhoneAgent-0.8B (repo base) | 0,8B | no disponible | Mismo modelo en pesos completos y GGUF | Apache 2.0 | Hugging Face |
 
-La comparacion con otros asistentes on-device especializados en tool calling telefonico no esta disponible en la informacion proporcionada. Frente a su modelo base Qwen3.5-0.8B, la diferencia clave es el fine-tune sobre 4.000 conversaciones con 18 herramientas y el empaquetado para LiteRT-LM; frente a la version de precision completa del mismo autor, la diferencia es la cuantizacion y el runtime, con una perdida de 1 tarea (int8) u 8 tareas (int4-int8) sobre 138.
+No se dispone de datos de benchmarks comparativos con otros asistentes on-device en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- Solo soporta ingles; no hay capacidades multilingues declaradas.
-- Entrenado y evaluado exclusivamente con 18 definiciones de herramientas concretas; su rendimiento con otras herramientas o esquemas distintos no esta garantizado.
-- El modo de razonamiento debe permanecer desactivado (`enable_thinking=False`); el modelo no fue entrenado ni probado con el.
-- La ventana de contexto probada se limita a 16.384 tokens, aunque la KV cache este construida para 32.771; la tarea mas larga del test ronda los 5.300 tokens. Contextos mayores no estan validados.
-- El test interno de 138 tareas es propio del autor y no equivale a benchmarks publicos; diferencias de hasta 16 tareas se consideran ruido.
-- No se publican datos sobre sesgos, tasa de alucinacion ni evaluaciones de seguridad independientes.
-- El modelo nunca envia mensajes ni realiza llamadas por si mismo por diseno, pero la logica de confirmacion debe implementarla la aplicacion anfitriona; un fallo de integracion podria saltarse esas garantias.
-- La licencia Apache 2.0 permite uso comercial, pero se heredan las condiciones del modelo base Qwen3.5-0.8B, cuya licencia no se detalla en la informacion disponible.
-- El runtime LiteRT-LM esta probado en su version 0.20.0 sobre CPU Linux x86-64; el comportamiento en telefonos reales (Android/iOS) con distintas versiones del runtime no se documenta.
+- Solo soporta ingles; no hay capacidades multilingues documentadas.
+- El modelo rinde mejor con las 18 definiciones de herramientas exactas del autor; otros esquemas de herramientas pueden degradar el comportamiento.
+- Riesgo de alucinacion en la recuperacion de datos personales: el modelo puede inventar contenido de correos, mensajes o contactos si la busqueda no devuelve resultados, por lo que conviene validar las salidas antes de mostrarlas.
+- El diseno de seguridad depende de que la app respete los borradores y confirmaciones; si se integra sin esa capa, el modelo podria generar acciones no confirmadas.
+- La ventana de contexto probada llega a 16.384 tokens, aunque la KV cache esta construida para 32.771; no se ha validado nada por encima de 16.384 y la tarea mas larga del test ronda los 5.300 tokens.
+- El decodificado es varias veces mas lento a 16k de contexto y consume mas RAM; se recomienda abrir el motor con 8.192 tokens.
+- Las medidas de rendimiento son de una sola ejecucion por archivo y dispositivo, con posible efecto de temperatura acumulada; las diferencias pequenas deben tratarse como ruido.
+- Licencia Apache 2.0: permite uso comercial, pero se heredan las condiciones y avisos de la licencia del modelo base Qwen/Qwen3.5-0.8B.
+- No se documentan sesgos especificos, pero al ser un fine-tune de un modelo generalista de 0,8B es esperable que herede sesgos del modelo base.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/alexc09/PhoneAgent-0.8B-LiteRT
-- Modelo base (precision completa y GGUF): https://huggingface.co/alexc09/PhoneAgent-0.8B
+- Repo base con pesos completos y GGUF: https://huggingface.co/alexc09/PhoneAgent-0.8B
 - Dataset de entrenamiento: https://huggingface.co/datasets/alexc09/PhoneAgent-data
-- Modelo base original: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Modelo base Qwen/Qwen3.5-0.8B: https://huggingface.co/Qwen/Qwen3.5-0.8B
 - Runtime LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM

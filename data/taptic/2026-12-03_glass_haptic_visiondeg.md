@@ -2,106 +2,106 @@
 
 ## Resumen
 
-TAPTIC/2026-12-03_glass_haptic_visiondeg es una política robótica visuotáctil desarrollada por TAPTIC para la tarea concreta de agarrar un vaso de plástico y trasladarlo a un punto objetivo. No es un modelo de lenguaje al uso: es un checkpoint de control (policy) que combina percepción visual, entrada táctil codificada mediante un encoder VQ-VAE y un modelo base multimodal Qwen3-VL-2B-Instruct como columna vertebral para generar comandos de acción. El repositorio pesa 8,4 GB e incluye pesos en formato `model.pt` (PyTorch), estadísticas de normalización, configuración y un encoder táctil separado.
+`TAPTIC/2026-12-03_glass_haptic_visiondeg` es un checkpoint de política robótica visuo-táctil publicada por TAPTIC el 3 de diciembre de 2026. No es un modelo de lenguaje generativo, sino una política de manipulación que combina un backbone vision-language Qwen3-VL-2B-Instruct con un codificador táctil (VQ-VAE `vq2_v3_k64x2_delta`) para ejecutar la instrucción "Gently grasp the plastic glass and move it to the target spot". El objetivo es agarrar un vaso de plástico y trasladarlo a una posición objetivo usando visión y fuerza de contacto.
 
-La innovación principal del modelo es una degradación deliberada de la visión durante el entrenamiento: en la mayoría de las muestras cercanas al contacto físico (de 0,5 s antes a 1 s después de que se detecte fuerza en las puntas de los dedos) las imágenes de cámara se corrompen con enmascaramiento, desenfoque o cobertura parcial. La proporción de muestras de contacto corruptas decae del 80 % al 30 % a lo largo del entrenamiento y se mantiene en ese 30 % hasta el final, con una tasa del 25 % fuera del contacto. El objetivo es forzar al modelo a depender del canal táctil justo donde la mano oculta el vaso a la cámara.
+La variante `visiondeg` es idéntica a la receta `glass_haptic_base` (mismos datos, mismo punto de partida T3) con una única modificación: durante el entrenamiento, las imágenes de cámara se corrompen en la mayoría de las muestras cercanas al contacto (0,5 s antes a 1 s después de cualquier fuerza en la yema), mediante ennegrecimiento, desenfoque fuerte u oclusión parcial. La proporción de muestras de contacto corrompidas baja del 80 % al 30 % y se mantiene ahí hasta el final del entrenamiento (25 % de esa tasa fuera de contacto). El propósito es forzar al modelo a depender más del tacto cuando la mano oculta el vaso. En inferencia sobre el robot las cámaras se usan con normalidad: mismas entradas, mismo código y mismos comandos que la referencia.
 
-En el robot las cámaras funcionan con normalidad: mismas entradas, mismo código y mismos comandos que el modelo de referencia `..._glass_haptic_base`. La política planifica 1,6 s hacia delante y consume aproximadamente 0,26 s por decisión, con un uso de memoria GPU de 7,9 GiB medido en una NVIDIA L40S. El modelo se publica como parte de un estudio comparativo sobre agarre con feedback táctil (TAPTIC) frente a agarre sin él (NOHAPTIC).
+El checkpoint ocupa 8,4 GB y se distribuye junto a un encoder táctil, ficheros de normalización, configuración y un self-test con 8 decisiones grabadas de una demostración reservada. La planificación mira 1,6 s hacia delante y requiere unos 0,26 s por decisión.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Política visuotáctil basada en Qwen3-VL-2B-Instruct con encoder táctil VQ-VAE (vq2_v3_k64x2_delta) |
-| Parametros totales | no disponible (el backbone declarado es Qwen3-VL-2B-Instruct; el recuento agregado de la política no se detalla) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en `model.pt` sin variantes GGUF/AWQ publicadas) |
-| Idiomas soportados | no disponible (la instrucción de tarea está en inglés) |
+| Arquitectura | Política visuo-táctil sobre backbone Qwen3-VL-2B-Instruct + encoder táctil VQ-VAE (`vq2_v3_k64x2_delta`) |
+| Parametros totales | no disponible (peso `model.pt` de 8,4 GB; no se detalla el desglose) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (no es un modelo de contexto textual; horizonte de planificación de 1,6 s) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (instrucción en inglés) |
 | Licencia | no disponible |
-| Formato de pesos | PyTorch (`checkpoint/model.pt`), encoder táctil en `.pt`, autotest en `.npz` |
+| Formato de pesos | `model.pt` (PyTorch) y `vq2_v3_k64x2_delta.pt` para el encoder táctil |
 
 ## Arquitectura y entrenamiento
 
-La política se construye sobre Qwen3-VL-2B-Instruct, un modelo visión-lenguaje de 2B parámetros, y le añade un encoder táctil discreto basado en VQ-VAE (`vq2_v3_k64x2_delta.pt`, con 64 códigos y dos niveles según la nomenclatura del fichero). La entrada combina imágenes de cámara, señales de fuerza en las puntas de los dedos y la instrucción textual de la tarea; la salida es una secuencia de comandos de acción planificada a 1,6 s. El checkpoint incluye `stats_data.json` con la normalización aplicada automáticamente en inferencia y un directorio `processor/`.
+El modelo es una política de imitación para manipulación robótica. Toma como entrada imágenes de cámara, señal táctil (codificada con el VQ-VAE `vq2_v3_k64x2_delta.pt`) y una instrucción en lenguaje natural, y produce comandos de movimiento planificados con un horizonte de 1,6 s. El backbone de percepción y lenguaje es Qwen3-VL-2B-Instruct, cargado desde una ruta local (`~/models/Qwen3-VL-2B-Instruct`). El encoder táctil se distribuye en el propio repositorio y debe usarse el fichero incluido, ya que el modelo fue entrenado con esas estadísticas de fuerza.
 
-El entrenamiento parte de la misma receta que el modelo base `..._glass_haptic_base` (mismos datos, mismo punto de partida T3) con una única modificación: corrupción de las imágenes de cámara alrededor del contacto durante el entrenamiento. Se usaron grabaciones completas de teleoperación (incluida la fase de liberación y la repetición de la última acción más allá del final) y se conservaron los fotogramas correspondientes a las pausas de teleoperación de los operadores. El número de épocas fue de 60. La proporción de muestras de contacto corruptas arranca en el 80 %, baja al 30 % y se estabiliza ahí; fuera del contacto la tasa de corrupción es del 25 %. No se documentan en la información disponible detalles sobre volumen total de datos, composición exacta del dataset ni uso de RLHF o DPO.
+El entrenamiento se realizó sobre grabaciones completas de demostraciones de teleoperación (incluida la fase de liberación, con la última acción repetida más allá del final) y con los fotogramas alrededor de las pausas de teleoperación conservados. Se entrenó durante 60 épocas, la receta estándar del estudio de vasos. La innovación específica de esta variante es el currículo de corrupción visual cerca del contacto: se degradan las imágenes en la ventana de contacto con una tasa decreciente (80 % → 30 %), de modo que el modelo aprende a apoyarse en la señal táctil cuando la oclusión de la mano impide ver el vaso. No se documentan datos de RLHF/DPO ni detalles del dataset más allá de las grabaciones propias (TAPTIC, con feedback de guante) y de las grabaciones sin feedback (NOHAPTIC).
 
 ## Capacidades
 
-- Control robótico visuotáctil para la tarea de agarre y traslado de un vaso de plástico a un punto objetivo.
-- Fusión de percepción visual (cámaras) y táctil (fuerza en puntas de dedos) mediante encoder VQ-VAE.
-- Planificación de trayectorias a 1,6 s de horizonte, con replanificación cada 3-4 slots (2,5-3 decisiones por segundo).
-- Robustez ante oclusión de la visión en el momento del contacto, gracias a la corrupción de imágenes introducida en entrenamiento.
-- Modo de ablación táctil (`touch_off=True`) que permite evaluar el comportamiento del modelo sin entrada de tacto.
-- Indicadores de diagnóstico por salida (`touch_off` / `wrist_off`) registrables junto a cada decisión.
-- Autotest reproducible con 8 decisiones grabadas de una demostración retenida y comparación contra las salidas calculadas en el clúster de entrenamiento.
-- No se documentan capacidades de tool calling, agentes multi-paso, multilingüismo ni modos de razonamiento extendido; el modelo está especializado en una única tarea de manipulación.
+- Planificación de movimiento para agarre y traslado de un vaso de plástico a una posición objetivo.
+- Fusión multimodal de visión (cámaras) y tacto (fuerza en yemas codificada con VQ-VAE).
+- Condicionamiento por instrucción en lenguaje natural ("Gently grasp the plastic glass and move it to the target spot.").
+- Planificación con horizonte de 1,6 s y re-planificación cada 3-4 slots (2,5-3 decisiones por segundo).
+- Modo de ablación `touch_off` para ejecutar sin entrada táctil (entradas de tacto ausente equivalentes a las de entrenamiento).
+- Salida con marcas `touch_off` / `wrist_off` para registro de decisiones.
+- Ejecución de self-test determinista contra decisiones guardadas (0,00 mm y 0,00 grados en L40S).
+- No dispone de capacidades de generación de texto libre, código, matemáticas ni visión general fuera del bucle de control robótico.
 
 ## Casos de uso
 
-- Manipulación robótica de precisión en entornos con oclusión: el modelo está entrenado para depender del tacto cuando la mano tapa el objeto, lo que lo hace adecuado para tareas de agarre donde la cámara no ve el punto de contacto.
-- Estudio comparativo de políticas visuotáctiles: sirve como variante experimental frente a `..._glass_haptic_base` para medir el efecto de una curricula de atención a la fuerza sobre el éxito en el agarre.
-- Despliegue en robots con hardware limitado: con 7,9 GiB de memoria GPU y 0,26 s por decisión en una L40S, cabe en GPUs profesionales de gama media y permite bucles de control a 2,5-3 Hz.
-- Evaluación de ablaciones táctiles: el flag `touch_off` permite cuantificar cuánto aporta la señal de fuerza en cada fase de la tarea sin reentrenar.
-- Validación de pipelines de despliegue robótico: el autotest con `SHA256SUMS` y las salidas de referencia permiten verificar la integridad del checkpoint y la reproducibilidad en una GPU distinta (diferencia esperada de ~1 mm).
-- Investigación en aprendizaje por imitación: la receta de corrupción selectiva de visión alrededor del contacto es reutilizable en otras tareas de manipulación con oclusión.
-- Recolección de datos de evaluación en robot real: el modelo define un protocolo de registro por ensayo (éxito, fallo, posiciones, tiempos, latencias) útil para comparar políticas sobre las mismas colocaciones.
+- Manipulación robótica de vasos de plástico en laboratorio: el modelo ejecuta la instrucción de agarre y traslado con planificación de 1,6 s y re-planificación a 2,5-3 Hz, adecuado porque integra visión y fuerza para un objeto deformable y resbaladizo.
+- Estudio de ablación táctil: con `touch_off=True` se mide cuánto depende la política del tacto (diferencias de +0,30/+2,40 mm con cámara limpia y +2,40 mm con cámaras enmascaradas en grabaciones con guante), útil para investigar currículos de atención a la fuerza.
+- Evaluación comparativa de políticas: el modelo está pensado para compararse con `glass_haptic_base` sobre las mismas colocaciones de vaso, alternando ensayos y registrando éxito, fallo, posiciones y tiempos.
+- Investigación en robustez a oclusión visual: la variante `visiondeg` permite estudiar el comportamiento cuando la mano tapa el objeto durante el contacto, con cámaras enmascaradas cerca del contacto como condición de estrés (+51,1 mm de error medio en grabaciones propias).
+- Despliegue en brazos robóticos con feedback de guante (TAPTIC) o sin él (NOHAPTIC): el modelo reporta 24,7 mm y 31,2 mm de distancia media de planificación sobre grabaciones reservadas, respectivamente.
+- Integración en pipelines de control con código fijado (commit `53b9952` de la rama `gcaddeo/taptic-force`): permite reproducir el self-test y validar la instalación antes de ejecutar en robot, con verificación de checksums SHA256.
 
 ## Benchmarks y rendimiento
 
-Resultados offline declarados por el autor: distancia media entre la trayectoria planificada y el movimiento del operador sobre el plan de 1,6 s (menor es mejor). Las puntuaciones offline solo ordenan modelos; la decisión final la toma el robot.
+Los datos disponibles son errores medios de planificación offline (distancia entre el movimiento planificado y el del operador sobre 1,6 s; menor es mejor). Los resultados offline solo ordenan modelos; la evaluación real la decide el robot.
 
-| Grabaciones retenidas | Grabación completa | Liberación | Cámaras enmascaradas cerca del contacto | Touch off |
+| Grabaciones reservadas | Grabación completa | Liberación | Cámaras enmascaradas cerca del contacto | Touch off (limpio / cámaras enmascaradas) |
 |---|---|---|---|---|
-| Vasos con feedback de guante (TAPTIC) | 24,7 mm | 28,7 mm | +51,1 mm | +0,30 / +2,40 mm |
+| Vasos con feedback de guante (TAPTIC, tipo propio) | 24,7 mm | 28,7 mm | +51,1 mm | +0,30 / +2,40 mm |
 | Vasos sin feedback de guante (NOHAPTIC) | 31,2 mm | 36,7 mm | +47,3 mm | +0,44 / +0,86 mm |
 
 Comprobaciones en el clúster de entrenamiento (job 7997):
 
 | Comprobación | Resultado |
 |---|---|
-| Autotest en NVIDIA L40S | PASS: 0,00 mm, 0,00 grados, entradas táctiles idénticas; 0,26 s por decisión, 7,9 GiB de memoria GPU |
-| Wrapper frente a evaluación offline (27 decisiones, 3 demostraciones retenidas) | 0,9 mm de media (una muestra a la vez en lugar de lote) |
+| Self-test en NVIDIA L40S | PASS: 0,00 mm, 0,00 grados, entradas táctiles idénticas; 0,26 s por decisión; 7,9 GiB de memoria GPU |
+| Wrapper frente a evaluación offline (27 decisiones de 3 demostraciones reservadas) | 0,9 mm de media (una muestra cada vez en lugar de lote) |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ya que el modelo no es un LLM de propósito general.
+En otro tipo de GPU se espera una diferencia de self-test de aproximadamente 1 mm, que sigue pasando.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 7,9 GiB medidos en NVIDIA L40S con el checkpoint completo y el encoder táctil.
-- GPU recomendadas: NVIDIA L40S (validada), A100, H100 para despliegue en producción; GPUs consumer de 12 GB o más podrían alojar el modelo, aunque no se documenta validación en ellas.
-- Cabe en GPU consumer: probable en tarjetas con 12 GB o más de VRAM, pero no verificado en la información disponible.
-- Opciones de despliegue: script propio `scripts/taptic/deploy/taptic_policy.py` (subcomando `selftest`) y la clase `TapticPolicy` del repositorio; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 0,26 s por decisión; planificación a 1,6 s con replanificación cada 3-4 slots (2,5-3 decisiones por segundo). No se debe dejar que un plan se agote.
-- Modelo base requerido: `~/models/Qwen3-VL-2B-Instruct` debe estar disponible localmente en la ruta indicada.
+- VRAM estimada: 7,9 GiB de memoria GPU en el self-test con NVIDIA L40S.
+- GPU recomendadas: NVIDIA L40S (donde se generaron las salidas guardadas); en otra GPU se espera ~1 mm de diferencia en el self-test.
+- Cabe en GPU consumer de gama alta con al menos ~8 GiB de VRAM, aunque no se documentan pruebas en tarjetas consumer concretas.
+- Opciones de despliegue: script `scripts/taptic/deploy/taptic_policy.py` del repositorio T-Rex (commit `53b9952`, rama `gcaddeo/taptic-force`), con clase `TapticPolicy`. No se mencionan vLLM, llama.cpp ni Ollama (no aplica a esta política).
+- Latencia y throughput: ~0,26 s por decisión; re-planificación cada 3-4 slots (2,5-3 decisiones por segundo); horizonte de planificación de 1,6 s.
+- Requiere el backbone Qwen3-VL-2B-Instruct descargado localmente y el encoder táctil `vq2_v3_k64x2_delta.pt` del repositorio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento offline (vasos TAPTIC) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto / horizonte | Rendimiento (error medio, grabaciones propias) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| TAPTIC/2026-12-03_glass_haptic_visiondeg | Backbone 2B + encoder táctil | no disponible | 24,7 mm | no disponible | Hugging Face |
-| TAPTIC/..._glass_haptic_base | Backbone 2B + encoder táctil | no disponible | no disponible en esta ficha (referencia del estudio) | no disponible | Hugging Face |
-| Otros modelos del estudio de tacto TAPTIC | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| `2026-12-03_glass_haptic_visiondeg` (este) | no disponible (8,4 GB) | 1,6 s de planificación | 24,7 mm | no disponible | Hugging Face (TAPTIC) |
+| `glass_haptic_base` (referencia) | no disponible | 1,6 s de planificación | no disponible en la información proporcionada | no disponible | Hugging Face (TAPTIC) |
+| Otras políticas del estudio de vasos | no disponible | no disponible | no disponible | no disponible | Hugging Face (TAPTIC) |
 
-No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada; la comparación cuantitativa debe realizarse ejecutando ambos modelos sobre las mismas colocaciones de vaso, alternando y con el mismo número de ensayos.
+La comparación directa prevista por el autor es con `glass_haptic_base`, ejecutando ambos sobre las mismas colocaciones de vaso, alternando y con el mismo número de ensayos. No se proporcionan resultados numéricos de la referencia en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en una única tarea ("Gently grasp the plastic glass and move it to the target spot"); no es un modelo de propósito general y no se debe esperar transferencia a otras tareas sin reentrenamiento.
-- La licencia no está disponible, por lo que no se puede confirmar el uso comercial; es imprescindible contactar con el autor antes de cualquier despliegue productivo.
-- El rendimiento offline solo ordena modelos; el éxito real depende del robot, de la colocación del vaso y de las condiciones de iluminación.
-- La corrupción de visión se aplicó solo en entrenamiento; en el robot las cámaras funcionan con normalidad, pero el modelo puede comportarse de forma distinta si la oclusión real difiere de la simulada.
-- El autotest en una GPU distinta de la L40S puede arrojar diferencias de aproximadamente 1 mm, lo que sigue considerándose válido.
-- El wrapper introduce un error medio de 0,9 mm frente a la evaluación offline por procesar una muestra a la vez.
-- No se documentan sesgos, riesgos de alucinación ni limitaciones idiomáticas porque el modelo no genera texto libre; su salida son comandos de acción.
-- El plan de 1,6 s debe renovarse cada 3-4 slots; dejar que se agote puede provocar comportamientos inseguros en el robot.
-- El repositorio no incluye variantes cuantizadas ni formatos alternativos de pesos, lo que limita el despliegue en hardware no soportado por PyTorch.
+- Modelo específico de una única tarea (agarrar y trasladar un vaso de plástico); no generaliza a otras instrucciones ni objetos sin reentrenamiento.
+- El código está fijado a un commit concreto (`53b9952` de la rama `gcaddeo/taptic-force`); commits posteriores de la rama pueden cambiar el comportamiento. Es obligatorio hacer checkout por hash.
+- Depende de un backbone externo (Qwen3-VL-2B-Instruct) y de un encoder táctil concreto; usar otro encoder o estadísticas de fuerza distintas invalida el modelo.
+- El currículo de corrupción visual solo se aplica en entrenamiento; en robot las cámaras se usan con normalidad, por lo que el comportamiento fuera de la ventana de contacto no está específicamente reforzado.
+- La evaluación offline solo ordena modelos; el rendimiento real depende del robot, las colocaciones y el entorno. Los errores con cámaras enmascaradas cerca del contacto son grandes (+51,1 mm y +47,3 mm), lo que indica vulnerabilidad a la oclusión visual.
+- Licencia no disponible: no se puede confirmar el uso comercial sin consultar al autor.
+- Idiomas no disponibles; la instrucción está en inglés.
+- Riesgo de alucinación no aplica en el sentido de LLM, pero sí existe riesgo de planificaciones erróneas (agarre fallido, vaso deformado, caída, liberación en lugar incorrecto), que el autor recomienda registrar por ensayo.
+- El modelo requiere re-planificación frecuente (cada 3-4 slots) y no debe dejarse agotar el plan; la latencia de 0,26 s por decisión condiciona el bucle de control.
+- En otra GPU distinta de la L40S se espera ~1 mm de diferencia en el self-test; no se garantiza paridad exacta.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/TAPTIC/2026-12-03_glass_haptic_visiondeg
-- Modelo de referencia del estudio: `TAPTIC/..._glass_haptic_base` (referenciado en la model card, sin URL directa en la información disponible)
-- Rama de código de despliegue: `gcaddeo/taptic-piggybank` (referenciada en la model card)
-- Rama de código para ablación táctil: `gcaddeo/taptic-force` (referenciada en la model card)
-- README de despliegue de referencia: `deploy/taptic_piggybank_20261129/README.md` (secciones 2-5, referenciado en la model card)
-- Modelo base: `Qwen3-VL-2B-Instruct` (requerido localmente, sin URL en la información disponible)
+- Hugging Face: https://huggingface.co/TAPTIC/2026-12-03_glass_haptic_visiondeg
+- Repositorio de código T-Rex: https://github.com/hsp-iit/T-Rex (commit `53b9952c04a0348c07f1543de879dd4ccedd44fa`, rama `gcaddeo/taptic-force`)
+- Instrucciones de ejecución: `HOW_TO_RUN.md` (en el repositorio del modelo)
+- README de despliegue de referencia: `deploy/taptic_piggybank_20261129/README.md` (en el repositorio T-Rex)
+- Self-test incluido: `selftest/glass_haptic_visiondeg_selftest.npz`
+- Checksums: `SHA256SUMS` y `VERSION.txt` (en el repositorio del modelo)

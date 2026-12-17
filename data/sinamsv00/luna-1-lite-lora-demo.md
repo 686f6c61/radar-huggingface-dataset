@@ -2,83 +2,102 @@
 
 ## Resumen
 
-Luna-1-Lite-LoRA-Demo es un modelo publicado en Hugging Face por el usuario sinamsv00 bajo el identificador `sinamsv00/Luna-1-Lite-LoRA-Demo`. Por el nombre y las etiquetas del repositorio, se trata de una demostración de un ajuste fino mediante LoRA (Low-Rank Adaptation) sobre un modelo base no especificado, presumiblemente realizado con la librería Unsloth, que aparece como tag del repositorio.
+Luna 1 Lite (Test 2) es un adaptador LoRA experimental sobre el modelo base Qwen/Qwen2.5-Coder-3B-Instruct de Alibaba Cloud, desarrollado por el usuario sinamsv00. Su objetivo es convertir un modelo de generacion de codigo de 3.000 millones de parametros en un agente de programacion que planifica brevemente antes de actuar, invoca herramientas de forma sensata y mantiene un conocimiento actualizado de librerias. Forma parte de una familia prevista de dos modelos, siendo Luna el pequeno y Quasar el mayor.
 
-La model card es la plantilla automática de Hugging Face y no contiene información sustantiva: todos los campos de descripción, autoría, datos de entrenamiento, evaluación y licencia aparecen como "[More Information Needed]". El repositorio tiene un tamaño de 0,1 GB, lo que es coherente con un adaptador LoRA (pesos de bajo rango) más que con un modelo completo, aunque esto no se confirma en la documentación.
+El adaptador se entrena con QLoRA de 4 bits (r=16, alpha=16) sobre un conjunto de datos propio muy reducido: 76 registros de entrenamiento y 14 de evaluacion. La model card advierte explicitamente de que se trata de una demo temprana para validar el pipeline de entrenamiento, no de un modelo terminado, y desaconseja su uso en produccion. Su relevancia radica en mostrar un formato agentico propio basado en etiquetas XML (`<plan>`, `<tools>`, `<tool_response>`) en lugar del token especial `<tool_call>`, que el modelo base no pudo aprender con un ajuste solo de LoRA.
 
-No hay descargas ni likes registrados, y la fecha de creación indicada (2026-12-14) es posterior a la fecha actual, lo que sugiere que el repositorio es de reciente creación o que los metadatos pueden no ser fiables. En consecuencia, esta ficha se limita a documentar lo que consta explícitamente y marca como "no disponible" todo aquello que la información proporcionada no permite verificar.
+La licencia es la Qwen Research License, restringida a uso no comercial de investigacion y evaluacion, lo que limita su aplicacion en productos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer con adaptador LoRA, no confirmado) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (según tags del repositorio) |
-| Libreria | transformers |
-| Tamano del repositorio | 0,1 GB |
-| Herramienta de ajuste | unsloth (según tags) |
+| Arquitectura | Transformer decoder-only (modelo base Qwen2.5-Coder-3B-Instruct) con adaptador LoRA |
+| Parametros totales | 3.000 millones (modelo base); adaptador LoRA con r=16, alpha=16 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 4096 tokens (longitud maxima usada en entrenamiento) |
+| Tipos de cuantizacion | QLoRA 4-bit durante entrenamiento; inferencia en el dtype del modelo base (no se especifican cuantizaciones publicadas) |
+| Idiomas soportados | Ingles (segun la model card); el modelo base soporta mas idiomas, pero el adaptador solo se entreno en ingles |
+| Licencia | Qwen Research License (no comercial, solo investigacion y evaluacion) |
+| Formato de pesos | safetensors (adaptador PEFT); el modelo base se descarga por separado |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo base ni sobre el procedimiento de ajuste. El tag `unsloth` indica que el adaptador se generó probablemente con la librería Unsloth, especializada en ajuste fino eficiente de modelos transformer mediante LoRA/QLoRA, pero la model card no confirma ni el modelo base, ni el rango del adaptador, ni el dataset utilizado, ni los hiperparámetros de entrenamiento.
+El modelo es un adaptador LoRA sobre Qwen2.5-Coder-3B-Instruct, un transformer decoder-only de 3.000 millones de parametros orientado a codigo. El adaptador se entrena con QLoRA en 4 bits, rango 16 y alpha 16, durante 4 epocas con tasa de aprendizaje 2e-4, scheduler coseno y tamano de lote efectivo de 4. La perdida se calcula unicamente sobre los turnos del asistente. El entrenamiento se realizo con Unsloth y TRL en una GPU Colab T4 gratuita, con longitud maxima de 4096 tokens.
 
-El tamaño del repositorio (0,1 GB) es compatible con un conjunto de pesos LoRA de bajo rango, pero no se puede determinar el número de parámetros del adaptador ni del modelo subyacente. Tampoco consta si hubo RLHF, DPO u otra fase de alineación. Toda la sección de entrenamiento de la model card está marcada como "[More Information Needed]".
+El conjunto de datos sinamsv00/Luna contiene 76 registros de entrenamiento y 14 de evaluacion, con los ejemplos etiquetados como `wasteful` excluidos. El fine-tune persigue tres comportamientos: planificacion breve antes de actuar, uso eficiente de herramientas y conocimiento actualizado de librerias (objetivo no alcanzado segun las limitaciones declaradas). Las herramientas vistas en entrenamiento son `read_file`, `write_file`, `list_dir`, `grep_search`, `run_tests` y `run_command`. El formato de salida usa ChatML con etiquetas `<plan>`, `<tools>` y `<tool_response>`, y no el token especial `<tool_call>` del modelo base, que no pudo aprenderse con un ajuste solo de LoRA.
 
 ## Capacidades
 
-- No se documentan capacidades específicas en la model card.
-- Por el formato (adaptador LoRA sobre un modelo transformer), cabría esperar generación de texto, pero no se confirma.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generacion de texto conversacional y de codigo en ingles, heredada del modelo base Qwen2.5-Coder-3B-Instruct.
+- Planificacion explicita antes de actuar mediante la etiqueta `<plan>`.
+- Invocacion de herramientas (tool calling) en formato JSON dentro de etiquetas `<tools>`, con seis herramientas definidas en entrenamiento.
+- Razonamiento agentico de un solo turno: el modelo emite llamadas a herramientas, pero la aplicacion debe ejecutarlas y devolver los resultados en un turno `user` envuelto en `<tool_response>`.
+- Soporte de conversaciones multi-turno mediante plantilla ChatML.
+- Capacidad multilingue limitada al ingles en el adaptador (el modelo base soporta mas idiomas).
+- No dispone de vision, audio, modo de razonamiento extendido ni capacidades multimodales.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos sin información verificable sobre el modelo base, el dataset de ajuste y las capacidades resultantes. Los siguientes escenarios son hipotéticos y requerirían validación previa:
-
-- Evaluación experimental de adaptadores LoRA: el repositorio podría servir para inspeccionar la estructura de un adaptador generado con Unsloth, pero no hay documentación que lo respalde.
-- Reproducción de experimentos de ajuste fino: solo si el autor publicase el modelo base y los hiperparámetros, actualmente no disponibles.
-- Integración en pipelines de transformers: el tag `transformers` sugiere compatibilidad con la librería, pero no se ha verificado la carga del adaptador.
-- Despliegue en producción: no recomendable sin información sobre licencia, sesgos y evaluación.
-- Fine-tuning posterior: no evaluable sin conocer el modelo base y sus restricciones de licencia.
-- Uso comercial: imposible determinar sin licencia declarada.
+- Prototipado de agentes de programacion en investigacion: sirve para validar pipelines de entrenamiento de agentes con QLoRA y formatos XML propios, dado su caracter de demo temprana.
+- Experimentos academicos sobre planificacion previa a la accion: permite estudiar como un adaptador LoRA induce un comportamiento de planificacion explicita en un modelo de codigo pequeno.
+- Evaluacion de formatos de tool calling alternativos: util para comparar el formato `<tools>` frente al token especial `<tool_call>` en modelos ajustados con LoRA.
+- Generacion de llamadas a herramientas para tareas de lectura y busqueda en repositorios: el modelo emite llamadas a `read_file`, `list_dir` y `grep_search` que una aplicacion externa puede ejecutar en un entorno controlado.
+- Demostraciones interactivas en Hugging Face Spaces: existe un Space asociado (Luna-1-Lite-Demo) para probar el comportamiento del adaptador sin infraestructura propia.
+- Base para fine-tuning posterior: al ser un adaptador pequeno (0,1 GB de repo), puede servir como punto de partida para experimentos de investigacion con datasets mayores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card reporta una evaluacion sobre 14 registros reservados, comparando el primer turno del asistente entre el modelo base y Test 2:
+
+| Metrica | Base | Test 2 |
+|---|---|---|
+| El plan coincide con la referencia | 7% | 93% |
+| Llama a una herramienta cuando se espera | 12% | 100% |
+| La primera herramienta coincide con la referencia | 0% | 75% |
+| El JSON de la llamada a herramienta parsea | 33% | 100% |
+
+Advertencias del autor: la muestra es diminuta (un registro mueve la puntuacion 7 puntos o mas), el prompt de sistema lista las herramientas pero no el formato de llamada (lo que penaliza al modelo base en metricas dependientes de formato), las metricas no penalizan llamar a una herramienta cuando no se necesita, y las metricas de herramientas solo cuentan los registros aplicables. No es un benchmark general de codigo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende del modelo base, que no se especifica).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no determinable.
-- Opciones de despliegue: la librería indicada es `transformers`; no consta soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: el modelo base de 3.000 millones de parametros en bfloat16 requiere aproximadamente 6-7 GB de VRAM; en cuantizacion 4-bit (GGUF o AWQ) puede bajar a unos 2-3 GB. El adaptador LoRA anade un consumo minimo.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para bfloat16; para cuantizacion 4-bit basta con 4 GB. El entrenamiento se realizo en una T4 de Colab.
+- Cabe en GPU de consumo: si, en tarjetas como RTX 3060 12 GB, RTX 4060 Ti 16 GB o RTX 4090; en 4-bit puede ejecutarse en GPUs de 4-6 GB.
+- Opciones de despliegue: transformers con PEFT (metodo documentado en la model card), llama.cpp u Ollama si se fusiona el adaptador con el base y se convierte a GGUF, vLLM o TGI tras fusionar el adaptador. No se documentan despliegues especificos en la informacion disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se puede establecer una comparativa sin conocer el modelo base, el tamaño de parámetros y la tarea objetivo. El repositorio no ofrece datos que permitan situarlo frente a alternativas de la misma categoría.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Luna 1 Lite Test 2 (este) | 3B (base) + LoRA | 4096 tokens | Agente de codigo con planificacion y tool calling | Qwen Research (no comercial) | Hugging Face, demo en Space |
+| Qwen2.5-Coder-3B-Instruct | 3B | 32.768 tokens (segun documentacion de Qwen) | Generacion de codigo e instrucciones | Qwen Research / Apache 2.0 segun variante | Hugging Face |
+| Qwen2.5-Coder-1.5B-Instruct | 1,5B | 32.768 tokens (segun documentacion de Qwen) | Generacion de codigo e instrucciones | Qwen Research / Apache 2.0 segun variante | Hugging Face |
+| CodeLlama-7B-Instruct | 7B | 16.384 tokens (segun documentacion de Meta) | Generacion de codigo e instrucciones | Llama 2 Community | Hugging Face |
+
+Nota: los datos de contexto y licencia de los modelos comparables provienen de su documentacion publica general, no de la informacion proporcionada en esta busqueda; verificar antes de usar.
 
 ## Limitaciones y advertencias
 
-- La model card es la plantilla automática de Hugging Face y no contiene información sustantiva sobre el modelo.
-- Licencia no declarada: no se puede asumir uso comercial ni redistribución.
-- Modelo base no identificado: imposibilita evaluar sesgos, capacidades y restricciones heredadas.
-- Sin datos de evaluación: no hay evidencia de calidad, seguridad ni robustez.
-- Sin descargas ni likes: no hay señal de uso o validación por parte de la comunidad.
-- Fecha de creación en el futuro (2026-12-14): los metadatos pueden ser inconsistentes; conviene verificar antes de cualquier uso.
-- Riesgo de alucinación y sesgos: no evaluable sin información del modelo base y del dataset de ajuste.
-- No apto para producción sin una auditoría previa completa.
+- Es una demo temprana entrenada con 76 registros; el autor desaconseja explicitamente su uso en produccion.
+- Llama a herramientas cuando una respuesta directa seria suficiente.
+- Adivina rutas de fichero en lugar de buscarlas primero.
+- Afirma con seguridad hechos incorrectos sobre librerias y APIs.
+- Solo se evaluo el primer turno; el comportamiento multi-paso no esta probado.
+- Las metricas de evaluacion se basan en 14 registros, con alta varianza.
+- El adaptador solo se entreno en ingles.
+- Licencia Qwen Research: uso no comercial exclusivamente (investigacion y evaluacion). La licencia MIT del dataset y del codigo no se aplica a los pesos.
+- Riesgo de alucinacion en llamadas a herramientas y en conocimiento de APIs; revisar toda llamada antes de ejecutarla, especialmente `write_file` y `run_command`.
+- El modelo solo escribe llamadas a herramientas; la aplicacion debe ejecutarlas y devolver los resultados en etiquetas `<tool_response>`.
+- No se proporcionan datos sobre sesgos conocidos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/sinamsv00/Luna-1-Lite-LoRA-Demo
-- Paper de referencia citado en los tags (Lacoste et al., 2019, sobre impacto ambiental): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto ambiental ML: https://mlco2.github.io/impact
+- Modelo en Hugging Face: https://huggingface.co/sinamsv00/Luna-1-Lite-LoRA-Demo
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct
+- Dataset: https://huggingface.co/datasets/sinamsv00/Luna
+- Demo en Hugging Face Space: https://huggingface.co/spaces/sinamsv00/Luna-1-Lite-Demo
+- Repositorio de codigo: https://github.com/sinamsv/Luna
+- Perfil del autor: https://github.com/sinamsv
+- Unsloth: https://github.com/unslothai/unsloth

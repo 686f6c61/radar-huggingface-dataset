@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Ling-3.0-tiny-Tensix-BFP4",
   "created_at": "2026-11-12T05:32:02.000Z",
-  "updated_at": "2026-12-16T02:06:57.000Z",
+  "updated_at": "2026-12-16T12:54:54.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -49,5 +49,11 @@
   "renamed_to": "Xylolabs/Ling-3.0-tiny-Tenstorrent-Tensix",
   "renamed_at": "2026-11-28T06:40:23.817Z",
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "The Linus Pauling Institute’s Guide to CHOOSING SUPPLEMENTS …",
+      "url": "https://lpi.oregonstate.edu/sites/lpi.oregonstate.edu/files/2025-04/choosing-supplements-wisely.pdf",
+      "snippet": "The Linus Pauling Institute's Guide to CHOOSING SUPPLEMENTS WISELY The Linus Pauling Institute recommends that all adults …"
+    }
+  ]
 }

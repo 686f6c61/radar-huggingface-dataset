@@ -2,86 +2,114 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Radiance-IQ4R-V4 es una cuantización en formato Radiance del modelo Qwen4-35B-A3B, un transformer de tipo mezcla de expertos (MoE) desarrollado por Alibaba Qwen. El autor de esta conversión es davetha, que publica el contenedor a través del repositorio de Radiance en Codeberg. El objetivo es empaquetar el modelo en aproximadamente 20,5 GiB para que quepa en una única GPU de 32 GB, como una Radeon AI PRO R9700, manteniendo un contexto largo de unos 200K tokens con caché KV en int8.
+Qwen4-35B-A3B-Radiance-IQ4R-V4 es una cuantización de 4 bits del modelo Qwen/Qwen4-35B-A3B, un transformer MoE (mixture of experts) con 35.000 millones de parámetros totales y 3.000 millones activos por token. La ficha pertenece al usuario davetha y se publica bajo licencia Apache 2.0. El objetivo del proyecto es empaquetar el modelo en un único contenedor de aproximadamente 20,5 GiB para que quepa en una sola GPU de 32 GB (por ejemplo, una Radeon AI PRO R9700) manteniendo un contexto de unos 200.000 tokens con KV cache en int8.
 
-La relevancia de esta ficha es doble: por un lado, documenta una técnica de cuantización poco habitual (trellis de cuatro bits con rotación Hadamard y GPTQ sobre Hessianos) orientada al ecosistema ROCm y RDNA4; por otro, advierte de que el artefacto está en estado "in progress" en el momento de su publicación, por lo que no debe tratarse como un build estable de producción.
+La cuantización se realiza con el formato Radiance (IQR-V4), un esquema de trellis de 4 bits aplicado a los expertos enrutados, con GPTQ sobre hessianos calibrados con 148 documentos y 1.057.295 tokens, más una rotación Hadamard de 128 puntos. El tronco usa trellis de 5 bits en las dos entradas más anchas (atención q/gate y entrada de delta-net), int8 rotado en el resto de lineales y el experto compartido, e int8 en el lm_head. Se conservan la torre de visión y la cabeza MTP (multi-token prediction).
 
-No se dispone de información verificada sobre el número exacto de parámetros totales, la composición del dataset de entrenamiento ni los resultados de benchmarks del modelo base en la información proporcionada.
+Es relevante ahora porque demuestra que un MoE de 35B puede servirse en una única tarjeta de consumo profesional con contexto largo, decodificación especulativa y tool calling, con métricas de rendimiento medidas en hardware real (Radeon AI PRO R9700 con ROCm), no estimadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) con torre de visión, cabeza MTP y delta-net |
-| Parametros totales | no disponible (la nomenclatura del nombre sugiere 35B totales, sin confirmar) |
-| Parametros activos | no disponible (la nomenclatura sugiere ~3B activos, sin confirmar) |
-| Longitud de contexto | ~200K tokens con caché KV en int8 (objetivo declarado) |
-| Tipos de cuantizacion | IQR-V4 trellis de 4 bits en expertos enrutados; trellis de 5 bits en las dos entradas más anchas; int8 rotado en lineales restantes y experto compartido; int8 en lm_head; E4M3 en mezcladores de hiperconexión y tabla n-gram |
+| Arquitectura | Transformer MoE (mixture of experts) con delta-net y multi-token prediction (MTP) |
+| Parametros totales | 35B (según el nombre del modelo base Qwen4-35B-A3B) |
+| Parametros activos | 3B (según el nombre del modelo base) |
+| Longitud de contexto | ~200.000 tokens con KV cache int8 |
+| Tipos de cuantizacion | IQR-V4 (trellis 4 bits) en expertos enrutados; trellis 5 bits en q/gate y delta-net; int8 rotado en lineales y experto compartido; int8 en lm_head; E4M3 en mixers y tabla n-gram |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Contenedor Radiance (no safetensors ni GGUF estándar) |
+| Formato de pesos | Contenedor Radiance (`.rad`), con fichero de configuración `.radiance.yaml` y receta `.recipe` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con atención, una delta-net, un experto compartido, una torre de visión y una cabeza MTP (multi-token prediction). La model card de esta conversión menciona además una tabla n-gram que se mantiene en RAM del host y mezcladores de hiperconexión en formato E4M3, lo que sugiere una arquitectura híbrida con componentes auxiliares más allá del bloque transformer clásico.
+El modelo base es un transformer con arquitectura MoE: 35.000 millones de parámetros totales de los que 3.000 millones se activan por token. Incorpora mecanismos delta-net en la atención y una cabeza MTP para decodificación especulativa, además de una torre de visión que se conserva en esta cuantización.
 
-El proceso de cuantización aplica GPTQ sobre Hessianos registrados a partir del modelo en bf16, con una rotación Hadamard de 128 puntos, y distribuye la precisión de forma no uniforme: los expertos enrutados usan trellis IQR-V4 de 4 bits tanto en gate_up como en down, las dos entradas más anchas (atención q/gate y entrada de delta-net) suben a trellis de 5 bits, y el resto de lineales y el experto compartido se rotan a int8. La torre de visión y la cabeza MTP se conservan sin cuantizar. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
+La cuantización de davetha aplica IQR-V4 (trellis de 4 bits) a las matrices gate_up y down de los expertos enrutados, usando GPTQ con hessianos registrados sobre el modelo bf16 y un corpus de calibración de 148 documentos (1.057.295 tokens), seguido de una rotación Hadamard de 128 puntos. Las dos entradas más anchas del tronco (atención q/gate y entrada de delta-net) se cuantizan a trellis de 5 bits; el resto de lineales y el experto compartido pasan a int8 rotado. El lm_head queda en int8, los mixers de hyper-connection y la tabla n-gram en E4M3 (esta última se mantiene en RAM del host). El resultado ocupa ~20,5 GiB en la GPU con `tp: 1` y permite unos 200.000 tokens de contexto con KV cache int8.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en el modelo base, aunque las capacidades concretas de esta cuantización no se han validado todavía.
-- Procesamiento de visión: la torre de visión se conserva en el contenedor, por lo que se espera soporte multimodal.
-- Predicción multi-token (MTP) mediante la cabeza conservada, potencialmente útil para decodificación especulativa.
-- Contexto largo de hasta ~200K tokens con caché KV en int8, según el objetivo declarado.
-- Soporte de tool calling y agentes: no confirmado en la información disponible.
-- Capacidades multilingües: no disponible.
-- Modo thinking: no disponible.
+- Generación de texto y prosa limpia en pruebas de sanity check.
+- Razonamiento aritmético exacto: en la prueba codiciosa, 48271 × 9137 = 441052127.
+- Tool calling en formato OpenAI, verificado con una llamada `get_weather {"city":"Lisbon"}`.
+- Recuperación de información en contexto largo: needle-in-a-haystack resuelto en un prompt de 73.386 tokens en 8,5 s.
+- Decodificación especulativa mediante la cabeza MTP (profundidad configurable; la configuración publicada usa profundidad 2).
+- Capacidades de visión (la torre de visión se conserva en el contenedor).
+- Soporte multilingüe: no disponible en la información proporcionada.
+- Modo de razonamiento: no disponible explícitamente; el benchmark incluye una tarea de reasoning.
 
 ## Casos de uso
 
-- Despliegue en una sola GPU de 32 GB: el contenedor está dimensionado para caber en una Radeon AI PRO R9700 con `tp: 1`, lo que permite servir el modelo sin paralelismo de tensor en estaciones de trabajo con ROCm.
-- Procesamiento de documentos largos: con ~200K tokens de contexto y caché KV en int8, encaja en tareas de resumen y extracción sobre contratos, informes o expedientes extensos.
-- Análisis de imágenes combinado con texto: al conservarse la torre de visión, puede emplearse en pipelines de inspección visual o descripción de capturas dentro del mismo contenedor.
-- Evaluación de cuantizaciones: útil para investigadores que quieran medir la degradación KL frente al modelo en bf16 y frente al build int8 del mismo autor.
-- Prototipado en hardware de consumo profesional: al reducir el peso a ~20,5 GiB, permite experimentar con un MoE de gran tamaño en equipos RDNA4 sin recurrir a clústeres.
-- Integración en flujos con decodificación especulativa: la cabeza MTP conservada abre la puerta a acelerar la generación en entornos Radiance compatibles.
+- Asistente de código en una sola GPU: el modelo alcanza 207-226 tok/s de decodificación en tareas de código y edición de ficheros sobre una Radeon AI PRO R9700, suficiente para autocompletado interactivo y revisión de parches en un puesto de trabajo local.
+- Atención al cliente con contexto largo: los ~200.000 tokens de ventana con KV int8 permiten mantener historiales de conversación extensos y documentación de producto en el mismo prompt sin truncar.
+- Agentes con tool calling: la llamada a funciones en formato OpenAI verificada en la model card permite integrar el modelo en pipelines de agentes que consultan APIs externas (por ejemplo, clima, bases de datos o sistemas de tickets).
+- Análisis de documentos extensos: la prueba de needle-in-a-haystack a 73.386 tokens con recuperación en 8,5 s lo hace adecuado para resumen y extracción sobre contratos, informes o expedientes largos.
+- Procesamiento por lotes en local: con concurrencia 4 el rendimiento agregado llega a 455 tok/s (profundidad especulativa 2), útil para clasificación, extracción de JSON y generación de resúmenes en volumen.
+- Despliegue en estaciones de trabajo con GPU de consumo profesional: al caber en 32 GB con `tp: 1`, permite servir el modelo en una única Radeon AI PRO R9700 sin infraestructura multi-GPU.
+- Tareas de matemáticas y razonamiento estructurado: la exactitud aritmética verificada y los 221 tok/s en la tarea de math del benchmark lo hacen apto para cálculo y validación de expresiones en pipelines internos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica que las cifras de calidad (KL frente a bf16 y frente al build int8) y de velocidad se publicarán cuando finalice la calibración.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card incluye métricas de rendimiento medidas en una Radeon AI PRO R9700 con ROCm, Radiance 2.4.1 + PR 801, `tp: 1` e int8 KV:
+
+BetterBench quick (un solo stream, mediana de tok/s en decodificación):
+
+| chat | code | file_edit | json | math | prose | reasoning | summarization |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 168 | 207 | 226 | 231 | 221 | 168 | 208 | 207 |
+
+Prefill en tok/s según profundidad de contexto: 2K 9.404 · 8K 9.085 · 16K 8.908 · 32K 8.786 · 64K 8.682.
+
+Decodificación agregada en tok/s según concurrencia: 1 → 199, 2 → 295, 4 → 426, 8 → 422 (con profundidad MTP 3).
+
+Profundidad especulativa (BetterBench quick, misma tarjeta):
+
+| `num-speculative-tokens` | media decodificación tok/s | chat | prose | code | agregado @1/2/4/8 |
+|---|---:|---:|---:|---:|---|
+| 0 | 138 | 139 | 138 | 138 | 136 / 225 / 338 / 330 |
+| 2 | 215 | 203 | 178 | 225 | 206 / 322 / 455 / 450 |
+| 3 | 204 | 168 | 168 | 207 | 199 / 295 / 426 / 422 |
+| 4 | 192 | 173 | 157 | 200 | 183 / 270 / 386 / 382 |
+| `spec-ngram: 4` | 147 | 137 | 135 | 151 | 142 / 228 / 331 / 334 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~20,5 GiB en la tarjeta para el contenedor, más la tabla n-gram en RAM del host.
-- GPU objetivo: una Radeon AI PRO R9700 de 32 GB (RDNA4) con ROCm.
-- Configuración de paralelismo: `tp: 1`, es decir, una sola GPU.
-- Cabe en GPU de consumo: sí, en tarjetas con al menos 24-32 GB de VRAM y soporte ROCm/RDNA4; no se garantiza en GPUs de 16 GB.
-- Opciones de despliegue: exclusivamente Radiance, y requiere el soporte de Qwen4 incluido en el PR 801 del repositorio de Radiance. No hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM: ~20,5 GiB en la GPU para el contenedor con `tp: 1` y KV cache int8; el modelo está dimensionado para una tarjeta de 32 GB.
+- RAM del host: ~21 GiB libres, con `memlock` ilimitado, porque la tabla n-gram y el embedding de tokens se fijan en memoria del host.
+- GPU probada: una Radeon AI PRO R9700 (RDNA4) con ROCm; el modelo está etiquetado para ROCm y RDNA4.
+- Otras GPU: no se han probado ni documentado en la información disponible; el formato Radiance es específico de este runtime, por lo que no se indica compatibilidad con CUDA ni con GPUs de consumo de gama alta como RTX 4090.
+- Despliegue: runtime Radiance 2.4.1 con el PR 801 (soporte Qwen4); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: prefill de 9.404 tok/s a 2K y 8.682 tok/s a 64K; decodificación de 168-231 tok/s según tarea con profundidad 2; agregado de hasta 455 tok/s con concurrencia 4.
+- Decodificación especulativa: la configuración publicada usa profundidad 2, que maximiza la media (215 tok/s) frente a profundidad 0 (138 tok/s), 3 (204 tok/s) y 4 (192 tok/s).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Radiance-IQ4R-V4 (este) | no disponible | ~200K (objetivo) | IQR-V4 4/5 bits + int8 | Apache 2.0 | En progreso, requiere PR 801 |
-| Qwen4-35B-A3B-Radiance-IQ8R | no disponible | no disponible | int8 | Apache 2.0 | Disponible, dos tarjetas |
-| Qwen/Qwen4-35B-A3B (base) | no disponible | no disponible | bf16 | Apache 2.0 | Disponible en Hugging Face |
+| Qwen4-35B-A3B-Radiance-IQ4R-V4 (esta ficha) | 35B totales / 3B activos | ~200K con KV int8 | 215 tok/s medios en R9700; sanity checks superados | Apache 2.0 | Contenedor Radiance en HF |
+| davetha/Qwen4-35B-A3B-Radiance-IQ8R | 35B totales / 3B activos | no disponible | no disponible | Apache 2.0 | Requiere dos tarjetas (int8) |
+| davetha/Qwen4-35B-A3B-Radiance-IQ4-RTN-Preview | 35B totales / 3B activos | no disponible | no disponible (preview sin calibrar) | Apache 2.0 | Contenedor Radiance en HF |
+| Qwen/Qwen4-35B-A3B (modelo base) | 35B totales / 3B activos | no disponible | no disponible en esta ficha | Apache 2.0 | Pesos originales en HF |
+
+No se dispone de datos de benchmarks de modelos de otros fabricantes en la información proporcionada para comparar rendimiento de calidad.
 
 ## Limitaciones y advertencias
 
-- El artefacto está marcado como "in progress": la calibración seguía ejecutándose en el momento de la publicación y no hay pesos finales ni métricas de calidad.
-- Requiere una versión de Radiance con el soporte de Qwen4 del PR 801, que puede no estar fusionada ni ser estable.
-- El formato Radiance no es compatible con el ecosistema estándar (safetensors, GGUF, vLLM, llama.cpp), lo que limita la portabilidad.
-- La cuantización a 4 y 5 bits en los expertos puede introducir degradación frente a bf16; no se han publicado cifras de KL que lo cuantifiquen.
-- La tabla n-gram reside en RAM del host, por lo que el requisito real de memoria del sistema es superior a los 20,5 GiB de VRAM.
-- No hay información sobre sesgos, riesgo de alucinación ni comportamiento multilingüe del modelo base en la documentación proporcionada.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen4-35B-A3B por si añaden restricciones adicionales.
+- La model card indica que los números de calidad (KL frente a bf16) se añadirán más adelante; no hay evaluación publicada de la degradación por cuantización.
+- El formato Radiance es un runtime específico y requiere el PR 801 de Radiance 2.4.1 para el soporte de Qwen4; no es portable a vLLM, llama.cpp u Ollama.
+- El despliegue exige ~21 GiB de RAM libre en el host y `memlock` ilimitado; sin ello, la tabla n-gram y el embedding no se pueden fijar en memoria.
+- Solo se ha probado en una Radeon AI PRO R9700 con ROCm; no hay datos de compatibilidad con otras GPU.
+- La cuantización a 4 bits en expertos enrutados puede introducir degradación en tareas sensibles; no se han publicado métricas de calidad que lo cuantifiquen.
+- Idiomas soportados no disponibles: no se puede garantizar cobertura multilingüe más allá de lo que herede el modelo base.
+- Riesgo de alucinación no evaluado en la información disponible; el sanity check de tool calling y la prueba needle no sustituyen una evaluación de fiabilidad en producción.
+- Licencia Apache 2.0: permite uso comercial con las obligaciones de atribución y aviso de licencia del modelo base y de la cuantización.
 
 ## Enlaces
 
-- https://huggingface.co/davetha/Qwen4-35B-A3B-Radiance-IQ4R-V4
-- https://huggingface.co/Qwen/Qwen4-35B-A3B
-- https://codeberg.org/StillDeadcode/radiance
-- https://codeberg.org/StillDeadcode/radiance/pulls/801
-- https://huggingface.co/davetha/Qwen4-35B-A3B-Radiance-IQ8R
-- https://discord.gg/launch80
+- Modelo en Hugging Face: https://huggingface.co/davetha/Qwen4-35B-A3B-Radiance-IQ4R-V4
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Runtime Radiance: https://codeberg.org/StillDeadcode/radiance
+- PR de soporte Qwen4 en Radiance: https://codeberg.org/StillDeadcode/radiance/pulls/801
+- Build IQ8R (dos tarjetas): https://huggingface.co/davetha/Qwen4-35B-A3B-Radiance-IQ8R
+- Preview IQ4-RTN sin calibrar: https://huggingface.co/davetha/Qwen4-35B-A3B-Radiance-IQ4-RTN-Preview
+- Comunidad Launch80 (Discord): https://discord.gg/launch80

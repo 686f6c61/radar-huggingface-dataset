@@ -43,8 +43,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "dkappe/Qwen4-35B-A3B-GSQ-RCO-Q6_K-GGUF",
+  "renamed_at": "2026-12-17T10:48:30.685Z",
   "benchmarks": [],
   "sources": []
 }

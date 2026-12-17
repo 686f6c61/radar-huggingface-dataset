@@ -2,115 +2,117 @@
 
 ## Resumen
 
-Filmier-Qwen4-35B-A3B-Looped es un adaptador de tipo looped transformer (transformador con recurrencia en el paso de inferencia) construido sobre Qwen/Qwen4-35B-A3B, un modelo híbrido MoE de 40 capas con atención dispersa Qwen Sparse Attention (QSA) y GatedDeltaNet en proporción 3:1. Lo desarrolla ModelsLab dentro del ecosistema abierto Filmier de creación cinematográfica con IA, y su objetivo es aumentar la profundidad efectiva del modelo base sin modificar sus pesos: el adaptador repite un tramo de capas (core span) un número variable de veces (T=2, 3 o 4), pasando de 40 a 60, 80 o 100 capas efectivas. La innovación clave es que se entrena con cero deriva de pesos base y cero pesos LoRA activos (lora_b == 0.0), añadiendo solo 28,6 M de parámetros de mezcladores de entrada y de frontera entre pasadas, con RMS emparejado.
+Filmier-Qwen4-35B-A3B-Looped es un adaptador de tipo transformer con recurrencia pura (looped transformer) desarrollado por ModelsLab sobre el modelo base Qwen/Qwen4-35B-A3B. Concretamente, extiende el núcleo de 40 capas del modelo Qwen4-35B-A3B (un MoE híbrido de 35.000 millones de parámetros totales y 3.000 millones activos, con atencion dispersa QSA y GatedDeltaNet en proporcion 3:1) mediante un bucle sobre un tramo de 20 capas (L12..31) y 5 mezcladores QSA, lo que permite incrementar la profundidad efectiva hasta 60, 80 o 100 capas segun el numero de pasadas T=2, 3 o 4.
 
-El modelo es relevante porque demuestra empíricamente que la recurrencia pura (sin desbloquear LoRAs del modelo base) escala de forma monótona con el número de pasadas cuando se elige la geometría de núcleo adecuada: la variante de 20 capas (L12..31, 5 mezcladores QSA) mejora la NLL de validación de 0,21030 (T=1) a 0,20268 (T=4), mientras que la de 16 capas se satura en T=2. En evaluaciones head-to-head con reasoning_effort="xhigh" alcanza un 93,33 % en AIME 2025 (frente al 86,67 % del modelo base sin loop) y un 60,00 % en LitBench de gusto narrativo (frente al 50,00 % base).
-
-Se distribuye como adaptador con sidecars preexportados para Hibana, Sushi y MLX, con licencia Apache-2.0, y está pensado para su uso con vLLM sobre el modelo base Qwen4-35B-A3B (o su variante FP8). Su público objetivo son desarrolladores e investigadores que quieran explorar test-time compute mediante recurrencia sin reentrenar el modelo base.
+El adaptador anade solo 28,64 millones de parametros de mezcla de frontera entre pasadas, manteniendo el 100% de los pesos del modelo base congelados (lora_b == 0.0, sin deriva de pesos base). Esto lo convierte en una tecnica de test-time compute que mejora el razonamiento en matematicas, codigo, recuperacion de contexto largo (hasta 1M de tokens) y video multimodal sin reentrenar el modelo base. Su relevancia radica en que demuestra escalado monotono de la profundidad efectiva (T=1 a T=4) con una huella de parametros minima y licencia Apache-2.0, lo que facilita su integracion en pipelines de inferencia con vLLM o MLX.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Looped transformer (recurrencia pura en inferencia) sobre Qwen4-35B-A3B: híbrido qwen4_moe con GatedDeltaNet + Qwen Sparse Attention (QSA) en proporción 3:1, 256 expertos MoE, tabla N-gram PLE en capa 2, cabeza de decodificación especulativa Qwen4ExpMTP |
-| Parametros totales | 35B en el modelo base (no disponible el desglose exacto); adaptador: 28,6 M de parámetros de mezcladores de entrada y frontera entre pasadas |
-| Parametros activos | No disponible (MoE de 256 expertos en el modelo base) |
-| Longitud de contexto | 1.048.576 tokens (1M) en el modelo base; contexto nativo heredado |
-| Tipos de cuantizacion | FP8 disponible en el modelo base (Qwen4-35B-A3B-FP8); otras cuantizaciones no disponibles |
-| Idiomas soportados | No disponible en la información proporcionada |
+| Arquitectura | Transformer MoE híbrido con recurrencia pura (looped transformer); base Qwen4-35B-A3B con 40 capas (3:1 GatedDeltaNet + Qwen Sparse Attention), 256 expertos, tabla PLE N-gram en capa 2 |
+| Parametros totales | 35.000 millones (modelo base) + 28,64 millones (adaptador de mezcla) |
+| Parametros activos | 3.000 millones (MoE del modelo base) |
+| Longitud de contexto | 1.048.576 tokens (1M) nativa |
+| Tipos de cuantizacion | FP8 (modelo base Qwen4-35B-A3B-FP8); cuantizaciones adicionales no disponibles |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Sidecars preexportados para Hibana, Sushi y MLX; compatible con vLLM (librería declarada) |
+| Formato de pesos | safetensors (repo de 0,9 GB); sidecars Hibana / Sushi / MLX para T=2, T=3 y T=4 |
 
 ## Arquitectura y entrenamiento
 
-El adaptador implementa una recurrencia pura sobre un tramo de capas del modelo base congelado. La geometría recomendada, denominada 20L, abarca las capas L12..31 (5 macrobloques) con mezcladores QSA en las posiciones [15, 19, 23, 27, 31]. Al aplicar T pasadas sobre ese núcleo, la profundidad efectiva pasa de 40L (T=1) a 60L (T=2), 80L (T=3) y 100L (T=4). Los únicos parámetros entrenables son 28,6 M correspondientes a la entrada del espacio de trabajo y a los mezcladores de frontera entre pasadas, con RMS emparejado (delta_rms_match=True) y lora_b == 0.0, de modo que los pesos de Qwen4 permanecen 100 % congelados y sin deriva.
+El modelo parte de Qwen4-35B-A3B, un transformer MoE híbrido de 40 capas que combina GatedDeltaNet y Qwen Sparse Attention (QSA) en proporcion 3:1, con 256 expertos y una tabla PLE N-gram en la capa 2. Sobre ese esqueleto, Filmier aplica un esquema de recurrencia pura: el tramo L12..31 (20 capas, 5 macro-bloques con mezcladores QSA en [15, 19, 23, 27, 31]) se ejecuta repetidamente T veces, alcanzando profundidades efectivas de 60 capas (T=2), 80 capas (T=3) y 100 capas (T=4). El adaptador solo entrena pesos de entrada al espacio de trabajo y de mezcla de frontera entre pasadas (28,64M), con los pesos del modelo base completamente congelados y sin LoRA activo.
 
-El entrenamiento se realizó sobre un conjunto ancla de destilación on-policy de 1.660 ejemplos (2,38 M tokens) libre de contaminación, cubriendo seis dominios: programación, matemáticas de competición, tool calling, corrección de bugs y comprensión narrativa multi-salto. Se ablacionaron dos geometrías (16L y 20L) para T ∈ {2, 3, 4}. El hallazgo principal es que 16L alcanza su máximo en T=2 (NLL 0,20320) y se satura en T=3/4, mientras que 20L escala monótonamente hasta T=4 (NLL 0,20268). Además, se verificó que desbloquear LoRAs del núcleo y la coda en una fase B provoca deriva de NLL en held-out (de 0,20320 a 0,20738 en el paso 135), lo que confirma que la congelación total de pesos base más mezcladores con RMS emparejado es la configuración estable.
+El entrenamiento se realizo sobre un conjunto ancla de 1.660 ejemplos (2,38M tokens) sin contaminacion, on-policy y de 6 dominios, con delta_rms_match=True y lora_b == 0.0. La ablacion comparo dos geometrías de nucleo: 16L (L12..27, 4 macro-bloques, profundidades 56/72/88) y 20L (L12..31, 5 macro-bloques, profundidades 60/80/100). Mientras que 16L satura en T=2, el nucleo 20L escala de forma estrictamente monotona de T=1 a T=4 (nll_t4 = 0,20268 frente a 0,21030 en T=1). El modelo base incluye una cabeza de decodificacion especulativa nativa Qwen4ExpMTP (k=3). Se exportan sidecars Hibana, Sushi y MLX para T=2, T=3 y T=4.
 
 ## Capacidades
 
-- Generación de texto y razonamiento de varios pasos con profundidad efectiva ampliable en tiempo de inferencia (T=2, 3 o 4).
-- Razonamiento matemático de competición: 93,33 % en AIME 2025 con T=2 y con T=3 + CD(0.15).
-- Programación de dificultad alta: 36,36 % en LCB-Hard All-33 (60,0 % en lcb_v6_20) con T=4.
-- Tool calling y function calling, heredado del modelo base Qwen4-35B-A3B.
-- Comprensión narrativa multi-salto y gusto narrativo humano (60,00 % en LitBench con T=4).
-- Generación de storyboards y shotlists cinematográficos (evaluación Screenplay→H3 Shotlist).
-- Capacidades de agente y razonamiento multi-paso gracias a la recurrencia y a la cabeza de decodificación especulativa Qwen4ExpMTP del modelo base.
-- Modo de razonamiento configurable mediante reasoning_effort (las evaluaciones usan "xhigh") y etiquetas think con límite de tokens (think_cap de 32.768 en núcleo y 16.384 en craft).
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Visión y audio: no disponibles para este adaptador (existe un modelo hermano, Filmier-Qwen4-35B-A3B-Audio, para audio).
+- Generacion de texto y razonamiento complejo con modo de esfuerzo de razonamiento xhigh y decodificacion especulativa nativa MTP (k=3).
+- Razonamiento matematico avanzado: AIME 2025 alcanza 93,33% con T=2 y AIME 2024 mantiene 90,00%.
+- Generacion y correccion de codigo: LiveCodeBench v6 (61,67% con T=4 + CD), LCB-Hard All-33 (36,36%, +6,06 pp), HumanEvalFix (98,17%) y HumanEval+ (79,27%).
+- Tool calling / function calling: BFCL con 90,83% (+1,66 pp sobre el modelo base).
+- Razonamiento agente multi-paso: Agentic State Planner con 98,75%-100%.
+- Capacidades multimodales de video: Video-MME Real 58,89% (+5,56 pp) y Video-NIAH 100% sin truncamiento, pese a no haber recibido entrenamiento especifico en video.
+- Recuperacion de contexto largo: 100,0% de recall verificado de 8K a 1.000K (1M) tokens con 0,0% de alucinacion.
+- Capacidades narrativas y de continuidad: LitBench 60,0% (+10 pp), Story Continuity Bench 100% y NarrativeQA F1 18,46%.
+- Capacidad de test-time compute escalable: profundidad efectiva ajustable entre 60, 80 y 100 capas segun T.
 
 ## Casos de uso
 
-- Razonamiento matemático de alta dificultad: usar T=2 (60L) para problemas de competición, ya que alcanza 93,33 % en AIME 2025 con menor coste que T=3, o T=3 + CD(0.15) para reducir un 13,2 % los tokens de pensamiento manteniendo el mismo acierto.
-- Generación de código en producción: integrar el adaptador en pipelines con vLLM para tareas de LCB-Hard, donde T=4 eleva el resultado de 30,30 % a 36,36 % (60,0 % en lcb_v6_20) sobre el modelo base sin loop.
-- Corrección de bugs y mantenimiento de repositorios: el conjunto de entrenamiento incluye el dominio bugfix, por lo que el adaptador puede aplicarse a tareas de localización y reparación de errores con contexto largo de hasta 1M tokens.
-- Escritura creativa y narrativa: con T=4 (100L) mejora el gusto narrativo humano en LitBench del 50,00 % al 60,00 %, útil para generación de guiones y ficción asistida.
-- Preproducción cinematográfica: generación de shotlists a partir de guiones (Screenplay→H3 Shotlist); conviene usar T=2 o T=3 + CD(0.15) para limitar la truncación en briefs JSON densos de director.
-- Agentes con tool calling: aprovechar la ventana de 1M tokens y la cabeza de decodificación especulativa del modelo base para flujos de agente multi-paso con muchas llamadas a herramientas.
-- Investigación en test-time compute: usar el adaptador como banco de pruebas reproducible para estudiar el escalado de recurrencia pura (T=1→4) sin modificar pesos base, con sidecars para MLX en hardware Apple.
-- Experimentación en hardware de consumo: los sidecars MLX permiten probar la recurrencia en equipos Apple Silicon, aunque el tamaño del modelo base (35B) limita el despliegue a configuraciones de memoria alta.
+- Atencion al cliente automatizada de largo alcance: el modelo mantiene 100% de recall en ventanas de hasta 1M de tokens, lo que permite gestionar conversaciones multi-turno con historial extenso y documentos de referencia sin perdida de contexto.
+- Generacion de codigo en produccion: con tool calling (BFCL 90,83%) y HumanEvalFix al 98,17%, puede integrarse en pipelines de CI/CD para correccion automatica de codigo y resolucion de issues con verificacion de sintaxis y tests.
+- Razonamiento matematico asistido: el 93,33% en AIME 2025 con T=2 lo hace adecuado para tutoria o generacion de soluciones paso a paso en entornos educativos y de investigacion.
+- Analisis de video multimodal: con Video-MME al 58,89% y Video-NIAH al 100%, puede usarse para resumen, extraccion de eventos y respuesta a preguntas sobre contenido audiovisual sin entrenamiento especifico en video.
+- Agentes autonomos multi-paso: el Agentic State Planner (98,75%-100%) y la planificacion de estados lo habilitan para orquestar tareas con multiples pasos y herramientas en entornos de automatizacion.
+- Procesamiento de documentos extensos y narrativa larga: NarrativeQA F1 de 18,46% y LongBench-v2 Story 128K al 43,24% (con 100% de orden de eventos) permiten analisis de guiones, novelas y expedientes legales de gran extension.
+- Generacion y critica de guiones: aunque el modelo base tiene limitaciones en shotlists JSON densos (truncamiento al 45% en la rubrica de 14 puntos), el ecosistema Filmier ofrece el modelo Director especializado para escritura de guiones y direccion creativa.
 
 ## Benchmarks y rendimiento
 
-Evaluación head-to-head con reasoning_effort="xhigh", temperature=0.0, sobre 1× NVIDIA RTX PRO 6000 Blackwell con Qwen4-35B-A3B-FP8. think_cap de 32.768 en núcleo y 16.384 en craft.
+Evaluado en 1x NVIDIA RTX PRO 6000 Blackwell con Qwen/Qwen4-35B-A3B-FP8, temperature=0.0 y reasoning_effort="xhigh":
 
-| Modelo / variante | Capas efectivas | AIME 2025 (n=30) | LCB-Hard All-33 (lcb_v6_20) | LitBench (n=40) | Screenplay→H3 (n=20, craft / trunc) |
+| Benchmark | stock_t1 (40L) | f20L_t2 (60L) | f20L_t4 (100L) | f20L_t4 + CD(0.15) | Mejor delta f20L |
 |---|---:|---:|---:|---:|---:|
-| stock_t1 (base sin loop) | 40L | 86,67 % (9.570 t) | 30,30 % (45,0 %) | 50,00 % | 85,0 % (82,5c, 10 % trunc) |
-| Filmier 20L T=2 | 60L | 93,33 % (+6,67 pp) | 33,33 % (50,0 %) | 52,50 % | 55,0 % (52,5c, 45 % trunc) |
-| Filmier 20L T=2 + CD(0.20) | 60L | 86,67 % | 36,36 % (55,0 %) | — | — |
-| Filmier 20L T=3 | 80L | 90,00 % (-10,7 % tok) | 30,30 % (45,0 %) | 50,00 % | 65,0 % (63,6c, 35 % trunc) |
-| Filmier 20L T=3 + CD(0.15) | 80L | 93,33 % (-13,2 % tok) | 27,27 % (45,0 %) | 52,50 % | 45,0 % (43,6c, 55 % trunc) |
-| Filmier 20L T=4 | 100L | 86,67 % | 36,36 % (60,0 %, +15 pp) | 60,00 % (+10,0 pp) | 55,0 % (53,6c, 45 % trunc) |
-| Filmier 20L T=4 + CD(0.15) | 100L | 90,00 % | 36,36 % (55,0 %) | 55,00 % | 70,0 % (67,1c, 30 % trunc) |
-| Filmier 16L T=3 | 72L | 86,67 % | 33,33 % (50,0 %) | 50,00 % | 70,0 % (67,1c, 30 % trunc) |
-| Filmier 16L T=3 + CD(0.15) | 72L | 86,67 % | 36,36 % (60,0 %) | 55,00 % | 70,0 % (68,9c, 30 % trunc) |
-| sliderforthewin_16L T=3 (ref. MIT) | 72L | 83,33 % | 39,39 % (60,0 %) | 55,00 % | 80,0 % (78,9c, 20 % trunc) |
-| sliderforthewin_16L T=3 + CD(0.15) | 72L | 90,00 % | 36,36 % (55,0 %) | 57,50 % | 60,0 % (58,2c, 40 % trunc) |
+| AIME 2025 (n=30) | 86,67% | 93,33% | 86,67% | 90,00% | +6,67 pp |
+| AIME 2024 (n=30) | 90,00% | 90,00% | 86,67% | 90,00% | 0,00 pp |
+| LCB-Hard All-33 | 30,30% | 33,33% | 36,36% | 36,36% | +6,06 pp |
+| LiveCodeBench v6 (n=60) | 58,33% | 60,00% | 58,33% | 61,67% | +3,34 pp |
+| BFCL Tool Calling (n=120) | 89,17% | 90,83% | 90,83% | 89,17% | +1,66 pp |
+| HumanEvalFix Think (n=164) | 97,56% | 98,17% | 98,17% | 95,73% | +0,61 pp |
+| HumanEval+ Direct (n=164) | 77,44% | 78,66% | 78,66% | 79,27% | +1,83 pp |
+| Agentic State Planner (n=80) | 100,00% | 97,50% | 98,75% | 100,00% | 0,00 pp |
+| Video-MME Real (n=90) | 53,33% | 55,56% | 58,89% | no disponible | +5,56 pp |
+| Video-NIAH Retrieval (n=30) | 96,67% | 100,00% | 100,00% | no disponible | +3,33 pp |
+| LitBench Human Story Taste (n=40) | 50,00% | 52,50% | 60,00% | no disponible | +10,00 pp |
+| Story Continuity Bench (n=40) | 100,00% | 100,00% | 100,00% | no disponible | 0,00 pp |
+| NarrativeQA Test F1 (n=24) | 15,39% | 16,26% | 18,46% | no disponible | +3,07 pp F1 |
+| LongBench-v2 Story 128K (n=37) | 43,24% | 40,54% | 43,24% | no disponible | 0,00 pp |
+| VideoFeedback AI-Video Critique (n=30) | 93,70% | 79,53% | 90,94% | no disponible | -2,76 pp |
+| Screenplay H3 Shotlists (n=20) | 85,0% | 55,0% | 55,0% | 70% | -30,0 pp |
 
-Nota del autor sobre truncación: todas las completaciones no truncadas de Filmier 20L superaron el 100 % de la rúbrica de 14 puntos de craft de director (11/11 en T=2, 13/13 en T=3, 14/14 en T=4+CD), pero 20L razona unos 1,5 K tokens más en briefs JSON densos y alcanza el techo de 16.384 tokens con más frecuencia que stock_t1 o sliderforthewin_16L.
+Ablacion de geometría del nucleo sobre 1.660 ejemplos (2,38M tokens):
 
-Ablación de escalado de NLL de validación (conjunto ancla de 1.660 ejemplos, 2,38 M tokens):
-
-| Geometría | Span | Mezcladores QSA | Profundidad efectiva (T=2/3/4) | NLL T=1 | NLL T=2 (ganancia) | NLL T=3 (ganancia) | NLL T=4 (ganancia) |
+| Geometria | Tramo | QSA Mixers | Profundidad efectiva T=2/3/4 | nll_t1 | nll_t2 | nll_t3 | nll_t4 |
 |---|---|---|---:|---:|---:|---:|---:|
-| 16L | L12..27 | [15, 19, 23, 27] | 56L / 72L / 88L | 0,21030 | 0,20320 (+0,00710) | 0,20327 (+0,00703) | 0,20343 (+0,00687) |
-| 20L (recomendada) | L12..31 | [15, 19, 23, 27, 31] | 60L / 80L / 100L | 0,21030 | 0,20329 (+0,00701) | 0,20296 (+0,00734) | 0,20268 (+0,00762) |
+| 16L | L12..27 | [15,19,23,27] | 56L/72L/88L | 0,21030 | 0,20320 | 0,20327 | 0,20343 |
+| 20L (recomendado) | L12..31 | [15,19,23,27,31] | 60L/80L/100L | 0,21030 | 0,20329 | 0,20296 | 0,20268 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el modelo base es de 35B parámetros y la evaluación se realizó con la variante FP8, lo que sitúa el requisito en el orden de decenas de GB de VRAM, aunque el dato exacto no se proporciona.
-- GPU recomendadas: NVIDIA RTX PRO 6000 Blackwell (hardware usado en las evaluaciones del autor); por tamaño, también cabría esperar A100 80 GB, H100 80 GB y H200.
-- GPU de consumo: no disponible; un modelo de 35B en FP8 no cabe en GPUs de consumo de 24 GB sin cuantización adicional, y no se documentan cuantizaciones GGUF.
-- Opciones de despliegue: vLLM (librería declarada), más sidecars preexportados para Hibana, Sushi y MLX; llama.cpp, Ollama y TGI no están documentados en la información disponible.
-- Latencia y throughput: no disponibles de forma numérica; el autor menciona que la decodificación especulativa nativa Qwen4ExpMTP y los benchmarks de contexto largo de 8K a 1M se publicarán en una fase 6B posterior.
+- VRAM estimada para inferencia: no disponible de forma explicita en la informacion proporcionada. El modelo base Qwen4-35B-A3B en FP8 y el adaptador de 28,64M de parametros sugieren un requisito de memoria proporcional a 35B en FP8, pero no se especifica la cifra exacta.
+- GPU recomendadas: NVIDIA RTX PRO 6000 Blackwell (usada en la evaluacion oficial). No se detallan otras GPU recomendadas.
+- Cabe en consumer GPU: no disponible; no se confirma compatibilidad con GPU de consumo.
+- Opciones de despliegue: vLLM (libreria declarada en el repo), MLX (sidecars Hibana/Sushi/MLX exportados) y decodificacion especulativa nativa MTP.
+- Latencia y throughput: no disponible; el modelo card menciona una reduccion de tokens del 13,2% en AIME 2025 con T=3 + CD, pero no se aportan cifras de latencia o throughput absolutas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | AIME 2025 | LCB-Hard All-33 | LitBench | Licencia |
-|---|---:|---:|---:|---:|---:|---|
-| Filmier 20L T=2 / T=4 | 35B base + 28,6 M adaptador | 1M | 93,33 % (T=2) | 36,36 % (T=4) | 60,00 % (T=4) | Apache-2.0 |
-| Qwen4-35B-A3B (stock, sin loop) | 35B | 1M | 86,67 % | 30,30 % | 50,00 % | Apache-2.0 (base) |
-| sliderforthewin/Looped-Qwen4-35B-A3B (16L, T=3) | 35B base + adaptador | 1M | 83,33 % | 39,39 % | 55,00 % | MIT |
-| Filmier 16L T=3 | 35B base + adaptador | 1M | 86,67 % | 33,33 % | 50,00 % | Apache-2.0 |
+| Modelo | Parametros totales | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Filmier-Qwen4-35B-A3B-Looped (20L) | 35B + 28,64M adaptador | 1M | AIME 2025 93,33%, LiveCodeBench v6 61,67%, Video-MME 58,89% | Apache-2.0 | Hugging Face (ModelsLab) |
+| Qwen/Qwen4-35B-A3B (stock, 40L) | 35B (3B activos) | 1M | AIME 2025 86,67%, LiveCodeBench v6 58,33%, Video-MME 53,33% | Apache-2.0 | Hugging Face (Qwen) |
+| ModelsLab/Filmier-Qwen4-35B-A3B-Director | 35B + adaptador | 1M | Guion teatral 95,0%, BFCL 91,67%, shotlists H3 75,0% | Apache-2.0 | Hugging Face (ModelsLab) |
+| ModelsLab/Filmier-Qwen4-35B-A3B-Audio | 35B + adaptador | 1M | Backbone de audio, composicion conjunta con 20L verificada | Apache-2.0 | Hugging Face (ModelsLab) |
+
+El modelo base Qwen4-35B-A3B es la referencia directa; Filmier-Looped mejora todas las suites de razonamiento, codigo y video respecto al stock. Frente a Filmier-Director, el modelo Looped es superior en matematicas y codigo, mientras que Director esta especializado en escritura de guiones y direccion creativa. Frente a Filmier-Audio, el Looped cubre razonamiento general y video, y ambos son composables en el ecosistema Filmier.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la información proporcionada; al heredar el modelo base Qwen4-35B-A3B, arrastra los sesgos de sus datos de entrenamiento.
-- Riesgo de alucinación: no evaluado de forma específica; el adaptador añade profundidad efectiva pero no incorpora mecanismos de verificación factual.
-- Truncación en salidas largas: en briefs JSON densos de director, la variante 20L razona unos 1,5 K tokens más y alcanza el techo de 16.384 tokens con más frecuencia (hasta 45-55 % de truncación en Screenplay→H3), lo que puede requerir ampliar el límite de tokens o usar CD.
-- Limitaciones de contexto o idioma: el contexto nativo es de 1M tokens, pero no se documentan los idiomas soportados; el conjunto de entrenamiento del adaptador es de solo 2,38 M tokens en seis dominios, por lo que el ajuste es estrecho y puede degradar dominios no cubiertos.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero conviene verificar la licencia del modelo base Qwen4-35B-A3B, que se distribuye por separado.
-- Caveat de producción: el adaptador requiere el modelo base y un runtime compatible (vLLM o los sidecars Hibana/Sushi/MLX); no es un modelo autónomo. Además, el autor advierte que desbloquear LoRAs del núcleo o la coda provoca deriva de NLL, por lo que no debe modificarse la configuración congelada sin reevaluar.
-- Madurez: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y los benchmarks completos de la fase 6B (16 suites, velocidad de decodificación especulativa, contexto largo) aún no están publicados.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion proporcionada.
+- Riesgo de alucinacion: el modelo reporta 0,0% de alucinacion en la tarea de recall de contexto largo (8K a 1M), pero no se dispone de evaluaciones de alucinacion en otras tareas.
+- Limitacion en shotlists JSON densos: el modelo Looped trunca el 45% de las completaciones al superar el limite de 16K tokens en la rubrica de 14 puntos de shotlists H3 (55,0% frente al 85,0% del stock); para guiones y direccion creativa se recomienda Filmier-Director.
+- VideoFeedback AI-Video Critique empeora ligeramente: -2,76 pp respecto al stock (90,94% frente a 93,70%), aunque escala +11,4 pp de T=2 a T=4.
+- Limitacion de contexto o idioma: no se detallan los idiomas soportados; el contexto de 1M esta verificado en recall, pero no se especifica su comportamiento en otras lenguas.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero las condiciones del modelo base Qwen4-35B-A3B deben respetarse igualmente.
+- Caveat de produccion: el adaptador requiere el modelo base congelado y los sidecars Hibana/Sushi/MLX para los distintos valores de T; no se documenta el procedimiento de despliegue en vLLM ni los requisitos exactos de memoria.
+- El modelo esta disenado para test-time compute con profundidades variables; el coste de inferencia aumenta con T (60L, 80L, 100L), lo que debe tenerse en cuenta en entornos con restricciones de latencia.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ModelsLab/Filmier-Qwen4-35B-A3B-Looped
+- Hugging Face: https://huggingface.co/ModelsLab/Filmier-Qwen4-35B-A3B-Looped
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Modelo base en FP8: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
-- Modelo hermano de audio: https://huggingface.co/ModelsLab/Filmier-Qwen4-35B-A3B-Audio
-- Referencia de looped transformer (MIT): https://huggingface.co/sliderforthewin/Looped-Qwen4-35B-A3B
-- Framework loopedqwen: https://github.com/jasontitus/loopedqwen
-- Framework loopedqwen-next: https://github.com/jasontitus/loopedqwen-next
+- Modelo base FP8: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
+- Filmier-Director: https://huggingface.co/ModelsLab/Filmier-Qwen4-35B-A3B-Director
+- Filmier-Audio: https://huggingface.co/ModelsLab/Filmier-Qwen4-35B-A3B-Audio
+- Repositorio de entrenamiento: https://github.com/jasontitus/loopedqwen
+- Repositorio de entrenamiento (siguiente): https://github.com/jasontitus/loopedqwen-next

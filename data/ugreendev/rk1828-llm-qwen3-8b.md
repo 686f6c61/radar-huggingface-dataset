@@ -2,90 +2,93 @@
 
 ## Resumen
 
-RK1828-LLM-Qwen3-8B es una conversión al formato RKNN del modelo Qwen/Qwen3-8B, publicada por UGREENDEV para su ejecución sobre la NPU Rockchip RK1828. No se trata de un modelo entrenado desde cero, sino de una compilación cuantizada del Qwen3-8B original de Alibaba, empaquetada con el runtime RKNN v1.1.0 y orientada exclusivamente a inferencia en hardware con acelerador NPU de Rockchip. El repositorio ocupa 5,9 GB e incluye dos configuraciones de despliegue distintas.
+UGREENDEV/RK1828-LLM-Qwen3-8B es una conversión a formato RKNN del modelo Qwen/Qwen3-8B, realizada por UGREENDEV para ejecutarse en el chip NPU RK1828. No se trata de un modelo entrenado desde cero, sino de una cuantización y empaquetado específico para el runtime RKNN v1.1.0, con el objetivo de habilitar inferencia de un LLM de 8.000 millones de parámetros en hardware de borde (edge) con aceleración NPU.
 
-La relevancia de esta ficha es acotada: no aporta mejoras de capacidad respecto al Qwen3-8B base, sino que resuelve el problema de llevar un LLM de 8 000 millones de parámetros a un SoC con NPU integrada. Las dos configuraciones disponibles difieren en la longitud de contexto (2 560 y 6 144 tokens) y en el tipo de caché KV (fp16 e int4), lo que permite elegir entre menor huella de memoria o mayor ventana de contexto.
+El repositorio ofrece dos configuraciones de cuantización w4a16 (pesos en 4 bits, activaciones en 16 bits) sobre 8 núcleos NPU: una con contexto de 2.560 tokens y KVCache en fp16, y otra con contexto de 6.144 tokens y KVCache en int4. El tamaño total del repositorio es de 5,9 GB, lo que refleja el empaquetado de ambas variantes junto con sus ficheros de configuración y checksums.
 
-Dado que el modelo subyacente es Qwen3-8B, hereda su arquitectura transformer densa y sus capacidades de generación de texto, razonamiento y código, pero queda limitado por las restricciones del runtime RKNN y por el hardware objetivo. La información publicada por el autor se centra en el proceso de conversión y despliegue, no en el comportamiento del modelo.
+Su relevancia radica en que demuestra la viabilidad de desplegar modelos de la familia Qwen3 en NPUs dedicadas de consumo o industriales, un nicho habitualmente dominado por GPUs. La licencia Apache 2.0 del modelo base facilita su uso comercial, aunque el runtime RKNN añade sus propios términos de licencia.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer densa (heredada de Qwen3-8B); empaquetado RKNN para NPU RK1828 |
-| Parametros totales | 8 000 millones (modelo base Qwen3-8B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2 560 tokens (config w4a16-8-2560) o 6 144 tokens (config w4a16-8-6144-kv-int4) |
-| Tipos de cuantizacion | w4a16 (pesos 4 bits, activaciones 16 bits); caché KV en fp16 o int4 según configuración |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (modelo base); se aplican además los términos de licencia de RKNN Toolkit y RKNN Runtime |
-| Formato de pesos | RKNN (runtime v1.1.0); el repositorio incluye también verificación SHA-256 por configuración |
+| Arquitectura | Transformer (derivada de Qwen/Qwen3-8B; detalles internos no disponibles en la información proporcionada) |
+| Parámetros totales | 8.000 millones (modelo base Qwen3-8B) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | 2.560 tokens (configuración w4a16-8-2560) o 6.144 tokens (configuración w4a16-8-6144-kv-int4) |
+| Tipos de cuantización | w4a16 (pesos 4 bits, activaciones 16 bits); KVCache en fp16 o int4 según configuración |
+| Idiomas soportados | No disponible en la información proporcionada |
+| Licencia | Apache 2.0 (modelo base); se aplican además los términos del RKNN Toolkit y RKNN Runtime |
+| Formato de pesos | RKNN (runtime v1.1.0); el repositorio incluye también ficheros de configuración y SHA256SUMS |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una conversión del Qwen3-8B original, un transformer denso de 8 000 millones de parámetros desarrollado por Alibaba. UGREENDEV no ha entrenado ni ajustado el modelo: únicamente lo ha compilado con RKNN Toolkit para que se ejecute sobre la NPU RK1828 con cuantización w4a16 (pesos de 4 bits, activaciones de 16 bits) y 8 núcleos NPU asignados. No se publican datos sobre tokens de entrenamiento, composición del dataset ni procesos de RLHF o DPO, ya que esa información corresponde al modelo base y no se reproduce en esta model card.
+El modelo es una conversión del Qwen/Qwen3-8B original a formato RKNN, orientada a la ejecución en el chip RK1828 con 8 núcleos NPU. La cuantización aplicada es w4a16, es decir, pesos en 4 bits y activaciones en 16 bits, una combinación habitual para reducir el consumo de memoria y ancho de banda en aceleradores de borde sin degradar excesivamente la precisión.
 
-La innovación técnica del repositorio es de despliegue, no de modelado: ofrece dos configuraciones con distinta gestión de la caché KV. La variante de 2 560 tokens usa caché fp16, mientras que la de 6 144 tokens emplea caché int4 para reducir la huella de memoria a costa de precisión en la atención. El repositorio incluye sumas de verificación SHA-256 por configuración, lo que sugiere un flujo de despliegue orientado a producción embebida.
+No se dispone en la información proporcionada de detalles sobre el entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO) ni de innovaciones técnicas específicas de la conversión más allá de la propia cuantización y el soporte de KVCache en fp16 o int4. El repositorio incluye dos configuraciones diferenciadas por la longitud de contexto y el tipo de KVCache, lo que permite ajustar el equilibrio entre memoria disponible y ventana de contexto.
 
 ## Capacidades
 
-- Generación de texto conversacional, heredada de Qwen3-8B.
-- Razonamiento y matemáticas: capacidades propias del modelo base, sujetas a la ventana de contexto reducida (2,5k o 6k tokens).
-- Generación de código: disponible en el modelo base, aunque limitada por el contexto efectivo.
-- Soporte multilingüe: el modelo base es multilingüe, pero esta conversión no declara idiomas soportados explícitamente.
-- Ejecución en NPU RK1828 con runtime RKNN v1.1.0 y 8 núcleos NPU.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo thinking en esta conversión.
-- No se documenta decodificación especulativa ni optimizaciones de atención más allá del tipo de caché KV.
+- Generación de texto conversacional (pipeline text-generation, etiqueta conversational).
+- Razonamiento y generación de código heredados del modelo base Qwen3-8B (capacidades específicas no detalladas en la información proporcionada).
+- Soporte de contexto de hasta 6.144 tokens en la configuración con KVCache int4.
+- Ejecución en NPU RK1828 mediante RKNN Runtime v1.1.0.
+- Compatibilidad con endpoints (etiqueta endpoints_compatible).
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Soporte de tool calling, agentes o modos especiales: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional en dispositivo embebido: el modelo puede gestionar diálogos multi-turno dentro de la ventana de 2 560 o 6 144 tokens, adecuado para dispositivos con NPU RK1828 que requieran procesamiento local sin conexión a la nube.
-- Procesamiento de texto en el borde (edge computing): clasificación, resumen o extracción de información en equipos con SoC Rockchip, aprovechando la cuantización w4a16 para reducir el consumo de memoria.
-- Generación de respuestas en asistentes de voz o domótica: integración en dispositivos del hogar que necesiten respuestas en lenguaje natural con latencia local y sin depender de servicios externos.
-- Análisis de documentos cortos: con 6 144 tokens de contexto en la configuración int4, puede procesar correos, notas o fragmentos de documentación técnica para tareas de resumen o Q&A.
-- Prototipado de aplicaciones LLM en hardware Rockchip: útil para desarrolladores que quieran validar flujos de inferencia en NPU antes de escalar a otros entornos.
-- Automatización de soporte técnico local: respuestas a consultas frecuentes en entornos con conectividad limitada, donde el despliegue en la NPU del dispositivo evita la exposición de datos a terceros.
+- Inferencia en dispositivos de borde con NPU RK1828: el modelo permite ejecutar un LLM de 8.000 millones de parámetros en hardware dedicado sin GPU, útil en equipos industriales, routers inteligentes o dispositivos IoT con acelerador NPU.
+- Asistentes conversacionales locales: con 2.560 o 6.144 tokens de contexto, puede gestionar diálogos multi-turno en aplicaciones de atención al usuario embebidas en el dispositivo.
+- Procesamiento de texto en entornos con restricciones de privacidad: al ejecutarse localmente en el chip RK1828, los datos no salen del dispositivo, lo que encaja en escenarios sanitarios, financieros o industriales con requisitos de confidencialidad.
+- Generación de resúmenes y extracción de información en documentos cortos: la ventana de 6.144 tokens permite procesar informes, correos o fichas técnicas de longitud moderada.
+- Automatización de flujos de trabajo en dispositivos empotrados: integración en pipelines que requieren generación de texto o clasificación semántica sin conexión a la nube.
+- Prototipado y evaluación de modelos Qwen3 en hardware NPU: el repositorio sirve como referencia para desarrolladores que quieran medir el rendimiento de Qwen3-8B cuantizado en RK1828 antes de desplegar en producción.
+- Sistemas de preguntas y respuestas sobre documentación técnica local: con la configuración de 6.144 tokens y KVCache int4 se puede mantener contexto suficiente para consultas sobre manuales o bases de conocimiento reducidas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Chip objetivo: exclusivamente Rockchip RK1828 (no se soportan otras NPU ni GPU convencionales).
-- Runtime: RKNN Runtime v1.1.0 y driver correspondiente; verificar la versión en el dispositivo con `rknn-smi -v` antes de ejecutar.
-- Núcleos NPU: 8 en ambas configuraciones.
-- Memoria: el repositorio completo ocupa 5,9 GB; la configuración de 2 560 tokens usa caché KV fp16 y la de 6 144 tokens usa caché KV int4, por lo que la segunda requiere más memoria para el contexto pero menos por token de caché.
-- No cabe en GPU de consumo (RTX 4090, etc.) ni en CPU convencional: el formato RKNN es específico de la NPU Rockchip.
-- Opciones de despliegue: RKNN Runtime v1.1.0; descarga vía Hugging Face (`hf download`) o ModelScope (`modelscope download`).
-- Latencia y throughput: no disponibles.
+- Chip objetivo: RK1828 (único chip soportado según la model card).
+- Núcleos NPU utilizados: 8.
+- Runtime: RKNN Runtime v1.1.0, con driver y versión coincidentes; verificar con `rknn-smi -v` antes de ejecutar.
+- VRAM/RAM estimada: no disponible en la información proporcionada; el repositorio ocupa 5,9 GB e incluye ambas configuraciones.
+- GPU recomendadas: no aplica; el modelo está empaquetado para NPU RK1828, no para GPU.
+- Cabe en GPU de consumo: no, al estar en formato RKNN específico para RK1828.
+- Opciones de despliegue: RKNN Runtime v1.1.0 sobre RK1828; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Hardware |
+| Modelo | Parámetros | Contexto | Formato / hardware | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RK1828-LLM-Qwen3-8B | 8 000 M | 2 560 o 6 144 tokens | RKNN | Apache 2.0 | NPU RK1828 |
-| Qwen/Qwen3-8B (original) | 8 000 M | no disponible en esta ficha | safetensors | Apache 2.0 | GPU/CPU |
-| Otras conversiones RKNN de Qwen3-8B | 8 000 M | no disponible | RKNN | Apache 2.0 | NPU Rockchip |
+| UGREENDEV/RK1828-LLM-Qwen3-8B | 8.000 M | 2.560 o 6.144 tokens | RKNN / NPU RK1828 | Apache 2.0 (+ términos RKNN) | Hugging Face, 293 descargas |
+| Qwen/Qwen3-8B (modelo base) | 8.000 M | No disponible en esta ficha | Safetensors / GPU | Apache 2.0 | Hugging Face |
+| Otras conversiones RKNN de LLM | No disponible | No disponible | RKNN / NPU RK1828 | Variable | No disponible |
 
-La comparativa directa con el Qwen3-8B original es la más relevante: esta conversión sacrifica longitud de contexto (frente a la ventana nativa del modelo base) y portabilidad a cambio de ejecución en NPU de bajo consumo. No se dispone de datos de rendimiento para comparar numéricamente.
+La comparativa se limita al modelo base Qwen3-8B, ya que no se dispone de información sobre otras conversiones RKNN comparables en los datos proporcionados.
 
 ## Limitaciones y advertencias
 
-- El modelo solo funciona en chips RK1828; no es portable a GPU, CPU u otras NPU sin reconversión.
-- La ventana de contexto es muy reducida (2 560 o 6 144 tokens) en comparación con el Qwen3-8B original, lo que limita tareas de contexto largo.
-- La configuración de 6 144 tokens usa caché KV int4, lo que puede degradar la precisión de la atención en secuencias largas.
-- La cuantización w4a16 introduce pérdida de precisión respecto al modelo en fp16/bf16; no se publican evaluaciones de la degradación.
-- No se documentan idiomas soportados ni sesgos conocidos en esta conversión.
-- Riesgo de alucinación inherente al modelo base, no evaluado en esta versión.
-- Licencia Apache 2.0 para el modelo, pero se aplican adicionalmente los términos de RKNN Toolkit y RKNN Runtime, que pueden restringir el uso comercial del runtime.
-- Es imprescindible verificar las sumas SHA-256 antes del despliegue; el autor lo indica explícitamente.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validación comunitaria.
+- El modelo solo es compatible con el chip RK1828 y el runtime RKNN v1.1.0; no puede ejecutarse en GPU ni en otros aceleradores sin reconversión.
+- Es obligatorio usar el runtime y driver coincidentes y verificar la versión con `rknn-smi -v` antes de ejecutar.
+- Los ficheros de una configuración deben usarse conjuntamente; mezclar configuraciones puede provocar errores.
+- La cuantización w4a16 puede degradar la precisión respecto al modelo base Qwen3-8B original; no se han publicado métricas de evaluación en la información disponible.
+- La ventana de contexto máxima es de 6.144 tokens, inferior a la del modelo base original (no disponible en esta ficha).
+- Los idiomas soportados no están documentados en la información proporcionada.
+- Riesgo de alucinación inherente a los LLM; no se han publicado evaluaciones específicas para esta conversión.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Restricciones de licencia: además de la Apache 2.0 del modelo base, se aplican los términos del RKNN Toolkit y RKNN Runtime, que deben revisarse para uso comercial.
+- El repositorio tiene 0 likes y 293 descargas, lo que indica una validación comunitaria limitada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/UGREENDEV/RK1828-LLM-Qwen3-8B
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B
-- Documentación de configuración 2 560 tokens: https://huggingface.co/UGREENDEV/RK1828-LLM-Qwen3-8B/tree/main/Qwen3-8B-w4a16-8-2560
-- Documentación de configuración 6 144 tokens: https://huggingface.co/UGREENDEV/RK1828-LLM-Qwen3-8B/tree/main/Qwen3-8B-w4a16-8-6144-kv-int4
-- ModelScope: https://modelscope.cn/models/UGREENDEV/RK1828-LLM-Qwen3-8B
+- Documentación de configuración (inglés): `Qwen3-8B-w4a16-8-2560/README.md` y `Qwen3-8B-w4a16-8-6144-kv-int4/README.md` dentro del repositorio
+- Documentación de configuración (chino): `Qwen3-8B-w4a16-8-2560/README_CN.md` y `Qwen3-8B-w4a16-8-6144-kv-int4/README_CN.md` dentro del repositorio
+- Licencia: `LICENSE` en la raíz del repositorio

@@ -2,51 +2,50 @@
 
 ## Resumen
 
-True Friends (subword, original, seed 3) es un codificador tipo encoder desarrollado por jekunz en el marco del proyecto de investigacion *True Friends: Cross-Lingual Alignment for Similar Words in Subword, Character-Based and PIXEL Models*. El modelo forma parte de un conjunto de encoders emparejados (PIXEL, subword y character) disenados para estudiar la alineacion translinguistica de palabras similares entre lenguas eslavas y germanicas.
+True Friends (subword, original, seed 3) es un encoder basado en ModernBERT desarrollado por Jenny Kunz (jekunz) como parte del trabajo de investigacion "True Friends: Cross-Lingual Alignment for Similar Words in Subword, Character-Based and PIXEL Models". El modelo forma parte de un conjunto de encoders emparejados (PIXEL, subword y character) disenados para estudiar la alineacion cross-lingual de palabras similares entre lenguas.
 
-Se trata de un transformer de 12 capas, 768 unidades ocultas y 12 cabezas de atencion con embeddings posicionales rotatorios (RoPE), con 134.760.448 parametros totales. Fue preentrenado con enmascaramiento al 25 % durante 100.000 pasos, procesando 256 fragmentos (chunks) por paso, sobre un corpus de 21 lenguas eslavas y germanicas extraido de FineWeb-2 y FineWeb.
+La arquitectura consta de 12 capas, 768 unidades ocultas, 12 cabezas de atencion y RoPE, con 134.760.448 parametros totales. Se preentreno con enmascaramiento al 25% durante 100.000 pasos, usando 256 chunks por paso de FineWeb-2 (FineWeb para ingles) en 21 lenguas eslavas y germanicas, ademas de islandes. El modelo se distribuye bajo licencia Apache 2.0 en formato safetensors con un repositorio de 0,5 GB.
 
-Su relevancia es acotada y de caracter investigador: no es un modelo generativo ni un asistente, sino un encoder de representaciones que sirve como pieza de comparacion controlada para medir como la tokenizacion (subword frente a caracteres frente a PIXEL) afecta a la alineacion cross-lingual. La licencia Apache 2.0 y su reducido tamano (repo de 0,5 GB) facilitan su reproduccion y su uso en experimentos academicos.
+Su relevancia radica en que proporciona una linea base reproducible para investigacion sobre representaciones multilingues y alineacion lexica cross-lingual, con un modelo de tamano moderado que puede ejecutarse en hardware asequible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT), 12 capas, 768 ocultas, 12 cabezas, RoPE |
+| Arquitectura | ModernBERT (encoder transformer, 12 capas, 768 hidden, 12 heads, RoPE) |
 | Parametros totales | 134.760.448 |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizacion posible via herramientas externas) |
-| Idiomas soportados | pl, cs, sk, hr, sl, bs, ru, uk, be, bg, mk, sr, en, de, nl, af, lb, sv, da, nb, is |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | pl, cs, sk, hr, sl, bs, ru, uk, be, bg, mk, sr, en, de, nl, af, lb, sv, da, nb, is (21 lenguas) |
 | Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer de 12 capas con 768 dimensiones ocultas y 12 cabezas de atencion, empleando embeddings posicionales rotatorios (RoPE), coherente con la familia ModernBERT. Se preentreno con objetivo de modelado de lenguaje enmascarado al 25 % durante 100.000 pasos, con 256 chunks por paso, sobre el corpus original (sin modificacion) de FineWeb-2 para las lenguas eslavas y germanicas y FineWeb para el ingles. El conjunto cubre 21 idiomas: polaco, checo, eslovaco, croata, esloveno, bosnio, ruso, ucraniano, bielorruso, bulgaro, macedonio, serbio, ingles, aleman, neerlandes, afrikaans, luxemburgues, sueco, danes, noruego bokmal e islandes.
+El modelo es un encoder transformer de la familia ModernBERT con 12 capas, 768 unidades ocultas, 12 cabezas de atencion y codificacion posicional rotativa (RoPE). Se preentreno con enmascaramiento al 25% durante 100.000 pasos, procesando 256 chunks por paso extraidos de FineWeb-2 (y FineWeb para la parte en ingles) en 21 lenguas eslavas y germanicas. La variante corresponde al corpus original ("original corpus") y a la semilla 3 ("seed 3") del conjunto de experimentos.
 
-La innovacion metodologica no reside en el modelo en si, sino en su papel dentro de un diseno experimental controlado: es uno de los tres encoders emparejados (subword, character y PIXEL) con arquitectura y presupuesto de entrenamiento comparables, lo que permite aislar el efecto del esquema de tokenizacion sobre la alineacion de palabras similares entre lenguas. La variante "seed 3" indica que se entreno con la semilla 3 para controlar la varianza entre ejecuciones. El formato de entrada es especifico: token [CLS] (id 2) + tokens del texto sin tokens especiales adicionales + token [SEP] (id 3).
+El modelo pertenece a un estudio comparativo que empareja encoders de tres tipos (PIXEL, subword y character) para analizar la alineacion cross-lingual de palabras similares. El formato de entrada esperado es [CLS]=2 seguido de los tokens del texto (con `add_special_tokens=False`) y [SEP]=3, lo que indica un uso orientado a representaciones de frases o pares de palabras mas que a generacion. No se especifica en la informacion disponible si hubo fases de RLHF, DPO u otro ajuste posterior.
 
 ## Capacidades
 
-- Generacion de representaciones contextuales de tokens y secuencias (encoder, no generativo).
-- Produccion de embeddings para tareas de similitud semantica y alineacion cross-lingual.
-- Extraccion de caracteristicas para clasificacion, NER, analisis de similitud y recuperacion.
-- Cobertura multilingue en 21 lenguas eslavas y germanicas.
-- Capacidad de alineacion de palabras similares entre lenguas (objetivo central del proyecto).
-- No dispone de tool calling, function calling ni capacidades de agente.
-- No dispone de modo de razonamiento (thinking) ni de vision ni audio.
-- No es un modelo de chat ni de instrucciones.
+- Generacion de representaciones (embeddings) de texto para tareas de similitud y alineacion cross-lingual.
+- Procesamiento multilingue en 21 lenguas eslavas y germanicas (mas islandes).
+- Encoder bidireccional apto para extraccion de caracteristicas, clasificacion y recuperacion.
+- Alineacion de palabras similares entre lenguas, proposito principal del trabajo de investigacion.
+- No se documenta soporte de tool calling, function calling, agentes ni modos de razonamiento.
+- No se documenta soporte de vision ni audio.
+- No se documenta generacion de texto autoregresiva (es un encoder, no un modelo causal).
 
 ## Casos de uso
 
-- Investigacion en alineacion cross-lingual: usar las representaciones del encoder para medir la similitud de palabras cognadas o "falsos amigos" entre lenguas eslavas y germanicas, comparando con las variantes character y PIXEL del mismo proyecto.
-- Evaluacion del efecto de la tokenizacion: emplear este encoder subword como linea base frente a los modelos character y PIXEL para aislar como el esquema de tokenizacion influye en la calidad de las representaciones multilingues.
-- Extraccion de embeddings para recuperacion semantica multilingue: generar vectores de frases o documentos para busqueda entre lenguas del mismo grupo, aprovechando la cobertura de 21 idiomas.
-- Clasificacion de texto multilingue: ajustar finamente el encoder para tareas de clasificacion (tematica, sentimiento, deteccion de idioma) en corpus eslavos y germanicos con un unico modelo.
-- Etiquetado de secuencias (NER, POS): fine-tuning sobre las representaciones de token para tareas de analisis linguistico en las lenguas cubiertas.
-- Reproduccion de experimentos academicos: reentrenar o evaluar la variante seed 3 para estudios de robustez y varianza entre semillas, dado su reducido coste (0,5 GB) y licencia permisiva.
-- Analisis de similitud lexica para lexicografia computacional: detectar pares de palabras morfologicamente proximas entre lenguas para la construccion de diccionarios o recursos de traduccion.
+- Investigacion en alineacion cross-lingual: el modelo sirve como linea base subword para comparar representaciones de palabras similares entre lenguas eslavas y germanicas frente a variantes character y PIXEL.
+- Extraccion de embeddings multilingues: util para construir indices de similitud semantica sobre corpus en las 21 lenguas soportadas, aprovechando que comparte espacio de representacion entre idiomas.
+- Clasificacion de texto multilingue: al ser un encoder de 134M de parametros, puede ajustarse (fine-tuning) para tareas de clasificacion en cualquiera de las lenguas cubiertas con coste computacional moderado.
+- Recuperacion de informacion cross-lingual: generando embeddings de consultas y documentos en distintos idiomas para busqueda semantica en corpus multilingues.
+- Analisis linguistico comparado: estudio de relaciones lexicas entre lenguas eslavas y germanicas mediante las representaciones del modelo.
+- Reproducibilidad de experimentos: al estar publicados el codigo, la semilla y la configuracion de entrenamiento, permite replicar y extender los resultados del paper en entornos de investigacion con recursos limitados.
+- Deteccion de palabras cognadas o "true friends" entre pares de lenguas: aplicacion directa del objetivo del trabajo, util en traduccion asistida y recursos lexicograficos.
 
 ## Benchmarks y rendimiento
 
@@ -54,39 +53,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 0,54 GB solo para pesos (134,7 M parametros), mas activaciones y overhead del runtime; en la practica cabe en cualquier GPU consumer.
-- VRAM estimada en fp16/bf16: aproximadamente 0,27 GB para pesos.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; tambien funciona en CPU para inferencia por lotes pequenos.
-- Cabe en GPU consumer: si, practicamente en cualquier modelo (GTX 1050, RTX 3060, RTX 4090, etc.).
-- Opciones de despliegue: transformers (AutoModel/AutoTokenizer), ONNX Runtime, TorchScript; tambien es viable exportar a llama.cpp/GGUF mediante herramientas de conversion, aunque no se documenta oficialmente.
-- Latencia y throughput: no disponibles en la informacion proporcionada; por su tamano, se espera inferencia en milisegundos por secuencia en GPU moderna, pero no se aportan cifras verificadas.
+- VRAM estimada para inferencia en fp32: aproximadamente 0,54 GB solo para pesos (134,76M parametros x 4 bytes); en fp16/bf16 alrededor de 0,27 GB.
+- Cabe holgadamente en cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) e incluso en CPU para inferencia por lotes pequenos.
+- GPU recomendadas para entrenamiento o fine-tuning: A100, H100 o RTX 4090; para inferencia basta una GPU consumer de gama media.
+- Opciones de despliegue: transformers (AutoModel/AutoTokenizer, segun la model card), y en principio cualquier runtime compatible con safetensors y arquitectura ModernBERT; no se documentan integraciones especificas con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Proposito |
-|---|---|---|---|---|---|
-| jekunz/true-friends-subword-original-s3 | 134,7 M | no disponible | 21 (eslavas y germanicas) | Apache 2.0 | Encoder de investigacion para alineacion cross-lingual |
-| Variante character del mismo proyecto | no disponible | no disponible | 21 | Apache 2.0 (presumible) | Encoder emparejado con tokenizacion por caracteres |
-| Variante PIXEL del mismo proyecto | no disponible | no disponible | 21 | Apache 2.0 (presumible) | Encoder emparejado con tokenizacion PIXEL |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| True Friends subword (este) | 134,76M | no disponible | Apache 2.0 | Encoder ModernBERT, 21 lenguas, orientado a alineacion cross-lingual |
+| Variantes True Friends character y PIXEL | no disponible | no disponible | Apache 2.0 (segun repo del proyecto) | Mismo estudio, distintas tokenizaciones/arquitecturas |
+| ModernBERT-base | ~149M | hasta 8192 tokens (segun version publicada) | Apache 2.0 | Modelo base generalista en el que se inspira la arquitectura |
+| XLM-RoBERTa-base | ~278M | 512 tokens | MIT | Encoder multilingue generalista, mas parametros |
 
-No se dispone de datos de rendimiento comparativo ni de especificaciones detalladas de las variantes hermanas en la informacion proporcionada. La comparacion con encoders multilingues genericos (por ejemplo, XLM-R o mBERT) no se puede realizar con cifras porque no se han publicado benchmarks en la informacion disponible.
+Los datos de las variantes character y PIXEL del mismo estudio no estan detallados en la informacion proporcionada; las cifras de ModernBERT-base y XLM-RoBERTa-base son referencia general y no provienen de la informacion de la ficha.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no produce texto, no responde a instrucciones y no debe usarse como asistente conversacional.
-- No se han publicado evaluaciones de sesgo; al entrenarse sobre FineWeb-2 y FineWeb, puede heredar sesgos presentes en esos corpus web.
-- Riesgo de alucinacion no aplica en sentido generativo, pero las representaciones pueden no capturar matices en dominios alejados del corpus de entrenamiento.
-- La longitud de contexto no esta documentada; se desconoce el maximo de tokens de entrada soportado.
-- El formato de entrada es estricto ([CLS]=2 + tokens + [SEP]=3); un uso incorrecto degrada las representaciones.
-- Cobertura limitada a 21 lenguas eslavas y germanicas; no se garantiza comportamiento en otras familias linguisticas.
-- Modelo de investigacion con 0 descargas y 0 likes: no hay evidencia de uso en produccion ni validacion externa.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte.
-- La fecha de creacion indicada (2026-12-11) es futura respecto a la redaccion habitual de fichas; conviene verificar la vigencia del repositorio.
+- Es un encoder de investigacion con 12 descargas y 0 likes; no hay evidencia de validacion en produccion.
+- No se documentan resultados de benchmarks, por lo que su rendimiento frente a alternativas no puede evaluarse con datos.
+- La longitud de contexto no esta especificada en la informacion disponible.
+- El modelo esta entrenado principalmente en lenguas eslavas y germanicas; su cobertura fuera de esas 21 lenguas es desconocida.
+- Al ser un encoder bidireccional, no es adecuado para generacion de texto autoregresiva.
+- Riesgo de sesgos heredados de FineWeb-2 y FineWeb, no evaluado en la model card.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo se publica como artefacto de investigacion sin garantias de idoneidad para produccion.
+- El formato de entrada requiere construir manualmente la secuencia [CLS]=2 + tokens + [SEP]=3; un uso incorrecto del tokenizador puede degradar las representaciones.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/jekunz/true-friends-subword-original-s3
-- Codigo del proyecto: https://github.com/jekunz/true-friends
-- Paper (referenciado en la model card): *True Friends: Cross-Lingual Alignment for Similar Words in Subword, Character-Based and PIXEL Models* (enlace no disponible en la informacion proporcionada)
-- FineWeb-2 (corpus de entrenamiento): no disponible en la informacion proporcionada
-- FineWeb (corpus de entrenamiento en ingles): no disponible en la informacion proporcionada
+- Paper (arXiv): https://arxiv.org/abs/2612.19027
+- Codigo: https://github.com/jekunz/true-friends

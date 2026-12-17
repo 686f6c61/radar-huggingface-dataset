@@ -2,105 +2,107 @@
 
 ## Resumen
 
-El modelo `taniaf31/telco-churn-model` es un clasificador tabular de scikit-learn orientado a la prediccion de abandono (churn) de clientes en operadores de telecomunicaciones. Lo desarrolla el autor identificado como taniaf31 en el contexto del programa EDSB 2026 (Group 16) y se publica como un pipeline serializado en `model.joblib` que combina preprocesamiento y un modelo de gradient boosting. Su salida es una probabilidad de churn por cliente que alimenta una lista de retencion ordenada por probabilidad multiplicada por el CLTV (customer lifetime value).
+`taniaf31/telco-churn-model` es un modelo de clasificación tabular publicado en Hugging Face por el usuario `taniaf31` (trabajo academico del grupo 16 de EDSB 2026) que estima la probabilidad de baja (churn) de un cliente de operador de telecomunicaciones en el siguiente trimestre. No es un modelo de lenguaje: es un pipeline de scikit-learn que combina preprocesamiento y un clasificador de gradient boosting, serializado en un fichero `model.joblib`.
 
-No es un modelo de lenguaje: es un artefacto de machine learning tabular clasico, empaquetado con `scikit-learn` 1.9.1 y `joblib`, y pensado para integrarse en un flujo de retencion con revision humana. El modelo se entrena sobre la muestra sintetica de churn de IBM (7.043 clientes en cinco tablas, unidas en una fila por cliente) y se evalua sobre un conjunto de test de 1.318 clientes.
+El modelo se entrena sobre la muestra publica de churn de IBM Telco (7.043 clientes en cinco tablas, unidos en una fila por cliente), restringida a 6.589 clientes con estado "Churned" o "Stayed". Su salida se disena para alimentar una lista de retencion ordenada por probabilidad de churn multiplicada por CLTV, de modo que un equipo humano con capacidad limitada contacte primero a los clientes mas relevantes.
 
-Es relevante como ejemplo de ficha reproducible y honesta: incluye registro de decisiones, exclusion de variables con fuga de informacion (columnas registradas con o despues del resultado) y advertencias explicitas sobre el caracter sintetico de los datos y la ausencia de datos de campana. Su utilidad practica es limitada fuera del dataset de IBM, pero sirve como plantilla de referencia para modelos de propension en produccion.
+Su relevancia es practica y acotada: sirve como ejemplo reproducible de un flujo completo de modelado tabular (seleccion de variables, validacion cruzada, calibracion, umbral de decision y empaquetado con script de inferencia y app Gradio), no como un modelo listo para produccion en un operador real, ya que los datos son sinteticos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de scikit-learn: preprocesamiento + gradient boosting |
-| Parametros totales | no disponible (modelo de arboles; no se publica numero de estimadores ni profundidad) |
+| Arquitectura | Gradient boosting sobre features tabulares (pipeline de scikit-learn: preprocesamiento + clasificador) |
+| Parametros totales | no disponible (no se reporta el numero de arboles, profundidad ni numero de parametros) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo tabular; entradas por fila de cliente) |
-| Tipos de cuantizacion | no disponible (no aplica a gradient boosting sobre tablas) |
-| Idiomas soportados | no disponible (los datos de entrada son categoricos y numericos, no texto libre) |
-| Licencia | other (ver limitaciones) |
-| Formato de pesos | `model.joblib` (pickle de scikit-learn), mas `config.json`, `predict.py`, `gradio_app.py`, `requirements.txt` |
+| Longitud de contexto | no aplica (modelo tabular, sin ventana de contexto) |
+| Tipos de cuantizacion | no disponible (no aplica; se distribuye como `model.joblib` en precision nativa de scikit-learn) |
+| Idiomas soportados | no disponible (las features son categoricas y numericas, no texto libre) |
+| Licencia | other |
+| Formato de pesos | `model.joblib` (pickle de scikit-learn) + `config.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un pipeline de `scikit-learn` que encadena el preprocesamiento de las variables tabulares con un clasificador de gradient boosting. Se compararon seis modelos ajustados mediante validacion cruzada de 5 pliegues sobre el conjunto de entrenamiento; el gradient boosting obtuvo el mejor ROC-AUC (0,937), seguido de random forest (0,930). La seleccion final se justifica por el mejor ROC-AUC cruzado y por las probabilidades mejor calibradas (menor Brier score), aspecto critico porque la lista de retencion ordena por probabilidad × CLTV.
+El modelo es un clasificador de gradient boosting encapsulado en un pipeline de scikit-learn que incluye el preprocesamiento de las variables de entrada. El autor comparo seis modelos tuneados mediante validacion cruzada de 5 folds sobre el conjunto de entrenamiento; el gradient boosting obtuvo el mejor ROC-AUC (0,937), seguido de random forest (0,930). Se eligio tambien por tener las probabilidades mejor calibradas (menor Brier score), un criterio relevante porque la lista final se ordena por probabilidad × CLTV.
 
-Los datos de entrenamiento proceden de la muestra publica de churn de IBM (7.043 clientes en cinco tablas), unida en una fila por cliente. La poblacion se restringe a clientes con estado Churned o Stayed (6.589), excluyendo a los recien incorporados porque aun no han tenido ocasion de abandonar. Se excluyen como entradas las columnas registradas con o despues del resultado (Customer Status, Churn Category, Churn Reason, Churn Score, Satisfaction Score, CLTV) y los totales acumulados, para evitar fuga de informacion. La particion es 80/20 estratificada y el conjunto de test se uso una sola vez, para el modelo elegido.
-
-El umbral de decision se fija en 0,35, el valor con mayor F1 en validacion cruzada de 5 pliegues sobre entrenamiento. El entorno de entrenamiento esta fijado: Python 3.13.18, scikit-learn 1.9.1, pandas 3.1.2, numpy 2.5.5, con commit de entrenamiento `2a2c84e` y empaquetado el 2026-12-01.
+Los datos provienen de la muestra de IBM Telco customer churn: 7.043 clientes en cinco tablas unidas en una fila por cliente. La poblacion de entrenamiento se limita a 6.589 clientes con estado "Churned" o "Stayed", excluyendo a los clientes nuevos ("Joined") porque aun no han tenido oportunidad de causar baja. Se excluyeron las columnas registradas en el momento del resultado o despues (Customer Status, Churn Category, Churn Reason, Churn Score, Satisfaction Score, CLTV) y los totales acumulados. La particion fue 80 % entrenamiento y 20 % test, estratificada, y el conjunto de test se uso una sola vez para el modelo final. El umbral de decision (0,35) corresponde al mayor F1 en validacion cruzada de 5 folds sobre entrenamiento. No se reporta el numero de arboles, la profundidad maxima ni la tasa de aprendizaje.
 
 ## Capacidades
 
-- Clasificacion binaria tabular: estima la probabilidad de que un cliente actual abandone el siguiente trimestre.
-- Puntuacion por cliente a partir de entradas como tipo de contrato, tipo de internet, antiguedad en meses y cargo mensual.
-- Relleno de entradas ausentes con el valor mas frecuente (categoricas) o la mediana (numericas) del conjunto de entrenamiento.
-- Ordenacion de una lista de retencion por probabilidad × CLTV mediante el metodo `decide`, que acepta el CLTV como argumento.
-- Reglas de segmentacion y umbral configurables en `config.json`.
-- Interfaz Gradio incluida (`gradio_app.py`) para puntuar clientes manualmente.
-- No soporta tool calling, agentes, razonamiento multi-paso, vision, audio ni generacion de texto: es un modelo tabular puro.
-- No tiene capacidades multilingues en el sentido de NLP; opera sobre valores categoricos y numericos definidos en `config.json`.
+- Clasificacion binaria tabular: estima la probabilidad de churn de un cliente a partir de variables contractuales, de servicio y de consumo.
+- Ranking de clientes: la probabilidad se combina con CLTV para ordenar la lista de retencion.
+- Decision con umbral configurable: el pipeline expone `model.decide(..., cltv=...)` y aplica el umbral de 0,35 definido en `config.json`.
+- Relleno de valores ausentes: las entradas no proporcionadas toman el valor mas frecuente (categoricas) o la mediana (numericas) del conjunto de entrenamiento.
+- Reglas de segmentacion: `config.json` incluye entradas permitidas, umbral y reglas de segmento.
+- Interfaz de demostracion: incluye `gradio_app.py` para probar el modelo desde una UI Gradio.
+- No soporta generacion de texto, codigo, vision, audio, tool calling ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Priorizacion de cartera de retencion: el equipo de retencion introduce los clientes actuales y el modelo devuelve una lista ordenada por probabilidad × CLTV, de modo que con capacidad limitada se contacta primero a los de mayor valor en riesgo. El modelo esta disenado explicitamente para este flujo.
-- Segmentacion de campanas de fidelizacion: usando las probabilidades como puntuacion, se agrupan clientes en tramos de riesgo y se asignan acciones distintas (llamada, descuento, revision de contrato) segun el tramo y el CLTV.
-- Analisis de cohortes por tipo de contrato: el modelo permite comparar el riesgo asociado a contratos mes a mes frente a contratos de dos anos, siempre como asociacion y no como causalidad, para orientar hipotesis de negocio.
-- Simulacion de escenarios de pricing: variando el cargo mensual en la entrada se observa el desplazamiento de la probabilidad estimada, util para evaluar el efecto aparente de cambios de tarifa antes de disenar un test con grupo de control.
-- Prototipado rapido de un sistema de propension: al incluir `predict.py`, `config.json` y una app Gradio, sirve como base para montar una demo interna de scoring de churn en pocas horas.
-- Docencia y referencia metodologica: el registro de decisiones, la exclusion de variables con fuga y la comparacion de seis modelos con validacion cruzada lo convierten en un ejemplo didactico de pipeline tabular bien documentado.
-- Integracion en un CRM como senal auxiliar: la salida puede incorporarse como columna de riesgo en el CRM, siempre con revision humana de cada contacto, tal como exige el uso previsto.
+- Priorizacion de listas de retencion: el modelo ordena a los clientes actuales por probabilidad de churn × CLTV para que un equipo con capacidad limitada contacte primero a los casos de mayor valor esperado; el autor indica explicitamente que cada contacto lo decide y realiza una persona.
+- Segmentacion de cartera por riesgo: usar las probabilidades para dividir la base en tramos (alto, medio, bajo riesgo) y asignar campanas diferenciadas por tramo.
+- Analisis de sensibilidad de variables contractuales: evaluar como cambia la probabilidad estimada al variar variables como tipo de contrato, tipo de internet o antiguedad, para orientar hipotesis de campana (sin interpretacion causal).
+- Integracion en un flujo de scoring batch: cargar `model.joblib` con `predict.py` y puntuar un fichero de clientes para generar la lista diaria o semanal de retencion.
+- Prototipo de aplicacion interna: desplegar `gradio_app.py` para que el equipo de negocio pruebe escenarios con clientes individuales antes de construir un sistema completo.
+- Docencia y reproduccion de un flujo tabular: el repositorio incluye pipeline, config, script de inferencia, requisitos con version fijada de scikit-learn y registro de decision, lo que lo hace util como referencia metodologica.
+- Evaluacion de calibracion en problemas de retencion: el Brier score reportado (0,089) permite comparar con otros enfoques cuando el uso final requiere probabilidades bien calibradas y no solo ranking.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre el conjunto de test (1.318 clientes):
+Resultados reportados por el autor en el conjunto de test (1.318 clientes):
 
 | Metrica | Valor |
 |---|---|
-| ROC-AUC (test) | 0,935 |
+| ROC-AUC | 0,935 |
 | PR-AUC (average precision) | 0,878 |
 | Brier score | 0,089 |
-| Recall a umbral 0,35 | 0,789 |
-| Precision a umbral 0,35 | 0,730 |
+| Recall / precision con umbral 0,35 | 0,789 / 0,730 |
 | ROC-AUC sin clientes con menos de 4 meses | 0,898 |
-| ROC-AUC en validacion cruzada (5 pliegues, entrenamiento) | 0,937 |
-| ROC-AUC de random forest en validacion cruzada | 0,930 |
+
+Comparacion interna durante la seleccion (validacion cruzada de 5 folds sobre entrenamiento):
+
+| Modelo | ROC-AUC (CV) |
+|---|---|
+| Gradient boosting (elegido) | 0,937 |
+| Random forest | 0,930 |
+| Otros cuatro modelos tuneados | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; es un modelo de gradient boosting sobre tablas que se ejecuta en CPU.
-- GPU recomendadas: no aplica; no requiere GPU.
-- Cabe en cualquier equipo consumer: el repositorio ocupa 0,0 GB y el `model.joblib` es de tamano reducido (no se publica el peso exacto).
-- Despliegue: carga directa con `joblib` desde `predict.py`, o mediante la app Gradio incluida; no requiere vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada; por la naturaleza del modelo (arboles de decision sobre unas pocas decenas de variables) se espera inferencia en milisegundos por cliente en CPU, aunque no se publican mediciones.
-- Dependencias fijadas: Python 3.13.18, scikit-learn 1.9.1, pandas 3.1.2, numpy 2.5.5; conviene respetar las versiones para evitar incompatibilidades de pickle.
+- Inferencia en CPU: el modelo es un pipeline de gradient boosting de scikit-learn sobre datos tabulares; no requiere GPU.
+- VRAM: no aplica (0 GB de VRAM necesarios).
+- GPU recomendadas: no aplica; no hay soporte ni beneficio documentado de aceleracion por GPU.
+- Cabe en cualquier equipo: portatil convencional o contenedor pequeno; el repositorio ocupa 0,0 GB segun Hugging Face.
+- Despliegue: carga directa con `predict.py` (`ChurnModel`) o mediante `gradio_app.py`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI porque no es un modelo de lenguaje.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Dependencias fijadas: Python 3.13.18, scikit-learn 1.9.1, pandas 3.1.2, numpy 2.5.5.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Datos | ROC-AUC | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| telco-churn-model (este) | Gradient boosting (scikit-learn) | IBM Telco sample (sintetico) | 0,935 (test) | other | Hugging Face, 0 descargas |
-| Random forest (interno, mismo estudio) | Random forest | IBM Telco sample | 0,930 (CV) | no aplica | No publicado como artefacto |
-| Otros seis modelos ajustados en el estudio | Diversos | IBM Telco sample | Inferiores al gradient boosting en CV | no aplica | No publicados |
-| Modelos tabulares preentrenados (p. ej. familia TabPFN) | Transformer tabular preentrenado | Variable | no disponible | no disponible | no disponible |
+No se han publicado comparativas frente a otros modelos en la informacion disponible. La unica comparacion interna es la seleccion entre seis modelos tuneados sobre el mismo conjunto (gradient boosting 0,937 de ROC-AUC en CV frente a random forest 0,930). Como referencia de categoria, el modelo compite con clasificadores tabulares genericos (gradient boosting, random forest, regresion logistica) entrenados sobre el mismo dataset de IBM Telco, pero no hay datos publicados de esos alternativas en la informacion proporcionada.
 
-No se dispone de comparaciones con modelos externos publicados en la informacion proporcionada; la unica comparativa documentada es interna al estudio (seis modelos ajustados con 5-fold CV).
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `taniaf31/telco-churn-model` | no disponible | no aplica | ROC-AUC test 0,935 | other | Hugging Face |
+| Random forest (mismo estudio) | no disponible | no aplica | ROC-AUC CV 0,930 | no disponible | no disponible |
+| Otros modelos tuneados (mismo estudio) | no disponible | no aplica | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Los datos son una muestra sintetica de IBM: los resultados describen ese dataset, no un operador real. No deben extrapolarse a produccion sin reentrenamiento con datos propios.
-- Los clientes con menos de 4 meses son todos churners por construccion de la poblacion, de modo que parte del ROC-AUC de test (0,935) procede de ese grupo; sin ellos, el ROC-AUC baja a 0,898.
-- No se han comparado los errores entre grupos de clientes (por ejemplo, por edad), por lo que se desconoce si hay disparidades de rendimiento.
-- No hay datos de campana: el modelo indica quien esta en riesgo, no quien responderia a una oferta. Cualquier afirmacion causal (por ejemplo, que ofrecer un contrato de dos anos evita el churn) requiere un test con grupo de control.
-- Uso excluido: decisiones automaticas sobre un cliente sin revision humana (cortar un servicio, cambiar un precio). El modelo solo ordena la lista; cada contacto lo decide y ejecuta una persona.
-- Uso excluido: clientes incorporados en el ultimo trimestre, que no estaban en la poblacion de entrenamiento.
-- Licencia "other": no se especifican los terminos exactos, por lo que el uso comercial no esta garantizado y debe consultarse con el autor.
-- `model.joblib` es un pickle: cargarlo ejecuta codigo almacenado en el. Cargarlo solo desde este repositorio; el autor senala `skops` como siguiente paso para un formato que no ejecute codigo al cargar.
-- El umbral de 0,35 esta optimizado para F1 en validacion cruzada; si el coste de un falso positivo y un falso negativo difiere, conviene recalibrarlo.
-- El modelo no maneja texto libre ni idiomas; las entradas deben respetar los valores permitidos en `config.json`.
+- Datos sinteticos: el dataset de IBM Telco es una muestra sintetica; los resultados describen ese dataset y no el comportamiento de un operador real.
+- Sesgo de poblacion en clientes nuevos: los clientes con menos de 4 meses son todos churners por construccion de la poblacion, de modo que parte del ROC-AUC de test (0,935) proviene de ese grupo; sin el, el ROC-AUC baja a 0,898. El modelo no debe aplicarse a clientes que se unieron en el ultimo trimestre.
+- Sin evaluacion de equidad: no se han comparado errores entre grupos de clientes (por ejemplo, por edad).
+- Sin datos de campana: el modelo indica quien esta en riesgo, no quien responderia a una oferta.
+- Sin inferencia causal: las asociaciones estimadas no prueban que una accion (por ejemplo, ofrecer un contrato de dos anos) evite la baja; eso requiere un test con grupo de control.
+- Uso excluido por el autor: decisiones automatizadas sobre un cliente sin revision humana (cortar un servicio, cambiar un precio).
+- Licencia "other": no se detallan los terminos; hay que revisar el repositorio antes de cualquier uso comercial.
+- Riesgo de seguridad en la carga: `model.joblib` es un fichero pickle y cargarlo ejecuta codigo almacenado en el; debe cargarse solo desde este repositorio. El autor senala skops como siguiente paso.
+- Umbral dependiente del dataset: el umbral 0,35 se optimizo para F1 en validacion cruzada sobre estos datos; en otro contexto habria que recalibrarlo.
+- Versionado estricto: scikit-learn esta fijado a la version de entrenamiento (1.9.1); cargar el pickle con otra version puede fallar o degradar resultados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/taniaf31/telco-churn-model
-- Dataset de referencia (IBM Telco customer churn sample): no se proporciona enlace directo en la informacion disponible
-- Repositorio del proyecto o paper: no disponible
-- Demo Gradio: no disponible como URL publica (la app se ejecuta localmente con `python gradio_app.py`)
+- Ficheros del repositorio (`model.joblib`, `config.json`, `predict.py`, `gradio_app.py`, `requirements.txt`): https://huggingface.co/taniaf31/telco-churn-model/tree/main
+- Dataset de referencia (IBM Telco customer churn): no disponible como enlace en la informacion proporcionada
+- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada

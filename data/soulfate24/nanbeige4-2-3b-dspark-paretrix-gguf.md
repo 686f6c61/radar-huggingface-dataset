@@ -2,110 +2,118 @@
 
 ## Resumen
 
-Nanbeige4.2-3B-DSpark-Paretrix-GGUF es una distribucion de cuantizaciones GGUF del modelo Nanbeige4.2-3B, un modelo de lenguaje de aproximadamente 4.170 millones de parametros desarrollado originalmente por Nanbeige. Esta publicacion, mantenida por el usuario Soulfate24, aplica la suite de cuantizacion Paretrix sobre el modelo base y sobre su modulo de decodificacion especulativa DSpark, generando una escalera de 13 niveles de cuantizacion que van desde Q8_0 (4.229 MiB) hasta Femto-21pc (1.769 MiB).
+Nanbeige4.2-3B-DSpark-Paretrix-GGUF es un conjunto de cuantizaciones GGUF del modelo base Nanbeige4.3-3B, publicadas por el usuario Soulfate24 bajo el marco metodológico Paretrix Quantization Suite. El modelo subyacente es un transformer de aproximadamente 4.170 millones de parámetros con arquitectura "looped" (sus 22 capas se ejecutan dos veces), orientado a generación de texto, agentes y razonamiento en inglés y chino. La licencia es Apache 2.0.
 
-La relevancia de esta ficha no esta en el modelo base en si, sino en la metodologia de cuantizacion: Paretrix es una tecnica empirica y consciente de las activaciones que planifica cada nivel mediante un problema de mochila exacto sobre mediciones por clase de tensor, midiendo el impacto en perplejidad (PPL), divergencia KL (KLD) y acuerdo top-p frente a los logits en BF16. El resultado es una familia de cuantizaciones que dominan estrictamente a las cuantizaciones uniformes estandar de llama.cpp en el regimen de evaluacion declarado.
+El valor diferencial de esta publicación no está en el modelo base, sino en el proceso de cuantización: Paretrix planifica cada nivel de compresión (rung) mediante mediciones empíricas tensor a tensor contra los logits en BF16, usando un knapsack exacto para asignar tipos de cuantización donde el retorno en calidad es mayor. Se publican 9 niveles etiquetados (Fidelity-48pc, Precision-42pc, Quality-36pc, Compact-33pc, Mini-30pc, Nano-27pc, Pico-24pc, entre otros) con métricas de PPL, KLD, RMS Δp y top-p, además de un módulo draft DFlash2 cuantizado para decodificación especulativa.
 
-El modelo esta publicado bajo licencia Apache 2.0, soporta ingles y chino, y esta disenado para despliegue en llama.cpp con soporte de decodificacion especulativa mediante el modulo draft DSpark. El repositorio ocupa 70,4 GB y acumula 4.637 descargas.
+Es relevante ahora porque demuestra una alternativa reproducible a la cuantización uniforme (Q4_K_M, Q5_K_M, etc.) en el ecosistema llama.cpp, con un nivel recomendado (Quality-36pc) que ocupa 2552 MiB en GPU y acelera la inferencia hasta ×2,70 con el draft DFlash2 en una RTX 4060 de 8 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base Nanbeige4.2-3B; detalles completos no disponibles) |
-| Parametros totales | 4.169.800.704 (aprox. 4,17B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (la evaluacion se hizo con prefijo de 16.000 tokens y `-c 16384`) |
-| Tipos de cuantizacion | 13 niveles propietarios Paretrix: Fidelity-48pc, Precision-42pc, Quality-36pc, Compact-33pc, Mini-30pc, Nano-27pc, Pico-24pc, Femto-21pc; mas referencias stock Q8_0, Q6_K-imx, Q5_K_M-imx, IQ4_XS-imx, IQ3_M-imx; draft en Paretrix-Balanced |
-| Idiomas soportados | en, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp), con tags de transformers y gguf-py |
+| Arquitectura | Transformer "looped" (22 capas ejecutadas dos veces); detalles internos no disponibles |
+| Parametros totales | 4.169.800.704 (metadatos del Hub) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la ficha; los benchmarks se midieron a ctx 4096×8 y el ejemplo de decodificación especulativa usa `-c 16384` |
+| Tipos de cuantizacion | GGUF: Q8_0, Q6_K, Q5_K, Q4_K, IQ4_XS, IQ3_M, IQ2_M y niveles Paretrix híbridos (Fidelity-48pc, Precision-42pc, Quality-36pc, Compact-33pc, Mini-30pc, Nano-27pc, Pico-24pc) |
+| Idiomas soportados | Inglés (en) y chino (zh) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizado); el modelo base original está en safetensors |
 
 ## Arquitectura y entrenamiento
 
-La informacion proporcionada no detalla la arquitectura interna del modelo base Nanbeige4.2-3B (numero de capas, dimensiones, atencion, composicion del dataset de entrenamiento, tokens vistos ni si hubo RLHF/DPO). Lo que si se documenta es la arquitectura de cuantizacion de esta publicacion: Paretrix parte de cuatro bases (Q8_0, Q6_K-imx, IQ4_XS-imx y Q4_K-pure), mueve cada clase de tensor de forma aislada a cada tipo de cuantizacion disponible y mide la respuesta contra los logits en BF16. Con esas celdas de medicion, un problema de mochila exacto planifica cada nivel, y un duelo en el regimen de veredicto (contexto 4.096 x 8) decide si el plan sustituye al campeon vigente. El conocimiento medido en un modelo se hereda al siguiente modelo de la misma familia.
+El modelo base Nanbeige4.3-3B es un transformer de aproximadamente 4.170 millones de parámetros con una arquitectura peculiar: sus 22 capas se recorren dos veces por token ("looped model"), lo que implica que la caché KV se gestiona por pasada. Los detalles de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO) no están disponibles en la información proporcionada.
 
-El componente DSpark es un modulo de decodificacion especulativa (draft) del modelo base, cuantizado aqui en variante Paretrix-Balanced. En la configuracion medida, el draft ocupa 560 MiB y se usa con `--spec-type draft-dspark` y `--spec-draft-n-max 5`, logrando aceleraciones de x1,98 con KV q8_0 y x2,63 con KV q5_1 frente al modelo objetivo solo. Las mediciones se realizaron con la build 13024 de llama.cpp (fusionada con el PR #31372), sobre una RTX 4060 de 8 GB, con plantilla de chat activa en cada sonda y media de dos barridos.
+La innovación destacable de esta publicación es el pipeline de cuantización Paretrix: parte de cuatro bases (Q8_0, Q6_K-imx, IQ4_XS-imx, Q4_K-pure), mueve cada clase de tensor individualmente a cada tipo de cuantización y mide la divergencia contra los logits BF16; con esas mediciones, un knapsack exacto planifica cada nivel y un duelo al régimen de veredicto (ctx 4096×8 sobre `wiki.test.raw`, build b13145 de llama.cpp) decide si el plan sustituye al campeón. Además se incluye un módulo draft DFlash2 cuantizado en modo Paretrix-Balanced para decodificación especulativa con `--spec-type draft-dflash`.
 
 ## Capacidades
 
-- Generacion de texto conversacional (pipeline text-generation, tag conversational).
-- Soporte de decodificacion especulativa mediante el draft DSpark, con aceleracion medida de hasta x2,63.
-- Capacidades multilingues limitadas a ingles y chino.
-- Compatibilidad con endpoints (tag endpoints_compatible).
-- Integracion con llama.cpp y el ecosistema gguf-py.
-- No se documentan en la informacion disponible capacidades de vision, audio, tool calling, agentes o modo de razonamiento explicito.
+- Generación de texto conversacional en inglés y chino.
+- Razonamiento multi-paso y uso como agente (etiquetas `agent` en el modelo).
+- Decodificación especulativa nativa mediante el draft DFlash2 incluido, con `--spec-draft-n-max 5`.
+- Compatibilidad con llama.cpp y con endpoints compatibles (tag `endpoints_compatible`).
+- Soporte de plantilla de chat (los benchmarks se midieron con la plantilla de chat activada en cada prueba).
+- Cuantizaciones híbridas con presupuesto de calidad configurable (desde 48pc hasta 24pc).
+- No se documentan capacidades de visión, audio ni tool calling en la información disponible.
 
 ## Casos de uso
 
-- Despliegue en hardware de gama baja: el nivel Femto-21pc (1.769 MiB) permite ejecutar un modelo de 4,17B en GPUs consumer con 2-3 GB de VRAM libre, util para prototipos y demos locales.
-- Servicio de chat en produccion con latencia ajustada: combinar Precision-42pc (3.364 MiB) con el draft DSpark y KV q5_1 ofrece x2,63 de aceleracion, adecuado para asistentes conversacionales en tiempo real.
-- Aplicaciones en chino e ingles: el soporte bilingue declarado lo hace apto para atencion al cliente o generacion de contenido en esos dos idiomas.
-- Investigacion en cuantizacion: la escalera de 13 niveles con metricas PPL, KLD y top-p publicadas sirve como banco de pruebas para estudiar el compromiso tamano-calidad en modelos de ~4B.
-- Inferencia en CPU o entornos sin GPU dedicada: los niveles Mini-30pc y Nano-27pc (2.231-2.456 MiB) son viables en llama.cpp sobre CPU con RAM modesta.
-- Evaluacion comparativa de tecnicas de cuantizacion: los datos de dominancia Pareto permiten contrastar Paretrix frente a las cuantizaciones uniformes estandar de llama.cpp bajo las mismas condiciones de medicion.
+- Despliegue en GPU de consumo: el nivel Quality-36pc ocupa 2552 MiB en GPU (3073 MiB de archivo) y cabe en una RTX 4060 de 8 GB, lo que permite servir el modelo en local con llama-server sin necesidad de hardware profesional.
+- Aceleración de inferencia con decodificación especulativa: el par Quality-36pc + draft DFlash2 alcanza 86,2 t/s (×2,70) con KV q8_0 y 54,0 t/s (×3,17) con KV q5_1 en una RTX 4060, útil para aplicaciones interactivas de baja latencia.
+- Asistentes conversacionales en inglés y chino: el modelo está entrenado y etiquetado para ambos idiomas, por lo que sirve para chatbots bilingües con la plantilla de chat activada.
+- Pipelines de agentes en local: la etiqueta `agent` y el soporte de llama.cpp permiten integrarlo en flujos de razonamiento multi-paso ejecutados en estaciones de trabajo sin GPU de datacenter.
+- Selección de compromiso calidad/tamaño en producción: la tabla de niveles Paretrix (con PPL, KLD, RMS Δp y top-p) permite elegir el rung adecuado según la VRAM disponible, por ejemplo Nano-27pc (1968 MiB GPU) para entornos muy restringidos.
+- Evaluación comparativa de métodos de cuantización: investigadores pueden reproducir las métricas KLD y top-p contra BF16 para estudiar el impacto de la cuantización híbrida frente a la uniforme.
+- Inferencia parcial en GPU con offload a RAM: el par target+draft mantiene ×2,26 de speedup incluso con solo 16 capas en GPU y el resto en RAM (7,55 frente a 3,33 t/s).
 
 ## Benchmarks y rendimiento
 
-Los datos publicados son metricas de cuantizacion (perplejidad, divergencia KL y acuerdo top-p) frente a los logits en BF16, no benchmarks de tareas (MMLU, HumanEval, GSM8K). Se reproducen a continuacion:
+Resultados de cuantización medidos por el autor contra logits BF16 (KV q8_0, ctx 4096×8, `wiki.test.raw`, build b13145):
 
-| Modelo | MiB | PPL | ΔPPL | KLD | RMS Δp | top-p |
-|---|---:|---:|---:|---:|---:|---:|
-| Q8_0 (stock) | 4229 | 31,6031 | +1,6930 | 0,0154 | 3,13% | 95,5% |
-| Fidelity-48pc | 3822 | 31,6890 | +1,7788 | 0,0206 | 3,36% | 94,6% |
-| Precision-42pc | 3364 | 31,7653 | +1,8552 | 0,0360 | 4,57% | 92,3% |
-| Q6_K-imx (stock) | 3266 | 31,9481 | +2,0380 | 0,0451 | 4,86% | 92,1% |
-| Quality-36pc | 2911 | 31,6094 | +1,6992 | 0,0579 | 5,56% | 89,8% |
-| Q5_K_M-imx (stock) | 2849 | 32,1203 | +2,2101 | 0,0719 | 5,98% | 89,3% |
-| Compact-33pc | 2685 | 32,0544 | +2,1443 | 0,0796 | 6,44% | 88,3% |
-| Mini-30pc | 2456 | 32,1541 | +2,2440 | 0,1209 | 7,81% | 85,7% |
-| IQ4_XS-imx (stock) | 2268 | 32,6725 | +2,7624 | 0,1971 | 9,76% | 82,2% |
-| Nano-27pc | 2231 | 33,0817 | +3,1716 | 0,1746 | 9,42% | 82,7% |
-| Pico-24pc | 2004 | 34,8452 | +4,9350 | 0,2915 | 11,87% | 76,4% |
-| IQ3_M-imx (stock) | 1985 | 33,2823 | +3,3722 | 0,4923 | 15,06% | 71,5% |
-| Femto-21pc | 1769 | 33,8955 | +3,9854 | 0,5085 | 15,42% | 68,6% |
+| Nivel | GPU MiB | File MiB | PPL | ΔPPL | KLD | RMS Δp | top-p |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Q8_0 (stock) | 3708 | 4229 | 53,8109 | +2,1497 | 0,0414 | 3,25% | 94,7% |
+| Fidelity-48pc | 3301 | 3822 | 53,3886 | +1,7273 | 0,0442 | 3,38% | 93,9% |
+| Precision-42pc | 2954 | 3475 | 53,1055 | +1,4442 | 0,0562 | 4,00% | 92,7% |
+| Q6_K-imx (stock) | 2863 | 3266 | 53,5718 | +1,9105 | 0,0799 | 4,27% | 92,2% |
+| Quality-36pc (recomendado) | 2552 | 3073 | 52,5141 | +0,8528 | 0,0806 | 4,75% | 91,2% |
+| Q5_K_M-imx (stock) | 2510 | 2849 | 52,9126 | +1,2514 | 0,1092 | 5,67% | 90,2% |
+| Compact-33pc | 2345 | 2866 | 52,0400 | +0,3788 | 0,1100 | 5,87% | 89,4% |
+| Mini-30pc | 2179 | 2700 | 52,6273 | +0,9660 | 0,1410 | 6,58% | 87,7% |
+| IQ4_XS-imx (stock) | 2005 | 2268 | 53,5575 | +1,8962 | 0,2447 | 9,24% | 83,5% |
+| Nano-27pc | 1968 | 2489 | 54,2526 | +2,5914 | 0,1866 | 7,91% | 84,5% |
+| IQ3_M-imx (stock) | 1772 | 1985 | 46,0128† | −5,6485 | 0,5251 | 14,57% | 72,7% |
+| Pico-24pc | 1758 | 2279 | 53,6768 | +2,0155 | 0,3197 | 11,14% | 77,0% |
+| IQ2_M-imx (stock) | 1374 | 1587 | 73,1021 | +21,4409 | 0,9379 | 18,96% | 62,2% |
 
-Rendimiento de decodificacion especulativa:
+Rendimiento con decodificación especulativa (target Quality-36pc, draft DFlash2 Paretrix-Balanced, prefijo de 16.000 tokens, RTX 4060 8 GB):
 
-| Objetivo | Draft | Modulo | KV q8_0 | KV q5_1 |
-|---|---|---|---:|---:|
-| Precision-42pc | oficial | 560 MiB | 46,0 t/s · x1,98 | 44,0 t/s · x2,63 |
+| Draft | Módulo | KV q8_0 | KV q5_1 |
+|---|---:|---:|---:|
+| DFlash2 oficial | 576 MiB | 86,2 t/s · ×2,70 | 54,0 t/s · ×3,17 |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: desde ~1,8 GB (Femto-21pc) hasta ~4,2 GB (Q8_0); Precision-42pc requiere ~3,4 GB.
-- Draft DSpark: ~560 MiB adicionales.
-- GPU recomendadas: la medicion oficial se hizo en RTX 4060 de 8 GB; caben en cualquier GPU consumer con 4-6 GB o mas (GTX 1660, RTX 3060, RTX 4060, etc.). Para mayor throughput, A100 o H100 no son necesarias dado el tamano.
-- Cabe en GPU consumer: si, en todas las variantes.
-- Opciones de despliegue: llama.cpp (llama-server, llama-cli); compatible con el ecosistema gguf-py y con endpoints compatibles. No se mencionan vLLM, TGI ni Ollama en la informacion proporcionada.
-- Latencia y throughput: 46,0 t/s con KV q8_0 (x1,98) y 44,0 t/s con KV q5_1 (x2,63) en RTX 4060 8 GB usando Precision-42pc mas draft DSpark.
+- VRAM estimada para inferencia (offload completo en GPU, con embedding de entrada en CPU): entre 1374 MiB (IQ2_M) y 3708 MiB (Q8_0); el nivel recomendado Quality-36pc requiere 2552 MiB.
+- GPU recomendadas: RTX 4060 de 8 GB es la referencia medida por el autor; cabe holgadamente en RTX 3060, RTX 4070, RTX 4090, A100 y H100.
+- Cabe en GPU de consumo: sí, todos los niveles desde Pico-24pc (1758 MiB) hasta Q8_0 (3708 MiB) caben en GPUs de 8 GB o más.
+- Despliegue: llama.cpp (`llama-server`), con soporte de decodificación especulativa mediante `--spec-type draft-dflash`; etiquetado como `endpoints_compatible`. No se documentan opciones de vLLM, Ollama o TGI.
+- Latencia y throughput: 86,2 t/s (×2,70) con KV q8_0 y 54,0 t/s (×3,17) con KV q5_1 en RTX 4060 8 GB; con 16 capas en GPU y el resto en RAM, ×2,26 (7,55 frente a 3,33 t/s).
+- Nota de configuración: se recomienda explícitamente la caché KV q8_0; la q5_1 duplica el KLD de un nivel (Precision-42pc: 0,0655 con q8_0 frente a 0,1263 con q5_1) y además es más lenta.
+- Comando de ejemplo: `llama-server -m model-Paretrix-Quality-36pc.gguf -md dflash-Paretrix-Balanced.gguf --spec-type draft-dflash --spec-draft-n-max 5 -ctk q8_0 -ctv q8_0`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---:|---|---|---|
-| Nanbeige4.2-3B-DSpark-Paretrix (esta ficha) | ~4,17B | no disponible | GGUF | Apache 2.0 | 13 niveles Paretrix, draft DSpark |
-| Nanbeige4.2-3B (base) | ~4,17B | no disponible | safetensors | Apache 2.0 | Modelo original sin cuantizar |
-| Nanbeige4.2-3B-DSpark (base) | ~4,17B | no disponible | safetensors | Apache 2.0 | Modelo base con draft oficial |
+El autor compara directamente sus niveles Paretrix con las cuantizaciones uniformes estándar del mismo modelo base (Q8_0, Q6_K-imx, Q5_K_M-imx, IQ4_XS-imx, IQ3_M-imx, IQ2_M-imx). En esa comparación interna, Quality-36pc (2552 MiB GPU) ofrece KLD 0,0806 y top-p 91,2%, frente a Q6_K-imx (2863 MiB, KLD 0,0799, top-p 92,2%) y Q5_K_M-imx (2510 MiB, KLD 0,1092, top-p 90,2%).
 
-No se dispone de datos de benchmarks de tareas para comparar con otras familias (Qwen, Llama, Phi) en la informacion proporcionada. La comparativa se limita a las variantes del mismo modelo base.
+| Alternativa | GPU MiB | KLD | top-p | Licencia |
+|---|---:|---:|---:|---|
+| Quality-36pc (este repo) | 2552 | 0,0806 | 91,2% | Apache 2.0 |
+| Q6_K-imx (stock) | 2863 | 0,0799 | 92,2% | Apache 2.0 |
+| Q5_K_M-imx (stock) | 2510 | 0,1092 | 90,2% | Apache 2.0 |
+| IQ4_XS-imx (stock) | 2005 | 0,2447 | 83,5% | Apache 2.0 |
+
+No se dispone de comparativas con modelos de terceros de tamaño similar (por ejemplo, otros modelos de 3B) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la informacion disponible; al ser un modelo entrenado principalmente en ingles y chino, el rendimiento en castellano no esta garantizado.
-- Riesgo de alucinacion: no cuantificado en la model card; los niveles de cuantizacion agresiva (Pico-24pc, Femto-21pc) degradan notablemente la fidelidad (KLD 0,29-0,51 y top-p 68-76%), lo que puede aumentar errores.
-- Limitaciones de contexto: la evaluacion se realizo con un prefijo de 16.000 tokens; no se declara la longitud maxima de contexto del modelo base.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base Nanbeige4.2-3B de forma independiente.
-- Caveat para produccion: los niveles por debajo de Precision-42pc muestran caidas de calidad medibles; para uso critico se recomienda Precision-42pc o superior. Las metricas de velocidad se midieron en una unica GPU (RTX 4060 8 GB) y una build concreta de llama.cpp (13024), por lo que no son extrapolables directamente a otro hardware o versiones.
-- El repositorio tiene 0 likes y fue creado en 2026; es una publicacion de terceros, no oficial de Nanbeige.
+- El modelo base solo soporta inglés y chino; no se documenta soporte multilingüe adicional.
+- El Q8_0 del modelo base ya presenta un KLD de 0,0414 frente a una mediana de catálogo de 0,003 según el autor; esa divergencia adicional está en las colas de las distribuciones y la heredan todos los niveles.
+- El nivel IQ3_M-imx (stock) muestra una PPL anómala (46,0128†, ΔPPL −5,6485) que el autor marca con daga; conviene evitar ese nivel sin verificar.
+- La arquitectura "looped" ejecuta las 22 capas dos veces con una caché por pasada, lo que obliga a usar KV q8_0; con q5_1 el KLD se duplica y el rendimiento empeora.
+- La cuantización IQ2_M (stock) degrada gravemente la calidad (PPL 73,10, KLD 0,94, top-p 62,2%).
+- El repositorio ocupa 92,7 GB por incluir todos los niveles y el draft; la descarga completa no es necesaria para usar un único nivel.
+- No se han publicado benchmarks de tareas estándar (MMLU, HumanEval, GSM8K), por lo que la calidad en tareas concretas no está verificada más allá de las métricas de divergencia.
+- Riesgo de alucinación y sesgos: no documentados en la información disponible; al ser un modelo de 3B, la fiabilidad en razonamiento complejo es limitada.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base y el draft deben cumplir también sus propias condiciones.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Soulfate24/Nanbeige4.2-3B-DSpark-Paretrix-GGUF
-- Modelo base: https://huggingface.co/Nanbeige/Nanbeige4.2-3B
-- Draft DSpark: https://huggingface.co/Nanbeige/Nanbeige4.2-3B-DSpark
-- Suite Paretrix: https://huggingface.co/Soulfate24/Paretrix_Quantization_Suite
+- Modelo base: https://huggingface.co/Nanbeige/Nanbeige4.3-3B
+- Draft DFlash2: https://huggingface.co/Nanbeige/Nanbeige4.3-3B-Dflash2
+- Paretrix Quantization Suite: https://huggingface.co/Soulfate24/Paretrix_Quantization_Suite
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- PR de llama.cpp #31372: https://github.com/ggml-org/llama.cpp/pull/31372

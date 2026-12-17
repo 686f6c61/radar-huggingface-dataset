@@ -2,50 +2,51 @@
 
 ## Resumen
 
-P-Q-Image-2.1-Remove-Object es un adaptador LoRA destilado para edición de imágenes, especializado en la eliminación de objetos (object removal) e inpainting, desarrollado por PrunaAI sobre el modelo base Qwen/Qwen-Image-2.1. El modelo se distribuye a través de la librería diffusers con el pipeline image-to-image y está pensado para integrarse en flujos de trabajo de edición fotográfica donde se necesita borrar un elemento de la escena y reconstruir el fondo de forma coherente.
+P-Q-Image-2.1-Remove-Object es un adaptador LoRA destilado de tipo few-step desarrollado por PrunaAI sobre el modelo base Qwen/Qwen-Image-2.1, especializado en edicion de imagen para la tarea concreta de eliminacion de objetos (inpainting). El repositorio, alojado en Hugging Face con la libreria diffusers y pipeline image-to-image, ocupa aproximadamente 0,5 GB, lo que corresponde al peso de un adaptador LoRA y no al del modelo base completo, que debe cargarse por separado.
 
-La propuesta de valor del modelo es doble: por un lado, hereda las capacidades de edición de imagen del Qwen-Image-2.1 subyacente; por otro, incorpora técnicas de destilación few-step propias de PrunaAI, lo que reduce el número de pasos de muestreo necesarios para generar un resultado aceptable. El repositorio ocupa aproximadamente 0,5 GB, un tamaño coherente con un adaptador LoRA y no con un modelo completo.
+Su relevancia radica en que aplica tecnicas de destilacion de PrunaAI para reducir el numero de pasos de inferencia necesarios frente al modelo original, manteniendo la calidad de edicion en una tarea acotada. Esto lo hace interesante para pipelines de produccion donde el coste por imagen y la latencia son criticos.
 
-Es relevante ahora porque la eliminación de objetos es una de las tareas de edición más demandadas en producción (retoque fotográfico, e-commerce, limpieza de imágenes para datasets) y porque la combinación de un modelo base potente con un LoRA destilado permite obtener resultados de calidad con menor coste computacional. La licencia es qwen-research, lo que condiciona su uso comercial.
+La licencia es qwen-research, heredada del modelo base, lo que condiciona su uso comercial. El modelo acumula 5275 descargas y 36 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre el modelo de difusión Qwen-Image-2.1 |
-| Parametros totales | no disponible (repo de 0,5 GB; los parametros del adaptador no se detallan) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (modelo de imagen, no de texto) |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en el formato de diffusers) |
-| Idiomas soportados | no disponible (modelo de imagen; los prompts de texto dependen del modelo base) |
-| Licencia | qwen-research (other) |
-| Formato de pesos | safetensors via diffusers (libreria diffusers) |
+| Arquitectura | LoRA sobre Qwen/Qwen-Image-2.1 (modelo de difusion para edicion de imagen) |
+| Parametros totales | no disponible (el repo de 0,5 GB corresponde al adaptador LoRA, no al modelo base) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | qwen-research (license: other) |
+| Formato de pesos | diffusers (adaptador LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA que se aplica sobre Qwen/Qwen-Image-2.1, un modelo de difusión para edición de imágenes. La arquitectura subyacente es la del modelo base Qwen-Image-2.1, mientras que este repositorio contiene únicamente los pesos del adaptador de bajo rango, lo que explica su reducido tamaño de 0,5 GB. La especialización en eliminación de objetos e inpainting se consigue mediante el entrenamiento del LoRA sobre pares de imágenes (con objeto y sin objeto, o con máscara de inpainting), de modo que el adaptador aprende a reconstruir la región enmascarada de forma coherente con el contexto.
+El modelo es un adaptador LoRA (Low-Rank Adaptation) entrenado sobre el modelo de difusion Qwen-Image-2.1 de Qwen. La tarea objetivo es la eliminacion de objetos mediante inpainting, es decir, reconstruir la region de la imagen donde se ha enmascarado un objeto para que el resultado sea coherente con el fondo circundante. La etiqueta "distilled" y "few-step" indica que PrunaAI ha aplicado destilacion para reducir el numero de pasos de muestreo necesarios durante la inferencia, un enfoque habitual en su linea de optimizacion de modelos generativos.
 
-La innovación destacable es la destilación few-step: el modelo está etiquetado como distilled y few-step, lo que indica que se ha entrenado para producir resultados con un número reducido de pasos de muestreo en comparación con el modelo base. No se dispone de información sobre el número exacto de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO, ya que la model card proporcionada no detalla el proceso de entrenamiento más allá de las etiquetas.
+No se dispone en la informacion proporcionada de detalles sobre el numero de tokens o imagenes de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF/DPO (poco habituales en modelos de difusion). Tampoco se documentan innovaciones tecnicas especificas mas alla de la propia destilacion few-step y el uso de LoRA como mecanismo de adaptacion ligero.
 
 ## Capacidades
 
-- Eliminación de objetos: dado un objeto marcado o enmascarado en una imagen, el modelo reconstruye el fondo subyacente de forma coherente.
-- Inpainting: relleno de regiones enmascaradas con contenido generado que respeta el contexto de la escena.
-- Edición image-to-image: transformación de una imagen de entrada guiada por una instrucción o máscara.
-- Generación few-step: el adaptador destilado permite obtener resultados con menos pasos de muestreo, reduciendo la latencia.
-- Integración con diffusers: se carga mediante la librería diffusers con el pipeline image-to-image.
-- Soporte de prompts de texto: heredado del modelo base Qwen-Image-2.1 (no se detalla en la model card).
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni audio, por tratarse de un modelo de imagen.
+- Eliminacion de objetos en imagenes: reconstruccion de regiones enmascaradas con coherencia visual respecto al fondo.
+- Edicion de imagen image-to-image mediante pipeline diffusers.
+- Inferencia en pocos pasos (few-step) gracias a la destilacion, reduciendo el coste computacional frente al modelo base.
+- Adaptacion ligera: al ser un LoRA, puede combinarse con el modelo base Qwen-Image-2.1 sin duplicar el peso completo.
+- Soporte de tool calling / function calling: no disponible (no aplica a un modelo de difusion).
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales: modo de edicion inpainting orientado a object removal.
 
 ## Casos de uso
 
-- Retoque fotográfico automatizado: el modelo permite eliminar objetos no deseados (personas, cables, señales) de una fotografía y reconstruir el fondo, integrándose en un pipeline de edición por lotes.
-- Limpieza de imágenes para e-commerce: eliminación de elementos de fondo o marcas de agua en fotos de producto antes de publicarlas en catálogo, usando el adaptador sobre el modelo base con pocos pasos de muestreo.
-- Preparación de datasets de visión por computador: borrado de objetos anotados en imágenes para generar pares de entrenamiento o aumentar la diversidad del dataset.
-- Edición de imágenes para inmobiliaria: eliminación de muebles u objetos personales en fotografías de viviendas para presentaciones comerciales.
-- Restauración de imágenes históricas o de archivo: reconstrucción de zonas dañadas o con elementos añadidos posteriormente mediante inpainting.
-- Herramientas de edición para usuarios finales: integración en una interfaz de edición donde el usuario pinta una máscara sobre el objeto y el modelo lo elimina, aprovechando la naturaleza few-step para dar respuesta interactiva.
-- Generación de fondos neutros: eliminación de objetos de una escena para dejar un fondo limpio que luego se reutilice en composiciones.
+- Limpieza de fotos de producto en e-commerce: eliminar elementos no deseados (etiquetas, cables, objetos de fondo) de imagenes de catalogo antes de publicarlas, manteniendo la coherencia del fondo gracias al inpainting especializado.
+- Retoque fotografico automatizado en aplicaciones de consumo: integrar el LoRA en una app movil o web que permita al usuario seleccionar un objeto y eliminarlo en pocos pasos, aprovechando la destilacion few-step para reducir la latencia.
+- Preparacion de datasets de vision por computador: eliminar objetos sensibles o irrelevantes (matriculas, logos, personas) de imagenes de entrenamiento antes de usarlas en modelos de deteccion o clasificacion.
+- Generacion de fondos limpios para marketing: a partir de una imagen con un sujeto, eliminar el resto de objetos para obtener un fondo neutro reutilizable en banners y creatividades.
+- Anonimizacion visual de imagenes: eliminar objetos o elementos identificativos en capturas y fotografias antes de compartirlas en entornos internos o publicos.
+- Automatizacion de pipelines de edicion por lotes: procesar lotes de imagenes en un servidor con diffusers y el adaptador LoRA, aplicando la eliminacion de objetos de forma desatendida en flujos de post-produccion.
+- Prototipado rapido de herramientas de edicion: al ser un LoRA ligero (0,5 GB) sobre un modelo base conocido, permite iterar sobre la tarea de object removal sin reentrenar el modelo completo.
 
 ## Benchmarks y rendimiento
 
@@ -53,31 +54,31 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma específica; depende del modelo base Qwen-Image-2.1 y de la resolución de imagen. El adaptador LoRA en sí ocupa 0,5 GB en disco.
-- GPU recomendadas: no disponible en la información proporcionada; al tratarse de un modelo de difusión de imagen, se recomienda consultar los requisitos del modelo base Qwen-Image-2.1.
-- Cabida en GPU de consumo: no disponible; depende del modelo base y de la cuantización aplicada.
-- Opciones de despliegue: diffusers (librería indicada en la model card); no se documentan otras opciones como vLLM, llama.cpp, Ollama o TGI para este adaptador.
-- Latencia y throughput estimados: no disponible; la etiqueta few-step sugiere menor latencia que el modelo base, pero no se aportan cifras.
+- VRAM estimada para inferencia: no disponible de forma explicita; depende del modelo base Qwen-Image-2.1 sobre el que se aplica el LoRA, no solo del adaptador de 0,5 GB.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no disponible; debe evaluarse segun el modelo base y la precision de carga.
+- Opciones de despliegue: pipeline diffusers (libreria declarada); no se documentan otras opciones como vLLM, llama.cpp, Ollama o TGI (no aplicables a un modelo de difusion).
+- Latencia y throughput estimados: no disponible; la destilacion few-step sugiere una reduccion del numero de pasos, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| P-Q-Image-2.1-Remove-Object | LoRA sobre Qwen-Image-2.1 | no disponible (repo 0,5 GB) | no aplica | qwen-research | Hugging Face (2.668 descargas) |
-| Qwen/Qwen-Image-2.1 | Modelo de difusión base | no disponible en la información | no aplica | qwen-research | Hugging Face |
-| Otros adaptadores de eliminación de objetos | LoRA / inpainting | no disponible | no aplica | variable | no disponible |
+| P-Q-Image-2.1-Remove-Object (PrunaAI) | LoRA few-step sobre Qwen-Image-2.1 | no disponible (adaptador de 0,5 GB) | no disponible | qwen-research | Hugging Face |
+| Qwen/Qwen-Image-2.1 | Modelo base de difusion para edicion de imagen | no disponible | no disponible | qwen-research | Hugging Face |
+| Otros adaptadores LoRA de inpainting sobre modelos de difusion | LoRA | no disponible | no disponible | variable | Hugging Face |
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de alternativas comparables en la información proporcionada, por lo que la comparación cuantitativa de rendimiento no está disponible.
+No se dispone de datos suficientes en la informacion proporcionada para una comparativa cuantitativa con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- Licencia qwen-research: restringe el uso comercial; es imprescindible revisar los términos del modelo base Qwen-Image-2.1 antes de desplegarlo en producción.
-- Al ser un adaptador LoRA, requiere cargar el modelo base Qwen-Image-2.1, por lo que los requisitos de hardware y las limitaciones del base se heredan.
-- Riesgo de artefactos en la reconstrucción del fondo cuando la región enmascarada es grande o el contexto es ambiguo.
-- No se documentan sesgos específicos del adaptador; los sesgos del modelo base pueden propagarse a los resultados.
-- La información sobre idiomas, cuantizaciones y parámetros es escasa; no se puede garantizar el comportamiento en resoluciones o dominios no cubiertos por el entrenamiento.
-- El número de descargas (2.668) y likes (35) es moderado, lo que sugiere una validación comunitaria limitada.
-- No se aportan métricas de calidad objetivas (FID, LPIPS, etc.) para evaluar la fidelidad de la eliminación de objetos.
+- Licencia qwen-research: restringe el uso comercial; es imprescindible revisar los terminos del modelo base Qwen/Qwen-Image-2.1 antes de desplegar en produccion.
+- Al ser un LoRA, el rendimiento final depende del modelo base; no es un modelo autonomo y requiere cargar Qwen-Image-2.1.
+- Especializado exclusivamente en eliminacion de objetos: no cubre otras tareas de edicion (cambio de estilo, generacion desde texto, etc.) salvo que el modelo base las soporte.
+- Riesgo de artefactos o reconstrucciones incoherentes en regiones enmascaradas grandes o con fondos complejos; no se documentan metricas de calidad.
+- No se documentan sesgos conocidos ni evaluaciones de robustez en la informacion disponible.
+- No se especifican idiomas soportados ni limitaciones de contexto (no aplica directamente a un modelo de difusion).
+- La destilacion few-step puede implicar una ligera perdida de fidelidad frente al modelo base sin destilar; no se aportan datos comparativos.
 
 ## Enlaces
 

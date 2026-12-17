@@ -5,7 +5,7 @@
   "author": "bartvanvulpen",
   "url": "https://huggingface.co/bartvanvulpen/qwen3.5-0.8b-lpcnr-ocr",
   "created_at": "2026-12-16T13:31:57.000Z",
-  "updated_at": "2026-12-16T13:32:30.000Z",
+  "updated_at": "2026-12-16T14:14:22.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

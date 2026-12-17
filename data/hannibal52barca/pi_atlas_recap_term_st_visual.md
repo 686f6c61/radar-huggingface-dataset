@@ -2,48 +2,50 @@
 
 ## Resumen
 
-Pi-Atlas RECAP es una funcion de valor (value function) de tipo RECAP construida sobre el backbone PaliGemma del modelo pi05_base y afinada por el autor Hannibal52Barca. No es un modelo de lenguaje ni un modelo de politica robotica: es un modulo de deteccion de exito y fallo pensado para monitorizar en linea la finalizacion de subtareas del sistema Pi-Atlas. Su salida es un valor escalar de progreso en el rango [0, 1], calculado a partir de una unica imagen de tres camaras y del estado del robot.
+Pi-Atlas RECAP value function (visual, term_st) es una función de valor y detección de éxito publicada por el usuario Hannibal52Barca dentro del ecosistema openpi, orientada a robótica. No es un modelo de lenguaje generativo, sino un cabezal de valor (value / completion head) construido sobre el backbone PaliGemma de pi05_base, afinado para estimar el progreso de una subtarea robótica a partir de una única observación visual. Su propósito es actuar como monitor de terminación en línea: detectar cuándo una subtarea de Pi-Atlas se ha completado o ha fallado.
 
-El modelo forma parte del monitor de terminacion Pi-Atlas, un componente que decide cuando una subtarea se ha completado o ha fallado durante un rollout de robotica. Recibe como entrada tres flujos visuales (camara base `zed_left` y dos camaras de muneca), un vector de estado de 21 dimensiones y un prompt de texto con el vocabulario de subtarea de entrenamiento. La salida es un valor continuo que, sumado a 1, representa el progreso normalizado hacia el final de la subtarea.
+El modelo se entrenó sobre el split de entrenamiento del dataset `adityx23/pi-atlas-full-640p-spatialanno`, durante 10 000 pasos con tamaño de lote 64 (checkpoint 9999). Recibe tres cámaras (base `zed_left` y muñecas izquierda y derecha), un vector de estado de 21 dimensiones y un prompt correspondiente a una subtarea del vocabulario de entrenamiento, y devuelve un valor de progreso en el rango [0, 1] tras aplicar la transformación `progress = value + 1`.
 
-Su relevancia es practica: los sistemas de robotica basados en politicas tipo pi0.5 necesitan senales fiables de terminacion para encadenar subtareas sin supervision humana. Este checkpoint (paso 9999, batch 64, 10k pasos) se publica con licencia Apache 2.0 y pesos en formato Orbax, lo que lo hace reutilizable por la comunidad openpi, aunque con un ecosistema de despliegue mas restringido que los modelos de lenguaje convencionales.
+Su relevancia radica en que proporciona una señal de terminación explícita y calibrada (con umbrales recomendados ajustados en rollout) para pipelines de manipulación robótica, algo que los modelos de política puros no ofrecen de forma nativa. El repositorio ocupa 10,9 GB y se distribuye bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | PaliGemma (backbone de pi05_base) con cabeza de valor / completado, afinada |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en Orbax sin cuantizacion publicada) |
-| Idiomas soportados | no disponible (prompts de subtarea en el vocabulario de entrenamiento) |
+| Arquitectura | Backbone PaliGemma de pi05_base con cabezal de valor / finalización (value / completion head) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible (entrada de una sola observación; prompt de subtarea) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Orbax (`params/`), estadisticas de normalizacion en `assets/` |
+| Formato de pesos | Orbax (directorio `params/`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo reutiliza el backbone PaliGemma de pi05_base y lo afina para una tarea de regresion de valor. La formulacion es RECAP: un objetivo terminal por subtarea que asigna a cada frame un valor basado en los pasos restantes hasta el final de la subtarea, normalizado por la longitud maxima, con una penalizacion constante para los fallos. El checkpoint publicado corresponde al paso 9999 de un entrenamiento de 10.000 pasos con batch 64.
+El modelo reutiliza el backbone PaliGemma del checkpoint pi05_base y lo afina con un cabezal de valor orientado a la predicción de finalización de subtarea. La formulación es de tipo RECAP: sobre un único fotograma se estima un objetivo terminal por subtarea, definido como menos pasos hasta el final de la subtarea dividido por la longitud máxima, con penalización de fallo de −C. La salida es un valor escalar que, desplazado mediante `progress = value + 1`, se interpreta como probabilidad de progreso en [0, 1].
 
-Las entradas son tres camaras (base `zed_left`, muneca izquierda y muneca derecha), un vector de estado de 21 dimensiones y un prompt de texto con la subtarea del vocabulario de entrenamiento. Los datos de entrenamiento proceden del split de entrenamiento de `adityx23/pi-atlas-full-640p-spatialanno`. La salida es un unico escalar de valor; el progreso se obtiene como valor + 1, acotado en [0, 1]. El modelo se carga mediante la configuracion openpi `pi05_recap_sa_term_st` junto con el parche `openpi_patch/pi_atlas_value_models.patch` del repositorio del monitor.
+Las entradas son multimodales: tres cámaras (base `zed_left`, muñeca izquierda y muñeca derecha), un vector de estado de 21 componentes y un prompt textual con la subtarea del vocabulario de entrenamiento. El entrenamiento se realizó sobre el split de entrenamiento de `adityx23/pi-atlas-full-640p-spatialanno` durante 10 000 pasos con lote de 64, finalizando en el checkpoint 9999. No se especifica en la información disponible el número de tokens, la composición detallada del dataset ni si se emplearon técnicas de RLHF o DPO; tampoco se documentan innovaciones como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Estimacion de progreso de subtarea a partir de una unica imagen multi-camara y del estado del robot.
-- Deteccion de completado en linea mediante umbral de progreso (recomendado > 0.85).
-- Deteccion de fallo mediante deficit acumulado (recomendado > 2; variante con EMA de 1 s > 3).
-- Clasificacion visual de completado combinada con la senal de valor (progreso > 0.2 y despues P(done now) > 0.7).
-- Integracion con el monitor de terminacion Pi-Atlas para encadenar subtareas.
-- No soporta tool calling, agentes, razonamiento multi-paso ni generacion de texto: es una funcion de valor, no un modelo generativo de proposito general.
+- Estimación de progreso de subtarea robótica: devuelve un valor continuo en [0, 1] a partir de una observación visual, el estado del robot y un prompt de subtarea.
+- Detección de finalización en línea: permite identificar cuándo una subtarea se ha completado mediante umbrales de progreso calibrados.
+- Detección de fallo: la formulación RECAP con penalización −C permite señalar subtareas fallidas mediante el déficit acumulado.
+- Entrada multimodal visual: procesa tres cámaras simultáneas (base y dos muñecas) junto con estado proprioceptivo de 21 dimensiones.
+- Condicionamiento por prompt de subtarea: el comportamiento se selecciona mediante prompts del vocabulario de entrenamiento.
+- Integración con monitor de terminación: dispone de un wrapper de detector en el repositorio del monitor, con reglas recomendadas (progreso > 0,85 con compuerta de clasificador visual; déficit acumulado > 2; variante EMA de 1 s con umbral > 3).
+- No se documentan capacidades de generación de texto, razonamiento general, código, matemáticas, tool calling, agentes o multilingüismo.
 
 ## Casos de uso
 
-- Monitorizacion de terminacion en pipelines de robotica: el modelo evalua cada frame del rollout y emite un progreso en [0, 1] que el monitor compara con el umbral 0.85 para declarar completada una subtarea, evitando esperas fijas por temporizador.
-- Deteccion temprana de fallos: el deficit acumulado (EMA de 1 s > 3) permite abortar un rollout cuando la politica se desvia, reduciendo tiempo de GPU y desgaste del hardware.
-- Encadenamiento de subtareas en tareas de manipulacion de largo horizonte: al confirmar la finalizacion de cada subtarea, el sistema puede lanzar la siguiente instruccion sin intervencion humana.
-- Evaluacion automatizada de politicas pi0.5: el valor de progreso sirve como metrica continua de exito por subtarea en experimentos de investigacion, mas informativa que una etiqueta binaria.
-- Filtrado de datos de demostracion: aplicar el detector a trayectorias grabadas para descartar episodios con fallos o terminaciones ambiguas antes de reentrenar.
-- Supervision en tiempo de ejecucion con multiples camaras: al usar vista base y ambas munecas, es adecuado para tareas donde la oclusion de la camara base impide juzgar el exito solo con la vista frontal.
+- Monitor de terminación en manipulación robótica: el modelo se integra como detector de finalización en un bucle de control de Pi-Atlas, evaluando cada observación y activando la transición a la siguiente subtarea cuando el progreso supera el umbral recomendado de 0,85. Es adecuado porque ofrece una señal calibrada en rollout en lugar de heurísticas manuales.
+- Detección temprana de fallos en tareas de pick-and-place: mediante el déficit acumulado (umbral > 2, o > 3 en la variante EMA de 1 s), el sistema puede abortar subtareas que no progresan y activar recuperación o re-planificación.
+- Control de calidad en líneas de ensamblaje automatizadas: el cabezal de valor puede verificar la finalización de cada paso de una secuencia de montaje antes de liberar la pieza, reduciendo transiciones prematuras.
+- Supervisión de robots de doble brazo con cámaras de muñeca: al consumir las tres cámaras (base y ambas muñecas) junto con el estado de 21 dimensiones, el modelo es apto para tareas bimanuales donde la visibilidad de la base es insuficiente.
+- Segmentación automática de episodios de entrenamiento: el valor de progreso por subtarea permite anotar automáticamente los instantes de inicio y fin de cada subtarea en demostraciones grabadas, generando datos etiquetados para reentrenamiento de políticas.
+- Compuerta de seguridad en operaciones de laboratorio: combinado con el clasificador visual (progreso > 0,2 y luego P(done now) > 0,7), el modelo puede condicionar la liberación de un objeto o el paso a una fase peligrosa solo cuando la subtarea previa está confirmada como completada.
+- Evaluación comparativa de políticas: el valor de progreso sirve como métrica continua para comparar checkpoints de política sobre el mismo conjunto de subtareas, con umbrales consistentes entre experimentos.
 
 ## Benchmarks y rendimiento
 
@@ -51,36 +53,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision; el repositorio ocupa 10.9 GB, por lo que se necesita al menos una GPU con esa capacidad de memoria libre para cargar los pesos en Orbax sin cuantizar.
-- GPU recomendadas: no disponible en la model card; por el tamano del backbone PaliGemma, se requiere una GPU de datacenter (A100, H100) o una consumer de gama alta con memoria suficiente.
-- Cabe en consumer GPU: no confirmado; depende del tamano exacto de los pesos y de si se aplica cuantizacion, dato no publicado.
-- Opciones de despliegue: carga mediante openpi (`cfg.model.load(restore_params(<repo>/params))`) o a traves del wrapper detector del monitor de terminacion. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; el repositorio de pesos ocupa 10,9 GB en formato Orbax, lo que da una cota inferior del orden de decenas de GB si se carga el backbone PaliGemma completo junto con el cabezal.
+- GPU recomendadas: no disponible; por el tamaño del backbone PaliGemma de pi05_base, se espera hardware de clase数据中心 (A100, H100) o GPUs de gama alta con suficiente memoria, pero no se documenta.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: carga mediante la configuración de openpi `pi05_recap_sa_term_st` con `cfg.model.load(restore_params(<repo>/params))`, o a través del wrapper de detector del monitor de terminación. No se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato Orbax.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Pi-Atlas RECAP (este) | Funcion de valor sobre PaliGemma | no disponible | no disponible | Apache 2.0 | Hugging Face, Orbax |
-| pi05_base | Politica robotica (openpi) | no disponible | no disponible | no disponible | openpi |
-| Alternativas de deteccion de exito | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Los modelos de la familia openpi (pi05_base) comparten backbone PaliGemma, pero no se ofrecen datos de parámetros, contexto ni rendimiento que permitan una comparación cuantitativa fiable.
 
-No se dispone de datos publicos de benchmarks ni de modelos comparables de la misma categoria en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Pi-Atlas RECAP value function (visual, term_st) | No disponible | No disponible | No disponible | Apache 2.0 | Hugging Face (Hannibal52Barca/pi_atlas_recap_term_st_visual) |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Es una funcion de valor, no un modelo generativo: no produce texto, codigo ni razonamiento; cualquier uso fuera de la deteccion de terminacion no esta soportado.
-- Depende del vocabulario de subtareas del entrenamiento: prompts fuera de ese vocabulario pueden degradar la calibracion del valor.
-- Requiere exactamente las tres camaras y el vector `state_21`; un montaje distinto invalida las estadisticas de normalizacion de `assets/`.
-- Los umbrales recomendados (0.85, deficit > 2, EMA > 3) estan ajustados por rollout y pueden necesitar recalibracion en otro entorno o robot.
-- Riesgo de falsos positivos y negativos en la deteccion de completado; la model card recomienda el filtro visual adicional para mitigarlo.
-- No hay informacion sobre sesgos, alucinacion en sentido linguistico ni cobertura multilingue, al no ser un modelo de lenguaje.
-- Licencia Apache 2.0 permite uso comercial, pero el codigo y el parche del monitor se distribuyen en un repositorio separado cuyo regimen de licencia no se detalla en la informacion disponible.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de validacion independiente por parte de la comunidad.
+- Sesgos conocidos: no disponibles; no se documenta análisis de sesgo para este modelo.
+- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero el valor de progreso es una estimación y puede sobreestimar o subestimar la finalización real; de ahí que se recomiende compuerta con clasificador visual y umbrales calibrados en rollout.
+- Limitaciones de contexto o idioma: el prompt debe pertenecer al vocabulario de subtareas visto en entrenamiento; no se documenta comportamiento fuera de ese vocabulario ni soporte multilingüe.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo depende del backbone PaliGemma de pi05_base, cuyas condiciones deben verificarse por separado.
+- Caveats para producción: los umbrales recomendados (progreso > 0,85; compuerta visual con progreso > 0,2 y P(done now) > 0,7; déficit acumulado > 2 o > 3 en EMA 1 s) están ajustados en rollout y pueden requerir recalibración según la tarea y el robot; el repositorio tiene 0 descargas y 0 likes, sin validación externa documentada; el formato Orbax exige el stack de openpi para la carga.
+- Dependencia de configuración: la carga requiere la configuración `pi05_recap_sa_term_st` del repositorio `pi_atlas_value_functions` en el commit 2b141e8 o posterior; versiones distintas pueden romper la compatibilidad de pesos.
+- Entrada restringida: el modelo espera exactamente tres cámaras con los nombres `zed_left`, muñeca izquierda y muñeca derecha, y un vector de estado de 21 dimensiones; no se documenta adaptación a otras configuraciones de sensores.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Hannibal52Barca/pi_atlas_recap_term_st_visual
-- Repositorio del monitor de terminacion: https://github.com/HannibalofBarca/pi_atlas_termination_monitor
-- Repositorio de funciones de valor: https://github.com/HannibalofBarca/pi_atlas_value_functions
-- Dataset de entrenamiento: `adityx23/pi-atlas-full-640p-spatialanno` (referenciado en la model card, sin URL directa en la informacion disponible)
+- Repositorio del monitor de terminación: https://github.com/HannibalofBarca/pi_atlas_termination_monitor
+- Repositorio de funciones de valor: https://github.com/HannibalofBarca/pi_atlas_value_functions (commit 2b141e8 o posterior)
+- Dataset de entrenamiento: `adityx23/pi-atlas-full-640p-spatialanno` (referenciado en la model card; no se proporciona URL directa)

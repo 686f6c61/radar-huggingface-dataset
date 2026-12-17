@@ -2,85 +2,89 @@
 
 ## Resumen
 
-Prime6 mfa engine no es un modelo de lenguaje, sino un motor de inferencia en C++ publicado por el usuario Luigi bajo el identificador `Luigi/Prime6-mfa-engine`. Su función es ejecutar los grafos "split-cache" de la familia Prime6 (concretamente Prime6-3.5GB y Prime6-2GB, modelos LiteRT de resumen de reuniones) sobre CPU mediante LiteRT y XNNPACK, principalmente en Android arm64-v8a. Se trata, por tanto, del componente de ejecución (`mfa::Engine`) de la aplicación Prime Minutes, adaptado para soportar el diseño de caché dividida.
+Prime6-mfa-engine es un motor de inferencia en C++ publicado por el usuario Luigi en Hugging Face, no un modelo de lenguaje en si mismo. Su funcion es ejecutar los grafos "split-cache" de la familia de modelos Prime6 (Prime6-3.5GB y Prime6-2GB, orientados a resumen de reuniones en chino) sobre CPU mediante LiteRT y XNNPACK, con soporte principal para Android arm64-v8a. El repositorio contiene el codigo fuente (`mfa_engine.{cc,h}`, `split_attn.*`, `i8_attn.*`, `mfa_host.cc`), binarios precompilados para Android arm64-v8a (`libmfa.so`, `mfa_host`, `libLiteRt.so`, `libomp.so`) y sumas SHA256.
 
-El motor implementa una caché KV int8 por token y por cabeza escrita por el propio engine, atención int8 fusionada, un anillo SWA de 512 posiciones, softcap de logits y un scatter de vocabulario reducido mediante el fichero `.ids`. El repositorio incluye código fuente, binarios precompilados para Android y sumas de verificación SHA256. El tamaño del repositorio es de 0.0 GB y no registra descargas ni likes en el momento de la consulta.
-
-La relevancia de esta ficha es limitada en el contexto de evaluación de modelos: no hay pesos de modelo en el repositorio, no hay model card con especificaciones de arquitectura del modelo subyacente y no hay datos de benchmarks del modelo en sí, solo del motor. Los resultados de búsqueda web disponibles corresponden al personaje de videojuegos Luigi y no guardan relación con este repositorio.
+Tecnicamente, el motor implementa una cache KV int8 por token y por cabeza escrita por el propio engine, atencion int8 fusionada, una ventana deslizante (SWA) en anillo de 512 slots y un mecanismo de "reduced-vocabulary scatter" mediante ficheros `.ids`. El repositorio tiene un tamano de 0.0 GB y no incluye pesos del modelo: solo el runtime. La relevancia actual reside en que permite ejecutar modelos de varios gigabytes en moviles de gama media-alta sin GPU dedicada, con cifras medidas en un Snapdragon 855.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (el repositorio contiene un motor de inferencia, no un modelo; ejecuta grafos LiteRT de la familia Prime6) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible para el modelo; el motor reporta mediciones con prompts de 3 600 tokens y de 32k tokens |
-| Tipos de cuantizacion | Caché KV int8 por token y por cabeza; atención int8 fusionada (el motor no documenta cuantizaciones de pesos) |
-| Idiomas soportados | No disponible (el modelo Prime6-3.5GB referenciado se describe como `meeting-summarizer-zh`, lo que sugiere chino, pero no se confirma) |
-| Licencia | GPL-3.0 (el motor); `libLiteRt.so` y `third_party/litert` bajo Apache-2.0; `libomp.so` bajo LLVM (Apache-2.0 con excepción LLVM) |
-| Formato de pesos | No disponible para el modelo; el motor consume grafos `.tflite` (LiteRT) más un fichero `.ids` de vocabulario reducido |
+| Arquitectura | Motor de inferencia C++ sobre LiteRT + XNNPACK (no es un modelo; ejecuta grafos `.tflite` con cache KV split) |
+| Parametros totales | no disponible (depende del modelo Prime6 cargado: 2 GB o 3.5 GB de pesos) |
+| Parametros activos | no disponible |
+| Longitud de contexto | Hasta 32 000 tokens medidos en los modelos Prime6 (SWA de 512 slots) |
+| Tipos de cuantizacion | Cache KV int8 por token y por cabeza; atencion int8 fusionada; cuantizacion de pesos no especificada |
+| Idiomas soportados | no disponible (los modelos Prime6 asociados estan orientados a chino) |
+| Licencia | GPL-3.0 (LiteRT y `third_party/litert`: Apache-2.0; `libomp.so`: LLVM Apache-2.0 con excepcion LLVM) |
+| Formato de pesos | Grafos LiteRT `.tflite` + fichero `.ids` de vocabulario reducido + `auxiliary.tflite` y embedders en el directorio del modelo |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no contiene un modelo entrenado ni documenta proceso de entrenamiento alguno. Lo que describe es un motor de inferencia escrito en C++ que ejecuta grafos LiteRT sobre CPU con el backend XNNPACK. El diseño "split-cache" implica que la caché KV se gestiona de forma separada por token y por cabeza, con escritura en int8 y atención int8 fusionada, más un anillo de ventana deslizante (SWA) de 512 posiciones y softcap sobre los logits. El motor lee el fichero `<main.tflite>.ids` junto al grafo para aplicar un scatter de vocabulario reducido.
+El repositorio no entrena ningun modelo: es un runtime. La arquitectura del motor se organiza en torno a un `mfa::Engine` derivado del proyecto Prime Minutes, extendido para el layout "split-cache" de los grafos Prime6. Las piezas clave son: cache KV int8 escrita por el motor con granularidad por token y por cabeza, atencion int8 fusionada (`i8_attn.*`), ventana deslizante en anillo de 512 slots (`SWA ring`) y scatter de vocabulario reducido a traves de ficheros `.ids` colocados junto al grafo principal. El motor no aplica el logit softcap: el llamador debe aplicar `30·tanh(x/30)` antes del sampler, que corre fuera del engine (DRY, gramatica, longitud minima).
 
-La compilación por defecto usa `-march=armv8.2-a+dotprod+fp16` y requiere el NDK r27c para Android arm64-v8a (API 28). El repositorio incluye `libmfa.so` stripped, el ejecutable de línea de comandos `mfa_host`, `libLiteRt.so` y `libomp.so`. La decodificación en `mfa_host` es greedy; el muestreo real (DRY, gramática, longitud mínima) se ejecuta fuera del motor, a través de la interfaz `prefill_prefix(ids)` y `step(tok, pos)`, que devuelve logits con softcap aplicado y dispersados al vocabulario completo. No se documenta ningún proceso de RLHF, DPO ni composición de dataset.
+En cuanto al entrenamiento, no hay datos: el motor no se entrena y la model card no describe el entrenamiento de los modelos Prime6 subyacentes. La innovacion tecnica destacable es la combinacion de cache KV int8, atencion int8 fusionada y ventana deslizante de 512 slots para mantener el consumo de memoria acotado en dispositivos moviles, con un contrato de integracion documentado (`prefill_prefix(ids)` y `step(tok, pos)` que devuelve logits crudos dispersados al vocabulario completo).
 
 ## Capacidades
 
-- Ejecución de inferencia de los grafos Prime6 split-cache en CPU mediante LiteRT y XNNPACK.
-- Gestión de caché KV int8 por token y por cabeza, con atención int8 fusionada.
-- Ventana deslizante (SWA) en anillo de 512 posiciones.
-- Softcap de logits y scatter a vocabulario completo mediante fichero `.ids`.
-- Interfaz de prefill por prefijo y paso incremental (`prefill_prefix`, `step`) apta para integrar muestreadores externos con DRY, gramática y control de longitud mínima.
-- Ejecución en Android arm64-v8a (API 28) y compilación para host; el autor indica que el código no tiene dependencias exclusivas de Android salvo el CMake, por lo que podría enlazarse contra los prebuilt de LiteRT para iOS arm64.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento; el repositorio es un motor, no un modelo con esas funciones.
+- Ejecucion de inferencia en CPU sobre LiteRT y XNNPACK, sin GPU dedicada.
+- Soporte de cache KV int8 por token y por cabeza con atencion int8 fusionada.
+- Ventana deslizante (SWA) en anillo de 512 slots para contextos largos con memoria acotada.
+- Scatter de vocabulario reducido mediante ficheros `.ids`.
+- Prefill por chunks configurable (`MFA_PREFILL=128` en la referencia; 512 en la medicion historica de la A53).
+- Decodificacion greedy en el CLI `mfa_host`, con timings impresos; el sampler (DRY, gramatica, longitud minima) se ejecuta fuera del motor.
+- Compilacion para Android arm64-v8a con NDK r27c; instrucciones para iOS (sin probar) con Xcode 15+ y CMake 3.24+.
+- No es un modelo generativo: no tiene capacidades de razonamiento, codigo, vision ni tool calling propias; dependen del modelo Prime6 que cargue.
 
 ## Casos de uso
 
-- Resumen de reuniones en dispositivo: el motor está diseñado para ejecutar los modelos Prime6-3.5GB y Prime6-2GB de resumen de reuniones en Android, con un consumo de memoria medido de 3.12 GB (VmHWM) para un prompt de 3 600 tokens.
-- Integración en aplicaciones Android nativas: el binario `libmfa.so` y el contrato de integración documentado permiten incrustar el motor en una app que gestione el muestreo por su cuenta.
-- Procesamiento de prompts largos en móvil: con 32k tokens el motor mantiene prefill de 14.8 tok/s y decode de 1.69 tok/s con 3.33 GB de memoria, adecuado para documentos extensos en un dispositivo de gama media.
-- Evaluación de motores de inferencia on-device: sirve como referencia para comparar el rendimiento de LiteRT + XNNPACK con caché KV int8 frente a otras alternativas en CPU ARM.
-- Prototipado de muestreadores personalizados: la separación entre motor y sampler permite experimentar con DRY, gramáticas y longitudes mínimas sin modificar el núcleo de inferencia.
-- Despliegue en línea de comandos para pruebas: `mfa_host` acepta un fichero de prompts en ids de tokens y devuelve ids y tiempos, útil para validación automatizada en CI sobre dispositivos o hosts.
+- Resumen de reuniones en movil: el motor ejecuta los grafos Prime6-3.5GB o Prime6-2GB orientados a resumen de reuniones en chino, con contextos de hasta 32 000 tokens y un pico de memoria de 3.32-3.33 GB (3.5GB) o 1.98 GB (2GB a 32k), adecuado para dispositivos con 12 GB de RAM como el Galaxy Note 10+.
+- Integracion en aplicaciones Android nativas: el binario `libmfa.so` (arm64-v8a, NDK r27c) se enlaza en la app y se invoca mediante el contrato `prefill_prefix(ids)` / `step(tok, pos)`, con el sampler de la app ejecutandose fuera del motor.
+- Procesamiento offline en dispositivos sin conectividad: al ejecutarse integramente en CPU con LiteRT y XNNPACK, no requiere red ni GPU, lo que permite transcripcion-resumen local en entornos aislados.
+- Prototipado en host Linux: el build de host (`cmake -S src -B build`) permite validar prompts y tiempos con `mfa_host` antes de desplegar en Android.
+- Evaluacion de latencia en dispositivos de gama media: las cifras publicadas (39.1 tok/s de prefill a 4k y 4.67 tok/s de decode en Snapdragon 855) sirven como referencia para dimensionar experiencias de usuario en moviles.
+- Despliegue en iOS (experimental): la model card proporciona pasos con CMake y Xcode 15+ para compilar `libmfa` para iOS arm64, aunque el autor indica que no esta probado y que pueden requerirse ajustes en `src/CMakeLists.txt`.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados corresponden al motor sobre un Samsung Galaxy A53 con 5 hilos y chunk de prefill de 512, ejecutando Prime6-3.5GB:
+No se han publicado resultados de benchmarks de modelos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Si se publican mediciones de rendimiento del motor:
 
-| Escenario | Prefill (tok/s) | Decode (tok/s) | VmHWM |
-|---|---|---|---|
-| Prompt de 3 600 tokens | 22.7 | 3.27 | 3.12 GB |
-| Prompt de 32k tokens | 14.8 | 1.69 | 3.33 GB |
+| Modelo | Dispositivo | Prefill 4k / 32k (tok/s) | Decode 4k / 32k (tok/s) | Peak VmHWM |
+|---|---|---|---|---|
+| Prime6-3.5GB | Galaxy Note 10+ (Snapdragon 855, 12 GB, 4 hilos, `MFA_PREFILL=128`) | 39.1 / 19.3 | 4.67 / 1.83 | 3.32-3.33 GB |
+| Prime6-2GB | Galaxy Note 10+ (mismas condiciones) | 36.4-36.6 / 21.4 | 5.3-5.4 / 2.07 | 1.98 GB (32k); `MemAvailable` minimo 7.4 GB |
+| Prime6-3.5GB (historico) | Galaxy A53 (5 hilos, chunk 512) | 22.7 (3.6k) / 14.8 (32k) | 3.27 (3.6k) / 1.69 (32k) | 3.12 GB (3.6k) / 3.33 GB (32k) |
 
-No se han publicado resultados de benchmarks del modelo (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+Nota del autor: las cifras de Note 10+ y A53 no son comparables entre si.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el motor está orientado a CPU. La memoria residente medida es de 3.12 GB (3 600 tokens) y 3.33 GB (32k tokens) en un Galaxy A53.
-- GPU recomendadas: no se documenta soporte de GPU; el backend es XNNPACK sobre CPU.
-- Dispositivos de consumo: el motor está pensado para SoC ARM64 con dotprod y fp16 (armv8.2-a), como el Exynos del Galaxy A53; requiere Android API 28 o superior.
-- Despliegue: binario `mfa_host` en línea de comandos, biblioteca `libmfa.so` para Android y compilación para host mediante CMake; no se documenta integración con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: ver tabla de benchmarks (22.7 tok/s de prefill y 3.27 tok/s de decode para 3 600 tokens en Galaxy A53).
+- VRAM/RAM estimada: pico de 3.32-3.33 GB para Prime6-3.5GB y 1.98 GB para Prime6-2GB a 32k; el autor indica `MemAvailable` minimo de 7.4 GB en el dispositivo de referencia para el modelo de 2 GB.
+- GPU recomendadas: no aplica; el motor esta disenado para CPU con LiteRT + XNNPACK.
+- Dispositivos probados: Samsung Galaxy Note 10+ (SM-N9750, Snapdragon 855, 12 GB, 4 hilos) como referencia desde 2026-12-05; Samsung Galaxy A53 (5 hilos) como referencia historica.
+- Cabe en moviles de gama media-alta con 8-12 GB de RAM; no hay datos de ejecucion en GPUs de escritorio ni consumer.
+- Opciones de despliegue: binario `libmfa.so` + `mfa_host` en Android arm64-v8a (NDK r27c); build de host con CMake; instrucciones para iOS arm64 con Xcode 15+ (no probadas). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ver tabla de benchmarks (decode entre 1.69 y 5.4 tok/s segun modelo, contexto y dispositivo; prefill entre 14.8 y 39.1 tok/s).
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no contiene un modelo de lenguaje y no se han proporcionado alternativas comparables de motores de inferencia on-device con las que contrastar parámetros, contexto, rendimiento o licencia.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (motores de inferencia on-device para LiteRT en Android). El propio autor menciona como modelos asociados Prime6-3.5GB y Prime6-2GB, pero no se aportan datos de alternativas como MLC LLM, llama.cpp Android o MediaPipe LLM Inference.
 
 ## Limitaciones y advertencias
 
-- El repositorio no incluye pesos de modelo; solo código fuente, binarios y sumas de verificación. No es evaluable como modelo de lenguaje.
-- La licencia GPL-3.0 del motor es copyleft y afecta a cualquier obra derivada que se distribuya; conviene revisar su compatibilidad antes de integrarlo en productos propietarios.
-- `libLiteRt.so` y `third_party/litert` están bajo Apache-2.0, y `libomp.so` bajo LLVM (Apache-2.0 con excepción LLVM), con condiciones distintas a las del motor.
-- No se documentan sesgos, riesgo de alucinación ni limitaciones idiomáticas del modelo subyacente, porque la model card no cubre el modelo.
-- El soporte de iOS no está construido ni probado por el autor; solo se indica que el código no tiene dependencias exclusivas de Android.
-- El repositorio registra 0 descargas y 0 likes, y no hay evidencia de uso en producción ni de mantenimiento continuado.
-- Los resultados de búsqueda web disponibles no son pertinentes (corresponden al personaje Luigi) y no aportan información técnica sobre el repositorio.
+- El repositorio contiene solo el runtime, no los pesos: sin los modelos Prime6 (2 GB o 3.5 GB) el motor no puede ejecutar inferencia.
+- Licencia GPL-3.0: impone obligaciones de copyleft en obras derivadas; puede ser incompatible con aplicaciones propietarias que enlacen `libmfa.so`. LiteRT y `libomp.so` tienen licencias Apache-2.0 / LLVM aparte.
+- El motor no aplica el logit softcap: el llamador debe aplicar `30·tanh(x/30)` antes del sampler o los resultados seran incorrectos.
+- El sampler (DRY, gramatica, longitud minima) no esta incluido en el motor; debe implementarse fuera.
+- La build de iOS no esta probada y puede requerir editar `src/CMakeLists.txt` (sufijo `.so`, flag `-march`).
+- Los binarios precompilados en `dist/` no son reproducibles byte a byte: una recompilacion no coincidira con `SHA256SUMS`, que fija los ficheros probados en la Galaxy A53.
+- Las cifras de rendimiento son especificas de dos dispositivos Android y no deben extrapolarse; el autor advierte que Note 10+ y A53 no son comparables.
+- No hay informacion sobre sesgos, alucinacion ni idiomas del motor; esas propiedades dependen de los modelos Prime6, orientados a chino.
+- Contexto maximo medido: 32 000 tokens; no hay datos de comportamiento por encima.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Luigi/Prime6-mfa-engine
-- Modelo Prime6-3.5GB referenciado: https://huggingface.co/Luigi/Prime6-3.5GB-meeting-summarizer-zh-LiteRT
-- Documento de integración (secciones 11 y 12): https://github.com/vieenrose/meeting-summarizer/blob/main/docs/voxsumdroid-integration.md
+- Repositorio Hugging Face: https://huggingface.co/Luigi/Prime6-mfa-engine
+- Modelo asociado Prime6-3.5GB: https://huggingface.co/Luigi/Prime6-3.5GB-meeting-summarizer-zh-LiteRT
+- Modelo asociado Prime6-2GB: https://huggingface.co/Luigi/Prime6-2GB-meeting-summarizer-zh-LiteRT
+- Documento de integracion (secciones 11-13): https://github.com/vieenrose/meeting-summarizer/blob/main/docs/voxsumdroid-integration.md

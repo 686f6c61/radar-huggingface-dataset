@@ -2,11 +2,11 @@
 
 ## Resumen
 
-"Into the Unknown — Release builds" no es un modelo de inteligencia artificial, sino un repositorio de distribución de binarios de un videojuego. El autor, IntoTheUnknownGame, publica en Hugging Face los paquetes cliente descargables para Windows, Linux, Android y Web, junto con imágenes Docker del componente "battle-host". El repositorio se creó el 29 de noviembre de 2026 y se actualizó el 2 de diciembre de 2026.
+`IntoTheUnknownGame/Into_the_unknown_release` no es un modelo de inteligencia artificial, sino un repositorio de distribucion de builds de un videojuego llamado "Into the Unknown". El repositorio aloja paquetes cliente descargables para Windows, Linux, Android y Web, junto con imagenes Docker del servidor de batallas (battle-host). Lo publica la organizacion `IntoTheUnknownGame` mediante un script de PowerShell (`Tools/PublishHuggingFaceRelease.ps1`).
 
-El contenido se organiza por versiones bajo directorios con el esquema `vX.Y.Z.W/` (por ejemplo, `v0.0.1.1`), y las publicaciones se generan mediante un script de PowerShell llamado `Tools/PublishHuggingFaceRelease.ps1`. El tamaño del repositorio es de 18,4 GB, coherente con la inclusión de múltiples builds de cliente para cuatro plataformas y artefactos de contenedor.
+El contenido se organiza por versiones bajo directorios `vX.Y.Z.W/` (por ejemplo, `v0.0.1.4`). El repositorio ocupa 74,1 GB, un tamano coherente con binarios de juego y contenedores, no con pesos de red neuronal. En el momento de la consulta registra 0 descargas y 0 likes, y no declara pipeline de inferencia ni idiomas.
 
-No existe información sobre arquitectura de red neuronal, parámetros, contexto ni proceso de entrenamiento, ya que no se trata de un modelo entrenado. La ficha se limita a documentar lo que el repositorio contiene y a señalar explícitamente los datos no disponibles.
+Es relevante unicamente como caso de uso atipico de Hugging Face como CDN de artefactos binarios. Para cualquier evaluacion de modelos de IA, este repositorio debe descartarse: no contiene arquitectura, parametros, contexto ni capacidad de generacion.
 
 ## Especificaciones tecnicas
 
@@ -14,62 +14,65 @@ No existe información sobre arquitectura de red neuronal, parámetros, contexto
 |---|---|
 | Arquitectura | no disponible (no es un modelo de IA; es un repositorio de builds de videojuego) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Parametros activos | no disponible (no aplica) |
+| Longitud de contexto | no disponible (no aplica) |
+| Tipos de cuantizacion | no disponible (no aplica) |
 | Idiomas soportados | no disponible |
-| Licencia | other (sin detalle de términos en la información disponible) |
-| Formato de pesos | no disponible (el repo contiene binarios de cliente Windows/Linux/Android/Web e imágenes Docker) |
+| Licencia | other |
+| Formato de pesos | no disponible (el repositorio contiene paquetes cliente y imagenes Docker, no pesos) |
 
 ## Arquitectura y entrenamiento
 
-No aplica. El repositorio no contiene pesos de un modelo de lenguaje ni documentación de arquitectura neuronal, dataset o proceso de entrenamiento. Lo que alberga son artefactos de compilación de un videojuego: paquetes cliente por plataforma e imágenes Docker del servicio "battle-host", organizados en carpetas versionadas con el esquema `vX.Y.Z.W/`.
+No aplica. El repositorio no contiene ningun modelo entrenado ni proceso de entrenamiento asociado. Su contenido son artefactos de compilacion de un videojuego: ejecutables cliente para Windows, Linux, Android y Web, y contenedores Docker del battle-host. La publicacion se automatiza con el script `Tools/PublishHuggingFaceRelease.ps1`, que sube cada version a un directorio `vX.Y.Z.W/`.
 
-El flujo de publicación está automatizado mediante el script `Tools/PublishHuggingFaceRelease.ps1`, que genera las carpetas de versión y sube los artefactos. No se documentan en la información disponible los detalles del motor del juego, el stack técnico del cliente ni la orquestación del battle-host.
+No hay informacion sobre arquitectura de red, dataset, tokens de entrenamiento, RLHF, DPO ni innovaciones tecnicas de inferencia. Tampoco hay datos sobre el motor del juego, el lenguaje de programacion o las dependencias de los binarios.
 
 ## Capacidades
 
-- Distribución de builds de cliente para Windows, Linux, Android y Web.
-- Publicación de imágenes Docker del componente battle-host para despliegue de servidores de partida.
-- Versionado por directorios `vX.Y.Z.W/` que permite descargar una release concreta.
-- No ofrece generación de texto, razonamiento, código, matemáticas, visión, tool calling, capacidades de agente ni soporte multilingüe, al no ser un modelo de IA.
+- Distribucion de builds cliente del videojuego "Into the Unknown" para Windows, Linux, Android y Web.
+- Distribucion de imagenes Docker del battle-host (servidor de batallas).
+- Versionado por directorios `vX.Y.Z.W/` con publicacion automatizada.
+- No ofrece generacion de texto, razonamiento, codigo, matematicas, vision, tool calling, agentes ni capacidades multilingues.
+- No dispone de modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Descarga de la build de cliente para Windows: un jugador o tester accede a la carpeta de la versión deseada (`vX.Y.Z.W/`) y descarga el paquete correspondiente para ejecutarlo localmente.
-- Descarga de la build de cliente para Linux: útil para distribución en entornos de escritorio Linux o para integración en pipelines de pruebas automatizadas.
-- Distribución de la build Android: permite instalar la versión móvil del cliente sin pasar por una tienda de aplicaciones.
-- Despliegue de la build Web: facilita probar el cliente en navegador desde la carpeta de la release.
-- Despliegue del battle-host con Docker: los equipos de operaciones pueden levantar el servicio de partidas a partir de las imágenes publicadas en el repositorio.
-- Archivado y reproducción de versiones: al conservarse cada versión en su propio directorio, es posible reproducir el estado exacto de una release antigua para depuración o soporte.
-- Integración en un pipeline de publicación: el script `PublishHuggingFaceRelease.ps1` sirve como referencia para automatizar la subida de nuevas builds al repositorio.
+- Descarga de builds cliente para pruebas manuales: un tester puede obtener el paquete de una version concreta (por ejemplo `v0.0.1.4`) desde el arbol de directorios y ejecutarlo en Windows, Linux, Android o Web para validar una release.
+- Despliegue del battle-host en infraestructura propia: un operador puede descargar la imagen Docker de una version y levantarla en un servidor para alojar partidas multijugador.
+- Archivo historico de versiones: al mantener cada release en su propio directorio `vX.Y.Z.W/`, el repositorio sirve como registro de builds para reproducir bugs o comparar comportamiento entre versiones.
+- Distribucion a usuarios finales: el repositorio actua como CDN publico de binarios, evitando mantener infraestructura propia de descargas.
+- Integracion en pipelines de publicacion: el script `Tools/PublishHuggingFaceRelease.ps1` permite automatizar la subida de nuevas builds tras cada compilacion.
+- Auditoria de tamano y trazabilidad: el tamano del repo (74,1 GB) y las fechas de creacion y actualizacion permiten controlar el crecimiento del almacenamiento y la cadencia de releases.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no contiene un modelo de IA evaluable.
 
 ## Requisitos de hardware
 
-- No aplica VRAM de inferencia de un modelo de IA; los requisitos dependen del cliente del juego y del battle-host, y no se detallan en la información disponible.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: descarga directa de binarios por plataforma e imágenes Docker para el battle-host.
-- Latencia y throughput: no disponible.
+- VRAM para inferencia: no aplica (no hay modelo de IA).
+- GPU recomendadas: no aplica.
+- Compatibilidad con GPU de consumo: no aplica.
+- Opciones de despliegue: el battle-host se distribuye como imagen Docker; los clientes son paquetes nativos para Windows, Linux, Android y Web. No hay soporte de vLLM, llama.cpp, Ollama ni TGI porque no existe modelo.
+- Latencia y throughput: no disponibles.
+- Almacenamiento: el repositorio completo ocupa 74,1 GB, por lo que conviene descargar solo el directorio de la version deseada en lugar de clonar todo el historial.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen repositorios comparables en la información proporcionada, y el contenido no es un modelo de IA, por lo que una comparativa con modelos de lenguaje o multimodales no sería pertinente.
+No disponible. No existen modelos comparables porque este repositorio no es un modelo de IA. Como referencia de categoria, se trata de un artefacto de distribucion de software, no de un modelo de lenguaje, vision o multimodal.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no debe evaluarse ni desplegarse como tal.
-- La licencia figura como "other" sin que la información disponible detalle los términos; es imprescindible revisar las condiciones antes de redistribuir o usar comercialmente los binarios.
-- No se declaran idiomas soportados ni pipeline, lo que impide valorar su alcance funcional desde la ficha de Hugging Face.
-- El repositorio tiene 18,4 GB, por lo que la descarga completa puede ser costosa en ancho de banda y almacenamiento; conviene descargar solo la carpeta de la versión necesaria.
-- No hay información sobre integridad de los binarios (hashes, firmas) ni sobre el proceso de compilación, lo que limita la verificación de la procedencia de los artefactos.
-- El autor no ofrece documentación técnica del juego ni del battle-host en la model card.
+- No es un modelo de IA: no debe incluirse en evaluaciones de modelos ni en pipelines de inferencia.
+- Licencia `other`: las condiciones exactas no estan detalladas en la informacion proporcionada; es necesario consultar el archivo de licencia del repositorio antes de redistribuir o usar comercialmente los binarios.
+- Sin idiomas declarados ni metadatos de pipeline, lo que dificulta su clasificacion automatica en catalogos.
+- 0 descargas y 0 likes: sin evidencia de adopcion ni de mantenimiento activo por parte de la comunidad.
+- Repositorio de gran tamano (74,1 GB): el clonado completo consume mucho ancho de banda y disco; se recomienda descarga selectiva por version.
+- Riesgo de seguridad: al tratarse de ejecutables y contenedores de terceros, conviene verificar firmas, hashes y procedencia antes de ejecutarlos en produccion.
+- No hay informacion sobre dependencias, requisitos del sistema ni compatibilidad de versiones del battle-host.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/IntoTheUnknownGame/Into_the_unknown_release
-- Carpeta de ejemplo de versión: https://huggingface.co/IntoTheUnknownGame/Into_the_unknown_release/tree/main/v0.0.1.1
+- Directorio de ejemplo de version: https://huggingface.co/IntoTheUnknownGame/Into_the_unknown_release/tree/main/v0.0.1.4
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion proporcionada.

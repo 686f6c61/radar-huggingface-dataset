@@ -2,100 +2,117 @@
 
 ## Resumen
 
-El modelo `semsimula-ladder-live-owt-d384-l8-none-norc-nophi-sr2-ln0-ro`, abreviado SR2-NP-L8-LN0, es un modelo de lenguaje de investigación desarrollado por el usuario dimitarpg13 dentro de la familia SemSimula. Se trata de un modelo de lenguaje conservativo (conservative language model) construido sobre mecánica lagrangiana, con un potencial escalar y dinámica de gradientes en vivo, que prescinde por completo de la atención (attention-free) y de la arquitectura transformer. Es la tercera generación de la escalera de ablaciones del autor y su objetivo es estudiar si el núcleo conservativo necesita una proyección LayerNorm tras cada paso de capa o si basta con aplicarla únicamente en la capa 0.
+semsimula-ladder-live-owt-d384-l8-none-norc-nophi-sr2-ln0-ro es un modelo de lenguaje de 76,6 millones de parametros desarrollado por dimitarpg13 dentro de la familia de investigacion semsimula. No es un transformer: se trata de un modelo de lenguaje conservativo basado en un potencial escalar y en mecanica lagrangiana, sin atencion (attention-free) y con un nucleo de ocho capas que evoluciona el estado mediante integracion de gradientes en vivo con el esquema BAOAB. El modelo se entrena desde cero sobre OpenWebText y forma parte de un estudio escalera (ladder study) pre-registrado con presupuesto de tokens igualado para todos los brazos.
 
-El modelo tiene 76.594.057 parámetros, 8 capas y una anchura de 384, y se entrena desde cero sobre OpenWebText con un presupuesto de 532.480.000 tokens (32.500 pasos × 32 × 512). Su relevancia es puramente investigadora: no es un modelo de propósito general ni compite en calidad con transformers convencionales, sino que sirve para medir el coste en perplejidad de eliminar la proyección en las capas intermedias.
+Esta variante concreta, etiquetada como SR2-NP-L8-LN0, aplica la proyeccion LayerNorm (sin ganancia ni sesgo, sobre la esfera centrada de radio raiz de d) unicamente en la capa 0 y en el estado final antes de la cabeza de lectura, en lugar de al final de cada capa. El objetivo del experimento es aislar si el nucleo conservativo necesita dicha proyeccion tras cada paso. Con 532.480.000 tokens de entrenamiento, alcanza una perplejidad asentada de 50,09 en validacion de OpenWebText a bloque 512, un 1,7 % por encima del brazo SR2-NP-L8 que proyecta en todas las capas (49,27).
 
-En esta variante concreta, la proyección LayerNorm (sin ganancia ni sesgo) se aplica solo en la capa 0 y sobre el estado final antes de la cabeza de lectura; la velocidad nunca se proyecta. El resultado es una perplejidad de validación asentada de 50,09, un 1,7% peor que la variante con proyección en todas las capas (49,27) pero un 14,4% mejor que la variante de 2 capas (58,51).
+Su relevancia es fundamentalmente cientifica: sirve como punto de control reproducible para estudiar mecanismos de normalizacion en modelos de lenguaje no transformer, con gradientes en vivo, geometria riemanniana (geodesicas y metrica de Jacobi) y un presupuesto de computo identico al de los demas brazos de la escalera.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de lenguaje conservativo (no transformer, attention-free), basado en mecánica lagrangiana con potencial escalar, integración BAOAB y gradientes en vivo |
+| Arquitectura | Modelo de lenguaje conservativo (energy-based) no transformer, sin atencion; potencial escalar anisotropo gaussiano, mecanica lagrangiana, integrador BAOAB, espacio de Fock, geometria riemanniana (geodesicas y metrica de Jacobi) |
 | Parametros totales | 76.594.057 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (bloque de entrenamiento y evaluación de 512 tokens) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (inglés) |
+| Longitud de contexto | no disponible (entrenado con bloques de 512 tokens) |
+| Tipos de cuantizacion | no disponible (pesos en PyTorch; repo de 0,9 GB) |
+| Idiomas soportados | ingles (en) |
 | Licencia | cc-by-4.0 |
-| Formato de pesos | PyTorch (librería pytorch; repo de 0,9 GB) |
+| Formato de pesos | PyTorch (libreria pytorch); no se indica GGUF ni safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un núcleo conservativo de 8 capas y anchura 384 que modela el estado como un sistema físico: cada paso de capa aplica una dinámica lagrangiana con un potencial gaussiano anisotrópico y un integrador BAOAB (variante de dinámica molecular), sin fuerza de pares (no-pair-force) y con canales múltiples de xi. No hay mecanismo de atención ni bloques transformer. La innovación de esta ablación es la proyección LayerNorm: en SR2-NP-L8 se proyecta el estado sobre la esfera centrada de radio √d al final de cada paso de capa; aquí solo lo hace la capa 0 (normalizando el embedding) y la misma LayerNorm se aplica al estado final antes de la cabeza de lectura. La velocidad nunca se proyecta.
+El modelo pertenece a la tercera generacion (Gen 3) de la familia semsimula y se describe como un nucleo conservativo de ocho capas sin fuerza de par (no-pair-force), con multiples canales xi y un potencial escalar anisotropo gaussiano. En lugar de mecanismos de atencion, el estado se propaga mediante pasos de integracion lagrangiana con gradientes en vivo (live gradients) y el integrador BAOAB, con friccion gamma = 0,1. La innovacion de esta variante es la proyeccion LayerNorm: en SR2-NP-L8 cada paso de capa termina proyectando el estado sobre la esfera centrada de radio raiz de d (una LayerNorm sin ganancia ni sesgo); aqui solo se aplica en la capa 0 (donde normaliza el embedding) y al estado final antes de la cabeza de lectura, y la velocidad nunca se proyecta. La proyeccion no anade parametros, por lo que el recuento coincide exactamente con el de SR2-NP-L8.
 
-El entrenamiento usa OpenWebText con el mismo corpus, tokenizador, semilla, horario, lotes, tasa de aprendizaje y fricción (γ = 0,1) que SR2-NP-L8, con un presupuesto idéntico de 532.480.000 tokens. La ejecución fue limpia: ningún paso omitido, sin disparadores de watchdog ni de picos, y norma de gradiente global por debajo de 0,65 en los 650 pasos registrados. El autor documenta que sin la proyección en las capas 1 a 7 el estado abandona la esfera, aunque su norma permanece acotada (mediana de la norma sobre √d que crece de 1,01 en la capa 1 a 1,34 en la capa 7 al paso 2.500, y hasta 1,80 en la capa 7 al paso 7.500).
+El entrenamiento es identico al de SR2-NP-L8 en datos, calendario, lotes, tasa de aprendizaje, semilla y friccion: 32.500 pasos con lotes de 32 y bloques de 512, lo que suma 532.480.000 tokens vistos sobre OpenWebText (dataset Skylion007/openwebtext). El autor reporta salud de ejecucion limpia: ningun paso omitido, ningun disparo de watchdog ni de picos, norma global del gradiente por debajo de 0,65 en los 650 pasos registrados (maximo 0,64), una sola sesion sin reanudaciones y ningun reintento de eigensolve en evaluacion. El estado deja de estar sobre la esfera en las capas 1 a 7, pero su norma permanece acotada sin la proyeccion.
 
 ## Capacidades
 
-- Generación de texto en inglés: modelo de lenguaje autorregresivo entrenado sobre OpenWebText para predicción del siguiente token.
-- Modelado de lenguaje y cálculo de perplejidad: es su métrica principal de evaluación.
-- Razonamiento multi-paso: no disponible; no se documentan capacidades de razonamiento explícito.
-- Tool calling / function calling: no soportado.
-- Soporte de agentes: no soportado.
-- Capacidades multilingües: limitadas al inglés.
-- Capacidades especiales: ninguna de tipo visión, audio o modo de pensamiento; su interés es exclusivamente como objeto de estudio de arquitecturas conservativas y ablaciones de mecanismo.
+- Generacion de texto en ingles (pipeline text-generation).
+- Modelado de lenguaje autorregresivo medido por perplejidad en OpenWebText.
+- Investigacion de mecanismos: ablacion de LayerNorm por capa, estudio escalera con presupuesto de tokens igualado y gradientes en vivo.
+- Modelo de energia con potencial escalar conservativo, integrable con esquemas tipo BAOAB.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento.
+- Capacidad multilingue: solo ingles.
 
 ## Casos de uso
 
-- Investigación en arquitecturas alternativas al transformer: sirve como punto de comparación controlado para medir cómo afecta la proyección LayerNorm al rendimiento de un núcleo conservativo, con presupuesto de tokens y datos idénticos a las demás variantes de la escalera.
-- Estudios de ablación de mecanismos: el modelo es una de las ramas de una escalera pre-registrada, útil para reproducir el efecto de eliminar la normalización en capas intermedias (coste medido de 1,7% en perplejidad).
-- Experimentos de física informada en aprendizaje automático: permite estudiar la dinámica del estado fuera de la esfera y su acotación de norma sin proyección, con registros por capa y por paso.
-- Docencia e ilustración de modelos basados en energía: ejemplo concreto de modelo de lenguaje con potencial escalar y dinámica lagrangiana, útil en cursos o seminarios sobre métodos no convencionales.
-- Reproducción de resultados de investigación: al compartir semilla, datos y horario con SR2-NP-L8, permite verificar el gap de perplejidad paso a paso (media de 0,019 nats desde el paso 2.500).
-- Base para estudios de profundidad variable: el autor lo usa como modelo base de una pantalla de profundidad (rama KB), que ejecuta de 4 a 28 pasos sobre las capas 1 a 7 dentro de 0,016 nats de este modelo.
-- Evaluación de eficiencia sin atención: útil para medir el coste computacional y la calidad de un modelo attention-free de 76,6 M de parámetros frente a un GPT-2 emparejado en parámetros.
+- Investigacion academica sobre normalizacion en modelos no transformer: el modelo permite comparar directamente la proyeccion LayerNorm por capa frente a solo en la capa 0, con datos, semilla y presupuesto identicos, para medir el coste en perplejidad (1,7 %) de eliminar la proyeccion en las capas 1 a 7.
+- Reproducibilidad de estudios pre-registrados: al compartir generador de lotes de entrenamiento y evaluacion con SR2-NP-L8, cada evaluacion se empareja por paso, lo que permite analisis paso a paso de la brecha en nats.
+- Analisis de dinamica del estado: los registros de la norma del estado centrado sobre raiz de d por capa y por paso sirven para estudiar si el estado abandona la esfera y si su norma queda acotada sin proyeccion.
+- Experimentos de profundidad variable: este modelo es la base del brazo KB (4 a 28 pasos sobre capas 1 a 7), util para estudiar si el nucleo conservativo coarsena o refina al variar la profundidad de integracion.
+- Banco de pruebas de modelos de energia en NLP: util para validar integradores (BAOAB), esquemas de gradientes en vivo y geometria riemanniana en tareas de modelado de lenguaje a escala de 76 M de parametros.
+- Docencia y prototipado de arquitecturas alternativas: con 76,6 M de parametros y pesos PyTorch de 0,9 GB, es viable para laboratorios que quieran inspeccionar un modelo de lenguaje sin atencion y sin transformer.
 
 ## Benchmarks y rendimiento
 
-| Modelo | Capas | Parámetros | Perplejidad asentada (OpenWebText, bloque 512) | Diferencia frente a este modelo |
+Datos declarados por el autor (no verificados) en la model card:
+
+| Modelo | Capas | Parametros | Perplejidad asentada (OpenWebText val, bloque 512) | Diferencia frente a este modelo |
 |---|---:|---:|---:|---:|
 | Este modelo (SR2-NP-L8-LN0) | 8 | 76.594.057 | 50,09 | — |
-| SR2-NP-L8 (proyección en cada capa) | 8 | 76.594.057 | 49,27 | +1,7% |
-| SR2-NP (2 capas) | 2 | 76.434.307 | 58,51 | −14,4% |
-| GPT-2 FF14 emparejado (misma anchura, profundidad y parámetros) | 8 | 76.614.144 | 44,07 | +13,7% |
+| SR2-NP-L8 (proyeccion en cada capa) | 8 | 76.594.057 | 49,27 | +1,7 % |
+| SR2-NP | 2 | 76.434.307 | 58,51 | −14,4 % |
+| GPT-2 FF14 emparejado (misma anchura, profundidad y parametros) | 8 | 76.614.144 | 44,07 | +13,7 % |
 
-La perplejidad asentada es la media de las tres últimas evaluaciones (50,06, 50,23, 49,98). El mejor valor fue 48,23 en el paso 31.000. El gap frente a SR2-NP-L8 se abre en los primeros 5.000 pasos y se mantiene entre 0,015 y 0,026 nats en las 61 evaluaciones posteriores al paso 2.500 (media 0,019, desviación típica 0,005). Los resultados están declarados por el autor y no verificados de forma independiente.
+La perplejidad asentada es la media de las tres ultimas evaluaciones (50,06; 50,23; 49,98). El mejor valor fue 48,23 en el paso 31.000 (SR2-NP-L8 obtuvo 47,43 en el mismo paso). Todos los modelos de la tabla vieron 532.480.000 tokens con el mismo corpus, tokenizador y lotes de validacion.
+
+Comparacion paso a paso frente a SR2-NP-L8 (mismos lotes en el mismo orden):
+
+| Paso | Fase | SR2-NP-L8 | Este modelo | Brecha (nats) | Ratio |
+|---:|---|---:|---:|---:|---:|
+| 500 | warm-up | 501,33 | 497,72 | −0,007 | 0,993 |
+| 2.500 | estable | 133,72 | 134,08 | +0,003 | 1,003 |
+| 5.000 | estable | 94,44 | 96,01 | +0,017 | 1,017 |
+| 10.000 | estable | 70,30 | 71,74 | +0,020 | 1,020 |
+| 15.000 | estable | 63,50 | 65,10 | +0,025 | 1,025 |
+| 20.000 | estable | 58,76 | 60,16 | +0,023 | 1,024 |
+| 25.000 | decay | 55,06 | 56,36 | +0,023 | 1,024 |
+| 30.000 | decay | 49,34 | 50,07 | +0,015 | 1,015 |
+| asentado (31.500–32.500) | — | 49,27 | 50,09 | +0,017 | 1,017 |
+
+La brecha se abre en los primeros 5.000 pasos y luego se mantiene entre 0,015 y 0,026 nats por evaluacion (media 0,019, desviacion tipica 0,005 en las 61 evaluaciones desde el paso 2.500). La fase de decaimiento la estrecha ligeramente, de unos 0,025 nats al inicio a 0,016 al final.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; con 76,6 M de parámetros, en fp32 ocuparía aproximadamente 0,3 GB de pesos, pero no se documentan requisitos oficiales.
-- GPU recomendadas: no disponible.
-- ¿Cabe en GPU de consumo? No disponible de forma oficial; por tamaño de parámetros sería viable en cualquier GPU de consumo moderna, pero no se confirma.
-- Opciones de despliegue: no disponible; el modelo se distribuye como pesos PyTorch y no se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 76,6 M de parametros y pesos de 0,9 GB en el repositorio, la huella en memoria es del orden de unos pocos GB en funcion de la precision y del estado de integracion.
+- GPU recomendadas: no disponible; por tamano, cabe en GPU de consumo (por ejemplo, RTX 4090 o inferiores) siempre que el codigo de integracion BAOAB y los gradientes en vivo esten implementados.
+- Cabe en GPU de consumo: previsiblemente si, dado el tamano de 76,6 M de parametros; no se documentan requisitos concretos.
+- Opciones de despliegue: libreria pytorch; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, y al ser un modelo no transformer es poco probable que funcionen sin adaptacion.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Perplejidad (OpenWebText, bloque 512) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Perplejidad (OpenWebText val, bloque 512) | Licencia | Disponibilidad |
 |---|---:|---|---:|---|---|
-| Este modelo (SR2-NP-L8-LN0) | 76,6 M | no disponible | 50,09 | cc-by-4.0 | Hugging Face |
-| SR2-NP-L8 | 76,6 M | no disponible | 49,27 | cc-by-4.0 | Hugging Face (mismo autor) |
-| SR2-NP (2 capas) | 76,4 M | no disponible | 58,51 | cc-by-4.0 | Hugging Face (mismo autor) |
-| GPT-2 FF14 emparejado | 76,6 M | no disponible | 44,07 | no disponible en la información | Hugging Face (mismo autor) |
+| Este modelo (SR2-NP-L8-LN0) | 76.594.057 | no disponible (entrenado a 512) | 50,09 | cc-by-4.0 | Hugging Face (dimitarpg13) |
+| SR2-NP-L8 | 76.594.057 | no disponible (entrenado a 512) | 49,27 | no disponible | Hugging Face (dimitarpg13) |
+| SR2-NP | 76.434.307 | no disponible (entrenado a 512) | 58,51 | no disponible | Hugging Face (dimitarpg13) |
+| GPT-2 FF14 emparejado | 76.614.144 | no disponible (entrenado a 512) | 44,07 | no disponible | Hugging Face (dimitarpg13) |
 
-Las alternativas comparables son todas del mismo autor y de la misma familia de ablaciones; no se dispone de comparación con modelos externos de tamaño equivalente.
+Las alternativas de la misma categoria son los demas brazos de la escalera semsimula del autor, todos con el mismo presupuesto de tokens y el mismo corpus. Frente al GPT-2 emparejado en parametros, el modelo conservativo queda un 13,7 % por encima en perplejidad; frente a SR2-NP-L8, un 1,7 % por encima.
 
 ## Limitaciones y advertencias
 
-- Modelo exclusivamente de investigación: no está pensado para uso en producción ni para tareas de usuario final.
-- Solo inglés; no se documenta soporte multilingüe.
-- Longitud de contexto no documentada; el entrenamiento y la evaluación usan bloques de 512 tokens.
-- Rendimiento inferior al de un GPT-2 emparejado en parámetros en la misma tarea (50,09 frente a 44,07 de perplejidad), por lo que no es competitivo en calidad.
-- Riesgo de alucinación no evaluado; no se publican métricas de fidelidad ni de seguridad.
-- Sesgos: no documentados, aunque el corpus OpenWebText arrastra los sesgos habituales de texto web en inglés.
-- Licencia cc-by-4.0: permite uso comercial con atribución, pero al ser un artefacto de investigación no se garantiza idoneidad para producción.
-- Los resultados de perplejidad están declarados por el autor y marcados como no verificados; la reproducibilidad depende de la configuración exacta de la escalera.
-- El estado abandona la esfera en las capas 1 a 7 (norma relativa hasta 1,80 en la capa 7 al paso 7.500), lo que puede afectar a la estabilidad en usos distintos del entrenamiento original.
+- Modelo de investigacion: no esta pensado para uso en produccion ni para aplicaciones comerciales sin evaluacion adicional.
+- Solo ingles; no se documenta soporte multilingue.
+- Longitud de contexto no especificada; el entrenamiento usa bloques de 512 tokens.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; la perplejidad de 50,09 en OpenWebText es alta en terminos absolutos.
+- Sesgos: no se documentan analisis de sesgo; el entrenamiento con OpenWebText hereda los sesgos del corpus.
+- Licencia cc-by-4.0: permite uso comercial con atribucion, pero el autor no ofrece garantias ni soporte.
+- Despliegue: al ser un modelo no transformer con integracion BAOAB y gradientes en vivo, las herramientas estandar (vLLM, llama.cpp, Ollama, TGI) no son compatibles sin adaptacion.
+- Los resultados de benchmarks son declarados por el autor y no estan verificados (verified: false).
+- El estado abandona la esfera en las capas 1 a 7; aunque la norma permanece acotada, esto es una caracteristica del diseno que debe tenerse en cuenta al interpretar el comportamiento interno.
+- El brazo de profundidad variable KB (4 a 28 pasos sobre capas 1 a 7) coarsena de forma gradual pero no refina, segun el autor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l8-none-norc-nophi-sr2-ln0-ro
-- SR2-NP-L8 (variante con proyección en cada capa): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l8-none-norc-nophi-sr2
+- SR2-NP-L8 (brazo de referencia con proyeccion en cada capa): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l8-none-norc-nophi-sr2
 - SR2-NP (2 capas): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-nophi-sr2
 - GPT-2 FF14 emparejado: https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-gpt2-matched-ff14
-- Rama de profundidad KB: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l8-none-norc-nophi-sr2-ln0-ro-kb14c4-5
-- Colección Gen 3 (escalera de gradientes en vivo): https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-cfc-baoab-live-gradients-6abf371ea3c83f127057020c
-- Colección Gen 3 de profundidad variable: https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-variable-depth-6b19a6d3d629280183be7439
+- Brazo KB de profundidad variable: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l8-none-norc-nophi-sr2-ln0-ro-kb14c4-5
+- Coleccion Gen 3 (live-gradient ladder): https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-cfc-baoab-live-gradients-6abf371ea3c83f127057020c
+- Coleccion Gen 3 (variable depth): https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-variable-depth-6b19a6d3d629280183be7439
 - Dataset OpenWebText: https://huggingface.co/datasets/Skylion007/openwebtext

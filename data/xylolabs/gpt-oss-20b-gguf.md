@@ -2,93 +2,94 @@
 
 ## Resumen
 
-Xylolabs/gpt-oss-20b-GGUF es una cuantizacion en formato GGUF del modelo openai/gpt-oss-20b, publicada por Xylolabs. El modelo base es el GPT-OSS de 20B de OpenAI, una arquitectura de mezcla de expertos (MoE) disenada para razonamiento y generacion de texto, liberada bajo licencia Apache 2.0. Esta version GGUF esta pensada para ejecutarse con llama.cpp en CUDA, Metal o CPU, lo que facilita su despliegue en hardware de consumo y entornos sin infraestructura de GPU dedicada.
+Xylolabs/gpt-oss-20b-GGUF es una cuantizacion en formato GGUF del modelo openai/gpt-oss-20b, publicada por Xylolabs para su uso con llama.cpp en CUDA, Metal o CPU. El modelo base es un transformer de tipo Mixture of Experts (MoE) con 20.914.757.184 parametros totales, y esta cuantizacion preserva los pesos MXFP4 originales de los expertos MoE mientras cuantiza a Q8_0 las tensiones de atencion, embedding y LM head, manteniendo en F32 las normas, sesgos y el router.
 
-El repositorio incluye dos ficheros de pesos: una variante BF16 de 13,79 GB y una variante MXFP4 de 12,11 GB, ademas de una importance matrix (imatrix) de 56,18 MB usada para guiar la cuantizacion. Segun la model card, los expertos MoE conservan los pesos MXFP4 originales, mientras que las tensiones de atencion, embedding y LM head son BF16 en el fichero BF16 y Q8_0 en el fichero MXFP4; las normas, sesgos y el router permanecen en F32.
+La relevancia de esta ficha radica en que ofrece una alternativa de despliegue local del modelo gpt-oss-20b con un unico archivo de 12,11 GB, compatible con llama-server y con una matriz de importancia (imatrix) incluida para las capas cuantizadas. El repositorio incluye datos de fidelidad (KL divergence y top-1 agreement) frente a los pesos originales, lo que permite evaluar el impacto de la cuantizacion antes de desplegar.
 
-La relevancia de esta ficha radica en que ofrece una via practica para ejecutar localmente un modelo MoE de ~20,9 mil millones de parametros con calidad cercana al original, con metricas de divergencia KL y acuerdo top-1 publicadas frente a los pesos de referencia. Es una opcion util para desarrolladores que necesitan inferencia local con contexto de hasta 32.768 tokens y compatibilidad con el ecosistema llama.cpp.
+La licencia es Apache 2.0 y el pipeline es text-generation. No se dispone de informacion sobre idiomas soportados en los metadatos del Hub.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), segun el modelo base openai/gpt-oss-20b |
-| Parametros totales | 20.914.757.184 (~20,9 mil millones) |
+| Arquitectura | Transformer Mixture of Experts (MoE) |
+| Parametros totales | 20.914.757.184 |
 | Parametros activos | no disponible |
-| Longitud de contexto | 32.768 tokens (valor de ejemplo en el comando de la model card con `-c 32768`) |
-| Tipos de cuantizacion | BF16 (13,79 GB) y MXFP4 (12,11 GB); expertos MoE en MXFP4, atencion/embedding/LM head en BF16 o Q8_0, normas/sesgos/router en F32 |
+| Longitud de contexto | no disponible (el ejemplo de ejecucion usa -c 32768) |
+| Tipos de cuantizacion | MXFP4 (expertos MoE), Q8_0 (atencion, embedding, LM head), F32 (normas, sesgos, router) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con mezcla de expertos (MoE) de OpenAI. Esta version GGUF preserva la estructura MoE original: los pesos de los expertos se mantienen en MXFP4, mientras que el resto de componentes se almacenan en precisiones superiores (BF16 o Q8_0 para atencion, embedding y LM head; F32 para normas, sesgos y router). Esta mezcla de precisiones busca conservar la fidelidad del modelo original reduciendo el tamano del fichero.
+El modelo base openai/gpt-oss-20b emplea una arquitectura de transformer con capas de mezcla de expertos (MoE). En esta cuantizacion GGUF, los expertos MoE conservan los pesos MXFP4 originales, mientras que las tensiones de atencion, embedding y LM head se cuantizan a Q8_0, y las normas, sesgos y el router permanecen en F32. Esta combinacion busca reducir el tamano del archivo a 12,11 GB sin degradar en exceso la fidelidad respecto a los pesos originales.
 
-No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo base. La model card de esta cuantizacion se centra en el proceso de conversion a GGUF y en la evaluacion de la perdida de calidad mediante divergencia KL y acuerdo top-1, no en el entrenamiento original. La innovacion tecnica destacable de esta publicacion es el uso de una importance matrix (imatrix) para guiar la cuantizacion y la aplicacion de OBS/GPTQ en la variante MXFP4 (actualizacion del 2026-12-06).
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base. La cuantizacion emplea una matriz de importancia (gpt-oss-20b.imatrix, 56,18 MB) para las capas cuantizadas, y el autor indica que la version MXFP4 fue mejorada con OBS/GPTQ el 2026-12-06. Se recomienda usar llama.cpp en el commit caea914e9d05153aa32b96a846dca543e7cb16be o posterior.
 
 ## Capacidades
 
-- Generacion de texto conversacional y no conversacional (pipeline text-generation).
-- Razonamiento y respuesta multi-turno, segun el modelo base GPT-OSS.
-- Ejecucion local mediante llama.cpp en CUDA, Metal o CPU.
-- Compatibilidad con servidor llama.cpp (`llama-server`) y plantillas Jinja (`--jinja`).
-- Soporte de contexto de hasta 32.768 tokens en la configuracion de ejemplo.
-- Capacidades de codigo, matematicas y tool calling: no confirmadas en la informacion disponible para esta cuantizacion; dependen del modelo base openai/gpt-oss-20b.
+- Generacion de texto conversacional (pipeline text-generation, tag conversational).
+- Razonamiento y generacion de codigo: capacidades heredadas del modelo base gpt-oss-20b, aunque no se detallan en la model card de esta cuantizacion.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales (vision, audio, thinking mode): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en estaciones de trabajo: ejecutar el modelo con llama.cpp en GPU consumer o CPU para prototipado y pruebas sin depender de APIs externas, usando el fichero MXFP4 de 12,11 GB.
-- Asistentes conversacionales autoalojados: desplegar `llama-server` con contexto de 32.768 tokens para gestionar conversaciones multi-turno en entornos con requisitos de privacidad.
-- Evaluacion de calidad de cuantizaciones: utilizar las metricas KL y top-1 publicadas para comparar el impacto de BF16 frente a MXFP4 antes de decidir el fichero a desplegar en produccion.
-- Despliegue en hardware Apple Silicon: aprovechar el soporte Metal de llama.cpp para ejecutar el modelo en equipos Mac con memoria unificada.
-- Experimentacion en investigacion: reproducir resultados con la imatrix incluida y comparar con los pesos de referencia del modelo base.
-- Integracion en pipelines de generacion de texto: usar el formato GGUF con librerias compatibles (llama-cpp-python, servidores compatibles con endpoints) para tareas de generacion por lotes.
+- Despliegue local en estaciones de trabajo: el archivo GGUF de 12,11 GB puede ejecutarse con llama-server en CUDA, Metal o CPU, lo que permite inferencia de un modelo MoE de 20.914 millones de parametros sin infraestructura cloud.
+- Integracion en pipelines de CI/CD para generacion de texto: al ser compatible con llama.cpp y el formato GGUF, puede embeberse en scripts de automatizacion que generen documentacion, resumenes o respuestas a partir de plantillas.
+- Prototipado de asistentes conversacionales: el tag conversational y el pipeline text-generation permiten montar un chatbot local con contexto de hasta 32768 tokens (segun el ejemplo de ejecucion) para pruebas de concepto.
+- Evaluacion de impacto de cuantizacion: los datos de KL divergence y top-1 agreement incluidos en la model card permiten comparar esta cuantizacion frente a los pesos originales antes de adoptarla en produccion.
+- Inferencia en entornos con GPU consumer: al reducir el tamano a 12,11 GB, el modelo puede cargarse en GPUs con 16 GB o mas de VRAM, facilitando pruebas en hardware no empresarial.
+- Servicio de generacion de texto con endpoints compatibles: el tag endpoints_compatible sugiere integracion con APIs compatibles con OpenAI, util para sustituir llamadas a modelos remotos en entornos con requisitos de privacidad.
+- Analisis de fidelidad de cuantizaciones: la inclusion de la imatrix y los archivos BENCHMARKS.md permiten a investigadores reproducir y comparar metricas de cuantizacion en WikiText-2, chat y texto held-out.
 
 ## Benchmarks y rendimiento
 
-La model card publica metricas de fidelidad de la cuantizacion frente a los pesos de referencia (expertos MXFP4, resto BF16) sobre WikiText-2, chat y texto reservado (40/20/20 fragmentos de 512 tokens):
+La model card proporciona metricas de fidelidad de la cuantizacion frente a los pesos originales (expertos MXFP4, resto en BF16) sobre WikiText-2, chat y texto held-out (40/20/20 chunks de 512 tokens):
 
 | Cuantizacion | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Xylolabs BF16 | 13,79 GB | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 | Xylolabs MXFP4 | 12,11 GB | 0,064593 | 84,72% | 0,084704 | 84,99% | 0,063324 | 87,78% |
 
-No se han publicado en la informacion disponible resultados de benchmarks de capacidades (MMLU, HumanEval, GSM8K, etc.) para esta cuantizacion.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: al menos ~12,11 GB para el fichero MXFP4 y ~13,79 GB para el BF16, mas overhead de contexto y KV cache.
-- GPU recomendadas: A100, H100 para despliegue de alta concurrencia; RTX 4090 (24 GB) y RTX 3090 (24 GB) para uso en una sola GPU consumer de gama alta.
-- Cabe en GPU consumer: si, en tarjetas con 16-24 GB de VRAM para el fichero MXFP4; el BF16 requiere al menos 16 GB y margen adicional.
-- Opciones de despliegue: llama.cpp (`llama-server`), llama-cpp-python y otros frontends compatibles con GGUF; requiere llama.cpp `caea914e9d05153aa32b96a846dca543e7cb16be` o posterior.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 12,11 GB solo para los pesos en MXFP4; con overhead de contexto y KV cache, se recomienda al menos 16 GB de VRAM para contexto moderado (el ejemplo usa -c 32768).
+- GPU recomendadas: no disponible en la informacion proporcionada; el autor indica compatibilidad con CUDA, Metal y CPU.
+- Cabe en GPU consumer: si, en tarjetas con 16 GB o mas de VRAM (por ejemplo, RTX 4080/4090), aunque no se especifican modelos concretos en la model card.
+- Opciones de despliegue: llama.cpp (llama-server), con el commit caea914e9d05153aa32b96a846dca543e7cb16be o posterior; el tag endpoints_compatible sugiere compatibilidad con APIs de tipo OpenAI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Xylolabs/gpt-oss-20b-GGUF | ~20,9 B (MoE) | 32.768 | Apache 2.0 | GGUF | Cuantizacion BF16/MXFP4 con imatrix |
-| openai/gpt-oss-20b (modelo base) | ~20,9 B (MoE) | no disponible | Apache 2.0 | safetensors (original) | Pesos de referencia |
-| Otras cuantizaciones GGUF de gpt-oss-20b | ~20,9 B (MoE) | no disponible | Apache 2.0 | GGUF | no disponible |
+No se dispone de datos comparativos con otros modelos en la informacion proporcionada. La model card menciona que existe un archivo BENCHMARKS.md con comparaciones externas, pero no se incluyen los valores en el material disponible.
 
-No se dispone de datos de rendimiento de modelos alternativos en la informacion proporcionada para una comparativa cuantitativa.
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| Xylolabs/gpt-oss-20b-GGUF | 20.914.757.184 | no disponible | Apache 2.0 | GGUF | Hugging Face |
+| openai/gpt-oss-20b (base) | 20.914.757.184 | no disponible | Apache 2.0 | no disponible | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La cuantizacion introduce perdida de calidad: la variante MXFP4 presenta KL de 0,064593 en WikiText-2 y acuerdo top-1 del 84,72%, por debajo de los pesos de referencia.
-- No se dispone de informacion sobre sesgos del modelo base ni de esta cuantizacion.
-- Riesgo de alucinacion inherente a los modelos generativos; no cuantificado en la informacion disponible.
-- Idiomas soportados no especificados; el rendimiento multilingue no esta documentado.
-- Licencia Apache 2.0 permite uso comercial, pero la model card remite a `LICENSE`, `USAGE_POLICY` y `NOTICE`, que deben revisarse.
-- Requiere una version concreta de llama.cpp o posterior; versiones anteriores pueden no cargar correctamente el modelo.
-- El contexto de 32.768 tokens es un valor de ejemplo en el comando de la model card, no una especificacion oficial del limite maximo.
+- Sesgos conocidos: no disponible en la informacion proporcionada.
+- Riesgo de alucinacion: no disponible; el modelo base es de generacion de texto y no se documentan tasas de alucinacion.
+- Limitaciones de contexto o idioma: no se especifica la longitud de contexto maxima ni los idiomas soportados en los metadatos del Hub; el ejemplo de ejecucion usa 32768 tokens.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el repositorio incluye archivos USAGE_POLICY y NOTICE que deben revisarse antes de produccion.
+- La cuantizacion introduce divergencia respecto a los pesos originales (KL de 0,064593 en WikiText-2 y top-1 de 84,72%), por lo que tareas sensibles a la precision pueden requerir validacion adicional.
+- Se recomienda usar llama.cpp en el commit caea914e9d05153aa32b96a846dca543e7cb16be o posterior; versiones anteriores pueden no soportar correctamente el formato.
+- El archivo BF16 completo (13,79 GB) fue eliminado el 2026-12-17; solo esta disponible la version MXFP4.
+- No se dispone de informacion sobre parametros activos del MoE, lo que limita la estimacion de coste computacional por token.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Xylolabs/gpt-oss-20b-GGUF
+- Hugging Face: https://huggingface.co/Xylolabs/gpt-oss-20b-GGUF
 - Modelo base: https://huggingface.co/openai/gpt-oss-20b
-- Repositorio del autor (tensix-bfp-gptq): https://github.com/XylolabsInc/tensix-bfp-gptq
-- Benchmarks completos: https://huggingface.co/Xylolabs/gpt-oss-20b-GGUF/blob/main/BENCHMARKS.md
-- Grafico de KL media: https://huggingface.co/Xylolabs/gpt-oss-20b-GGUF/resolve/main/accuracy-mean-kl-dark.png
-- Grafico de acuerdo top-1: https://huggingface.co/Xylolabs/gpt-oss-20b-GGUF/resolve/main/accuracy-top1-dark.png
+- Repositorio del autor (referenciado en la model card): https://github.com/XylolabsInc/tensix-bfp-gptq
+- BENCHMARKS.md: https://huggingface.co/Xylolabs/gpt-oss-20b-GGUF/blob/main/BENCHMARKS.md
+- Imagen de fidelidad (KL): https://huggingface.co/Xylolabs/gpt-oss-20b-GGUF/resolve/main/accuracy-mean-kl-dark.png
+- Imagen de fidelidad (top-1): https://huggingface.co/Xylolabs/gpt-oss-20b-GGUF/resolve/main/accuracy-top1-dark.png

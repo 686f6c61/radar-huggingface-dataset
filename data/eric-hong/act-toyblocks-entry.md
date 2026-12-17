@@ -2,89 +2,86 @@
 
 ## Resumen
 
-ACT-toyblocks-entry es una política de robótica basada en el algoritmo Action Chunking Transformer (ACT) publicada por el usuario Eric-Hong en Hugging Face, entrenada para la tarea de recogida de bloques de juguete en el entorno simulado `HCIS-ToyBlocksCollection-SingleArm-v0`. Se trata de un artefacto académico vinculado al curso NYCU Physical AI 2026 (proyecto del grupo 4, nivel "entry"), no de un modelo de lenguaje de propósito general. El modelo toma como entrada el estado del robot (9 dimensiones) y dos cámaras (frontal y de muñeca, 3x480x640) y produce una acción de 8 dimensiones.
+ACT (Action Chunking Transformer) es una política de imitación para robótica desarrollada por Eric-Hong en el contexto del curso NYCU Physical AI 2026 (proyecto del Grupo 4, nivel entry). El modelo se entrenó para la tarea `HCIS-ToyBlocksCollection-SingleArm-v0`, en la que un brazo robótico debe recoger bloques de juguete en un entorno simulado con Isaac Sim. La política se distribuye en formato LeRobot y consume observaciones de estado (9 dimensiones) más dos cámaras (frontal y de muñeca, 3x480x640) para producir acciones de 8 dimensiones.
 
-Técnicamente es una política de imitación con backbone ResNet18 y chunk size de 100, entrenada sobre 198 demostraciones generadas por máquina de estados en Isaac Sim y guardada en el checkpoint de 200k pasos del job `act_v6`. El repositorio pesa 0,2 GB y contiene 51.673.736 parámetros, en formato safetensors, consumible mediante la librería LeRobot.
+El modelo tiene 51.673.736 parámetros totales, emplea un backbone ResNet18 y un chunk size de 100. Se entrenó con 198 demostraciones generadas por una máquina de estados (`toyblocks_v6_merged`) durante 200.000 pasos (job `act_v6`). En la evaluación oficial posterior a las correcciones del profesorado (2026-12-14) alcanzó 200/200 episodios exitosos con 4 entornos en paralelo y 50 episodios por semilla (semillas 42, 0, 123 y 2026), con un intervalo de confianza Wilson del 95 % de 98,1-100 %.
 
-Su relevancia es limitada fuera del contexto del curso: no es un modelo fundacional ni un VLA generalista, sino una política específica de tarea cuyo rendimiento declarado (200/200 episodios sobre cuatro semillas) el propio autor marca como no válido tras una corrección de la pipeline de evaluación. Resulta útil como referencia de formato, configuración y flujo de trabajo con LeRobot ACT para robótica simulada.
+Su relevancia es acotada: no es un modelo de propósito general, sino un checkpoint de referencia para una tarea concreta de manipulación en simulación. Es útil como ejemplo reproducible de entrenamiento e inferencia con LeRobot + Isaac Sim y como línea base para comparar políticas ACT en tareas de recogida de bloques.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Action Chunking Transformer (ACT) con backbone ResNet18 |
+| Arquitectura | LeRobot ACT (Action Chunking Transformer) con backbone ResNet18; chunk size 100 |
 | Parametros totales | 51.673.736 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (política de control robótico; chunk size 100) |
-| Tipos de cuantizacion | no disponible (pesos safetensors en precisión de entrenamiento) |
+| Longitud de contexto | no disponible (política de imitación, no modelo de lenguaje) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (librería lerobot) |
+| Formato de pesos | safetensors (librería LeRobot) |
 
 ## Arquitectura y entrenamiento
 
-ACT (Action Chunking Transformer) es una política de imitación que predice secuencias de acciones ("chunks") en lugar de acciones individuales, combinando un codificador visual ResNet18 con un transformer que modela la secuencia de acciones condicionada por el estado y las observaciones visuales. En este caso el chunk size es 100, con entradas `observation.state` (9 dimensiones) y dos cámaras de 3x480x640, y salida `action` de 8 dimensiones.
+El modelo es una política ACT (Action Chunking Transformer), una arquitectura de imitación que combina un backbone convolucional ResNet18 para extraer características de las imágenes de entrada con un transformer que predice un chunk de 100 acciones futuras a partir de las observaciones actuales. Las entradas son `observation.state` (vector de 9 dimensiones), `observation.images.front` y `observation.images.wrist` (ambas de 3x480x640) y la salida es `action` (vector de 8 dimensiones). El entrenamiento se realizó con 198 demostraciones generadas por una máquina de estados (`toyblocks_v6_merged`) durante 200.000 pasos (job `act_v6`), con `temporal_ensemble_coeff = null` y `n_action_steps = 100`.
 
-El entrenamiento se realizó sobre 198 demostraciones generadas por máquina de estados en el simulador Isaac Sim (dataset `toyblocks_v6_merged`), hasta el checkpoint de 200k pasos. No se documenta el número de tokens ni el uso de RLHF/DPO, algo que no aplica a este tipo de política. La inferencia se configura con temporal ensembling (`temporal_ensemble_coeff = 0.01`, `n_action_steps = 1`), mientras que el entrenamiento usó `temporal_ensemble_coeff = null` y `n_action_steps = 100`; según el autor, solo esos dos campos de inferencia difieren del entrenamiento.
+En inferencia, el `config.json` habilita temporal ensembling con `temporal_ensemble_coeff = 0.01` y `n_action_steps = 1`; según la model card, solo esos dos campos difieren respecto a la configuración de entrenamiento. No se documenta el uso de RLHF, DPO ni datos adicionales fuera de las 198 demostraciones. El entorno de evaluación es Isaac Sim con el task `HCIS-ToyBlocksCollection-SingleArm-v0`, y las correcciones del profesorado aplicadas el 2026-12-14 incluyen damping de actuadores de 10 para brazo y pinza, seeding por episodio dependiente solo de la semilla y del índice de episodio, y 5 re-renders al reset.
 
 ## Capacidades
 
-- Control robótico de manipulación de un solo brazo para la tarea de recogida de bloques de juguete en simulación.
-- Predicción de secuencias de acción (action chunking) de 8 dimensiones a partir de estado propioceptivo y dos vistas de cámara.
-- Fusión de observaciones visuales (cámara frontal y de muñeca) con el estado del robot.
-- Inferencia con temporal ensembling para suavizar la ejecución de acciones.
-- Ejecución en paralelo en múltiples entornos (`--num_envs 4` en el script de rollout).
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, ni capacidades multilingües; no es un modelo de lenguaje.
-- No dispone de modo thinking, visión general, audio ni otras capacidades fuera del control motor simulado.
+- Generación de acciones de manipulación para un brazo robótico en simulación (8 dimensiones por paso) a partir de estado y dos vistas de cámara.
+- Predicción de chunks de 100 acciones con temporal ensembling opcional en inferencia (`temporal_ensemble_coeff = 0.01`, `n_action_steps = 1`).
+- Percepción visual dual (cámara frontal y cámara de muñeca) a resolución 3x480x640.
+- Ejecución en entornos paralelos: la evaluación oficial usa `--num_envs 4` con 50 episodios por semilla.
+- Integración con LeRobot (`lerobot-act`) y con el pipeline de `rollout.py` del curso.
+- No dispone de tool calling, razonamiento multi-paso, capacidades multilingües ni modos de pensamiento: es una política de imitación, no un modelo de lenguaje.
 
 ## Casos de uso
 
-- Evaluación de políticas de imitación en cursos y proyectos académicos: sirve como checkpoint de referencia para comparar variantes de ACT dentro del pipeline de LeRobot e Isaac Sim.
-- Reproducción de experimentos de robótica simulada: permite relanzar el rollout con el script del curso y verificar el comportamiento bajo las correcciones de evaluación de 2026-12-14.
-- Punto de partida para fine-tuning en tareas de recogida de objetos: al estar entrenado sobre 198 demostraciones de una tarea concreta, puede adaptarse a variantes de la misma tarea con datos adicionales.
-- Estudio de action chunking y temporal ensembling: la diferencia documentada entre configuración de entrenamiento e inferencia lo hace útil para analizar el efecto del ensamblado temporal.
-- Benchmark interno de infraestructura de simulación: útil para medir throughput y estabilidad de Isaac Sim con políticas ACT en 4 entornos paralelos.
-- Docencia sobre formatos de publicación de modelos en LeRobot: ejemplo de estructura de repositorio (config.json, safetensors) y de flujo `hf download` más `rollout.py`.
+- Recogida de bloques de juguete en simulación: es el caso principal para el que fue entrenado; se usa descargando el checkpoint y ejecutando `rollout.py` con `--policy_type=lerobot-act` sobre `HCIS-ToyBlocksCollection-SingleArm-v0` para medir la tasa de éxito en el entorno Isaac Sim.
+- Línea base para comparar políticas ACT: su tasa de 200/200 con IC Wilson 98,1-100 % permite usarlo como referencia frente a otras variantes (distinto backbone, chunk size o número de demostraciones) en la misma tarea.
+- Evaluación reproducible de pipelines LeRobot + Isaac Sim: sirve para validar que una instalación de LeRobot, Isaac Sim y los scripts de rollout funcionan correctamente antes de entrenar modelos propios.
+- Generación de datos sintéticos por imitación: al ejecutar el modelo en el simulador se pueden registrar trayectorias adicionales para aumentar el dataset `toyblocks_v6_merged` o para análisis de fallos.
+- Estudio de temporal ensembling en políticas de imitación: permite comparar el efecto de `temporal_ensemble_coeff = 0.01` con `n_action_steps = 1` frente a la configuración de entrenamiento (`null`, 100), ya que la model card indica que solo esos dos campos cambian.
+- Docencia y reproducción de experimentos: por su tamaño reducido (0,2 GB) y su documentación de comandos, es adecuado para prácticas de robótica con aprendizaje por imitación en cursos universitarios.
+- Análisis de robustez ante variaciones de seeding: la evaluación con 4 semillas (42, 0, 123, 2026) y seeding determinista por episodio facilita estudios de reproducibilidad.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado | Notas |
-|---|---|---|
-| Éxito en evaluación (pre-fix) | 200/200 episodios | Semillas 42 / 0 / 123 / 2026, 50 episodios cada una; el autor declara estos números no válidos tras las correcciones |
-| Éxito en evaluación (post-fix) | no disponible | Reevaluación en curso según la model card |
+La model card solo reporta la tasa de éxito de la tarea `HCIS-ToyBlocksCollection-SingleArm-v0` con 4 entornos y 50 episodios por semilla, tras las correcciones del profesorado del 2026-12-14:
 
-No se han publicado resultados de benchmarks adicionales en la información disponible.
+| Semilla | Éxito |
+|---|---|
+| 42 | 50/50 |
+| 0 | 50/50 |
+| 123 | 50/50 |
+| 2026 | 50/50 |
+| Total | 200/200 (IC Wilson 95 %: 98,1-100 %) |
+
+La model card indica que la evaluación previa a las correcciones también dio 200/200 y que las correcciones no cambiaron el resultado. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 51,7 M de parámetros y dos cámaras de 480x640, la huella es moderada y cabe holgadamente en GPUs de consumo actuales.
-- GPU recomendadas: el script de rollout usa `--device=cuda`; no se especifican modelos concretos de GPU.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU NVIDIA con soporte CUDA y VRAM suficiente para el renderizado de Isaac Sim, que suele ser el cuello de botella más que la política.
-- Opciones de despliegue: LeRobot con el script `rollout.py` del curso, sobre Isaac Sim con `--enable_cameras`; no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplican).
-- Latencia y throughput: no disponibles; el rollout se ejecuta con 4 entornos en paralelo y 50 rondas de evaluación por semilla.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. El tamaño del repo es de 0,2 GB, por lo que el checkpoint cabe holgadamente en GPUs consumer, pero no se especifica el consumo de VRAM con los 4 entornos de Isaac Sim.
+- GPU recomendadas: no disponible en la información proporcionada; el comando de ejemplo usa `--device=cuda` sin especificar modelo de GPU.
+- Cabe en GPU consumer: el tamaño de pesos (0,2 GB, 51,7 M de parámetros) sugiere que sí, aunque no se documenta una GPU concreta ni el consumo del simulador.
+- Opciones de despliegue: LeRobot (`lerobot-act`) con `rollout.py` sobre Isaac Sim; no se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de política.
+- Latencia y throughput estimados: no disponibles; la evaluación reporta 4 entornos en paralelo con 50 episodios por semilla, pero sin tiempos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ACT-toyblocks-entry (este) | 51,7 M | no aplica (chunk 100) | 200/200 pre-fix, no válido; post-fix no disponible | no disponible | Hugging Face, 0 descargas |
-| Otras políticas ACT de LeRobot | no disponible | no aplica | no disponible | no disponible | no disponible en la información proporcionada |
-| Políticas VLA generalistas (p. ej. RT-2, OpenVLA) | no disponible | no disponible | no disponible | no disponible | no disponible en la información proporcionada |
-
-No se dispone de datos suficientes para una comparativa cuantitativa con alternativas concretas.
+No se han publicado comparativas con otros modelos en la información disponible. Como referencia de categoría, este checkpoint pertenece a la familia de políticas ACT de LeRobot para manipulación robótica; no se dispone de datos de parámetros, contexto, rendimiento ni licencia de alternativas concretas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los resultados de éxito publicados (200/200) están invalidados por el propio autor tras las correcciones de la pipeline de evaluación del 2026-12-14; no deben citarse como rendimiento vigente.
-- Política específica de una única tarea y entorno simulado (`HCIS-ToyBlocksCollection-SingleArm-v0`); no generaliza a otras tareas ni a robots reales sin adaptación.
-- Entrenada exclusivamente con demostraciones de máquina de estados en Isaac Sim, lo que puede introducir un sesgo hacia trayectorias sintéticas y limitar la robustez ante variaciones reales.
-- Licencia no disponible: no se puede asumir uso comercial sin consultar al autor.
-- Riesgo de sobreajuste a la configuración de simulación (iluminación, físicas, actuadores); la corrección de damping de actuadores sugiere sensibilidad a parámetros del entorno.
-- Sin idiomas ni capacidades de lenguaje: no apta para tareas de texto, razonamiento o agentes.
-- Repositorio con 0 descargas y 0 likes: sin validación externa por parte de la comunidad.
-- Fechas de creación y actualización del repositorio (2026-12-14) posteriores a la fecha habitual de referencia; conviene verificar la vigencia del artefacto.
+- Licencia no disponible: no se puede confirmar si se permite uso comercial, modificación o redistribución; conviene contactar con el autor antes de cualquier uso fuera del ámbito académico.
+- Modelo de propósito muy específico: entrenado únicamente para `HCIS-ToyBlocksCollection-SingleArm-v0` con 198 demostraciones de una máquina de estados; no se espera generalización a otras tareas, objetos o morfologías de robot.
+- Dependencia de Isaac Sim y de la versión concreta del entorno: las correcciones del profesorado (damping de actuadores, seeding por episodio, re-renders al reset) condicionan la reproducibilidad de los resultados.
+- Diferencia entre entrenamiento e inferencia: el `config.json` habilita temporal ensembling (`temporal_ensemble_coeff = 0.01`, `n_action_steps = 1`) mientras que el entrenamiento usó `null` y 100; la model card afirma que solo esos dos campos difieren, pero es un punto a verificar en producción.
+- Sin datos de sesgos, alucinación ni idiomas: no aplica en el sentido habitual porque no es un modelo de lenguaje, pero tampoco se documentan modos de fallo de la política (por ejemplo, ante oclusiones o cambios de iluminación).
+- Sin benchmarks externos: la única evidencia de rendimiento es la tasa de éxito en el simulador del curso, no comparable con benchmarks estándar.
+- Repositorio con pocas descargas (39) y 0 likes: no hay evidencia de uso comunitario ni de mantenimiento continuado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Eric-Hong/act-toyblocks-entry
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.

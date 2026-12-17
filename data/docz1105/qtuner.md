@@ -2,77 +2,80 @@
 
 ## Resumen
 
-QTuner es un modelo publicado en Hugging Face por el usuario docz1105 bajo licencia CC-BY-4.0. La model card asociada está prácticamente vacía: solo contiene la declaración de licencia, sin descripción, sin arquitectura declarada, sin datos de entrenamiento ni resultados de evaluación. El repositorio ocupa 1,1 GB, un tamaño compatible con pesos en precisión reducida de un modelo de escala pequeña o mediana, aunque no es posible confirmar la arquitectura ni el número de parámetros a partir de la información disponible.
+QTuner es un repositorio de Hugging Face publicado por el usuario docz1105 que contiene el conjunto de datos, los scripts y los modelos entrenados asociados al articulo "QTuner: A Feature-Guided Adaptive Framework for Quantum-Compiler Optimization Pass Tuning". No es un modelo de lenguaje generativo al uso, sino un framework de optimizacion de compiladores cuanticos que combina caracteristicas extraidas de circuitos cuanticos (representaciones DAG, embeddings, caracteristicas de passes) con modelos entrenados para seleccionar y ajustar secuencias de passes de optimizacion en Qiskit y PyTKET.
 
-El nombre "QTuner" sugiere, por convención, un modelo orientado a ajuste fino o cuantización, pero se trata de una inferencia a partir del nombre y no de un dato confirmado en la documentación. No hay pipeline declarado, ni idiomas especificados, ni etiquetas que indiquen la tarea (text-generation, feature-extraction, etc.).
+El repositorio ocupa aproximadamente 1,1 GB e incluye benchmarks (QASMBench en tamanos small, medium y large, y VeriQBench en variantes combinational y variational), datasets preprocesados (DAG_Feature, Embedding, OBF_Pairs, Pass_Feature, QCircuitBench), resultados experimentales frente a lineas base (Attrs, BO, GA, LLM, RL) y modelos guardados (OBF, Ranker, RL_MDP y sus variantes de ablacion). La licencia declarada es CC-BY-4.0.
 
-Dado que el repositorio no presenta descargas ni interacciones y fue creado y actualizado en la misma fecha (4 de diciembre de 2026), se trata de una publicación reciente y sin validación por parte de la comunidad. Cualquier evaluación de su comportamiento debe considerarse provisional y basada en pruebas propias del usuario.
+Su relevancia radica en que aborda un problema practico de la computacion cuantica actual: la seleccion de secuencias de passes de optimizacion en compiladores como Qiskit y TKET, que tradicionalmente se realiza con heuristicas fijas o busqueda exhaustiva costosa. QTuner propone un enfoque guiado por caracteristicas del circuito y de los passes, evaluado sobre backends simulados de 65, 127 y 156 qubits.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | no disponible (el repositorio contiene varios modelos: OBF, Ranker y RL_MDP, sin especificar arquitectura en la model card) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | cc-by-4.0 |
-| Formato de pesos | no disponible (el repositorio ocupa 1,1 GB) |
+| Idiomas soportados | no disponible (etiqueta `language: code` en los metadatos) |
+| Licencia | CC-BY-4.0 |
+| Formato de pesos | no disponible (el repositorio incluye la carpeta `Saved_Models` con subdirectorios OBF, OBF_Ablation, Ranker, Ranker_Ablation y RL_MDP, sin detallar el formato de los ficheros) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. No consta si se trata de un transformer denso, un modelo de mezcla de expertos, una arquitectura híbrida o un adaptador sobre otro modelo base. Tampoco hay datos sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones técnicas como decodificación especulativa o atención lineal.
+La model card no describe la arquitectura interna de los modelos entrenados. El repositorio se organiza en torno a tres componentes principales: un modelo OBF (Optimization Behavior Feature) entrenado sobre pares de caracteristicas de comportamiento de optimizacion (`Dataset/OBF_Pairs`), un modelo Ranker que probablemente ordena o selecciona passes, y un componente RL_MDP que sugiere un formulacion de proceso de decision de Markov para el ajuste de passes. Tambien se incluyen variantes de ablacion de OBF y Ranker, lo que indica que el articulo evalua la contribucion de cada componente.
 
-El tamaño del repositorio (1,1 GB) es el único dato objetivo disponible. A modo orientativo, ese volumen es compatible con pesos en FP16 de un modelo de aproximadamente 500 millones de parámetros, o con pesos cuantizados de un modelo mayor, pero esta estimación no puede confirmarse sin inspeccionar los archivos del repositorio.
+Los datos de entrenamiento provienen de representaciones DAG de circuitos cuanticos (`Dataset/DAG_Feature`), embeddings de circuitos y passes (`Dataset/Embedding`), caracteristicas estaticas de passes de Qiskit y TKET (`Dataset/Pass_Feature`) y del dataset QCircuitBench. No se especifica en la informacion disponible el numero de tokens, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. El uso de un componente RL_MDP sugiere entrenamiento por refuerzo para la politica de seleccion de passes, pero no se detallan los hiperparametros ni el algoritmo concreto.
 
 ## Capacidades
 
-- No se documentan capacidades específicas en la model card.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni razonamiento multi-paso.
-- No se especifican capacidades multilingües.
-- No se declaran capacidades especiales (modo thinking, visión, audio).
-- La ausencia de pipeline declarado impide confirmar si el modelo está pensado para generación de texto, extracción de características u otra tarea.
+- Seleccion y ajuste de secuencias de passes de optimizacion para circuitos cuanticos en Qiskit y PyTKET.
+- Extraccion de caracteristicas a nivel de DAG de circuitos cuanticos (caracteristicas de nodos y vocabularios de puertas).
+- Generacion de embeddings de circuitos y de comportamiento de passes para recuperacion o coincidencia por similitud.
+- Modelado del comportamiento de optimizacion mediante pares OBF (Optimization Behavior Feature).
+- Ranking de passes o configuraciones de optimizacion.
+- Formulacion de la seleccion de passes como un MDP resuelto mediante refuerzo (componente RL_MDP).
+- Evaluacion sobre benchmarks QASMBench (small, medium, large) y VeriQBench (combinational y variational, incluyendo QAOA, QCNN, HFVQE y EfficientSU2).
+- Soporte para backends simulados de 65, 127 y 156 qubits.
+- No se dispone de informacion sobre soporte de tool calling, agentes, razonamiento multi-paso, capacidades multilingues ni modos especiales de inferencia, al no tratarse de un modelo de lenguaje generativo.
 
 ## Casos de uso
 
-Dada la falta de documentación, los siguientes casos son hipotéticos y requieren validación previa por parte del equipo que vaya a integrar el modelo:
-
-- Evaluación experimental en investigación: usar el modelo como base para comparativas internas de ajuste fino, dado que su licencia CC-BY-4.0 permite modificación y redistribución con atribución.
-- Prototipado de pipelines de cuantización: si el nombre refleja su propósito, podría emplearse para probar flujos de cuantización y medir degradación de calidad frente al modelo original.
-- Ajuste fino supervisado (SFT): el tamaño del repositorio sugiere que podría ajustarse en una GPU de consumo, aunque esto debe confirmarse inspeccionando los pesos.
-- Docencia y experimentación con licencias permisivas: útil en entornos académicos donde se requiere una licencia clara y sin restricciones de uso comercial.
-- Pruebas de integración con frameworks de inferencia (vLLM, llama.cpp, TGI): para verificar compatibilidad de formatos, una vez identificado el formato real de los pesos.
-- Base para adaptadores LoRA: si el modelo subyacente es compatible con PEFT, podría servir como punto de partida para adaptaciones de dominio específico.
+- Optimizacion automatica de circuitos en Qiskit: QTuner puede seleccionar y ordenar passes de optimizacion para un circuito dado, sustituyendo heuristicas fijas por una politica aprendida que tiene en cuenta las caracteristicas del DAG y de los passes disponibles.
+- Optimizacion de circuitos en PyTKET: el repositorio incluye scripts y resultados especificos para TKET (`Script/TKET`, `Result/TKET`), lo que permite aplicar el framework en pipelines basados en PyTKET.
+- Evaluacion comparativa de metodos de tuning de passes: los directorios `Result` con lineas base Attrs, BO (optimizacion bayesiana), GA (algoritmos geneticos), LLM y RL permiten reproducir comparativas frente a QTuner en QASMBench y VeriQBench.
+- Investigacion en compiladores cuanticos: el dataset QCircuitBench y las representaciones DAG/Embedding sirven como base para entrenar y evaluar nuevos modelos de seleccion de passes.
+- Simulacion en backends de gran escala: los resultados para configuraciones de 65, 127 y 156 qubits permiten estudiar el escalado del tuning de passes en topologias cercanas a hardware real (fake backends).
+- Verificacion de circuitos: la inclusion de VeriQBench (circuitos combinationales de Clifford aleatorios y estructurados, y variacionales como QAOA, QCNN, HFVQE y EfficientSU2) permite evaluar el framework en cargas de trabajo de verificacion y de optimizacion variacional.
+- Reproducibilidad de experimentos: los ficheros `qiskit.yml` y `tket.yml` permiten reconstruir los entornos Conda para reproducir el pipeline completo de Qiskit y PyTKET.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados numericos de benchmarks en la informacion disponible. La model card hace referencia a figuras del articulo (Fig. 6 a Fig. 13) y a directorios de resultados por metodo (Attrs, BO, GA, LLM, RL y QTuner en configuraciones de 65, 127 y 156 qubits), pero no incluye los valores concretos de rendimiento en el texto proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión. Como referencia, un repositorio de 1,1 GB requiere al menos ~1,5 GB de VRAM para cargar los pesos en memoria, más el espacio para el contexto y el estado del runtime.
-- GPU recomendadas: no disponible. Cualquier GPU con al menos 4 GB de VRAM podría ser suficiente si el modelo es de escala pequeña, pero no puede confirmarse.
-- GPU de consumo: probablemente sí, dado el tamaño del repositorio, pero sujeto a verificación.
-- Opciones de despliegue: no confirmadas. Dependerá del formato de pesos (safetensors, GGUF, PyTorch binario), que no consta en la documentación.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 1,1 GB, pero no se detalla el tamano de los modelos individuales ni su huella en memoria.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: no disponible. El repositorio proporciona scripts de inferencia en `Script/Model/Inference` para Qiskit y TKET, pero no se especifica si se usa vLLM, llama.cpp, Ollama, TGI u otro runtime.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La ausencia de datos sobre arquitectura, parámetros y tarea impide identificar modelos comparables de forma rigurosa.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (frameworks de tuning de passes de compiladores cuanticos) con datos de parametros, contexto, rendimiento o licencia. El propio repositorio incluye lineas base (BO, GA, LLM, RL) en la carpeta `Result`, pero no se aportan sus especificaciones en la model card.
 
 ## Limitaciones y advertencias
 
-- Model card vacía: no hay información sobre sesgos, datos de entrenamiento ni evaluación de riesgos.
-- Riesgo de alucinación: desconocido, al no haberse documentado el proceso de entrenamiento ni alineación.
-- Sin validación comunitaria: cero descargas y cero likes en el momento de la consulta.
-- Idiomas no declarados: no puede asumirse un buen rendimiento en castellano ni en ningún otro idioma.
-- Licencia CC-BY-4.0: permite uso comercial y obras derivadas con atribución, pero no exime de responsabilidad sobre el contenido generado.
-- Fecha de creación futura en los metadatos (2026-12-04): conviene verificar la integridad del repositorio antes de usarlo en producción.
-- Repositorio de 1,1 GB sin documentación: es recomendable inspeccionar los archivos (config.json, tokenizer, pesos) antes de cualquier integración.
+- La model card no describe la arquitectura, el tamano ni los datos de entrenamiento de los modelos, lo que dificulta evaluar su generalizacion fuera de los benchmarks incluidos.
+- Los resultados se limitan a QASMBench y VeriQBench y a backends simulados (fake backends de 65, 127 y 156 qubits); no se aportan datos sobre hardware cuantico real.
+- El framework esta acoplado a Qiskit y PyTKET; no se indica soporte para otros compiladores cuanticos.
+- La licencia CC-BY-4.0 permite uso comercial con atribucion, pero no se detallan restricciones adicionales sobre los modelos entrenados ni sobre los datasets de terceros incluidos (QASMBench, VeriQBench, QCircuitBench).
+- No se dispone de informacion sobre sesgos, riesgo de alucinacion ni limitaciones de idioma, al no ser un modelo de lenguaje generativo.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no ha sido validado por la comunidad.
+- La fecha de creacion (2026-12-04) y actualizacion (2026-12-05) son posteriores a la fecha habitual de referencia, lo que conviene verificar antes de citar el recurso.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/docz1105/QTuner
+- Repositorio en Hugging Face: https://huggingface.co/docz1105/QTuner
+- No se han encontrado en la informacion disponible enlaces adicionales al articulo, al paper, al repositorio de codigo ni a demos.

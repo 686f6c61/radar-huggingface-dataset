@@ -2,92 +2,89 @@
 
 ## Resumen
 
-KORMo-Web-11B-Tenstorrent-Tensix es una version cuantizada del modelo KORMo-Web-11B (desarrollado por KORMo-VL) preparada por Xylolabs para su ejecucion sobre aceleradores Tenstorrent Tensix. El modelo base es un transformer de aproximadamente 11.000 millones de parametros orientado a generacion de texto, y esta variante redistribuye sus pesos en formato de coma flotante por bloques (block-floating-point) alineado con las primitivas de cuantizacion nativas de TT-NN (`bfloat8_b` y `bfloat4_b`).
+KORMo-Web-11B-Tenstorrent-Tensix es una version cuantizada en punto flotante por bloques (block-floating-point) del modelo base KORMo-VL/KORMo-Web-11B, publicada por Xylolabs para ejecutarse sobre aceleradores Tenstorrent Tensix mediante la pila de software tt-metal y TT-NN. El checkpoint redistribuye los pesos del decodificador en el formato `bfloat8_b` de Tenstorrent, manteniendo normas y embeddings en `bf16`, de modo que las matrices lineales cuantizadas caen de forma bit-exacta sobre la rejilla numerica que espera el hardware Tensix.
 
-La relevancia de esta publicacion es que no se trata de una cuantizacion generica tipo GPTQ o AWQ destinada a GPUs, sino de un empaquetado especifico para el stack `tt-metal`/`ttnn` de Tenstorrent. Segun la model card, las matrices lineales cuantizadas caen de forma bit-exacta en la rejilla de `ttnn.bfloat8_b`, de modo que el runtime TT-NN las empaqueta sin perdida adicional de cuantizacion. Esto permite desplegar el modelo en hardware Tensix sin pasar por una conversion intermedia.
+El objetivo del modelo es ofrecer una ruta de despliegue eficiente del modelo base de 11.000 millones de parametros en hardware Tenstorrent (Blackhole y Wormhole), evitando la conversion en tiempo de carga y reduciendo el peso del repositorio a 13,3 GB empaquetados. La cuantizacion se ha realizado con tecnicas de cuantizacion post-entrenamiento basadas en OBS/GPTQ, con una perdida media de divergencia KL de 0,001044 respecto a los pesos originales en BF16 y un Top-1 del 98,48 %.
 
-El repositorio ocupa 22,4 GB y contiene una unica carpeta (`bfp8/`) de 13,262 GB empaquetados, con capas lineales del decoder en `bfloat8_b` y normas y embeddings en `bf16`. La licencia declarada es Apache 2.0. No se especifican idiomas soportados ni datos de entrenamiento en la informacion disponible.
+Su relevancia radica en que habilita la inferencia del modelo KORMo-Web-11B en un ecosistema de hardware alternativo al de NVIDIA, con licencia Apache 2.0 y pesos en safetensors compatibles con `transformers` y con el runtime TT-NN. No obstante, la model card no documenta la arquitectura interna, los idiomas soportados ni datos de entrenamiento del modelo base, por lo que buena parte de las especificaciones figuran como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base KORMo-Web-11B); pesos cuantizados para Tensix |
-| Parametros totales | 11B (segun nombre del modelo base) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (modelo base KORMo-VL/KORMo-Web-11B; decodificador con capas lineales cuantizadas a `bfloat8_b`) |
+| Parametros totales | 11B (segun el nombre del modelo; no se detalla desglose) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | `bfloat8_b` (block-floating-point) en capas lineales; `bf16` en normas y embeddings; se menciona tambien `bfloat4_b` como formato soportado por TT-NN |
+| Tipos de cuantizacion | Block-floating-point `bfloat8_b` (TT-NN) en capas lineales del decodificador; `bf16` en normas y embeddings |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16 con matrices lineales en rejilla `bfloat8_b`) |
-| Tamano del repo | 22,4 GB (carpeta `bfp8/`: 13,262 GB empaquetados) |
-| Modelo base | KORMo-VL/KORMo-Web-11B (revision `ea9be463`) |
-| Hardware objetivo | Tenstorrent Tensix (stack tt-metal / TT-NN) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (BF16 en disco, con matrices cuantizadas bit-exactas sobre la rejilla `ttnn.bfloat8_b`) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible describe unicamente el proceso de cuantizacion, no el entrenamiento del modelo base. KORMo-Web-11B es un transformer de 11B parametros; no se detalla en la model card si emplea atencion densa, MoE u otra variante, ni el numero de tokens de entrenamiento, la composicion del dataset o si hubo fases de RLHF/DPO.
+La model card no describe la arquitectura del modelo base KORMo-Web-11B mas alla de su identificador y del pipeline `text-generation`. Lo que si se documenta es el proceso de cuantizacion: se parte del checkpoint `KORMo-VL/KORMo-Web-11B` (revision `ea9be463`) y se aplica una cuantizacion post-entrenamiento con metodos OBS/GPTQ que ajusta los pesos para que las matrices lineales del decodificador queden representadas en el formato `bfloat8_b` de Tenstorrent. Las capas de normalizacion y los embeddings se mantienen en `bf16` para preservar precision.
 
-La innovacion tecnica documentada es el metodo de cuantizacion: segun el autor, se aplico GPTQ con estimador OBS basado en Hessiano mas descenso por coordenadas (coordinate descent) para calibrar los pesos, y el resultado se ajusto para que las matrices lineales encajen de forma bit-exacta en la rejilla de block-floating-point de TT-NN. La model card reporta para la carpeta `bfp8/` una divergencia media KL respecto a BF16 de 0,001044 y un Top-1 del 98,48%.
+El resultado se empaqueta en la carpeta `bfp8-packed/` con un tamano de 13,270 GB. La cuantizacion reporta una divergencia KL media de 0,001044 frente a los pesos BF16 de referencia y un Top-1 del 98,48 %, metricas que el autor emplea para avalar que la perdida de calidad es reducida. No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base uso RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto: el pipeline declarado es `text-generation`.
-- El modelo base se denomina "Web", lo que sugiere orientacion a contenido y tareas web, aunque la model card no detalla capacidades concretas.
-- Soporte de tool calling / function calling: no disponible en la informacion.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
-- Capacidades multilingues: no disponible en la informacion.
-- Capacidades especiales (modo thinking, vision, audio): no disponible en la informacion; el prefijo "VL" del autor del modelo base podria sugerir vision-lenguaje, pero no se confirma.
+- Generacion de texto en el pipeline `text-generation`.
+- Inferencia optimizada para hardware Tenstorrent Tensix mediante TT-NN y tt-metal.
+- Carga directa con `transformers` o con el runtime TT-NN (formatos `ttnn.bfloat4_b` y `ttnn.bfloat8_b`).
+- Compatibilidad con el flujo de trabajo de `tensix-bfp-gptq` y `tensix-runner` para ejecucion en aceleradores Tenstorrent.
+- Capacidades de vision, tool calling, agentes, razonamiento multi-paso o modo thinking: no disponibles en la informacion proporcionada (el modelo base tiene prefijo VL, pero la model card no detalla dichas capacidades).
+- Soporte multilingue: no disponible.
 
 ## Casos de uso
 
-- Despliegue en aceleradores Tenstorrent: cargar la carpeta `bfp8/` con TT-NN para servir generacion de texto en hardware Tensix sin cuantizacion adicional en el runtime.
-- Inferencia de bajo coste energetico: usar la variante `bfloat8_b` para reducir el ancho de banda de memoria frente a BF16 en entornos con aceleradores Tenstorrent.
-- Evaluacion de fidelidad de cuantizacion: emplear la metrica reportada (KL 0,001044, Top-1 98,48%) como referencia para validar pipelines de cuantizacion BFP en produccion.
-- Prototipado con `transformers`: cargar los safetensors directamente con la libreria estandar para pruebas funcionales antes de migrar a TT-NN.
-- Investigacion en cuantizacion block-floating-point: servir como caso de estudio de GPTQ con OBS Hessiano y descenso por coordenadas aplicado a rejillas de hardware especificas.
-- Integracion en pipelines de generacion de contenido web: si el modelo base esta orientado a texto web, usarlo para resumen o generacion de contenido en infraestructura Tensix.
+- Despliegue de un LLM de 11B en aceleradores Tenstorrent: el checkpoint permite cargar directamente los pesos en la rejilla `bfloat8_b` de TT-NN sin conversion en tiempo de ejecucion, lo que simplifica la puesta en marcha en tarjetas Blackhole o Wormhole.
+- Servicio de generacion de texto en entornos con hardware no NVIDIA: al estar cuantizado para Tensix, encaja en infraestructuras que apuestan por la pila tt-metal como alternativa a CUDA.
+- Evaluacion de cuantizacion post-entrenamiento: investigadores pueden comparar el checkpoint BFP8 frente al BF16 original usando las metricas de KL y Top-1 reportadas como referencia.
+- Prototipado con `transformers`: la carpeta `bfp8-packed/` se puede cargar con la libreria estandar para validar comportamiento antes de pasar al runtime TT-NN.
+- Integracion en pipelines de investigacion sobre modelos web: el modelo base KORMo-Web-11B esta orientado a tareas de generacion de texto, y esta version permite experimentar con el en hardware Tensix.
+- Benchmarking de hardware Tenstorrent: sirve como carga de trabajo representativa de 11B para medir throughput y latencia de la pila tt-metal en distintas configuraciones.
 
 ## Benchmarks y rendimiento
 
-La model card solo proporciona metricas de fidelidad de cuantizacion respecto a BF16, no benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.).
+La model card solo reporta metricas de fidelidad de la cuantizacion respecto al BF16, no benchmarks estandar de tareas (MMLU, HumanEval, GSM8K, etc.).
 
 | Metrica | Valor |
 |---|---|
-| Divergencia media KL a BF16 (`bfp8/`) | 0,001044 |
-| Top-1 (`bfp8/`) | 98,48% |
-| Tamano empaquetado (`bfp8/`) | 13,262 GB |
+| Tamano empaquetado (GB) | 13,270 |
+| Divergencia KL media frente a BF16 | 0,001044 |
+| Top-1 | 98,48 % |
 
 No se han publicado resultados de benchmarks de tareas en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: aceleradores Tenstorrent Tensix con stack `tt-metal` / TT-NN.
-- VRAM/espacio de pesos: la carpeta `bfp8/` ocupa 13,262 GB empaquetados (repo total 22,4 GB).
-- GPU: no aplica de forma nativa; el modelo esta empaquetado para Tensix. Podria cargarse en GPU via `transformers`, pero sin las ventajas del formato BFP nativo.
-- Compatibilidad con GPU de consumo: no confirmada; un modelo de 11B en BF16 requiere aproximadamente 22 GB, fuera del alcance de GPUs de 8-12 GB sin cuantizacion adicional.
-- Opciones de despliegue: TT-NN (`ttnn.bfloat8_b`), `transformers`, y las herramientas `tensix-bfp-gptq` y `tensix-runner` del autor.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el repositorio ocupa 13,3 GB empaquetados; en inferencia con `bfloat8_b` el peso de los parametros ronda ese orden, mas overhead de activaciones y KV cache (no cuantificado, no disponible).
+- GPU recomendadas: el checkpoint esta orientado a aceleradores Tenstorrent Tensix (Blackhole, Wormhole) mediante TT-NN; no se documentan requisitos para GPU NVIDIA.
+- Cabe en GPU consumer: no disponible (el formato `bfloat8_b` es especifico de TT-NN; su carga en GPU convencional requeriria conversion).
+- Opciones de despliegue: TT-NN / tt-metal con `tensix-runner`; carga con `transformers` para validacion; `tensix-bfp-gptq` para el flujo de cuantizacion.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento en tareas del modelo base ni de alternativas comparables en la informacion proporcionada.
+No se dispone de datos suficientes en la informacion proporcionada para comparar con alternativas concretas. Como referencia estructural, el propio modelo base KORMo-VL/KORMo-Web-11B en BF16 seria la comparacion natural (mismos parametros, mayor tamano, sin cuantizacion Tensix), pero no se han facilitado sus especificaciones ni metricas.
 
-| Modelo | Parametros | Contexto | Licencia | Hardware objetivo |
-|---|---|---|---|---|
-| KORMo-Web-11B-Tenstorrent-Tensix | 11B | no disponible | Apache 2.0 | Tenstorrent Tensix |
-| KORMo-Web-11B (base) | 11B | no disponible | no disponible | GPU/CPU generico |
-| Alternativas de 11B en BFP para Tensix | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| KORMo-Web-11B-Tenstorrent-Tensix | 11B | no disponible | apache-2.0 | safetensors (`bfloat8_b`) | Cuantizado para Tensix |
+| KORMo-VL/KORMo-Web-11B | 11B | no disponible | no disponible | safetensors (BF16) | Modelo base |
+| Alternativas de 11B | no disponible | no disponible | no disponible | no disponible | Sin datos |
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a `bfloat8_b` introduce una divergencia medible frente a BF16 (KL 0,001044, Top-1 98,48%); no es una copia exacta del modelo base.
-- El modelo esta empaquetado para Tensix; su uso en GPU o CPU no aprovecha el formato BFP y puede requerir conversion.
-- No se documentan sesgos, riesgos de alucinacion ni limitaciones de idioma del modelo base.
-- No se especifica la longitud de contexto, lo que impide planificar cargas de contexto largo.
-- Aunque la licencia es Apache 2.0, conviene verificar la licencia del modelo base KORMo-Web-11B antes de uso comercial, ya que la model card no la detalla.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: poca validacion comunitaria.
-- No hay informacion sobre tool calling, agentes ni capacidades multimodales, pese al prefijo "VL" del autor del modelo base.
+- La model card no documenta sesgos conocidos ni evaluaciones de seguridad del modelo base.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; al tratarse de un modelo de generacion de texto, aplican los riesgos habituales.
+- Limitaciones de contexto e idioma: no disponibles.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base KORMo-VL/KORMo-Web-11B, que no se indica en la informacion proporcionada.
+- El checkpoint esta especializado en el formato `bfloat8_b` de Tenstorrent; su uso fuera de TT-NN puede requerir conversion y no se garantiza la misma fidelidad.
+- La cuantizacion introduce una perdida no nula (KL 0,001044, Top-1 98,48 %); para tareas sensibles a precision conviene validar frente al BF16.
+- Proyecto comunitario independiente: no esta afiliado ni respaldado por Tenstorrent Inc.; las marcas Tenstorrent, Tensix, Blackhole y Wormhole pertenecen a Tenstorrent Inc.
+- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en produccion.
 
 ## Enlaces
 

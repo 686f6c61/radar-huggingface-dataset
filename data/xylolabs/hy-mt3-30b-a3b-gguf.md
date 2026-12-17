@@ -2,54 +2,60 @@
 
 ## Resumen
 
-Hy-MT3-30B-A3B es un modelo de traducción automática desarrollado por Tencent, publicado originalmente bajo el identificador `tencent/Hy-MT3-30B-A3B`. Se trata de un modelo de arquitectura Mixture of Experts (MoE) con 30.064.725.888 parámetros totales y 3.000 millones de parámetros activos por token, diseñado específicamente para tareas de traducción multilingüe entre más de 90 idiomas.
+Hy-MT3-30B-A3B-GGUF es la version cuantizada en formato GGUF del modelo de traduccion automatica Hy-MT3-30B-A3B, desarrollado originalmente por Tencent y empaquetado para llama.cpp por Xylolabs. Se trata de un modelo de arquitectura Mixture of Experts (MoE) con 30.064.725.888 parametros totales y aproximadamente 3.000 millones de parametros activos por token (de ahi la nomenclatura A3B), disenado especificamente para tareas de traduccion multilingue entre mas de 90 idiomas.
 
-La versión aquí descrita es una cuantización GGUF elaborada por Xylolabs, pensada para su ejecución en llama.cpp sobre CUDA, Metal o CPU. Esta cuantización permite desplegar el modelo en hardware de consumo y en servidores sin GPU de gama alta, manteniendo una calidad de traducción muy cercana a la del modelo original en precisión completa, según las métricas KL y chrF++ publicadas por el autor de la cuantización.
+El modelo cubre un espectro linguistico inusualmente amplio, desde idiomas de alto recurso como ingles, chino, espanol o frances hasta lenguas de bajos recursos como tibetano, mongol, yiddisch, cebuano, waray o kurdo sorani. La relevancia de esta publicacion radica en que permite ejecutar un modelo de traduccion MoE de 30B en hardware de consumo o en servidores sin GPU de gama alta, gracias a la cuantizacion GGUF y a que solo se activan unos 3B parametros por token, lo que reduce drasticamente los requisitos de computo en inferencia.
 
-El modelo resulta relevante porque combina la eficiencia de un MoE de solo 3.000 millones de parámetros activos con una cobertura lingüística extraordinaria (más de 90 idiomas, incluidos muchos de bajos recursos como ceb, war, mg, bo o ug), y se distribuye bajo licencia Apache 2.0, lo que facilita su uso comercial. La cuantización GGUF amplía aún más su accesibilidad al permitir inferencia local con llama.cpp.
+La ficha se centra en la version GGUF publicada por Xylolabs, que incluye cuantizaciones desde Q2_K (12,10 GB) hasta Q8_0 (29,50 GB) con datos de divergencia KL y chrF++ publicados por el autor del empaquetado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) basada en transformer |
-| Parametros totales | 30.064.725.888 |
-| Parametros activos | 3.000 millones (aproximado, según nomenclatura A3B) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_M, Q2_K (con importance matrix) |
-| Idiomas soportados | Más de 90 idiomas, entre ellos zh, en, es, fr, de, it, pt, ru, ja, ko, ar, hi, yue, ceb, war, bo, ug, mg, entre otros |
+| Arquitectura | Mixture of Experts (MoE), transformer (detalles internos no disponibles) |
+| Parametros totales | 30.064.725.888 (30B) |
+| Parametros activos | Aproximadamente 3B (indicado por el sufijo A3B; cifra exacta no disponible) |
+| Longitud de contexto | No disponible en la informacion proporcionada (el ejemplo de llama-server usa `-c 8192`) |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_M, Q2_K |
+| Idiomas soportados | Mas de 90 idiomas, entre ellos zh, en, es, fr, de, it, pt, ja, ko, ru, ar, hi, vi, th, tr, nl, pl, uk, he, bn, ta, te, mr, gu, ur, km, my, tl, ms, id, fa, cs, el, cy, si, ro, ca, pa, hu, gl, sd, bg, eu, as, sr, af, or, hr, lb, kn, sk, mt, ml, sl, eo, sa, sq, yi, lo, mk, hy, jv, be, ka, su, lt, az, ceb, lv, uz, war, et, ky, sw, fi, tk, am, sv, tg, so, da, tt, mg, nb, ba, ht, nn, ku, is, ckb, ga, ps, gd, ne, bo, mn, yue, kk, ug |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (llama.cpp) |
+| Tamano del repositorio | 157,4 GB (todas las cuantizaciones) |
+| Pipeline | translation |
+| Modelo base | tencent/Hy-MT3-30B-A3B |
+| Token EOS de fin de turno | 120025 |
+| Sidecar incluido | Hy-MT3-30B-A3B.imatrix (240,99 MB) |
+| Version minima de llama.cpp | Commit 5a09582d80600fb5b0a8966e870061bddc8a3732 o superior |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con arquitectura Mixture of Experts: de los 30.064 millones de parámetros totales, solo aproximadamente 3.000 millones se activan por token, lo que reduce el coste computacional de inferencia de forma sustancial frente a un modelo denso del mismo tamaño. Esta configuración permite obtener la capacidad representacional de un modelo grande con un coste de cómputo por token comparable al de un modelo de 3B.
+El modelo base es un transformer con arquitectura Mixture of Experts (MoE), segun indican las etiquetas del repositorio y la nomenclatura A3B (aproximadamente 3B parametros activos sobre 30B totales). Esta configuracion permite que cada token active solo una fraccion de los expertos, reduciendo el coste computacional por token respecto a un modelo denso de 30B, aunque el modelo completo debe residir en memoria.
 
-No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. La model card del repositorio de cuantización no incluye esa información; solo se indica que el modelo base es `tencent/Hy-MT3-30B-A3B` y que la cuantización se ha realizado con una importance matrix (`Hy-MT3-30B-A3B.imatrix`, 240,99 MB) para mejorar la fidelidad de los niveles cuantizados. El token EOS de fin de turno es 120025.
+No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni innovaciones tecnicas especificas del modelo base en la informacion proporcionada. El pipeline declarado es `translation`, y la model card del empaquetado GGUF incluye ejemplos de prompt orientados a traduccion directa con instrucciones del tipo "Translate the following text into Korean. Note that you should only output the translated result without any additional explanation". El empaquetado de Xylolabs emplea un fichero imatrix para la cuantizacion, lo que indica que las cuantizaciones se han calibrado con datos de importancia para preservar la calidad en tamanos reducidos.
 
 ## Capacidades
 
-- Traducción automática multilingüe entre más de 90 idiomas, con especial cobertura de lenguas de bajos recursos (cebuano, waray, tibetano, uigur, mongol, malgache, entre otras).
-- Traducción bidireccional y multidireccional, incluyendo pares poco habituales que no implican el inglés.
-- Generación de texto conversacional (etiqueta `conversational` en el repositorio).
-- Instrucciones de traducción con formato natural: el modelo acepta prompts del tipo "Translate the following text into Korean..." y devuelve únicamente el resultado traducido.
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
-- Ejecución local mediante llama.cpp en CUDA, Metal y CPU.
-- Soporte de plantilla Jinja (`--jinja`) para el formateo de conversaciones.
+- Traduccion automatica multilingue entre mas de 90 idiomas, incluyendo pares con idiomas de bajos recursos (tibetano, mongol, yiddisch, cebuano, waray, kurdo sorani, gaélico escoces, nepalí, entre otros).
+- Generacion de texto conversacional (etiqueta `conversational` en el repositorio).
+- Instrucciones de traduccion con formato de prompt directo y salida controlada (solo el texto traducido, sin explicaciones adicionales).
+- Compatibilidad con endpoints (`endpoints_compatible` en los tags).
+- Ejecucion en llama.cpp sobre CUDA, Metal y CPU.
+- Soporte de plantilla Jinja (`--jinja` en llama-server).
+- No se ha documentado en la informacion disponible soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Traducción de documentación técnica y científica: el modelo puede traducir manuales, papers y guías entre idiomas europeos y asiáticos con un único prompt, aprovechando su cobertura de más de 90 lenguas y su capacidad de mantener terminología consistente en fragmentos largos.
-- Localización de productos de software: integrado en pipelines de CI/CD mediante llama.cpp o llama-server, permite generar traducciones de cadenas de interfaz y ficheros de recursos a decenas de idiomas en una sola pasada, reduciendo la dependencia de servicios de traducción en la nube.
-- Atención al cliente multilingüe: el modelo puede traducir en tiempo real conversaciones de soporte entre el cliente y el agente, funcionando como capa de traducción intermedia en sistemas de chat multi-turno.
-- Traducción de contenido editorial y periodístico: adecuado para traducir artículos y notas de prensa entre pares como es-zh, fr-ja o de-ko, con la ventaja de ejecutarse en local para contenidos sensibles que no deben salir de la infraestructura propia.
-- Subtitulado y transcripción multilingüe: combinado con un sistema de reconocimiento de voz, el modelo puede traducir transcripciones a decenas de idiomas, incluyendo lenguas minoritarias que otros modelos no cubren.
-- Investigación lingüística y preservación de lenguas minoritarias: su cobertura de idiomas como ceb, war, mg, bo o ug lo hace útil para proyectos de documentación y traducción de lenguas con pocos recursos digitales.
-- Traducción de correspondencia y documentos legales internos: al ejecutarse en local con llama.cpp, permite procesar documentos confidenciales sin enviarlos a APIs externas.
+- Traduccion de documentacion tecnica multilingue: el modelo puede traducir manuales, guias y articulos entre pares de idiomas poco frecuentes (por ejemplo, espanol a tibetano o ingles a cebuano) que los modelos comerciales generalistas suelen cubrir de forma deficiente, gracias a su cobertura de mas de 90 idiomas.
+- Localizacion de productos para mercados emergentes: empresas que necesitan localizar interfaces, correos o material de marketing en idiomas como jemer, birmano, urdu o kurdo sorani pueden desplegar el modelo en local con llama.cpp y evitar costes por token de APIs externas.
+- Traduccion en entornos con requisitos de privacidad: al ejecutarse en local mediante GGUF, el modelo permite traducir documentos sensibles (contratos, informes medicos, comunicaciones legales) sin enviar datos a servicios en la nube.
+- Atencion al cliente multilingue: el modelo puede gestionar respuestas y traducciones en conversaciones con usuarios que hablan idiomas de bajos recursos, integrándose en un servidor llama-server con plantilla Jinja.
+- Procesamiento por lotes de corpus multilingues: investigadores que necesitan traducir grandes volumenes de texto entre idiomas minoritarios pueden usar la cuantizacion Q4_K_M (18,98 GB) en una unica GPU de 24 GB o en CPU con alto rendimiento, con chrF++ estable en torno a 43,8 segun los datos del empaquetado.
+- Traduccion en dispositivos con recursos limitados: la cuantizacion Q2_K (12,10 GB) o IQ4_XS (16,91 GB) permite desplegar el modelo en estaciones de trabajo con GPU de consumo, manteniendo un chrF++ de 43,33 y 43,80 respectivamente segun la tabla publicada.
+- Traduccion de subtitulos y contenido audiovisual: el modelo puede traducir guiones y subtitulos entre pares de idiomas con requisitos de contexto moderado, usando el parametro `-c 8192` del ejemplo de llama-server.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados por Xylolabs corresponden a métricas de fidelidad de la cuantización respecto al modelo original, no a benchmarks de traducción estándar (como WMT o FLORES). Se presentan a continuación:
+Los datos publicados en la model card del empaquetado GGUF son metricas de calidad de cuantizacion (divergencia KL y chrF++), no benchmarks estandar de traduccion como WMT o FLORES:
 
 | Cuantizacion | Tamano | WikiText-2 KL | Chat KL | Held-out KL | chrF++ |
 |---|---:|---:|---:|---:|---:|
@@ -62,38 +68,40 @@ Los datos publicados por Xylolabs corresponden a métricas de fidelidad de la cu
 | Q3_K_M | 15,33 GB | 0,130692 | 0,076324 | 0,168438 | 43,83 |
 | Q2_K | 12,10 GB | 0,302520 | 0,177591 | 0,344441 | 43,33 |
 
-No se han publicado resultados de benchmarks estándar de traducción (MMLU, HumanEval, GSM8K, WMT, FLORES) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, WMT, FLORES) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 12,10 GB (Q2_K) y 29,50 GB (Q8_0), según el fichero GGUF elegido.
-- GPU recomendadas: para Q8_0 y Q6_K se recomienda una GPU con 32 GB o más (A100 40GB, H100, RTX 5090 o similar). Para Q4_K_M (18,98 GB) basta una RTX 4090 (24 GB) o una RTX 3090. Para Q3_K_M (15,33 GB) y Q2_K (12,10 GB) cabe en GPUs de 16 GB como la RTX 4080 o la RTX 4060 Ti de 16 GB.
-- Cabe en GPU de consumo: sí, en RTX 4090, RTX 3090, RTX 4080, RTX 4060 Ti 16 GB y modelos con 12-16 GB para las cuantizaciones más agresivas.
-- Opciones de despliegue: llama.cpp (llama-server, llama-completion) con soporte CUDA y Metal; requiere la versión `5a09582d80600fb5b0a8966e870061bddc8a3732` o superior. También es compatible con endpoints según la etiqueta del repositorio.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: aproximadamente el tamano del fichero GGUF mas overhead. Q8_0 requiere unos 29,5 GB, Q4_K_M unos 19 GB, IQ4_XS unos 17 GB y Q2_K unos 12 GB.
+- GPU recomendadas: para Q8_0 y Q6_K, GPU de 32-48 GB (A100 40GB, H100, RTX A6000). Para Q4_K_M, GPU de 24 GB (RTX 4090, RTX 3090, A10G). Para IQ4_XS y Q2_K, GPU de 16-24 GB (RTX 4080, RTX 4090, A10).
+- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) con Q4_K_M o inferior; en RTX 4080 o 4070 Ti (16 GB) con IQ4_XS o Q2_K.
+- Opciones de despliegue: llama.cpp (llama-server, llama-completion) con soporte CUDA, Metal y CPU. El ejemplo de la model card usa `llama-server -m Hy-MT3-30B-A3B-Q4_K_M.gguf --jinja -ngl 99 -c 8192`.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Al ser un MoE con aproximadamente 3B parametros activos, el rendimiento por token deberia ser sustancialmente superior al de un modelo denso de 30B, pero no se han publicado cifras concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Hy-MT3-30B-A3B (este) | 30B totales / 3B activos (MoE) | no disponible | Apache 2.0 | GGUF | Más de 90 idiomas, cuantizaciones de 12 a 29 GB |
-| tencent/Hy-MT3-30B-A3B (original) | 30B totales / 3B activos (MoE) | no disponible | Apache 2.0 | safetensors | Modelo base sin cuantizar |
-| Otros modelos de traducción de la familia Hy-MT | no disponible | no disponible | no disponible | no disponible | No se dispone de datos en la información proporcionada |
+No se dispone en la informacion proporcionada de datos de modelos comparables de la misma categoria (traduccion multilingue MoE de ~30B). A modo de referencia estructural:
 
-No se dispone de información suficiente para comparar con alternativas de otros desarrolladores (por ejemplo, NLLB, SeamlessM4T o MADLAD) en cuanto a parámetros, contexto o rendimiento, ya que la model card no incluye dichos datos.
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+|---|---|---|---|---|---|
+| Hy-MT3-30B-A3B-GGUF (Xylolabs) | 30B totales / ~3B activos | No disponible | Mas de 90 | Apache 2.0 | GGUF |
+| tencent/Hy-MT3-30B-A3B (base) | 30B totales / ~3B activos | No disponible | Mas de 90 | Apache 2.0 | Safetensors (presumible) |
+| Alternativas de traduccion de ~30B | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la model card; al ser un modelo entrenado sobre corpus multilingües, es probable que herede sesgos culturales y de género presentes en los datos, aunque no se cuantifican.
-- Riesgo de alucinación: en tareas de traducción, el riesgo se manifiesta como omisiones, adiciones o cambios de sentido en textos ambiguos o muy especializados; las cuantizaciones bajas (Q2_K, Q3_K_M) incrementan la divergencia respecto al original (KL de 0,30 y 0,13 en WikiText-2, respectivamente).
-- Limitaciones de contexto o idioma: la longitud de contexto no se especifica en la información disponible; el rendimiento en idiomas de muy bajos recursos (por ejemplo, ceb, war, mg) puede ser inferior al de los pares mayoritarios.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución, siempre que se conserve el aviso de licencia y el fichero NOTICE.
-- Caveats para producción: es necesario usar una versión concreta de llama.cpp (commit `5a09582d...`) o superior; el token EOS de fin de turno es 120025 y debe configurarse correctamente; para tareas sensibles a la fidelidad se recomienda Q5_K_M o superior.
+- La informacion disponible no detalla sesgos conocidos del modelo base; al ser un modelo de traduccion, puede heredar sesgos de los corpus de entrenamiento en funcion del idioma y del dominio.
+- Riesgo de alucinacion: como todo modelo generativo, puede producir traducciones fluidas pero incorrectas, especialmente en idiomas de bajos recursos o en textos tecnicos especializados. No se han publicado evaluaciones de fidelidad en dominios concretos.
+- Limitaciones de contexto: la longitud de contexto del modelo base no esta documentada en la informacion proporcionada; el ejemplo de llama-server usa 8192 tokens, lo que sugiere que ese es un valor operativo razonable, pero no confirma el maximo.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion y avisos de licencia. El repositorio incluye `LICENSE.txt` y `NOTICE` que deben respetarse.
+- Caveat de cuantizacion: las cuantizaciones agresivas (Q2_K, Q3_K_M) muestran un aumento notable de la divergencia KL (0,30 y 0,13 en WikiText-2 respectivamente) aunque el chrF++ se mantiene relativamente estable; para produccion se recomienda Q4_K_M o superior.
+- Requiere una version reciente de llama.cpp (commit 5a09582d80600fb5b0a8966e870061bddc8a3732 o posterior) y el token EOS especifico 120025 para el fin de turno.
+- El modelo esta orientado a traduccion; su uso como modelo conversacional general puede degradar la calidad de las traducciones si no se controla el formato del prompt.
 
 ## Enlaces
 
-- Repositorio Hugging Face de la cuantización: https://huggingface.co/Xylolabs/Hy-MT3-30B-A3B-GGUF
+- Repositorio Hugging Face: https://huggingface.co/Xylolabs/Hy-MT3-30B-A3B-GGUF
 - Modelo base: https://huggingface.co/tencent/Hy-MT3-30B-A3B
-- Repositorio de llama.cpp: https://github.com/ggml-org/llama.cpp
-- Repositorio de la herramienta de cuantización de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Benchmarks completos de la cuantización: https://huggingface.co/Xylolabs/Hy-MT3-30B-A3B-GGUF/blob/main/BENCHMARKS.md
+- Repositorio del empaquetador (Xylolabs tensix-bfp-gptq): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Benchmarks detallados: BENCHMARKS.md en el repositorio de Hugging Face
+- Licencia: LICENSE.txt y NOTICE en el repositorio de Hugging Face

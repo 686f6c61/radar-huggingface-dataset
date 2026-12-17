@@ -2,100 +2,107 @@
 
 ## Resumen
 
-r2s-diverse-students es una colección de políticas robóticas (modelos VLA, vision-language-action) publicada por el usuario rooty2020 en Hugging Face. No es un modelo único, sino el conjunto de todos los "estudiantes" completados de un bucle real-to-sim-to-real: cada estudiante es un fine-tune de nvidia/GR00T-N1.5-3B entrenado sobre demostraciones generadas por un programa profesor dentro de un simulador construido a partir de una sola demostración real teleoperada. El repositorio recoge las rondas finalizadas del experimento `261202_diverse`, con un brazo por tarea.
+`rooty2020/r2s-diverse-students` es un repositorio de politicas robóticas (modelos VLA, vision-language-action) obtenidas mediante un bucle real-to-sim-to-real. Parte de `nvidia/GR00T-N1.5-3B`, un modelo de 3.000 millones de parámetros de NVIDIA, y lo ajusta de forma iterativa: una demostración teleoperada real se convierte en un simulador, un programa "profesor" genera demostraciones en ese simulador y un estudiante VLA se entrena con ellas; cada ronda revisa simulador y profesor y continúa el entrenamiento del estudiante.
 
-El interés técnico está en el método: en cada ronda se revisa el simulador y el profesor, y el estudiante continúa entrenando desde la ronda anterior, incorporando recuperaciones de los fallos del estudiante previo. Las tareas cubiertas son straw, banana_basket, chilgyo y air_fryer, y el repositorio incluye además utilidades de evaluación (conjunto D de 96 escenas retenidas) y especificaciones de cámaras, estado y acción por estudiante.
+El repositorio no contiene un unico modelo, sino todos los estudiantes finalizados de varias rondas y brazos experimentales (variantes del harness de entrenamiento) para cinco tareas: `straw`, `banana_basket`, `chilgyo`, `towel` y `air_fryer`. Cada ronda añade 30.000 pasos de ajuste fino (batch 64, lr 1e-4) sobre 1.200 demostraciones generadas por el profesor, con 30 escenas de recuperación nuevas por ronda.
 
-Es relevante ahora porque documenta de forma abierta un protocolo de escalado de datos sintéticos para manipulación robótica, con métricas de éxito en un mundo proxy (sim2sim) y no en robot real. El tamaño del repositorio es de 30,3 GB y la licencia hereda los términos del modelo base de NVIDIA.
+Su relevancia es metodológica: documenta de forma trazable cómo un VLA preentrenado mejora al iterar sobre simuladores construidos a partir de muy pocos datos reales, e incluye evaluaciones por escena en un mundo proxy (Set D, 96 escenas retenidas). El tamaño del repositorio (136,5 GB) refleja que almacena los pesos de todas las rondas y brazos, no un único checkpoint.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLA (vision-language-action) basada en GR00T N1.5; detalles internos no disponibles en la información proporcionada |
-| Parametros totales | 3B (heredados del modelo base nvidia/GR00T-N1.5-3B) |
+| Arquitectura | VLA (vision-language-action) derivada de GR00T N1.5; detalles internos no disponibles en la informacion proporcionada |
+| Parametros totales | 3B (heredados de `nvidia/GR00T-N1.5-3B`) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | gr00t-n1.5-base-model-terms (license: other) |
+| Licencia | `gr00t-n1.5-base-model-terms` (licencia "other" del modelo base de NVIDIA) |
 | Formato de pesos | safetensors |
-| Modelo base | nvidia/GR00T-N1.5-3B |
-| Pipeline | robotics |
-| Tamaño del repositorio | 30,3 GB |
-| Tareas incluidas | straw, banana_basket, chilgyo, air_fryer |
 
 ## Arquitectura y entrenamiento
 
-Cada estudiante es un fine-tune de GR00T N1.5-3B, un modelo vision-language-action de NVIDIA. La información disponible no detalla la arquitectura interna del modelo base (composición de torre visual, lingüística y cabeza de acción), por lo que no se puede confirmar aquí si emplea transformer denso, MoE o atención lineal. Lo que sí está documentado es el esquema de entrenamiento del bucle real-to-sim-to-real.
+Los estudiantes son ajustes finos de `nvidia/GR00T-N1.5-3B`, un modelo VLA que combina percepción visual y lenguaje con generación de acciones para control robótico. La model card no detalla la arquitectura interna (backbone, mecanismo de atención, tokenizador de acciones), por lo que ese nivel de detalle no está disponible; sí especifica que cada estudiante incluye un `model/groot15_spec.json` con el layout de cámaras, estado y acciones.
 
-La ronda 0 se entrena durante 30k pasos desde nvidia/GR00T-N1.5-3B sobre 1200 demostraciones verificadas del profesor en el simulador Sim R0, compartidas por los brazos de cada tarea. Cada ronda posterior añade 30k pasos desde la ronda anterior del mismo brazo, con batch 64 y learning rate 1e-4. Los datos de la ronda k >= 1 son 1200 demostraciones generadas en el simulador revisado de esa ronda: las escenas de la ronda 0 resueltas de nuevo más las recuperaciones desde donde falló el estudiante (30 nuevas por ronda, acumulativas). Una ronda cuyo profesor no supera su puerta de validación no entrena nada y no genera carpeta. El fichero `student.json` lista los ficheros de datos de cada ronda, y `model/groot15_spec.json` define el layout de cámaras, estado y acción.
+El entrenamiento sigue un esquema iterativo por rondas. La ronda 0 entrena 30.000 pasos desde el modelo base sobre 1.200 demostraciones verificadas del profesor en el simulador inicial (Sim R0). Cada ronda posterior parte del checkpoint de la ronda anterior del mismo brazo y añade 30.000 pasos con 1.200 demostraciones del profesor en el simulador revisado: las escenas de la ronda 0 resueltas de nuevo más recuperaciones desde los estados donde falló el estudiante (30 nuevas por ronda, acumulativas). Una ronda cuyo profesor no supera su puerta de validación no entrena y no genera carpeta. Los brazos experimentales (`ours_gap_deploy_state`, `ours_gap_deploy`, `ours_gap_deploy_jh`) difieren en el harness de evaluación y en cómo el profesor continúa desde el estado de fallo del estudiante.
 
 ## Capacidades
 
-- Manipulación robótica visuomotora: políticas entrenadas para tareas de picking y colocación (straw, banana_basket, chilgyo, air_fryer) a partir de observaciones de cámara y estado del robot.
-- Control por imitación: cada estudiante reproduce comportamientos aprendidos de demostraciones del profesor en simulador.
-- Entrada multimodal: observaciones visuales (cámara de muñeca y otras, según `groot15_spec.json`) más estado del robot; salida de acciones.
-- Aprendizaje iterativo por rondas: los pesos de cada ronda incorporan recuperaciones de fallos del estudiante anterior.
-- Evaluación sim2sim: el conjunto D permite medir éxito en un mundo proxy con protocolo reproducible.
-- No se documentan en la información disponible capacidades de tool calling, agentes, razonamiento multi-paso, multilingüismo ni modos de pensamiento.
+- Generación de acciones robóticas a partir de observaciones visuales y estado del robot (política VLA), no generación de texto general.
+- Ejecución de tareas de manipulación específicas: recogida de objetos (`straw`, `banana_basket`, `chilgyo`), manipulación de tela (`towel`) y uso de electrodoméstico (`air_fryer`).
+- Generalización a variaciones de posición de objetos y objetivo dentro de escenas simuladas ("placed widely per scene").
+- Recuperación de fallos: las rondas posteriores incorporan demostraciones desde los estados donde el estudiante falló.
+- Soporte de múltiples cámaras y estado del robot según el spec incluido en cada checkpoint.
+- No se documentan capacidades de tool calling, razonamiento multi-paso en texto, multilingüismo ni visión generalista fuera del dominio robótico.
 
 ## Casos de uso
 
-- Investigación en real-to-sim-to-real: usar los pesos de cada ronda para estudiar cómo evoluciona el éxito al revisar el simulador y el profesor, comparando rondas 0 a 3 por tarea.
-- Generación de datos sintéticos para robótica: reutilizar el esquema de 1200 demostraciones por ronda y el profesor con puerta de validación para escalar datasets de manipulación sin teleoperación adicional.
-- Benchmarking de políticas VLA: el conjunto D de 96 escenas retenidas en el mundo proxy sirve como test reproducible para comparar fine-tunes de GR00T N1.5.
-- Estudio de memorización frente a generalización: el experimento coloca objetos y objetivo ampliamente por escena contra un estudiante que memoriza un único layout, lo que permite analizar robustez posicional.
-- Transferencia a robot real: los pesos pueden servir de inicialización para un despliegue posterior en hardware, siempre que se valide fuera del proxy.
-- Análisis de fallos y recuperación: las recuperaciones acumulativas por ronda permiten estudiar qué tipos de error del estudiante requieren más datos correctivos.
-- Reproducción de experimentos: los ficheros `student.json` y `groot15_spec.json` permiten reconstruir el pipeline de entrenamiento y evaluación.
+- Investigación en real-to-sim-to-real: usar el pipeline documentado para convertir una única demostración teleoperada en un simulador y entrenar políticas VLA sin más datos reales, evaluando la mejora ronda a ronda con el Set D.
+- Benchmarking de harnesses de evaluación: comparar los brazos `ours_gap_deploy_state`, `ours_gap_deploy` y `ours_gap_deploy_jh` sobre las mismas tareas y escenas para medir el efecto del ledger de 7 capas y de las sondas de despliegue.
+- Punto de partida para ajuste fino en tareas de pick-and-place: cargar el checkpoint de una tarea concreta (por ejemplo `banana_basket/ours_gap_deploy_state/r2/model`, 66/96 en Set D) y continuar el entrenamiento con demostraciones propias.
+- Estudio de generalización posicional: el experimento `261202_diverse` coloca objetos y objetivo ampliamente por escena frente a un estudiante que memoriza un único layout, lo que sirve para medir robustez a variaciones de disposición.
+- Selección de checkpoints por tarea: la tabla de resultados por ronda permite elegir la ronda con mejor tasa en el proxy (por ejemplo `chilgyo` r3 con 34/96 frente a r0 con 8/96) para transferir a un simulador distinto.
+- Docencia y reproducción de experimentos: el repositorio conserva todas las rondas y el `student.json` con los ficheros de datos por ronda, lo que facilita reproducir la curva de aprendizaje de cada brazo.
 
 ## Benchmarks y rendimiento
 
-Resultados del conjunto D (96 escenas retenidas, mundo proxy, sim2sim; no son resultados en robot real). Una semilla por brazo; diferencias menores de unas 12 escenas están dentro del ruido.
+Evaluación en Set D (96 escenas retenidas en un mundo proxy, protocolo sim2sim; no son resultados en robot real; una semilla por brazo y diferencias menores de ~12 escenas están dentro del ruido):
 
-| Experimento | Tarea | Brazo | Ronda | Set D (proxy) | Pesos |
-|---|---|---|---|---|---|
-| 261202_diverse | straw | todos los brazos | r0 | 3/96 | straw/r0/model |
-| 261202_diverse | banana_basket | todos los brazos | r0 | 40/96 | banana_basket/r0/model |
-| 261202_diverse | chilgyo | todos los brazos | r0 | 8/96 | chilgyo/r0/model |
-| 261202_diverse | air_fryer | todos los brazos | r0 | 50/96 | air_fryer/r0/model |
+| Tarea | Brazo | Ronda | Set D (proxy) |
+|---|---|---|---|
+| straw | todos | r0 | 3/96 |
+| straw | ours_gap_deploy_state | r1 | 7/96 |
+| straw | ours_gap_deploy_state | r2 | 9/96 |
+| straw | ours_gap_deploy_state | r3 | 15/96 |
+| banana_basket | todos | r0 | 40/96 |
+| banana_basket | ours_gap_deploy_state | r1 | 47/96 |
+| banana_basket | ours_gap_deploy_state | r2 | 66/96 |
+| banana_basket | ours_gap_deploy_state | r3 | 59/96 |
+| chilgyo | todos | r0 | 8/96 |
+| chilgyo | ours_gap_deploy_state | r1 | 12/96 |
+| chilgyo | ours_gap_deploy_state | r2 | 30/96 |
+| chilgyo | ours_gap_deploy_state | r3 | 34/96 |
+| towel | todos | r0 | 44/96 |
+| towel | ours_gap_deploy | r1 | 50/96 |
+| air_fryer | todos | r0 | 50/96 |
+| air_fryer | ours_gap_deploy_jh | r1 | 42/96 |
+| air_fryer | ours_gap_deploy_jh | r2 | 44/96 |
+| air_fryer | ours_gap_deploy_jh | r3 | 41/96 |
 
-No se han publicado en la información disponible resultados de rondas posteriores a r0 ni de benchmarks estándar (MMLU, HumanEval, GSM8K u otros).
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; con 3B parámetros en safetensors, la inferencia en precisión completa requiere del orden de 6 GB solo para pesos, más memoria para el codificador visual y buffers de acción. La cifra exacta no está documentada.
-- GPU recomendadas: no disponible en la información proporcionada; por tamaño del modelo base, cabría esperar GPUs de 16 GB o más, pero no se confirma.
-- ¿Cabe en GPU de consumo? Probablemente en tarjetas de 24 GB (RTX 3090/4090) en precisión reducida, aunque no hay confirmación en la información disponible.
-- Opciones de despliegue: no documentadas para este repositorio; al ser un fine-tune de GR00T N1.5, habría que consultar el repositorio del modelo base para el stack soportado (no disponible aquí).
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia, el modelo base tiene 3B parámetros; en fp16 rondaría unos 6 GB de pesos más el estado de activaciones y las cámaras de entrada, pero no hay cifras publicadas para estos checkpoints.
+- GPU recomendadas: no disponible. El repositorio ocupa 136,5 GB por almacenar todos los brazos y rondas; cada checkpoint individual es una fracción de ese tamaño.
+- Cabe en GPU de consumo: no confirmado en la información disponible.
+- Opciones de despliegue: no documentadas en la model card; al ser un VLA de robótica, el despliegue típico requiere el stack de inferencia de GR00T N1.5, cuyos detalles no se especifican aquí.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| r2s-diverse-students | 3B (base GR00T N1.5) | no disponible | gr00t-n1.5-base-model-terms | Hugging Face |
-| nvidia/GR00T-N1.5-3B | 3B | no disponible | gr00t-n1.5-base-model-terms | Hugging Face |
-| Otros fine-tunes de GR00T N1.5 | 3B | no disponible | según autor | no disponible en la información |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `rooty2020/r2s-diverse-students` | 3B (base GR00T N1.5) | no disponible | Set D proxy por tarea y ronda (ver tabla) | gr00t-n1.5-base-model-terms | Hugging Face, 0 descargas |
+| `nvidia/GR00T-N1.5-3B` | 3B | no disponible | no disponible aquí | gr00t-n1.5-base-model-terms | Hugging Face (modelo base) |
+| Otros VLA de robótica (p. ej. familias OpenVLA, RT-2) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparables con otras políticas VLA en la información proporcionada.
+La comparación con alternativas queda limitada porque la información proporcionada no incluye datos de otros modelos VLA; el único punto de referencia directo es el modelo base de NVIDIA del que derivan estos checkpoints.
 
 ## Limitaciones y advertencias
 
-- Los resultados del conjunto D son en mundo proxy (sim2sim) y no en robot real; no deben presentarse como evidencia de éxito en hardware físico.
-- Una sola semilla por brazo: diferencias de menos de unas 12 escenas sobre 96 están dentro del ruido estadístico.
-- Sesgos conocidos: no documentados; al entrenarse sobre demostraciones de un profesor en simulador, puede heredar sesgos del simulador y del profesor.
-- Riesgo de alucinación o de acciones erróneas fuera de la distribución de escenas del simulador; el experimento se diseñó precisamente contra un estudiante que memoriza un layout.
-- Limitaciones de idioma: el modelo es de acción robótica; no se documentan capacidades lingüísticas.
-- Restricciones de licencia: hereda los términos de gr00t-n1.5-base-model-terms; es necesario revisar el enlace de licencia del modelo base antes de cualquier uso comercial.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; no hay validación comunitaria.
-- Rondas cuyo profesor no supera la puerta de validación no generan pesos; algunas carpetas pueden faltar.
-- Fecha de creación indicada como 2026-12-03, posterior a la fecha habitual de consulta; conviene verificar la integridad del repositorio.
+- Los resultados de Set D son de un mundo proxy en protocolo sim2sim y no de robot real; la propia model card lo advierte explícitamente.
+- Una sola semilla por brazo y diferencias inferiores a ~12 escenas sobre 96 están dentro del ruido, por lo que las comparaciones entre rondas cercanas no son concluyentes.
+- El rendimiento es muy bajo en algunas tareas (`straw` llega a 15/96 en la mejor ronda; `chilgyo` a 34/96), lo que limita su uso directo en producción.
+- Cada checkpoint está especializado en una única tarea y brazo; no es un modelo generalista.
+- La licencia `gr00t-n1.5-base-model-terms` es "other" y remite a los términos de NVIDIA; deben revisarse antes de cualquier uso comercial.
+- El repositorio pesa 136,5 GB y contiene múltiples rondas y brazos; es fácil cargar el checkpoint equivocado si no se consulta `student.json` y la tabla de resultados.
+- Riesgo de alucinación y sesgos: no aplica en el sentido de texto generativo, pero sí existe riesgo de sobreajuste al simulador y de fallo ante disposiciones de escena no vistas.
+- No se documentan idiomas, cuantizaciones ni requisitos de hardware, lo que dificulta planificar el despliegue sin consultar el repositorio del modelo base.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/rooty2020/r2s-diverse-students
 - Modelo base: https://huggingface.co/nvidia/GR00T-N1.5-3B
-- Licencia (términos del modelo base): https://huggingface.co/nvidia/GR00T-N1.5-3B
-- No se han encontrado en la búsqueda web papers, blogs, repositorios o demos adicionales asociados a este modelo.
+- Licencia (enlace indicado en la model card): https://huggingface.co/nvidia/GR00T-N1.5-3B

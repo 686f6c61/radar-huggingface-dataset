@@ -2,95 +2,101 @@
 
 ## Resumen
 
-NeuroGolf DSL Flips es un paquete de cuatro programas ONNX que implementan dos operadores de transformacion de rejillas: volteo horizontal y volteo vertical. No es un modelo de lenguaje ni una red neuronal entrenada: son grafos compilados de forma determinista a partir de un DSL (lenguaje especifico de dominio) desarrollado en el proyecto OpenKaggle NeuroGolf, orientado a la sintesis de programas para tareas de transformacion de rejillas. Cada operador se conserva en dos variantes de implementacion archivadas (Phase 4 y DSL v2), con 10 y 9 nodos ONNX respectivamente.
+`duj626/neurogolf-dsl-flips` no es un modelo de lenguaje en el sentido habitual: es un repositorio de siete programas ONNX compactos y deterministas que implementan cuatro operadores de transformacion de rejillas (volteo horizontal, volteo vertical, transposicion y rotacion de 180 grados), extraidos del banco de trabajo NeuroGolf de Jiayi Du para la competicion OpenKaggle. Cada grafo opera sobre tensores float32 de forma `[1, 10, 30, 30]` que codifican una rejilla rectangular mediante canales one-hot de color 0-9 en la esquina superior izquierda, con relleno de ceros fuera de la extension activa.
 
-El interes de esta publicacion es fundamentalmente documental y de trazabilidad. Los cuatro ficheros conservan los bytes exactos del archivo de artefactos de Kaggle (version 1), con hashes SHA-256 verificados contra el manifiesto original, y sirven como ejemplo compacto e inspeccionable de como un grafo serializado mas pequeno puede tener un coste registrado mayor bajo el sistema de puntuacion de la competicion. El paquete esta curado por Jiayi Du a partir de contribuciones de OpenKaggle y se distribuye bajo licencia CC BY 4.0.
+El valor del repositorio es de curaduria y trazabilidad: conserva los bytes exactos de los grafos originales, contratos de entrada explicitos, referencias fijadas a una revision concreta del codigo fuente (`38e070c`) y registros historicos de coste por variante. Los siete grafos suman 11.036 bytes y emplean operadores ONNX estandar con constantes de forma e indice, sin tensores aprendidos.
 
-No debe confundirse con un modelo de vision general ni con un solucionador ARC: los operadores sirven a una representacion de rejilla fija (tensor float32 de forma `[1, 10, 30, 30]` con canales one-hot de color) y las constantes de los grafos no contienen ejemplos de rejillas. El repositorio ocupa 0.0 GB y no registra descargas ni likes en el momento de la consulta.
+Es relevante para desarrolladores interesados en sintesis de programas, verificacion reproducible de artefactos ONNX y pipelines de transformacion de rejillas en entornos deterministas, no para tareas de generacion de texto ni razonamiento general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Grafo ONNX compilado (DSL), sin tensores entrenados |
-| Parametros totales | 0 (no hay pesos aprendidos; solo constantes 0, 1 y una secuencia de indices enteros) |
+| Arquitectura | Grafos ONNX deterministas (operadores estandar, sin tensores aprendidos) |
+| Parametros totales | 0 (no hay pesos aprendidos; constantes de forma e indice) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (no es un modelo de secuencia; entrada fija `[1, 10, 30, 30]`) |
-| Tipos de cuantizacion | No disponible (tensores float32 en la interfaz; no se documentan variantes cuantizadas) |
-| Idiomas soportados | en (etiqueta declarada; el artefacto no procesa lenguaje) |
-| Licencia | CC BY 4.0 |
-| Formato de pesos | ONNX (IR 10, opset 11 de dominio por defecto); ficheros de 1.657 bytes (Phase 4) y 1.540 bytes (DSL v2) |
+| Longitud de contexto | No aplica; entrada fija `[1, 10, 30, 30]` float32 |
+| Tipos de cuantizacion | No aplica (grafos ONNX, no pesos cuantizables) |
+| Idiomas soportados | Ingles (documentacion); los operadores son independientes del idioma |
+| Licencia | CC-BY-4.0 |
+| Formato de pesos | ONNX (IR 10, opset 11 en dominio por defecto) |
+| Tamano del repositorio | 0,0 GB (siete grafos, 11.036 bytes en total) |
+| Entrada / salida | `input` y `output` float32, forma `[1, 10, 30, 30]` |
 
 ## Arquitectura y entrenamiento
 
-Cada programa es un grafo ONNX aciclico de 9 o 10 nodos construido con operadores estandar. El flujo logico es: derivar la extension activa de la rejilla (altura y anchura reales dentro del tensor de 30x30), construir la secuencia de indices invertida en el eje correspondiente y recoger el resultado mediante un gather. Las constantes del grafo se limitan a cero, uno y la secuencia de indices enteros; no hay matrices de pesos ni sesgos.
+No hay entrenamiento: los siete grafos son programas compilados de forma determinista mediante el compilador DSL del proyecto `neurogolf-2026-onnx-research` (revision `38e070c`). Las variantes "Phase 4" y "DSL v2" se diferencian en el contexto de construccion (`v4_plus3` frente a `v4_plus4`) y en el contrato de forma. Los programas dinamicos derivan la extension activa de la rejilla; la rotacion fija de 3x3 recorta una region 3x3, invierte ambos ejes y rellena el resultado. La transposicion intercambia los ejes de altura y anchura en un unico nodo.
 
-No existe entrenamiento, ajuste fino, RLHF ni DPO: los programas se generan por compilacion determinista desde primitivas del DSL de OpenKaggle. Las dos variantes archivadas (Phase 4 y DSL v2) corresponden a distintos estados del compilador y del buscador de programas. La variante v2 tiene menos nodos y menos bytes, pero un coste registrado mayor en el scorer de la competicion (948 frente a 832), lo que ilustra que bytes de fichero, numero de nodos y coste de puntuacion son magnitudes distintas. La publicacion no reejecuta el evaluador ni reclama una puntuacion nueva, y no se establece la reconstruccion byte a byte de los estados antiguos del compilador.
+Detalle por programa:
+
+| Operacion | Variante | Rejilla activa | Nodos | Bytes | Coste local historico |
+|---|---|---|---:|---:|---:|
+| Volteo horizontal | Phase 4 | Hasta 30 x 30 | 10 | 1.657 | 832 |
+| Volteo vertical | Phase 4 | Hasta 30 x 30 | 10 | 1.657 | 832 |
+| Volteo horizontal | DSL v2 | Hasta 30 x 30 | 9 | 1.540 | 948 |
+| Volteo vertical | DSL v2 | Hasta 30 x 30 | 9 | 1.540 | 948 |
+| Rotacion 180 | Phase 4 | Hasta 30 x 30 | 20 | 3.384 | 37.664 |
+| Rotacion 180 | DSL v2, forma fija | Exactamente 3 x 3 | 4 | 1.112 | 1.110 |
+| Transposicion | Compartida | Hasta 30 x 30 | 1 | 146 | 0 |
+
+El autor advierte que tamano de fichero, numero de nodos y coste del scorer miden cosas distintas, y que las variantes de rotacion tienen contratos de forma diferentes, por lo que sus cifras no establecen una aceleracion comparable.
 
 ## Capacidades
 
-- Volteo horizontal de una rejilla codificada como tensor one-hot `[1, 10, 30, 30]`.
-- Volteo vertical de la misma representacion de rejilla.
-- Deteccion de la extension activa de la rejilla (altura y anchura) ignorando el relleno de ceros.
-- Ejecucion determinista: misma entrada, misma salida, sin muestreo ni no determinismo.
-- Inspeccion estatica completa del grafo (estructura, nodos, constantes) por su tamano reducido.
-- Trazabilidad de artefactos mediante hashes SHA-256 y manifiesto de rutas originales.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues.
-- No soporta vision general, audio ni modo de razonamiento extendido.
+- Volteo horizontal de una rejilla rectangular codificada en one-hot (variantes Phase 4 y DSL v2).
+- Volteo vertical de una rejilla rectangular codificada en one-hot (variantes Phase 4 y DSL v2).
+- Rotacion de 180 grados con extension dinamica (Phase 4) y con forma fija 3x3 (DSL v2).
+- Transposicion (intercambio de ejes altura y anchura) en un unico nodo ONNX.
+- Ejecucion determinista en CPU mediante ONNX Runtime (`CPUExecutionProvider`).
+- Inferencia sin dependencias de GPU ni de pesos aprendidos.
+- CLI de ejemplo (`examples/run_grid_operator.py`) que soporta las cuatro operaciones y rechaza rejillas no 3x3 para la rotacion fija.
+- No soporta generacion de texto, razonamiento, codigo, matematicas, vision, tool calling, agentes ni capacidades multilingues.
 
 ## Casos de uso
 
-- Verificacion de pipelines ONNX: los cuatro grafos sirven como casos de prueba minimos para validar que un runtime (ONNX Runtime, por ejemplo) carga y ejecuta correctamente grafos con IR 10 y opset 11 antes de desplegar modelos mayores.
-- Pruebas de regresion de compiladores de DSL: al conservar los bytes exactos de dos estados del compilador, permiten comprobar si una refactorizacion reproduce el mismo grafo o lo altera, comparando estructura y hashes.
-- Docencia sobre representaciones one-hot de rejillas: el ejemplo incluido en la model card (rejilla de 2x3 convertida a tensor de 10 canales) ilustra de forma compacta como se codifica una rejilla de colores y como se recupera con `argmax`.
-- Auditoria de sistemas de puntuacion: la discrepancia entre tamano de fichero, numero de nodos y coste registrado (832 frente a 948) sirve para estudiar como un scorer de competicion pondera distintas metricas de un grafo.
-- Preprocesado en tareas de transformacion de rejillas: los operadores de volteo pueden encadenarse como pasos deterministas dentro de un pipeline mayor de aumento de datos o normalizacion geometrica, siempre con la representacion fija de 30x30.
-- Reproducibilidad de artefactos de competicion: el manifiesto y los hashes permiten a un tercero verificar que un fichero descargado coincide con el original archivado en Kaggle, sin depender de la disponibilidad de la fuente primaria.
-- Integracion ligera en CPU: con 1.540-1.657 bytes por programa, el coste de despliegue en el proveedor `CPUExecutionProvider` es practicamente nulo, adecuado para entornos con recursos muy limitados.
+- Preprocesamiento de rejillas en pipelines de vision por computador: los operadores de volteo y transposicion pueden aplicarse como aumento de datos determinista sobre representaciones one-hot antes de alimentar un modelo aguas abajo, con la ventaja de que el grafo ONNX es portable y reproducible byte a byte.
+- Verificacion de artefactos ONNX en CI/CD: al conservar los bytes originales y un manifiesto de alias (`artifact-manifest.json`), el repositorio sirve como fixture de regresion para comprobar que un pipeline de compilacion o serializacion ONNX produce grafos identicos.
+- Evaluacion de motores de inferencia: los siete grafos, con 1 a 20 nodos y contratos de forma conocidos, permiten medir latencia y compatibilidad de opset 11 en ONNX Runtime, TensorRT u otros backends sin la variabilidad de un modelo entrenado.
+- Ensenanza de sintesis de programas: el par de variantes Phase 4 y DSL v2 para la misma operacion ilustra como distintos contextos de busqueda producen grafos con distinto numero de nodos y coste, util en cursos de program synthesis.
+- Normalizacion de entradas en tareas tipo ARC: la transposicion y los volteos permiten canonizar rejillas antes de compararlas o de aplicar heuristicas de simetria, con coste de ejecucion minimo (146 bytes para la transposicion).
+- Prototipado de operadores de rejilla en entornos sin GPU: al ejecutarse en CPU con ONNX Runtime y NumPy, los grafos pueden integrarse en notebooks o scripts de analisis sin infraestructura adicional.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El model-index de la model card esta vacio y la publicacion no reejecuta el evaluador de la competicion. Los unicos datos numericos son los costes historicos registrados en los informes de origen (Phase 4: 832 frente a la linea base `v4_plus3` de 1.076; DSL v2: 948 frente a `v4_plus4` de 1.014), que no constituyen benchmarks de rendimiento del modelo.
+No se han publicado resultados de benchmarks en la informacion disponible. El campo `model-index` de la model card esta vacio y el autor indica explicitamente que la curaduria no anade ninguna puntuacion de benchmark nueva ni ejecuto los programas durante la revision.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: practicamente nula; los grafos operan sobre un unico tensor de 1 x 10 x 30 x 30 float32 (36.000 bytes) y no contienen pesos.
-- GPU recomendadas: no se requiere GPU; el ejemplo de la model card usa `CPUExecutionProvider`.
-- Cabe en cualquier GPU consumer, e incluso en CPU sin aceleracion dedicada.
-- Opciones de despliegue: ONNX Runtime (probado en el ejemplo), cualquier runtime compatible con ONNX IR 10 y opset 11.
-- Latencia y throughput estimados: no disponibles; no se han publicado mediciones y la publicacion no ejecuto inferencia como parte del archivado.
+- VRAM estimada: 0 GB; los grafos se ejecutan en CPU con ONNX Runtime (`CPUExecutionProvider`).
+- GPU recomendadas: no aplica; no hay requisito de GPU.
+- Cabe en cualquier GPU consumer y en cualquier CPU moderna, dado que el mayor grafo ocupa 3.384 bytes y 20 nodos.
+- Opciones de despliegue: ONNX Runtime (verificado en el ejemplo de la model card), y en principio cualquier runtime compatible con ONNX IR 10 y opset 11; no se mencionan vLLM, llama.cpp, Ollama ni TGI porque no son aplicables a grafos ONNX sin pesos.
+- Latencia y throughput: no disponibles; el autor no publica mediciones de tiempo de ejecucion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| NeuroGolf DSL Flips | 0 (sin pesos) | Entrada fija 30x30 | ONNX | CC BY 4.0 | Hugging Face |
-| NeuroGolf program validation records | No disponible | No aplica | Dataset | No disponible | Hugging Face (dataset) |
-| Artefactos originales OpenKaggle NeuroGolf 2026 | No disponible | No aplica | ONNX | No disponible | Kaggle (version 1) |
-
-No se conocen otros modelos o paquetes comparables de la misma categoria en la informacion disponible. Las alternativas mas cercanas son el dataset de registros de validacion del mismo autor y el archivo de artefactos original de Kaggle, que no son modelos sino fuentes de datos y artefactos.
+No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (operadores de rejilla ONNX deterministas para NeuroGolf/ARC). Como referencia conceptual, los operadores equivalentes en NumPy (`np.flip`, `np.transpose`, `np.rot90`) cumplen la misma funcion, pero no son artefactos ONNX ni comparten los contratos de forma descritos.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje ni de vision general: solo implementa dos transformaciones geometricas sobre una representacion de rejilla fija.
-- La interfaz esta fijada a `[1, 10, 30, 30]` float32; no admite otras resoluciones ni otros formatos de entrada sin modificar el grafo.
-- Las constantes de los grafos no contienen ejemplos de rejillas, por lo que no hay datos de entrenamiento ni de calibracion que auditar.
-- La publicacion no reejecuto el evaluador ni valido la inferencia; los costes historicos proceden de informes de origen y no estan vinculados a digests de grafo.
-- No se establece la reconstruccion byte a byte de los estados antiguos del compilador, lo que limita la reproducibilidad completa desde el codigo fuente actual.
-- Riesgo de alucinacion: no aplica, al no haber generacion de texto; el riesgo equivalente es un uso indebido del operador sobre representaciones distintas a la esperada, que produciria salidas silenciosamente incorrectas.
-- Sesgos conocidos: no documentados; el comportamiento es determinista y verificable por inspeccion.
-- Licencia CC BY 4.0: permite uso comercial con atribucion; debe conservarse el aviso de origen en `LICENSE-ARTIFACTS` y citar variante, ruta original y SHA-256 al comparar el artefacto.
-- Quedan fuera del paquete las rejillas de tareas de competicion, los binarios de otros participantes y las reescrituras heredadas task285/task366.
+- No es un modelo de lenguaje: no genera texto, no razona y no resuelve tareas generales de ARC; el autor declara explicitamente que el lanzamiento no hace ninguna afirmacion de resolucion general de ARC.
+- Los ejemplos de inferencia incluidos no fueron ejecutados durante la curaduria; el autor no regenero ni valido los programas con ONNX validation ni realizo una evaluacion semantica nueva.
+- La rotacion fija de DSL v2 exige exactamente una rejilla de entrada 3x3; el CLI rechaza otras formas.
+- Los costes historicos de la tabla no son comparables entre variantes porque proceden de contextos distintos (`v4_plus3` frente a `v4_plus4`) y de contratos de forma distintos.
+- Los informes historicos no vinculan metricas a digests de grafo, por lo que la trazabilidad metrica es parcial.
+- La licencia CC-BY-4.0 permite uso comercial con atribucion; no se indican restricciones adicionales, pero conviene verificar la atribucion a Jiayi Du y al proyecto OpenKaggle.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin evidencia de uso en produccion.
+- Solo se documenta en ingles; no hay version en castellano de la model card.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/duj626/neurogolf-dsl-flips
-- Dataset de registros de validacion: https://huggingface.co/datasets/duj626/neurogolf-program-validation-records
-- Archivo de artefactos original en Kaggle: https://www.kaggle.com/datasets/jahyee/openkaggle-neurogolf-2026-onnx-artifacts/versions/1
-- Snapshot del codigo fuente de OpenKaggle: https://github.com/OpenKaggle/neurogolf-2026-onnx-research/tree/38e070cb3378e3413280a5cf453b6af860ef6f62
-- Compilador del DSL: https://github.com/OpenKaggle/neurogolf-2026-onnx-research/blob/38e070cb3378e3413280a5cf453b6af860ef6f62/tools/dsl/compiler.py
-- Primitivas del DSL: https://github.com/OpenKaggle/neurogolf-2026-onnx-research/blob/38e070cb3378e3413280a5cf453b6af860ef6f62/tools/dsl/primitives.py
-- Runner de Phase 4: https://github.com/OpenKaggle/neurogolf-2026-onnx-research/blob/38e070cb3378e3413280a5cf453b6af860ef6f62/tools/dsl/run_phase4.py
-- Runner de busqueda v2: https://github.com/OpenKaggle/neurogolf-2026-onnx-research/blob/38e070cb3378e3413280a5cf453b6af860ef6f62/tools/dsl/run_v2_search.py
-- Informe de Phase 4: https://github.com/OpenKaggle/neurogolf-2026-onnx-research/blob/38e070cb3378e3413280a5cf453b6af860ef6f62/reports/dsl_phase4_results.csv
-- Informe de v2: https://github.com/OpenKaggle/neurogolf-2026-onnx-research/blob/38e070cb3378e3413280a5cf453b6af860ef6f62/reports/dsl_v2_search_results.csv
+- Repositorio en Hugging Face: https://huggingface.co/duj626/neurogolf-dsl-flips
+- Registros de validacion del proyecto: https://huggingface.co/datasets/duj626/neurogolf-program-validation-records
+- Archivo de artefactos de Kaggle (version 1): https://www.kaggle.com/datasets/jahyee/openkaggle-neurogolf-2026-onnx-artifacts/versions/1
+- Repositorio de investigacion (revision fijada `38e070c`): https://github.com/OpenKaggle/neurogolf-2026-onnx-research/tree/38e070cb3378e3413280a5cf453b6af860ef6f62
+- Compilador DSL: https://github.com/OpenKaggle/neurogolf-2026-onnx-research/blob/38e070cb3378e3413280a5cf453b6af860ef6f62/tools/dsl/compiler.py
+- Primitivas DSL: https://github.com/OpenKaggle/neurogolf-2026-onnx-research/blob/38e070cb3378e3413280a5cf453b6af860ef6f62/tools/dsl/primitives.py
+- Runner Phase 4: https://github.com/OpenKaggle/neurogolf-2026-onnx-research/blob/38e070cb3378e3413280a5cf453b6af860ef6f62/tools/dsl/run_phase4.py
+- Runner v2: https://github.com/OpenKaggle/neurogolf-2026-onnx-research/blob/38e070cb3378e3413280a5cf453b6af860ef6f62/tools/dsl/run_v2_search.py
+- Informe Phase 4: https://github.com/OpenKaggle/neurogolf-2026-onnx-research/blob/38e070cb3378e3413280a5cf453b6af860ef6f62/reports/dsl_phase4_results.csv
+- Informe v2: https://github.com/OpenKaggle/neurogolf-2026-onnx-research/blob/38e070cb3378e3413280a5cf453b6af860ef6f62/reports/dsl_v2_search_results.csv

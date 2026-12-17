@@ -2,104 +2,116 @@
 
 ## Resumen
 
-Looped-Qwen4-35B-A3B es un adaptador de recurrencia pura (pure-recurrence adapter) sobre el modelo base Qwen/Qwen4-35B-A3B, desarrollado por el usuario sliderforthewin. No se trata de un modelo entrenado desde cero, sino de un conjunto de pesos auxiliares (sidecar) de apenas 22,8 MB que, aplicados sobre el modelo base, hacen que las 16 capas centrales (L12..27) se ejecuten de forma recurrente T=2 o T=3 veces por token, mientras que el preludio (L0..11) y la coda (L28..39) se ejecutan una sola vez. El objetivo es mejorar el razonamiento en código y matemáticas sin reentrenar el modelo completo.
+Looped-Qwen4-35B-A3B (v2.2) es un adaptador de recurrencia pura entre pasadas ("pure between-pass recurrence bridge") desarrollado por el usuario sliderforthewin sobre el modelo base Qwen/Qwen4-35B-A3B, un transformer MoE de Qwen. No se trata de un modelo completo, sino de un adaptador de 24,4 MB (12,8 M de parámetros, con lora_rank = 0) que introduce un bucle recurrente sobre las capas L12 a L27 del modelo base, más cuatro mezcladores de frontera QSA en las capas L15, L19, L23 y L27. Los pesos del modelo base permanecen 100 % congelados y la salida en T=1 es bit a bit idéntica al modelo original.
 
-La innovación clave es que el adaptador no contiene pesos LoRA de capa (todos los `lora_b` son exactamente 0.0), sino únicamente un workspace de HyperConnection de 4 flujos (rank 128) y cuatro mixers de frontera QSA. Esto significa que el coste computacional añadido es mínimo: no hay GEMMs LoRA en tiempo de ejecución, solo la repetición de las capas centrales. El autor reporta ganancias de +18,33 pp en LiveCodeBench v6, +6,67 pp en AIME 2024 y +3,33 pp en BFCL Tool Calling respecto al base.
-
-El modelo hereda la arquitectura MoE híbrida de Qwen4-35B-A3B (40 capas, 256 expertos, Gated DeltaNet + Qwen Sparse Attention) y se distribuye bajo licencia MIT. Es relevante ahora porque demuestra que la recurrencia selectiva sobre capas centrales de un MoE ya entrenado puede aportar mejoras medibles en razonamiento con un coste de almacenamiento ínfimo y sin tocar los pesos originales.
+El adaptador resuelve un problema concreto: permitir que el modelo base reutilice cómputo entre pasadas (recurrent depth) para reducir tokens de razonamiento en tareas estructuradas sin degradar la precisión. La evaluación controlada de 4.305 rollouts muestra que en T=3 el adaptador reduce un 48,9 % de media los tokens de pensamiento en planificación agéntica y un 45,8 % en reparación de código, con precisión estadísticamente equivalente al stock en modo xhigh. Es relevante ahora porque demuestra que es posible mejorar la eficiencia de inferencia de un MoE grande mediante adaptadores mínimos sin reentrenar el modelo base, y porque incluye plugins para vLLM (Hopper) y mlx-serve (Apple Silicon).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE híbrido con recurrencia selectiva (looped-transformer, recurrent-depth) sobre Qwen4 MoE |
-| Parametros totales | 35B (modelo base Qwen4-35B-A3B) |
-| Parametros activos | 3B (MoE, 256 expertos + experto compartido) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 (checkpoint base), BF16, STQ (Cooler Pack en sushi) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Adaptador de recurrencia entre pasadas (looped-transformer / recurrent-depth) sobre Qwen4-35B-A3B (MoE); mezcladores QSA en L15, L19, L23 y L27 |
+| Parametros totales | 12,8 M en el adaptador; el modelo base Qwen4-35B-A3B no se detalla en la informacion disponible |
+| Parametros activos | No disponible (el modelo base es MoE, pero no se especifica el numero de parametros activos) |
+| Longitud de contexto | No disponible de forma explicita; la evaluacion usa un presupuesto de 28.672 tokens de think mas 4.096 de reserva dentro de 32.768 |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; el base tiene variante FP8) |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (adaptador 22,8 MB / checkpoint 104,6 MB); sidecar para sushi (Zig) y MLX |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B tiene `model_type: qwen4_moe`, 40 capas organizadas como 10 macro-bloques de [3 Gated DeltaNet + 1 Qwen Sparse Attention], `hidden_size = 2048`, 256 expertos más un experto compartido, y un PLE (engram) de 3-gramas de 10,2B en la capa L2. Usa un residual highway de HyperConnection de 4 flujos (S = 4 × 2048 = 8192). Sobre esta base, el adaptador hace un bucle únicamente de las 16 capas centrales (L12..27, 4 macro-bloques híbridos) durante T=2 o T=3 pasadas, mientras que el preludio L0..11 y la coda L28..39 corren una vez por token.
+El adaptador implementa una recurrencia pura entre pasadas sobre las capas L12 a L27 del transformer MoE Qwen4-35B-A3B, con cuatro mezcladores de frontera QSA situados en L15, L19, L23 y L27. La innovación clave es que la recurrencia se aplica sin LoRA (lora_rank = 0, coda_lora_rank = 0, anchor_dropout = 0) y con todos los pesos del modelo base congelados, de modo que en T=1 la salida es bit a bit idéntica al stock. El adaptador pesa 24,4 MB y contiene 12,8 M de parámetros; el máximo valor absoluto de tanh(g_state) es del 24,69 %, con una mejora de -5,49 % en NLL sobre el conjunto de validación.
 
-El entrenamiento se realizó en fases: el checkpoint ganador (`ckpt_best`, paso 40, fase A de canal abierto) se seleccionó estrictamente por NLL de validación retenida (nll_base_t1 = 0,16205 → nll_t2 = 0,15474 → nll_t3 = 0,15450, con una ganancia de bucle de +0,00755 nats en T=3). En ese paso, la fase A tenía `lora_frozen = True`, por lo que todas las matrices LoRA B de Core y Coda son exactamente 0.0. Solo están activos el `HCWorkspaceEntry` de 4 flujos (rank 128, `s_hat_mode = "rms_match"`) y cuatro `HCCrossPassMixers` de frontera QSA (L15, 19, 23, 27, rank 128, `mixer_source = "core_exit"`), sumando 22,8 MB de pesos BF16 pre-plegados. El resultado es que en tiempo de ejecución no hay ninguna GEMM LoRA: solo se repiten las capas centrales y se aplican los mixers de frontera.
+El entrenamiento de la versión v2.2 se realizó sobre matemáticas de competición verificadas en modo xhigh y trazas de Codeforces anteriores a 2024, durante 180 pasos con ponderación focal d=1. No se menciona RLHF ni DPO. La evaluación controlada comprende cinco brazos y ocho suites para un total de 4.305 rollouts, con replicación multi-semilla (avg@3) y un presupuesto forzado de 28.672 tokens de pensamiento más 4.096 de reserva para la respuesta dentro de 32.768. El autor indica que el adaptador permite comprimir los tokens de pensamiento de forma dependiente de la tarea: reducciones de aproximadamente el 46 % al 49 % en planificación estructurada y reparación de código, y prácticamente nulas en matemáticas abiertas y programación de competición.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso con modo de recurrencia configurable (T=2 o T=3 pasadas sobre las capas centrales).
-- Razonamiento matemático: mejoras reportadas en AIME 2024 (+6,67 pp) y AIME 2025 (+3,33 pp con −13,9% de tokens).
-- Generación de código: +18,33 pp en LiveCodeBench v6 y +12,12 pp en el slice LCB Hard de 33 problemas.
-- Tool calling / function calling: soporte evaluado en BFCL Tool Calling (+3,33 pp).
-- Capacidades multilingües: heredadas del modelo base Qwen4-35B-A3B (idiomas no especificados en la información disponible).
-- Despliegue en Apple Silicon mediante `beamivalice/sushi` (sidecar en Zig) y en MLX (Hibana v4).
-- Despliegue en NVIDIA Hopper mediante vLLM con el checkpoint `alesha_v3` multi-horizonte (T=1..8).
-- No se menciona soporte de visión ni audio en la información disponible.
+- Generación de texto y razonamiento sobre el modelo base Qwen4-35B-A3B, con la recurrencia activada en T=2 o T=3.
+- Compresión de tokens de pensamiento en tareas estructuradas: reducción del 48,9 % de media y 58,0 % de mediana en Agentic State Planner, y del 45,8 % de media en HumanEvalFix.
+- Soporte de tool calling / function calling heredado del modelo base; en bfcl_tool_calling obtiene 93,33 % con T=3.
+- Planificación agéntica multi-paso: 97,50 % en Agentic State Planner con T=3 (98,75 % con T=3+CD).
+- Reparación de código: 98,78 % en HumanEvalFix con T=3.
+- Razonamiento matemático de competición: 91,11 % en AIME 2024 y 93,33 % en AIME 2025 con T=3.
+- Programación competitiva: 66,67 % en LiveCodeBench v6 con T=3 (avg@3).
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Modo de pensamiento con presupuesto de tokens configurable (hasta 28.672 tokens de think en la evaluación).
+- Compatibilidad con Apple Silicon mediante mlx-serve y con vLLM mediante plugin para Hopper.
 
 ## Casos de uso
 
-- Generación de código en producción: el adaptador mejora LiveCodeBench v6 de 48,33% a 66,67%, por lo que encaja en pipelines de CI/CD donde se genera o revisa código y se necesita mayor tasa de acierto en problemas de programación competitiva y reales.
-- Razonamiento matemático asistido: con +6,67 pp en AIME 2024 y menor consumo de tokens en AIME 2025, es adecuado para herramientas de resolución de problemas matemáticos y verificación de demostraciones.
-- Agentes con tool calling: la mejora en BFCL (90,00% → 93,33%) lo hace apto para orquestación de agentes que invocan funciones externas en flujos multi-paso.
-- Servicio de inferencia de alto throughput en H100: con 1.120–1.360 tok/s en T=3 y 1.490–1.740 tok/s en T=2 sobre una sola H100 de 80 GB con FP8, es viable para APIs de chat o generación masiva de código.
-- Despliegue local en Apple Silicon: el sidecar de 22,8 MB se carga con `sushi serve` sobre un pack STQ o BF16, permitiendo ejecutar el modelo mejorado en portátiles y estaciones Mac sin GPU dedicada.
-- Investigación en arquitecturas recurrentes: sirve como banco de pruebas para estudiar el efecto de la profundidad recurrente sobre un MoE ya entrenado, con checkpoints multi-horizonte T=1..8 y contratos de validación (`check_loop_sidecar.py`).
-- Evaluación comparativa de razonamiento: el scorecard de 8 suites y 681 problemas con grading simétrico `stop`-only permite reproducir comparaciones controladas frente al base.
+- Planificación agéntica y flujos de estado: ejecutar el adaptador en T=3 para tareas de planificación multi-paso con herramientas, donde reduce los tokens de pensamiento un 48,9 % de media (de 2.704 a 1.381) manteniendo el 97,50 % de precisión; adecuado en entornos con caché KV limitada.
+- Reparación automática de bugs en pipelines de CI: usar T=3 en HumanEvalFix para reducir un 45,8 % los tokens de pensamiento (de 549 a 298) con un 98,78 % de precisión, lo que acelera la generación de parches en integración continua.
+- Asistentes de código en Mac con Apple Silicon: desplegar con mlx-serve y el pack loader del repositorio jasontitus/loopedqwen-next; el adaptador de 24,4 MB se carga sobre el modelo base y la reducción de KV cache (46 %-49 %) alivia la memoria unificada.
+- Servidores de inferencia en GPU Hopper: integrar el plugin de vLLM del repositorio jasontitus/loopedqwen para servir el modelo con recurrencia T=3 en cargas de trabajo de agentes y tool calling.
+- Evaluación de investigación sobre recurrent depth: reproducir los 4.305 rollouts del scorecard con los JSONL incluidos en eval_v22 para estudiar el efecto de la recurrencia entre pasadas en modelos MoE.
+- Clasificación y enrutamiento de llamadas a herramientas: aprovechar el 93,33 % en bfcl_tool_calling con T=3 para decidir qué función invocar en un sistema de agentes, con menos tokens de pensamiento que el stock (33/19 frente a 37/16).
+- Razonamiento matemático de competición: usar T=1 (stock) para AIME y LiveCodeBench, donde el adaptador no aporta ahorro medio y es aproximadamente 1,8 veces más lento en tiempo de reloj.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor (evaluados sobre Qwen/Qwen4-35B-A3B-FP8, `max_tokens = 28.672` en coding/math, grading simétrico `stop`-only):
+Resultados de la evaluación controlada de 5 brazos × 8 suites (4.305 rollouts), con presupuesto forzado de 28.672 tokens de pensamiento y avg@3 donde se indica. Se muestra la precisión con presupuesto (y sin forzar entre paréntesis):
 
-| Benchmark | Base | Looped (T=3) | Delta |
+| Benchmark (rollouts) | stock_t1 (xhigh) | stock_low_t1 | v2.2 T=2 | v2.2 T=3 | v2.2 T=3+CD |
+|---|---|---|---|---|---|
+| bfcl_tool_calling (120) | 92,50 % (92,50 %) | 93,33 % (93,33 %) | 90,00 % (90,00 %) | 93,33 % (93,33 %) | 90,83 % (90,83 %) |
+| agentic_state_planner (80) | 97,50 % (96,25 %) | 91,25 % (91,25 %) | 96,25 % (96,25 %) | 97,50 % (97,50 %) | 98,75 % (98,75 %) |
+| humanevalfix_think (164) | 98,17 % (98,17 %) | 98,78 % (98,78 %) | 99,39 % (99,39 %) | 98,78 % (98,78 %) | 98,78 % (98,78 %) |
+| livecodebench_v6 (60×3=180) | 65,00 % (57,78 %) | 57,78 % (52,78 %) | 56,67 % (53,33 %) | 66,67 % (61,11 %) | 63,33 % (58,89 %) |
+| lcb_dsv41_all33 (33) | 36,36 % (36,36 %) | 39,39 % (30,30 %) | 42,42 % (30,30 %) | 42,42 % (39,39 %) | 39,39 % (33,33 %) |
+| aime_2024 (30×3=90) | 93,33 % (85,56 %) | 93,33 % (86,67 %) | 93,33 % (90,00 %) | 91,11 % (87,78 %) | 92,22 % (87,78 %) |
+| aime_2025 (30×3=90) | 95,56 % (92,22 %) | 86,67 % (82,22 %) | 93,33 % (90,00 %) | 93,33 % (85,5... | no disponible |
+
+Tokens de pensamiento (media / mediana) en T=3 frente a stock_t1:
+
+| Benchmark | T=3 think tokens | stock_t1 think tokens | Variacion |
 |---|---|---|---|
-| LiveCodeBench v6 | 48,33% | 66,67% | +18,33 pp |
-| LCB Hard (33 problemas) | 18,18% | 30,30% | +12,12 pp |
-| AIME 2024 | 86,67% | 93,33% | +6,67 pp |
-| AIME 2025 | no disponible | no disponible | +3,33 pp (−13,9% tokens) |
-| BFCL Tool Calling | 90,00% | 93,33% | +3,33 pp |
+| bfcl_tool_calling | 33 / 19 | 37 / 16 | -10,6 % |
+| agentic_state_planner | 1.381 / 778 | 2.704 / 1.853 | -48,9 % / -58,0 % (p=0,0011) |
+| humanevalfix_think | 298 / 154 | 549 / 171 | -45,8 % (p=0,00018) |
+| livecodebench_v6 | 10.747 / 3.738 | 10.711 / 4.915 | +0,3 % / -24,0 % mediana |
+| lcb_dsv41_all33 | 18.033 / 28.694 | 18.396 / 28.694 | -2,0 % |
+| aime_2024 | 6.893 / 2.502 | 6.698 / 2.196 | no disponible |
 
-Métricas de validación interna: NLL base T=1 = 0,16205; T=2 = 0,15474; T=3 = 0,15450; ganancia de bucle T=3 = +0,00755 nats.
-
-Throughput en 1× H100 80 GB con FP8: 1.120–1.360 tok/s en T=3 y 1.490–1.740 tok/s en T=2.
+Resumen estadístico del autor: frente a stock_t1 (xhigh), la precisión global está empatada estadísticamente (82,57 % frente a 81,98 %, +0,59 pp, W/L = +31/-28, p=0,795). Frente a stock_low_t1 hay una mejora significativa de +2,75 pp (p=0,0088) y frente a T=2 de +55/-34 (p=0,0334), con +10,00 pp en LiveCodeBench v6 (p=0,0154).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base es de 35B parámetros; en FP8 requiere aproximadamente 35–40 GB de pesos más KV cache, por lo que una GPU de 80 GB es el objetivo recomendado. El adaptador en sí ocupa 22,8 MB (sidecar) o 104,6 MB (checkpoint completo).
-- GPU recomendadas: NVIDIA H100 de 80 GB (configuración validada por el autor con vLLM, FP8 y CUDAGraphs `FULL_DECODE_ONLY`). No se especifican requisitos para A100, RTX 4090 u otras.
-- Cabe en consumer GPU: no disponible en la información proporcionada para el modelo completo; el sidecar de 22,8 MB sí cabe en cualquier dispositivo, pero requiere el modelo base.
-- Opciones de despliegue: vLLM (con `vllm_looped_qwen38` y `--hf-overrides`), `beamivalice/sushi` v1.9.1 o HEAD (Apple Silicon, STQ o BF16 Cooler Pack), MLX con Hibana v4, y el trainer PyTorch de `loopedqwen-next`.
-- Latencia y throughput: 1.120–1.360 tok/s (T=3) y 1.490–1.740 tok/s (T=2) en 1× H100 80 GB con FP8 y offload UVA del PLE.
+- VRAM estimada: no disponible de forma explícita. El adaptador ocupa 24,4 MB y el repo 0,5 GB; el modelo base Qwen4-35B-A3B requiere la memoria correspondiente a un MoE de ese tamaño, no detallada en la información proporcionada.
+- GPU recomendadas: Hopper (H100) para el plugin de vLLM; Apple Silicon para mlx-serve.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: vLLM (plugin Hopper en jasontitus/loopedqwen), mlx-serve (pack loader en jasontitus/loopedqwen-next), Apple Silicon.
+- Latencia y throughput: en tareas estructuradas el adaptador es aproximadamente un 9 % más rápido en tiempo de reloj y usa un 46 %-49 % menos de KV cache; en matemáticas abiertas y programación de competición es aproximadamente 1,8 veces más lento en tiempo de reloj.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Looped-Qwen4-35B-A3B | 35B totales / 3B activos (MoE) | no disponible | MIT | Adaptador de recurrencia sobre Qwen4-35B-A3B; +18,33 pp en LCB v6 |
-| Qwen4-35B-A3B (base) | 35B totales / 3B activos (MoE) | no disponible | no disponible | Modelo base sin recurrencia; referencia de los deltas reportados |
-| Qwen4-35B-A3B-FP8 (base cuantizado) | 35B totales / 3B activos (MoE) | no disponible | no disponible | Variante FP8 usada para las evaluaciones y el despliegue en H100 |
-
-No se dispone de datos de benchmarks de modelos comparables de otros desarrolladores en la información proporcionada.
+| Modelo | Parametros | Contexto | Precisión | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Looped-Qwen4-35B-A3B v2.2 (T=3) | 12,8 M adaptador sobre Qwen4-35B-A3B | Presupuesto de 32.768 en evaluacion | 82,57 % macro (5 brazos, 8 suites) | MIT | Hugging Face, GitHub |
+| Qwen4-35B-A3B stock (xhigh, T=1) | Base MoE | No disponible | 81,98 % macro | No disponible | Hugging Face |
+| Qwen4-35B-A3B stock (low, T=1) | Base MoE | No disponible | 79,82 % macro | No disponible | Hugging Face |
+| Looped-Qwen4-35B-A3B v2.2 (T=2) | 12,8 M adaptador | Presupuesto de 32.768 | 81,03 % macro | MIT | Hugging Face, GitHub |
 
 ## Limitaciones y advertencias
 
-- El adaptador depende totalmente del modelo base Qwen4-35B-A3B; no es un modelo autónomo y requiere cargar los pesos base (STQ, BF16 o FP8).
-- Los benchmarks reportados proceden del propio autor y de un conjunto de 681 problemas con grading `stop`-only; no se han verificado de forma independiente en la información disponible.
-- El checkpoint ganador está en fase A con LoRA congelados, por lo que no se ha explotado el ajuste fino de capas; el margen de mejora futuro es incierto.
-- El soporte en `sushi` para `delta_rms_match` (necesario para igualar el ratio RMS por flujo de los términos delta `gm`/`gamma`) aún no está implementado por defecto; requiere unas 25 líneas adicionales en `qwen4_loop.zig` y `loop_ops.zig`.
-- El despliegue en vLLM depende de overrides específicos (`LoopedQwen4MoeForCausalLM`, `loop_ckpt`, `loop_num_passes`, `loop_core_start`, `loop_core_end`) y de un engine Hopper concreto; no es un servido estándar sin configuración.
-- Riesgo de alucinación y sesgos: no evaluados en la información disponible; se heredan los del modelo base.
-- Idiomas soportados y longitud de contexto: no disponibles; conviene verificar en la model card del base antes de usarlo en producción multilingüe o con contextos largos.
-- Licencia MIT declarada en el adaptador; verificar la licencia del modelo base Qwen4-35B-A3B para uso comercial, ya que no se especifica en la información proporcionada.
+- El adaptador no eleva el techo de precisión general de Qwen4 en modo xhigh: la diferencia de +0,59 pp no es estadísticamente significativa (p=0,795).
+- En matemáticas abiertas y programación de competición el ahorro medio de tokens es prácticamente nulo y el tiempo de reloj es aproximadamente 1,8 veces mayor; el autor recomienda T=1 (stock) para esos casos.
+- El salto inicial de +18,3 pp en LiveCodeBench-60 de la versión v1.0 se atribuye a varianza de una sola muestra y truncamiento por tope no forzado, no a una mejora real.
+- Riesgo de alucinación: no se han publicado datos específicos sobre sesgos o alucinación en la información disponible.
+- Idiomas soportados: no disponibles; no se puede confirmar el comportamiento multilingüe.
+- La licencia MIT cubre el adaptador; el modelo base Qwen4-35B-A3B tiene su propia licencia, no detallada en la información proporcionada.
+- El adaptador depende del modelo base y de sus variantes FP8; la salida en T=1 es idéntica al stock, por lo que cualquier mejora requiere T≥2.
+- No se especifican requisitos de VRAM ni compatibilidad con GPU de consumo, lo que limita la planificación de despliegue en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/sliderforthewin/Looped-Qwen4-35B-A3B
+- Blog de análisis controlado: https://blog.tiltastech.com/projects/looped-qwen4-controlled-reanalysis/
+- GitHub (plugin vLLM Hopper y trainer): https://github.com/jasontitus/loopedqwen
+- GitHub (pack loader mlx-serve): https://github.com/jasontitus/loopedqwen-next
+- Scorecard: https://github.com/jasontitus/loopedqwen/blob/main/docs/SCORECARD_QWEN4_35B.md
+- Auditoría de la comunidad: https://github.com/bojieli/looped-qwen-controlled
+- Discusión en Hugging Face: https://huggingface.co/sliderforthewin/Looped-Qwen4-35B-A3B/discussions/8
+- Issue del repositorio: https://github.com/jasontitus/loopedqwen/issues/7
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Modelo base FP8: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
-- GitHub trainer y benchmarks: https://github.com/jasontitus/loopedqwen
-- GitHub engine vLLM Hopper: https://github.com/jasontitus/loopedqwen-next
-- Spec de integración sushi `qwen4_moe`: https://github.com/jasontitus/loopedqwen-next/blob/main/docs/SUSHI_QWEN4_35B.md
-- Scorecard de 8 suites (681 problemas): https://github.com/jasontitus/loopedqwen/blob/main/runs/qwen4_35b_v41/SCORECARD_QWEN4_35B.md
-- Optimizaciones del engine Qwen4: https://github.com/jasontitus/loopedqwen/blob/main/docs/QWEN4_ENGINE_OPTIMIZATIONS.md
+- Variante FP8 del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8

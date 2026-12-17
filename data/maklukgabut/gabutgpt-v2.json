@@ -5,9 +5,9 @@
   "author": "MaklukGabut",
   "url": "https://huggingface.co/MaklukGabut/GabutGPT-v2",
   "created_at": "2026-12-13T05:06:39.000Z",
-  "updated_at": "2026-12-15T08:59:13.000Z",
-  "license": "**",
-  "license_family": "unknown",
+  "updated_at": "2026-12-16T13:35:04.000Z",
+  "license": "mit",
+  "license_family": "oss",
   "pipeline_tag": "text-generation",
   "library": null,
   "languages": [
@@ -22,6 +22,7 @@
     "dataset:wikimedia/wikipedia",
     "dataset:HuggingFaceFW/fineweb-2",
     "dataset:uonlp/CulturaX",
+    "license:mit",
     "region:us"
   ],
   "likes": 3,

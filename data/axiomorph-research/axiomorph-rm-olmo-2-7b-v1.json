@@ -29,12 +29,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 19,
+  "downloads_30d": 48,
   "trending_score": 0,
   "parameters": 6887284736,
   "parameters_human": "6.89B",
-  "storage_bytes": 27549222208,
-  "storage_human": "27.5 GB",
+  "storage_bytes": 13774611104,
+  "storage_human": "13.8 GB",
   "context_length": null,
   "base_model": "allenai/OLMo-2-1124-7B-RM",
   "formats": [

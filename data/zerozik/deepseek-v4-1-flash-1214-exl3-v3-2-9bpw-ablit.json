@@ -1,0 +1,70 @@
+{
+  "schema": 2,
+  "id": "zerozik/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw-Ablit",
+  "slug": "zerozik-deepseek-v4-1-flash-1214-exl3-v3-2-9bpw-ablit",
+  "author": "zerozik",
+  "url": "https://huggingface.co/zerozik/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw-Ablit",
+  "created_at": "2026-12-17T07:54:32.000Z",
+  "updated_at": "2026-12-17T07:54:34.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "exllamav3",
+  "languages": [
+    "en",
+    "zh",
+    "ru"
+  ],
+  "tags": [
+    "exllamav3",
+    "deepseek",
+    "deepseek-v4.1-flash",
+    "exl3",
+    "quantized",
+    "moe",
+    "multimodal",
+    "abliterated",
+    "dgx-spark",
+    "tensorfold",
+    "image-text-to-text",
+    "en",
+    "zh",
+    "ru",
+    "dataset:zerozik/dsv41-1214-dgx-spark-benchmarks",
+    "base_model:Mia-AiLab/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw",
+    "base_model:quantized:Mia-AiLab/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": "Mia-AiLab/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw, drowzeys/keys-DeepSeekv4.1-1214-unleashed-diablo",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "PSG live scores, results, fixtures, Saint-Pierre Milizac v PSG live ...",
+      "url": "https://www.flashscore.com/team/psg/CjhkPw0k/",
+      "snippet": "PSG page on Flashscore.com offers livescore, results, standings and match details (goal scorers, red cards, …)."
+    },
+    {
+      "title": "Football, France: résultats en direct de PSG, résultats, à venir",
+      "url": "https://www.flashscore.fr/equipe/psg/CjhkPw0k/",
+      "snippet": "En plus des résultats de football, de l'actu foot, des paris sportifs et des infos mercato, vous pouvez suivre plus de 30 sports sur …"
+    }
+  ]
+}

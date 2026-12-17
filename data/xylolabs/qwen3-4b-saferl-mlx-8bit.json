@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Qwen3-4B-SafeRL-MLX-8bit",
   "created_at": "2026-12-03T04:31:46.000Z",
-  "updated_at": "2026-12-16T02:20:32.000Z",
+  "updated_at": "2026-12-16T14:05:18.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

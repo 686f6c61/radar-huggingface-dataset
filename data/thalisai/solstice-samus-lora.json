@@ -5,7 +5,7 @@
   "author": "ThalisAI",
   "url": "https://huggingface.co/ThalisAI/solstice-samus-lora",
   "created_at": "2026-12-16T02:19:22.000Z",
-  "updated_at": "2026-12-16T02:19:59.000Z",
+  "updated_at": "2026-12-17T04:16:25.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-image",
@@ -28,8 +28,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 14672352,
-  "storage_human": "15 MB",
+  "storage_bytes": 29360551,
+  "storage_human": "29 MB",
   "context_length": null,
   "base_model": "ThalisAI/solstice-62m-pixel-art",
   "formats": [
@@ -41,8 +41,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "ThalisAI/solstice-samus-aran-lora",
+  "renamed_at": "2026-12-17T08:06:01.313Z",
   "benchmarks": [],
   "sources": []
 }

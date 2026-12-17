@@ -2,104 +2,102 @@
 
 ## Resumen
 
-semsimula-ladder-live-owt-d384-l2-none-norc-sr2-sr3 es un modelo de lenguaje de investigación desarrollado por el autor independiente dimitarpg13 dentro de su serie "Semantic Simulation" (semsimula). No es un transformer: se trata de un modelo de lenguaje conservativo basado en un potencial escalar y en mecánica lagrangiana, donde cada token se integra como una partícula amortiguada en un espacio de Fock. Esta variante concreta (SR3-crit) es un brazo de ablación de un estudio escalera pre-registrado sobre OpenWebText, en el que se modifica únicamente la regla de amortiguamiento de los modos rígidos del potencial respecto al modelo base SR2.
+`semsimula-ladder-live-owt-d384-l2-none-norc-sr2-sr3` es un modelo de lenguaje experimental de tipo "conservative language model" desarrollado por el usuario `dimitarpg13`, perteneciente a la serie SemSimula Gen 3. No es un transformer: se trata de un modelo sin atención (*attention-free*) que integra cada token como una partícula amortiguada dentro de un potencial escalar, usando mecánica lagrangiana y geometría riemanniana. El problema que aborda es de investigación fundamental: medir cómo afecta el amortiguamiento de los modos rígidos del potencial a la perplejidad en generación de texto.
 
-El modelo tiene una dimensión oculta de 384 y 2 capas (según el identificador d384-l2), no usa atención y opera con memoria constante durante la inferencia. Su propósito no es la producción, sino la investigación de mecanismos: medir si el amortiguamiento crítico de los modos de oscilación más rígidos mejora o empeora la perplejidad frente a un amortiguamiento ligero constante.
+En concreto, este checkpoint es la variante SR3-crit de SR2: aplica amortiguamiento crítico (tasa γ₀ + 2ωᵢ) a los 16 modos más rígidos de cada token, manteniendo la velocidad entre capas y sin añadir parámetros nuevos. El resultado declarado por el autor es una perplejidad de validación de 63,28 en OpenWebText (bloque 512), un 8,5 % peor que SR2 (58,32), lo que sugiere que la oscilación de los modos rígidos —y no la inercia en sí— es lo que aporta rendimiento al modelo de segundo orden.
 
-El resultado declarado por el autor es que el amortiguamiento crítico empeora la perplejidad un 8,5 % respecto a SR2 (63,28 frente a 58,32), lo que sugiere que la oscilación de los modos rígidos, y no la inercia en sí, es lo que aporta capacidad al modelo de segundo orden en este corpus. Es relevante ahora como evidencia empírica negativa dentro de una línea de investigación sobre alternativas sin atención a los transformers.
+Es relevante ahora como evidencia de ablación pre-registrada dentro de una línea de investigación sobre alternativas no-transformer con memoria constante en inferencia, no como modelo listo para producción. El repositorio ocupa 0,3 GB y acumula 708 descargas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de lenguaje conservativo (energy-based, lagrangiano de segundo orden) con integración de partículas amortiguadas en espacio de Fock; sin transformer ni atención |
-| Parametros totales | no disponible (el autor indica que esta variante no añade parámetros respecto a SR2; el recuento total no se publica en la información disponible) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (evaluado con bloques de 512 tokens) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | inglés (en) |
-| Licencia | CC BY 4.0 |
-| Formato de pesos | PyTorch (pytorch); no se especifican safetensors ni GGUF |
+| Arquitectura | No-transformer, attention-free, conservative language model (integración de partículas amortiguadas con potencial escalar; segundo orden con amortiguamiento crítico de modos rígidos) |
+| Parametros totales | No disponible (la model card indica que no se añaden parámetros respecto a SR2, pero no publica el recuento) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible (las evaluaciones se realizan a bloque 512) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | CC-BY-4.0 |
+| Formato de pesos | Pesos PyTorch (`library_name: pytorch`); no se indica safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un modelo de lenguaje conservativo: cada token se integra como una partícula con posición y velocidad en un potencial escalar gaussiano anisotrópico, mediante un integrador BAOAB con gradientes en vivo y espacio de Fock. El modelo es de segundo orden (conserva la velocidad entre capas), plenamente conservativo y sin atención, con memoria constante en inferencia. SR2 integra exactamente las 16 direcciones más rígidas del potencial de cada token como osciladores amortiguados a una tasa base γ₀ = 0,1; SR3-crit fija la tasa de cada modo rígido a γ₀ + 2ωᵢ (amortiguamiento crítico), mantiene γ₀ en el resto de direcciones y no añade parámetros. La tasa se aplica al mismo flujo amortiguado exacto de SR2 en ambas sub-etapas A, y el complemento conserva su fricción en la etapa O.
+El modelo sustituye la atención por un núcleo conservativo: cada token se integra como una partícula bajo un potencial escalar, con un flujo amortiguado exacto sobre los 16 modos más rígidos del potencial de cada token. SR2 aplica una tasa base γ₀ = 0,1 a todos los modos; esta variante SR3-crit fija la tasa de cada modo rígido en γ₀ + 2ωᵢ (amortiguamiento crítico, ratio total ≈ 1,03 en el modo más rígido de un token típico), conserva la velocidad entre capas y deja γ₀ en las direcciones restantes. El integrador emplea sub-pasos A para el flujo amortiguado exacto y un paso de fricción en el O-step para el complemento; los tags mencionan BAOAB, potencial gaussiano anisotrópico, espacio de Fock y geodésicas riemannianas con métrica de Jacobi como componentes de la familia.
 
-El entrenamiento usó exactamente 532.480.000 tokens de OpenWebText (32.500 pasos × 32 × 512), con la misma semilla (0), corpus y calendario que el resto de la escalera Gen 3, lo que permite una comparación controlada de una sola variable: la regla de amortiguamiento. El estudio está pre-registrado en el repositorio semsimula-paper, con predicciones explícitas (SC1′ a SC5) y su verificación posterior. El autor reporta salud del entrenamiento limpia: 0 activaciones del watchdog, 0 capturas de picos, monitor de fugas SCAF limpio en cada auditoría y norma de gradiente máxima inferior a 2.
+El entrenamiento se realizó sobre OpenWebText (`Skylion007/openwebtext`) con exactamente 532.480.000 tokens (32.500 pasos × 32 × 512), la misma semilla (seed 0), corpus y calendario que el resto de la escalera Gen 3. La model card reporta salud de ejecución limpia: 0 activaciones de watchdog, 0 capturas de picos, monitor de fuga SCAF limpio en todas las auditorías y norma de gradiente máxima inferior a 2. El experimento estaba pre-registrado en notas del repositorio `semsimula-paper`.
 
 ## Capacidades
 
-- Generación de texto en inglés: modelo de lenguaje autorregresivo para continuación de texto, evaluado mediante perplejidad en OpenWebText.
-- Modelado de lenguaje a nivel de token con integración física determinista, sin mecanismo de atención.
-- Inferencia con memoria constante: el coste de memoria no crece con la longitud de la secuencia, a diferencia de la atención cuadrática.
-- Reproducibilidad de ablación: sirve como brazo controlado para aislar el efecto del amortiguamiento en la familia semsimula.
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, matemáticas, código, visión ni audio.
-- Multilingüe: solo inglés.
-- No dispone de modo de razonamiento explícito ni de etiquetas think.
+- Generación de texto autoregresiva en inglés, con memoria constante en inferencia (sin caché KV de atención).
+- Modelado de lenguaje evaluado mediante perplejidad en OpenWebText (bloque 512).
+- Inferencia de segundo orden con flujo amortiguado exacto sobre modos rígidos.
+- No se declara soporte de tool calling, function calling ni agentes.
+- No se declara modo de razonamiento, visión ni audio.
+- Capacidad multilingüe: solo inglés declarado.
 
 ## Casos de uso
 
-- Investigación sobre alternativas sin atención: el modelo sirve como evidencia empírica de que el amortiguamiento crítico degrada la perplejidad frente al ligero, útil para quien diseñe modelos conservativos de segundo orden.
-- Reproducción de estudios pre-registrados: permite replicar la escalera Gen 3 con presupuesto de tokens y semilla fijos (532,48 M tokens, semilla 0) para validar los resultados declarados.
-- Ablación de mecanismos en laboratorio: al no añadir parámetros respecto a SR2, aísla limpiamente el efecto de una sola regla de amortiguamiento sobre el rendimiento.
-- Docencia y divulgación: ejemplo didáctico de modelo de lenguaje no transformer basado en mecánica lagrangiana y potenciales escalares.
-- Experimentos de inferencia con memoria acotada: adecuado para estudiar despliegue con memoria constante en secuencias largas, aunque el contexto evaluado es de 512 tokens.
-- Comparación de familias de modelos: referencia para contrastar primer orden (FO-b), segundo orden con amortiguamiento ligero (SR2) y amortiguamiento aprendido (learned ζ(h)) dentro de la misma arquitectura.
+- Investigación en arquitecturas alternativas al transformer: sirve como punto de ablación para estudiar el papel del amortiguamiento en modelos conservativos, comparando directamente con SR2, FO-b y la variante con ζ(h) aprendido bajo el mismo presupuesto de tokens.
+- Reproducción de experimentos pre-registrados: el checkpoint permite verificar los criterios SC1′–SC5 y la métrica de perplejidad declarada (63,28) siguiendo las notas del repositorio `semsimula-paper`.
+- Estudio de memoria constante en inferencia: al ser attention-free, es útil para analizar el coste de memoria frente a modelos transformer en secuencias de 512 tokens.
+- Docencia y divulgación sobre modelos basados en energía: ilustra cómo se traduce un potencial lagrangiano en un modelo de lenguaje entrenable.
+- Línea base para futuras variantes de amortiguamiento: cualquier nuevo esquema de damping en la serie puede compararse contra este punto (ratio ≈ 1,03) con el mismo corpus y semilla.
+- Análisis de estabilidad numérica de integradores (BAOAB, sub-pasos A/O): el modelo documenta métricas de salud de entrenamiento (norma de gradiente, picos) reutilizables como referencia.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados de forma independiente), perplejidad de validación en OpenWebText con bloque de 512, media de las tres últimas evaluaciones de 500 pasos:
+Datos declarados por el autor en el `model-index` de la model card (no verificados, `verified: false`):
 
-| Modelo (brazo) | Amortiguamiento del modo más rígido | Perplejidad (settled) | Diferencia vs SR2 |
+| Modelo | Amortiguamiento del modo más rígido | Perplejidad de validación (bloque 512, asentada) | Diferencia frente a SR2 |
 |---|---|---:|---:|
-| SR2 | ligero: γ₀ = 0,1, ratio total ≈ 0,03 | 58,32 | — |
-| learned ζ(h) | moderado: ratios ≈ 0,59 (capa 0) y 0,39 (capa 1) | 59,29 | +1,7 % |
-| FO-b | límite sobreamortiguado: sin velocidad | 61,16 | +4,9 % |
-| SR3-crit (este modelo) | crítico: ratio total ≈ 1,03 | 63,28 | +8,5 % |
+| SR2 | Ligero: γ₀ = 0,1, ratio ≈ 0,03 | 58,32 | — |
+| SR2 con ζ(h) aprendido | Moderado: ratios ≈ 0,59 (capa 0) y 0,39 (capa 1) | 59,29 | +1,7 % |
+| FO-b (sin inercia) | Límite sobreamortiguado | 61,16 | +4,9 % |
+| SR3-crit (este modelo) | Crítico: ratio ≈ 1,03 | 63,28 | +8,5 % |
 
-Para este modelo en concreto: perplejidad settled 63,28 (evaluaciones 63,15, 63,48 y 63,23) y mejor valor 61,27 en el paso 31.000. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de tareas en la información disponible.
+Detalles de este checkpoint: perplejidad asentada 63,28 (media de las tres últimas evaluaciones: 63,15, 63,48 y 63,23); mejor valor 61,27 en el paso 31.000. Los cuatro brazos comparten arquitectura, corpus, calendario y semilla.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; el repositorio ocupa 0,3 GB, lo que sugiere que los pesos caben holgadamente en cualquier GPU consumer, pero el autor no publica el recuento de parámetros ni la huella exacta.
-- GPU recomendadas: no disponible; por el tamaño del repositorio, una GPU consumer moderna (RTX 3060 o superior) sería suficiente para cargar los pesos.
-- Cabe en GPU consumer: probablemente sí, dado el tamaño del repositorio de 0,3 GB; sin confirmación oficial.
-- Opciones de despliegue: la librería declarada es PyTorch; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, y al no ser un transformer es improbable que estos motores lo soporten sin adaptación.
-- Latencia y throughput: no disponibles. La arquitectura promete memoria constante en inferencia, pero no se publican cifras de rendimiento.
+- VRAM estimada: no disponible (el recuento de parámetros no se publica; el repositorio ocupa 0,3 GB, lo que sugiere un modelo pequeño que probablemente quepa en GPUs de consumo, pero no hay confirmación).
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible explícitamente; por el tamaño del repositorio (0,3 GB) es plausible en RTX 4090 o inferiores, sin dato confirmado.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI; la librería declarada es PyTorch, por lo que el despliegue requeriría cargar los pesos con código propio del autor.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parámetros | Contexto | Perplejidad OpenWebText (bloque 512) | Licencia |
-|---|---|---|---:|---:|---|
-| SR3-crit (este modelo) | Conservativa, 2.º orden, sin atención | no disponible | no disponible | 63,28 | CC BY 4.0 |
-| SR2 | Conservativa, 2.º orden, sin atención | no disponible | no disponible | 58,32 | CC BY 4.0 |
-| FO-b | Conservativa, 1.er orden, sin atención | no disponible | no disponible | 61,16 | CC BY 4.0 |
-| learned ζ(h) | Conservativa, 2.º orden, amortiguamiento aprendido | no disponible | no disponible | 59,29 | CC BY 4.0 |
+| Modelo | Arquitectura | Parámetros | Contexto | Perplejidad OWT (bloque 512) | Licencia |
+|---|---|---|---|---|---|
+| SR3-crit (este) | Conservativa, 2.º orden, amortiguamiento crítico | No disponible | No disponible | 63,28 | CC-BY-4.0 |
+| SR2 | Conservativa, 2.º orden, amortiguamiento ligero | No disponible | No disponible | 58,32 | CC-BY-4.0 |
+| SR2 + ζ(h) aprendido | Conservativa, 2.º orden, amortiguamiento aprendido | No disponible | No disponible | 59,29 | CC-BY-4.0 |
+| FO-b | Conservativa, 1.er orden (sin inercia) | No disponible | No disponible | 61,16 | CC-BY-4.0 |
 
-Los tres comparadores pertenecen a la misma familia semsimula, comparten arquitectura, corpus, calendario y semilla, y difieren solo en la regla de amortiguamiento, por lo que la comparación es de ablación controlada. No se dispone de comparación con transformers de tamaño equivalente en la información proporcionada.
+No se dispone de comparativas con modelos transformer de referencia en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Rendimiento inferior al de su modelo base: 8,5 % peor perplejidad que SR2 y 3,6 % peor que el modelo sin inercia FO-b; no debe elegirse frente a SR2 para generación.
-- Resultados no verificados: las métricas son declaradas por el autor (verified: false) y no han pasado revisión independiente.
-- Solo inglés: no hay soporte multilingüe documentado.
-- Contexto limitado en la evaluación: las métricas se obtienen con bloques de 512 tokens; no se documenta una ventana de contexto mayor.
-- Riesgo de alucinación: no evaluado; no se publican métricas de factualidad ni de tareas de razonamiento.
-- Sesgos: no documentados; el corpus OpenWebText es texto web en inglés con los sesgos habituales de ese tipo de datos.
-- Licencia CC BY 4.0: permite uso comercial con atribución, pero el modelo es de investigación y no está validado para producción.
-- Ecosistema limitado: sin integración con motores de inferencia estándar (vLLM, llama.cpp, Ollama) y sin formatos GGUF ni safetensors declarados.
-- Sin datos de tool calling, agentes ni capacidades multimodales; no apto para aplicaciones que requieran esas funciones.
+- Es un modelo de investigación: no está pensado para uso en producción ni se documentan capacidades de instrucción, diálogo o seguridad.
+- El resultado es negativo respecto a su línea base: SR3-crit queda un 8,5 % por detrás de SR2 y también por detrás de FO-b, lo que indica que el amortiguamiento crítico degrada la perplejidad en este presupuesto.
+- Solo inglés; no hay evaluación multilingüe.
+- No se publican recuento de parámetros, longitud de contexto máxima ni opciones de cuantización.
+- Riesgo de alucinación y sesgos: no evaluados en la información disponible; al entrenarse solo con OpenWebText, hereda los sesgos del corpus.
+- Licencia CC-BY-4.0: permite uso comercial con atribución, pero el modelo no incluye garantías ni documentación de seguridad.
+- Los benchmarks son declarados por el autor y figuran como no verificados.
+- La model card está orientada a la ablación experimental; el uso fuera de ese contexto no está validado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-sr2-sr3
-- Modelo base SR2: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-sr2
-- Variante learned ζ(h): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-sr2-gzh
-- Variante FO-b: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-sr2-fob
+- Hugging Face: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-sr2-sr3
+- SR2 (línea base): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-sr2
+- SR2 con ζ(h) aprendido: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-sr2-gzh
+- FO-b: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-sr2-fob
 - Colección position-dependent-damping: https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-position-dependent-damping-6ada61f0754754e2f2deae3c
-- Colección Gen 3 (OpenWebText ladder): https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-cfc-baoab-live-gradients-6abf371ea3c83f127057020c
+- Colección Gen 3: https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-cfc-baoab-live-gradients-6abf371ea3c83f127057020c
 - Colección first-vs-second-order: https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-first-vs-second-order-6ad7681596d9a670c268b524
-- Nota de pre-registro (settling and refinement): https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/depth_ladder/SR_Series_Settling_and_Refinement.md
-- Nota de experimentos de refinamiento y gates: https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/Refinement_Experiments_and_Variable_Step_Training.md
-- Nota del test de flujo por capa: https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/depth_ladder/The_Per_Layer_Flow_Test.md
+- Notas de pre-registro (SR_Series_Settling_and_Refinement.md): https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/depth_ladder/SR_Series_Settling_and_Refinement.md
+- Notas de refinamiento y gates: https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/Refinement_Experiments_and_Variable_Step_Training.md#n-gates
+- Test de flujo por capa: https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/depth_ladder/The_Per_Layer_Flow_Test.md#n-per-layer-flow
 - Dataset OpenWebText: https://huggingface.co/datasets/Skylion007/openwebtext

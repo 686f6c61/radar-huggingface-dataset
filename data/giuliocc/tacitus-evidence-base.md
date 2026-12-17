@@ -2,93 +2,99 @@
 
 ## Resumen
 
-TACITUS Evidence Baseline v0.2.0 es un clasificador de texto de tipo NLI (inferencia de lenguaje natural) orientado a la verificacion de afirmaciones civicas frente a pasajes de evidencia. Lo desarrolla el usuario Giuliocc dentro del proyecto TACITUS y su proposito es determinar si un fragmento de texto respalda, contradice o no permite decidir sobre una afirmacion dada. Su rasgo diferencial es que esta disenado para ejecutarse integramente en el navegador y en CPU, sin GPU ni servidor, mediante un modelo lineal con pesos de 16 bits y un runtime propio en JavaScript.
+Tacitus-evidence-base es un clasificador de texto compacto (pipeline `text-classification`) publicado por el usuario Giuliocc dentro del proyecto TACITUS, orientado a la verificacion de evidencia en ingles y disenado para ejecutarse en navegador y en CPU. El modelo forma parte de un ecosistema mas amplio que incluye el dataset `Giuliocc/tacitus-evidence-data`, el espacio `tacitus-source-lab` y el verificador `Giuliocc/doxa-evidence-verifier`, y su proposito es puntuar pares de afirmaciones (claim-evidence) para detectar apoyo o contradiccion.
 
-El modelo compacto no es un transformer: se trata de un modelo lineal con hashing de caracteristicas (feature hashing) entrenado sobre 264.325 ejemplos por pasada de optimizacion, derivados del conjunto VitaminC auditado. La model card advierte explicitamente de sus limitaciones: macro-F1 de 0,276 en el benchmark civico ficticio de 72 pares y de 0,479 en test sobre 54.668 pares auditados de VitaminC, con una cobertura del 14,4% y una precision de aceptacion del 84,4% en el umbral seleccionado en desarrollo.
+La model card es explicitamente restrictiva: etiqueta el modelo como `diagnostic-only` y lo "degrada" frente al adaptador neuronal (`neural_infer.py`) y frente a `doxa-evidence-verifier` cuando importa la precision de la fuente. En el Civic Benchmark (72 pares ficticios) obtiene un macro-F1 de 0,276, frente a 0,638 del adaptador neuronal, 0,859 de DOXA sin cambios y 0,929 de un DeBERTa NLI de referencia; en 24 pares de GOV.UK los valores son 0,173, 0,675, 1,000 y 0,958 respectivamente.
 
-La relevancia actual del modelo es doble. Por un lado, demuestra un caso de despliegue de verificacion de evidencia completamente local y sin dependencias de red, lo que interesa a quien necesite privacidad o inferencia offline. Por otro, el autor publica junto al modelo compacto un adaptador neural separado (sobre un encoder NLI cuantizado congelado) y referencias a alternativas de mayor capacidad como DOXA y DeBERTa NLI, lo que convierte el repositorio en un banco de comparacion de enfoques de verificacion mas que en un unico artefacto.
+Su relevancia actual es limitada pero concreta: sirve como pieza portable de replay offline y como diagnostico de ranking civico, no como verificador de produccion. La arquitectura exacta, el numero de parametros y la licencia no estan disponibles en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo lineal con feature hashing (no transformer) |
+| Arquitectura | no disponible (clasificador de texto; la model card menciona pesos compactos con hashing de features y un adaptador neuronal separado basado en un encoder congelado) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Pesos int16 con escalas por fila y sesgo (formato propio) |
-| Idiomas soportados | en (ingles) |
-| Licencia | no disponible (el verificador DOXA incluido es Apache-2.0) |
-| Formato de pesos | model.json, row-major signed little-endian int16 con escalas por fila; runtime propio inference.js |
+| Tipos de cuantizacion | no disponible; los pesos se distribuyen en formato propio int16 con escalas por fila y sesgo |
+| Idiomas soportados | ingles (en) |
+| Licencia | no disponible (la model card indica que el `verifier.py` incluido es de DOXA, Apache-2.0, con fichero `LICENSE.doxa`) |
+| Formato de pesos | `model.json` en formato row-major signed little-endian int16 con per-row scales y bias; runtime propio (`inference.js` en el Space y `neural_infer.py` en CPU) |
 
 ## Arquitectura y entrenamiento
 
-El modelo compacto es un clasificador lineal sobre caracteristicas hasheadas, con pesos almacenados en int16 y escalas por fila, pensado para un runtime de CPU y navegador. No emplea atencion ni mecanismos de transformer; su coste computacional es minimo y su huella de memoria reducida, lo que explica su inclusion en un Space que analiza pasajes localmente en el navegador del usuario. El entrenamiento utilizo 264.325 ejemplos o instancias de tokens por pasada de optimizacion, a partir de pares auditados de VitaminC.
+La informacion disponible no detalla la arquitectura interna del modelo compacto. La model card describe un formato de pesos propio (int16 row-major con escalas por fila y sesgo) pensado para inferencia en navegador y en CPU, y menciona que el flujo de inferencia neuronal alternativo (`neural_infer.py`) descarga un encoder congelado de un repositorio upstream y lo ejecuta con `onnxruntime`, `tokenizers` y `numpy`. El modelo compacto parece basarse en features hasheadas, ya que la propia model card advierte de que no debe usarse para "calibrated probability reporting from feature-hashed scores".
 
-Junto al modelo compacto, el autor publica un adaptador neural entrenado por separado: reutiliza un encoder NLI cuantizado sin modificar y ajusta unicamente un adaptador sobre 3.800 pares auditados de VitaminC. Este adaptador se ejecuta en CPU mediante onnxruntime, tokenizers y huggingface-hub, y descarga en la primera ejecucion el encoder congelado fijado por version. La model card no detalla la composicion exacta del dataset ni si hubo RLHF o DPO; el entrenamiento se orienta a clasificacion supervisada de relaciones de evidencia.
+No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO. El dataset asociado es `Giuliocc/tacitus-evidence-data`, que incluye una auditoria de splits enlazada desde la model card. El codigo de entrenamiento y evaluacion esta en el directorio `toolkit` del Space `tacitus-source-lab`. La evaluacion reportada se limita al Civic Benchmark (72 pares ficticios) y a 24 pares de GOV.UK, y la propia model card advierte de que son diagnosticos provisionales y pequenos, y que el ranking puede cambiar con los datos.
 
 ## Capacidades
 
-- Clasificacion de relaciones de evidencia: determina si un pasaje respalda, contradice o no decide sobre una afirmacion civica.
-- Inferencia local en navegador: el Space TACITUS Source Lab carga el modelo y analiza pasajes en ingles sin enviar datos a un servidor.
-- Inferencia offline versionada: el runner portable verifica el hash del modelo, funciona sin red tras la instalacion y devuelve un JSON con la revision estampada.
-- Ejecucion en CPU: el adaptador neural corre con onnxruntime sobre CPU, sin GPU.
-- Capacidades multilingues: limitadas al ingles.
-- Tool calling, agentes, vision, audio o modo de razonamiento: no disponibles.
+- Clasificacion de pares claim-evidencia en ingles (tarea de verificacion de evidencia / NLI binaria o de apoyo-contradiccion).
+- Inferencia en navegador mediante `model.json` y `inference.js`, sin dependencias de servidor.
+- Inferencia en CPU mediante `neural_infer.py` con `onnxruntime`, `tokenizers` y `numpy`.
+- Ejecucion offline versionada mediante el portable runner del Space, que verifica el hash del modelo y devuelve un JSON con la revision estampada.
+- No soporta tool calling, agentes, multi-step reasoning ni generacion de texto: es un clasificador, no un modelo generativo.
+- No soporta vision, audio ni modo de razonamiento explicito.
+- Capacidad multilingue limitada al ingles.
 
 ## Casos de uso
 
-- Verificacion de afirmaciones en entornos con privacidad estricta: al ejecutarse en el navegador, permite comprobar si un pasaje respalda una afirmacion sin que el texto salga del dispositivo del usuario.
-- Analisis de documentos civicos offline: el runner portable con verificacion de hash y resultado JSON versionado encaja en flujos de auditoria donde se exige reproducibilidad y ausencia de red.
-- Filtrado previo de candidatos de evidencia: con una cobertura del 14,4% y una precision de aceptacion del 84,4% en el umbral de desarrollo, sirve como primera etapa de descarte antes de un verificador de mayor capacidad como DOXA.
-- Prototipado rapido de pipelines de fact-checking: el bajo coste de inferencia en CPU permite iterar sobre heuristicas de umbral y cobertura sin infraestructura GPU.
-- Educacion y demostraciones: el Space Source Lab permite mostrar en clase como se evalua la relacion entre un pasaje y una afirmacion de forma interactiva.
-- Comparacion de enfoques de verificacion: el repositorio incluye el adaptador neural y referencias a DOXA y DeBERTa NLI, util para elegir modelo segun la precision requerida en datos propios revisados.
+- Replay offline de verificaciones de evidencia: el portable runner permite reproducir una clasificacion concreta sin red y con hash de modelo verificado, util para auditorias reproducibles de decisiones pasadas.
+- Diagnostico de ranking civico: el modelo puede usarse para comparar ordenaciones de claims en conjuntos pequenos y detectar si el ranking cambia al variar los datos, tal como sugiere la model card con el Civic Benchmark.
+- Demos educativas en navegador: el Space `tacitus-source-lab` carga el modelo en el cliente y permite analizar pasajes nuevos en ingles localmente, sin enviar datos a un servidor.
+- Filtrado preliminar de pares de baja calidad: en pipelines internos donde la precision no es critica, puede descartar pares claramente no relacionados antes de pasar al adaptador neuronal o a DOXA.
+- Pruebas de regresion de infraestructura: sirve para validar que el runtime de inferencia en CPU o navegador funciona correctamente antes de desplegar modelos mayores.
+- Investigacion sobre hashing de features y calibracion: al ser un modelo compacto con pesos int16 y escalas por fila, puede usarse como banco de pruebas para estudiar la perdida de calibracion en clasificadores hasheados.
+- No es adecuado para verificacion de fuentes en produccion, para casos de contradiccion que requieran razonamiento multi-frase ni para informar probabilidades calibradas.
 
 ## Benchmarks y rendimiento
 
-| Evaluacion | Modelo compacto | Adaptador neural | DOXA sin cambios | DeBERTa NLI sin tocar |
-|---|---|---|---|---|
-| Benchmark civico ficticio (72 pares), macro-F1 | 0,276 | 0,638 | 0,859 | 0,929 |
-| Pares GOV.UK (24 pares), macro-F1 | 0,173 | 0,675 | 1,000 | 0,958 |
-| VitaminC test (54.668 pares), macro-F1 | 0,479 | no disponible | no disponible | no disponible |
-| Muestra test emparejada (1.400 pares), macro-F1 | no disponible | 0,581 | 0,564 | 0,518 |
+La model card reporta dos diagnosticos provisionales. No hay datos de MMLU, HumanEval, GSM8K ni similares porque el modelo no es generativo.
 
-En el conjunto de test de VitaminC, con el umbral seleccionado en desarrollo, la cobertura fue del 14,4% y la precision de aceptacion del 84,4%. La model card senala que estas diagnosticos provisionales sobre muestras pequenas muestran que el ranking puede cambiar segun los datos.
+| Benchmark | tacitus-evidence-base (compacto) | Adaptador neuronal | DOXA sin cambios | DeBERTa NLI |
+|---|---|---|---|---|
+| Civic Benchmark (72 pares ficticios, macro-F1) | 0,276 | 0,638 | 0,859 | 0,929 |
+| GOV.UK (24 pares, macro-F1) | 0,173 | 0,675 | 1,000 | 0,958 |
+
+La propia model card advierte de que estos diagnosticos son pequenos y provisionales, y que el ranking puede cambiar con los datos. No se han publicado resultados adicionales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica; el modelo compacto esta pensado para CPU y navegador.
-- GPU recomendadas: ninguna necesaria; el adaptador neural se ejecuta en CPU con onnxruntime.
-- Compatibilidad con GPU de consumo: irrelevante para el modelo compacto; el adaptador neural puede correr en CPU sin GPU dedicada.
-- Opciones de despliegue: runtime propio en JavaScript (inference.js) dentro del Space, runner portable con verificacion de hash, y script neural_infer.py con numpy, onnxruntime, tokenizers y huggingface-hub.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible; el modelo esta disenado para CPU y navegador, no requiere GPU.
+- GPU recomendadas: no aplica; no se reportan requisitos de GPU.
+- Cabe en consumer GPU: si, aunque no es necesario; el objetivo declarado es ejecucion en CPU y en navegador.
+- Opciones de despliegue: runtime propio en navegador (`inference.js` en el Space `tacitus-source-lab`), `neural_infer.py` en CPU con `onnxruntime`, `tokenizers`, `numpy` y `huggingface-hub`, y portable runner offline con verificacion de hash. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Macro-F1 civico (72 pares) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| TACITUS Evidence Baseline v0.2.0 (compacto) | Lineal con feature hashing | no disponible | no disponible | 0,276 | no disponible | Hugging Face, runtime propio |
-| TACITUS adaptador neural | Adaptador sobre encoder NLI cuantizado | no disponible | no disponible | 0,638 | no disponible | Hugging Face, CPU |
-| DOXA evidence verifier | Verificador NLI | no disponible | no disponible | 0,859 | Apache-2.0 | Hugging Face, CPU |
-| DeBERTa NLI | Transformer encoder | no disponible | no disponible | 0,929 | no disponible | Toolkit local del Space |
+| Modelo | Tipo | Parametros | Contexto | Macro-F1 Civic | Macro-F1 GOV.UK | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|---|
+| tacitus-evidence-base | Clasificador compacto (navegador/CPU) | no disponible | no disponible | 0,276 | 0,173 | no disponible | Hugging Face |
+| Adaptador neuronal TACITUS | Clasificador neuronal con encoder congelado | no disponible | no disponible | 0,638 | 0,675 | no disponible | Incluido en el Space |
+| DOXA evidence verifier (`Giuliocc/doxa-evidence-verifier`) | Verificador de evidencia | no disponible | no disponible | 0,859 | 1,000 | Apache-2.0 (segun `LICENSE.doxa`) | Hugging Face |
+| DeBERTa NLI (baseline) | Clasificador NLI | no disponible | no disponible | 0,929 | 0,958 | no disponible | Toolkit del Space |
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte que el modelo compacto falla en contradicciones que requieren razonamiento, como un pasaje que dice que una votacion no ha ocurrido frente a una afirmacion de que si ocurrio.
-- Macro-F1 de 0,276 en el benchmark civico ficticio y de 0,173 en los pares GOV.UK: insuficiente para uso en produccion donde importe la precision de la fuente.
-- Cobertura baja (14,4%) en el umbral de desarrollo: la mayoria de los pares no reciben una decision aceptada.
-- Solo soporta ingles; no hay capacidades multilingues.
-- Licencia no disponible: debe aclararse antes de cualquier uso comercial. El componente DOXA incluido es Apache-2.0, pero la licencia del modelo principal no se especifica.
-- Los diagnosticos se basan en muestras pequenas y provisionales; el ranking entre modelos puede cambiar con otros datos.
-- Riesgo de alucinacion y sesgos: no documentado en la informacion disponible, aunque al ser un clasificador de evidencia el riesgo principal es el falso positivo en la aceptacion de respaldo.
+- La model card lo marca explicitamente como `diagnostic-only` y lo degrada frente al adaptador neuronal y a `doxa-evidence-verifier` cuando importa la precision de la fuente.
+- No debe usarse para verificacion de fuentes en produccion con los pesos compactos en solitario.
+- No es adecuado para casos de contradiccion que requieran razonamiento multi-frase: el macro-F1 civico reportado es 0,276.
+- No debe usarse para informar probabilidades calibradas a partir de scores con features hasheadas.
+- No debe sustituir a `doxa-evidence-verifier` ni al adaptador neuronal cuando la precision es importante.
+- No debe aplicarse a afirmaciones fuera del par VitaminC auditado sin una nueva evaluacion.
+- Los benchmarks reportados son pequenos (72 y 24 pares) y provisionales; el ranking puede cambiar con los datos.
+- Solo soporta ingles; no hay soporte multilingue.
+- La licencia del modelo no esta disponible, lo que impide confirmar si el uso comercial esta permitido.
+- El formato de pesos es propio (int16 row-major con escalas por fila y sesgo) y requiere el runtime proporcionado; no es compatible con safetensors, GGUF ni formatos estandar.
+- El `verifier.py` incluido proviene de DOXA bajo Apache-2.0; su licencia debe respetarse por separado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Giuliocc/tacitus-evidence-base
 - Dataset de evidencia: https://huggingface.co/datasets/Giuliocc/tacitus-evidence-data
-- Benchmark civico: https://huggingface.co/datasets/Giuliocc/tacitus-civic-benchmark
+- Civic Benchmark: https://huggingface.co/datasets/Giuliocc/tacitus-civic-benchmark
 - Space TACITUS Source Lab: https://huggingface.co/spaces/Giuliocc/tacitus-source-lab
-- Codigo de entrenamiento y evaluacion: https://huggingface.co/spaces/Giuliocc/tacitus-source-lab/tree/main/toolkit
-- Runner portable: https://huggingface.co/spaces/Giuliocc/tacitus-source-lab/blob/main/toolkit/PORTABLE.md
+- Toolkit de entrenamiento y evaluacion: https://huggingface.co/spaces/Giuliocc/tacitus-source-lab/tree/main/toolkit
+- Portable runner: https://huggingface.co/spaces/Giuliocc/tacitus-source-lab/blob/main/toolkit/PORTABLE.md
 - Verificador DOXA: https://huggingface.co/Giuliocc/doxa-evidence-verifier

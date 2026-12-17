@@ -2,104 +2,98 @@
 
 ## Resumen
 
-Gemma 4 26B A4B es un modelo de lenguaje de gran tamano desarrollado por Google, publicado originalmente bajo el identificador `google/gemma-4-26B-A4B`. La ficha que nos ocupa es una cuantizacion GGUF producida por Xylolabs a partir de ese modelo base, pensada para su ejecucion en llama.cpp sobre CUDA, Metal o CPU. El modelo emplea una arquitectura de mezcla de expertos (MoE) con 25.233.142.046 parametros totales y, segun la nomenclatura "A4B", aproximadamente 4.000 millones de parametros activos por token, lo que permite un coste de inferencia cercano al de un modelo de 4B pese a disponer de la capacidad de uno de 26B.
+`Xylolabs/gemma-4-26B-A4B-GGUF` es una coleccion de cuantizaciones GGUF del modelo `google/gemma-4-26B-A4B`, publicada por Xylolabs para su uso con llama.cpp en CUDA, Metal y CPU. El modelo base es un Gemma 4 de 26B de parametros totales con arquitectura de mezcla de expertos (MoE), de la que derivan 4B de parametros activos por token, segun el sufijo A4B de la nomenclatura. El repositorio se centra en una cuantizacion Q4_K_M de referencia con calibracion mediante imatrix.
 
-La relevancia de esta publicacion concreta reside en la cuantizacion: Xylolabs ofrece un fichero Q4_K_M de 16,78 GB con una divergencia KL de 0,007356 frente al BF16 y un top-1 del 96,735 % en WikiText-2, lo que hace viable desplegar un modelo de 26B en GPU de consumo como la RTX 4090 o la RTX 3090 (24 GB) manteniendo una ventana de contexto de 64K, y de hasta 256K en GPUs de 32 GB o mas. El repositorio incluye ademas proyectores multimodales (mmproj) en BF16 y Q8_0, lo que confirma soporte de entrada de vision a traves de `llama-mtmd-cli`.
+La relevancia de esta publicacion es practica: permite ejecutar un modelo de 26B en GPUs de 24 GB o en Apple Silicon manteniendo una divergencia KL muy baja respecto al BF16 original (0,007356 en WikiText-2 y 0,003755 en el conjunto de chat), lo que lo hace viable para despliegues locales con contexto de hasta 64K. Se distribuye bajo licencia Apache 2.0 y soporta entrada multimodal mediante un proyector `mmproj` separado.
 
-El modelo se distribuye bajo licencia Apache 2.0, esta etiquetado para los idiomas ingles y coreano, y cuenta con un articulo tecnico de referencia (arXiv:2607.02770). Con 4778 descargas en el momento de la consulta, es una opcion practica para quienes necesitan un modelo grande con contexto largo en hardware modesto.
+El repo ocupa 179,4 GB en total, lo que indica la presencia de multiples variantes y ficheros auxiliares, aunque el fichero principal Q4_K_M pesa 16,783 GB. La ficha se centra en el modelo cuantizado y en su modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer con mezcla de expertos (MoE), segun nomenclatura A4B del modelo base |
-| Parametros totales | 25.233.142.046 |
-| Parametros activos | Aproximadamente 4B (inferido de la nomenclatura "A4B"; no confirmado en la informacion disponible) |
-| Longitud de contexto | Hasta 256K tokens (64K en GPUs de 24 GB) |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_K_S, IQ4_NL, IQ4_XS, Q3_K_M, IQ3_M, IQ3_S, Q2_K; proyectores mmproj en BF16 y Q8_0 |
-| Idiomas soportados | Ingles (en), coreano (ko) |
+| Parametros totales | 25.233.142.046 (~25,2B) |
+| Parametros activos | 4B (inferido del sufijo A4B; no confirmado en la model card) |
+| Longitud de contexto | Hasta 64K segun la model card (con Q4_K_M) |
+| Tipos de cuantizacion | Q4_K_M (referencia), mmproj en BF16 y Q8_0 |
+| Idiomas soportados | Ingles (en) y coreano (ko); el tag de metadatos incluye tambien arabe (ar) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con mezcla de expertos: de los 25.233 millones de parametros totales, solo un subconjunto de aproximadamente 4.000 millones se activa por token, lo que reduce el coste computacional de la inferencia sin renunciar a la capacidad de representacion de un modelo grande. El repositorio incluye proyectores multimodales independientes, lo que indica que la arquitectura incorpora un codificador visual para entrada de imagenes. No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO; el articulo tecnico de referencia es "Gemma 4 Technical Report" (arXiv:2607.02770).
+El modelo base `google/gemma-4-26B-A4B` es un Gemma 4 publicado por Google en 2026, documentado en el informe tecnico arXiv:2607.02770. La nomenclatura "26B A4B" indica 26 mil millones de parametros totales con 4 mil millones activos por token, lo que corresponde a una arquitectura de mezcla de expertos (MoE) dispersa. La model card del repositorio cuantizado no detalla el numero de expertos, la composicion del dataset de entrenamiento ni si se aplicaron tecnicas de RLHF o DPO; esos datos deben consultarse en el informe tecnico original.
 
-La aportacion tecnica de esta ficha es la cuantizacion: Xylolabs aplica un esquema mixto Q4_K_M con una matriz de importancia (imatrix) de 55,66 MB para mejorar la calidad de la cuantizacion, y publica graficos de divergencia KL y top-1 frente al BF16 para verificar la fidelidad. Los ficheros marcados como "pending" son variantes cuyos tipos de tensor se han ajustado al tamano de cuantizaciones publicas equivalentes, por lo que deben tratarse con cautela hasta su validacion.
+La aportacion de Xylolabs es la cuantizacion: una conversion a GGUF Q4_K_M calibrada con imatrix, con evaluacion de fidelidad frente al BF16 original mediante divergencia KL y precision top-1 en WikiText-2, un conjunto de chat y un conjunto held-out. El modelo soporta entrada multimodal a traves de un proyector `mmproj` independiente (en BF16 o Q8_0), lo que sugiere capacidad de vision en el modelo base, aunque la model card no especifica la naturaleza exacta de la modalidad.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general, heredados del modelo base Gemma 4.
-- Procesamiento multimodal de imagenes mediante los proyectores mmproj (BF16 o Q8_0) y `llama-mtmd-cli`.
-- Soporte de contexto largo: hasta 256K tokens en hardware con memoria suficiente, 64K en GPUs de 24 GB.
-- Capacidades multilingues limitadas a ingles y coreano segun las etiquetas del repositorio.
-- Ejecucion en CPU, CUDA y Metal a traves de llama.cpp (version b8730 o superior).
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
-- No se confirma en la informacion disponible soporte de tool calling, function calling ni modos de razonamiento extendido con etiquetas think.
+- Generacion de texto autoregresiva en ingles y coreano.
+- Razonamiento y generacion de codigo (capacidades propias de la familia Gemma 4; no detalladas en la model card).
+- Entrada multimodal mediante `mmproj` con `llama-mtmd-cli` (vision u otra modalidad, no especificada).
+- Contexto largo de hasta 64K tokens con la cuantizacion Q4_K_M.
+- Ejecucion en llama.cpp b8730 o superior, con soporte CUDA, Metal y CPU.
+- Compatible con endpoints (tag `endpoints_compatible`).
+- No se documenta en la model card soporte explicito de tool calling, function calling ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Analisis de documentos largos: con hasta 256K tokens de contexto, el modelo puede procesar contratos, informes o expedientes completos en una sola pasada sin fragmentacion, algo inviable en modelos de contexto corto.
-- Procesamiento de imagenes en local: gracias a los proyectores mmproj, se puede extraer texto de capturas, describir diagramas o responder preguntas sobre imagenes usando `llama-mtmd-cli` en una estacion de trabajo con RTX 4090.
-- Despliegue en estaciones de trabajo con GPU de consumo: el fichero Q4_K_M de 16,78 GB cabe en 24 GB de VRAM con 64K de contexto, lo que permite ejecutar un modelo de 26B en una RTX 3090 o 4090 sin infraestructura de datacenter.
-- Generacion de codigo y asistencia tecnica en ingles: el modelo base hereda capacidades de generacion de codigo, utilizables en editores o pipelines locales donde la privacidad impide enviar datos a la nube.
-- Traduccion y atencion al cliente en ingles y coreano: los dos idiomas etiquetados permiten construir asistentes conversacionales multi-turno para esos mercados con contexto amplio.
-- Investigacion y evaluacion de cuantizaciones: los graficos de KL y top-1 publicados permiten estudiar el impacto de la cuantizacion Q4_K_M en un modelo MoE, util para trabajos academicos sobre compresion de modelos.
-- Prototipado offline en Mac: con Metal y memoria unificada (Mac Studio M5 Max o Ultra), se puede ejecutar el modelo sin GPU dedicada, adecuado para entornos de desarrollo sin acceso a CUDA.
+- Despliegue local en estacion de trabajo con GPU de 24 GB: el fichero Q4_K_M (16,8 GB) cabe en una RTX 4090 o A5000 y permite contexto de hasta 64K, adecuado para asistentes de codigo o analisis de documentos largos sin depender de la nube.
+- Inferencia en Apple Silicon: la model card confirma compatibilidad con Macs de memoria unificada, lo que permite ejecutar el modelo en portatiles y equipos de sobremesa con Metal.
+- Procesamiento de documentos largos en ingles o coreano: el contexto de 64K y la baja divergencia KL (0,007356 en WikiText-2) permiten resumen y extraccion sobre contratos, informes o articulos extensos.
+- Pipelines de generacion de texto en produccion con llama.cpp: la compatibilidad con el formato GGUF y la etiqueta `endpoints_compatible` facilitan su integracion en servidores de inferencia autoalojados.
+- Analisis multimodal con `llama-mtmd-cli`: el proyector `mmproj` en BF16 o Q8_0 habilita tareas de descripcion de imagenes o extraccion de informacion visual, aunque la model card no detalla el alcance exacto.
+- Evaluacion comparativa de cuantizaciones: el repositorio publica metricas de KL y top-1 frente a BF16, util para equipos que necesitan justificar una cuantizacion concreta en un despliegue con restricciones de VRAM.
+- Prototipado de agentes en local: la ventana de 64K y el bajo coste de memoria de la cuantizacion permiten mantener historiales largos de conversacion o contexto de herramientas en entornos de desarrollo.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados en la informacion disponible son las metricas de fidelidad de la cuantizacion frente al BF16, no benchmarks de tareas:
+La model card publica metricas de fidelidad de la cuantizacion Q4_K_M frente al BF16 original, no benchmarks de tarea (MMLU, HumanEval, GSM8K, etc.):
 
-| Metrica | Q4_K_M | Referencia |
-|---|---:|---|
-| Tamano | 16,783 GB | BF16 del modelo base |
-| WikiText-2 KL | 0,007356 | BF16 |
-| WikiText-2 top-1 | 96,735 % | BF16 |
-| Chat KL | 0,003755 | BF16 |
-| Chat top-1 | 97,761 % | BF16 |
-| Held-out KL | 0,009609 | BF16 |
-| Held-out top-1 | 96,480 % | BF16 |
+| Metrica | Q4_K_M | Tamano |
+|---|---|---|
+| WikiText-2 KL | 0,007356 | 16,783 GB |
+| WikiText-2 top-1 | 96,735% | 16,783 GB |
+| Chat KL | 0,003755 | 16,783 GB |
+| Chat top-1 | 97,761% | 16,783 GB |
+| Held-out KL | 0,009609 | 16,783 GB |
+| Held-out top-1 | 96,480% | 16,783 GB |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks de tarea (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 16,78 GB para Q4_K_M; 26,77 GB para Q8_0; 14,44 GB para IQ4_NL; 12,39 GB para IQ3_M; 10,58 GB para Q2_K. Anadir aproximadamente 0,8-1,2 GB si se usa el proyector multimodal.
-- GPU recomendadas: RTX 4090 o RTX 3090 (24 GB) con contexto de 64K; RTX 5090 (32 GB), RTX 6000 Ada (48 GB), H100 (80 GB), B200 (192 GB) y B300 (288 GB) con contexto de 256K.
-- Cabe en GPU de consumo: si, en RTX 4090 y RTX 3090 con Q4_K_M y 64K de contexto; en RTX 5090 con 256K.
-- Opciones de despliegue: llama.cpp (b8730 o superior) con `llama-completion` y `llama-mtmd-cli` para multimodal; soporte de CUDA, Metal y CPU.
-- Memoria unificada: Mac Studio M5 Max (128 GB) y M5 Ultra (256-512 GB) y DGX Spark (128 GB) con contexto de 256K.
+- VRAM estimada para inferencia: el fichero Q4_K_M pesa 16,783 GB; con overhead de contexto y KV cache se recomienda un minimo de 24 GB para contexto de hasta 64K, segun la propia model card.
+- GPU recomendadas: RTX 4090 (24 GB), RTX A5000 (24 GB), A6000 (48 GB), A100 (40/80 GB), H100 (80 GB). Cabe en GPUs consumer de 24 GB.
+- Apple Silicon: compatible via Metal, con memoria unificada suficiente para 16,8 GB de pesos mas contexto.
+- Opciones de despliegue: llama.cpp b8730 o superior (CUDA, Metal, CPU), con `llama-completion` y `llama-mtmd-cli` para multimodal. No se mencionan vLLM, Ollama ni TGI en la model card.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone en la informacion proporcionada de datos de rendimiento de modelos comparables, por lo que la comparativa se limita a caracteristicas estructurales:
+| Modelo | Parametros | Contexto | Formato / licencia | Notas |
+|---|---|---|---|---|
+| Xylolabs gemma-4-26B-A4B-GGUF (Q4_K_M) | ~25,2B totales / 4B activos | 64K | GGUF, Apache 2.0 | Cuantizacion de referencia con metricas KL publicadas |
+| google/gemma-4-26B-A4B (BF16) | ~25,2B totales / 4B activos | 64K | Safetensors, Apache 2.0 | Modelo base sin cuantizar; requiere mas VRAM |
+| Otras cuantizaciones GGUF de Gemma 4 26B A4B | ~25,2B totales / 4B activos | 64K | GGUF, Apache 2.0 | No se dispone de datos comparativos en la informacion proporcionada |
 
-| Modelo | Parametros totales | Contexto | Licencia | Formato |
-|---|---:|---|---|---|
-| Gemma 4 26B A4B (esta ficha, Q4_K_M) | 25,2B (MoE, ~4B activos) | 256K | Apache 2.0 | GGUF |
-| Modelo base google/gemma-4-26B-A4B | 25,2B (MoE) | no disponible | Apache 2.0 | safetensors |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
-
-No se conocen en la informacion disponible otros modelos comparables de la misma categoria con datos verificables.
+No se dispone de informacion sobre modelos comparables de otros autores (por ejemplo, familias Qwen o Llama de tamano similar) en la informacion proporcionada, por lo que no se incluyen cifras de rendimiento comparado.
 
 ## Limitaciones y advertencias
 
-- Idiomas limitados: solo ingles y coreano segun las etiquetas del repositorio; el rendimiento en castellano no esta documentado y probablemente sea inferior.
-- Riesgo de alucinacion: inherente a los modelos generativos; no se han publicado evaluaciones de veracidad para esta cuantizacion.
-- Sesgos: no se documentan sesgos conocidos en la informacion disponible; el modelo base hereda los de sus datos de entrenamiento.
-- Cuantizacion: los ficheros marcados como "pending" no han sido validados con metricas de fidelidad y sus tipos de tensor se han ajustado al tamano de cuantizaciones publicas, por lo que su calidad es incierta.
-- Licencia: Apache 2.0 permite uso comercial, pero el autor indica que el modelo base es una "pinned Google release" y que el repositorio no incluye un fichero legal raiz; conviene revisar los terminos del modelo base de Google antes de un despliegue comercial.
-- Version de llama.cpp: requiere b8730 o superior; versiones anteriores pueden no cargar correctamente el modelo.
-- Contexto en hardware limitado: en GPUs de 24 GB el contexto se reduce a 64K, no a los 256K maximos.
-- No se confirma soporte de tool calling ni de modos de razonamiento extendido, lo que limita su uso en pipelines de agentes complejos.
+- La model card no documenta sesgos conocidos del modelo base; deben consultarse en el informe tecnico de Gemma 4.
+- Riesgo de aluhinacion no cuantificado en la informacion disponible; como todo modelo generativo, requiere validacion en produccion.
+- Idiomas: solo se declaran ingles y coreano; el rendimiento en castellano no esta garantizado ni documentado.
+- La cuantizacion Q4_K_M introduce una divergencia medible (KL 0,007356 en WikiText-2, 0,009609 en held-out); para tareas sensibles a precision puede ser preferible una cuantizacion mayor o el BF16.
+- La licencia Apache 2.0 permite uso comercial, pero la model card advierte de que el release original de Google no incluye un fichero legal raiz y que el LICENSE del repo contiene el texto estandar de Apache; conviene verificar los terminos del modelo base.
+- El contexto de 64K solo esta confirmado para Q4_K_M; otras variantes del repo no tienen datos publicados.
+- El soporte multimodal depende de ficheros `mmproj` adicionales y de `llama-mtmd-cli`; no se detalla la calidad ni el alcance de la modalidad.
+- Requiere llama.cpp b8730 o superior; versiones anteriores pueden no cargar el modelo correctamente.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Xylolabs/gemma-4-26B-A4B-GGUF
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B
-- Articulo tecnico: https://arxiv.org/abs/2607.02770
-- Repositorio del autor (assets): https://github.com/XylolabsInc/tensix-bfp-gptq
-- Grafico de divergencia KL: https://huggingface.co/Xylolabs/gemma-4-26B-A4B-GGUF/resolve/main/accuracy-mean-kl-dark.png
-- Grafico de top-1: https://huggingface.co/Xylolabs/gemma-4-26B-A4B-GGUF/resolve/main/accuracy-top1-dark.png
+- Informe tecnico (arXiv): https://arxiv.org/abs/2607.02770
+- Repositorio de Xylolabs (referenciado en la model card): https://github.com/XylolabsInc/tensix-bfp-gptq

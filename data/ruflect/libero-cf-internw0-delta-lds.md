@@ -2,89 +2,89 @@
 
 ## Resumen
 
-LIBERO-CF-InternW0-Delta-LDS es una política de robótica (policy) publicada por RuFlect, un fine-tuning del modelo InternRobotics/InternW0-Delta-Libero sobre el conjunto de tareas LIBERO-CF. No se trata de un modelo de lenguaje generalista, sino de un checkpoint de control visuomotor entrenado para ejecutar tareas de manipulación en el benchmark LIBERO-CF, con supervisión adicional mediante Linear Decodability Supervision (LDS) en su variante "Fine". El checkpoint publicado corresponde al paso de entrenamiento 1473 y es la política "all-train" empleada en la evaluación principal del benchmark.
+LIBERO-CF-InternW0-Delta-LDS es un checkpoint de politica robotica (policy) para el benchmark LIBERO-CF, publicado por RuFlect y entrenado sobre el modelo base InternRobotics/InternW0-Delta-Libero. Se trata de un ajuste fino (fine-tune) en el paso 1473 que incorpora Linear Decodability Supervision (LDS), una tecnica de supervision auxiliar descrita en el paper "Beyond Linear Decodability: Understanding and Improving Instruction Following in World Action Models" (arXiv:2611.27401).
 
-El modelo se construye sobre el runtime de InternW0-Delta para LIBERO y congela dos componentes auxiliares: Wan-AI/Wan2.2-TI2V-5B, un modelo de generación vídeo/imagen de 5.000 millones de parámetros, y Alibaba-DAMO-Academy/RynnBrain1.1-2B, un modelo de 2.000 millones de parámetros. La supervisión LDS añade cabezas auxiliares que se descartan en inferencia, de modo que el artefacto desplegable es únicamente el fichero `internw0_delta_libero.pt` junto con `dataset_stats.json` y `native_config.yaml`.
+El modelo resuelve el problema de seguimiento de instrucciones en "world action models" (modelos que combinan representacion del mundo y generacion de acciones para robots). La relevancia de esta release es que corresponde a la politica "all-train" empleada en la evaluacion principal del benchmark LIBERO-CF, lo que permite reproducir los resultados del paper. No es un modelo de lenguaje: es un modulo de accion que consume observaciones de camara, memoria y un codec de acciones nativo de LIBERO, y produce comandos motores.
 
-Su relevancia es acotada pero concreta: sirve como referencia reproducible para investigar si la supervisión de decodificabilidad lineal mejora la representación interna de políticas visuomotoras en tareas de manipulación de largo horizonte, y permite a otros grupos comparar sus propios entrenamientos contra un checkpoint con identidad y procedencia verificadas mediante `SHA256SUMS` y `model-release.json`.
+El repositorio ocupa 12,4 GB e incluye pesos (`internw0_delta_libero.pt`), estadisticas de dataset (`dataset_stats.json`), configuracion nativa (`native_config.yaml`), sumas de verificacion (`SHA256SUMS`) y metadatos de procedencia (`model-release.json`). No se publican datos de parametros, contexto ni idiomas porque la tarea no es de procesamiento de lenguaje.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Política visuomotora derivada de InternW0-Delta (runtime LIBERO) con cabezas auxiliares LDS; componentes congelados Wan2.2-TI2V-5B y RynnBrain1.1-2B |
-| Parametros totales | no disponible (el repo ocupa 12,4 GB; los componentes congelados suman aproximadamente 7.000 millones de parámetros, pero el recuento exacto del checkpoint no se especifica) |
+| Arquitectura | World action model (no disponible en detalle; basado en InternW0-Delta con assets congelados Wan2.2-TI2V-5B y RynnBrain1.1-2B) |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (depende de la memoria nativa del runtime LIBERO, no declarada) |
-| Tipos de cuantizacion | no disponible (se distribuye un checkpoint `.pt` en precisión nativa) |
-| Idiomas soportados | no disponible (modelo de robótica; no se declaran idiomas) |
+| Longitud de contexto | no disponible (ventana de memoria nativa de LIBERO, sin cifra publicada) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de accion robotica, no de lenguaje) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (`.pt`), más `dataset_stats.json` y `native_config.yaml` |
+| Formato de pesos | PyTorch (`.pt`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una política de manipulación construida sobre el runtime InternW0-Delta para LIBERO. InternW0-Delta combina, por lo que se deduce de los activos congelados declarados, un backbone de generación vídeo/imagen (Wan2.2-TI2V-5B) con un backbone lingüístico/visual (RynnBrain1.1-2B), ambos mantenidos en modo congelado durante el fine-tuning. Sobre esa base se entrena la política de acción con el códec de acciones, cámara y memoria nativo de LIBERO, que debe conservarse tal cual según la model card.
+El checkpoint se construye como fine-tune de InternRobotics/InternW0-Delta-Libero, que a su vez se apoya en dos assets congelados durante el entrenamiento: Wan-AI/Wan2.2-TI2V-5B (modelo de generacion video-imagen, probablemente usado como backbone de representacion del mundo) y Alibaba-DAMO-Academy/RynnBrain1.1-2B (backbone de razonamiento/planificacion). La arquitectura exacta de InternW0 no se detalla en la informacion disponible, mas alla de su naturaleza de world action model con codec de acciones nativo de LIBERO.
 
-El entrenamiento incorpora Linear Decodability Supervision (LDS) en variante "Fine": cabezas auxiliares que fuerzan la representación interna a ser linealmente decodificable respecto a la supervisión de localización disponible. Estas cabezas se descartan en inferencia, por lo que no afectan al coste de despliegue. Esta versión concreta es la política "all-train", es decir, utiliza todas las escenas de supervisión de localización disponibles y no representa un split de escenas retenidas; el autor la distingue explícitamente de la política de RoboTwin-IF y de la política de generalización con escenas retenidas. El checkpoint liberado corresponde al paso 1473 y no incluye estado del optimizador ni cachés de entrenamiento. No se declaran en la información disponible el número de tokens, la composición del dataset ni si hubo RLHF o DPO.
+El entrenamiento corresponde al paso 1473 de un ajuste fino con Linear Decodability Supervision (LDS). Segun la model card, esta release usa todas las escenas de supervision de localizacion disponibles ("all-train"), por lo que no representa un split de entrenamiento con escenas retenidas (held-out). Las cabezas auxiliares de LDS se descartan en inferencia; el release incluye parametros de inferencia y ficheros de soporte, pero no estado del optimizador ni caches de entrenamiento. No se especifican numero de tokens, composicion del dataset ni si hubo RLHF/DPO (no aplica a un modelo de accion).
 
 ## Capacidades
 
-- Control visuomotor para tareas de manipulación robótica en el benchmark LIBERO-CF, con observaciones de cámara y ejecución de secuencias de acciones.
-- Memoria y códec de acciones nativos del runtime LIBERO, lo que permite mantener consistencia temporal en tareas de largo horizonte.
-- Representaciones internas optimizadas para decodificabilidad lineal gracias a la supervisión LDS, orientadas a facilitar el análisis de interpretabilidad de la política.
-- Integración con los componentes congelados Wan2.2-TI2V-5B y RynnBrain1.1-2B como sustrato visual y semántico.
-- No se declaran capacidades de tool calling, function calling, razonamiento multi-paso en lenguaje natural, visión generalista, audio ni modo "thinking".
-- No se declaran capacidades multilingües.
+- Generacion de acciones roboticas para tareas manipulativas del benchmark LIBERO-CF.
+- Seguimiento de instrucciones en el contexto de world action models, mejorado mediante LDS.
+- Consumo de observaciones de camara y memoria nativa de LIBERO.
+- Integracion con el codec de acciones nativo de LIBERO (sin cambios en la configuracion original).
+- Evaluacion reproducible del benchmark principal (politica all-train del paper).
+- No dispone de capacidades de generacion de texto, codigo, matematicas, vision general, tool calling ni agentes conversacionales.
 
 ## Casos de uso
 
-- Evaluación reproducible en LIBERO-CF: cargar `internw0_delta_libero.pt` en el runtime upstream de InternW0-Delta y reproducir la evaluación principal del benchmark, usando `model-release.json` para verificar la identidad exacta del checkpoint y el paso de entrenamiento.
-- Investigación en interpretabilidad de políticas: la supervisión LDS está diseñada para que las representaciones internas sean linealmente decodificables, lo que permite entrenar sondas lineales sobre las activaciones para estudiar qué información de localización codifica la política sin reentrenar el modelo.
-- Comparación de métodos de supervisión auxiliar: sirve como línea base "all-train" frente a variantes con escenas retenidas u otras formulaciones de LDS, aislando el efecto de la supervisión en el rendimiento de manipulación.
-- Reproducción de experimentos con activos congelados: al fijar Wan2.2-TI2V-5B y RynnBrain1.1-2B como dependencias congeladas, facilita que otros grupos repliquen el pipeline sin ambigüedad sobre las versiones de los backbones.
-- Desarrollo de pipelines de inferencia robótica: el checkpoint puede integrarse en el runtime InternW0 para probar el bucle percepción-acción en entornos simulados LIBERO antes de trasladar la política a configuraciones reales.
-- Auditoría de artefactos de investigación: `SHA256SUMS` cubre todos los ficheros de la release, lo que permite verificar la integridad de la descarga en entornos de CI o en réplicas de laboratorio.
+- Reproduccion de resultados del paper: cargar `internw0_delta_libero.pt` en el runtime upstream de InternW0-Delta LIBERO con `dataset_stats.json` y `native_config.yaml` para replicar la evaluacion principal de LIBERO-CF.
+- Investigacion en seguimiento de instrucciones roboticas: usar este checkpoint como referencia "all-train" al comparar variantes de supervision LDS frente a politicas sin LDS.
+- Baseline para experimentos de generalizacion: al ser un split all-train, sirve como punto de partida para medir la brecha frente a politicas con escenas retenidas (scene-holdout).
+- Desarrollo de pipelines de evaluacion LIBERO: integrar el checkpoint en scripts de evaluacion estandarizados del benchmark para obtener metricas comparables entre metodos.
+- Estudio de ablaciones de LDS: las cabezas auxiliares se descartan en inferencia, lo que permite aislar el efecto de la supervision en el comportamiento final de la politica.
+- Prototipado de politicas de manipulacion: emplear el modelo como policy preentrenada sobre LIBERO-CF para tareas de pick-and-place y manipulacion de objetos en simulacion, respetando el codec de acciones nativo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que este checkpoint es la política "all-train" usada en la evaluación principal del benchmark LIBERO-CF, pero no incluye tasas de éxito ni métricas numéricas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que este checkpoint es el usado en la evaluacion principal del paper (arXiv:2611.27401), pero no incluye cifras de exito ni metricas numericas en el repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repo ocupa 12,4 GB, y los backbones congelados declarados suman aproximadamente 7.000 millones de parámetros, por lo que se requiere una GPU con memoria holgada incluso en precisión nativa.
-- GPU recomendadas: no declaradas por el autor; por el tamaño de los componentes congelados, se sitúa en la gama de A100, H100 o GPUs de 24 GB o más, sin confirmación oficial.
-- ¿Cabe en GPU de consumo? No confirmado. Un checkpoint de 12,4 GB en `.pt` no cabe en GPUs de 8-12 GB sin cuantización, y no se documentan recetas de cuantización.
-- Opciones de despliegue: runtime upstream de InternW0 (https://github.com/InternRobotics/InternW0) con el código LDS de RuFlect; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de política.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repo pesa 12,4 GB, lo que da una cota inferior del orden de 12-16 GB en precision nativa, sin contar los assets congelados (Wan2.2-TI2V-5B y RynnBrain1.1-2B) que deben cargarse adicionalmente.
+- GPU recomendadas: no disponible; por el tamano de los backbones congelados (5B y 2B), se requiere una GPU con al menos 24 GB de VRAM para cargar todo el stack en precision nativa.
+- Cabe en consumer GPU: previsiblemente en RTX 4090 (24 GB) solo si los backbones se cargan en precision reducida; no confirmado en la informacion disponible.
+- Opciones de despliegue: runtime upstream de InternW0 (https://github.com/InternRobotics/InternW0); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Benchmark | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LIBERO-CF-InternW0-Delta-LDS | no disponible | no disponible | no publicado | Apache 2.0 | Hugging Face (0 descargas) |
-| InternRobotics/InternW0-Delta-Libero (base) | no disponible | no disponible | no disponible en esta ficha | no disponible en esta ficha | Hugging Face |
-| Política RoboTwin-IF del mismo autor | no disponible | no disponible | no disponible | no disponible | mencionada, sin enlace |
-| Política de generalización con escenas retenidas | no disponible | no disponible | no disponible | no disponible | mencionada, sin enlace |
+| LIBERO-CF-InternW0-Delta-LDS (este) | World action model (fine-tune LDS) | no disponible | no disponible | Apache 2.0 | Hugging Face (RuFlect) |
+| InternRobotics/InternW0-Delta-Libero | World action model (base) | no disponible | no disponible | no disponible | Hugging Face |
+| Politica RoboTwin-IF de RuFlect | World action model (variante) | no disponible | no disponible | no disponible | Mencionada en la model card, sin enlace |
+| Politica scene-holdout de RuFlect | World action model (variante) | no disponible | no disponible | no disponible | Mencionada en la model card, sin enlace |
 
-No se dispone de datos numéricos para establecer una comparación cuantitativa con alternativas de la misma categoría.
+No se dispone de datos numericos de rendimiento para establecer una comparativa cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no debe evaluarse con métricas tipo MMLU, HumanEval o GSM8K, ni usarse para generación de texto.
-- El checkpoint es la política "all-train": utiliza todas las escenas de supervisión de localización disponibles y no constituye una evaluación de generalización a escenas no vistas. El autor lo advierte explícitamente.
-- Depende de activos congelados concretos (Wan2.2-TI2V-5B y RynnBrain1.1-2B); cambiar sus versiones puede invalidar la reproducibilidad.
-- Requiere conservar la configuración nativa de cámara, memoria y códec de acciones de LIBERO; desviarse de ella puede degradar el comportamiento.
-- Las cabezas LDS se descartan en inferencia: cualquier análisis de decodificabilidad debe realizarse con el código LDS y no con el checkpoint desplegado únicamente.
-- No se documentan sesgos, tasas de alucinación ni comportamiento fuera de distribución; al ser una política de robótica, los fallos se manifiestan como acciones incorrectas o bloqueos, no como texto erróneo.
-- Licencia Apache 2.0 permite uso comercial, pero la licencia de los backbones congelados (Wan2.2-TI2V-5B y RynnBrain1.1-2B) debe verificarse por separado antes de un despliegue productivo.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta: no hay evidencia comunitaria de validación independiente.
-- No se publican métricas de éxito en LIBERO-CF, por lo que no es posible estimar su rendimiento real sin ejecutar la evaluación.
+- Sesgos conocidos: no disponibles; al ser un modelo de accion en simulacion, hereda los sesgos de distribucion de LIBERO-CF.
+- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, pero si en el sentido de acciones erroneas fuera de la distribucion de entrenamiento.
+- Limitaciones de contexto o idioma: no aplica; el modelo no procesa lenguaje natural como tarea principal.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero los assets congelados (Wan2.2-TI2V-5B y RynnBrain1.1-2B) tienen sus propias licencias que deben revisarse por separado.
+- Este release usa todas las escenas de supervision disponibles; no es un split con escenas retenidas, por lo que no debe usarse para medir generalizacion a escenas no vistas.
+- Es un checkpoint especifico del paso 1473 y de la tarea LIBERO-CF; no es una politica generalista.
+- Requiere el runtime upstream de InternW0 y los assets congelados; no es autocontenido.
+- Las cabezas auxiliares de LDS se descartan en inferencia, por lo que el modelo final no expone esa supervision como salida.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/RuFlect/LIBERO-CF-InternW0-Delta-LDS
 - Modelo base: https://huggingface.co/InternRobotics/InternW0-Delta-Libero
-- Implementación upstream de InternW0: https://github.com/InternRobotics/InternW0
-- Código LDS: https://github.com/RuFlect-Intelligence/Linear-Decodability-Supervision
-- Activo congelado Wan2.2-TI2V-5B: https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B
-- Activo congelado RynnBrain1.1-2B: https://huggingface.co/Alibaba-DAMO-Academy/RynnBrain1.1-2B
+- Implementacion upstream: https://github.com/InternRobotics/InternW0
+- Codigo LDS: https://github.com/RuFlect-Intelligence/Linear-Decodability-Supervision
+- Paper: https://arxiv.org/abs/2611.27401
+- Asset congelado Wan2.2-TI2V-5B: https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B
+- Asset congelado RynnBrain1.1-2B: https://huggingface.co/Alibaba-DAMO-Academy/RynnBrain1.1-2B

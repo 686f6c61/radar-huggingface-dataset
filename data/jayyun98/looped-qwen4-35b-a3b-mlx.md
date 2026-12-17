@@ -2,102 +2,113 @@
 
 ## Resumen
 
-Looped-Qwen4-35B-A3B-MLX es un experimento de inferencia sobre el modelo Qwen4-35B-A3B que introduce un bucle de dos pasadas en las capas 12 a 27 (indexadas desde cero). El autor, jayyun98, publica un overlay de recurrencia de 22 MiB junto con un runner en Python que carga un checkpoint MLX del modelo base y ejecuta las capas intermedias dos veces compartiendo pesos, con cachés de atención y recurrentes independientes. No se ha realizado fine-tuning: el unico peso no nulo en la inicializacion es el carry al inicio de la segunda pasada.
+Looped-Qwen4-35B-A3B-MLX es un adaptador experimental de tipo "looped transformer" sobre el modelo base Qwen/Qwen4-35B-A3B, publicado por el usuario jayyun98 en Hugging Face. Su innovación principal es que repite el bloque de capas 12 a 27 dos veces compartiendo los mismos pesos (depth recurrente), lo que incrementa la profundidad efectiva de la red sin añadir parámetros nuevos. El repositorio contiene únicamente los pesos del adaptador (0,1 GB), no el modelo completo.
 
-El modelo no es un modelo nuevo entrenado, sino una modificacion del runtime de Qwen4-35B-A3B, un transformer MoE de 35.000 millones de parametros totales con aproximadamente 3.000 millones activos por token. La relevancia es experimental: explora si repetir un bloque de capas en inferencia (recurrent-depth) aporta mejoras de razonamiento sin reentrenar, y publica una evaluacion piloto honesta y de muestra pequena que no demuestra mejora general.
+El paquete está orientado a Apple Silicon mediante la librería MLX y se distribuye con licencia Apache 2.0. El autor reporta resultados propios en tareas de código, instrucciones y planificación comparando distintas variantes del adaptador (Trained T2, Cold T2, Titus T3, etc.) sobre un equipo Apple M5 Pro con 64 GiB de memoria unificada. Es un proyecto de investigación, con 0 descargas y 2 likes en el momento de la consulta, sin resultados de benchmarks publicados fuera del propio repositorio.
 
-La publicacion esta pensada exclusivamente para Apple Silicon mediante MLX. No implementa vision, audio, MTP nativo ni serving en otros runtimes, y requiere el runner propio porque vLLM y SGLang no soportan la semantica de segunda pasada, carry de entrada y cachés independientes.
+La relevancia radica en explorar técnicas de profundidad recurrente sobre un modelo MoE de 35B parámetros totales y 3B activos, y en ofrecer variantes de despliegue para MLX, GGUF, FP8 y BF16, aunque ninguna de ellas cuenta con validación independiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con bucle de recurrencia en capas 12-27 (dos pasadas, pesos compartidos) |
-| Parametros totales | 35.000 millones (heredados de Qwen4-35B-A3B) |
-| Parametros activos | Aproximadamente 3.000 millones (MoE, heredado del base) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 3-bit, 4-bit y 6-bit (checkpoints MLX); overlay en FP32 |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 (overlay y base); MIT para el codigo del runner |
-| Formato de pesos | safetensors (overlay `adapter.safetensors`, 22 MiB); base en MLX |
+| Arquitectura | Transformer MoE con profundidad recurrente (capas 12-27 repetidas dos veces con pesos compartidos) |
+| Parametros totales | 35B (modelo base Qwen4-35B-A3B; el adaptador añade pesos de bajo rango) |
+| Parametros activos | 3B (según nomenclatura A3B del modelo base) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 4-bit MLX (variante principal), 8-bit MLX, FP8, BF16, GGUF (17,43 GB MaxQ) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (MLX), GGUF, FP8, BF16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos (MoE) de 35.000 millones de parametros totales y unos 3.000 millones activos. Sobre el se aplica un overlay de recurrencia: las capas 12 a 27 se ejecutan dos veces con pesos compartidos, mientras que el resto se ejecuta una sola vez. Cada pasada mantiene caches de atencion y recurrentes independientes, y la unica contribucion no nula al inicializar es el carry al comienzo de la segunda pasada.
+El adaptador implementa una técnica de "looped transformer" o profundidad recurrente: las capas 12 a 27 del modelo base se ejecutan dos veces compartiendo los mismos pesos, de modo que la red efectiva tiene más capas de las que tiene el modelo original sin aumentar el número de parámetros. El autor indica que se requiere un runner específico que aplique el bucle; el ejemplo genérico `mlx_lm.load` de la interfaz de Hugging Face no lo aplica.
 
-No hubo entrenamiento ni fine-tuning del adaptador publicado. El overlay tiene 22 MiB y se distribuye como `adapter.safetensors` con SHA-256 `81d4efc1ccb19b3ae0a81e90e5505fb15d9c0daec1ee3c028dd3942cf7354b42`. El diseno del bucle esta adaptado del proyecto LoopedQwen Next y el runtime se basa en la implementacion MLX LM de Qwen4. La decodificacion del runner es greedy y por defecto usa `--passes 2`; con `--passes 1` se ejecuta la ruta estandar del base.
+El repositorio incluye varias variantes de adaptador: Trained T2 (entrenado), Cold T2 (superposición original configurable), Complete Answer T2 y Contrast T2, entre otras. El autor menciona 32 releases en total y una comparativa entre ellos. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. Tampoco se especifica la naturaleza exacta del ajuste (LoRA, adaptador completo u otra) más allá de la etiqueta `base_model_relation: adapter`.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: hereda las capacidades del base Qwen4-35B-A3B, con el bucle como posible refuerzo de razonamiento en tareas de matematicas y codigo.
-- Generacion de codigo: evaluado en MBPP en el piloto del autor.
-- Matematicas: evaluado en GSM8K en el piloto del autor.
-- Tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Capacidades especiales: modo de razonamiento controlable con `--reasoning-effort off` en el runner; sin vision, sin audio y sin MTP nativo.
-- Ejecucion en Apple Silicon mediante MLX con opcion de staging de shards para discos limitados.
+- Generación de texto en el modelo base Qwen4-35B-A3B.
+- Razonamiento y resolución de problemas de código: el autor reporta 16/24 en tareas de Python de competición y 31/32 en HumanEvalFix con la variante Trained T2.
+- Seguimiento de instrucciones: 19/40 en IFEval estricto con Trained T2.
+- Selección de herramientas (tool calling): 13/16 en BFCL v3.
+- Planificación de estados: 5/6 en un panel de planificación.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Modo de pensamiento o razonamiento extendido: no disponible explícitamente, aunque el autor menciona que el bucle nativo de Strata "repite durante el thinking".
+- No se documentan capacidades de visión ni audio.
 
 ## Casos de uso
 
-- Investigacion sobre recurrent-depth: permite comparar la ruta estandar (`--passes 1`) con la de dos pasadas (`--passes 2`) sobre el mismo base y el mismo prompt, aislando el efecto del bucle sin reentrenar.
-- Evaluacion de tecnicas de inferencia en Apple Silicon: sirve para medir el coste en latencia y memoria de repetir un bloque de capas en hardware unificado M-series.
-- Experimentos de razonamiento matematico: el piloto sugiere una mejora marginal en GSM8K (14/16 frente a 13/16), util como hipotesis para disenos de bucle mas ambiciosos.
-- Pruebas de generacion de codigo en local: con MBPP como referencia, permite validar pipelines de evaluacion en un portatil o estacion con memoria unificada de 64 GiB.
-- Prototipado de runners personalizados: el codigo del runner (MIT) sirve de base para implementar la semantica de segunda pasada, carry y caches independientes en otros entornos.
-- Docencia y divulgacion: ejemplo practico de como modificar el grafo de inferencia de un MoE sin tocar los pesos, con metricas reproducibles y limitaciones explicitas.
+- Generación y reparación de código Python en local sobre Apple Silicon: el adaptador Trained T2 en 4-bit MLX resuelve 31/32 tareas de HumanEvalFix con 3.101 tokens generados, lo que lo hace adecuado para asistentes de programación en un Mac con memoria unificada.
+- Atención al cliente automatizada: el modelo base Qwen4-35B-A3B puede gestionar conversaciones multi-turno, aunque la longitud de contexto no está documentada y debe verificarse antes de producción.
+- Agentes con selección de herramientas: el resultado de 13/16 en BFCL v3 sugiere viabilidad para pipelines de function calling, siempre que se use el runner correcto que aplique el bucle.
+- Planificación de tareas multi-paso: el panel de planificación de estados (5/6) indica capacidad para descomponer problemas, útil en asistentes de automatización.
+- Investigación sobre arquitecturas recurrentes: el repositorio permite reproducir experimentos de profundidad recurrente sobre un MoE de 35B, con variantes comparadas por el autor.
+- Despliegue en CPU mediante GGUF: la variante GGUF de 17,43 GB permite chat local en equipos sin GPU, con el adaptador de CPU entrenado incluido.
+- Evaluación comparativa de adaptadores: el autor publica 32 releases y comparativas que pueden servir de base para estudios de ablación sobre profundidad recurrente.
 
 ## Benchmarks y rendimiento
 
-Evaluacion piloto del autor: 16 prompts retenidos por tarea, una sola ejecucion emparejada, tiempos con prefill y generacion incluidos.
+Resultados reportados por el autor en ejecuciones emparejadas en 4-bit MLX (Trained T2 frente a Titus v2.2 T3), con límite de 1.024 tokens en las tareas de Python:
 
-| Configuracion | MBPP correctas | Tiempo medio MBPP | GSM8K correctas | Tiempo medio GSM8K |
-|---|---:|---:|---:|---:|
-| Stock, una pasada | 12/16 | 2,63 s | 13/16 | 7,66 s |
-| Dos pasadas sin entrenar | 12/16 | 5,60 s | 14/16 | 14,31 s |
+| Workload | Trained T2 | Titus v2.2 T3 |
+|---|---:|---:|
+| Contest Python | 16/24 · 9.872 tokens | 11/24 · 14.839 tokens |
+| HumanEvalFix Python | 31/32 · 3.101 tokens | 28/32 · 3.578 tokens |
+| IFEval strict | 19/40 · 12.478 tokens | 22/40 · 13.237 tokens |
+| BFCL v3 tool selection | 13/16 · 2.535 tokens | 13/16 · 2.472 tokens |
+| State planning | 5/6 · 4.431 tokens | 6/6 · 4.652 tokens |
 
-El bucle resolvio un item matematico adicional en este subconjunto y fue mas lento en ambas tareas. La muestra no establece una mejora general de precision. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, etc.) en la informacion disponible.
+En las tareas de competición que ambos modelos resolvieron, Trained T2 empleó 948 tokens visibles frente a 2.935 de Titus T3. Titus lideró IFEval estricto y el panel de planificación de seis casos; Trained T2 lideró un panel separado de planificación de 24 casos. No se han publicado resultados de benchmarks independientes fuera del propio repositorio.
 
 ## Requisitos de hardware
 
-- VRAM o memoria unificada: el base 4-bit ocupa 31,26 GB en shards; la generacion necesita memoria adicional para caches y activaciones. El 3-bit ocupa 24,32 GB y el 6-bit 45,14 GB.
-- Hardware verificado: el base 4-bit se valido en un Apple M5 Pro con 64 GiB de memoria unificada.
-- GPU consumer: no aplica en el sentido habitual; el modelo esta disenado para Apple Silicon con MLX. No se documenta soporte en GPUs NVIDIA.
-- Despliegue: exclusivamente mediante el runner `run.py` incluido; vLLM y SGLang pueden servir el Qwen4 estandar pero no esta semantica de bucle sin una implementacion propia.
-- Latencia: en el piloto 4-bit, 2,63 s de media en MBPP con una pasada y 5,60 s con dos; 7,66 s y 14,31 s respectivamente en GSM8K.
-- Throughput: no disponible.
-- Gestion de disco: `--low-disk ./staging` permite descargar y eliminar shards durante la carga, a costa de volver a descargarlos en la siguiente ejecucion.
+- Memoria unificada: el autor probó con un Apple M5 Pro con 64 GiB de memoria unificada y un modelo base de texto de 31,26 GB.
+- Variante 4-bit MLX: requiere Apple Silicon con memoria unificada suficiente para el modelo base más el adaptador.
+- Variante GGUF: 17,43 GB (MaxQ), apta para CPU.
+- Variantes FP8 y BF16: orientadas a GPU NVIDIA, aunque no se detallan requisitos de VRAM.
+- Opciones de despliegue: MLX (librería principal), GGUF para CPU y chat en navegador, oMLX, Strata (GGUF de escritorio), y runners específicos que apliquen el bucle.
+- Latencia y throughput: no disponibles. El autor menciona que la variante Auto de rapid-mlx promedió 2,21 pasadas de decodificación por token en 12 peticiones, pero no ofrece cifras de velocidad absolutas.
+- No se documentan requisitos para A100, H100 ni RTX 4090 en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Bucle de inferencia | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Looped-Qwen4-35B-A3B-MLX | 35B totales, ~3B activos | No disponible | Si (capas 12-27, dos pasadas) | Apache 2.0 / MIT | Hugging Face, solo MLX |
-| Qwen4-35B-A3B (base) | 35B totales, ~3B activos | No disponible | No | Apache 2.0 | Hugging Face, multiplataforma |
-| LoopedQwen Next | No disponible | No disponible | Si (diseno de referencia) | No disponible | GitHub |
+| Looped-Qwen4-35B-A3B-MLX (Trained T2) | 35B totales / 3B activos | no disponible | 16/24 Contest Python, 31/32 HumanEvalFix, 19/40 IFEval | Apache 2.0 | Hugging Face (0 descargas) |
+| Titus v2.2 plain T3 | 35B / 3B | no disponible | 11/24 Contest Python, 28/32 HumanEvalFix, 22/40 IFEval | no disponible | Hugging Face (sliderforthewin) |
+| rapid-mlx Adaptive-Looped 4-bit | 35B / 3B | no disponible | 6/8 en pantalla de desarrollo; 2,21 pasadas por token | no disponible | Hugging Face (rapid-mlx) |
+| Loop4-HC v3.0 | 35B / 3B | no disponible | 8/12 en casos de desarrollo; menos tokens en subconjunto de herramientas | no disponible | Hugging Face (0xBakeer) |
+| Filmier-Qwen4-35B-A3B-Looped | 35B / 3B | no disponible | 3/4 en pantalla compartida; 4/4 en reparación Python | no disponible | Hugging Face (ModelsLab) |
 
-La comparativa directa con alternativas de la misma categoria (modelos MoE de ~35B con ~3B activos) no esta disponible en la informacion proporcionada.
+Todas las variantes derivan del mismo modelo base Qwen4-35B-A3B y comparten arquitectura MoE con profundidad recurrente; las diferencias están en el adaptador entrenado y el formato de despliegue.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental sin entrenar: el unico peso no nulo en la inicializacion es el carry de la segunda pasada; no hay garantia de mejora y el piloto no la demuestra de forma general.
-- Muestra de evaluacion muy pequena (16 prompts por tarea, una sola ejecucion), sin intervalos de confianza ni repeticiones.
-- Solo Apple Silicon y MLX: no hay soporte para vLLM, SGLang, llama.cpp ni GPUs NVIDIA sin reimplementar la semantica del bucle.
-- No implementa vision, audio ni MTP nativo.
-- El 3-bit y el 6-bit solo se validaron con un runtime Qwen4 pequeno; el modelo completo solo se evaluo en 4-bit.
-- Riesgo de alucinacion y sesgos: no evaluados en la informacion disponible; se heredan los del base Qwen4-35B-A3B.
-- Idiomas soportados no documentados.
-- Longitud de contexto no documentada.
-- Uso comercial: overlay y base bajo Apache 2.0; el runner bajo MIT. Verificar las condiciones del checkpoint MLX de `mlx-community` antes de desplegar.
-- El rendimiento es aproximadamente el doble de lento con dos pasadas en las tareas medidas, lo que puede no compensar en produccion.
+- Proyecto experimental con 0 descargas y 2 likes: no hay validación independiente de los resultados reportados por el autor.
+- Los benchmarks provienen exclusivamente del propio repositorio y de paneles pequeños (6 a 40 casos), por lo que la significancia estadística es limitada.
+- El adaptador no funciona con el cargador genérico `mlx_lm.load`; requiere runners específicos que apliquen el bucle, lo que complica la integración en producción.
+- La longitud de contexto y los idiomas soportados no están documentados.
+- El repositorio solo contiene el adaptador (0,1 GB); es imprescindible descargar el modelo base Qwen/Qwen4-35B-A3B por separado.
+- Riesgo de alucinación no cuantificado; no hay datos de sesgos conocidos en la información disponible.
+- La licencia Apache 2.0 permite uso comercial, pero la ausencia de evaluación independiente y el carácter experimental desaconsejan su uso en producción sin validación propia.
+- Algunas variantes (Stage2) requieren la tabla n-gram omitida del modelo base, según el autor.
+- El autor advierte que la variante nativa de Strata repite durante el modo de pensamiento, lo que puede afectar a la latencia.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/jayyun98/Looped-Qwen4-35B-A3B-MLX
-- Variante con base 4-bit incluida: https://huggingface.co/jayyun98/Looped-Qwen4-35B-A3B-MLX-4bit
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Checkpoint MLX 3-bit: https://huggingface.co/mlx-community/Qwen4-35B-A3B-3bit-text/tree/4516e87f30a760cf71d80a71b3f36fbdd866242a
-- Checkpoint MLX 4-bit: https://huggingface.co/mlx-community/Qwen4-35B-A3B-4bit-text/tree/a273992c21ffb7ce7fdfd67c360a6497d5bb364f
-- Checkpoint MLX 6-bit: https://huggingface.co/mlx-community/Qwen4-35B-A3B-6bit-text/tree/fecea25b27ab18ee40217e20f1e5277ec10cf472
-- Implementacion MLX LM de Qwen4 (PR): https://github.com/ml-explore/mlx-lm/pull/2140
-- Proyecto de referencia LoopedQwen Next: https://github.com/jasontitus/loopedqwen-next
+- Repositorio principal: https://huggingface.co/jayyun98/Looped-Qwen4-35B-A3B-MLX
+- Variante GGUF: https://huggingface.co/jayyun98/Looped-Qwen4-35B-A3B-GGUF
+- Variante 8-bit MLX: https://huggingface.co/jayyun98/Looped-Qwen4-35B-A3B-MLX-8bit
+- Variante FP8 NVIDIA: https://huggingface.co/jayyun98/Looped-Qwen4-35B-A3B-FP8
+- Variante BF16 NVIDIA: https://huggingface.co/jayyun98/Looped-Qwen4-35B-A3B-BF16
+- Colección de releases: https://huggingface.co/collections/jayyun98/looped-qwen4-35b-a3b-6b1b2aac0967d060769816f8
+- Titus v2.2 T3: https://huggingface.co/sliderforthewin/Looped-Qwen4-35B-A3B/tree/1574631bdf25566d969a65292cc41234da4228c8
+- rapid-mlx 4-bit: https://huggingface.co/rapid-mlx/Adaptive-Looped-Qwen4-35B-A3B-4bit-MLX/tree/94b68597b3085984977f986cbcf6bb1167dbe59b
+- Loop4-HC v3.0: https://huggingface.co/0xBakeer/Loop4-HC-v3.0-Qwen4-35B-A3B/tree/4799cbc439b405d1bed9a0762da4fbe05c8da6c2
+- Filmier: https://huggingface.co/ModelsLab/Filmier-Qwen4-35B-A3B-Looped/tree/4d84724247e2fe51e52bef2375a958ea2e32c4a0
+- Pi T4: https://huggingface.co/xdannys9/Qwen4-35B-A3B-looped-pi-adapted/tree/c6b9c63ae9daff0bae407b4c8ded40632e9c4029
+- Arrosam oMLX: https://huggingface.co/Arrosam/Looped-Qwen4-35B-A3B-oQ6e-mtp-max-context/tree/d12e017f6494bf56e842561b3486f2884565ac08
+- Strata (GGUF de escritorio): https://github.com/Niko1221/Strata/releases/tag/v0.2.28
+- Stage2: https://huggingface.co/jayasuryajsk/Looped-Qwen4-35B-A3B-Stage2/tree/98cc85d779fc877e4511f83cea1ef20167591c13

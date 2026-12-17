@@ -2,117 +2,108 @@
 
 ## Resumen
 
-semsimula-ladder-live-code-d384-l8-none-norc-sr2-k2 (abreviado K2-L8-CODE) es un modelo de lenguaje de investigación desarrollado por el usuario independiente dimitarpg13 dentro de la familia SemSimula, un linaje de modelos conservativos de lenguaje basados en mecánica lagrangiana en lugar de la atención transformer. El modelo genera texto sobre código Python y forma parte de un estudio de ablación de mecanismos (denominado ladder study) que mide qué aporta cada componente arquitectónico al rendimiento final.
+`semsimula-ladder-live-code-d384-l8-none-norc-sr2-k2` (abreviado K2-L8-CODE) es un modelo de lenguaje experimental de tipo "conservative language model" desarrollado por el usuario de Hugging Face dimitarpg13 dentro de la familia SemSimula. No es un transformer: propone un modelo de lenguaje sin atención (attention-free) en el que cada capa avanza los estados de los tokens mediante un paso Δt de un flujo amortiguado de segundo orden en un potencial escalar aprendido, con una formulación de mecánica lagrangiana y geometría riemanniana (métrica de Jacobi, integrador BAOAB). El modelo tiene 50.164.435 parámetros, 8 capas y 2 "pozos" (wells) en el banco de potenciales V_θ.
 
-El modelo resuelve una pregunta experimental concreta: en un modelo conservativo de ocho capas, ¿qué aporta el número de pozos (wells) del banco de potenciales V_θ? K2-L8-CODE entrena con dos pozos en lugar de ocho, manteniendo fijo el tiempo total de integración T = L · Δt = 8. El resultado es un modelo de 50,16 millones de parámetros que alcanza una perplejidad de validación asentada de 5,67 sobre CodeParrot clean, un 5,8 % peor que la variante de ocho pozos (5,35) pero con 26,57 millones de parámetros menos.
+Su relevancia es fundamentalmente de investigación: forma parte de un estudio en escalera (ladder study) pre-registrado que compara, con presupuesto de tokens idéntico, cómo escala la profundidad y el número de pozos del potencial en código Python. La pregunta concreta de esta variante es si, a 8 capas, los seis pozos adicionales del modelo L8-CODE aportan más que duplicar la profundidad. La respuesta declarada por el autor es que sí: K2-L8-CODE obtiene una perplejidad de validación de 5,67 frente a 5,35 de L8-CODE (+5,8%) y 5,48 de L4-CODE (+3,3%), con 26,4 millones de parámetros menos que L8-CODE.
 
-Su relevancia es fundamentalmente metodológica: publica comparaciones emparejadas paso a paso contra modelos hermanos entrenados sobre los mismos lotes, con resultados pre-registrados y monitorización de salud del entrenamiento. No es un modelo orientado a producción, sino una pieza de evidencia en un programa de investigación sobre modelos de lenguaje sin atención y con memoria constante en inferencia.
+Se trata de un artefacto de investigación con licencia CC-BY-4.0, entrenado exclusivamente en inglés sobre Python de CodeParrot, sin benchmarks de tareas downstream publicados más allá de la perplejidad.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de lenguaje conservativo (no transformer, sin atención): flujo dinámico de segundo orden amortiguado en un potencial escalar aprendido, integrado con BAOAB sobre espacio de Fock |
-| Parámetros totales | 50.164.435 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens (bloque de entrenamiento y evaluación) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | inglés (en) |
-| Licencia | CC BY 4.0 |
-| Formato de pesos | PyTorch (librería pytorch; safetensors no confirmado), repositorio de 0,2 GB |
+| Arquitectura | No transformer, attention-free; modelo conservativo basado en potencial escalar con flujo amortiguado de segundo orden (mecánica lagrangiana, métrica de Jacobi, integrador BAOAB), 8 capas, 2 pozos en V_θ |
+| Parametros totales | 50.164.435 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (evaluado con bloques de 512 tokens) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés (en) |
+| Licencia | CC-BY-4.0 |
+| Formato de pesos | PyTorch (librería pytorch; tamaño del repo 0,2 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un modelo conservativo de lenguaje: cada capa avanza los estados de los tokens un paso Δt de un flujo de segundo orden amortiguado en un potencial escalar aprendido V_θ, en lugar de aplicar atención y capas feed-forward. El modelo tiene ocho capas con Δt = 1, de modo que el tiempo total de integración es T = 8. La integración numérica emplea BAOAB (esquema de splitting para dinámica de Langevin) y el formalismo de espacio de Fock. El banco de potenciales V_θ contiene dos pozos (wells) con potencial gaussiano anisotrópico, en lugar de los ocho de la variante L8-CODE. La inferencia es de memoria constante por construcción (attention-free). El entrenamiento usa el checkpoint de fuerza V_φ, que recalcula solo la fuerza de pares en la pasada hacia atrás, sin checkpointing por capa.
+El modelo sustituye el bloque transformer por una dinámica física: cada capa aplica un paso de integración Δt sobre los estados de los tokens bajo un potencial escalar aprendido V_θ, con integración de segundo orden amortiguada (esquema BAOAB) y una formulación completamente conservativa. La colección mantiene fijo el tiempo total de integración T = L · Δt = 8 y lo reparte en más pasos más cortos (8 capas con Δt = 1). El modelo usa una "Fock space" y un potencial gaussiano anisotrópico, y declara inferencia con memoria constante (constant-memory-inference) al no requerir atención sobre toda la secuencia. Esta variante K2 reduce el banco de potenciales de 8 pozos a 2, eliminando 26.567.430 parámetros respecto a L8-CODE.
 
-El entrenamiento consumió exactamente 315.392.000 tokens (19.250 pasos × 32 × 512) sobre CodeParrot clean, con el schedule WSD del ladder durante 16.250 pasos y 3.000 pasos adicionales al learning rate mínimo. Se usaron los mismos lotes que SO-CODE, L4-CODE y L8-CODE con semilla 0, lo que permite evaluaciones emparejadas paso a paso. La ejecución duró 19,0 horas en una sesión (3,5 s por paso), con pico de memoria de 35,0 GB en entrenamiento y 51,6 GB en evaluación, sin normas de gradiente no finitas en ningún paso registrado (frente a 34 de 45 en L8-CODE entre los pasos 1.400 y 3.600), mediana de norma de gradiente de 0,38 tras el paso 2.000 y monitor de fugas SCAF limpio en las 4 auditorías. No se registró ningún brazo pre-registrado.
+El entrenamiento se realizó sobre exactamente 315.392.000 tokens (19.250 pasos × 32 × 512) del dataset `codeparrot/codeparrot-clean-train` (Python), con el mismo schedule WSD de la escalera (16.250 pasos + 3.000 pasos al learning rate mínimo), semilla 0 y los mismos lotes que SO-CODE, L4-CODE y L8-CODE, de modo que las evaluaciones son emparejadas paso a paso. La ejecución duró 19,0 horas en una sesión, con 35,0 GB de pico de memoria en entrenamiento y 51,6 GB en evaluación, sin normas de gradiente no finitas y con el monitor de fugas SCAF limpio en las 4 auditorías. No se registró pre-registro formal (el brazo se configuró el 2026-11-02 y se lanzó antes de escribir las llamadas).
 
 ## Capacidades
 
-- Generación de texto y código Python: modelado de lenguaje autorregresivo sobre bloques de 512 tokens.
-- Razonamiento de código a nivel de modelado estadístico, sin entrenamiento específico de instrucciones ni de razonamiento multi-paso.
-- No soporta tool calling ni function calling (no se menciona en la model card).
-- No soporta agentes ni razonamiento multi-paso explícito.
-- Capacidad multilingüe limitada al inglés (idioma declarado: en).
-- Sin modo de pensamiento, visión ni audio.
-- Inferencia con memoria constante, propiedad estructural de la arquitectura.
-- No dispone de plantilla de chat ni de ajuste por instrucciones.
+- Generación de texto autoregresiva en inglés, orientada a código Python.
+- Modelado de lenguaje con perplejidad de validación de 5,67 en bloques de 512 tokens sobre CodeParrot clean.
+- Inferencia con memoria constante (sin mecanismo de atención), lo que en principio permite secuencias largas sin crecimiento cuadrático de memoria.
+- No se declara soporte de tool calling ni de function calling.
+- No se declara soporte de agentes ni de razonamiento multi-paso.
+- No se declara modo de pensamiento (thinking), visión ni audio.
+- Capacidad multilingüe: no disponible (solo inglés).
 
 ## Casos de uso
 
-- Investigación sobre arquitecturas sin atención: el modelo sirve como punto de datos controlado para estudiar si los mecanismos conservativos escalan con la profundidad y con el número de pozos del potencial, manteniendo fijo el tiempo de integración T = 8.
-- Ablación de mecanismos reproducibles: dado que comparte lotes y semilla con SO-CODE, L4-CODE y L8-CODE, permite comparaciones emparejadas paso a paso sin ruido de datos, útil para validar metodologías de evaluación de arquitecturas.
-- Estudio de eficiencia de parámetros: con 50,16 M de parámetros frente a los 76,73 M de L8-CODE, sirve para analizar la curva de compromiso entre capacidad (pozos) y tamaño del modelo en una tarea de código.
-- Benchmarking de modelos de lenguaje conservativos: su perplejidad de 5,67 sobre CodeParrot clean (primeros 2 M de tokens de validación) proporciona una referencia pública para futuros modelos de la familia.
-- Enseñanza de mecánica lagrangiana aplicada a aprendizaje automático: el modelo ilustra de forma ejecutable cómo un flujo de segundo orden en un potencial aprendido puede sustituir a la atención.
-- Reproducción de experimentos de física informada: los detalles de entrenamiento (BAOAB, espacio de Fock, métrica de Jacobi, geodésicas riemannianas) permiten replicar el pipeline en entornos de investigación con recursos moderados.
-- Evaluación de estabilidad de entrenamiento: la ausencia de gradientes no finitos frente a L8-CODE lo convierte en un caso de estudio sobre la relación entre número de pozos y salud del entrenamiento.
+- Investigación en arquitecturas alternativas al transformer: el modelo sirve como punto de comparación controlado (mismo presupuesto de tokens, misma semilla, mismos lotes) frente a GPT-2 emparejado y frente a las variantes de 2, 4 y 8 capas de la escalera, para estudiar cómo la profundidad y el número de pozos afectan a la perplejidad.
+- Estudio de ablación de mecanismos: al reducir el banco de potenciales de 8 a 2 pozos con todo lo demás constante, permite aislar la contribución de los pozos al rendimiento (+5,8% de perplejidad a 8 capas).
+- Experimentos de modelos de lenguaje basados en energía y física informada: utilizable como base para probar formulaciones lagrangianas, integradores BAOAB y métricas riemannianas en tareas de modelado de código.
+- Prototipado de autocompletado de Python en entornos de investigación: con perplejidad 5,67 sobre código Python, puede emplearse para generar continuaciones de fragmentos en experimentos internos, siempre que no se requiera calidad de producción.
+- Evaluación de inferencia con memoria constante: útil para medir latencia y consumo de memoria en secuencias largas sin atención, comparándolo con transformers de tamaño similar.
+- Reproducción de resultados de la escalera: los pesos permiten recalcular las evaluaciones emparejadas por paso y verificar las diferencias en nats reportadas (por ejemplo, +0,056 nats frente a L8-CODE en los pasos 16.000–19.000).
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor (no verificados, `verified: false`):
-
-| Modelo | Capas | Pozos | Parámetros | Perplejidad asentada | Frente a L8-CODE |
+| Modelo | Capas | Pozos | Parámetros | Perplejidad (settled) | Diferencia frente a L8-CODE |
 |---|---:|---:|---:|---:|---:|
-| SO-CODE | 2 | 8 | 76.572.109 | 6,00 | +12,0 % |
-| L4-CODE | 4 | 8 | 76.625.361 | 5,48 | +2,4 % |
+| SO-CODE | 2 | 8 | 76.572.109 | 6,00 | +12,0% |
+| L4-CODE | 4 | 8 | 76.625.361 | 5,48 | +2,4% |
 | L8-CODE | 8 | 8 | 76.731.865 | 5,35 | — |
-| K2-L8-CODE (este modelo) | 8 | 2 | 50.164.435 | 5,67 | +5,8 % |
-| GPT-2 emparejado (no en el Hub) | 8 | — | no disponible | 4,96 | −7,4 % |
+| K2-L8-CODE (este modelo) | 8 | 2 | 50.164.435 | 5,67 | +5,8% |
+| GPT-2 emparejado (no en el Hub) | 8 | — | — | 4,96 | −7,4% |
 
-La perplejidad asentada de 5,67 es la media de las perplejidades logarítmicas de las evaluaciones en los pasos 18.000, 18.500 y 19.000 (5,56, 5,68 y 5,76); el mejor valor es 5,56 en el paso 18.000. La evaluación se realiza a bloque 512 sobre los primeros 2 M de tokens de los ficheros de validación de CodeParrot, con partición a nivel de fichero.
+La métrica es la perplejidad de validación en bloque de 512 tokens sobre los primeros 2M de tokens de los ficheros de validación de CodeParrot (split a nivel de fichero). El valor "settled" de este modelo es 5,67 (media de las perplejidades logarítmicas de las evaluaciones en los pasos 18.000, 18.500 y 19.000: 5,56, 5,68 y 5,76); el mejor valor es 5,56 en el paso 18.000. Todos los resultados son declarados por el autor y no están verificados (`verified: false`).
 
-Diferencias emparejadas por paso (nats, K2-L8-CODE menos el otro modelo, con desviación típica de las diferencias por evaluación):
+Diferencias emparejadas por paso (nats, K2-L8-CODE menos el otro modelo, con desviación estándar de las diferencias por evaluación):
 
 | Pasos | Frente a L8-CODE | Frente a L4-CODE | Frente a SO-CODE |
 |---|---:|---:|---:|
-| 2.000–4.000 (5 evals) | −0,340 (DT 0,074) | +0,021 (DT 0,013) | −0,272 (DT 0,064) |
-| 8.000–13.000 (11 evals) | +0,028 (DT 0,014) | +0,029 (DT 0,004) | −0,070 (DT 0,009) |
-| 16.000–19.000 (7 evals) | +0,056 (DT 0,002) | +0,032 (DT 0,002) | −0,056 (DT 0,003) |
-
-La brecha frente a ocho pozos se abre durante la decaída del learning rate y se mantiene: +0,027 nats en el paso 10.000, +0,045 en el 13.000, +0,054 en el 16.000 y +0,056 con DT de 0,0015 en los últimos 3.000 pasos. Los seis pozos adicionales valen 0,056 nats a ocho capas, mientras que duplicar de cuatro a ocho capas con ocho pozos vale 0,024 nats.
+| 2.000–4.000 (5 evals) | −0,340 (SD 0,074) | +0,021 (SD 0,013) | −0,272 (SD 0,064) |
+| 8.000–13.000 (11 evals) | +0,028 (SD 0,014) | +0,029 (SD 0,004) | −0,070 (SD 0,009) |
+| 16.000–19.000 (7 evals) | +0,056 (SD 0,002) | +0,032 (SD 0,002) | −0,056 (SD 0,003) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 0,2 GB y el modelo tiene 50,16 M de parámetros, por lo que en fp32 ocuparía aproximadamente 0,2 GB de pesos y en fp16 unos 0,1 GB, más activaciones del integrador de 512 tokens.
-- VRAM en entrenamiento: pico de 35,0 GB; pico de 51,6 GB en evaluación, según el autor.
-- GPU recomendadas: no especificadas; por el pico de memoria en evaluación, se requiere al menos una GPU de 48 GB (A100 40 GB no bastaría para evaluación; A100 80 GB o H100 sí).
-- Cabe en GPU de consumo: sí para inferencia, dado el tamaño reducido de los pesos; no para reproducir el entrenamiento o la evaluación completos con los picos declarados.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; la arquitectura no transformer hace improbable el soporte directo en estos motores. El despliegue natural es PyTorch con el código del autor.
-- Latencia y throughput: no disponible. El autor reporta 3,5 s por paso de entrenamiento (lote de 32 × 512) con el checkpoint de fuerza V_φ.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repo pesa 0,2 GB y el modelo tiene 50,16M de parámetros, por lo que en fp32 ocuparía aproximadamente 0,2 GB de pesos y en fp16/bf16 unos 0,1 GB, más el estado de activaciones (no publicado).
+- GPU recomendadas: no disponible. El entrenamiento usó 35,0 GB de pico y la evaluación 51,6 GB, lo que implica GPUs de clase A100/H100 de 40–80 GB para reproducir el entrenamiento; para inferencia pura, un modelo de 50M de parámetros cabe holgadamente en cualquier GPU consumer.
+- Cabe en GPU consumer: sí, por tamaño de pesos (RTX 4090, RTX 3090, RTX 3060 o incluso GPUs de 4–8 GB), siempre que se implemente el flujo de integración en PyTorch.
+- Opciones de despliegue: no se declara compatibilidad con vLLM, llama.cpp, Ollama ni TGI; la librería es PyTorch pura y la arquitectura no es transformer, por lo que estos motores estándar no la soportan sin adaptación.
+- Latencia y throughput: no disponibles. Como referencia de entrenamiento, 3,5 s por paso con 32 × 512 tokens y checkpoint de fuerza V_φ.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Perplejidad (CodeParrot) | Licencia | Disponibilidad |
-|---|---:|---:|---:|---|---|
-| K2-L8-CODE (este) | 50,16 M | 512 | 5,67 | CC BY 4.0 | Hugging Face |
-| L8-CODE | 76,73 M | 512 | 5,35 | CC BY 4.0 | Hugging Face |
-| L4-CODE | 76,63 M | 512 | 5,48 | CC BY 4.0 | Hugging Face |
-| SO-CODE | 76,57 M | 512 | 6,00 | CC BY 4.0 | Hugging Face |
-| GPT-2 emparejado | 14,2 M fuera de embeddings | no disponible | 4,96 | no disponible | no disponible (no en el Hub) |
+| Modelo | Arquitectura | Parámetros | Contexto | Perplejidad (CodeParrot valid) | Licencia |
+|---|---|---:|---|---:|---|
+| K2-L8-CODE (este) | Conservativa, 8 capas, 2 pozos | 50,16M | No disponible (eval. 512) | 5,67 | CC-BY-4.0 |
+| L8-CODE | Conservativa, 8 capas, 8 pozos | 76,73M | No disponible (eval. 512) | 5,35 | CC-BY-4.0 |
+| L4-CODE | Conservativa, 4 capas, 8 pozos | 76,63M | No disponible (eval. 512) | 5,48 | CC-BY-4.0 |
+| GPT-2 emparejado | Transformer | No disponible (14,2M fuera de embeddings) | No disponible | 4,96 | No disponible (no en el Hub) |
 
-La comparación relevante dentro de la familia es la de K2-L8-CODE frente a L8-CODE: elimina seis pozos y 26,57 M de parámetros a cambio de 0,32 puntos de perplejidad. Frente al GPT-2 emparejado, el modelo conservativo sigue un 7,4 % por detrás en perplejidad, aunque con una arquitectura sin atención y memoria constante en inferencia.
+La comparativa se limita a la propia escalera del autor y al GPT-2 emparejado citado en la model card; no se dispone de datos de otros modelos de código comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación: no está ajustado por instrucciones ni alineado; no debe usarse como asistente conversacional.
-- Perplejidad de validación de 5,67, un 7,4 % peor que el GPT-2 emparejado y un 5,8 % peor que L8-CODE; el autor reconoce que el modelo conservativo sigue por detrás del transformer de referencia.
-- Contexto limitado a 512 tokens, insuficiente para la mayoría de aplicaciones de producción con documentos largos.
-- Solo inglés; sin capacidades multilingües declaradas.
-- Riesgo de alucinación no evaluado; no hay datos de benchmarks de generación, razonamiento ni código funcional más allá de la perplejidad.
-- Sin soporte documentado de tool calling, agentes ni plantillas de chat.
-- Licencia CC BY 4.0: permite uso comercial con atribución, pero el modelo no está validado para producción y su autor no ofrece garantías.
-- Los resultados de benchmarks están declarados por el autor y no verificados (`verified: false`); las comparaciones emparejadas dependen de los mismos lotes y semilla y no se han replicado de forma independiente.
-- La arquitectura no transformer implica que las herramientas estándar (vLLM, llama.cpp, Ollama, TGI) probablemente no lo soporten sin trabajo de adaptación.
-- El entrenamiento requirió 35 GB de VRAM y la evaluación 51,6 GB, lo que limita la reproducción a hardware de gama alta.
-- El brazo no se pre-registró (el autor indica que se configuró el 2026-11-02 y se lanzó antes de escribir las llamadas), lo que reduce el rigor metodológico frente a otros brazos de la colección.
+- Es un artefacto de investigación: no hay benchmarks downstream (HumanEval, MBPP, MMLU, GSM8K) publicados, solo perplejidad.
+- La perplejidad declarada no está verificada (`verified: false`) y procede del propio autor.
+- El modelo queda un 7,4% por detrás del GPT-2 emparejado en perplejidad (5,67 frente a 4,96), por lo que no es competitivo en calidad frente a transformers estándar del mismo presupuesto.
+- Solo soporta inglés y está entrenado exclusivamente en Python de CodeParrot; el rendimiento en otros lenguajes o dominios no está caracterizado.
+- No se declara soporte de tool calling, agentes ni modo de pensamiento; no es apto para pipelines de agentes sin trabajo adicional.
+- La arquitectura no es transformer, por lo que no es directamente compatible con motores de inferencia habituales (vLLM, TGI, llama.cpp, Ollama) y requiere código PyTorch específico.
+- Riesgo de alucinación: no evaluado; al ser un modelo de 50M de parámetros entrenado en 315M de tokens, la generación libre de código será limitada.
+- Licencia CC-BY-4.0: permite uso comercial con atribución, pero el modelo no está pensado ni validado para producción.
+- La longitud de contexto efectiva no está documentada; las evaluaciones se hicieron en bloques de 512 tokens.
+- No hay pre-registro formal del experimento, aunque el autor indica que el brazo se configuró y lanzó antes de escribir las llamadas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dimitarpg13/semsimula-ladder-live-code-d384-l8-none-norc-sr2-k2
-- Colección depth-on-code (Gen 3): https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-depth-on-code-6ae76925374cab20b1cb7d5e
-- Modelo L8-CODE: https://huggingface.co/dimitarpg13/semsimula-ladder-live-code-d384-l8-none-norc-sr2
-- Modelo L4-CODE: https://huggingface.co/dimitarpg13/semsimula-ladder-live-code-d384-l4-none-norc-sr2
-- Modelo SO-CODE (2 capas): https://huggingface.co/dimitarpg13/semsimula-ladder-live-code-d384-l2-none-norc-sr2
-- Dataset CodeParrot clean (train): https://huggingface.co/datasets/codeparrot/codeparrot-clean-train
-- Dataset CodeParrot clean (valid): https://huggingface.co/datasets/codeparrot/codeparrot-clean-valid
+- Colección "depth-on-code" (Gen 3): https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-depth-on-code-6ae76925374cab20b1cb7d5e
+- SO-CODE (2 capas, 8 pozos): https://huggingface.co/dimitarpg13/semsimula-ladder-live-code-d384-l2-none-norc-sr2
+- L4-CODE (4 capas, 8 pozos): https://huggingface.co/dimitarpg13/semsimula-ladder-live-code-d384-l4-none-norc-sr2
+- L8-CODE (8 capas, 8 pozos): https://huggingface.co/dimitarpg13/semsimula-ladder-live-code-d384-l8-none-norc-sr2
+- Dataset de entrenamiento: https://huggingface.co/datasets/codeparrot/codeparrot-clean-train
+- Dataset de validación: https://huggingface.co/datasets/codeparrot/codeparrot-clean-valid

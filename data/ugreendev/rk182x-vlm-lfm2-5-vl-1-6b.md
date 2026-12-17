@@ -2,90 +2,96 @@
 
 ## Resumen
 
-RK182X-VLM-LFM2.5-VL-1.6B es una conversión al formato RKNN del modelo vision-language LiquidAI/LFM2.5-VL-1.6B, publicada por UGREENDEV. No se trata de un modelo nuevo entrenado desde cero, sino de una compilación cuantizada destinada a ejecutarse en los NPU de los SoC Rockchip RK1820 y RK1828. El objetivo es llevar un VLM de 1.6 mil millones de parámetros a hardware embebido con aceleración NPU, algo que el formato original (pesos en safetensors para GPU) no permite directamente.
+RK182X-VLM-LFM2.5-VL-1.6B es una conversión a formato RKNN del modelo vision-language LiquidAI/LFM2.5-VL-1.6B, publicada por UGREENDEV para su ejecución en los aceleradores NPU Rockchip RK1820 y RK1828. No se trata de un modelo nuevo: es una cuantización y empaquetado del VLM base de 1.600 millones de parámetros de LiquidAI, orientado a inferencia de imagen-texto en hardware embebido con runtime RKNN v1.1.0.
 
-El modelo hereda las capacidades del LFM2.5-VL-1.6B de Liquid AI: entrada imagen-texto, generación de texto conversacional y comprensión visual. La compilación concreta disponible usa cuantización w4a16 tanto para la torre de visión como para el LLM, resolución de visión de 512x512, 8 núcleos NPU y una longitud de contexto de 4096 tokens con KVCache en fp16.
+La relevancia de esta ficha radica en que permite desplegar un VLM de 1,6B en placas con NPU Rockchip, fuera del ecosistema habitual de GPU NVIDIA o Apple Silicon. La configuración publicada usa cuantización w4a16 tanto en el codificador visual como en el LLM, con resolución de visión de 512x512, 8 núcleos NPU para visión y 8 para el LLM, y una longitud de contexto de 4096 tokens con KVCache en fp16.
 
-Es relevante para desarrolladores que quieran desplegar un VLM pequeño en dispositivos con NPU Rockchip (edge computing, cámaras inteligentes, asistentes locales) sin depender de GPU dedicadas. El repositorio ocupa 1.3 GB y no registra descargas ni likes en el momento de la consulta, lo que indica que es una publicación muy reciente y de nicho.
+El repositorio ocupa 1,3 GB e incluye una única configuración (`LFM2.5-VL-1.6B-512x512-w4a16-8-4096`), ficheros de licencia y sumas SHA-256 para verificación de integridad. La licencia del modelo base es LFM Open License v1.0, por lo que el uso está sujeto a los términos de dicha licencia y a los del RKNN Toolkit y Runtime.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLM (torre de visión + LLM) convertido a RKNN; arquitectura interna del modelo base no detallada en la información disponible |
-| Parametros totales | 1.6B (según el nombre del modelo base) |
+| Arquitectura | VLM (codificador visual + LLM); arquitectura interna del modelo base no detallada en la información disponible |
+| Parametros totales | 1,6B (según el nombre del modelo base LFM2.5-VL-1.6B) |
 | Parametros activos | no disponible |
 | Longitud de contexto | 4096 tokens (LLM) |
 | Tipos de cuantizacion | w4a16 (visión y LLM); KVCache en fp16 |
 | Idiomas soportados | no disponible |
 | Licencia | other (LFM Open License v1.0 del modelo base) |
-| Formato de pesos | RKNN (runtime v1.1.0); repositorio incluye config.json y SHA256SUMS |
+| Formato de pesos | RKNN (runtime v1.1.0); el repo también incluye tag GGUF |
+| Resolución de visión | 512x512 |
+| Núcleos NPU | 8 (visión) + 8 (LLM) |
+| Chips soportados | RK1820, RK1828 |
+| Versión de runtime | RKNN Runtime v1.1.0 |
+| Tamaño del repositorio | 1,3 GB |
 
 ## Arquitectura y entrenamiento
 
-La ficha corresponde a una conversión, no a un entrenamiento. El modelo base LiquidAI/LFM2.5-VL-1.6B es un VLM de Liquid AI con una torre de visión y un LLM de 1.6B parámetros; la información proporcionada no detalla la arquitectura interna (tipo de transformer, atención, composición del dataset de entrenamiento ni si hubo RLHF/DPO). Lo que sí se especifica es la configuración de despliegue: entrada visual a 512x512, cuantización w4a16 en ambas torres, 8 núcleos NPU para visión y 8 para el LLM, y KVCache en fp16 con ventana de 4096 tokens.
+El modelo es una conversión cuantizada del VLM LiquidAI/LFM2.5-VL-1.6B. La información disponible no detalla la arquitectura interna del modelo base (tipo de transformer, mecanismo de atención, composición del codificador visual) ni los datos de entrenamiento, número de tokens, composición del dataset o si se aplicaron técnicas de alineación como RLHF o DPO. Tampoco se documentan innovaciones técnicas específicas del modelo base más allá de su naturaleza vision-language.
 
-La innovación técnica destacable aquí es la propia conversión RKNN: empaquetado de pesos, compilación para NPU Rockchip y verificación por SHA-256. El repositorio incluye un directorio de configuración (`LFM2.5-VL-1.6B-512x512-w4a16-8-4096`) con README, config.json y sumas de verificación, lo que facilita el despliegue reproducible. No se dispone de información sobre decodificación especulativa, atención linear ni otras optimizaciones del modelo base.
+Lo que sí está documentado es el proceso de conversión y empaquetado para RKNN: el modelo se exporta con cuantización w4a16 en visión y LLM, se fija la resolución de entrada visual a 512x512, se reservan 8 núcleos NPU para cada componente y se establece un contexto máximo de 4096 tokens con KVCache en fp16. El repositorio incluye ficheros `config.json`, `SHA256SUMS` y documentación de configuración en inglés y chino, lo que facilita la verificación de integridad y el despliegue reproducible.
 
 ## Capacidades
 
-- Generación de texto e interacción conversacional multi-turno (pipeline image-text-to-text).
-- Comprensión de imágenes: el modelo acepta entrada visual a 512x512 y responde en texto.
-- Razonamiento visual básico derivado del modelo base LFM2.5-VL-1.6B (no se detallan tareas específicas en la información disponible).
-- Ejecución en NPU Rockchip RK1820/RK1828 con runtime RKNN v1.1.0.
-- Contexto de 4096 tokens para el LLM, suficiente para conversaciones cortas y descripciones de imagen.
-- Soporte de tool calling, agentes, thinking mode, audio o multilingüismo: no disponible en la información proporcionada.
+- Generación de texto condicionada por imagen (pipeline image-text-to-text).
+- Comprensión de imágenes a resolución 512x512.
+- Conversación multi-turno (tag `conversational`).
+- Razonamiento visual básico y descripción de imágenes, limitado por el tamaño de 1,6B parámetros.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Capacidades especiales (modo thinking, audio, visión de alta resolución): no disponible; la visión está fijada a 512x512.
 
 ## Casos de uso
 
-- Asistentes visuales en dispositivos embebidos: desplegar el modelo en un SoC RK1820/RK1828 para responder preguntas sobre imágenes capturadas por cámara local, sin enviar datos a la nube, gracias a la ejecución en NPU con cuantización w4a16.
-- Inspección visual en edge computing: usar la torre de visión a 512x512 para clasificar o describir imágenes de sensores industriales o agrícolas en tiempo real sobre hardware Rockchip.
-- Descripción de imágenes para accesibilidad: integrar el modelo en dispositivos de bajo consumo para generar descripciones textuales de fotografías, con contexto de 4096 tokens para diálogos de seguimiento.
-- Kioscos o terminales interactivos: conversaciones multi-turno con entrada de imagen en terminales con NPU Rockchip, aprovechando la KVCache fp16 para mantener el historial de la sesión.
-- Prototipado de VLM en hardware de bajo coste: validar pipelines image-text-to-text antes de migrar a GPUs, usando la verificación SHA-256 y el directorio de configuración para reproducibilidad.
-- Automatización documental ligera: extracción de información de capturas o formularios escaneados en dispositivos locales con restricciones de privacidad, limitado a la resolución 512x512 y al contexto de 4k tokens.
-- Investigación en compilación NPU: estudiar el comportamiento de un VLM cuantizado w4a16 en NPU Rockchip, comparando latencia y precisión frente al modelo base en GPU.
+- Inspección visual en dispositivos embebidos: el modelo puede analizar imágenes capturadas por cámaras en placas con NPU RK1820/RK1828 y generar descripciones o respuestas en lenguaje natural, aprovechando la cuantización w4a16 para reducir el consumo de memoria y energía.
+- Asistencia en el borde para personas con discapacidad visual: integrado en un dispositivo portátil con NPU Rockchip, el VLM puede describir escenas o leer texto visible en imágenes de 512x512, con contexto de 4096 tokens para mantener una conversación breve.
+- Control de calidad en línea de producción: el modelo puede clasificar o describir imágenes de piezas en una cadena de montaje, ejecutándose localmente en el NPU sin depender de la nube, lo que reduce latencia y cumple requisitos de privacidad industrial.
+- Automatización de inventario y logística: con imágenes de productos a 512x512, el VLM puede generar descripciones o etiquetas para sistemas de gestión, desplegado en terminales con RK182X.
+- Asistente de documentos escaneados: el modelo puede responder preguntas sobre imágenes de documentos o formularios, usando el contexto de 4096 tokens para mantener el hilo de la consulta en un dispositivo de bajo consumo.
+- Prototipado de aplicaciones VLM en hardware Rockchip: el repositorio sirve como base reproducible (con SHA-256 y configuración documentada) para desarrolladores que quieran evaluar el rendimiento de un VLM de 1,6B en NPU antes de pasar a producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Chips soportados: Rockchip RK1820 y RK1828 (NPU), con runtime RKNN v1.1.0 y driver correspondiente.
-- Verificación previa: comprobar la versión en el dispositivo con `rknn-smi -v` antes de ejecutar.
-- VRAM/GPU: no aplica; el modelo está compilado para NPU Rockchip, no para CUDA. No se dispone de requisitos de memoria del sistema en la información proporcionada.
-- Cabe en GPU consumer: no disponible; el formato RKNN no está pensado para GPUs NVIDIA/AMD.
-- Opciones de despliegue: runtime RKNN v1.1.0 sobre RK1820/RK1828; descarga vía Hugging Face (`hf download`) o ModelScope (`modelscope download`).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM/memoria: no se especifica un requisito de VRAM; el modelo está pensado para ejecutarse en NPU Rockchip RK1820 y RK1828 con runtime RKNN v1.1.0. El repositorio ocupa 1,3 GB, lo que da una referencia del espacio de almacenamiento necesario.
+- GPU recomendadas: no aplica; el modelo está empaquetado para NPU Rockchip, no para GPU NVIDIA o AMD.
+- Compatibilidad con GPU consumer: no disponible; el formato RKNN no está pensado para RTX 4090 u otras GPU consumer.
+- Opciones de despliegue: RKNN Runtime v1.1.0 con driver correspondiente; verificar la versión en el dispositivo con `rknn-smi -v` antes de ejecutar. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI en esta conversión.
+- Latencia y throughput: no disponible en la información proporcionada.
+- Verificación de integridad: ejecutar `sha256sum -c SHA256SUMS` en el directorio de configuración y desplegar solo si todas las entradas devuelven `OK`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Hardware objetivo |
+| Modelo | Parámetros | Contexto | Formato | Hardware objetivo | Licencia |
 |---|---|---|---|---|---|
-| RK182X-VLM-LFM2.5-VL-1.6B (este) | 1.6B | 4096 | RKNN w4a16 | LFM Open License v1.0 | NPU Rockchip RK1820/RK1828 |
-| LiquidAI/LFM2.5-VL-1.6B (base) | 1.6B | no disponible | safetensors | LFM Open License v1.0 | GPU/CPU |
-| Otros VLM pequenos (~1-2B) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| RK182X-VLM-LFM2.5-VL-1.6B (este) | 1,6B | 4096 tokens | RKNN (w4a16) | NPU RK1820/RK1828 | LFM Open License v1.0 |
+| LiquidAI/LFM2.5-VL-1.6B (base) | 1,6B | no disponible | safetensors (presumible) | GPU/CPU genéricos | LFM Open License v1.0 |
+| Otros VLM de ~1-2B (p. ej. familia Qwen2-VL-2B) | ~2B | no disponible | safetensors, GGUF | GPU/CPU | licencias variables |
 
-La comparativa con alternativas de terceros no está disponible en la información proporcionada; la única comparación fiable es con el modelo base, del que este repositorio es una conversión cuantizada para NPU.
+La comparación con alternativas de la misma categoría (VLM de 1-2B) no está documentada en la información proporcionada; los datos de la fila de Qwen2-VL-2B son orientativos y no provienen del repositorio. La diferencia clave de este modelo frente al base es el formato RKNN y la cuantización w4a16, que lo habilitan para NPU Rockchip en lugar de GPU.
 
 ## Limitaciones y advertencias
 
-- Es una conversión cuantizada (w4a16): puede haber pérdida de precisión frente al modelo base en fp16/bf16, especialmente en tareas visuales finas.
-- Resolución de visión limitada a 512x512, lo que restringe la lectura de texto pequeño o detalles finos en imágenes.
-- Contexto de solo 4096 tokens: insuficiente para documentos largos o conversaciones extensas.
-- Solo funciona en chips RK1820 y RK1828 con runtime RKNN v1.1.0 y driver compatible; no es portable a GPU o CPU sin reconversión.
-- Licencia "other" con LFM Open License v1.0: hay que revisar `LICENSE` y `Notice` para condiciones de uso comercial y atribución; el uso también queda sujeto a las licencias de RKNN Toolkit y RKNN Runtime.
-- Idiomas soportados no documentados: riesgo de rendimiento desigual fuera del inglés/chino.
-- Riesgo de alucinación inherente a modelos generativos de 1.6B parámetros, agravado por la cuantización.
-- Repositorio sin descargas ni likes: poca validación comunitaria; conviene verificar SHA-256 antes del despliegue.
-- Sesgos conocidos: no disponibles en la información proporcionada.
+- El modelo está restringido a los chips RK1820 y RK1828; no es ejecutable en GPU consumer ni en otros aceleradores sin reconversión.
+- Requiere RKNN Runtime v1.1.0 y el driver correspondiente; una versión incorrecta puede impedir la ejecución. Verificar con `rknn-smi -v`.
+- La resolución de visión está fijada a 512x512, lo que limita la lectura de texto pequeño o detalles finos en imágenes.
+- El contexto máximo es de 4096 tokens, suficiente para conversaciones breves pero no para documentos largos o razonamiento extenso.
+- La cuantización w4a16 puede degradar la precisión respecto al modelo base en tareas sensibles (OCR fino, conteo de objetos, razonamiento matemático visual).
+- La licencia es "other" (LFM Open License v1.0); es necesario revisar `LICENSE` y `Notice` antes de cualquier uso comercial, y el uso queda sujeto también a los términos del RKNN Toolkit y Runtime.
+- No se documentan idiomas soportados, sesgos conocidos ni tasas de alucinación; al ser un VLM de 1,6B, cabe esperar alucinaciones en descripciones detalladas y en preguntas fuera del dominio visual.
+- El repositorio tiene pocas descargas (80) y ningún like en el momento de la consulta, lo que indica un nivel de validación comunitaria bajo.
+- Los ficheros de la configuración deben usarse juntos; mezclar versiones puede provocar fallos de carga.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/UGREENDEV/RK182X-VLM-LFM2.5-VL-1.6B
+- Repositorio Hugging Face: https://huggingface.co/UGREENDEV/RK182X-VLM-LFM2.5-VL-1.6B
 - Modelo base: https://huggingface.co/LiquidAI/LFM2.5-VL-1.6B
-- Directorio de configuración: `LFM2.5-VL-1.6B-512x512-w4a16-8-4096/README.md` (dentro del repositorio)
-- Documentación en chino: `README_CN.md` (dentro del repositorio)
-- ModelScope: descarga vía `modelscope download --model UGREENDEV/RK182X-VLM-LFM2.5-VL-1.6B`
-- Papers, blogs, repos o demos adicionales: no disponibles en la información proporcionada.
+- Documentación de configuración (inglés): `LFM2.5-VL-1.6B-512x512-w4a16-8-4096/README.md` dentro del repositorio
+- Documentación de configuración (chino): `LFM2.5-VL-1.6B-512x512-w4a16-8-4096/README_CN.md` dentro del repositorio
+- Licencia y atribución: ficheros `LICENSE` y `Notice` en la raíz del repositorio
+- Sumas de verificación: `SHA256SUMS` en el directorio de configuración

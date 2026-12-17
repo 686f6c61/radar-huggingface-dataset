@@ -2,87 +2,77 @@
 
 ## Resumen
 
-Khmer Spark-TTS es un checkpoint ajustado (fine-tuned) del modelo Spark-TTS, un sistema de sintesis de voz (text-to-speech) basado en un modelo de lenguaje. Lo publica el usuario rith2005 en Hugging Face y esta orientado especificamente a la generacion de audio a partir de texto en jemer (khmer). El repositorio contiene el modelo de lenguaje ajustado, su configuracion y el tokenizer; el decodificador de audio BiCodec de Spark-TTS se descarga por separado desde el repositorio `unsloth/Spark-TTS-0.5B`.
+Khmer Spark-TTS es un checkpoint de ajuste fino (fine-tuning) del modelo Spark-TTS orientado a la síntesis de voz (text-to-speech) a partir de texto en jemer (khmer). Lo publica el usuario rith2005 en Hugging Face y está pensado para inferencia local en CPU mediante una aplicación Docker alojada en un repositorio de GitHub del propio autor.
 
-La relevancia de este checkpoint es acotada: se trata de un artefacto de investigacion preparado para inferencia local en CPU mediante una aplicacion Docker alojada en un repositorio de GitHub del propio autor. La model card indica explicitamente que no se hacen afirmaciones sobre la calidad en benchmarks ni sobre la cobertura general del jemer, y que falta anadir la licencia y los detalles de evaluacion antes de publicar el repositorio de forma definitiva.
+El modelo se apoya en la arquitectura de Spark-TTS, un sistema TTS basado en un backbone tipo Qwen2 (según los tags del repositorio) con un decodificador de audio BiCodec que se descarga por separado desde `unsloth/Spark-TTS-0.5B`. El repositorio pesa 2,0 GB y los metadatos del Hub indican 506.634.112 parámetros en los pesos.
 
-El modelo parte de la arquitectura de Spark-TTS (modelo de lenguaje de aproximadamente 0,5B parametros con decodificador BiCodec), aunque el tamano exacto del checkpoint ajustado no se especifica en la informacion disponible. El repositorio tiene un tamano de 0,0 GB y no registra descargas ni likes en el momento de la consulta.
+Es relevante porque el jemer es un idioma con escaso soporte en sistemas TTS de código abierto, y este checkpoint representa un intento de adaptar un modelo TTS moderno a ese idioma. No obstante, la model card advierte explícitamente de que los pesos del checkpoint ajustado y los ficheros del tokenizer todavía no se han subido al repositorio, por lo que el modelo no es utilizable tal cual en el momento de redactar esta ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Spark-TTS (modelo de lenguaje + decodificador de audio BiCodec) |
-| Parametros totales | no disponible (el checkpoint base Spark-TTS-0.5B tiene 0,5B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | jemer (khmer) |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (la model card menciona modelo de lenguaje, configuracion y tokenizer; no detalla el formato) |
+| Arquitectura | Backbone tipo Qwen2 con decodificador de audio BiCodec (Spark-TTS) |
+| Parametros totales | 506.634.112 (según metadatos del Hub) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Jemer (khmer), según tags y model card |
+| Licencia | No disponible |
+| Formato de pesos | Safetensors (según tags); pesos del checkpoint aún no subidos |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint se basa en Spark-TTS, un sistema de sintesis de voz que emplea un modelo de lenguaje para generar tokens de audio que posteriormente decodifica el codec BiCodec. El repositorio incluye el modelo de lenguaje ajustado, la configuracion y el tokenizer; el decodificador BiCodec no se incluye y se obtiene por separado desde `unsloth/Spark-TTS-0.5B`.
+El modelo es un ajuste fino de Spark-TTS, un sistema de síntesis de voz que combina un modelo de lenguaje tipo transformer (Qwen2, según los tags del repositorio) con un decodificador de audio BiCodec. El decodificador BiCodec no se incluye en este repositorio: la aplicación Docker lo descarga por separado desde `unsloth/Spark-TTS-0.5B`.
 
-No se dispone de informacion sobre el proceso de entrenamiento: no se detallan el volumen de datos de audio en jemer, la composicion del dataset, la duracion total de las grabaciones, ni si se aplicaron tecnicas de ajuste fino supervisado, RLHF o DPO. Tampoco se documentan innovaciones tecnicas adicionales mas alla de las propias de Spark-TTS. La model card no aporta informacion sobre el numero de tokens de entrenamiento ni sobre la procedencia de los datos.
+No se dispone de información sobre el conjunto de datos de entrenamiento, el número de tokens utilizados, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. La model card indica únicamente que se trata de un checkpoint ajustado para generar voz a partir de texto en jemer y que se preparó para inferencia local en CPU mediante una aplicación Docker. Tampoco se detallan innovaciones técnicas específicas del ajuste.
 
 ## Capacidades
 
-- Generacion de voz a partir de texto en jemer (text-to-speech), con salida en audio WAV mono a 16 kHz.
-- Inferencia local en CPU, segun la model card, validada mediante una aplicacion Docker.
-- Integracion con el decodificador BiCodec de Spark-TTS descargado por separado.
-- No se documenta soporte de tool calling ni de function calling.
-- No se documenta soporte de agentes ni de razonamiento multi-paso.
-- No se documenta capacidad multilingue mas alla del jemer.
-- No se documenta clonacion de voz, control de emocion, modo thinking ni otras capacidades especiales.
-- No se documenta capacidad de vision ni de audio de entrada.
+- Generación de voz (text-to-speech) a partir de texto en jemer.
+- Salida de audio en formato WAV mono a 16 kHz, según la comprobación de humo realizada por el autor.
+- Inferencia local en CPU mediante la aplicación Docker del repositorio de GitHub.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multimodales.
+- No se documentan capacidades multilingües más allá del jemer.
+- No se documenta modo de razonamiento (thinking mode), visión ni audio de entrada.
 
 ## Casos de uso
 
-- Lectura de contenido en jemer: el modelo puede convertir articulos, noticias o documentacion en audio para consumo pasivo, dado que su proposito declarado es la sintesis de voz en jemer.
-- Accesibilidad para personas con discapacidad visual: generacion de audio a partir de texto en jemer para interfaces de lectura asistida, aprovechando la inferencia en CPU que facilita el despliegue en equipos sin GPU.
-- Prototipado de asistentes de voz en jemer: integracion del checkpoint en una aplicacion Docker para experimentar con respuestas habladas en entornos de desarrollo locales.
-- Pruebas de concepto en educacion: generacion de material audio para aprendizaje de jemer o para practicas de pronunciacion, siempre que se valide la calidad de la sintesis.
-- Investigacion en TTS de bajos recursos: el checkpoint sirve como punto de partida para experimentos de ajuste fino en jemer, dado que el autor lo publica como artefacto de investigacion.
-- Despliegue en entornos con recursos limitados: la validacion en un Apple M4 MacBook Air con 16 GB de RAM sugiere su uso en portatiles sin GPU dedicada para tareas de generacion de voz no criticas.
+- Síntesis de voz para contenidos en jemer: el modelo puede convertir texto en jemer a audio WAV de 16 kHz para locuciones, audiolibros o material educativo, aprovechando que es uno de los pocos checkpoints TTS de código abierto orientados a este idioma.
+- Accesibilidad para hablantes de jemer: integrado en aplicaciones de lectura de texto en voz alta para personas con discapacidad visual, siempre que los pesos del checkpoint estén finalmente disponibles.
+- Generación de avisos y anuncios automatizados: en sistemas de megafonía o notificaciones por voz en jemer, con inferencia local en CPU que evita depender de servicios en la nube.
+- Prototipado de asistentes de voz en jemer: como componente TTS en pipelines de asistentes conversacionales locales, combinado con modelos de reconocimiento de voz y de lenguaje.
+- Investigación en TTS de bajos recursos: como punto de partida para experimentos de ajuste fino y evaluación de síntesis de voz en jemer, dado que el autor indica que los detalles de evaluación se añadirán cuando estén disponibles.
+- Despliegue en entornos sin GPU: la aplicación Docker permite ejecutar el modelo en portátiles con CPU y 16 GB de RAM, como el Apple M4 MacBook Air donde el autor realizó la comprobación de humo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se hacen afirmaciones sobre la calidad en benchmarks ni sobre la cobertura general del jemer.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no se hacen afirmaciones sobre la calidad del modelo ni sobre su cobertura general del jemer.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El checkpoint base Spark-TTS-0.5B sugiere un consumo moderado, pero no se documenta la huella de memoria del checkpoint ajustado.
+- VRAM estimada para inferencia: no disponible. El modelo está pensado para inferencia en CPU; el autor lo verificó en un Apple M4 MacBook Air con 16 GB de RAM.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; la model card solo valida la inferencia en CPU.
-- Validacion documentada: Apple M4 MacBook Air con 16 GB de RAM, con generacion de audio WAV mono a 16 kHz.
-- Opciones de despliegue: aplicacion Docker del repositorio de GitHub del autor; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- Cabe en GPU de consumo: no disponible; no se documenta el uso de GPU.
+- Opciones de despliegue: aplicación Docker del repositorio de GitHub del autor; descarga de pesos mediante `hf download rith2005/khmer-sparktts --local-dir khmer_sparktts_final`; decodificador BiCodec descargado por separado desde `unsloth/Spark-TTS-0.5B`.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Khmer Spark-TTS (rith2005) | no disponible (base 0,5B) | no disponible | jemer | no disponible | Hugging Face, 0 descargas |
-| Spark-TTS-0.5B (unsloth) | 0,5B | no disponible | no disponible | no disponible | Hugging Face, usado como base del decodificador |
-| Alternativas de TTS en jemer | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de informacion suficiente para comparar con otras alternativas de sintesis de voz en jemer ni con modelos de la misma categoria. Los datos de rendimiento, licencia y disponibilidad de los modelos comparables no estan documentados en la informacion proporcionada.
+No disponible. La información proporcionada no incluye comparaciones con otros modelos TTS para jemer ni con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- La model card declara explicitamente que no se hacen afirmaciones sobre la calidad en benchmarks ni sobre la cobertura general del jemer; el modelo no debe tratarse como una solucion de produccion validada.
-- La licencia no esta disponible, y la propia model card senala que debe anadirse una licencia aplicable antes de publicar el repositorio de forma definitiva; el uso comercial es incierto.
-- El repositorio no registra descargas ni likes, lo que sugiere una validacion externa practicamente nula.
-- El decodificador BiCodec se descarga por separado desde `unsloth/Spark-TTS-0.5B`, lo que introduce una dependencia externa no versionada en el propio repositorio.
-- No se documentan sesgos conocidos, pero al estar entrenado presumiblemente con datos limitados de jemer, puede presentar sesgos de dominio, registro o variedad dialectal.
-- Riesgo de alucinacion en la sintesis: no se documenta el comportamiento ante texto fuera de dominio, numeros, siglas o caracteres no presentes en el entrenamiento.
-- Solo se valida la inferencia en CPU mediante Docker; no hay datos de latencia, throughput ni estabilidad en produccion.
-- La fecha de creacion del repositorio (2026-12-14) y el tamano de 0,0 GB en la informacion disponible impiden confirmar que el contenido de pesos este efectivamente subido.
+- Los pesos del checkpoint ajustado y los ficheros del tokenizer no se han subido al repositorio; el modelo no puede utilizarse tal cual en el momento de redactar esta ficha.
+- La licencia no está especificada, por lo que no se puede confirmar la viabilidad de uso comercial.
+- La model card no hace afirmaciones sobre la calidad de los benchmarks ni sobre la cobertura general del jemer; no hay evaluación publicada.
+- No se documentan sesgos conocidos, pero al ser un ajuste fino sobre un idioma de bajos recursos, la cobertura y la naturalidad pueden ser limitadas.
+- Riesgo de alucinación o de pronunciación incorrecta: no evaluado en la información disponible.
+- El decodificador de audio BiCodec se descarga por separado desde otro repositorio (`unsloth/Spark-TTS-0.5B`), lo que añade una dependencia externa al despliegue.
+- La comprobación de humo se realizó en un Apple M4 MacBook Air con 16 GB de RAM; no hay datos de rendimiento en otros entornos.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/rith2005/khmer-sparktts
-- Repositorio GitHub con instrucciones Docker: https://github.com/DUKPagnarith/I5_Advance_Programing_For_Data_Science-/tree/codex/khmer-sparktts-docker/Docker
-- Checkpoint base del decodificador BiCodec: https://huggingface.co/unsloth/Spark-TTS-0.5B
+- Hugging Face: https://huggingface.co/rith2005/khmer-sparktts
+- Repositorio GitHub (carpeta Docker): https://github.com/DUKPagnarith/I5_Advance_Programing_For_Data_Science-/tree/codex/khmer-sparktts-docker/Docker
+- Repositorio del decodificador BiCodec: https://huggingface.co/unsloth/Spark-TTS-0.5B

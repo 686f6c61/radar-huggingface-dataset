@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "ks12G55/whisper-small-svarah-lora",
+  "slug": "ks12g55-whisper-small-svarah-lora",
+  "author": "ks12G55",
+  "url": "https://huggingface.co/ks12G55/whisper-small-svarah-lora",
+  "created_at": "2026-12-17T11:44:44.000Z",
+  "updated_at": "2026-12-17T11:47:23.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "whisper",
+    "lora",
+    "indian-english",
+    "accented-speech",
+    "automatic-speech-recognition",
+    "en",
+    "dataset:ai4bharat/Svarah",
+    "base_model:openai/whisper-small",
+    "base_model:adapter:openai/whisper-small",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 51957816,
+  "storage_human": "52 MB",
+  "context_length": null,
+  "base_model": "openai/whisper-small",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

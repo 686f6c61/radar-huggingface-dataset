@@ -25,6 +25,8 @@
     "text-generation",
     "en",
     "dataset:flintglass/PrismGraphQL-Hard-Corpus",
+    "base_model:flintglass/Gemma-4-E4B-PrismGraphQL",
+    "base_model:quantized:flintglass/Gemma-4-E4B-PrismGraphQL",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us",

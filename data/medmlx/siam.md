@@ -2,107 +2,102 @@
 
 ## Resumen
 
-SIAM (Segment It All Model) es una red de segmentación 3D de imagen médica desarrollada por Romain Valabregue y coautores, diseñada para segmentar tejidos cerebrales y de la cabeza completa a partir de volúmenes de resonancia magnética (T1, T2, FLAIR) o tomografía computarizada (CT). El repositorio MedMLX/siam no es el modelo original, sino un reempaquetado de los pesos oficiales para su ejecución nativa en Apple Silicon mediante MLX, manteniendo la fidelidad numérica respecto a la implementación de referencia en PyTorch nnU-Net.
+SIAM (Segment It All Model) es una red de segmentación de imágenes médicas 3D desarrollada por Romain Valabregue y coautores, empaquetada aquí por MedMLX como port nativo para MLX en Apple Silicon. El modelo segmenta tejidos cerebrales y craneales a partir de cualquier volumen de resonancia magnética (T1, T2, FLAIR, contraste) o tomografía computarizada (CT) de cabeza, produciendo 17 etiquetas tisulares más una etiqueta de anomalía. La versión 0.3 añade la etiqueta `Anomalies` para patología.
 
-La arquitectura subyacente es nnU-Net con encoder residual (trainer `nnUNetTrainerNoDA`, configuración `3d_fullres`), entrenada sobre imágenes sintéticas generadas a partir de un conjunto reducido de plantillas de alta calidad. Esta estrategia de entrenamiento sintético hace que el modelo sea independiente del contraste de entrada, de modo que un mismo conjunto de pesos procesa T1, T2, FLAIR o CT sin reentrenamiento. La versión 0.3 incorpora una etiqueta adicional de anomalías para señalizar patología.
+La arquitectura es una red nnU-Net con codificador residual, entrenada sobre imágenes sintéticas generadas a partir de unas pocas plantillas craneales de alta calidad, lo que la hace independiente del contraste de entrada. Predice a 0,75 mm isotrópicos y devuelve las etiquetas sobre la rejilla del volumen original. El repositorio de MedMLX no reentrena ni cuantiza: repaqueta los pesos originales en safetensors float32 para ejecutarse localmente con Metal en Apple Silicon, con verificación de equivalencia frente a PyTorch nnU-Net 2.8.1 (99,995 % de acuerdo voxel a voxel en un T1 de cabeza completa).
 
-El modelo predice a 0,75 mm isotrópico y devuelve 17 etiquetas tisulares sobre la rejilla del volumen de entrada. Su relevancia actual radica en que permite ejecutar localmente en hardware Apple un pipeline de segmentación de cabeza completa con precisión clínica de investigación, sin depender de GPU NVIDIA ni de servicios en la nube, y con una fidelidad voxel a voxel superior al 99,99 % frente a la referencia.
+Es relevante porque permite ejecutar un modelo de segmentación médica de referencia en hardware de consumo Apple sin depender de GPU NVIDIA ni de servicios en la nube, algo útil para investigación en neuroimagen y flujos de trabajo locales con datos sensibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | nnU-Net 3D fullres con encoder residual (trainer nnUNetTrainerNoDA) |
+| Arquitectura | nnU-Net con codificador residual (3D fullres) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de segmentación de imagen, no de texto) |
-| Tipos de cuantizacion | float32 safetensors; sin cuantización en el release (no se han publicado variantes GGUF ni int8) |
-| Idiomas soportados | en (documentación y etiquetas) |
-| Licencia | cc-by-4.0 (pesos); código upstream Apache-2.0 |
-| Formato de pesos | safetensors float32 (2,8 GB de repositorio) |
-| Resolución de predicción | 0,75 mm isotrópico |
-| Modalidades de entrada | MRI T1, T2, FLAIR, CT (independiente de contraste) |
-| Numero de etiquetas | 17 (16 tejidos + anomalías) |
-| Framework de inferencia | MLX (Apple Silicon, Metal), Python 3.13 |
+| Longitud de contexto | no aplica (modelo de segmentación de imagen) |
+| Tipos de cuantizacion | no disponible (pesos en float32 safetensors; sin cuantización en el repo) |
+| Idiomas soportados | en (documentación; el modelo no procesa texto) |
+| Licencia | CC-BY-4.0 (pesos); código upstream Apache-2.0 |
+| Formato de pesos | safetensors (float32), empaquetado para MLX |
+| Resolución de predicción | 0,75 mm isotrópicos |
+| Entrada | volumen 3D NIfTI (T1, T2, FLAIR, CT, ...) |
+| Salida | 17 etiquetas tisulares + etiqueta de anomalía |
+| Tamaño del repositorio | 2,8 GB |
+| Librería | mlx (Apple Silicon / Metal) |
+| Pipeline | image-segmentation |
 
 ## Arquitectura y entrenamiento
 
-SIAM se construye sobre nnU-Net, el framework de segmentación biomédica auto-configurable, en su variante 3D de resolución completa con encoder residual. La innovación principal no reside en la topología de red sino en el régimen de entrenamiento: el modelo se entrena con imágenes sintéticas generadas a partir de un número reducido de plantillas de cabeza de alta calidad, lo que le confiere invariancia al contraste de adquisición. Esto contrasta con los enfoques convencionales, que requieren datasets etiquetados por modalidad y sufren degradación cuando cambia la secuencia de adquisición.
+SIAM emplea una red nnU-Net con codificador residual, una arquitectura de segmentación biomédica auto-configurable ampliamente validada (ver arXiv:1809.10486). El entrenamiento se realiza sobre imágenes sintéticas generadas a partir de un pequeño conjunto de plantillas craneales de alta calidad, lo que confiere al modelo independencia respecto al contraste de la imagen de entrada: el mismo modelo se aplica a T1, T1 con contraste, T2, FLAIR o CT sin reentrenamiento. La versión 0.3 incorpora una etiqueta adicional `Anomalies` para detectar patología.
 
-La conversión a MLX se realizó desde el release de cinco folds publicado en Zenodo (checkpoint `pred_DS108_LcsfP_Ano`, época 4000). No hubo reentrenamiento, poda ni cuantización: los pesos se almacenan como safetensors float32. La inferencia replica fielmente el comando `siam-pred -m 0`: reorientación a orden de vóxel RAS sin interpolación, ensamblado de los cinco folds con ventanas deslizantes gaussianas a paso 0,5 y sin espejado, y reorientación de la máscara resultante de vuelta a la rejilla de entrada. La validación frente a PyTorch nnU-Net 2.8.1 en CPU reporta un 99,995 % de coincidencia voxel a voxel en un T1 de cabeza completa, con Dice mínimo de 0,9996 por etiqueta (0,998 para anomalías) y diferencias de probabilidad de clase de hasta 0,004.
+El repositorio de MedMLX convierte la release de cinco folds de Zenodo 17733431 (`pred_DS108_LcsfP_Ano`, trainer `nnUNetTrainerNoDA`, `3d_fullres`, época 4000) a safetensors float32 sin reentrenamiento, poda ni cuantización. La inferencia replica `siam-pred -m 0`: reorientación a orden de vóxel RAS sin interpolación, ensamblado de los cinco folds con ventanas deslizantes gaussianas a paso 0,5 sin espejado, y reorientación exacta de la máscara a la rejilla de entrada. La verificación frente a PyTorch nnU-Net 2.8.1 muestra un 99,995 % de acuerdo voxel a voxel y un Dice mínimo de 0,9996 por etiqueta (0,998 para `Anomalies` en una cabeza sana).
 
 ## Capacidades
 
-- Segmentación 3D de cabeza completa y cerebro en volúmenes MRI (T1, T2, FLAIR) y CT, sin dependencia del contraste de entrada.
-- Predicción de 17 etiquetas: sustancia gris cortical, sustancia blanca, LCR, ventrículos, sustancia gris cerebelosa, tálamo, pálido, putamen, caudado, accumbens, amígdala, hipocampo, duramadre, vascular, cráneo, tejido blando extracraneal y anomalías.
-- Detección de anomalías como etiqueta adicional (versión 0.3), útil para señalizar patología en casos con glioma u otras lesiones.
-- Segmentación a 0,75 mm isotrópico con devolución de la máscara en la rejilla del volumen de entrada.
-- Ensamblado de cinco folds con ventanas deslizantes gaussianas para robustez de predicción.
-- Opción de seleccionar un fold individual o el ensemble completo, y de ajustar el tamaño de vóxel para cabezas pequeñas (por ejemplo, neonatos).
-- No soporta tool calling, agentes ni generación de texto: es un modelo puramente de segmentación de imagen.
-- Capacidades multilingües no aplican; la documentación y las etiquetas están en inglés.
+- Segmentación 3D de cabeza y cerebro en MRI (T1, T2, FLAIR, contraste) y CT.
+- Independencia del contraste de entrada gracias al entrenamiento con imágenes sintéticas.
+- 17 etiquetas tisulares: GM cortical, WM, CSF, ventrículos, GM cerebelosa, tálamo, pálido, putamen, caudado, accumbens, amígdala, hipocampo, duramadre, vascular, cráneo, tejido blando extracraneal y anomalías.
+- Predicción a 0,75 mm isotrópicos con devolución de etiquetas sobre la rejilla original.
+- Ensamblado de cinco folds con ventanas deslizantes gaussianas.
+- Opción `voxel_size` para cabezas pequeñas (por ejemplo, neonatos) y selección de fold individual.
+- Ejecución local en Apple Silicon mediante Metal y MLX.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües de texto: es un modelo puramente de segmentación de imagen.
 
 ## Casos de uso
 
-- Investigación en neuroimagen estructural: segmentación automática de tejidos cerebrales y estructuras subcorticales en cohortes de MRI para estudios de morfometría, volumetría y análisis de grupo, aprovechando la independencia de contraste para homogeneizar datos de distintos escáneres.
-- Procesamiento de datos OpenNeuro: ejecución local sobre datasets públicos (por ejemplo, ds000001) para generar máscaras de referencia sin subir datos a la nube, con la ventaja de privacidad y reproducibilidad que ofrece el hardware Apple.
-- Segmentación de casos oncológicos: la etiqueta de anomalías permite señalizar gliomas y lesiones en T1, T1 con contraste, T2 y FLAIR, útil como paso previo a la delineación manual o al análisis de volumen tumoral en investigación.
-- Skull stripping y extracción de tejido blando: la predicción de cráneo, duramadre y tejido blando extracraneal facilita pipelines de eliminación de cráneo y de modelado de conductividad para estudios de EEG/MEG.
-- Análisis de CT de cabeza: al ser independiente de contraste, el modelo procesa CT para segmentar tejidos y estructuras, lo que sirve en estudios de correlación MRI-CT y en investigación sobre calcificaciones y anatomía ósea.
-- Segmentación de neonatos y cabezas pequeñas: el parámetro `voxel_size` reproduce la opción `-voxelsize` de SIAM para ajustar la rejilla a campos de visión reducidos, caso frecuente en neuroimagen pediátrica.
-- Integración en pipelines de investigación reproducibles: el paquete `nnunet-mlx` y el CLI de MedMLX permiten incorporar la segmentación como paso programático en flujos de preprocesamiento, con salida NIfTI lista para herramientas como FreeSurfer o FSL.
+- Investigación en neuroimagen: segmentación automática de tejidos cerebrales en estudios de RM para análisis morfométrico, volumetría de estructuras subcorticales o pipelines de preprocessing en estudios OpenNeuro, ejecutándose localmente en un Mac con Apple Silicon sin enviar datos clíniecos a la nube.
+- Estudios de glioma y patología: la etiqueta `Anomalies` permite identificar lesiones en casos de glioma aplicando el mismo modelo a T1, T1 con contraste, T2 y FLAIR, como se muestra en el caso 100 de Bartnik et al. (Zenodo 22205631).
+- Segmentación de CT craneal: extracción de cráneo y tejido blando extracraneal para planificación quirúrgica o análisis de trauma, aprovechando la independencia del contraste.
+- Segmentación en neonatos: el parámetro `voxel_size` reproduce la opción `-voxelsize` de SIAM para cabezas pequeñas, útil en estudios pediátricos.
+- Flujos de trabajo con datos sensibles: al ejecutarse localmente en hardware de consumo, permite procesar volúmenes médicos sin salida a servicios externos, facilitando el cumplimiento de requisitos de privacidad en investigación.
+- Integración en pipelines de preprocessing: el runner de `nnunet-mlx` y el CLI `medmlx` permiten encadenar la segmentación con otras herramientas de análisis (registro, volumetría) mediante Python o el servidor MCP.
+- Educación y docencia: visualización de segmentaciones tisulares de cabeza completa para enseñar anatomía radiológica con datos públicos (por ejemplo, OpenNeuro ds000001).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta métricas de fidelidad de la conversión MLX frente a la implementación de referencia en PyTorch:
-
-| Comparación | Coincidencia voxel | Dice mínimo | Diferencia de probabilidad |
-|---|---|---|---|
-| T1 cabeza completa (5 folds) | 99,995 % | 0,9996 (0,998 anomalías) | ≤ 0,004 |
-| T1 glioma skull-stripped, fold 0, orientación LPS | 99,990 % | 0,9995 | no disponible |
+No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento proporcionado es la verificación de equivalencia frente a PyTorch nnU-Net 2.8.1 en CPU float32: 99,995 % de acuerdo voxel a voxel en un T1 de cabeza completa, Dice mínimo de 0,9996 por etiqueta (0,998 para `Anomalies`), diferencia máxima de probabilidades de clase de 0,004, y 99,990 % de acuerdo con Dice mínimo de 0,9995 en un T1 de glioma con cráneo eliminado en orientación LPS (fold 0).
 
 ## Requisitos de hardware
 
-- Memoria unificada estimada: unos 16 GB para una MRI de cabeza típica; el consumo crece con el campo de visión.
-- Hardware objetivo: Apple Silicon con Metal (chips de la familia M). No se soportan GPU NVIDIA ni CUDA en esta implementación.
-- Cabe en equipos consumer Apple con 16 GB o más de memoria unificada; no se especifican modelos concretos de chip.
-- Opciones de despliegue: paquete `nnunet-mlx` (Python 3.13), CLI `medmlx` con servidor MCP, o invocación directa desde Python mediante `nnunet_mlx.named_models.siam.run`.
-- Latencia y throughput: no disponibles en la información proporcionada.
-- Almacenamiento: repositorio de 2,8 GB; los pesos se descargan a la caché compartida de MedMLX en el primer uso.
+- VRAM/unified memory estimada: unos 16 GB de memoria unificada para una RM de cabeza típica; el consumo crece con el campo de visión.
+- GPU recomendadas: Apple Silicon con Metal (M-series); no se especifican modelos concretos de GPU NVIDIA porque el port es exclusivo de MLX.
+- Cabe en hardware de consumo: sí, en equipos Apple Silicon con al menos 16 GB de memoria unificada.
+- Opciones de despliegue: `nnunet-mlx>=0.12.0` (Python 3.13), CLI `medmlx` con extra `segment,mcp`, o el servidor MCP de MedMLX. No se mencionan vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Entrada | Etiquetas | Licencia | Disponibilidad |
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SIAM v0.3 (MedMLX/siam) | nnU-Net 3D fullres, encoder residual | MRI T1/T2/FLAIR, CT | 17 + anomalías | CC-BY-4.0 | MLX (Apple Silicon), pesos en HF y Zenodo |
-| SIAM original (romainVala/SIAM) | nnU-Net 3D fullres | MRI T1/T2/FLAIR, CT | 17 + anomalías | CC-BY-4.0 | PyTorch, pesos en Zenodo |
-| nnU-Net genérico (arXiv:1809.10486) | nnU-Net auto-configurable | Depende del dataset | Depende del dataset | Apache-2.0 (código) | PyTorch, requiere entrenamiento por tarea |
+| SIAM v0.3 (MedMLX port) | nnU-Net residual, segmentación 3D | no disponible | no aplica | CC-BY-4.0 | MLX / Apple Silicon |
+| SIAM v0.3 original (Valabregue et al.) | nnU-Net residual, segmentación 3D | no disponible | no aplica | CC-BY-4.0 | PyTorch, Zenodo 17733431 |
+| nnU-Net genérico (arXiv:1809.10486) | nnU-Net auto-configurable | depende del dataset | no aplica | Apache-2.0 (código) | PyTorch, múltiples repos |
 
-La comparación con otros segmentadores de cabeza (por ejemplo, SynthStrip o ROBEX) no está disponible en la información proporcionada.
+No se dispone de datos de benchmarks comparativos entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No validado para uso clínico: la model card indica explícitamente que es para investigación y educación, sin validación clínica.
-- La etiqueta de anomalías tiene menor fidelidad que el resto (Dice 0,998 frente a 0,9996 en el caso sano evaluado), por lo que su uso en cuantificación de patología requiere cautela.
-- El rendimiento depende de la calidad y del campo de visión del volumen de entrada; cabezas pequeñas requieren ajuste explícito de `voxel_size`.
-- No se han publicado evaluaciones de sesgo ni de robustez frente a artefactos de adquisición, movimiento o metales.
-- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de falsos positivos o negativos en la detección de anomalías.
-- Licencia CC-BY-4.0: permite uso comercial con atribución, pero la model card restringe el uso a investigación y educación; conviene verificar la compatibilidad antes de un despliegue productivo.
-- Dependencia exclusiva de Apple Silicon: no hay soporte CUDA ni variantes GGUF/int8, lo que limita el despliegue en clústeres NVIDIA.
-- La conversión no incluye estado del optimizador ni alias duplicados del decoder, por lo que no es apta para reanudar entrenamiento.
-- Idioma: documentación y etiquetas solo en inglés.
+- Uso exclusivamente de investigación y educación: no está validado para uso clínico.
+- Riesgo de alucinación no aplica en el sentido de texto, pero sí existe riesgo de falsos positivos o negativos en la etiqueta `Anomalies`, especialmente en lesiones pequeñas (en una cabeza sana la etiqueta `Anomalies` tuvo Dice 0,998 con menos de 0,5 mL).
+- Dependencia de hardware: el port MLX solo se ejecuta en Apple Silicon con Metal; para otras plataformas hay que usar el repositorio original en PyTorch.
+- Consumo de memoria elevado: unos 16 GB de memoria unificada para una RM de cabeza típica, creciendo con el campo de visión; puede no caber en equipos con menos memoria.
+- Licencia CC-BY-4.0 en los pesos: exige atribución a Valabregue et al. y citar el paper de SIAM en cualquier uso.
+- El repositorio no incluye cuantización; los pesos están en float32 safetensors, lo que limita reducir el uso de memoria sin conversión adicional.
+- Idiomas: la documentación está en inglés y el modelo no procesa texto, por lo que no hay soporte multilingüe relevante.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible, pero el entrenamiento con pocas plantillas sintéticas puede limitar la generalización a anatomías atípicas o campos de visión muy distintos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/MedMLX/siam
-- Página del modelo en MedMLX: https://medmlx.org/models/siam/
-- GitHub de la conversión MLX: https://github.com/MedMLX/nnunet-mlx
-- CLI y servidor MCP de MedMLX: https://github.com/MedMLX/medmlx
-- Repositorio original de SIAM: https://github.com/romainVala/SIAM
-- Paper de SIAM: https://arxiv.org/abs/2605.02737
-- Paper de nnU-Net: https://arxiv.org/abs/1809.10486
-- Pesos originales en Zenodo: https://zenodo.org/records/17733431
-- Licencia CC-BY-4.0: https://creativecommons.org/licenses/by/4.0/
-- Licencia del código upstream: https://github.com/romainVala/SIAM/blob/main/LICENSE
+- Hugging Face: https://huggingface.co/MedMLX/siam
+- Página del modelo: https://medmlx.org/models/siam/
+- GitHub del port MLX: https://github.com/MedMLX/nnunet-mlx
+- GitHub del proyecto MedMLX: https://github.com/MedMLX/medmlx
+- Repositorio original SIAM: https://github.com/romainVala/SIAM
+- Paper SIAM: https://arxiv.org/abs/2605.02737
+- Paper nnU-Net: https://arxiv.org/abs/1809.10486
+- Pesos originales: https://zenodo.org/records/17733431
 - Dataset OpenNeuro ds000001: https://openneuro.org/datasets/ds000001
-- Caso de glioma (Bartnik et al.): https://doi.org/10.5281/zenodo.22205631
+- Caso de glioma Bartnik et al.: https://doi.org/10.5281/zenodo.22205631
+- Licencia CC-BY-4.0: https://creativecommons.org/licenses/by/4.0/
+- Licencia Apache-2.0 del código upstream: https://github.com/romainVala/SIAM/blob/main/LICENSE

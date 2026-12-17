@@ -5,7 +5,7 @@
   "author": "Maxkuo",
   "url": "https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW",
   "created_at": "2026-12-12T06:25:42.000Z",
-  "updated_at": "2026-12-15T03:49:51.000Z",
+  "updated_at": "2026-12-16T17:27:42.000Z",
   "license": "cc-by-sa-4.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -17,6 +17,8 @@
   "tags": [
     "safetensors",
     "qwen3_asr",
+    "asr",
+    "speech-to-text",
     "qwen3-asr",
     "taiwan-mandarin",
     "traditional-chinese",
@@ -25,6 +27,7 @@
     "automatic-speech-recognition",
     "zh",
     "en",
+    "dataset:Maxkuo/Qwen3-ASR-zh-TW-train",
     "dataset:JacobLinCool/common_voice_19_0_zh-TW",
     "dataset:ky552/ML2021_ASR_ST",
     "dataset:CAiRE/ASCEND",
@@ -34,6 +37,7 @@
     "base_model:Qwen/Qwen3-ASR-1.7B",
     "base_model:finetune:Qwen/Qwen3-ASR-1.7B",
     "license:cc-by-sa-4.0",
+    "model-index",
     "region:us"
   ],
   "likes": 0,

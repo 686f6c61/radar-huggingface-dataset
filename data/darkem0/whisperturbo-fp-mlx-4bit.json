@@ -5,7 +5,7 @@
   "author": "darkem0",
   "url": "https://huggingface.co/darkem0/whisperturbo-fp-mlx-4bit",
   "created_at": "2026-12-15T17:29:15.000Z",
-  "updated_at": "2026-12-15T17:43:13.000Z",
+  "updated_at": "2026-12-16T15:49:10.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 14,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

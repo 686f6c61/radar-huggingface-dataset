@@ -2,95 +2,103 @@
 
 ## Resumen
 
-Kimi-K31-Distill-4B-GGUF es un modelo de razonamiento de 4.022 millones de parametros obtenido por destilacion de trazas de Kimi-K3.1-Pro (MoE de 2,78 billones de parametros de Moonshot AI) y Kimi-K3 sobre el modelo base Qwen/Qwen3-4B. Lo publica el usuario independiente anjomj en formato GGUF, empaquetado con cuantizaciones mixtas Q4_K_M e IQ4_XS protegidas con una importance matrix (imatrix) calibrada en dominio, y con los tensores sensibles de embedding y cabeza de salida en q6_K. El objetivo declarado es ofrecer razonamiento estilo Kimi en CPU y portatiles de consumo, con un peso de 2,33 GiB para la variante recomendada.
+Kimi 3.1 Edge 4B es un modelo de lenguaje denso de 4.020 millones de parámetros (4,02B) derivado de Qwen/Qwen3-4B mediante destilación de conocimiento (knowledge distillation) a partir de trazas de razonamiento generadas por el modelo profesor Kimi-K3.1-Pro (2,78T parámetros en arquitectura MoE) y Kimi-K3. Lo publica el usuario anjomj en Hugging Face bajo licencia Apache 2.0, y su objetivo es trasladar el razonamiento paso a paso con etiquetas think de un modelo frontera a un tamaño que pueda ejecutarse en portátiles con CPU y 12 GB de RAM, GPU de consumo o espacios gratuitos de ZeroGPU.
 
-La receta combina rejection sampling multiorigen (5.820 trazas unicas), ajuste fino con DoRA + rsLoRA + NEFTune sobre Qwen3-4B cuantizado en NF4, y una mezcla de pesos 95/5 con el modelo base para mitigar el olvido catastrofico. El resultado es un modelo de texto conversacional con modo de razonamiento explicito mediante etiquetas think, entrenado solo en ingles y con licencia Apache-2.0 en los pesos derivados de Qwen3-4B.
+El modelo se distribuye principalmente en formato GGUF cuantizado (con un mínimo de 2,11 GiB en IQ4_XS) y está optimizado para inferencia local mediante llama.cpp, Ollama y LM Studio, además de ofrecer un adaptador en bfloat16 de 256 MiB para cargar sobre Qwen/Qwen3-4B en GPU. Soporta una ventana de contexto nativa de 40.960 tokens, ampliable a 131.072 tokens (128K) mediante escalado YaRN de RoPE, y está orientado a tareas de matemáticas, programación y razonamiento conversacional en inglés.
 
-Es relevante por su perfil de despliegue: razonamiento destilado en un unico fichero GGUF que corre en CPU a 8,16 tok/s de generacion en un Intel Core i5-1035G1 de 15 W, con una tasa de emision de etiquetas think del 100 % y un 90 % de acierto en una porcion de 10 items de GSM8K. La contrapartida es que se trata de un artefacto de autor unico, sin benchmarks publicos amplios ni validacion independiente.
+Su relevancia actual radica en que demuestra que la destilación de trazas de cadena de pensamiento desde un modelo MoE de escala frontera permite obtener capacidades de razonamiento estructurado en un modelo de 4B ejecutable en hardware muy modesto, con un 90% de acierto en una muestra de validación de GSM8K y un 100% de cumplimiento de las etiquetas think.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3-4B) con ajuste DoRA/rsLoRA |
-| Parametros totales | 4.022.468.096 (4,02 B) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la model card; el ejemplo de despliegue usa `-c 4096` |
-| Tipos de cuantizacion | Q4_K_M (con q6_K en `token_embd` y `output.weight`), IQ4_XS (4,50 BPW, mismo esquema mixto) |
-| Idiomas soportados | ingles (declarado `language: en`) |
-| Licencia | Apache-2.0 (pesos derivados de Qwen3-4B); las trazas docentes de Kimi-K3.1-Pro y Kimi-K3 quedan sujetas a los terminos de la Kimi K3 License |
-| Formato de pesos | GGUF (`llama.cpp b13098`), con `imatrix.dat`, `curation_report.json` y `eval_results.json` adjuntos |
+| Arquitectura | Transformer denso (backbone Qwen/Qwen3-4B), ajustado con DoRA (r=32, alpha=64) |
+| Parametros totales | 4,02B (4.020 millones) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 40.960 tokens nativos; 131.072 tokens (128K) con escalado YaRN de RoPE (factor 3,2x) |
+| Tipos de cuantizacion | GGUF: IQ4_XS (2,11 GiB), Q4_0, Q4_K_M, Q5_K_M, Q6_K, Q8_0 (según archivos del repo); pesos en bfloat16 en el adaptador |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp, Ollama, LM Studio) y safetensors/bfloat16 en el directorio adapter/ (256 MiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3-4B, un transformer decoder-only denso de 4,02 B de parametros, y se ajusta con adaptadores de rango bajo sobre las 252 proyecciones lineales de atencion y MLP, con `r=32`, `lora_alpha=64`, `use_dora=True`, `use_rslora=True` y `neftune_noise_alpha=5.0`. El entrenamiento usa el base cuantizado en NF4 con doble cuantizacion y enmascaramiento de perdida solo en turnos del asistente; el checkpoint reportado (paso 400, epoca 1,015, 3,19 M de tokens) alcanza `train_loss=0.452`, `eval_loss=0.498` y una precision media por token de evaluacion del 85,7 %.
+El modelo parte del backbone denso Qwen/Qwen3-4B (4,02B parámetros) como estudiante y aplica destilación de conocimiento desde trazas de razonamiento verificadas generadas por Kimi-K3.1-Pro (2,78T parámetros, MoE) y Kimi-K3, siguiendo el mismo paradigma profesor-estudiante que DeepSeek-R1-Distill-Qwen. El ajuste se realizó con módulos DoRA (r=32, alpha=64) en 252/252 capas, fusionados en FP32 con una mezcla lineal de 0,95 del modelo destilado y 0,05 del Qwen3-4B base para mitigar el olvido catastrófico y conservar fluidez de instrucciones generales. La model card menciona además el uso de rsLoRA, NEFTune e imatrix en el proceso.
 
-Los datos de destilacion son 5.820 trazas unicas con rejection sampling: 1.548 trazas directas de matematicas y codigo de Kimi-K3.1-Pro (sobre-muestreadas 2x durante el SFT) y 4.272 trazas verificadas de Kimi-K3 en instrucciones estrictas, ciencia y logica, codigo ejecutable, matematicas formales, contexto largo con anclaje y uso de herramientas en modo agente. El filtrado exige bloques de razonamiento equilibrados con etiquetas think, verificacion numerica contra la respuesta de referencia, rechazo de bucles por 8-gramas y deduplicacion de trayectorias. Tras el ajuste se fusionan los 252 modulos DoRA en FP32 con una mezcla lineal 0,95/0,05 (95 % destilado, 5 % base) como tecnica anti-olvido, y se cuantiza con una importance matrix generada sobre 24 fragmentos (12.288 tokens) de texto de calibracion de Kimi-K3.1.
+Las trazas de entrenamiento provienen de varios datasets de destilación (greghavens/kimi-k3-coding-and-debugging-traces, beyoru/kimi-k3-distillation, AJ-Gonzalez/coder-kimi-k3.1-pro-lfm3 y bbbbteageuf66/kimi-k31-pro-distill-gsm8k), con rejection sampling y deduplicación para separar el scratchpad privado de la respuesta final. Para la cuantización se calculó una importance matrix (imatrix) sobre 24 fragmentos de Kimi-K3.1 (12.288 tokens) y se fijaron precisiones q6_K en token_embd y output.weight para preservar el vocabulario y la fidelidad matemática en pesos de 4 bits. La decodificación con etiquetas think se mantiene con un 100% de cumplimiento declarado.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento explicito en modo think, con emision de las etiquetas think en el 100 % de los casos medidos.
-- Razonamiento matematico: 90 % de acierto en una porcion de 10 items held-out de GSM8K segun la evaluacion local del autor.
-- Codigo ejecutable y matematicas formales, heredados de las trazas docentes de Kimi-K3.1-Pro y Kimi-K3.
-- Seguimiento estricto de instrucciones y razonamiento cientifico y logico.
-- Uso de herramientas y flujo agentico de varios pasos, segun la composicion declarada del dataset de destilacion.
-- Contexto largo con anclaje a fuentes (grounded long-context), limitado por la ventana efectiva del modelo base.
-- Capacidad multilingue limitada: el modelo declara solo ingles.
+- Generación de texto conversacional con razonamiento paso a paso estructurado mediante etiquetas think.
+- Razonamiento matemático (GSM8K) y resolución de problemas de varios pasos.
+- Generación y depuración de código, con trazas específicas de coding y debugging en el dataset de entrenamiento.
+- Razonamiento de cadena de pensamiento (chain-of-thought) con separación entre scratchpad privado y respuesta final.
+- Contexto largo: ventana nativa de 40.960 tokens y extensión a 128K con YaRN.
+- Inferencia local en CPU y GPU de consumo mediante llama.cpp, Ollama y LM Studio.
+- Compatibilidad con endpoints de text-generation-inference (tag endpoints_compatible) y demo en ZeroGPU.
+- Capacidad multilingüe limitada al inglés (único idioma declarado).
+- No se declara soporte de tool calling, function calling, visión, audio ni modo agente multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Asistente de razonamiento en portatil sin GPU: el fichero Q4_K_M de 2,33 GiB corre en CPU con `llama-server` a 8,16 tok/s de generacion, suficiente para consultas interactivas con cadenas de razonamiento visibles.
-- Resolucion de problemas matematicos paso a paso: el modelo emite bloques think con el desarrollo intermedio, util en herramientas educativas que necesitan mostrar el procedimiento y no solo el resultado.
-- Generacion y revision de codigo en local: las trazas de codigo ejecutable de Kimi-K3.1-Pro permiten usarlo como autocompletado o revisor en entornos sin conectividad ni GPU.
-- Prototipado de agentes con tool calling: el modelo fue destilado con trayectorias de uso de herramientas, por lo que sirve para validar bucles de varios pasos antes de escalar a un modelo mayor.
-- Despliegue en entornos con restricciones de memoria: la variante IQ4_XS ocupa 2,11 GiB y unos 2,56 GB con cache KV Q8_0 de 4K, apta para contenedores pequenos o dispositivos de borde.
-- Filtrado y extraccion de datos con contexto largo: su entrenamiento en contexto anclado permite resumir o responder sobre documentos extensos dentro de la ventana configurada (4.096 tokens en el ejemplo del autor).
-- Base para experimentos de destilacion: los ficheros `imatrix.dat` y `curation_report.json` documentan la receta y permiten reproducir o adaptar el proceso a otros dominios.
+- Resolución de problemas matemáticos en local: el modelo puede resolver ejercicios de aritmética y álgebra paso a paso mostrando el razonamiento en etiquetas think, útil para herramientas educativas offline en portátiles sin GPU gracias a su huella de 2,11 GiB en IQ4_XS.
+- Asistente de programación en el editor: integrado vía llama.cpp u Ollama, puede generar y depurar fragmentos de código en inglés, aprovechando las trazas de coding y debugging del dataset de destilación.
+- Chatbot de atención al cliente en inglés: con 40K tokens de contexto nativo puede mantener conversaciones multi-turno largas con historial extenso, ejecutándose en CPU con 7,6-8,53 tok/s de generación.
+- Análisis de documentos largos: la extensión a 128K tokens con YaRN permite resumir o responder preguntas sobre contratos, informes o código fuente extenso en una sola pasada, con KV cache cuantizado q4_0 que reduce el uso de memoria unas 4 veces frente a FP16.
+- Prototipado rápido en espacios gratuitos de ZeroGPU: el adaptador bfloat16 de 256 MiB sobre Qwen/Qwen3-4B permite desplegar demos en Hugging Face Spaces sin coste de API en la nube.
+- Tutor de razonamiento para estudiantes: el 100% de cumplimiento de etiquetas think hace que el modelo exponga su cadena de razonamiento de forma consistente, adecuado para explicar soluciones paso a paso en inglés.
+- Inferencia en dispositivos edge sin conexión: su tamaño y cuantizaciones permiten ejecutarlo en portátiles de 12 GB de RAM con CPU de 15 W (verificado en Intel Core i5-1035G1), útil para entornos aislados o sin acceso a red.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos disponibles son la evaluacion local del autor sobre el fichero Q4_K_M, medida en un Intel Core i5-1035G1 (CPU de 15 W, 12 GB de RAM, solo CPU). No hay resultados publicados en benchmarks estandar comparables (MMLU, HumanEval completo, GSM8K completo).
+Datos declarados por el autor (no verificados de forma independiente):
 
-| Metrica | Resultado | Entorno |
-|---|---|---|
-| GSM8K held-out (porcion de 10 items) | 90,0 % (9/10) | i5-1035G1, CPU |
-| Tasa de emision de etiquetas think | 100,0 % | i5-1035G1, CPU |
-| Prompt processing (`pp256`, `-t 4`) | 44,89 tok/s | i5-1035G1, CPU |
-| Generacion (`tg128`, `-t 4`) | 8,16 tok/s | i5-1035G1, CPU |
+| Benchmark | Dataset / split | Métrica | Valor |
+|---|---|---|---|
+| Math Reasoning (GSM8K Held-Out Slice) | Kimi-K3.1 GSM8K Held-Out Slice (10 items), split eval_bench | Accuracy (%) | 90,0 |
+| Math Reasoning (GSM8K Held-Out Slice) | Kimi-K3.1 GSM8K Held-Out Slice (10 items), split eval_bench | Cumplimiento de etiquetas think (%) | 100,0 |
+| Distillation Validation Split (290 traces) | Curated Kimi-K3.1 + Kimi-K3 Validation Split, split val_sft | Mean Token Accuracy (%) | 85,68 |
+
+Fuentes declaradas: evaluación local con llama.cpp b13098 (eval_results.json) y telemetría del checkpoint DoRA en el paso 400 (curation_report.json). No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM o RAM para inferencia: 2,33 GiB de pesos en Q4_K_M y 2,11 GiB en IQ4_XS; con cache KV Q8_0 de 4K la variante IQ4_XS requiere unos 2,56 GB en total.
-- GPU recomendadas: no disponible; el autor no publica mediciones en GPU. Cualquier GPU con 4 GB o mas de VRAM puede alojar los pesos, pero no hay cifras de rendimiento verificadas.
-- Consumer GPU: si, cabe en tarjetas integradas y dedicadas de gama baja con 4 GB o mas; el caso validado es CPU pura.
-- Opciones de despliegue: `llama.cpp` (version b13098 o posterior), `llama-server` con flags `-c 4096 -ctk q8_0 -ctv q8_0`; al ser GGUF es compatible con Ollama y otros runners basados en llama.cpp.
-- Latencia y throughput: 8,16 tok/s de generacion y 44,89 tok/s de procesamiento de prompt en el i5-1035G1 con 4 hilos; no hay datos para GPU.
+- VRAM/RAM estimada para inferencia: desde 2,11 GiB en IQ4_XS hasta aproximadamente 4-5 GiB en Q8_0, según la cuantización elegida.
+- GPU recomendadas: cualquier GPU de consumo con 6 GB o más de VRAM (RTX 3060, RTX 4060, RTX 4090) puede ejecutar el modelo en cuantizaciones de 4-6 bits; en GPU de datacenter (A100, H100) el modelo ocupa una fracción mínima de memoria.
+- Cabe en GPU de consumo: sí, en todas las GPU con 6 GB o más; también en CPU sin GPU discreta (verificado en Intel Core i5-1035G1 de 15 W con 7,6-8,53 tok/s de generación y hasta 66,4 tok/s de procesamiento de prompt).
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-inference (tag endpoints_compatible) y Hugging Face Spaces con ZeroGPU mediante el adaptador bfloat16.
+- Latencia y throughput: 7,6-8,53 tok/s de generación en CPU de portátil; no se dispone de cifras de throughput en GPU en la información proporcionada.
+- Para el contexto completo de 40K tokens se recomienda Flash Attention (-fa on) y KV cache cuantizado q4_0, que reduce la memoria KV unas 4 veces frente a FP16.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Kimi-K31-Distill-4B-GGUF | 4,02 B | no disponible (ejemplo a 4.096) | 90 % en GSM8K (10 items, local) | Apache-2.0 con caveat sobre trazas Kimi | GGUF en Hugging Face |
-| Qwen/Qwen3-4B (base) | 4,02 B | no disponible en la informacion | no disponible | Apache-2.0 | safetensors y GGUF en Hugging Face |
-| Otros destilados de razonamiento sobre Qwen3-4B | 4,02 B | no disponible | no disponible | variable segun autor | GGUF en Hugging Face |
+| Kimi 3.1 Edge 4B (este modelo) | 4,02B denso | 40K nativo / 128K YaRN | Apache 2.0 | GGUF + adapter bfloat16 | Destilado de Kimi-K3.1-Pro sobre Qwen3-4B; GSM8K slice 90% |
+| Qwen/Qwen3-4B (modelo base) | 4,02B denso | No disponible en la información | Apache 2.0 | safetensors | Backbone del estudiante; sin destilación de trazas Kimi |
+| DeepSeek-R1-Distill-Qwen | No disponible en la información | No disponible en la información | No disponible en la información | No disponible en la información | Paradigma profesor-estudiante citado como referencia por el autor |
 
-No se dispone de datos verificados de benchmarks ni de contexto para establecer una comparacion cuantitativa con alternativas; la comparativa se limita a parametros, licencia y formato.
+No se dispone de datos comparativos de benchmarks frente a otros modelos de 4B en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Evaluacion muy limitada: el 90 % de GSM8K procede de 10 items, una muestra demasiado pequena para inferir capacidad matematica general.
-- Solo ingles declarado; el rendimiento en castellano no esta documentado y probablemente sea deficiente.
-- Riesgo de alucinacion inherente a un modelo de 4 B destilado; no se han publicado evaluaciones de factualidad.
-- Sesgos no evaluados: no hay analisis de sesgo ni de seguridad en la model card.
-- Contexto no especificado: el autor no declara la ventana nativa del modelo base y el ejemplo de despliegue usa 4.096 tokens, por lo que el uso con documentos largos requiere verificacion propia.
-- Licencia con caveat: los pesos derivan de Qwen3-4B (Apache-2.0), pero las trazas docentes de Kimi-K3.1-Pro y Kimi-K3 estan sujetas a los terminos de la Kimi K3 License, lo que puede condicionar el uso comercial de los derivados.
-- Artefacto de autor unico con 0 descargas y 0 likes en el momento de la consulta: sin validacion independiente ni mantenimiento garantizado.
-- La mezcla 95/5 con el base mitiga el olvido, pero no lo elimina; el modelo puede degradarse en tareas fuera del dominio de destilacion.
+- El único idioma declarado es inglés; el rendimiento en castellano u otros idiomas no está garantizado.
+- La evaluación en GSM8K se realizó sobre una muestra de solo 10 ítems, por lo que el 90% de acierto tiene alta incertidumbre estadística y no debe extrapolarse como rendimiento general.
+- Los resultados de benchmarks son declarados por el autor y no han sido verificados de forma independiente (campo verified: false).
+- El modelo puede alucinar en tareas fuera de su dominio de entrenamiento (matemáticas, código y razonamiento en inglés); no se han publicado evaluaciones de sesgo ni de seguridad.
+- No se declara soporte de tool calling, function calling, visión ni modo agente; no debe asumirse su disponibilidad en producción.
+- Aunque la licencia es Apache 2.0 (permite uso comercial), las trazas de destilación provienen de modelos Kimi de Moonshot AI; conviene revisar los términos de los datasets de entrenamiento antes de un despliegue comercial.
+- La extensión a 128K con YaRN puede degradar la calidad en contextos muy largos; se recomienda validar en la tarea concreta.
+- El contexto de 40K en portátiles de 12 GB requiere Flash Attention y KV cache cuantizado q4_0; sin estas opciones la memoria puede resultar insuficiente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/anjomj/Kimi-K31-Distill-4B-GGUF
-- Demo Gradio: https://huggingface.co/spaces/anjomj/Kimi-K31-Distill-4B-Chat
+- Hugging Face: https://huggingface.co/anjomj/Kimi-K31-Distill-4B-GGUF
+- Demo ZeroGPU: https://huggingface.co/spaces/anjomj/Kimi-3.1-Edge-4B-Chat
+- Resultados de evaluación: https://huggingface.co/anjomj/Kimi-3.1-Edge-4B-Distill-GGUF/blob/main/eval_results.json
+- Informe de curación: https://huggingface.co/anjomj/Kimi-3.1-Edge-4B-Distill-GGUF/blob/main/curation_report.json
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B
-- Moonshot AI (Kimi-K3.1-Pro y Kimi-K3): no disponible en la informacion proporcionada
-- Paper o blog tecnico del autor: no disponible en la informacion proporcionada
+- Dataset de trazas de coding: https://huggingface.co/datasets/greghavens/kimi-k3-coding-and-debugging-traces
+- Dataset de destilación: https://huggingface.co/datasets/beyoru/kimi-k3-distillation
+- Dataset de código: https://huggingface.co/datasets/AJ-Gonzalez/coder-kimi-k3.1-pro-lfm3
+- Dataset GSM8K: https://huggingface.co/datasets/bbbbteageuf66/kimi-k31-pro-distill-gsm8k

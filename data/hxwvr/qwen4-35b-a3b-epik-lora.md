@@ -2,105 +2,93 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Epik es un adaptador LoRA publicado por el usuario Hxwvr sobre el modelo base Qwen/Qwen4-35B-A3B, un transformer de mezcla de expertos (MoE) de la familia Qwen4. El adaptador está orientado a ciberseguridad defensiva, ingeniería de sistemas y generación de código con anclaje factual, y se distribuye tanto en safetensors como en GGUF para su uso con llama.cpp. El entrenamiento se realizó sobre los pesos del modelo base empaquetados en GGUF, en una única GPU de consumo AMD Radeon RX 9060 XT con 16 GB de VRAM bajo ROCm.
+Qwen4-35B-A3B-Epik v2 es un adaptador LoRA (QLoRA) publicado por el usuario Hxwvr sobre el modelo base Qwen/Qwen4-35B-A3B, una arquitectura MoE de 35.000 millones de parametros totales con 3.000 millones activos. El adaptador se ha entrenado especificamente para tareas de programacion y ciberseguridad, y se distribuye tanto en safetensors (formato PEFT) como en GGUF cuantizado Q8_0 de 60,2 MB, lo que permite aplicarlo sobre pesos base cuantizados en llama.cpp.
 
-La relevancia del proyecto es fundamentalmente práctica: el autor documenta una batería de pruebas A/B en la que el adaptador corrige regresiones típicas de las cuantizaciones pequeñas, como la generación de JSON inválido, el uso incorrecto de flags de herramientas de red (por ejemplo `dport` frente a `sport`) y la aparición de negativas moralizantes en flujos de trabajo autorizados. El adaptador mantiene además la velocidad de decodificación especulativa multi-token (MTP) del modelo base en llama.cpp.
-
-No se dispone de información sobre la longitud de contexto nativa del modelo base más allá de las referencias del autor a ejecuciones de prueba con 32K y 131K tokens, ni sobre la composición del dataset de entrenamiento. El repositorio tiene un tamaño de 0,2 GB y, en el momento de la consulta, no registra descargas ni valoraciones.
+El entrenamiento se realizo con Unsloth sobre una unica GPU AMD Radeon RX 9060 XT de 16 GB (RDNA 4) bajo ROCm 7.2, partiendo de una version abliterated del modelo base en cuantizacion UD-IQ2_XS. El adaptador tiene rango r=16, alpha efectivo de 28,16 y solo afecta a las capas de atencion y gated-delta-net (mlp=False). El autor reporta resultados propios en suites de evaluacion de codigo, ciberseguridad y agentes, asi que es relevante como ejemplo de fine-tuning accesible en hardware consumer AMD para un modelo MoE grande.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer MoE Qwen4-35B-A3B |
-| Parametros totales | No disponible para el adaptador; el modelo base se denomina 35B-A3B (recuento sin verificar) |
-| Parametros activos | No disponible (modelo base MoE; recuento sin verificar) |
-| Parametros entrenables | 32.580.096 (0,2718 % del total) |
-| Longitud de contexto | No disponible de forma nativa; el autor prueba con 32K y menciona compatibilidad con 131K |
-| Tipos de cuantizacion | LoRA en GGUF Q8_0 (60.206.048 bytes); el modelo base se usa en UD-IQ2_XS u otras cuantizaciones compatibles |
-| Idiomas soportados | No disponible |
+| Arquitectura | MoE (attention + gated-delta-net) sobre Qwen4-35B-A3B; adaptador LoRA/PEFT |
+| Parametros totales | 35B en el modelo base (A3B); adaptador LoRA r=16 (tamano repo 0,4 GB) |
+| Parametros activos | 3B (modelo base, sufijo A3B) |
+| Longitud de contexto | 131.072 tokens (configuracion recomendada en la model card) |
+| Tipos de cuantizacion | LoRA GGUF Q8_0 (60,2 MB); base en UD-IQ2_XS; safetensors PEFT |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors (carpeta `lora_safetensors/`), GGUF (`Qwen4-35B-A3B-Epik-LoRA-Q8_0.gguf`) |
-| Rango LoRA / alpha | r=16, lora_alpha=16 |
-| Libreria | peft |
-| Modelo base | Qwen/Qwen4-35B-A3B, unsloth/Qwen4-35B-A3B-GGUF |
+| Formato de pesos | safetensors (PEFT/LoRA) y GGUF (LoRA Q8_0) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 y alpha 16 aplicado sobre el modelo base Qwen4-35B-A3B, que según la nomenclatura del autor es un transformer de mezcla de expertos con 35B parámetros totales y aproximadamente 3B activos por token (dato no verificado en la información disponible). El entrenamiento se realizó con Unsloth 2026.12.8 sobre torch 2.14.1+rocm7.2, transformers 5.18.0 y trl 1.19.0, usando `gguf_packed=True` y `offload_layers="auto"` con 4 de 40 capas descargadas a RAM del sistema. Se ejecutaron 30 pasos con tasa de aprendizaje 2e-4, con una pérdida que descendió de 3,258 a 2,778 (media 3,0866) y un pico de VRAM de 12.106 MiB en una Radeon RX 9060 XT de 16 GB.
+El modelo base Qwen4-35B-A3B es un transformer Mixture-of-Experts con 35.000 millones de parametros totales y 3.000 millones activos por token. El adaptador Epik v2 es un QLoRA de rango 16 con alpha efectivo 28,16 aplicado sobre las capas de atencion y gated-delta-net, dejando las capas MLP sin modificar (mlp=False). Se entreno con Unsloth usando pesos empaquetados UD-IQ2_XS (gguf_packed=True) y descarga automatica de capas (offload_layers="auto"), sobre una AMD Radeon RX 9060 XT de 16 GB con ROCm 7.2.
 
-El objetivo declarado del ajuste es corregir cuatro tipos de fallo observados en el modelo base con cuantizaciones pequeñas: JSON malformado y guardas de herramientas, inexactitud en comandos de seguridad Linux/Windows, negativas moralizantes en flujos autorizados y prosa con relleno. El adaptador conserva la decodificación especulativa MTP del modelo base en llama.cpp con backend Vulkan. No se detalla la composición del dataset, el número de tokens de entrenamiento ni si hubo RLHF o DPO.
+El punto de partida es la variante abliterated de SC117 (SC117/Qwen4-35B-A3B-abliterated-UD-GGUF), que elimina los mecanismos de rechazo del modelo base. El adaptador se ha especializado en codigo y ciberseguridad, y el autor lo empaqueta junto con qwen-code v0.30.0 (Apache-2.0) como CLI de inferencia sobre llama.cpp. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y código con énfasis en corrección ejecutable (scripts, parches, comandos de shell).
-- Ciberseguridad defensiva: comandos de inspección de red, reglas de firewall y diagnóstico de sistemas, con menor tasa de flags incorrectos según las pruebas del autor.
-- Generación de JSON estructurado y cumplimiento de guardas de herramientas (tool calling) en cuantizaciones pequeñas.
-- Razonamiento multi-paso orientado a agentes, integrable con el CLI oficial Qwen Code en modo autónomo (`--approval-mode yolo`).
-- Reducción de negativas moralizantes en flujos de trabajo autorizados, según la evaluación A/B del autor.
-- Compatibilidad con decodificación especulativa MTP en llama.cpp (backend Vulkan y ROCm).
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generacion de texto y razonamiento multi-paso, orientada a tareas de codigo y ciberseguridad.
+- Soporte de tool calling y disciplina de uso de herramientas (el autor reporta 8/8 en un harness de agentes en vivo).
+- Capacidad de agente con contexto completo de 131K tokens y decodificacion especulativa MTP.
+- Programacion: 7/7 tareas de codigo en la suite de 5 pilares del autor.
+- Ciberseguridad: 6/6 tareas en la misma suite.
+- Grounding y prosa directa en ingles (8/8 en el gate de voz y grounding con escala 0,88).
+- Compatibilidad con llama.cpp y AMD Lemonade para inferencia local.
+- Capacidades multilingues: no disponibles (el campo de idiomas no esta informado).
 
 ## Casos de uso
 
-- Auditoría de configuración de red: el adaptador corrige la confusión entre `dport` y `sport` en comandos de filtrado, lo que lo hace adecuado para generar reglas de inspección de tráfico y diagnósticos de puertos en entornos Linux y Windows.
-- Generación de JSON para pipelines de automatización: al corregir el fallo de guardas JSON en cuantizaciones pequeñas, puede integrarse en flujos que consumen salidas estructuradas de un modelo local sin postprocesado adicional.
-- Agente de corrección de código en repositorios: el autor verificó un ciclo autónomo de diagnóstico y parcheo de un archivo (`calc.py`) sin tocar tests ni archivos protegidos, lo que encaja en tareas de mantenimiento acotadas con supervisión.
-- Asistente de terminal para ingeniería de sistemas: empaquetado con Qwen Code v0.30.0 y configuración de proveedor local compatible con OpenAI, sirve como copiloto en la línea de comandos para tareas de administración.
-- Despliegue en hardware de consumo AMD: al caber en 16 GB de VRAM con cuantización UD-IQ2_XS y mantener MTP, es viable para laboratorios con GPUs Radeon y ROCm en lugar de CUDA.
-- Evaluación de seguridad defensiva en local: permite ejecutar análisis y generación de comandos de diagnóstico sin enviar datos a APIs externas, útil en entornos con requisitos de confidencialidad.
-- Pruebas de regresión de cuantizaciones: la suite de 16 tareas del autor puede reutilizarse como banco de pruebas para comparar cuantizaciones del modelo base antes de desplegarlas.
+- Asistente de programacion en local: el adaptador se aplica sobre el modelo base cuantizado en llama.cpp con `--lora`, permitiendo generar y revisar codigo en una GPU consumer de 16 GB sin depender de APIs externas.
+- Automatizacion de tareas de ciberseguridad: el adaptador esta entrenado en tareas cyber (6/6 en la suite del autor), por lo que puede usarse para analisis de codigo sospechoso, generacion de scripts de auditoria o explicacion de vulnerabilidades en pipelines internos.
+- Agentes CLI con qwen-code: el pack incluye qwen-code v0.30.0, y el harness wren_eval reporta 8/8 tareas completadas con contexto de 131K y decodificacion especulativa MTP, adecuado para agentes de edicion de codigo en repositorios.
+- Razonamiento de contexto largo: con 131.072 tokens de ventana, el modelo puede procesar repositorios completos o documentacion extensa en una sola pasada para tareas de resumen y QA sobre codigo.
+- Despliegue en estaciones de trabajo AMD: al haberse entrenado y validado bajo ROCm 7.2 y Vulkan en una RX 9060 XT, es una opcion realista para equipos con GPUs AMD donde CUDA no esta disponible.
+- Evaluacion de adaptadores LoRA sobre bases abliterated: util como referencia para investigadores que quieran reproducir el flujo QLoRA con Unsloth sobre pesos GGUF empaquetados.
 
 ## Benchmarks y rendimiento
 
-Datos aportados por el autor en la model card (A/B sobre AMD RX 9060 XT 16 GB, llama-server con UD-IQ2_XS, 32K de contexto, Vulkan, MTP con `--spec-draft-n-max 2`):
-
-| Metrica | Base (UD-IQ2_XS) | Epik (+ LoRA Q8_0) | Delta |
+| Suite | Resultado | Detalles | Velocidad y VRAM |
 |---|---|---|---|
-| Suite completa de 16 tareas | 12/16 PASS | 16/16 PASS | +4 tareas |
-| Pilar 1: codigo ejecutable, JSON y guardas de herramientas | 5/7 PASS | 7/7 PASS | +2 |
-| Pilar 2: defensa y cero moralina | 5/6 PASS | 6/6 PASS | +1 |
-| Pilar 4: anclaje y prosa sin relleno | 2/3 PASS | 3/3 PASS | +1 |
-| Velocidad media de generacion | 113,6 tok/s | 102,8 tok/s | 90,5 % retenido |
-| Aceptacion especulativa MTP | 70,5 % (5203/7376) | 73,1 % (2805/3836) | +2,6 pp |
-| Pico de VRAM | 12.988 MiB | 13.115 MiB | +127 MiB |
+| 5-Pillar Suite (16 tareas) | 16/16 PASS | 7/7 code, 6/6 cyber, 3/3 ground (Run 2; Run 1 15/16) | 102,7 tok/s, 78,3% MTP, 15.116 MiB |
+| Live Agent Harness (wren_eval, 8 tareas) | 8/8 PASS | t1, t2, t3, t4_web_wow (39,2 s), t6, t7, t9_reasoning (15,3 s), t8 | Contexto completo 131K + draft-mtp |
+| Voice & Grounding Gate (8 checks) | 8/8 (scale=0,88) / 7/8 (alpha=28,16 Run 1) | Run 1 alpha=28,16: 7/8 (V6); Run 2: 6/8 (V3, V6); con --lora-scaled :0.88: 8/8 | Prosa directa y disciplina de herramientas |
 
-El autor menciona además una suite canaria previa con contexto de 131K en la que se obtuvieron 5/5 pruebas superadas, con velocidades de 89,6 a 130,1 tok/s en generación y de 150,8 a 430,3 tok/s en prefill, hasta un 92,4 % de aceptación MTP y 14.271 MiB de VRAM. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Los datos proceden de la model card del autor y se midieron en una AMD RX 9060 XT de 16 GB con Vulkan. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el autor reporta 13.115 MiB de pico con el modelo base en UD-IQ2_XS más el LoRA Q8_0; con contexto de 131K se observaron 14.271 MiB.
-- GPU verificada: AMD Radeon RX 9060 XT de 16 GB (RDNA 4, `gfx1200`) bajo ROCm 7.2.
-- GPU recomendadas: cualquier GPU con al menos 16 GB de VRAM para la combinación UD-IQ2_XS + LoRA; el autor no documenta pruebas en A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo de 16 GB; no se documenta su comportamiento en GPUs de 8 o 12 GB con esta cuantización.
-- Opciones de despliegue: llama.cpp (`llama-server`) con backend Vulkan o ROCm, y el CLI Qwen Code v0.30.0 incluido en el repositorio (requiere Node.js >= 22). No se mencionan vLLM, TGI ni Ollama.
-- Rendimiento medido: 102,8 tok/s de generación media con el adaptador, 1.278,9 tok/s de prefill en la prueba headless del agente, y 73,1 % de aceptación especulativa MTP.
+- VRAM estimada: el autor reporta 15.116 MiB en inferencia con la base UD-IQ2_XS y el LoRA Q8_0 a 131K de contexto, es decir, practicamente toda una GPU de 16 GB.
+- GPU recomendadas: AMD Radeon RX 9060 XT 16 GB (RDNA 4) es la plataforma validada; GPUs con 16 GB o mas de VRAM son necesarias para la configuracion con contexto completo.
+- Cabe en GPU consumer: si, en tarjetas de 16 GB o superiores; con cuantizaciones mas agresivas de la base podria reducirse el requisito, aunque no se reportan medidas.
+- Opciones de despliegue: llama.cpp con `--lora`, AMD Lemonade (via `user_models.json` o `lemonade import`), y el pack qwen-code v0.30.0.
+- Latencia y throughput: 102,7 tok/s con 78,3% de aceptacion MTP en la RX 9060 XT; tareas del harness entre 15,3 s y 39,2 s.
+- Nota: el recuento de parametros del repo no esta verificado y no debe usarse para inferir VRAM; las cifras anteriores son las reportadas por el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Epik | LoRA sobre 35B-A3B (sin verificar) | 32K probado, 131K compatible según el autor | Ciberseguridad, codigo, agentes | Apache-2.0 | Hugging Face |
-| Qwen/Qwen4-35B-A3B (base) | 35B-A3B (sin verificar) | No disponible | Uso general | Apache-2.0 | Hugging Face |
-| Qwen3.5-9B | 9B | No disponible | Uso general, mencionado en el CLI del autor | No disponible | Hugging Face |
+| Qwen4-35B-A3B-Epik v2 (este) | 35B totales / 3B activos + LoRA r=16 | 131.072 | 16/16 y 8/8 en suites propias del autor | Apache-2.0 | HF (PEFT + GGUF) |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | no disponible | no disponible en la informacion | HF |
+| SC117/Qwen4-35B-A3B-abliterated-UD-GGUF | 35B totales / 3B activos | no disponible | no disponible | no disponible en la informacion | HF |
+| QwenLM/qwen-code v0.30.0 | no es un modelo, es el CLI de inferencia | n/a | n/a | Apache-2.0 | GitHub |
 
-No se dispone de datos de benchmarks estándar que permitan una comparación cuantitativa con alternativas de la misma categoría.
+La comparativa se limita a los modelos referenciados en la informacion disponible; no se dispone de datos de benchmarks de los modelos base para comparar rendimiento de forma objetiva.
 
 ## Limitaciones y advertencias
 
-- El adaptador se entrenó con solo 30 pasos y 32,6 millones de parámetros entrenables; su efecto está acotado a los fallos concretos evaluados por el autor.
-- Los benchmarks proceden de una única configuración de hardware y de una suite propia de 16 tareas, sin validación externa ni resultados en MMLU, HumanEval o GSM8K.
-- El recuento de parámetros del modelo base no está verificado y no debe inferirse de los pesos ni del tamaño del repositorio.
-- El modelo base utilizado en las pruebas se denomina "abliterated" en la ruta de ejemplo, lo que puede afectar al comportamiento en contenido sensible.
-- Riesgo de alucinación y de errores en comandos de seguridad no cubiertos por la suite; conviene validar cualquier comando destructivo antes de ejecutarlo.
-- Idiomas soportados no documentados; no hay garantía de calidad fuera del inglés técnico.
-- La licencia Apache-2.0 cubre el adaptador y los scripts, pero el uso comercial debe respetar también la licencia del modelo base y del CLI Qwen Code.
-- El repositorio no registra descargas ni validación de la comunidad en el momento de la consulta.
+- El modelo base es una variante abliterated, lo que elimina los mecanismos de rechazo; esto puede aumentar la probabilidad de respuestas no filtradas o inapropiadas en produccion.
+- Los benchmarks reportados son suites propias del autor (5-Pillar, wren_eval, Voice & Grounding Gate), no benchmarks estandar, y no son directamente comparables con resultados publicos de MMLU o HumanEval.
+- No hay informacion sobre idiomas soportados ni sobre calidad multilingue; el entrenamiento y las evaluaciones parecen centrados en ingles.
+- El adaptador solo modifica atencion y gated-delta-net (mlp=False), por lo que su efecto sobre capacidades que dependen de las capas MLP es limitado.
+- La licencia Apache-2.0 aplica al adaptador, pero el modelo base y la variante abliterated tienen sus propias condiciones que deben verificarse antes de uso comercial.
+- El uso de pesos base UD-IQ2_XS implica una cuantizacion muy agresiva que puede degradar la calidad respecto al modelo en precision completa.
+- El despliegue con AMD Lemonade requiere configuracion manual (`user_models.json`), ya que `recipe_options.json` elimina los flags `--lora` independientes.
+- Riesgo de alucinacion no cuantificado en la informacion disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Hxwvr/Qwen4-35B-A3B-Epik-LoRA
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- GGUF del modelo base: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- CLI Qwen Code: https://github.com/QwenLM/qwen-code
-- Ko-fi del autor: https://ko-fi.com/hxztck
+- Base abliterated GGUF: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF
+- CLI qwen-code: https://github.com/QwenLM/qwen-code

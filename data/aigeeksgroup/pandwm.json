@@ -40,16 +40,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "AIGeeksGroup/PanDWM · Hugging Face",
-      "url": "https://huggingface.co/AIGeeksGroup/PanDWM",
-      "snippet": "Checkpoints for PanDWM, a panoramic driving world model that generates 360° driving video in four denoising steps per window and lifts the generated frames into 3D and 4D Gaussians ..."
-    },
-    {
-      "title": "AIGeeksGroup/PanDWM at main - Hugging Face",
-      "url": "https://huggingface.co/datasets/AIGeeksGroup/PanDWM/tree/main",
-      "snippet": "Datasets: AIGeeksGroup / PanDWM Like 0 Follow AI Geeks 64 Modalities: Video Size: 1K - 10K Tags: video driving world-model nuscenes gaussian-splatting Libraries: Datasets Croissant License: cc-by-nc-sa-4.0 Dataset card Data Studio FilesFiles and versions xet Community 1 main PanDWM 11.9 GB Ctrl+K Ctrl+K 1 contributor History:6 commits ..."
-    }
-  ]
+  "sources": []
 }

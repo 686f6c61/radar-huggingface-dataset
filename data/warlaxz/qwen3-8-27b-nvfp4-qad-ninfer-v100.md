@@ -2,58 +2,55 @@
 
 ## Resumen
 
-Qwen3.8-27B-NVFP4-QAD-NInfer-V100 es un artefacto de inferencia publicado por el usuario WarlaxZ que empaqueta el checkpoint cuantizado de NVIDIA Qwen3.8-27B-NVFP4-QAD en el contenedor nativo `.ninfer` del motor NInfer (repositorio ashalliants/ninfer-3090). No es un checkpoint de Transformers ni una distribucion en safetensors o GGUF: requiere los ejecutables de ese proyecto, compilados desde master con fecha posterior al 26 de noviembre de 2026, para poder cargarse. El modelo subyacente es Qwen3.8-27B, un transformer multimodal de 27.000 millones de parametros con torre de vision y contexto de 262.144 tokens, cuantizado por NVIDIA mediante destilacion con conciencia de cuantizacion (QAD) contra el modelo BF16 de referencia.
+WarlaxZ/Qwen3.8-27B-NVFP4-QAD-NInfer-V100 es una conversión del checkpoint cuantizado nvidia/Qwen3.8-27B-NVFP4-QAD (derivado a su vez de Qwen/Qwen3.8-27B) al contenedor nativo `.ninfer` del motor de inferencia NInfer, mantenido en el repositorio ashalliants/ninfer-3090. El artefacto empaqueta en un único fichero de 20.386.365.952 bytes los pesos NVFP4/FP8 de NVIDIA, la torre de visión, la cabeza especulativa MTP y el drafter DFlash2, y está orientado a ejecutar el modelo multimodal sobre GPU Tesla V100, hardware sin soporte nativo de FP4 ni FP8.
 
-El interes practico del artefacto es que permite ejecutar pesos NVFP4 y FP8 en una Tesla V100, GPU sin hardware FP4 ni FP8, porque NInfer ensancha esos formatos por software y los enruta por sus mismas rutas de streaming y tensor cores. Ademas integra en un unico fichero de 20,4 GB la torre de vision, la cabeza especulativa MTP y el drafter DFlash2, de modo que un solo despliegue sirve decodificacion especulativa, entrada de imagen y texto conversacional a traves de endpoints compatibles con OpenAI y con la API de Messages de Anthropic.
+La relevancia de esta ficha radica en que no es una distribución estándar de Transformers, Safetensors ni GGUF: requiere los ejecutables de NInfer compilados para V100 y no puede cargarse con vLLM, llama.cpp, Ollama o TGI. El modelo base Qwen3.8-27B es un modelo multimodal de 27.000 millones de parámetros con una ventana de contexto de 262.144 tokens, y la variante QAD (quantization-aware distillation) de NVIDIA se entrenó para que sus pesos cuantizados reproduzcan las salidas del modelo BF16, con pérdidas de precisión mínimas según la evaluación publicada por NVIDIA.
 
-La relevancia es doble: por un lado demuestra que la cuantizacion NVFP4 de NVIDIA puede aprovecharse en hardware Ampere/Volta mediante traduccion de formato en el motor; por otro, ofrece una variante de mayor fidelidad que la conversion Q4/Q5 propia del proyecto, a costa de velocidad de decodificacion (99 frente a 110 tok/s en codigo, 64 frente a 77 tok/s en prosa, sobre V100 con MTP3 servido).
+El interés práctico está en el rendimiento reportado: 99 tok/s en código y 64 tok/s en prosa con MTP3 en V100, y la posibilidad de servir dos carriles que comparten el contexto completo de 262.144 tokens a través de un endpoint compatible con OpenAI y con la API de Messages de Anthropic.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal con torre de vision, proyecciones GDN y cabeza especulativa MTP (detalles completos no disponibles en la informacion proporcionada) |
-| Parametros totales | 27.000 millones (27B nominal, segun el nombre del modelo base) |
+| Arquitectura | Transformer multimodal con atención, proyecciones GDN y torre de visión; cabeza especulativa MTP y drafter DFlash2 |
+| Parametros totales | 27B (según el nombre del modelo base Qwen/Qwen3.8-27B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 262.144 tokens (dos carriles compartiendo el contexto completo en la configuracion servida) |
-| Tipos de cuantizacion | NVFP4 (MLP, `lm_head` y la mayoria de proyecciones GDN), FP8 (attention y resto de GDN), Q8 en el embedding de tokens, INT8 en la cache KV |
+| Longitud de contexto | 262.144 tokens (compartidos entre dos carriles en la configuración servida) |
+| Tipos de cuantizacion | NVFP4 (MLP, lm_head y la mayor parte de proyecciones GDN), FP8 (atención y resto de GDN), Q8 (embeddings de tokens), INT8 KV cache en inferencia |
 | Idiomas soportados | no disponible |
 | Licencia | nvidia-open-model-license (NVIDIA Open Model Agreement) |
-| Formato de pesos | `.ninfer` (contenedor nativo de NInfer; no safetensors ni GGUF) |
-
-Otros datos del artefacto: fichero unico `qwen3_8_27b_nvfp4_qad.ninfer` de 20.386.365.952 bytes (18,99 GiB), SHA-256 `7c62491a31ce950f8ad2053861f03843dd1c75064028ab2e072607b6a8dadcb1`. La revision inicial (sin DFlash2) pesaba 18.159.548.164 bytes. Tamano del repositorio en Hugging Face: 38,5 GB. Modelo base: `nvidia/Qwen3.8-27B-NVFP4-QAD` (revision `cd46ab575a5a687f0bc3e54251016fc2cc1a6aef`) y `Qwen/Qwen3.8-27B`.
+| Formato de pesos | `.ninfer` (contenedor nativo de NInfer; no es Safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint original lo produjo NVIDIA con Model Optimizer aplicando destilacion con conciencia de cuantizacion: el Qwen3.8-27B en BF16 actua como profesor y genera objetivos a nivel de token, y los pesos cuantizados se entrenan para que sus valores NVFP4 reproduzcan esa distribucion. La arquitectura subyacente es un transformer multimodal con torre de vision, proyecciones GDN (atención lineal de tipo gated delta) y una cabeza MTP (multi-token prediction) para decodificacion especulativa. La model card no detalla el numero de tokens de entrenamiento ni la composicion del dataset del modelo base.
+El checkpoint original fue producido por NVIDIA con Model Optimizer mediante destilación con conciencia de cuantización (QAD): el modelo BF16 Qwen3.8-27B proporciona objetivos a nivel de token y los pesos cuantizados se entrenan para que sus valores NVFP4 coincidan con los del BF16. La conversión a NInfer copia palabra por palabra los códigos y escalas de los pesos NVFP4, copia los códigos FP8 redondeando la escala por matriz a BF16 por fila (ganancia dentro de 2^-8), genera los embeddings de tokens en Q8 a partir del BF16 del checkpoint, y conserva la torre de visión del checkpoint. La cabeza MTP se toma del último shard de Qwen/Qwen3.8-27B porque la exportación de NVIDIA solo conserva 11 de sus 15 tensores, y el drafter DFlash2 se añadió el 2026-11-27 copiando byte a byte sus 66 tensores desde WarlaxZ/Qwen3.8-27B-NInfer-3090.
 
-La conversion a NInfer sigue la receta `qwen3_8_27b_nvfp4_qad`. Los pesos NVFP4 (MLP, `lm_head` y la mayoria de GDN) se copian palabra por palabra, codigos y escalas. Los pesos FP8 (attention y el resto de GDN) tambien copian los codigos, redondeando la escala por matriz a BF16 por fila, con una desviacion acotada a 2^-8. El embedding de tokens se genera en Q8 a partir del BF16 del checkpoint. La vision procede del checkpoint original. La cabeza MTP se completa con el ultimo shard de `Qwen/Qwen3.8-27B`, porque la exportacion de NVIDIA solo conserva 11 de sus 15 tensores. El drafter DFlash2, anadido el 27 de noviembre de 2026, se copia byte a byte desde `WarlaxZ/Qwen3.8-27B-NInfer-3090` con `tools/artifact/add_component.py`; al haberse entrenado contra el modelo BF16 y no contra este checkpoint, acepta menos borradores aqui que en la build Q4/Q5.
+Como la Tesla V100 carece de hardware FP4 y FP8, NInfer ensancha estos pesos exactamente en software y los ejecuta por las mismas rutas de streaming y tensor cores que sus formatos Q4/Q5 propios. La decodificación especulativa se sirve con MTP3 por defecto o con DFlash2 en modo K=7 con copias de n-gramas, y la caché KV se mantiene en INT8. El drafter DFlash2 se entrenó contra el modelo BF16 y no contra este checkpoint, por lo que acepta menos borradores aquí que en la build Q4/Q5.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con contexto de hasta 262.144 tokens.
-- Entrada de imagen y texto (`image-text-to-text`): la torre de vision se sirve en residencia overlay.
-- Razonamiento y resolucion de problemas: los benchmarks publicados por NVIDIA incluyen GPQA Diamond, AA-LCR y Terminal-Bench 2.1.
-- Generacion de codigo y tareas de terminal: SciCode y Terminal-Bench 2.1 aparecen en la evaluacion de NVIDIA.
-- Seguimiento de instrucciones: IFBench figura entre las metricas reportadas.
-- Decodificacion especulativa integrada en el mismo fichero: cabeza MTP (por defecto, MTP3) y drafter DFlash2 (K=7 con copias n-gram).
-- Tool calling y function calling: no se detalla explicitamente en la informacion proporcionada, aunque el endpoint es compatible con OpenAI y con la API de Messages de Anthropic.
-- Capacidades de agente y razonamiento multi-paso: no se detallan en la informacion proporcionada.
-- Idiomas soportados: no disponible.
+- Generación de texto y conversación multi-turno con contexto de hasta 262.144 tokens.
+- Procesamiento de imagen y texto (pipeline `image-text-to-text`), con la torre de visión en residencia overlay.
+- Razonamiento y matemáticas, evaluados en GPQA Diamond, IFBench y AA-LCR.
+- Generación de código y tareas de terminal, evaluadas en SciCode y Terminal-Bench 2.1.
+- Decodificación especulativa mediante cabeza MTP (por defecto, MTP3) y drafter DFlash2 (K=7 con copias de n-gramas).
+- Servido como endpoint compatible con OpenAI y con la API de Messages de Anthropic.
+- Dos carriles de servicio que comparten el contexto completo.
+- No se documenta soporte explícito de tool calling, function calling ni de agentes multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Despliegue de un modelo multimodal de 27B en parque de Tesla V100: NInfer ensancha por software los pesos NVFP4 y FP8 para ejecutarlos en tensor cores de Volta, lo que permite reutilizar GPUs sin soporte nativo de FP4/FP8 en lugar de migrar a H100 o B200.
-- Servicio conversacional con contexto largo: los 262.144 tokens de ventana, repartidos en dos carriles, permiten mantener sesiones con historiales extensos, documentos completos o bases de codigo adjuntas sin truncar.
-- Asistencia sobre documentos con imagenes: la torre de vision incluida en el mismo fichero permite responder preguntas sobre capturas, diagramas o paginas escaneadas junto al texto, sin un segundo modelo.
-- Generacion de codigo en produccion: con MTP3 servido alcanza 99 tok/s en codigo sobre V100; el modo `NINFER_SPEC=dflash2` es mas rapido en codigo y JSON, lo que lo hace adecuado para autocompletado y pipelines de CI/CD que necesiten baja latencia.
-- Sustitucion de API propietaria: al exponer un endpoint compatible con OpenAI y con la API de Messages de Anthropic, se puede apuntar clientes existentes al servidor local sin reescribir la capa de integracion.
-- Evaluacion de cuantizacion en produccion: al mantener la fidelidad de NVIDIA frente al BF16 (perplejidad inferior a la build Q4/Q5 en todos los dominios medidos), sirve para validar si NVFP4 es suficiente para una tarea antes de invertir en hardware Blackwell.
-- Extraccion de datos estructurados: el drafter DFlash2, mas rapido en JSON, favorece tareas de generacion de esquemas y parseo de documentos.
+- Asistencia de código en local sobre V100: el modelo sirve 99 tok/s en código con MTP3 y puede exponerse como endpoint compatible con OpenAI para integrarse en editores o pipelines de CI/CD, evitando el envío de código a servicios externos.
+- Análisis de documentos e imágenes largos: con 262.144 tokens de contexto y torre de visión, se pueden pasar informes extensos con figuras o capturas para extracción de datos y resúmenes en una sola pasada.
+- Razonamiento científico y técnico: los resultados de GPQA Diamond (87,94 en NVFP4 QAD) y SciCode (48,82) lo hacen adecuado para asistentes de investigación que responden preguntas de dominio con justificación.
+- Automatización de tareas de terminal: Terminal-Bench 2.1 con 76,69 puntos indica capacidad para generar y depurar comandos en entornos de shell, útil en agentes de operaciones internas.
+- Servicio multiusuario en hardware legacy: los dos carriles que comparten contexto permiten atender dos sesiones concurrentes en una única V100, aprovechando una GPU que de otro modo no podría ejecutar modelos cuantizados en FP4/FP8.
+- Generación de JSON y código estructurado: el modo DFlash2 con copias de n-gramas es más rápido en código y JSON que en prosa, lo que lo hace preferible para pipelines de extracción estructurada.
+- Evaluación comparativa de cuantización: al incluir los resultados BF16 frente a NVFP4 QAD, sirve como referencia para medir el impacto real de la cuantización en tareas de razonamiento y visión.
 
 ## Benchmarks y rendimiento
 
-Evaluacion de NVIDIA (BF16 frente a NVFP4 QAD, sobre vLLM/SGLang, no sobre NInfer):
+Evaluación de NVIDIA (BF16 frente a NVFP4 QAD, ejecutada en vLLM/SGLang, no en NInfer):
 
 | Benchmark | BF16 | NVFP4 QAD |
 |---|---:|---:|
@@ -64,55 +61,52 @@ Evaluacion de NVIDIA (BF16 frente a NVFP4 QAD, sobre vLLM/SGLang, no sobre NInfe
 | Terminal-Bench 2.1 | 77,25 | 76,69 |
 | AA-LCR | 78,63 | 79,13 |
 
-Rendimiento de decodificacion en Tesla V100 (MTP3, servido), segun la model card:
+Rendimiento de decodificación en V100 (MTP3, servido), según la model card:
 
-| Variante | Codigo (tok/s) | Prosa (tok/s) | Tamano |
-|---|---:|---:|---:|
-| `qwen38-27b` (Q4/Q5 del proyecto) | 110 | 77 | 17,68 GiB |
-| `qwen38-27b-qad` (esta) | 99 | 64 | 18,99 GiB |
+| Build | Código | Prosa |
+|---|---:|---:|
+| qwen38-27b (Q4/Q5, por defecto) | 110 tok/s | 77 tok/s |
+| qwen38-27b-qad (esta build) | 99 tok/s | 64 tok/s |
 
 ## Requisitos de hardware
 
-- GPU objetivo: Tesla V100, sin hardware FP4 ni FP8; NInfer ensancha los pesos por software y los ejecuta en sus rutas de streaming y tensor cores.
-- VRAM estimada: no disponible de forma explicita; el fichero de pesos ocupa 18,99 GiB y la cache KV es INT8, por lo que el requisito real depende de la longitud de contexto y del numero de carriles.
-- GPU recomendadas: Tesla V100 (soporte documentado). No se confirma soporte en A100, H100, RTX 4090 ni otras; la model card menciona una seccion "On an RTX 3090" que no aparece completa en la informacion proporcionada.
-- Cabe en consumer GPU: no confirmado en la informacion disponible.
-- Despliegue: exclusivamente mediante NInfer, compilado desde fuente en Linux con `scripts/v100_build.sh ninfer-serve`, descarga con `scripts/download-model.sh qwen38-27b-qad` y arranque con `scripts/run-v100.sh qwen38-27b-qad`. No es compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Throughput: 99 tok/s en codigo y 64 tok/s en prosa con MTP3 sobre V100; el modo DFlash2 K=7 es mas rapido en codigo y JSON y mas lento en prosa (cifras concretas no disponibles).
-- Configuracion servida: MTP3 con cabeza de borrador, KV INT8, dos carriles compartiendo los 262.144 tokens de contexto, vision en residencia overlay, puerto 8080, `NINFER_API_KEY` como secreto.
+- VRAM estimada: el fichero de pesos ocupa 20.386.365.952 bytes (18,99 GiB); hay que sumar la caché KV en INT8 y la residencia overlay de la torre de visión, no cuantificada en la información disponible.
+- GPU objetivo: Tesla V100, con guía de compilación específica en el repositorio (docs/tesla-v100.md).
+- No cabe en GPU de consumo de 24 GB en esta configuración completa; la model card menciona una variante para RTX 3090 sin detallar requisitos.
+- Despliegue: exclusivamente NInfer (build desde master posterior al 2026-11-26, script `scripts/v100_build.sh ninfer-serve`, descarga con `scripts/download-model.sh qwen38-27b-qad` y arranque con `scripts/run-v100.sh`). No es compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 99 tok/s en código y 64 tok/s en prosa con MTP3; el modo DFlash2 K=7 es más rápido en código y JSON y más lento en prosa, sin cifras concretas publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Formato |
 |---|---|---|---|---|---|
-| Este artefacto (`qwen38-27b-qad`) | 27B | 262.144 | `.ninfer` | nvidia-open-model-license | Mayor fidelidad, 99/64 tok/s en V100 |
-| `WarlaxZ/Qwen3.8-27B-NInfer-3090` (`qwen38-27b`) | 27B | 262.144 | `.ninfer` | segun model card, no disponible | Conversion Q4/Q5 propia, 110/77 tok/s en V100, 17,68 GiB |
-| `nvidia/Qwen3.8-27B-NVFP4-QAD` | 27B | no disponible | checkpoint NVIDIA | nvidia-open-model-license | Origen de los pesos; requiere vLLM/SGLang y hardware con soporte FP4 |
-| `Qwen/Qwen3.8-27B` | 27B | no disponible | safetensors (presumiblemente) | no disponible | Modelo BF16 de referencia y profesor de la destilacion |
+| WarlaxZ/Qwen3.8-27B-NVFP4-QAD-NInfer-V100 | 27B | 262.144 | 99 tok/s código, 64 tok/s prosa (V100, MTP3); GPQA 87,94 | nvidia-open-model-license | `.ninfer` |
+| WarlaxZ/Qwen3.8-27B-NInfer-3090 | 27B | 262.144 | 110 tok/s código, 77 tok/s prosa (V100, MTP3) | no disponible | `.ninfer` |
+| nvidia/Qwen3.8-27B-NVFP4-QAD | 27B | no disponible | GPQA 87,94, MMMU Pro 75,61 | nvidia-open-model-license | no disponible |
+| Qwen/Qwen3.8-27B (BF16) | 27B | no disponible | GPQA 88,19, MMMU Pro 75,78 | no disponible | no disponible |
+
+La build Q4/Q5 de NInfer es más rápida pero con menor precisión; la QAD de NVIDIA es la referencia de calidad y la BF16 el techo de precisión. Esta ficha ocupa el punto intermedio: precisión cercana a BF16 con una penalización de velocidad frente a la build Q4/Q5.
 
 ## Limitaciones y advertencias
 
-- No es un checkpoint estandar: no funciona con Transformers, vLLM, llama.cpp, Ollama ni TGI. Requiere una build de NInfer posterior al 26 de noviembre de 2026 y compilada para V100.
-- La licencia `nvidia-open-model-license` condiciona el uso comercial; conviene revisar el NVIDIA Open Model Agreement antes de desplegar en produccion.
-- El drafter DFlash2 se entreno contra el modelo BF16, no contra este checkpoint, por lo que acepta menos borradores y su ganancia de velocidad es menor que en la build Q4/Q5.
-- La exportacion de NVIDIA solo incluye 11 de los 15 tensores de la cabeza MTP; el resto se toma de `Qwen/Qwen3.8-27B`, lo que introduce una mezcla de fuentes en ese componente.
-- La evaluacion de calidad publicada (GPQA, IFBench, MMMU Pro, SciCode, Terminal-Bench, AA-LCR) se realizo sobre vLLM/SGLang, no sobre NInfer; el rendimiento en este motor no esta verificado con esas metricas.
-- El ensanchado por software de NVFP4 y FP8 en V100 puede introducir diferencias numericas frente a la ejecucion nativa en Blackwell; la model card solo acota la desviacion de las escalas FP8 a 2^-8.
-- Riesgo de alucinacion y sesgos: no se documentan en la informacion proporcionada.
-- Idiomas soportados: no disponibles, lo que impide confirmar cobertura multilingue.
-- La model card esta truncada en la seccion sobre RTX 3090, de modo que no se puede confirmar el comportamiento en GPUs consumer.
-- El repositorio tiene 244 descargas y 1 like, con lo que la validacion comunitaria es practicamente inexistente.
+- No es un checkpoint de Transformers, Safetensors ni GGUF: sin los ejecutables de NInfer compilados para V100 el artefacto es inutilizable.
+- La licencia nvidia-open-model-license impone condiciones específicas para uso comercial; es necesario revisar el NVIDIA Open Model Agreement antes de desplegar en producción.
+- El drafter DFlash2 se entrenó contra el modelo BF16 y no contra este checkpoint, por lo que su tasa de aceptación de borradores es menor que en la build Q4/Q5.
+- La cabeza MTP no proviene íntegramente del checkpoint de NVIDIA: 4 de sus 15 tensores se toman de Qwen/Qwen3.8-27B.
+- Los benchmarks publicados por NVIDIA se obtuvieron en vLLM/SGLang, no en NInfer, por lo que no reflejan el rendimiento exacto de esta conversión.
+- La V100 no tiene hardware FP4/FP8: el ensanchamiento en software añade coste y puede introducir diferencias numéricas frente a la ejecución nativa.
+- No se dispone de información sobre idiomas soportados, sesgos conocidos ni tasas de alucinación.
+- El repositorio tiene 652 descargas y 1 like, lo que indica una validación comunitaria muy limitada.
+- La información sobre soporte de tool calling y agentes no está documentada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/WarlaxZ/Qwen3.8-27B-NVFP4-QAD-NInfer-V100
 - Modelo base cuantizado: https://huggingface.co/nvidia/Qwen3.8-27B-NVFP4-QAD
 - Modelo base original: https://huggingface.co/Qwen/Qwen3.8-27B
-- Variante Q4/Q5 para V100: https://huggingface.co/WarlaxZ/Qwen3.8-27B-NInfer-3090
+- Build alternativa Q4/Q5: https://huggingface.co/WarlaxZ/Qwen3.8-27B-NInfer-3090
 - Repositorio del motor NInfer: https://github.com/ashalliants/ninfer-3090
-- Releases de NInfer: https://github.com/ashalliants/ninfer-3090/releases/latest
-- Documentacion de conversion de pesos: https://github.com/ashalliants/ninfer-3090/blob/master/docs/weight-conversion.md
-- Guia para Tesla V100: https://github.com/ashalliants/ninfer-3090/blob/master/docs/tesla-v100.md
-- Licencia del motor: https://github.com/ashalliants/ninfer-3090/blob/master/LICENSE
-- NVIDIA Model Optimizer: https://github.com/NVIDIA/Model-Optimizer
-- NVIDIA Open Model Agreement: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-agreement/
+- Guía para Tesla V100: https://github.com/ashalliants/ninfer-3090/blob/master/docs/tesla-v100.md
+- Documentación de conversión de pesos: https://github.com/ashalliants/ninfer-3090/blob/master/docs/weight-conversion.md
+- Model Optimizer de NVIDIA: https://github.com/NVIDIA/Model-Optimizer
+- Licencia: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-agreement/

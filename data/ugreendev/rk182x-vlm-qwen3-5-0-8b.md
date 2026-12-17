@@ -2,90 +2,95 @@
 
 ## Resumen
 
-RK182X-VLM-Qwen3.5-0.8B es una conversión al formato RKNN de un modelo de visión-lenguaje (VLM) derivado de Qwen/Qwen3.5-0.8B, publicada por UGREENDEV. No se trata de un modelo entrenado desde cero, sino de una cuantización y empaquetado específico para su ejecución sobre la NPU integrada en el chip Rockchip RK1828, con runtime RKNN v1.1.0. El objetivo es permitir inferencia multimodal (imagen-texto a texto) en hardware de borde de bajo consumo, fuera del ecosistema habitual de GPU.
+RK182X-VLM-Qwen3.5-0.8B es una conversión a formato RKNN del modelo multimodal Qwen/Qwen3.5-0.8B, publicada por UGREENDEV para su ejecución en el NPU Rockchip RK1828. El repositorio, que ocupa 1,2 GB, incluye dos configuraciones de cuantización (w4a16 para visión y LLM) con distintas longitudes de contexto y precisión de KVCache, orientadas a despliegue en dispositivos edge con aceleración NPU.
 
-El repositorio ofrece dos configuraciones precompiladas que difieren en la longitud de contexto y el formato del KVCache: una con 163.328 tokens (159,5k) y KVCache en int4, y otra con 78.848 tokens (77k) y KVCache en fp16. Ambas usan resolución de visión de 384x384 y cuantización w4a16 tanto para la torre de visión como para el LLM, distribuida sobre 8 núcleos NPU en cada caso. Los pesos se publican en formato RKNN junto con el manifiesto config.json y sumas de verificación SHA-256.
+El modelo resuelve la necesidad de ejecutar un VLM de 0,8B parámetros en hardware embebido Rockchip, algo que el formato estándar de Hugging Face no permite de forma directa. La relevancia actual reside en la proliferación de SoCs con NPU dedicada (RK1828) y la demanda de inferencia multimodal local sin GPU dedicada.
 
-La relevancia de esta ficha radica en que documenta un caso poco habitual: un VLM de aproximadamente 0,8 mil millones de parámetros optimizado para NPU de borde, con licencia Apache 2.0 heredada del modelo base. Es útil para quienes despliegan IA multimodal en dispositivos Rockchip y necesitan conocer las restricciones reales de contexto, cuantización y compatibilidad de hardware.
+La información disponible es limitada: no se publican detalles de arquitectura interna, datos de entrenamiento ni benchmarks. Esta ficha documenta únicamente lo que el autor proporciona en la model card.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (VLM) convertido a RKNN; arquitectura interna del modelo base no detallada en la información disponible |
-| Parámetros totales | aproximadamente 0,8 mil millones (según nombre del modelo base Qwen3.5-0.8B; cifra exacta no disponible) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 163.328 tokens (configuración kv-int4) o 78.848 tokens (configuración fp16) |
-| Tipos de cuantización | Visión: w4a16; LLM: w4a16; KVCache: int4 o fp16 según configuración |
+| Arquitectura | no disponible (modelo base Qwen/Qwen3.5-0.8B; conversión RKNN) |
+| Parametros totales | 0,8B (según nombre del modelo base) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 163.328 tokens (config. kv-int4) / 78.848 tokens (config. fp16) |
+| Tipos de cuantizacion | Vision: w4a16; LLM: w4a16; KVCache: int4 o fp16 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (modelo base); aplican también los términos de RKNN Toolkit y RKNN Runtime |
-| Formato de pesos | RKNN (runtime v1.1.0), con config.json y SHA256SUMS por configuración |
+| Licencia | apache-2.0 |
+| Formato de pesos | RKNN (runtime v1.1.0); tags del repo incluyen gguf y rknn |
+| Resolucion de vision | 384x384 |
+| Nucleos NPU | Vision: 8; LLM: 8 |
+| Chips soportados | RK1828 (familia RK182X) |
+| Runtime RKNN | v1.1.0 |
+| Tamano del repositorio | 1,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una conversión del VLM Qwen/Qwen3.5-0.8B al formato RKNN, orientada a la NPU del chip Rockchip RK1828. La información disponible no detalla la arquitectura interna del modelo base (tipo de atención, composición de la torre de visión, etc.), más allá de que se trata de un modelo de pipeline image-text-to-text. La conversión aplica cuantización w4a16 a la torre de visión y al LLM, y ofrece dos variantes de KVCache: int4 (que permite 163.328 tokens de contexto) y fp16 (limitada a 78.848 tokens).
+La model card no describe la arquitectura interna del modelo. Se trata de una conversión del modelo base Qwen/Qwen3.5-0.8B a formato RKNN para el NPU RK1828, con cuantización w4a16 tanto en el componente de visión como en el LLM. El repositorio ofrece dos configuraciones diferenciadas por la precisión de la KVCache (int4 o fp16) y, en consecuencia, por la longitud de contexto soportada (163.328 frente a 78.848 tokens). La resolución de entrada de visión es de 384x384 píxeles y se emplean 8 núcleos NPU para visión y 8 para el LLM.
 
-No se proporcionan datos sobre el entrenamiento del modelo base: número de tokens, composición del dataset, uso de RLHF/DPO u otras técnicas de alineación. Tampoco se documentan innovaciones técnicas propias de esta conversión más allá del empaquetado RKNN, la distribución en 8 núcleos NPU y la verificación por SHA-256. La resolución de entrada de visión está fijada en 384x384.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si el modelo base empleó RLHF, DPO u otras técnicas de alineación. Tampoco se documentan innovaciones técnicas específicas de la conversión más allá de la propia cuantización w4a16 y la gestión de KVCache en int4.
 
 ## Capacidades
 
-- Generación de texto condicionada por imagen (image-text-to-text), según el pipeline declarado.
-- Procesamiento multimodal de imágenes a resolución 384x384.
+- Generación de texto a partir de imagen y texto (pipeline image-text-to-text).
+- Comprensión de imágenes a resolución 384x384.
 - Conversación multi-turno (tag `conversational`).
 - Compatibilidad con endpoints (tag `endpoints_compatible`).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles (no se declaran idiomas).
-- Capacidades especiales (thinking mode, audio, etc.): no disponibles.
+- Ejecución en NPU RK1828 mediante RKNN Runtime v1.1.0.
+- Soporte de contexto largo: hasta 163.328 tokens en la configuración con KVCache int4.
+- Capacidades de tool calling, agentes, razonamiento multi-paso o modo thinking: no disponibles en la información proporcionada.
+- Capacidades multilingües: no disponibles (no se listan idiomas).
 
 ## Casos de uso
 
-- Inspección visual en dispositivos de borde: desplegar el modelo en un equipo con RK1828 para describir o etiquetar imágenes capturadas por una cámara local, aprovechando la ejecución sobre NPU de bajo consumo.
-- Asistencia en kioscos o paneles interactivos: conversaciones multi-turno con entrada de imagen y texto, con contexto de hasta 159,5k tokens en la configuración kv-int4 para mantener historiales largos.
-- Procesamiento documental ligero: extracción de información de capturas o documentos escaneados a 384x384, integrado en un flujo local sin dependencia de la nube.
-- Automatización industrial con verificación visual: clasificación o descripción de imágenes de sensores en entornos Rockchip, donde el formato RKNN y la NPU reducen el consumo energético.
-- Prototipado de aplicaciones VLM en hardware embebido: usar el repositorio como base para validar pipelines image-text-to-text antes de escalar a modelos mayores.
-- Despliegue con integridad verificable: el uso de SHA256SUMS permite validar los artefactos antes de instalarlos en producción, útil en entornos con requisitos de cadena de suministro.
+- Inferencia multimodal en dispositivos edge con NPU Rockchip RK1828: el modelo permite procesar imagen y texto localmente sin GPU dedicada, aprovechando los 8 núcleos NPU para visión y LLM y el formato w4a16 para reducir huella de memoria.
+- Asistentes de descripción de imagen en cámara o dispositivo IoT: con entrada de 384x384 píxeles, el modelo puede generar descripciones o respuestas sobre lo capturado por un sensor de imagen integrado en el dispositivo.
+- Procesamiento de documentos escaneados en hardware embebido: la ventana de contexto de hasta 163.328 tokens (config. kv-int4) permite introducir transcripciones largas junto a imágenes para tareas de extracción o resumen.
+- Clasificación y etiquetado visual en planta o entorno industrial: el modelo puede integrarse en un flujo local que recibe imágenes de inspección y devuelve texto estructurado, sin depender de la nube.
+- Chat multimodal de bajo consumo en terminales dedicadas: el tag `conversational` y el soporte de KVCache int4 facilitan conversaciones multi-turno con historial extenso en memoria limitada.
+- Validación de pipelines RKNN en fase de desarrollo: el repositorio incluye checksums SHA-256 y dos configuraciones para comparar precisión (KVCache fp16) frente a contexto extendido (KVCache int4) antes de desplegar en producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Chip soportado: Rockchip RK1828 (etiqueta RK182X).
-- Runtime: RKNN Runtime v1.1.0, con driver correspondiente; verificar en dispositivo con `rknn-smi -v`.
-- NPU: 8 núcleos para visión y 8 para LLM en ambas configuraciones.
-- VRAM estimada para GPU: no aplica; el modelo está empaquetado para NPU RKNN, no para GPU convencional.
-- GPU recomendadas (A100, H100, RTX 4090): no disponibles; el formato RKNN no está pensado para estas plataformas.
-- Despliegue con vLLM, llama.cpp, Ollama o TGI: no disponible; el repositorio solo documenta ejecución mediante RKNN Runtime.
+- Hardware objetivo: NPU Rockchip RK1828 (familia RK182X). No se documenta soporte para GPU convencionales.
+- Runtime: RKNN Runtime v1.1.0 y driver correspondiente; verificar versión en dispositivo con `rknn-smi -v`.
+- Memoria: el repositorio completo ocupa 1,2 GB; el modelo está cuantizado a w4a16 en visión y LLM, con KVCache int4 o fp16 según configuración.
+- Núcleos NPU: 8 para visión y 8 para LLM.
+- Despliegue: mediante RKNN Runtime; no se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
 - Latencia y throughput: no disponibles.
-- Tamaño del repositorio: 1,2 GB.
+- Compatibilidad con GPU consumer (RTX 4090, etc.): no disponible; el formato RKNN está orientado a NPU Rockchip.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Hardware objetivo |
 |---|---|---|---|---|---|
-| RK182X-VLM-Qwen3.5-0.8B | ~0,8B | 163.328 / 78.848 tokens | RKNN | Apache 2.0 | Hugging Face, ModelScope |
-| Qwen/Qwen3.5-0.8B (base) | ~0,8B | no disponible | safetensors (presumible) | Apache 2.0 | Hugging Face |
-| Otros VLM de ~1B para borde | no disponible | no disponible | no disponible | no disponible | no disponible |
+| RK182X-VLM-Qwen3.5-0.8B (este) | 0,8B | 163.328 / 78.848 tokens | RKNN | apache-2.0 | NPU RK1828 |
+| Qwen/Qwen3.5-0.8B (base) | 0,8B | no disponible en esta ficha | safetensors (presumible) | no disponible en esta ficha | GPU/CPU |
+| Otros VLM edge de ~1B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación con alternativas de la misma categoría (VLM de ~1B para NPU de borde) no está disponible en la información proporcionada. El único punto de referencia documentado es el modelo base Qwen3.5-0.8B, del que esta publicación es una cuantización.
+La comparativa se limita al modelo base, ya que no se dispone de datos de benchmarks ni de especificaciones de alternativas edge en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Compatibilidad restringida al chip RK1828; no funciona en otras plataformas sin reconversión.
-- Requiere RKNN Runtime v1.1.0 y el driver correspondiente; versiones distintas pueden fallar.
-- Los archivos de una configuración deben usarse conjuntamente; mezclar configuraciones no está soportado.
-- La resolución de visión está fijada en 384x384, lo que limita el detalle en imágenes grandes o texto pequeño.
-- La configuración con KVCache int4 alcanza mayor contexto pero puede degradar la precisión frente a fp16.
-- No se documentan idiomas soportados, sesgos ni tasas de alucinación del modelo base.
-- Licencia Apache 2.0 para el modelo base, pero se aplican además los términos de RKNN Toolkit y RKNN Runtime, que deben revisarse para uso comercial.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de validación comunitaria.
+- El modelo solo funciona en chips RK1828 con RKNN Runtime v1.1.0 y driver compatible; no es portable a GPU o CPU sin reconversión.
+- La resolución de visión está fijada en 384x384, lo que limita el detalle en imágenes de alta resolución.
+- La configuración con KVCache int4 amplía el contexto a 163.328 tokens pero puede degradar la precisión frente a la configuración fp16 (78.848 tokens).
+- No se documentan idiomas soportados; no se puede asumir cobertura multilingüe.
+- No hay benchmarks publicados, por lo que el rendimiento real frente al modelo base no está verificado.
+- Riesgo de alucinación y sesgos: no documentados en la model card; deben evaluarse empíricamente antes de producción.
+- Licencia apache-2.0 para el modelo base, pero se aplican además los términos de licencia de RKNN Toolkit y RKNN Runtime.
+- Verificar la integridad de los archivos con `sha256sum -c SHA256SUMS` antes del despliegue; usar conjuntamente los archivos de una misma configuración.
+- El repositorio tiene 579 descargas y 0 likes en el momento de la consulta; la adopción comunitaria es baja.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/UGREENDEV/RK182X-VLM-Qwen3.5-0.8B
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- ModelScope (descarga alternativa): comando `modelscope download --model UGREENDEV/RK182X-VLM-Qwen3.5-0.8B`
-- Documentación de configuración: subdirectorios `Qwen3.5-0.8B-384x384-w4a16-8-163328-kv-int4/README.md` y `Qwen3.5-0.8B-384x384-w4a16-8-78848/README.md` dentro del repositorio.
+- Documentación de configuraciones: subdirectorios `Qwen3.5-0.8B-384x384-w4a16-8-163328-kv-int4/README.md` y `Qwen3.5-0.8B-384x384-w4a16-8-78848/README.md` dentro del repositorio
+- Licencia: archivo `LICENSE` en la raíz del repositorio

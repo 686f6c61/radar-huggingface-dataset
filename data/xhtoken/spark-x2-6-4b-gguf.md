@@ -2,100 +2,101 @@
 
 ## Resumen
 
-Spark-X2.6-4B es un modelo de lenguaje de 4.447 millones de parametros (4,4B) desarrollado por XHToken, orientado a tareas de agente y subagente en dispositivos locales ("on-device agents"). Esta ficha corresponde a la version cuantizada en GGUF del checkpoint base XHToken/Spark-X2.6-4B, publicada bajo licencia Apache 2.0 y con soporte para ingles y chino. El modelo emplea un transformer denso con modo de razonamiento configurable (thinking on/off/low) y esta disenado explicitamente para flujos de extraccion estructurada, verificacion de campos y orquestacion de subagentes.
+Spark-X2.6-4B es un modelo de lenguaje de 4.447 millones de parametros (aproximadamente 4,4B) desarrollado por XHToken, disenado especificamente para tareas de agentes en dispositivo (on-device agents). Se distribuye en formato GGUF cuantizado, lo que facilita su despliegue en entornos con recursos limitados mediante llama.cpp y herramientas compatibles. El modelo esta orientado a tareas del mundo real que requieren razonamiento multi-paso, verificacion de evidencias y ejecucion de subtareas dentro de flujos agente.
 
-La relevancia actual del modelo radica en su enfoque en la gestion del presupuesto de generacion: la model card dedica una parte sustancial a explicar como el razonamiento y la respuesta visible comparten el limite de tokens, y como un uso incorrecto del modo thinking puede producir respuestas finales vacias. Esto lo convierte en un caso de estudio practico para despliegues de agentes en produccion donde la fiabilidad del output estructurado es critica.
+La relevancia actual del modelo radica en su enfoque en "thinking budget" configurable: permite activar o desactivar el razonamiento interno (etiquetas think) y ajustar el esfuerzo de razonamiento entre niveles bajo y alto, con un presupuesto de tokens de razonamiento controlable. Esto lo hace especialmente adecuado para pipelines de agentes donde el coste computacional y la latencia deben gestionarse de forma precisa. El modelo soporta ingles y chino, y se publica bajo licencia Apache 2.0.
 
-El repositorio GGUF acumula mas de un millon de descargas y 341 likes, lo que indica una adopcion considerable en la comunidad de inferencia local. El modelo base tiene 4.447.623.680 parametros segun los metadatos del Hub, y el repositorio GGUF ocupa 19,3 GB, lo que sugiere la presencia de multiples niveles de cuantizacion.
+El repositorio GGUF tiene un tamano de 19,3 GB y acumula mas de un millon de descargas, lo que indica una adopcion significativa en la comunidad. El modelo base es XHToken/Spark-X2.6-4B, disponible en formato BF16 para carga con Transformers.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (no se especifica variante en la informacion disponible) |
-| Parametros totales | 4.447.623.680 (4,4B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
+| Arquitectura | Transformer (no se especifica variante concreta; no disponible) |
+| Parametros totales | 4.447.623.680 (aproximadamente 4,4B) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF (niveles concretos no listados; el repo incluye Q4_K_M y Q5_K_M segun las discusiones citadas) |
-| Idiomas soportados | Ingles (en), chino (zh) |
+| Tipos de cuantizacion | GGUF (incluye Q8_0, Q4_K_M y otras variantes del repo; no se detalla la lista completa) |
+| Idiomas soportados | Ingles (en) y chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo cuantizado); el modelo base se distribuye en safetensors |
+| Formato de pesos | GGUF (este repo); BF16 en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna mas alla de identificarlo como un LLM transformer denso de 4,4B parametros. No se especifican el numero de capas, dimensiones ocultas, mecanismo de atencion ni si incorpora innovaciones como atencion lineal o decodificacion especulativa. Tampoco se documentan el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo en la documentacion proporcionada. Los metadatos indican que es un modelo de tipo transformer para generacion de texto, con un total de 4.447.623.680 parametros. El modelo base se distribuye en BF16 y esta pensado para cargarse con la libreria Transformers, mientras que este repositorio ofrece la version cuantizada en GGUF para inferencia con llama.cpp.
 
-La innovacion tecnica destacable que si documenta la model card es el sistema de presupuesto de razonamiento ("thinking budget"): el modelo soporta modos thinking Off, Low y High, controlables mediante `chat_template_kwargs.enable_thinking` en llama.cpp y mediante `thinking_budget_tokens` en versiones recientes del runtime (llama.cpp b12556). El modelo esta disenado para que el razonamiento y la respuesta final compartan el limite de `max_tokens`, lo que exige dimensionar cuidadosamente el presupuesto de generacion. La model card incluye guias especificas (THINKING-BUDGET.md, SUBAGENT-KNOWN-ISSUES.md) con recomendaciones operativas derivadas de pruebas reales.
+Un aspecto tecnico destacable es el sistema de "thinking budget" con tres presets documentados: Off (sin razonamiento, extraccion directa), Low + cap (razonamiento limitado con un tope de 16-64 tokens de razonamiento) y High (razonamiento extenso, con un max_tokens sugerido de 4096 como punto de partida). La configuracion se realiza mediante `enable_thinking` y `reasoning_effort` dentro de `chat_template_kwargs`, y `thinking_budget_tokens` en la raiz de la peticion en llama.cpp b12556. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
 - Generacion de texto conversacional en ingles y chino.
-- Razonamiento con modo thinking configurable (Off, Low, High) y presupuesto de tokens de razonamiento independiente en runtimes compatibles.
-- Extraccion estructurada de campos en formato JSON, con validacion de campos requeridos.
-- Flujos de agente y subagente: extraccion masiva en primera ronda, verificacion dirigida en fases posteriores y puertas de completitud basadas en codigo de salida del validador.
-- Verificacion de evidencia: el modelo puede citar registros fuente y comprobar artefactos guardados frente a su origen.
-- Soporte de plantillas de chat y compatibilidad con endpoints (tag `endpoints_compatible`).
-- No se documentan capacidades de vision, audio ni tool calling nativo en la informacion disponible.
+- Razonamiento multi-paso con modo de pensamiento configurable (etiquetas think) y control del presupuesto de razonamiento.
+- Ejecucion de tareas de agente: localizacion de errores en trazas (error locator), verificacion de evidencias y extraccion de campos estructurados.
+- Soporte de tool calling y peticiones de ejecucion en terminal (documentado en las transcripciones de la comparativa comunitaria).
+- Capacidad de trazar excepciones a traves de lineas de codigo (en la prueba comunitaria, el modelo 4B trazo la excepcion por las lineas 12, 14, 21, 24 y 29 sin solicitar ejecucion en terminal).
+- Redaccion de valores sensibles en respuestas finales (en la prueba comunitaria, ambos modelos omitieron un valor Bearer sintetico).
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- No se documentan capacidades de vision, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Extraccion estructurada de datos: usar el modo thinking Off para convertir documentos o registros en JSON con campos definidos, dimensionando `max_tokens` al tamano esperado del output y validando el resultado con un parser. El modelo esta explicitamente disenado para esta tarea.
-- Verificacion de campos flagged: enviar solo los campos dudosos junto con su evidencia fuente, con thinking Low y un presupuesto de razonamiento de 16 a 64 tokens, para confirmar o corregir valores extraidos.
-- Orquestacion de subagentes: emplear el modelo como subagente dentro de un pipeline mayor, con una puerta de completitud que exija codigo de salida 0 del validador y comprobacion del artefacto guardado.
-- Clasificacion y copia de identificadores: tareas de baja complejidad donde el modo thinking Off evita el consumo de presupuesto en razonamiento y devuelve resultados directos.
-- Procesamiento local en dispositivos: al ser un modelo de 4,4B en GGUF, puede ejecutarse en hardware de consumo para tareas de agente offline o con requisitos de privacidad.
-- Atencion al cliente y conversacion multi-turno en ingles o chino: el modelo soporta plantillas conversacionales, aunque la longitud de contexto no esta documentada, por lo que la gestion de historiales largos requiere verificacion previa.
-- Automatizacion de pipelines de validacion: integrar el modelo como componente de extraccion y verificacion con validadores externos que comprueben la salida antes de aceptar el resultado.
+- Localizacion de errores en trazas de ejecucion: el modelo puede analizar tracebacks y determinar la linea exacta que origino la excepcion, como se demuestra en la comparativa comunitaria donde el 4B trazo la excepcion por cinco lineas sin pedir ejecucion en terminal. Es adecuado por su modo de razonamiento con presupuesto controlable.
+- Extraccion estructurada de campos: con el preset Off, el modelo copia IDs, etiquetas o campos estructurados directamente de una fuente, lo que reduce el riesgo de alucinacion en tareas de extraccion.
+- Verificacion de evidencias en subtareas de agente: con el preset Low + cap (16-64 tokens de razonamiento), el modelo comprueba unos pocos campos marcados contra su fuente, manteniendo el coste de razonamiento acotado.
+- Agentes en dispositivo con recursos limitados: al distribuirse en GGUF cuantizado (Q4_K_M, Q8_0), puede ejecutarse en hardware de consumo mediante llama.cpp, lo que lo hace apto para entornos sin GPU dedicada.
+- Integracion en flujos SkillHub: la documentacion incluye un quickstart para ejecutar el ejemplo CrossFoot con Spark y SkillHub, orientado a agentes que ejecutan habilidades concretas.
+- Diagnostico de codigo con validacion de artefactos: el modelo puede formar parte de pipelines que exigen codigo de salida 0 de un validador real y comprobacion de artefactos guardados antes de aceptar la completacion de un subagente.
+- Atencion al cliente o asistentes conversacionales bilingues (ingles/chino): el modelo soporta conversacion multi-turno en ambos idiomas, aunque no se especifica la longitud de contexto disponible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni metricas comparativas. Los unicos datos de rendimiento observados son operativos: en la discusion GGUF #12, una replicacion independiente en llama.cpp sobre AtomicChat Q5_K_M devolvio contenido final vacio en 9 de 10 turnos con configuraciones de 1.024 o 2.048 tokens generados por turno; en la discusion 4B #70, una prueba con Q4_K_M y Ollama 0.40.19 alcanzo 6.000 tokens en un turno con thinking activado sin respuesta final; y en una prueba local con Q4_K_M y llama.cpp con limite de 64 tokens, el modo High agoto el presupuesto con razonamiento y salida vacia, mientras que el modo Off devolvio el JSON esperado en 23 tokens generados.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+La unica evaluacion cualitativa disponible es la comparativa comunitaria "Error Locator" realizada por MadMike477 con Spark-X2.6 1.7B y 4B Q8_0 en Unsloth, con seed 42, temperatura 0, thinking activado, tope de razonamiento de 4096 tokens y sin instruccion de shell. Ambos modelos encontraron el error iniciador en ambos casos; el 4B trazo la excepcion por las lineas 12, 14, 21, 24 y 29 sin solicitar terminal, mientras que el 1.7B si incluyo peticiones de terminal. Ambos omitieron el valor Bearer sintetico y respondieron en chino pese al prompt en ingles. En una repeticion CPU condensada, ambos checkpoints (1.7B Q8_0 y 4B Q4_K_M) marcaron el diagnostico solo-fuente como inferido y fallaron al identificar el nombre exacto de la excepcion iniciadora.
 
 ## Requisitos de hardware
 
-- VRAM estimada: para un modelo de 4,4B parametros, las cuantizaciones GGUF de 4 bits requieren aproximadamente 2,5-3 GB de VRAM; las de 5 bits, alrededor de 3-3,5 GB; las de 8 bits, en torno a 4,5-5 GB. Estas cifras son estimaciones por tamano de parametros, no datos publicados en la informacion disponible.
-- GPU recomendadas: el modelo cabe en GPUs de consumo como RTX 3060 (12 GB), RTX 4060 Ti (16 GB), RTX 4070, RTX 4080 y RTX 4090. Para despliegues en servidor, A100 o H100 son sobredimensionadas para este tamano, aunque permiten mayor paralelismo y throughput.
-- Cabe en GPU de consumo: si, en la mayoria de GPUs con 6 GB o mas de VRAM usando cuantizaciones de 4 o 5 bits.
-- Opciones de despliegue: llama.cpp (soporte documentado para `chat_template_kwargs` y `thinking_budget_tokens` en b12556), Ollama (limite de output via `options.num_predict`), y runtimes compatibles con endpoints OpenAI. El modelo base en safetensors es compatible con transformers.
-- Latencia y throughput: no disponibles en la informacion proporcionada. Los datos operativos de las discusiones indican que el modo thinking puede consumir miles de tokens antes de producir respuesta final, lo que afecta directamente a la latencia percibida.
+- VRAM estimada para inferencia: no se proporciona una cifra oficial. Como referencia orientativa basada en el tamano de parametros (4,4B), las cuantizaciones GGUF de 4 bits rondarian los 2,5-3 GB y las de 8 bits los 4,5-5 GB, aunque estos valores no estan confirmados en la documentacion.
+- GPU recomendadas: no disponibles en la informacion proporcionada.
+- Cabe en GPU de consumo: si, en principio, gracias a las cuantizaciones GGUF; no se especifican modelos concretos.
+- Opciones de despliegue: llama.cpp (llama-server, version b12556 para `thinking_budget_tokens`), Transformers (con `transformers==4.57.1` para el checkpoint BF16; para Transformers 5.x se requiere `transformers>=5.15.0` con el codigo compatible del PR #69), y Unsloth (usado en la comparativa comunitaria con Q8_0).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks del modelo que permitan una comparacion cuantitativa fiable con alternativas. La siguiente tabla compara caracteristicas estructurales con modelos de tamano similar de la categoria de agentes en dispositivo, marcando los campos sin datos verificados.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Spark-X2.6-4B | 4,4B | No disponible | Apache 2.0 | GGUF, safetensors | Thinking budget configurable, enfoque en subagentes |
-| Alternativas de 4B (generico) | ~4B | No disponible | Variable | GGUF, safetensors | No se dispone de comparacion de rendimiento verificada |
+| Spark-X2.6-4B (este) | 4,4B | No disponible | Error Locator: traza correcta en 4B; fallo en nombre exacto de excepcion en replay CPU | Apache 2.0 | Hugging Face (GGUF y BF16) |
+| Spark-X2.6-1.7B | 1,7B (aproximado, segun nombre) | No disponible | Error Locator: encuentra el error pero solicita terminal; fallo en nombre exacto de excepcion en replay CPU | No disponible | Hugging Face (mencionado en discusion) |
+| Alternativas de la misma categoria | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se conocen modelos comparables con datos de rendimiento publicados en la informacion disponible para establecer una comparativa rigurosa.
+La unica comparativa disponible es con el propio Spark-X2.6-1.7B, que comparte familia y tarea. No se dispone de datos de modelos comparables de otros autores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Riesgo de respuesta final vacia: el razonamiento y la respuesta visible comparten el limite de generacion; con thinking activado y presupuestos ajustados, el modelo puede agotar `max_tokens` en razonamiento y devolver contenido vacio o truncado. La model card documenta este fallo en multiples configuraciones (9 de 10 turnos vacios en una replicacion con Q5_K_M).
-- Repeticion de decisiones: en flujos de subagente, el razonamiento puede revisitar la misma decision de forma repetida; la guia recomienda detener el paso repetido y reintentar contra la evidencia concreta.
-- Alucinacion de citas: la model card menciona que una replicacion detecto una cita no soportada y un valor extraido incorrecto, por lo que toda salida debe validarse contra la fuente.
-- Idiomas limitados: solo ingles y chino; no se documenta soporte de castellano ni de otros idiomas.
-- Longitud de contexto no documentada: no se puede asumir una ventana concreta para conversaciones multi-turno o documentos largos.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base y las cuantizaciones deben verificarse contra los terminos del autor; no se documentan restricciones adicionales.
-- Caveat de produccion: la model card insiste en tratar cualquier parada por `length` o contenido vacio como resultado incompleto y en exigir validacion externa con codigo de salida 0 antes de aceptar el output.
-- Sesgos conocidos: no documentados en la informacion disponible.
+- Riesgo de respuesta final vacia: el razonamiento puede consumir toda la asignacion de generacion. Se recomienda desactivar thinking para extraccion directa o usar Low con un tope de razonamiento independiente de 16-64 tokens, y dar margen al `max_tokens` para la respuesta visible.
+- Incompatibilidad con Transformers 5.0.0: al cargar el checkpoint BF16, `_init_weights` puede reinicializar parametros aleatoriamente tras una carga correcta (el autor del PR encontro 25 de 34 tensores sobrescritos). Usar `transformers==4.57.1` o `transformers>=5.15.0` con el codigo del PR #69. Este aviso no afecta a llama.cpp, que carga el GGUF directamente.
+- Razonamiento repetitivo: el informe INT8/OpenCode documenta decisiones repetidas; se recomienda detener el paso repetido y reintentar contra la evidencia y los campos concretos pendientes.
+- Respuestas en chino ante prompts en ingles: en la comparativa comunitaria, ambos modelos respondieron en chino pese al prompt en ingles, lo que supone un riesgo en produccion para aplicaciones solo en ingles.
+- Alucinacion en citas y valores extraidos: el replay de cuenta atras detecto una cita no soportada y un valor extraido incorrecto; se recomienda exigir validacion con codigo de salida 0 y comprobacion de artefactos.
+- Idiomas limitados a ingles y chino; no se documenta soporte para castellano ni otros idiomas.
+- No se dispone de informacion sobre sesgos conocidos ni sobre la longitud de contexto maxima.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar los terminos del modelo base y las dependencias de SkillHub (repositorio de iflytek) por si imponen condiciones adicionales.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/XHToken/Spark-X2.6-4B-GGUF
 - Modelo base: https://huggingface.co/XHToken/Spark-X2.6-4B
-- Variante DSpark GGUF: https://huggingface.co/XHToken/Spark-X2.6-4B-DSpark-GGUF
-- Guia de presupuesto de razonamiento: https://huggingface.co/XHToken/Spark-X2.6-4B-GGUF/blob/main/THINKING-BUDGET.md
-- Problemas conocidos de subagentes: https://huggingface.co/XHToken/Spark-X2.6-4B-GGUF/blob/main/SUBAGENT-KNOWN-ISSUES.md
+- Discusion del PR #69 (compatibilidad Transformers 5.x): https://huggingface.co/XHToken/Spark-X2.6-4B/discussions/69
+- Reproduccion CPU (GitHub Actions): https://github.com/FenjuFu/Spark-X2.5/actions/runs/47824610452
+- Comparativa Error Locator (discusion #20): https://huggingface.co/XHToken/Spark-X2.6-4B-GGUF/discussions/20
+- Documentacion Thinking Budget: https://huggingface.co/XHToken/Spark-X2.6-4B-GGUF/blob/main/THINKING-BUDGET.md
 - FAQ: https://huggingface.co/XHToken/Spark-X2.6-4B-GGUF/blob/main/FAQ.md
-- Discusion GGUF #12 (replicacion llama.cpp): https://huggingface.co/XHToken/Spark-X2.6-4B-GGUF/discussions/12
-- Discusion 4B #70 (prueba Ollama): https://huggingface.co/XHToken/Spark-X2.6-4B/discussions/70
-- Informe de campo de subagentes: https://huggingface.co/XHToken/Spark-X2.6-4B/discussions/29
-- Slack: https://join.slack.com/t/tokenspark/shared_invite/zt-432qf8l2f-5~dLyXv8uETr0P0UuC07nw
-- Discord: https://discord.gg/kTDE2Hg8aw
-- YouTube: https://www.youtube.com/@SparkLLM
-- dev.to: https://dev.to/sparkllm
-- Bluesky: https://bsky.app/profile/sparkllm.bsky.social
-- X: https://x.com/sparkllm
-- Zhihu: https://www.zhihu.com/people/zhiikz7qh7m
+- Problemas conocidos de subagente: https://huggingface.co/XHToken/Spark-X2.6-4B-GGUF/blob/main/SUBAGENT-KNOWN-ISSUES.md
+- Quickstart SkillHub CrossFoot: https://huggingface.co/XHToken/Spark-X2.6-4B-GGUF/blob/main/SKILLHUB-CROSSFOOT-QUICKSTART.md
+- SkillHub README (ingles): https://github.com/iflytek/skillhub/blob/main/README.md
+- SkillHub quickstart (ingles): https://github.com/iflytek/skillhub/blob/main/docs/skillhub/en/quickstart.md
+- SkillHub README (japones): https://github.com/iflytek/skillhub/blob/fc652c19d44c1ce9f6f515f895e7abda57f3afcf/README_ja.md
+- SkillHub quickstart (japones): https://github.com/iflytek/skillhub/blob/fc652c19d44c1ce9f6f515f895e7abda57f3afcf/docs/skillhub/ja/quickstart.md
+- SkillHub README (chino): https://github.com/iflytek/skillhub/blob/main/README_zh.md
+- SkillHub quickstart (chino): https://github.com/iflytek/skillhub/blob/main/docs/skillhub/zh/quickstart.md

@@ -2,116 +2,111 @@
 
 ## Resumen
 
-Haas-ja-v1.0-mlx-8bit es una conversión no oficial del modelo de reconocimiento automático del habla (ASR) en japonés third-intelligence/Haas-ja-v1.0, cuantizado a 8 bits y empaquetado para MLX, el framework de Apple para ejecutar modelos sobre Apple Silicon. Lo publica el usuario independiente basyauma-tech y no tiene relación de afiliación, aprobación ni patrocinio con Third Intelligence, Inc., la empresa autora del modelo original.
+Haas-ja-v1.0-mlx-8bit es una versión cuantizada a 8 bits del modelo de reconocimiento automático del habla (ASR) Haas-ja-v1.0 de Third Intelligence, convertida de forma no oficial por Basyauma Technologies LLC para su ejecución local en Macs con Apple Silicon mediante el framework MLX. El modelo transcribe voz en japonés de forma totalmente offline, con un peso en disco de 728,17 MB (un 40,9 % menos que la versión MLX bf16) y una tasa de error de caracteres (CER) de 3,68 % en FLEURS y 4,49 % en JVNV, prácticamente idéntica a la del modelo original en bf16.
 
-El modelo resuelve transcripción de voz a texto en japonés sobre Macs con chip de la serie M, sin necesidad de CUDA, Triton ni PyTorch: la pila de inferencia es MLX puro con Python 3.12. La arquitectura subyacente es de tipo FastConformer con decodificación TDT (token-and-duration transducer), la misma familia que emplea NVIDIA NeMo para modelos de reconocimiento de voz, con 615.871.520 parámetros totales y un peso en disco de aproximadamente 0,73 GB.
+La conversión aplica cuantización afín de 8 bits con tamaño de grupo 64 a todas las capas lineales, manteniendo convoluciones, normalizaciones y embeddings en bf16. La arquitectura subyacente es un FastConformer con decodificación TDT (Token-and-Duration Transducer), orientada a transcripción precisa con marcas temporales a nivel de token (resolución de 80 ms). Es relevante para desarrolladores que necesitan ASR japonés privado y sin conexión en hardware de consumo Apple, donde el modelo cabe holgadamente en memoria y alcanza más de 220 veces el tiempo real de audio en un M5 Max.
 
-Su relevancia es práctica: ofrece una alternativa de despliegue local en hardware de consumo Apple para ASR japonés con una pérdida de precisión mínima respecto al modelo bf16 de referencia (diferencias de 0,03 y 0,02 puntos de CER en los subconjuntos evaluados). El precio es un descenso del rendimiento: en la máquina de validación del autor, la mediana de RTFx cae alrededor de un 14 % frente a la versión bf16, es decir, la cuantización reduce memoria pero no acelera la inferencia.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | FastConformer con decodificador TDT (token-and-duration transducer) |
-| Parámetros totales | 615.871.520 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo ASR; no se especifica ventana de audio máxima) |
-| Tipos de cuantización | 8 bits afín con tamaño de grupo 64 en todas las capas lineales; convoluciones, normalización y embeddings en bf16 |
-| Idiomas soportados | japonés (ja) |
-| Licencia | Apache-2.0 (pesos y código de inferencia) |
-| Formato de pesos | safetensors (MLX), `model.safetensors` de 727.881.324 bytes |
-| Librería | mlx 0.32.4 (verificado) |
-| Plataforma | Apple Silicon (macOS), Python 3.12 |
-| Tamaño del repositorio | 0,7 GB |
+| Arquitectura | FastConformer con decodificador TDT (Token-and-Duration Transducer) |
+| Parametros totales | no disponible (el recuento de parametros del repo no esta verificado) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (procesa audio en segmentos; las grabaciones de mas de 30 s se dividen en pausas) |
+| Tipos de cuantizacion | 8-bit afin con grupo de 64 en capas lineales; convoluciones, normalizaciones y embeddings en bf16 |
+| Idiomas soportados | japones (ja) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (MLX), repo de 0,7 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un sistema ASR de la familia FastConformer con decodificador TDT, una variante de transducer que predice conjuntamente tokens y duraciones, lo que permite alineamientos más eficientes que un CTC convencional. La model card de esta conversión no detalla la composición del dataset de entrenamiento, el número de horas de audio, ni si hubo etapas de ajuste fino supervisado o preferencias; esa información correspondería al modelo original third-intelligence/Haas-ja-v1.0 y no se incluye en la información disponible.
+El modelo base Haas-ja-v1.0 emplea una arquitectura FastConformer (variante eficiente de Conformer con atención lineal/por bloques) acoplada a un decodificador TDT, que predice de forma conjunta tokens y duraciones, lo que permite transcripción con alineamiento temporal sin necesidad de un modelo de lenguaje externo. La conversión a MLX reimplementa esta arquitectura para Metal en Apple Silicon, aplicando cuantización afín de 8 bits con grupo de 64 a todas las capas lineales mientras conserva convoluciones, normalizaciones y embeddings en bf16.
 
-La innovación técnica de esta ficha es la conversión a MLX: todas las capas lineales se cuantizan con `mlx.nn.quantize` en 8 bits afín con grupo de 64, mientras que convoluciones, capas de normalización y embeddings permanecen en bf16. En la carga, las `scales` y `biases` de cuantización se mantienen en bf16 en el encoder y en float32 en las redes de predicción y conjunta. El autor verificó el proceso de conversión y recarga con un modelo pequeño de pesos aleatorios (ida y vuelta, claves y formas, coincidencia de bits en valores no cuantizados) y comprobó que el texto generado coincide con el de la versión bf16 en el 88,8 % de las locuciones de FLEURS y el 84,9 % de JVNV; la coincidencia de la secuencia de tokens con la implementación PyTorch en float32 no se ha verificado.
+No se dispone de información sobre el número de horas de audio, la composición del dataset de entrenamiento ni si hubo etapas de ajuste supervisado o preferencias. La model card documenta que la cuantización a 4 bits degradaba el CER estricto en JVNV hasta el 5,00 %, motivo por el que solo se publica la versión de 8 bits. El 88,8 % de las emisiones en FLEURS y el 84,9 % en JVNV producen exactamente la misma transcripción que la versión bf16.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en japonés a partir de audio, con salida de texto plano.
-- Salida estructurada en JSON y marcas de tiempo mediante la opción `--json --timestamps` de la herramienta `haas-ja-local`.
-- Ejecución local en Apple Silicon sin dependencias de CUDA, Triton ni PyTorch.
-- Procesamiento por lotes de un solo audio (batch 1); el comportamiento con lotes mayores no está medido.
-- Integración como biblioteca Python (`load_audio`, `load_model`, `transcribe`) o como interfaz de línea de comandos.
-- No dispone de tool calling, function calling, capacidades de agente, visión, audio de entrada más allá de la transcripción ni modo de razonamiento extendido.
+- Transcripción de voz en japonés totalmente offline en Apple Silicon.
+- Salida con marcas temporales por token (resolución de 80 ms) mediante `--json --timestamps`.
+- Procesamiento de archivos de audio de 16 kHz mono; los audios de más de 30 s se segmentan en pausas.
+- Decodificación voraz (greedy) con evaluación documentada en FLEURS y JVNV.
+- No soporta identificación de hablante, reconocimiento en streaming ni vocabulario personalizado.
+- No es un modelo de texto: no genera lenguaje, no hace tool calling ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Transcripción de reuniones y entrevistas en japonés en local: el modelo procesa audio con una RTFx mediana de 223,3 sobre un M5 Max, de modo que una hora de audio se transcribe en torno a 16 segundos en ese equipo, sin enviar datos a la nube.
-- Subtitulado con marcas de tiempo: la opción `--json --timestamps` permite generar subtítulos sincronizados para vídeo japonés, útil para creadores que trabajan con material en japonés en un Mac.
-- Prototipado de aplicaciones de voz en macOS: al instalarse con `pip install "haas-ja-local[mlx]"`, se integra en scripts Python y permite validar un pipeline de ASR antes de invertir en infraestructura con GPU.
-- Investigación en ASR japonés: sirve como referencia cuantizada para comparar el impacto de la cuantización 8 bits frente a bf16 en CER y en memoria, con procedimiento de evaluación reproducible documentado por el autor.
-- Procesamiento por lotes de archivos de audio en un flujo de trabajo de escritorio: la CLI permite recorrer directorios de grabaciones y producir transcripciones en JSON de forma desatendida en un Mac.
-- Anonimización o indexación de contenido hablado: transcribir grabaciones japonesas para buscar palabras clave o construir índices de texto sin salir del equipo local, con un pico de memoria de aproximadamente 1,09 GB de RSS.
-- Evaluación de hardware Apple para cargas de ASR: con 1,09 GB de RSS pico y 1,23 GB de asignación máxima de MLX, el modelo cabe holgadamente en Macs con memoria unificada modesta, lo que permite medir latencia real antes de decidir una arquitectura de despliegue.
+- Transcripción de reuniones y entrevistas en japonés en local: el modelo procesa archivos WAV de 16 kHz mono y devuelve texto con timestamps por token, útil para generar actas o subtítulos sin enviar audio a la nube.
+- Subtitulado de vídeo en japonés: la salida JSON con marcas temporales de 80 ms permite alinear subtítulos con la pista de audio en un pipeline de postproducción.
+- Archivado y búsqueda de audio histórico: al ejecutarse offline en un Mac, permite transcribir grandes volúmenes de grabaciones confidenciales (sanidad, legal, periodismo) sin salida de datos.
+- Accesibilidad en aplicaciones macOS: integración en apps nativas para mostrar transcripción en vivo de notas de voz o llamadas grabadas, aprovechando el bajo consumo de memoria (1,09 GB de RSS pico).
+- Anotación de corpus para investigación lingüística: la salida con timestamps y la licencia Apache 2.0 facilitan la creación de datasets etiquetados de japonés hablado.
+- Transcripción por lotes en servidores Mac: con un RTFx superior a 220 en M5 Max, un solo equipo puede procesar horas de audio en minutos para backends de podcast o atención al cliente.
+- Prototipado de asistentes de voz en japonés: como componente ASR en un pipeline local junto a un LLM, manteniendo toda la conversación en el dispositivo.
 
 ## Benchmarks y rendimiento
 
-Evaluación con asr-ja-bench v1.1, CER strict en porcentaje (menor es mejor), comparando la versión 8 bits con la bf16 y con los valores publicados del modelo original:
+Evaluación con asr-ja-bench v1.1, decodificación voraz con batch 1 y puntuación con jacer 1.2.0. CER estricto = (sustituciones + eliminaciones + inserciones) / caracteres de referencia.
 
-| Subconjunto | Locuciones | bf16 | 8 bits | Diferencia vs bf16 | Valor publicado | Diferencia vs publicado |
-|---|---:|---:|---:|---:|---:|---:|
-| FLEURS | 650 | 3,65 | 3,68 | +0,03 | 3,65–3,67 | +0,01 |
-| JVNV | 1.375 | 4,51 | 4,49 | −0,02 | 4,50–4,53 | −0,01 |
+| Formato | Dataset | Errores / referencia | CER estricto | CER flex | CER kana |
+|---|---|---:|---:|---:|---:|
+| MLX 8bit | FLEURS (650 emisiones) | 1.203 / 32.668 | 3,68 % | 3,01 % | 2,37 % |
+| MLX 8bit | JVNV (1.375 emisiones) | 2.176 / 48.475 | 4,49 % | 3,06 % | 2,25 % |
+| MLX bf16 | FLEURS | no disponible en detalle | 3,6550 % | no disponible | no disponible |
+| MLX bf16 | JVNV | no disponible en detalle | 4,5137 % | no disponible | no disponible |
+| ONNX fp32 | FLEURS | no disponible en detalle | 3,6886 % | no disponible | no disponible |
+| ONNX int8 | FLEURS | no disponible en detalle | 4,0529 % | no disponible | no disponible |
 
-El autor indica que la versión 8 bits cumple el criterio de aceptación de una diferencia máxima de 0,3 puntos y que no se realizó ningún ajuste de precisión. La versión de 4 bits no se publicó porque incumplía el criterio: CER strict de 3,70 % en FLEURS (+0,03 puntos) y 5,00 % en JVNV (+0,47 puntos).
+Rendimiento medido en Apple M5 Max (128 GB), macOS 27.2, Python 3.12.15, MLX 0.32.4, caché limitada a 1 GiB:
 
-Rendimiento y memoria en Apple M5 Max (128 GB), macOS 27.2, mlx 0.32.4, batch 1, reconocimiento secuencial, 647 locuciones de FLEURS tras descartar tres de calentamiento:
-
-| Métrica | bf16 | 8 bits |
-|---|---:|---:|
-| RTFx (mediana por locución) | 260,1 | 223,3 |
-| RTFx (audio total / tiempo total) | 263,4 | 226,6 |
-| Tiempo por locución (mediana) | 0,048 s | 0,057 s |
-| RSS pico | 1,57 GB | 1,09 GB |
-| Asignación pico de MLX | 1,79 GB | 1,23 GB |
-| Huella de memoria pico de macOS | 3,20 GB | 2,63 GB |
+| Formato | RTFx total | RTFx mediana | RSS pico |
+|---|---:|---:|---:|
+| MLX bf16 | 263,4 | 260,1 | 1,57 GB |
+| MLX 8bit | 226,6 | 223,3 | 1,09 GB |
 
 ## Requisitos de hardware
 
-- Plataforma: exclusivamente Apple Silicon (Mac). No funciona en CUDA ni en CPU x86 con esta pila.
-- Memoria: pico de RSS de 1,09 GB y asignación máxima de MLX de 1,23 GB en la máquina de validación; el peso en disco es de 0,73 GB, por lo que cabe en cualquier Mac con memoria unificada de 8 GB o superior.
-- Equipo de referencia: Apple M5 Max de 128 GB. Otros modelos de chip no han sido medidos por el autor.
-- Despliegue: biblioteca `haas-ja-local` con extra `[mlx]` (Python 3.12), instalable desde GitHub, y su CLI `haas-ja-local`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 0,057 s por locución en mediana y RTFx de 223,3 (mediana) en el M5 Max; el rendimiento en otros equipos es no disponible.
-- Caché: el límite de caché por defecto es de 1 GiB.
+- VRAM/memoria unificada: aproximadamente 1,1 GB de RSS pico durante la inferencia (frente a 1,57 GB del bf16); el repo pesa 728,17 MB en disco.
+- GPU: exclusivamente Apple Silicon (M1, M2, M3, M4, M5 y variantes Pro/Max/Ultra) mediante Metal y MLX; no está soportado en CUDA ni en CPU x86.
+- Cabe en cualquier Mac con Apple Silicon, incluidos modelos con 8 GB de memoria unificada.
+- Despliegue: librería MLX y el paquete `haas-ja-local[mlx]` instalado desde GitHub; no hay soporte para vLLM, llama.cpp, Ollama ni TGI (son frameworks de LLM, no aplicables a este ASR).
+- Latencia/throughput: RTFx de 226,6 en M5 Max (más de 220 veces el tiempo real de audio); no hay mediciones publicadas en otros chips.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / ventana | CER FLEURS (ja) | Licencia | Disponibilidad |
+| Modelo | Tipo | Tamaño en disco | CER FLEURS (ja) | Licencia | Disponibilidad |
 |---|---|---:|---:|---|---|
-| Haas-ja-v1.0-mlx-8bit (esta ficha) | 615,9 M | no disponible | 3,68 | Apache-2.0 | MLX, Apple Silicon |
-| basyauma-tech/Haas-ja-v1.0-mlx (bf16) | 615,9 M | no disponible | 3,65 | Apache-2.0 | MLX, Apple Silicon |
-| third-intelligence/Haas-ja-v1.0 (original) | no disponible | no disponible | 3,65–3,67 (publicado) | Apache-2.0 | Pesos originales; requiere pila de inferencia oficial |
-| Sanami/haas-ja-onnx | no disponible | no disponible | no disponible | Apache-2.0 | ONNX float32; usado solo para comparación numérica |
+| Haas-ja-v1.0-mlx-8bit (este) | ASR japonés, MLX | 728,17 MB | 3,68 % | Apache 2.0 | Hugging Face (MLX) |
+| Haas-ja-v1.0-mlx (bf16) | ASR japonés, MLX | 1.232,12 MB | 3,6550 % | Apache 2.0 | Hugging Face (MLX) |
+| Haas-ja-v1.0-onnx int8 | ASR japonés, ONNX | 620,58 MB | 4,0529 % | Apache 2.0 | Hugging Face (ONNX) |
+| Haas-ja-v1.0-lite | ASR japonés, versión reducida | no disponible | no disponible (evaluación con otras condiciones) | Apache 2.0 | Hugging Face |
 
-La comparación con otros sistemas ASR japoneses de la misma categoría (por ejemplo, modelos de NVIDIA NeMo o Whisper) no está disponible en la información proporcionada; no se han incluido cifras de esos sistemas para no inventar datos.
+No se dispone de datos comparativos frente a otros modelos ASR japoneses (por ejemplo Whisper o modelos NeMo) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Conversión no oficial: no está afiliada, aprobada ni patrocinada por Third Intelligence, Inc.; la atribución se recoge en el fichero `NOTICE`.
-- Solo japonés: no se ha evaluado ni se declara soporte para otros idiomas.
-- Sesgos: la model card no documenta sesgos conocidos; al ser un modelo entrenado sobre corpus no especificados en esta ficha, el comportamiento ante acentos regionales, habla espontánea o audio ruidoso es incierto.
-- Alucinación: en ASR, el riesgo se manifiesta como transcripciones plausibles pero incorrectas en segmentos con ruido o silencio; el autor no ha medido el comportamiento con entradas de silencio o ruido en la versión cuantizada.
-- Sin medir en la versión 8 bits: reconocimiento de audio largo mediante segmentación, entradas de silencio o ruido, los conjuntos JSUT, TEDxJP-10K y SpeechBSD, tamaños de grupo distintos de 64, equipos con poca memoria y lotes de 2 o más.
-- Rendimiento inferior al bf16: la mediana de RTFx es aproximadamente un 14 % menor; la cuantización reduce memoria, no acelera la inferencia en el equipo probado.
-- Verificación incompleta: la coincidencia de la secuencia de tokens con la implementación PyTorch en float32 no se ha comprobado para el modelo real.
-- Licencia Apache-2.0: permite uso comercial, pero exige conservar los avisos de atribución del modelo original y del `NOTICE`; el autor no ofrece garantías sobre el comportamiento en producción.
-- Dependencia de la pila `haas-ja-local` y de MLX 0.32.4: cambios de versión en MLX o en la biblioteca pueden alterar resultados; no hay soporte para CUDA ni para servidores Linux con GPU.
+- Solo japonés; no hay soporte multilingüe.
+- Requiere audio convertido a 16 kHz mono; los segmentos de más de 30 s se dividen en pausas, lo que puede cortar frases y degradar la precisión.
+- Baja precisión con hablantes solapados, ruido de fondo y nombres propios; puede omitir muletillas o emitir palabras cortas en silencios.
+- No soporta identificación de hablante, streaming ni vocabulario personalizado; procesa un archivo cada vez.
+- Riesgo de alucinación en pasajes ambiguos o silenciosos (inserción de palabras no pronunciadas).
+- Licencia Apache 2.0 permite uso comercial, pero es una conversión no oficial no respaldada por Third Intelligence, Inc.; se debe conservar el archivo NOTICE con la atribución.
+- Dependencia exclusiva de Apple Silicon y MLX: no se puede desplegar en GPUs NVIDIA ni en servidores Linux estándar.
+- La versión de 4 bits no se publica por la degradación de precisión (CER estricto de 5,00 % en JVNV).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/basyauma-tech/Haas-ja-v1.0-mlx-8bit
-- Modelo base original: https://huggingface.co/third-intelligence/Haas-ja-v1.0
-- Versión bf16 para MLX: https://huggingface.co/basyauma-tech/Haas-ja-v1.0-mlx
-- Repositorio de la herramienta de inferencia: https://github.com/basyauma-tech/haas-ja-local
-- Registro de verificación de la cuantización: https://github.com/basyauma-tech/haas-ja-local/blob/main/docs/verification/2026-11-08-mac-mlx-quant.md
-- Paquete oficial de inferencia de Third Intelligence: https://github.com/third-intelligence/Haas-ASR
-- Implementación MLX de referencia: https://github.com/matsuurajun/haas-mlx
-- Conversión ONNX de referencia: https://huggingface.co/Sanami/haas-ja-onnx
+- Modelo base: https://huggingface.co/third-intelligence/Haas-ja-v1.0
+- Versión MLX bf16: https://huggingface.co/basyauma-tech/Haas-ja-v1.0-mlx
+- Versión ONNX: https://huggingface.co/basyauma-tech/Haas-ja-v1.0-onnx
+- Versión lite: https://huggingface.co/basyauma-tech/Haas-ja-v1.0-lite
+- Dataset de evaluación asr-ja-bench v1.1: https://huggingface.co/datasets/third-intelligence/asr-ja-bench
+- Repositorio de inferencia haas-ja-local: https://github.com/basyauma-tech/haas-ja-local
+- Documentación de verificación de cuantización: https://github.com/basyauma-tech/haas-ja-local/blob/main/docs/verification/2026-11-08-mac-mlx-quant.md
+- Documentación de verificación numérica: https://github.com/basyauma-tech/haas-ja-local/blob/main/docs/verification/2026-11-08-mac-numerics.md
+- Repositorio Haas-ASR de Third Intelligence: https://github.com/third-intelligence/Haas-ASR
+- Implementación haas-mlx: https://github.com/matsuurajun/haas-mlx
 - NVIDIA NeMo: https://github.com/NVIDIA/NeMo
 - flash-linear-attention: https://github.com/fla-org/flash-linear-attention
+- Conversión ONNX de referencia: https://huggingface.co/Sanami/haas-ja-onnx

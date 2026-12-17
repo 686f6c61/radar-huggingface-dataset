@@ -2,97 +2,101 @@
 
 ## Resumen
 
-Jeveration-MLX es un port no oficial a MLX del modelo Jeveration, un sistema de generación de imágenes texto-a-imagen que emplea un backbone congelado Qwen3.5-4B de tipo vision-language como motor de una sola pasada. Lo desarrolla el usuario Ouinche como trabajo derivado del Jeveration original (linlinlinlinsdada/Jeveration, arXiv 2611.24738, Apache-2.0), reimplementando la misma arquitectura para Apple Silicon mediante `mlx` y `mlx-vlm`, sin depender de PyTorch.
+Jeveration-MLX es un port no oficial a MLX de Jeveration, un modelo de generacion de imagenes a partir de texto que emplea un backbone vision-lenguaje congelado (Qwen/Qwen3.5-4B) al que se le acopla un LoRA de rango 256, 128 tokens de decision conjuntos, una cabeza de imagen con adaLN y un decodificador TA-TiTok BL128 de 512 px junto con la torre de texto de CLIP ViT-L/14-336. Lo desarrolla el usuario Ouinche como trabajo derivado del Jeveration original de linlinlinlinsdada (arXiv 2611.24738), y esta reimplementado para ejecutarse exclusivamente con `mlx` y `mlx-vlm` en Apple Silicon, sin PyTorch.
 
-El modelo resuelve la generación de imágenes 512×512 sin bucle de denoising: una única pasada forward del backbone, combinada con un LoRA de rango 256, 128 tokens de decisión conjuntos, una cabeza de imagen adaLN y el decodificador TA-TiTok BL128, produce la imagen completa. Emplea además una torre de texto CLIP ViT-L/14-336 para la codificación del prompt.
+Su relevancia radica en que genera una imagen completa de 512x512 en un unico forward pass del backbone, sin bucle de denoising, sin CFG y sin prompt negativo, lo que reduce drasticamente los pasos de inferencia frente a los modelos de difusion clasicos. Esta integrado en DiffusionBear como modelo `jeveration` y esta pensado para equipos Mac con memoria unificada de 16 GB, donde el backbone se cuantiza a q4 en proceso tras fusionar el LoRA.
 
-Su relevancia es práctica: permite generar imágenes de forma local en Macs de 16 GB de memoria unificada, con el backbone cuantizado a q4 en proceso tras fusionar el LoRA, a un coste de aproximadamente 7-10 segundos por imagen en M1. El repositorio ocupa 3,8 GB y no duplica el backbone, que se descarga aparte desde Qwen/Qwen3.5-4B en una revisión fijada.
+El repositorio ocupa 3,8 GB y distribuye los pesos del adaptador, las cabezas, el decodificador, el codebook y la torre de texto CLIP, pero no duplica el backbone: este se descarga bajo demanda desde Qwen/Qwen3.5-4B en una revision fijada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Backbone vision-language Qwen3.5-4B congelado + LoRA rango 256 + 128 tokens de decision conjuntos + cabeza de imagen adaLN + decodificador TA-TiTok BL128 + torre de texto CLIP ViT-L/14-336 |
-| Parametros totales | no disponible (backbone Qwen3.5-4B + adaptadores; el repo pesa 3,8 GB) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | q4 y q8 en proceso (argumento `quantize`), ademas de FP16 completo; pesos auxiliares en fp32 (LoRA) y bf16 (heads, decoder, CLIP) |
-| Idiomas soportados | en |
+| Arquitectura | Backbone vision-lenguaje Qwen/Qwen3.5-4B congelado + LoRA de rango 256 + 128 tokens de decision conjuntos + cabeza de imagen adaLN + decodificador TA-TiTok BL128 (512 px) + torre de texto CLIP ViT-L/14-336 |
+| Parametros totales | No disponible (el repositorio no declara el total; los pesos distribuidos suman aproximadamente 3,8 GB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Backbone cuantizable a 4 bits, 8 bits o sin cuantizar (`quantize` = 4, 8 o none); pesos del adaptador en fp32 fusionados en fp32 al cargar; cabezas y decodificador en bf16; ejecucion completa en FP16 disponible |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (lora, heads, decoder512, codebook, clip_text) + JSON de estadisticas + ficheros BPE de CLIP |
+| Formato de pesos | safetensors (lora.safetensors, heads.safetensors, decoder512.safetensors, codebook.safetensors, clip_text.safetensors) + JSON de estadisticas latentes + ficheros de tokenizador BPE de CLIP |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de un backbone Qwen3.5-4B congelado (vision-language) sobre el que se aplica un LoRA de rango 256 con 200 adaptadores, almacenados en fp32 y fusionados en fp32 al cargar. Sobre esa representación se añaden 128 tokens de decisión conjuntos, una cabeza de imagen adaLN y cabezas de código, más un decodificador TA-TiTok BL128 de 512 píxeles (sin las ramas `cond_*` del decodificador fuente) y una torre de texto CLIP ViT-L/14-336. La generación se realiza en una sola pasada forward del backbone, sin bucle de denoising, sin CFG y sin prompt negativo.
+El modelo parte de un backbone Qwen/Qwen3.5-4B congelado en la revision `851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a`. Sobre el se aplica un LoRA de rango 256 (200 adaptadores, 1,95 GB en fp32) que se fusiona en fp32 durante la carga. La generacion de imagen se articula mediante 128 tokens de decision conjuntos y una cabeza de imagen con adaLN (0,99 GB en bf16), que alimentan un decodificador TA-TiTok BL128 de 512 px (0,61 GB en bf16) con un codebook de 8192 entradas de dimension 64. La codificacion del texto de entrada corre a cargo de la torre de texto de CLIP ViT-L/14-336 (0,25 GB en bf16), acompanada de sus ficheros de tokenizador BPE.
 
-El port MLX (`jev_mlx.py`, licencia MIT) reimplementa el pipeline completo usando solo `mlx` y `mlx-vlm`, sin PyTorch. El backbone no se incluye en el repo: se descarga desde Qwen/Qwen3.5-4B en la revisión fijada `851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a` y, en el flujo por defecto en 16 GB, se cuantiza a q4 en proceso tras la fusión del LoRA. No se dispone de información sobre el dataset de entrenamiento, número de tokens ni si hubo RLHF o DPO en la información proporcionada.
+La innovacion principal es el esquema de un solo paso ("one-pass"): un unico forward pass del backbone produce la imagen completa de 512x512, sin bucle de denoising, sin classifier-free guidance y sin prompt negativo. El port MLX reimplementa en `jev_mlx.py` (MIT) el LoRA, las cabezas de decision y el decodificador TA-TiTok para ejecutarse con `mlx` y `mlx-vlm` sin dependencias de PyTorch. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de imágenes texto-a-imagen a 512×512 en una sola pasada, sin pasos de denoising, CFG ni prompt negativo.
-- Codificación de prompts en inglés mediante torre de texto CLIP ViT-L/14-336 y tokenizador BPE de CLIP.
-- Ejecución local en Apple Silicon con MLX, sin dependencia de PyTorch.
-- Cuantización configurable del backbone (q4, q8 o FP16) para ajustar memoria y velocidad.
-- Integración con DiffusionBear como modelo `jeveration` (motor `jev`, subproceso de un solo disparo).
-- Soporte de prompts descriptivos detallados (producto, paisaje, retrato, comida, póster, fauna, interior, mascota).
-- No se documenta soporte de tool calling, agentes, razonamiento multi-paso, visión de entrada ni audio.
+- Generacion de imagenes a partir de texto en resolucion nativa 512x512 en un unico forward pass.
+- Sin bucle de denoising, sin CFG y sin prompt negativo, lo que simplifica la inferencia.
+- Ejecucion nativa en Apple Silicon mediante MLX y mlx-vlm, sin PyTorch.
+- Cuantizacion del backbone a 4 u 8 bits en proceso tras fusionar el LoRA, para ajustarse a 16 GB de memoria unificada.
+- Ejecucion completa en FP16 cuando hay memoria suficiente.
+- Integracion con DiffusionBear como modelo `jeveration` (motor `jev`, subproceso one-shot).
+- Soporte de semilla para reproducibilidad (ejemplos con seed 42).
+- Capacidades de vision-lenguaje derivadas del backbone Qwen3.5-4B, aunque el pipeline declarado es text-to-image.
+- No se documentan tool calling, function calling, modo thinking, audio ni razonamiento multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Generación de imágenes de producto para comercio electrónico: el modelo produce fotos de estudio 512×512 (por ejemplo, auriculares sobre pedestal) en una sola pasada, adecuado para prototipado rápido de catálogos en un Mac de 16 GB.
-- Ilustración de paisajes y escenas naturales: con prompts descriptivos de lagos alpinos, bosques nevados o amaneceres, genera imágenes en 7-10 segundos en M1 con backbone q4, útil para maquetas de webs o presentaciones.
-- Retratos con iluminación controlada: admite descripciones de luz de ventana, profundidad de campo y focal (85 mm), lo que permite iterar variaciones de retrato sin infraestructura GPU dedicada.
-- Pósters e ilustraciones de estilo: prompts de póster retro o ilustración plana permiten generar material gráfico para campañas o pruebas de concepto.
-- Generación local en entornos sin GPU: al ejecutarse solo con `mlx` y `mlx-vlm`, encaja en flujos de trabajo de desarrolladores con Mac que quieren evitar servicios en la nube.
-- Integración en pipelines de escritorio: DiffusionBear lo invoca como subproceso de un solo disparo, lo que facilita su uso en herramientas de escritorio o scripts de automatización de imágenes.
-- Prototipado de investigación en generación one-pass: sirve para experimentar con decodificadores TA-TiTok y cabezas adaLN sobre un backbone congelado sin reentrenar el modelo base.
+- Generacion rapida de imagenes en Mac con 16 GB: el modelo produce una imagen 512x512 en aproximadamente 7 a 10 segundos con el backbone en q4, lo que permite iterar prompts en local sin GPU dedicada.
+- Prototipado de prompts para modelos de difusion: al ser one-pass y sin CFG, sirve para explorar ideas de prompt y composicion antes de pasar a un pipeline de difusion mas costoso.
+- Integracion en aplicaciones de escritorio para Apple Silicon: DiffusionBear lo expone como modelo `jeveration` con motor `jev`, adecuado para herramientas de generacion de imagenes embebidas en macOS.
+- Generacion de ilustraciones y posteres: los ejemplos del repositorio cubren estilos como poster retro de viaje, fotografia de producto, paisajes y retratos, utiles para pruebas de concepto de diseno grafico.
+- Creacion de mascotas y avatares: prompts como "mascot bear" o retratos con luz de ventana muestran capacidad para generar personajes y avatares con estilos consistentes.
+- Evaluacion de arquitecturas one-pass frente a difusion: el modelo permite medir latencia, calidad y uso de memoria de un esquema de generacion en un solo paso en hardware consumer.
+- Investigacion sobre adaptadores LoRA en backbones vision-lenguaje: al distribuir el LoRA y las cabezas por separado, facilita estudiar la fusion y cuantizacion de adaptadores en MLX.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente aporta tiempos de generación medidos:
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye mediciones de latencia y memoria, resumidas a continuacion:
 
-| Entorno | Configuracion | Tiempo por imagen 512×512 | Carga |
+| Entorno | Configuracion | Tiempo por imagen 512x512 | Memoria pico |
 |---|---|---|---|
-| Apple M1, 16 GB | FP16 completo | 60-81 s | 76 s |
-| Apple M1, 16 GB | backbone q4 | ~7-10 s | no disponible |
-| Apple M4 Pro VM, 16 GB | backbone q4 | 7,0-14,5 s | 26,9-42,5 s |
-
-Pico de memoria del proceso motor en M4 Pro VM: 15,9 GB, alcanzado durante la carga.
+| Apple M1, 16 GB | Backbone q4 (por defecto en app) | 7-10 s | No disponible |
+| Apple M1, 16 GB | Mundo FP16 completo | 60-81 s (carga 76 s) | No disponible |
+| Apple M4 Pro VM, 16 GB | Backbone q4, seed 42 | 7,0-14,5 s (+26,9-42,5 s de carga) | 15,9 GB |
 
 ## Requisitos de hardware
 
-- Memoria unificada estimada: 16 GB es suficiente con backbone q4 (pico medido de 15,9 GB en M4 Pro VM); el modo FP16 completo requiere más margen y se midió en M1 de 16 GB con tiempos de 60-81 s por imagen.
-- GPU recomendadas: Apple Silicon (M1, M4 Pro) con MLX; no se documenta soporte para A100, H100 ni RTX 4090, ya que el port está orientado a Apple Silicon.
-- Cabe en GPU de consumo: sí, en Macs con 16 GB de memoria unificada usando q4.
-- Opciones de despliegue: `mlx` + `mlx-vlm` mediante `jev_mlx.py`, o DiffusionBear (motor `jev`). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: ~7-10 s por imagen en M1 con q4; 7,0-14,5 s en M4 Pro VM con q4; 60-81 s en FP16 en M1. Tiempos de carga de 26,9-42,5 s en M4 Pro VM y 76 s en M1 FP16. Mediciones de una sola ejecución, no medianas de benchmark.
+- VRAM/memoria unificada estimada: 16 GB de memoria unificada en Apple Silicon con el backbone en q4; el pico medido en M4 Pro VM es de 15,9 GB.
+- GPU recomendadas: Apple M1, M4 Pro y, en general, chips Apple Silicon con al menos 16 GB de memoria unificada.
+- Cabe en GPU consumer: si, en equipos Apple Silicon de 16 GB; no se documenta soporte para GPU NVIDIA ni CUDA.
+- Opciones de despliegue: MLX + mlx-vlm mediante `jev_mlx.py`, o DiffusionBear (motor `jev`, subproceso one-shot). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 7-10 s por imagen en M1 con q4; 60-81 s en FP16; 7,0-14,5 s en M4 Pro VM con q4, mas 26,9-42,5 s de carga porque DiffusionBear recarga el modelo en cada imagen.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Jeveration-MLX | backbone Qwen3.5-4B + adaptadores | no disponible | texto-a-imagen one-pass en MLX | Apache-2.0 | Hugging Face (Ouinche/Jeveration-MLX) |
-| Jeveration (original) | backbone Qwen3.5-4B + adaptadores | no disponible | texto-a-imagen one-pass (referencia) | Apache-2.0 | Hugging Face (linlinlinlinsdada/Jeveration) |
-| Qwen3.5-4B | 4B | no disponible | backbone vision-language | Apache-2.0 | Hugging Face (Qwen/Qwen3.5-4B) |
+| Jeveration-MLX | No disponible (backbone Qwen3.5-4B + LoRA r256) | No disponible | Text-to-image one-pass en MLX | Apache-2.0 | Hugging Face (Ouinche/Jeveration-MLX) |
+| Jeveration (original) | No disponible | No disponible | Text-to-image one-pass | Apache-2.0 | Hugging Face (linlinlinlinsdada/Jeveration) |
+| Modelos de difusion tipo Stable Diffusion | No disponible | No disponible | Text-to-image con bucle de denoising | Variable | Amplia disponibilidad |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+No se dispone de datos suficientes para comparar rendimiento numerico con alternativas concretas; la comparativa se limita a enfoque, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Es un trabajo derivado no oficial: no lo mantiene el autor original de Jeveration y puede divergir de la implementación de referencia.
-- Solo soporta inglés (`language: en`); los prompts en otros idiomas no están garantizados.
-- Resolución fija de 512×512 y una sola pasada, sin CFG ni prompt negativo, lo que limita el control fino sobre el resultado.
-- No se documentan sesgos conocidos ni tasas de alucinación; al ser generación de imágenes, el riesgo principal es la fidelidad al prompt y posibles sesgos del backbone y del dataset de entrenamiento.
-- El backbone se descarga por separado desde Qwen/Qwen3.5-4B en una revisión fijada; requiere conexión en el primer uso y espacio adicional en disco.
-- Los tiempos publicados son ejecuciones únicas, no medianas de benchmark, y dependen del hardware y de la cuantización elegida.
-- Aunque la licencia es Apache-2.0, conviene revisar las condiciones del modelo base y del Jeveration original para uso comercial en producción.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que la validación comunitaria es inexistente.
+- Modelo experimental y trabajo derivado no oficial: el propio repositorio lo marca como EXPERIMENTAL y derivado de Jeveration.
+- Solo soporta ingles (`en`); los prompts en otros idiomas no estan garantizados.
+- Resolucion fija de 512x512 sin opciones de escalado documentadas.
+- Sin CFG ni prompt negativo, lo que limita el control fino sobre el resultado.
+- Riesgo de alucinacion visual y de artefactos propios de un esquema one-pass sin refinamiento iterativo.
+- Requiere Apple Silicon y MLX; no hay soporte documentado para CUDA ni para GPUs NVIDIA.
+- En FP16 el tiempo por imagen sube a 60-81 s en M1, con 76 s de carga inicial.
+- DiffusionBear recarga el modelo en cada imagen, anadiendo 26,9-42,5 s de carga por generacion.
+- El backbone no se incluye en el repositorio y se descarga bajo demanda desde Qwen/Qwen3.5-4B en una revision fijada.
+- Licencia Apache-2.0: permite uso comercial, pero al ser un derivado conviene revisar las condiciones del proyecto original y del backbone.
+- El codebase `jev_mlx.py` se distribuye bajo MIT, distinta de la licencia Apache-2.0 de los pesos.
+- No se documentan sesgos conocidos ni evaluaciones de seguridad en la informacion disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Ouinche/Jeveration-MLX
+- Repositorio Hugging Face: https://huggingface.co/Ouinche/Jeveration-MLX
 - Modelo original Jeveration: https://huggingface.co/linlinlinlinsdada/Jeveration
 - Repositorio GitHub de Jeveration: https://github.com/Carol-lyh/Jeveration
-- Paper: https://arxiv.org/abs/2611.24738
-- Backbone Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
+- Paper arXiv: https://arxiv.org/abs/2611.24738
+- Backbone Qwen/Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
 - DiffusionBear: https://github.com/OuincheWinch/DiffusionBear

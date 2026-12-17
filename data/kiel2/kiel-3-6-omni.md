@@ -2,51 +2,51 @@
 
 ## Resumen
 
-Kiel-3.6-Omni es un modelo multimodal unificado desarrollado por KielTech (usuario kiel2 en Hugging Face) construido a partir de Janus-Pro-7B mediante la fusión de pesos fine-tuneados. Está diseñado como un modelo de propósito general que cubre comprensión visual, generación de imágenes, razonamiento textual, generación de código y flujos de audio/voz, con un énfasis particular en robótica y ROS 2 Humble.
+kiel-3.6-Omni es un modelo multimodal unificado desarrollado por KielTech, construido sobre Janus-Pro-7B mediante la fusión de pesos afinados. Combina en un único checkpoint de aproximadamente 7.420 millones de parámetros la comprensión de texto, visión, generación de imágenes y un pipeline de voz/audio, además de soporte específico para robótica y flujos de trabajo con ROS 2 Humble (workspace `kiel_ws`, nodo `head_controller_node`).
 
-El modelo se distribuye como un único checkpoint consolidado en `float16` de 14,8 GB, con 7.420.434.059 parámetros totales. Incluye un módulo runtime Python unificado (`kiel_3_6_omni.py`) que expone funciones de alto nivel para texto, visión, generación de imágenes y síntesis de voz, lo que simplifica su integración frente a pipelines multimodales convencionales.
+El modelo resuelve el problema de disponer de un único artefacto que cubra razonamiento textual, análisis de imágenes, síntesis de imágenes autoregresiva mediante tokens visuales discretos y transcripción/síntesis de voz, evitando orquestar varios modelos especializados. Es relevante porque integra en un mismo checkpoint tareas que habitualmente requieren modelos separados (VLM, difusión, ASR y TTS) y añade utilidades de dominio robótico con licencia MIT.
 
-Su relevancia radica en combinar en un solo artefacto capacidades que normalmente requieren varios modelos (VLM, generador de imágenes, TTS/STT) y en su orientación explícita a robótica ROS 2, un nicho poco cubierto por modelos generalistas. La licencia MIT facilita su adopción comercial, aunque la ausencia de benchmarks publicados y de una model card completa limita la evaluación objetiva de su rendimiento.
+El repositorio incluye un módulo Python de runtime (`kiel_3_6_omni.py`) con funciones auxiliares para decodificación de tokens, generación de texto, generación de imágenes con classifier-free guidance y síntesis WAV. El checkpoint se distribuye en un único `model.safetensors` en `float16` de 14,8 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal causal (basado en Janus-Pro-7B, con torre de visión, aligner y modelo de lenguaje) |
-| Parametros totales | 7.420.434.059 |
+| Arquitectura | Multimodal unificada basada en Janus-Pro-7B (transformer causal multimodal con tokenizador visual discreto) |
+| Parametros totales | 7.420.434.059 (~7,42 mil millones) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (checkpoint publicado en float16; no se documentan GGUF ni otros formatos) |
+| Tipos de cuantizacion | no disponible (checkpoint publicado en float16) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (`model.safetensors`, float16, 14,8 GB) |
+| Formato de pesos | safetensors (float16, 14,8 GB) |
 
 ## Arquitectura y entrenamiento
 
-Kiel-3.6-Omni hereda la arquitectura de Janus-Pro-7B, un modelo multimodal causal que desacopla la comprensión visual y la generación de imágenes mediante dos cabezales sobre un mismo transformer: uno para codificar imágenes de entrada y otro para generar tokens visuales discretos de forma autorregresiva. El checkpoint se distribuye como pesos fusionados ("merged fine-tuned weights") en un único `model.safetensors`, lo que sugiere una consolidación de adaptadores o variantes previas en una sola matriz de parámetros.
+El modelo se construye sobre Janus-Pro-7B, una arquitectura multimodal que desacopla la comprensión visual y la generación de imágenes mediante representaciones separadas: por un lado codifica imágenes para comprensión y, por otro, utiliza tokens visuales discretos para la generación autoregresiva de imágenes. El checkpoint publicado es el resultado de la fusión de pesos afinados ("merged fine-tuned weights"), según indica la model card.
 
-No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o ajuste supervisado. Tampoco se detallan innovaciones como decodificación especulativa o atención lineal. La model card menciona únicamente la fusión de pesos y el soporte de generación de imágenes con classifier-free guidance (`cfg_weight`) y semilla fija, así como utilidades de recuperación de límites de palabra (`decode_omni_tokens`) para el postprocesado de tokens.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron fases de RLHF o DPO. La model card menciona utilidades técnicas concretas: recuperación de límites de palabra mediante `decode_omni_tokens`, generación de imágenes con classifier-free guidance (`cfg_weight`) y un pipeline de voz que empareja transcripción speech-to-text (`transcribe_audio_if_needed`) con síntesis text-to-speech a WAV (`speak_reply_to_wav`, `voice_chat_kiel_3_6`).
 
 ## Capacidades
 
-- Generación de texto y razonamiento general: Q&A cotidiano, explicaciones técnicas y flujos de software.
-- Comprensión visual: análisis de imágenes junto a prompts de texto mediante `<image_placeholder>` para inspección de escenas, revisión de UI, documentos o hardware.
-- Generación de imágenes: síntesis autorregresiva a partir de prompts textuales usando tokens visuales discretos y classifier-free guidance (`generate_omni_image`, parámetro `cfg_weight`).
-- Pipeline de audio/voz: transcripción de voz a texto (`transcribe_audio_if_needed`) y síntesis de voz a WAV (`speak_reply_to_wav`, `voice_chat_kiel_3_6`).
-- Soporte de robótica y ROS 2 Humble: diagnóstico de nodos, workflows en `kiel_ws` y utilidades asociadas a `head_controller_node`.
-- Tooling de desarrollo: generación de código y flujos de aplicación.
-- Capacidades multilingües: no disponibles (no se documentan idiomas soportados).
-- Modo thinking, tool calling estructurado o razonamiento multi-paso: no disponible en la información proporcionada.
+- Generación de texto y razonamiento general, incluyendo explicaciones técnicas y preguntas y respuestas cotidianas.
+- Comprensión de imágenes junto a prompts de texto mediante marcador `<image_placeholder>`, orientada a inspección de escenas, revisión de UI, documentos o hardware.
+- Generación de imágenes autoregresiva a partir de prompts de texto con tokens visuales discretos y classifier-free guidance.
+- Pipeline de audio/voz: transcripción de audio a texto y síntesis de respuesta en WAV.
+- Soporte de dominio robótico y ROS 2 Humble: diagnóstico de nodos y flujos de trabajo en `kiel_ws` y `head_controller_node`.
+- Utilidades de desarrollo de software y aplicaciones dentro del razonamiento textual.
+- No se documenta soporte explícito de tool calling, function calling ni agentes multi-paso.
+- No se documenta modo "thinking" ni etiquetas think.
 
 ## Casos de uso
 
-- Asistente de diagnóstico ROS 2: el modelo puede interpretar consultas sobre el estado de nodos en `kiel_ws` y generar explicaciones paso a paso, aprovechando su ajuste específico sobre ROS 2 Humble para responder con comandos y rutas correctas.
-- Inspección visual de hardware: dado un prompt y una imagen de un módulo de cómputo o placa, el modelo describe componentes, contraste y estado aparente, útil en tareas de mantenimiento o QA visual.
-- Generación de assets para prototipado: `generate_omni_image` permite crear renders o ilustraciones a partir de descripciones textuales con `cfg_weight` ajustable, adecuado para maquetas rápidas en diseño de producto.
-- Atención al cliente con voz: combinando `transcribe_audio_if_needed` y `speak_reply_to_wav`, se puede construir un agente conversacional que recibe audio del usuario y responde con voz sintetizada en WAV.
-- Desarrollo de aplicaciones asistido: el modelo genera snippets de código y explica flujos de software, integrándose en editores o pipelines de CI/CD como asistente de documentación técnica.
-- Revisión de documentos e interfaces: análisis de capturas de UI o documentos escaneados para extraer descripciones, detectar incoherencias visuales o resumir contenido.
-- Robótica de laboratorio: como componente de percepción y diálogo en un robot con ROS 2, interpretando imágenes de cámara y generando respuestas habladas.
+- Inspección visual de hardware robótico: el modelo analiza imágenes de componentes o montajes junto a un prompt de texto para revisar estado, cableado o configuración, aprovechando la comprensión visual integrada en el mismo checkpoint.
+- Diagnóstico de ROS 2 Humble: consultas en lenguaje natural sobre el estado de nodos en `kiel_ws` o `head_controller_node`, con respuestas técnicas generadas por el mismo modelo que procesa el contexto textual.
+- Generación de imágenes para documentación técnica: creación de renders o ilustraciones de producto a partir de descripciones textuales mediante `generate_omni_image` con `cfg_weight` y semilla fija para reproducibilidad.
+- Asistente de voz para operadores: conversaciones habladas mediante `voice_chat_kiel_3_6`, que transcribe la entrada de audio y sintetiza la respuesta en WAV, útil en entornos donde no se puede usar teclado.
+- Revisión de interfaces y documentos: análisis de capturas de UI o documentación escaneada junto a preguntas concretas, apoyándose en el marcador de imagen y el razonamiento textual.
+- Desarrollo de aplicaciones y scripts: generación y explicación de código y flujos de software dentro del razonamiento textual del modelo, con la ventaja de no requerir un segundo modelo para tareas de texto.
+- Prototipado multimodal en un solo artefacto: equipos que necesitan texto, visión, imagen y voz en un único despliegue pueden usar el checkpoint consolidado y el módulo `kiel_3_6_omni.py` sin orquestar varios modelos.
 
 ## Benchmarks y rendimiento
 
@@ -54,37 +54,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en float16: aproximadamente 15-16 GB solo para pesos, más overhead de activaciones y caché KV; se recomienda un mínimo de 24 GB para operar con comodidad.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para inferencia en float16.
-- GPU de consumo: cabe en RTX 3090/4090 (24 GB) en float16 con margen ajustado; en GPUs de 16 GB requeriría cuantización, que no está documentada oficialmente.
-- Opciones de despliegue: el runtime oficial es el módulo `kiel_3_6_omni.py` sobre `transformers` con `trust_remote_code=True` y `device_map="auto"`. No se documenta soporte para vLLM, TGI, llama.cpp u Ollama.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en float16: aproximadamente 15 GB solo para pesos, más overhead de activaciones y KV cache; en la práctica se recomienda disponer de 16-24 GB de VRAM.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o A10G para despliegue en servidor; en consumer, RTX 4090 (24 GB) o RTX 3090 (24 GB) son las opciones realistas para float16.
+- No cabe en GPUs consumer de 8-12 GB en float16 sin cuantización; la model card no documenta versiones cuantizadas (GGUF, AWQ, GPTQ), por lo que habría que cuantizar manualmente.
+- Opciones de despliegue: carga directa con `transformers` y `trust_remote_code=True` según el ejemplo de la model card; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Multimodalidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kiel-3.6-Omni | 7,42 B | no disponible | Texto, visión, generación de imagen, audio | MIT | Hugging Face (kiel2/kiel-3.6-Omni) |
-| Janus-Pro-7B | ~7 B | no disponible en esta ficha | Texto, visión, generación de imagen | MIT | Hugging Face (deepseek-ai) |
-| Qwen2.5-VL-7B | ~7 B | no disponible en esta ficha | Texto, visión | Apache 2.0 | Hugging Face (Qwen) |
-| Llama 3.1 8B | 8 B | 128k | Solo texto | Llama 3.1 Community | Hugging Face (Meta) |
+| kiel-3.6-Omni | ~7,42 B | no disponible | Texto, visión, generación de imagen, audio | MIT | Hugging Face (kiel2/kiel-3.6-Omni) |
+| Janus-Pro-7B (base) | ~7 B | no disponible | Texto, visión, generación de imagen | MIT (según el proyecto Janus) | Hugging Face (deepseek-ai) |
+| Qwen2.5-VL-7B | ~7 B | 128K (según versión) | Texto, visión | Apache 2.0 (según versión) | Hugging Face |
+| Llama 3.2 Vision 11B | ~11 B | 128K | Texto, visión | Licencia Llama | Hugging Face |
 
-La comparación se limita a datos públicos de referencia; no se dispone de métricas de rendimiento de Kiel-3.6-Omni para contrastar calidad frente a estas alternativas.
+Nota: los datos de los modelos comparables provienen de conocimiento general y no de la información proporcionada en esta búsqueda; verifíquense antes de usarlos en producción. kiel-3.6-Omni se diferencia de Janus-Pro-7B por añadir pipeline de audio/voz y utilidades de robótica ROS 2, a costa de un mayor tamaño de checkpoint consolidado.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks publicados: no es posible verificar calidad en MMLU, HumanEval, GSM8K ni en tareas multimodales.
-- Model card incompleta: faltan datos de entrenamiento, composición del dataset, idiomas soportados y longitud de contexto, lo que dificulta evaluar sesgos y cobertura lingüística.
-- Riesgo de alucinación: al ser un modelo de 7B sin documentación de alineamiento (RLHF/DPO), es esperable un comportamiento propenso a inventar detalles en dominios técnicos como ROS 2.
-- Dependencia de `trust_remote_code=True` y de un módulo helper externo (`kiel_3_6_omni.py`), lo que introduce superficie de ataque y riesgo de mantenimiento si el repositorio cambia.
-- Cuantizaciones no documentadas: no hay GGUF ni versiones INT4/INT8 oficiales, lo que limita el despliegue en hardware de consumo.
-- Licencia MIT: permisiva para uso comercial, pero sin garantías del autor; conviene auditar los pesos antes de producción.
-- Soporte de audio dependiente de dependencias opcionales (`pyttsx3`, `gTTS`, `accelerate`), lo que puede afectar la reproducibilidad.
-- Fecha de creación del repositorio (2026-12-08) y ausencia de descargas/likes: modelo muy reciente y sin validación comunitaria.
+- No se documentan sesgos conocidos; al ser un modelo afinado sobre Janus-Pro-7B, hereda los sesgos del modelo base y de los datos de ajuste, no auditados en la model card.
+- Riesgo de alucinación en razonamiento textual, diagnóstico de ROS 2 y descripción de imágenes; no hay benchmarks publicados que cuantifiquen su fiabilidad.
+- Longitud de contexto no documentada, lo que dificulta planificar despliegues con conversaciones o documentos largos.
+- Idiomas soportados no documentados; no se garantiza un rendimiento multilingüe fuera del inglés.
+- La licencia MIT permite uso comercial, pero el modelo depende de Janus-Pro-7B y de código con `trust_remote_code=True`, por lo que conviene revisar las licencias y el código remoto antes de producción.
+- El pipeline de voz depende de `pyttsx3` y `gTTS` como dependencias opcionales; `gTTS` requiere conexión a red, lo que puede ser un caveat en entornos aislados.
+- El checkpoint se publica solo en float16 sin cuantizaciones oficiales, lo que limita el despliegue en GPUs consumer de gama media.
+- El modelo tiene muy poca tracción en el Hub (125 descargas, 0 likes en el momento de la consulta), por lo que la validación comunitaria es escasa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/kiel2/kiel-3.6-Omni
-- Modelo base referenciado (Janus-Pro-7B): no se proporciona enlace directo en la información disponible
-- Repositorio del runtime: `kiel_3_6_omni.py` dentro del propio repo de Hugging Face
-- Paper, blog o demo oficial: no disponibles
+- Repositorio Janus (modelo base): no disponible en la información proporcionada
+- Paper o blog del autor: no disponible en la información proporcionada
+- Demo o espacio: no disponible en la información proporcionada

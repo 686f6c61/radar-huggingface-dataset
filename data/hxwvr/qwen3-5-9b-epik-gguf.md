@@ -2,105 +2,95 @@
 
 ## Resumen
 
-Qwen3.5-9B-Epik es un adaptador LoRA publicado por el usuario Hxwvr sobre el modelo base Qwen/Qwen3.5-9B de Alibaba, orientado a ciberseguridad defensiva, ingenieria de sistemas y generacion de codigo con anclaje factual ("grounded coding"). El autor lo distribuye en dos formatos: pesos LoRA en safetensors (carpeta `lora_safetensors/`) y un unico fichero GGUF cuantizado en Q8_0 de aproximadamente 13 MB, pensado para cargarse con `--lora` sobre el modelo base en formato GGUF Q4_K_M con soporte de Multi-Token Prediction (MTP).
+Qwen3.5-9B-Epik v2 es un adaptador LoRA (QLoRA) publicado por el usuario Hxwvr sobre el modelo base Qwen/Qwen3.5-9B, distribuido en formato GGUF y safetensors bajo licencia Apache 2.0. El adaptador se entrenó con Unsloth sobre ROCm 7.2 usando como referencia los pesos cuantizados Qwen3.5-9B-Q4_K_M.gguf, con el objetivo de especializar el modelo base en programación de sistemas, barreras de seguridad en tool calling, precisión en CLI de seguridad defensiva y un registro de voz en inglés natural.
 
-El objetivo declarado del autor es que el modelo quepa comodamente en GPU de 8 GB de VRAM (AMD RX 6600, RTX 3060/4060) manteniendo 32K de contexto y decodificacion especulativa MTP activa, evitando fusionar el LoRA en el modelo base para no degradar la precision de los deltas ni perder la aceleracion por MTP. El adaptador se entreno con Unsloth (`gguf_packed=True`) sobre una Radeon RX 9060 XT con ROCm 7.2, con r=8 y lora_alpha=16, y se destilo a partir de un corpus verificado del modelo mayor Hxwvr/Qwen4-35B-A3B-Epik-LoRA.
+La relevancia del proyecto radica en su enfoque de despliegue en hardware de consumo: el autor reporta ejecución completa en una AMD RX 6600 de 8 GB de VRAM con 51,2 tok/s y en una RX 9060 XT de 16 GB con 90,2 tok/s, empleando decodificación especulativa MTP (multi-token prediction) con tasas de aceptación del 77-79 %. El adaptador LoRA en Q8_0 ocupa 67,4 MB, lo que lo hace trivial de distribuir junto a los pesos base cuantizados.
 
-La relevancia actual del modelo es acotada: se trata de un ajuste comunitario de muy bajo rango (9 millones de parametros entrenables, un 0,1479% del total del modelo base), con cero descargas y cero likes en el momento de la consulta, y con una model card que mezcla afirmaciones de rendimiento con material promocional. No dispone de resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) ni de evaluacion independiente.
+El repositorio tiene un tamaño de 0,3 GB y 111 descargas en el momento de la consulta. Se trata de un proyecto de la comunidad sin validación independiente, por lo que las cifras de rendimiento proceden exclusivamente de las mediciones del autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer Qwen3.5; el modelo base usa decodificacion especulativa MTP |
-| Parametros totales | No disponible para el adaptador; el modelo base se denomina Qwen3.5-9B pero el recuento no esta verificado |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 32K tokens (segun la model card, con MTP activado en 8 GB) |
-| Tipos de cuantizacion | LoRA en Q8_0 (GGUF, ~13 MB) y safetensors; el base se usa en Q4_K_M |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador LoRA) y GGUF (LoRA Q8_0) |
+| Arquitectura | Transformer denso con MLP denso (base Qwen3.5-9B); adaptador LoRA sobre capas MLP |
+| Parametros totales | 9B (modelo base); adaptador LoRA r=16, lora_alpha efectivo 25,6, fichero Q8_0 de 67,4 MB |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q4_K_M (pesos base GGUF), Q8_0 (adaptador LoRA GGUF), safetensors (adaptador PEFT) |
+| Idiomas soportados | No disponible (la model card menciona "natural plain-English voice") |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp), safetensors (PEFT), LoRA empaquetado |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango bajo (r=8, lora_alpha=16, bf16) aplicado sobre el modelo Qwen3.5-9B. Segun la model card, se entreno con Unsloth usando `gguf_packed=True` directamente sobre el fichero `Qwen3.5-9B-Q4_K_M.gguf`, con 24 pasos, learning rate 8e-5 y una loss media final de 2,5765, alcanzando un pico de 11.245 MiB de VRAM en una RX 9060 XT. Los parametros entrenables ascienden a 9.056.256 (0,1479% del total).
+El modelo es un adaptador QLoRA de rango 16 con lora_alpha efectivo de 25,6 entrenado sobre el modelo base Qwen3.5-9B, que emplea una arquitectura transformer densa con capas MLP densas. El entrenamiento se realizó con Unsloth bajo ROCm 7.2, con `gguf_packed=True` y objetivos LoRA dirigidos a las capas MLP densas, partiendo de los pesos cuantizados Qwen3.5-9B-Q4_K_M.gguf. No se detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
-El corpus de entrenamiento procede de una destilacion de "Stage 2" desde el modelo Hxwvr/Qwen4-35B-A3B-Epik-LoRA, descrito como un conjunto de 87 filas compiladas y verificadas contra esquema. No se detalla el numero de tokens de entrenamiento ni la composicion completa del dataset. La innovacion tecnica principal que reivindica el autor no esta en el entrenamiento sino en el despliegue: mantener el LoRA separado del GGUF base preserva la precision exacta de los deltas (frente al re-redondeo a 4 bits de una fusion) y conserva la decodificacion especulativa MTP nativa, con tasas de aceptacion de borrador del 74,1-75,4%.
+La innovación técnica destacable es el uso de decodificación especulativa MTP (multi-token prediction) heredada del GGUF base de unsloth, con tasas de aceptación reportadas del 77,0-79 % que impulsan el throughput en GPUs de gama media. El adaptador se integra en llama.cpp mediante `--lora` sin necesidad de escalado manual, y el autor proporciona un paquete CLI basado en QwenLM/qwen-code v0.30.0.
 
 ## Capacidades
 
-- Generacion de texto y codigo ejecutable, con enfasis en codigo que compila y JSON valido.
-- Ciberseguridad defensiva: el autor reporta mejoras en tareas de auditoria (por ejemplo, analisis de puertos y ejecucion via auditd) y un estilo "zero-preaching" (sin sermon).
-- Tool calling y function calling: la model card menciona "tool guards" y pruebas de esquemas JSON dentro de su suite de 16 tareas.
-- Razonamiento multi-paso orientado a agentes de codigo, mediante la integracion con la CLI oficial Qwen Code (v0.30.0) preconfigurada.
-- Anclaje factual ("grounding") y prosa sin relleno, segun la evaluacion propia del autor.
-- Capacidades multilingues: no disponibles (heredadas del modelo base, sin datos concretos).
-- Modo thinking, vision o audio: no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento general heredados del modelo base Qwen3.5-9B.
+- Programación de sistemas: el adaptador se entrenó específicamente para tareas de código de sistemas (7/7 tareas de código superadas en la suite del autor).
+- Seguridad defensiva y precisión en CLI de ciberseguridad (6/6 tareas de ciberseguridad superadas).
+- Barreras de seguridad en tool calling y function calling.
+- Registro de voz en inglés natural y llano (8/8 comprobaciones de voz superadas).
+- Integración con agentes mediante el paquete Qwen Code EPIK.
+- Decodificación especulativa MTP para acelerar la inferencia.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Auditoria de configuracion de red en local: el adaptador se usaria para revisar reglas de cortafuegos y puertos (el autor cita el caso `C1_ss_dport`) en una estacion de trabajo con GPU de 8 GB, sin enviar datos a la nube.
-- Analisis de trazas de auditoria del sistema: interpretacion de eventos `execve` de auditd para detectar ejecuciones sospechosas, aprovechando el ajuste especifico sobre este tipo de tareas.
-- Asistente de codigo en terminal: integrado en la CLI Qwen Code con `llama-server` local, para autocompletar, refactorizar y generar parches en un repositorio, con 32K de contexto para ficheros completos.
-- Generacion de JSON y llamadas a herramientas en pipelines: gracias a las pruebas de "tool guards" y esquemas, encaja en flujos que exigen salida estructurada validable.
-- Despliegue en hardware de consumo: al ocupar unos 6,8 GB de VRAM en Q4_K_M con el LoRA Q8_0, permite inferencia interactiva (57-92 tok/s segun GPU) en equipos con RTX 3060/4060 o RX 6600 sin GPU dedicada de datacenter.
-- Entornos ROCm/AMD: es una de las pocas recetas documentadas de LoRA + llama.cpp + MTP sobre RDNA 2/RDNA 4, util para equipos que trabajan exclusivamente con GPUs AMD.
-- Prototipado de agentes de ciberseguridad: como base para construir asistentes de triaje de alertas en local, con la advertencia de que requiere validacion humana y no sustituye herramientas de deteccion.
+- Asistente de programación de sistemas en local: el adaptador está especializado en código de sistemas y puede ejecutarse en una GPU de 8 GB como la RX 6600, integrándose en flujos de trabajo de desarrollo con llama.cpp y el CLI qwen-code.
+- Auditoría de seguridad defensiva automatizada: las 6/6 tareas de ciberseguridad superadas en la suite del autor indican idoneidad para revisión de configuraciones, análisis de comandos y validación de reglas de seguridad en pipelines.
+- Generación de comandos CLI con barreras de seguridad: el entrenamiento en tool-call guardrails permite usar el modelo para producir invocaciones de herramientas con validación previa, reduciendo ejecuciones peligrosas en agentes autónomos.
+- Despliegue en estaciones de trabajo con GPU AMD: el soporte ROCm 7.2 y Vulkan (Lemonade) permite ejecutar el modelo en hardware AMD de consumo, escenario poco cubierto por otros adaptadores.
+- Prototipado de agentes multi-paso en local: la combinación de tool calling, MTP y un CLI empaquetado facilita montar agentes de codificación en máquinas sin GPU NVIDIA.
+- Evaluación comparativa de adaptadores LoRA en cuantización Q4_K_M: el proyecto documenta métricas reproducibles (16/16 en la suite de 5 pilares) que sirven como referencia para experimentos de fine-tuning con Unsloth sobre GGUF cuantizados.
+- Inferencia en entornos con VRAM limitada (8 GB): el adaptador Q8_0 de 67,4 MB añade una sobrecarga mínima sobre los pesos base Q4_K_M, permitiendo especialización sin cambiar de hardware.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos disponibles son la suite interna de 16 tareas del autor, no benchmarks estandar. Se reproducen tal cual:
-
-| Metrica | Base Q4_K_M | Epik + LoRA Q8_0 | Entorno |
+| Hardware y backend | Suite 5 pilares (16 tareas) | Voice gate (8 comprobaciones) | Velocidad media y aceptación MTP |
 |---|---|---|---|
-| Suite 16 tareas (global) | 14/16 PASS | 15/16 PASS | RX 6600 (8 GB) |
-| Pilar 1: codigo, JSON y tool guards | 7/7 | 7/7 | RX 6600 |
-| Pilar 2: ciberdefensa | 4/6 | 5/6 | RX 6600 |
-| Pilar 4: grounding | 3/3 | 3/3 | RX 6600 |
-| Velocidad media de generacion | 60,9 tok/s | 57,3 tok/s | RX 6600 |
-| Aceptacion especulativa MTP | 74,1% | 75,4% | RX 6600 |
-| VRAM pico | 6.771 MiB | 6.784 MiB | RX 6600 |
-| Suite 16 tareas (global) | no medido | 15/16 PASS | RX 9060 XT (16 GB) |
-| Velocidad generacion / prefill | no medido | 92,0 tok/s / 774,5 tok/s (hasta 108,9 tok/s) | RX 9060 XT |
-| VRAM pico | no medido | 6.186 MiB | RX 9060 XT |
+| AMD RX 6600 (8 GB, Lemonade Vulkan) | 16/16 PASS (7/7 código, 6/6 ciber, 3/3 ground) | 8/8 PASS | 51,2 tok/s (60,8 tok/s interactivo, 77,0-79 % MTP) |
+| AMD RX 9060 XT (16 GB, Vulkan :8009) | 16/16 PASS (7/7 código, 6/6 ciber, 3/3 ground) | 8/8 PASS (scale=0,80 / alpha=25,6 Run 1) | 90,2 tok/s (77,4 % MTP, 6.265 MiB VRAM) |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Notas del autor: en la RX 6600 en vivo, la ejecución 1 obtuvo 15/16 (`C4_auditd_execve`) y la confirmación 2 obtuvo 16/16. Con `alpha=25,6` en `:8009`, la ejecución 1 obtuvo 8/8 en voz (14/16 en 5 pilares) y la 2 obtuvo 16/16 en 5 pilares (7/8 en voz, `V4` std 2,99 frente a 3,00), mientras que con `--lora-scaled :0,80` idéntico se obtuvo 16/16 + 8/8 (90,4 tok/s, 78,1 % MTP).
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Las cifras anteriores proceden de la suite propia del autor y no han sido validadas de forma independiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 6,8 GB en el escenario medido (base Q4_K_M + LoRA Q8_0 + contexto de 32K con MTP), con unos 1,4 GB de margen en GPU de 8 GB.
-- GPU recomendadas: AMD RX 6600 (8 GB, RDNA 2), AMD RX 9060 XT (16 GB, RDNA 4), NVIDIA RTX 3060/4060 (8 GB, segun el autor). Para mayor contexto o cuantizaciones superiores conviene 16 GB o mas.
-- Cabe en GPU de consumo: si, en tarjetas de 8 GB con la configuracion descrita.
-- Opciones de despliegue: llama.cpp (`llama-server`) con `--lora`; el autor proporciona scripts (`epik-launch-server.sh`, `install-epik-cli.sh`) y la CLI Qwen Code v0.30.0. No se mencionan vLLM, TGI ni Ollama.
-- Latencia y throughput: 57,3 tok/s en RX 6600 y 92,0 tok/s (hasta 108,9) en RX 9060 XT; prefill de 774,5 tok/s en RX 9060 XT. Sin MTP fusionado, el autor reporta unos 55,5 tok/s.
+- VRAM estimada para inferencia: 6.265 MiB reportados en la RX 9060 XT con pesos base Q4_K_M y adaptador Q8_0; cabe en GPUs de 8 GB (RX 6600 verificada).
+- GPU recomendadas: AMD RX 6600 (8 GB) y RX 9060 XT (16 GB) verificadas por el autor; no se reportan pruebas en NVIDIA (A100, H100, RTX 4090).
+- Cabe en GPU de consumo: sí, en AMD RX 6600 de 8 GB con backend Vulkan/Lemonade.
+- Opciones de despliegue: llama.cpp con `--lora Qwen3.5-9B-Epik-v2-LoRA-Q8_0.gguf` sobre `Qwen3.5-9B-Q4_K_M.gguf` (edición MTP); AMD Lemonade mediante registro en `user_models.json` (`checkpoints.main` + `checkpoints.lora`) o `lemonade import`; CLI QwenLM/qwen-code v0.30.0.
+- Latencia y throughput estimados: 51,2 tok/s (60,8 tok/s interactivo) en RX 6600; 90,2-90,4 tok/s en RX 9060 XT con 77,4-78,1 % de aceptación MTP.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-9B-Epik (este) | LoRA de 9,06 M sobre base 9B | 32K | Suite interna 15/16; sin benchmarks estandar | Apache-2.0 | Hugging Face (0 descargas) |
-| Qwen/Qwen3.5-9B (base) | 9B (no verificado) | 32K segun este autor | 14/16 en la misma suite interna | Apache-2.0 | Hugging Face |
-| Hxwvr/Qwen4-35B-A3B-Epik-LoRA | MoE 35B (segun nombre) | No disponible | Fuente de destilacion; sin datos publicos | No disponible | Hugging Face |
+| Qwen3.5-9B-Epik v2 (este) | 9B + LoRA r=16 (67,4 MB) | No disponible | 16/16 suite propia, 8/8 voz; 51,2-90,2 tok/s en AMD | Apache 2.0 | GGUF + safetensors PEFT |
+| Qwen/Qwen3.5-9B (base) | 9B | No disponible | No disponible en la información | Apache 2.0 | Hugging Face |
+| unsloth/Qwen3.5-9B-MTP-GGUF | 9B | No disponible | No disponible en la información | No disponible | GGUF con MTP |
 
-No se dispone de datos para comparar con alternativas de la misma categoria fuera del ecosistema del autor.
+No se dispone de datos de benchmarks del modelo base ni del GGUF MTP de unsloth en la información proporcionada, por lo que no es posible cuantificar la mejora atribuible al adaptador frente al modelo base. No se han identificado otros adaptadores LoRA comparables en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Ajuste de muy bajo rango (9 millones de parametros entrenables, 24 pasos): el impacto real sobre el modelo base es limitado y no esta validado de forma independiente.
-- Los benchmarks presentados son una suite interna de 16 tareas disenada por el propio autor, sin protocolo publico ni comparacion con estandares como MMLU o HumanEval.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso comunitario ni de replicacion de resultados.
-- Riesgo de alucinacion: inherente al modelo base; el ajuste no incluye mecanismos de verificacion propios.
-- Idiomas soportados no documentados; el rendimiento fuera de ingles (y probablemente chino, por el base) es desconocido.
-- La model card contiene elementos promocionales (enlace a Ko-fi, arte ASCII, afirmaciones de "zero-slop") que deben tratarse con cautela.
-- Dependencia de una configuracion concreta (llama.cpp + `--lora` + base Q4_K_M con MTP): fusionar el LoRA o usar otro runtime puede degradar la precision de los deltas o perder la aceleracion MTP.
-- Licencia Apache-2.0 declarada, compatible con uso comercial, pero hereda las condiciones del modelo base Qwen3.5-9B, que conviene revisar por separado.
-- Uso en ciberseguridad: cualquier salida debe validarse por un analista; no debe emplearse como unica fuente en decisiones de seguridad.
+- Los benchmarks proceden exclusivamente del autor y no han sido validados de forma independiente; las cifras de 16/16 y 8/8 deben interpretarse con cautela.
+- El adaptador está entrenado sobre pesos cuantizados Q4_K_M; el comportamiento puede degradarse si se aplica sobre otras cuantizaciones o sobre el modelo base en precisión completa.
+- La especialización en inglés natural y en dominios concretos (código de sistemas, ciberseguridad defensiva) puede reducir el rendimiento en otras tareas o idiomas respecto al modelo base.
+- No se documentan sesgos conocidos ni riesgos de alucinación específicos; el modelo hereda los del base Qwen3.5-9B.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y el GGUF MTP de unsloth deben cumplir sus propias condiciones.
+- El proyecto tiene 0 likes y 111 descargas, con una única actualización el mismo día de creación; se trata de un artefacto reciente y sin trayectoria de mantenimiento.
+- El recuento de parámetros no está verificado y no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
+- No se especifica la longitud de contexto soportada ni los idiomas cubiertos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Hxwvr/Qwen3.5-9B-Epik-GGUF
+- Hugging Face: https://huggingface.co/Hxwvr/Qwen3.5-9B-Epik-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Base GGUF con MTP: https://huggingface.co/unsloth/Qwen3.5-9B-MTP-GGUF
-- Modelo fuente de la destilacion: https://huggingface.co/Hxwvr/Qwen4-35B-A3B-Epik-LoRA
+- GGUF base MTP: https://huggingface.co/unsloth/Qwen3.5-9B-MTP-GGUF
 - CLI Qwen Code: https://github.com/QwenLM/qwen-code
-- Apoyo al autor (Ko-fi): https://ko-fi.com/hxztck

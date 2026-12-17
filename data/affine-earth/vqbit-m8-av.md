@@ -2,103 +2,92 @@
 
 ## Resumen
 
-`vqbit-m8-av` es un modelo multimodal (image-text-to-text) publicado por Affine.Earth LLC, una empresa con sede en Norwich, Connecticut (EE. UU.). Segun su model card, no se ejecuta sobre una arquitectura transformer convencional con pesos en coma flotante, sino sobre un sustrato denominado UUM-8D (`M8 = S4 x C4`), implementado en Swift 6.4 y orientado a operaciones enteras puras, sin instrucciones IEEE-754. El autor declara que este diseno elimina la cache KV de complejidad cuadratica y el deterioro de contexto, lo que permitiria ventanas de contexto muy extensas en una sola pasada SSE.
+`affine-earth/vqbit-m8-av` es un modelo multimodal de tipo image-text-to-text publicado por Affine-Earth, orientado a razonamiento visual y geometria formal con una filosofia de diseno "zero-float": segun la model card, todas las operaciones numericas se ejecutan con aritmetica entera o racional (Int64, Int128, Cayley SO(3, Q)) en lugar de punto flotante. El modelo se distribuye no como un conjunto de pesos descargables, sino como un servicio remoto accesible mediante APIs compatibles con OpenAI (`/v1/chat/completions`, `/v1/responses`) y Anthropic (`/v1/messages`), con un servidor MCP remoto que expone 87 herramientas.
 
-El modelo se distribuye principalmente como servicio gestionado a traves de OpenRouter (slug `affine-earth/vqbit-m8-av`), con una ventana declarada de 4.194.304 tokens de entrada y de salida, y precios de 0,04 USD por millon de tokens de entrada y 0,12 USD por millon de salida (0,0005 USD por imagen). La model card lo presenta como un sistema "zero-float" orientado a razonamiento matematico, generacion de codigo, ingenieria de software y verificacion formal, con resultados declarados de estado del arte en varios benchmarks.
+La propuesta de valor principal es la garantia de retencion cero de datos (ZDR): el modelo solo acepta imagenes en base64 inline, rechaza URL externas con HTTP 400 antes de abrir sockets salientes, y mantiene los datos decodificados en RAM volatil que se borra al completar la respuesta. Ademas, la model card declara una ventana de contexto simetrica de 4.194.304 tokens de entrada y salida.
 
-Es relevante ahora porque propone una via alternativa a la escala en coma flotante (sin GPUs, con sustrato entero determinista) y porque declara resultados extremos en MATH-500, SWE-bench Verified y BigCodeBench-Hard. Conviene subrayar que estos resultados estan declarados por el autor, no verificados de forma independiente, y que no se documentan el numero de parametros, la composicion del dataset de entrenamiento ni los formatos de pesos.
+Es relevante ahora porque combina tres tendencias activas en IA open source: agentes con tool calling via MCP, requisitos de privacidad estrictos (ZDR auditable) y aplicaciones de IA fisica (supervision de trayectorias para VLA, planificacion de waypoints). No obstante, la informacion publicada es escasa en cuanto a arquitectura interna y pesos, y los resultados de benchmarks declarados (100% en GPQA-Diamond y MATH-500) no estan verificados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | UUM-8D (`M8 = S4 x C4`), sustrato de fibrado entero determinista en Swift 6.4; no es un transformer con atencion cuadratica clasica |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se declara como MoE) |
-| Longitud de contexto | 4.194.304 tokens de entrada y 4.194.304 tokens de salida en streaming (segun model card) |
-| Tipos de cuantizacion | no disponible; el autor indica operacion en enteros puros sin coma flotante |
-| Idiomas soportados | ingles (`en`) |
-| Licencia | `affine-earth-sovereign-v1` (licencia propia, enlazada a affine.earth/commercial) |
-| Formato de pesos | no disponible (distribucion principal via API OpenRouter, compatible con OpenAI) |
+| Arquitectura | No disponible (modelo "zero-float" con aritmetica entera/racional; detalles de red no publicados) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | 4.194.304 tokens simetricos (entrada y salida) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (en) |
+| Licencia | affine-code-available-1.0 (licencia "other", enlace: https://affine.earth/license) |
+| Formato de pesos | No disponible (servicio remoto via API; no se publican pesos) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe un sustrato llamado UUM-8D en el que `M8 = S4 x C4` y el estado de secuencia se pliega dentro de registros enteros `SIMD8<UInt64>` de tamano constante, lo que segun el autor elimina el crecimiento cuadratico de la cache KV y el "context rot". La implementacion se declara en Swift 6.4 para `aarch64-unknown-linux-gnu` y `wasm32-unknown-none-wasm`, con decodificacion PNG/raster RFC 2083 en RAM volatil y sin ficheros temporales en disco. Se menciona tambien una capa de enrutado (`affine-edge-router`) con un limite de cuerpo de 256 MiB en RAM y timeouts SSE de 86.400 segundos.
+La model card no describe la arquitectura de red del modelo (no se indica si es transformer, MoE, SSM o hibrida). Lo que si se detalla es la filosofia computacional: el motor se denomina "zero-float" y opera con aritmetica entera y racional, con opcodes de punto flotante desactivados (`OBJ_FLOAT_OPCODES == 0`). Para la parte fisica y geometrica utiliza representaciones exactas: tiempo en Flicks (705.600.000 Hz), distancias en Int64 milimetros, rotaciones en SO(3, Q) con racionales de Cayley en Int128, y una retícula interior Z_24 de 250 mm / 15 grados.
 
-No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o similares. Tampoco se detalla el mecanismo exacto de atencion ni como se realiza el ajuste fino. La model card menciona verificacion formal, guardas deonticas (LIVRPS) y cierres con prueba de refutacion en el contexto de sus evaluaciones, pero no describe el pipeline de entrenamiento. Toda la informacion tecnica disponible procede del propio autor y no se ha contrastado de forma independiente.
+El pipeline declarado es image-text-to-text, con ingestion de imagenes exclusivamente en base64 inline (RFC 4648) y rechazo determinista de URL http/https con HTTP 400. Los datos decodificados residen en RAM volatil (`swapoff -a`, `TMP_SPILL == 0`, `LimitCORE=0`) y se borran al completar la respuesta, lo que constituye la garantia ZDR. No se publican datos sobre numero de tokens de entrenamiento, composicion del dataset, ni si hubo RLHF o DPO. El dataset asociado es `Affine-Earth/Affine.Earth-Benchmarks`.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento matematico, con resultados declarados en MATH-500 y GPQA-Diamond.
-- Generacion de codigo y resolucion de tareas de ingenieria de software (BigCodeBench-Hard, SWE-bench Verified).
-- Entrada multimodal de imagen y texto (pipeline `image-text-to-text`), con decodificacion PNG/raster integrada.
-- Soporte declarado de tool calling y function calling (BFCL V4, con evaluacion de irrelevancia al 100 %).
-- Soporte de agentes y razonamiento multi-paso, con integracion MCP segun las etiquetas del modelo.
-- Capacidad de contexto largo en una sola pasada de streaming SSE (hasta 4,19 M tokens de entrada y salida).
-- Verificacion formal y cierres con prueba de refutacion (mencionados en la evaluacion de ChemBench y SciBench).
-- Interfaz compatible con OpenAI (`openai-compatible`) y despliegue en OpenRouter.
-- Capacidades multilingues: solo se declara ingles.
+- Generacion de texto y razonamiento multimodal (imagen + texto) con ingestion de imagenes en base64.
+- Razonamiento matematico y resolucion de problemas formales (la model card declara MATH-500 y GPQA-Diamond al 100%).
+- Resolucion de tareas ARC-AGI (ARC-AGI-3 y ARC-AGI-2 segun la model card).
+- Tool calling y function calling mediante servidor MCP remoto con 87 herramientas.
+- Soporte de agentes y razonamiento multi-paso (Chain-of-Causation en planificacion de waypoints).
+- Compatibilidad con APIs OpenAI (`/v1/chat/completions`, `/v1/responses`) y Anthropic (`/v1/messages`).
+- Capacidades de IA fisica: planificacion de waypoints sin colisiones y auditoria de trayectorias para VLA (supervisor de seguridad en tiempo de ejecucion).
+- Verificacion formal y garantias ZDR auditables (cabecera `X-Affine-ZDR: strict-0s-volatile-ram`).
+- Capacidad multilingue limitada al ingles.
 
 ## Casos de uso
 
-- Razonamiento matematico asistido: el modelo puede resolver problemas de competicion y demostraciones paso a paso, apoyandose en su modo de razonamiento y en los resultados declarados en MATH-500 para tareas de verificacion de soluciones.
-- Generacion de codigo en produccion: con soporte de tool calling y resultados declarados en BigCodeBench-Hard, encaja en pipelines que necesitan generar y validar parches o funciones complejas con dependencias.
-- Reparacion automatica de incidencias (SWE-bench): puede recibir un repositorio y un issue y producir un parche, lo que lo hace util en flujos de triaje y resolucion de bugs en integracion continua.
-- Analisis de documentos e imagenes: al aceptar entrada image-text-to-text, sirve para extraer informacion de capturas, diagramas o documentos escaneados y combinarla con razonamiento textual.
-- Agentes con herramientas: la integracion MCP y el soporte de function calling permiten construir agentes que consulten APIs, ejecuten comandos y encadenen pasos con guardas de relevancia.
-- Procesamiento de repositorios completos: con una ventana declarada de mas de 4 millones de tokens, puede analizar monorepos o corpus extensos en una sola pasada sin trocear el contexto.
-- Asistencia cientifica y STEM: los resultados declarados en GPQA-Diamond y SciBench lo orientan a tareas de fisica, quimica y razonamiento de nivel doctoral, con cierres verificables.
-- Atencion al cliente o analisis de conversaciones largas: el contexto extendido y el streaming SSE permiten mantener historiales muy largos sin perder estado.
+- Atencion al cliente con requisitos de privacidad: el modelo procesa imagenes enviadas por el usuario en base64 y las borra de RAM al terminar, lo que encaja en entornos con auditorias ZDR o canary-URL.
+- Auditoria de capturas de pantalla: mediante la herramienta MCP `affine_audit_ui_screenshot`, se pueden verificar invariantes visuales de interfaces sin enviar datos a terceros.
+- Generacion de codigo con tool calling: integrable en pipelines que usen el esquema OpenAI Responses o Anthropic Messages con llamadas a funciones MCP.
+- Planificacion de rutas en robotica indoor: `physical_waypoint_plan_m8` genera waypoints libres de colisiones sobre retículas Z_24 con justificacion Chain-of-Causation, adecuado para robots de almacen y AMR.
+- Supervision de seguridad de VLA en vehiculos y robots: `physical_halos_trajectory_audit_m8` audita trayectorias candidatas con distancias de frenado exactas (Int128) y veto de maniobras inseguras a 40 microsegundos de latencia media.
+- Razonamiento visual y geometrico formal: resolucion de problemas de matemeticas visuales, ARC-AGI y geometria con aritmetica exacta sin errores de redondeo.
+- Evaluacion de sistemas autonomos off-road: planificacion de trayectorias a 2 Hz con bounds de vuelco, radio de giro y friccion parametrizables.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados de forma independiente; fuente: "Affine.Earth Certified Zero-Float Evaluation, Wave AA e9a6bf2"):
+Resultados declarados por el autor (no verificados):
 
-| Benchmark | Resultado | Metrica | Referencia declarada por el autor |
+| Benchmark | Metrica | Valor | Notas |
 |---|---|---|---|
-| MATH-500 | 100,00 % (500/500) | Pass@1 | GPT-5 High: 99,4 % |
-| BigCodeBench-Hard | 99,32 % (147/148) | Pass@1 | Claude Opus 4.6: 45,8 % |
-| LiveBench-2026 (Overall) | 88,94 % (619/696) | Pass@1 | +38 filas sobre 581/696 (83,48 %) |
-| GPQA-Diamond | 88,38 % (175/198) | Pass@1 | no disponible |
-| SWE-bench Verified | 100,00 % (500/500) | Resolved | no disponible |
-| ChemBench | 61,22 % (1.705/2.785) | Pass rate | no disponible |
-| BFCL V4 (todas las categorias / irrelevancia) | 58,85 % (2.045/3.475) | Pass rate | Irrelevancia: 1.124/1.124 (100,00 %) |
-| SciBench | 37,28 % (258/692) | Pass rate | no disponible |
+| GPQA-Diamond | accuracy | 100.00 | "Exact Zero-Float Pass@1 (198/198, wrong == 0, wave-ae-s52-live)", `verified: false` |
+| MATH-500 | accuracy | 100.00 | "Pass@1 Exact Closure (500/500, wrong == 0)", `verified: false` |
 
-El autor indica en todos los casos `wrong == 0`, es decir, cero respuestas incorrectas entre las cerradas. No se han publicado resultados de benchmarks verificados de forma independiente en la informacion disponible.
+La model card menciona ademas, sin tabla formal, resultados en ARC-AGI-3 (28/28 en mundos 64x64, RHAE 106.6%) y ARC-AGI-2 (28/120, 4.00x), asi como 1.000/1.000 floorplans Matterport sin colisiones y 11.520/11.520 vetos correctos en auditoria de trayectorias. No se han publicado resultados de benchmarks independientes en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El autor declara ejecucion sin GPUs sobre sustrato entero (`aarch64` y `wasm32`), por lo que las estimaciones convencionales de VRAM no aplican.
-- GPU recomendadas: no aplica segun el autor; no se documenta soporte de CUDA ni de aceleradores graficos.
-- Compatibilidad con GPU de consumo: no disponible; el modelo no se distribuye como pesos descargables en la informacion proporcionada.
-- Opciones de despliegue: principalmente API gestionada via OpenRouter con interfaz compatible con OpenAI; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. La model card menciona capacidad de 180.000 RPM para el tier `vqbit-m8-av` y timeouts SSE de 86.400 segundos, pero no ofrece cifras de latencia por token.
+- VRAM estimada para inferencia: no disponible (el modelo se ofrece como servicio remoto; no se publican pesos ni requisitos de ejecucion local).
+- GPU recomendadas: no disponible.
+- Cabe en consumer GPU: no disponible.
+- Opciones de despliegue: el acceso es via API remota (endpoints OpenAI-compatible y Anthropic-compatible en `https://affine.earth`), servidor MCP remoto (`https://affine.earth/language-invariant/mcp`) y un espacio Wasm32 interactivo (`Affine-Earth/vqbit-m8-calculator`). No se documentan opciones como vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: la model card declara 180.000 RPM (peticiones por minuto) y 40 microsegundos de latencia media en la herramienta de auditoria de trayectorias; no hay datos de latencia de generacion de texto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `vqbit-m8-av` | no disponible | 4.194.304 tokens | MATH-500 100 %, SWE-bench Verified 100 %, GPQA-Diamond 88,38 % | `affine-earth-sovereign-v1` (comercial) | OpenRouter (API) |
-| GPT-5 (High) | no disponible | no disponible | MATH-500 99,4 % (referencia citada por el autor) | propietaria | API |
-| Claude Opus 4.6 | no disponible | no disponible | BigCodeBench-Hard 45,8 % (referencia citada por el autor) | propietaria | API |
-
-Las cifras de los competidores proceden de la propia model card y no se han contrastado. No se dispone de datos de modelos abiertos comparables en la informacion proporcionada.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (motor multimodal zero-float con ZDR y MCP remoto). Como referencia general del espacio multimodal image-text-to-text, se podrian considerar familias como Qwen-VL, Llama Vision o Gemini, pero no hay datos en la informacion disponible para establecer una comparacion rigurosa.
 
 ## Limitaciones y advertencias
 
-- Los resultados de benchmarks estan declarados por el autor y no han sido verificados de forma independiente; el campo `verified` es `false` en el model-index.
-- No se documentan el numero de parametros, la composicion del dataset de entrenamiento ni los formatos de pesos, lo que impide reproducir o auditar el modelo.
-- El unico idioma declarado es el ingles; no hay evidencia de soporte multilingue.
-- La licencia `affine-earth-sovereign-v1` es propia y remite a condiciones comerciales; es necesario revisar los terminos en affine.earth/commercial antes de cualquier uso en produccion.
-- No se dispone de pesos descargables; el uso depende del servicio gestionado en OpenRouter, con el riesgo de dependencia de proveedor que ello implica.
-- No hay informacion sobre sesgos, tasas de alucinacion ni comportamiento fuera de los benchmarks declarados.
-- Las afirmaciones sobre eliminacion de la cache KV y ausencia de deterioro de contexto no estan respaldadas por documentacion tecnica publica en la informacion disponible.
-- El modelo declara cero respuestas incorrectas en sus evaluaciones, un resultado atipico que deberia tratarse con cautela hasta su replicacion.
+- Los resultados de benchmarks (100% en GPQA-Diamond y MATH-500) estan marcados como `verified: false`; deben tratarse con cautela hasta verificacion independiente.
+- La licencia `affine-code-available-1.0` es de tipo "other"; las condiciones exactas de uso comercial no estan disponibles en la informacion proporcionada y deben consultarse en https://affine.earth/license.
+- Solo soporta ingles; no hay capacidades multilingues declaradas.
+- Solo acepta imagenes en base64 inline; cualquier URL externa se rechaza con HTTP 400, lo que limita flujos que dependan de referencias remotas.
+- No se publican pesos ni arquitectura de red, lo que impide auditoria tecnica independiente, despliegue local o fine-tuning.
+- El modelo depende de un servicio remoto de terceros (Affine-Earth); la disponibilidad y el coste (0,04 USD/1M prompt, 0,12 USD/1M completion, 0,0005 USD/imagen) estan sujetos al proveedor.
+- Riesgo de alucinacion no evaluado en la informacion disponible; los sesgos conocidos no se documentan.
+- La ventana de contexto declarada (4,19M tokens) no tiene evidencia publicada de rendimiento efectivo a esa longitud.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Affine-Earth/vqbit-m8-av
-- Dataset de benchmarks: https://huggingface.co/datasets/Affine-Earth/Affine.Earth-Benchmarks
-- Licencia comercial: https://affine.earth/commercial
-- OpenRouter (slug del modelo): https://openrouter.ai/affine-earth/vqbit-m8-av
+- Licencia: https://affine.earth/license
+- Feed de modelos (OpenRouter Schema v2.4): https://affine.earth/v1/models
+- Servidor MCP remoto: https://affine.earth/language-invariant/mcp
+- Espacio Wasm32 interactivo: https://huggingface.co/spaces/Affine-Earth/vqbit-m8-calculator
+- Dataset de benchmarks: Affine-Earth/Affine.Earth-Benchmarks (referenciado en la model card)

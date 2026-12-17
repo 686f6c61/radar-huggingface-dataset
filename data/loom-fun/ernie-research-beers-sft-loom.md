@@ -2,110 +2,99 @@
 
 ## Resumen
 
-Beers-SFT es un generador de imagenes texto-a-imagen basado en Qwen3-VL que opera en espacio de pixeles, desarrollado por ERNIE Research. Este repositorio concreto, `loom-fun/ernie-research-Beers-SFT-loom`, no es el modelo original sino un paquete de despliegue para Loom, el runtime de ROCm/AMD que permite ejecutar el checkpoint sobre GPUs Radeon. El paquete incluye el checkpoint BF16 original, el tokenizer y los programas compilados necesarios para servir el modelo a traves de un endpoint compatible con la API de imagenes de OpenAI (`/v1/images/generations`).
+`ernie-research-Beers-SFT-loom` es un paquete de despliegue para Loom del modelo ERNIE Research Beers-SFT, un generador de imagenes en espacio de pixeles basado en Qwen3-VL y publicado por el usuario loom-fun. No es un modelo nuevo: reempaqueta el checkpoint BF16 original de `ernie-research/Beers-SFT` junto con su tokenizador y los programas de inferencia necesarios para ejecutarlo sobre GPUs AMD mediante el runtime Loom (hrx-system, ROCm).
 
-El modelo subyacente es un transformador multimodal de la familia Qwen3-VL adaptado a la generacion de imagenes en espacio de pixeles, una aproximacion distinta a los modelos de difusion latente convencionales. El paquete esta validado sobre la AMD Radeon AI PRO R9700 (gfx1201) y expone una resolucion de salida de 2048x2048 con 75 pasos de denoising por defecto, con pesos BF16 y solver en FP32. El checkpoint ocupa aproximadamente 10 GB en disco.
+El paquete expone generacion texto-a-imagen a traves de un endpoint compatible con la API de OpenAI (`/v1/images/generations`) servido por `loom-serve`, y anade un conjunto de programas de edicion de imagen con una unica referencia. Su relevancia es de nicho pero concreta: permite ejecutar un generador de imagenes de ~10 GB en disco sobre una AMD Radeon AI PRO R9700 (gfx1201) con resultados deterministas por semilla y verificacion byte a byte, un escenario poco cubierto por los stacks habituales centrados en CUDA.
 
-La relevancia de este repositorio es fundamentalmente de infraestructura: demuestra la viabilidad de ejecutar un generador de imagenes de gran formato sobre hardware AMD consumer/prosumer mediante el stack Loom, con verificacion byte a byte de reproducibilidad y paridad medible frente a la implementacion de referencia en PyTorch CUDA.
+El modelo se publica bajo licencia Apache 2.0, con fecha de creacion y actualizacion en diciembre de 2026, cero descargas y un like en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal basado en Qwen3-VL, generacion texto-a-imagen en espacio de pixeles |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | 64 slots de texto (incluye prefijo de instruccion fijo) |
-| Tipos de cuantizacion | BF16 (pesos), FP32 (solver); no se documentan otras |
-| Idiomas soportados | no disponible |
+| Arquitectura | No disponible (el modelo base se describe como generador de imagenes en espacio de pixeles basado en Qwen3-VL) |
+| Parametros totales | No disponible (el checkpoint ocupa aproximadamente 10 GB en disco en BF16) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible; el servicio admite 64 slots de texto, incluido el prefijo de instruccion |
+| Tipos de cuantizacion | No disponible; el paquete usa pesos BF16 con solver FP32 |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (dos shards BF16) + tokenizer.json; empaquetado en `weights.loom` y `constants.safetensors` |
-| Resolucion de salida | 2048x2048 |
-| Pasos de denoising | 75 (preset por defecto) |
-| CFG / shift / kappa | 4.0 / 3.0 / 0.35 |
-| Tamano en disco | ~10 GB |
-| Runtime | Loom (hrx-loom 0.3.0), ROCm, gfx1201 |
-| Hardware validado | AMD Radeon AI PRO R9700 |
+| Formato de pesos | Dos shards de pesos mas tokenizador, gestionados por `loom-fetch`; ficheros `model.json`, `model.json.lock`, `info.json`, `program/`, `weights.loom`, `constants.safetensors` |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente, Beers-SFT de ERNIE Research, se construye sobre Qwen3-VL y genera imagenes directamente en espacio de pixeles en lugar de emplear un autoencoder latente como en los modelos de difusion clasicos. El paquete Loom utiliza el checkpoint BF16 original y el tokenizer del publicador, junto con programas de sampler y constantes posicionales generados especificamente para el runtime. La generacion emplea un solver en FP32 sobre pesos BF16, con un prefijo de instruccion de generacion determinista y un prompt negativo vacio por defecto.
+La informacion disponible no detalla la arquitectura interna del modelo base. La model card lo describe como un generador de imagenes en espacio de pixeles basado en Qwen3-VL, lo que sugiere un backbone multimodal de la familia Qwen3-VL adaptado a difusion o denoising iterativo en pixeles, pero no se proporcionan capas, atencion, numero de parametros ni composicion del dataset de entrenamiento.
 
-No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en la informacion proporcionada. El paper asociado (arXiv:2612.03216) es la referencia para esos detalles. La innovacion tecnica destacable del empaquetado es la integracion de un sampler y constantes posicionales pregenerados dentro del programa Loom, lo que permite ejecucion determinista y reproducible (misma semilla produce el mismo PNG byte a byte).
+El paquete Loom si documenta el proceso de inferencia: denoising de 75 pasos con CFG 4.0, shift 3.0 y kappa 0.35 para 2048x2048, con pesos BF16 y solver FP32. El modo edicion usa CFG dual (texto 6.0, referencia 1.25) sobre 75 pasos con shift 6.0, y recibe como prompt el RGB en hexadecimal de la imagen de referencia seguido de la instruccion. No hay informacion sobre RLHF, DPO ni datos de entrenamiento.
 
 ## Capacidades
 
-- Generacion de imagenes texto-a-imagen a resolucion 2048x2048.
-- Generacion determinista con semilla: misma peticion y semilla producen PNG identico byte a byte.
-- Salida en base64 (`b64_json`) mediante endpoint compatible con OpenAI (`/v1/images/generations`).
-- Validacion de longitud de prompt (64 slots de texto) y de dimensiones de imagen.
-- Serializacion de generacion: una imagen por peticion, peticiones concurrentes gestionadas por el servicio.
-- Limite de workspace de etapa de 4 GiB.
-- No se documentan capacidades de tool calling, agentes, vision de entrada, audio ni modo thinking en la informacion disponible.
+- Generacion texto-a-imagen a resolucion 2048x2048 con prompt negativo vacio y prefijo de instruccion determinista.
+- Salida PNG determinista con semilla: la misma peticion y semilla reproducen la imagen byte a byte.
+- Edicion de imagen con una unica referencia (programa `edit`), validada extremo a extremo a 256x256; la paridad a resolucion completa frente al camino de edicion del publicador no esta medida.
+- Servicio HTTP compatible con OpenAI en `/v1/images/generations`, con validacion de longitud de prompt (64 slots) y de dimensiones.
+- Serializacion de peticiones: una imagen por peticion, sin concurrencia.
+- Descubrimiento por Lemonade como `Beers-SFT-Loom` en Radeon AI PRO R9700.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, audio ni vision mas alla del uso de Qwen3-VL como backbone.
 
 ## Casos de uso
 
-- Generacion de imagenes fotorrealistas de alta resolucion: el preset de 2048x2048 con 75 pasos permite producir imagenes cuadradas de gran formato, adecuadas para ilustracion editorial o material de marketing, con control de semilla para reproducibilidad.
-- Pipelines de generacion reproducible en investigacion: la garantia de salida identica byte a byte con la misma semilla facilita la comparacion de experimentos y la auditoria de resultados en entornos cientificos.
-- Despliegue sobre hardware AMD: el paquete Loom permite servir el modelo en GPUs Radeon (R9700, gfx1201) sin depender de CUDA, util para equipos con infraestructura AMD.
-- Integracion en servicios con API compatible OpenAI: el endpoint `/v1/images/generations` permite sustituir proveedores de generacion de imagenes en aplicaciones existentes sin reescribir el cliente.
-- Prototipado de productos de imagen generativa: el arranque con `pipx install` y `loom-fetch` simplifica la puesta en marcha de un servidor local de generacion para demos y pruebas de concepto.
-- Evaluacion comparativa de runtimes: la paridad medida (PSNR 31.09 dB, SSIM 0.9394, LPIPS 0.0731 frente a la referencia PyTorch CUDA) sirve para validar portabilidad de modelos entre stacks.
+- Generacion de imagenes fotorrealistas en entornos AMD: el paquete permite servir Beers-SFT en una Radeon AI PRO R9700 sin stack CUDA, con tiempos medidos de ~145 s por imagen de 2048x2048 a 75 pasos.
+- Prototipado de pipelines texto-a-imagen con API compatible OpenAI: cualquier cliente que hable con `/v1/images/generations` puede apuntar a `loom-serve` en localhost:8080 y obtener PNG en base64.
+- Edicion de imagen con una referencia: el programa `edit` acepta una imagen de referencia codificada en RGB hexadecimal y una instruccion, util para tareas de restilizado o modificacion guiada; conviene limitarlo a resoluciones reducidas hasta que se mida la paridad a resolucion completa.
+- Validacion reproducible en CI: el repositorio incluye `test/image_check.py` con digests PNG y RGB, apto para comprobar que una actualizacion del runtime no altera la salida.
+- Investigacion sobre inferencia determinista en GPUs AMD: el paquete documenta comparaciones con la implementacion BF16 de Transformers en PyTorch CUDA (PSNR 31.09 dB, SSIM 0.9394, LPIPS 0.0731 en el caso del mercado nocturno de Taipei).
+- Evaluacion de calidad de generacion en espacio de pixeles: al servir el checkpoint BF16 original sin cuantizar, es adecuado para medir fidelidad frente a la referencia del publicador.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido en AMD Radeon AI PRO R9700 (gfx1201), 2048x2048, 75 pasos, CFG 4.0, shift 3.0, kappa 0.35, desde la peticion HTTP hasta la recepcion de la imagen:
+Tiempos medidos en AMD Radeon AI PRO R9700 (gfx1201), 2048x2048, 75 pasos, CFG 4.0, shift 3.0, kappa 0.35, desde la peticion HTTP hasta la recepcion de la imagen:
 
 | Build de Loom | Primera peticion | Peticion en caliente |
 |---|---:|---:|
 | Programa ajustado anterior | 151.616 s | 150.952 s |
 | Programa publicado | 145.375 s | 144.899 s |
 
-Prueba separada de cuatro pasos con alternancia de bloques (medianas en caliente): 8.187 s y 7.961 s; las ocho imagenes PNG coincidieron byte a byte.
+Prueba separada de cuatro pasos con alternancia de bloques: medianas en caliente de 8.187 s y 7.961 s, con los ocho PNG identicos byte a byte.
 
-Comparacion con la misma semilla (seed 2026, mismo muestreo Philox, mismas opciones de sampler) frente a la implementacion de referencia BF16 en Transformers con PyTorch CUDA sobre RTX 5060 Ti:
+Comparacion con la misma semilla frente a la implementacion BF16 de Transformers en PyTorch CUDA sobre RTX 5060 Ti (un par de imagenes):
 
-| Prompt | PSNR ↑ | SSIM ↑ | LPIPS ↓ |
+| Prompt | PSNR | SSIM | LPIPS |
 |---|---:|---:|---:|
 | Taipei night market after rain | 31.09 dB | 0.9394 | 0.0731 |
 
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el checkpoint ocupa ~10 GB en disco y el programa impone un limite de workspace de etapa de 4 GiB, lo que sugiere un requisito de VRAM en el entorno de 16-24 GB para BF16 a 2048x2048.
-- GPU validada: AMD Radeon AI PRO R9700 (gfx1201).
-- Referencia de paridad ejecutada en NVIDIA RTX 5060 Ti con PyTorch CUDA (implementacion del publicador, no el paquete Loom).
-- No se documenta compatibilidad con otras GPU AMD ni con GPU NVIDIA en el runtime Loom.
-- Despliegue: `pipx install "hrx-loom[hf]==0.3.0"`, `loom-fetch` para materializar el paquete, `loom-serve --device=amdgpu --pool_backing=fixed` para servir.
-- Latencia: ~145 s por imagen en caliente a 2048x2048 y 75 pasos en R9700; ~8 s en la prueba de cuatro pasos.
-- Throughput: generacion serializada, una imagen por peticion; no se documenta procesamiento por lotes.
+- VRAM estimada: no disponible de forma explicita; el checkpoint ocupa aproximadamente 10 GB en disco en BF16 y el programa de imagen impone un limite de workspace de etapa de 4 GiB.
+- GPU validada: AMD Radeon AI PRO R9700 (gfx1201), con presets `image-r9700`, `image-2mp-gfx1201-32gb` y `edit-2mp-gfx1201-32gb`.
+- No hay datos de ejecucion en GPUs NVIDIA ni en GPUs de consumo; el paquete esta orientado a AMD via Loom.
+- Despliegue: `pipx install "hrx-loom[hf]==0.3.0"`, `loom-fetch` para materializar el paquete y `loom-serve --device=amdgpu --pool_backing=fixed --listen=127.0.0.1:8080 --model=beers-sft/model.json --preset=image-r9700`.
+- Latencia: ~145 s por imagen de 2048x2048 a 75 pasos en R9700; ~8 s en la prueba de cuatro pasos.
+- Throughput: generacion serializada, una imagen por peticion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Base | Resolucion | Contexto texto | Licencia | Hardware |
-|---|---|---|---|---|---|
-| Beers-SFT (paquete Loom) | Qwen3-VL, pixel-space | 2048x2048 | 64 slots | Apache 2.0 | AMD R9700 (gfx1201) |
-| Modelos de difusion latente convencionales (SDXL, Flux) | UNet / DiT + VAE | hasta 1024-2048 | ~77-512 tokens | variable | NVIDIA/AMD |
-| Implementacion de referencia Beers-SFT (Transformers + CUDA) | Qwen3-VL, pixel-space | 2048x2048 | 64 slots | Apache 2.0 | NVIDIA RTX 5060 Ti |
-
-No se dispone de datos de benchmarks comparativos con modelos alternativos en la informacion proporcionada; la comparativa se limita a caracteristicas estructurales y de despliegue.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria con datos de parametros, contexto o rendimiento. Como referencia interna, el propio paquete se compara contra la implementacion BF16 de Transformers del publicador ejecutada en PyTorch CUDA sobre RTX 5060 Ti, con los valores de PSNR, SSIM y LPIPS indicados arriba.
 
 ## Limitaciones y advertencias
 
-- El repositorio es un paquete de despliegue, no el modelo original; para detalles de entrenamiento y sesgos debe consultarse el repositorio `ernie-research/Beers-SFT` y el paper.
-- No se documentan sesgos conocidos ni evaluaciones de sesgo en la informacion disponible.
-- Riesgo de alucinacion visual (artefactos, incoherencias en la imagen generada) no cuantificado; la paridad medida (PSNR 31.09 dB) indica divergencia no trivial frente a la referencia en el caso del zorro a resolucion completa.
-- Limitacion de prompt: 64 slots de texto incluyendo prefijo fijo, lo que restringe prompts largos.
-- Generacion serializada y una imagen por peticion; no apto para alto throughput sin escalado horizontal.
-- Compatibilidad de hardware restringida al stack Loom sobre gfx1201; no se garantiza funcionamiento en otras GPU.
-- Licencia Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base y de los programas Loom empaquetados.
-- El limite de workspace de 4 GiB puede restringir configuraciones de resolucion o pasos superiores al preset.
+- El paquete solo esta validado en AMD Radeon AI PRO R9700 (gfx1201); no hay evidencia de funcionamiento en otras GPUs.
+- Generacion serializada y una sola imagen por peticion: no apto para cargas concurrentes sin escalado horizontal.
+- El modo edicion solo se ha probado extremo a extremo a 256x256; la paridad a resolucion completa frente al camino del publicador no esta medida.
+- Prompt negativo vacio y prefijo de instruccion fijo: no hay control fino mediante prompt negativo.
+- Limite de 64 slots de texto, incluido el prefijo, lo que restringe prompts largos.
+- Salida determinista por semilla, pero dependiente del build de Loom y del preset; cambios de runtime pueden alterar los digests.
+- No hay informacion sobre sesgos, idiomas soportados ni riesgo de alucinacion del modelo base.
+- Licencia Apache 2.0, sin restricciones comerciales documentadas en la informacion disponible, pero el modelo base es de terceros (`ernie-research/Beers-SFT`) y conviene verificar su licencia original.
+- Repositorio con cero descargas y un like: ecosistema muy reducido, sin garantia de mantenimiento.
 
 ## Enlaces
 
-- Repositorio del paquete: https://huggingface.co/loom-fun/ernie-research-Beers-SFT-loom
+- Hugging Face: https://huggingface.co/loom-fun/ernie-research-Beers-SFT-loom
 - Modelo base: https://huggingface.co/ernie-research/Beers-SFT
-- Revision de los ficheros fuente: https://huggingface.co/ernie-research/Beers-SFT/tree/1bf1e1415693f4143c0353bd76747f48361cbdd5
-- Paper de Beers: https://arxiv.org/abs/2612.03216
-- Runtime Loom (ROCm): https://github.com/ROCm/hrx-system
+- Repositorio Loom (ROCm): https://github.com/ROCm/hrx-system
+- Paper referenciado en tags: arxiv:2612.03216 (no verificado en la busqueda web)
+- Informe de benchmark del paquete: `REPORT.md` en el repositorio del paquete
+- Los resultados de busqueda web devueltos corresponden a Loom (loom.com, grabador de pantalla) y Loom (loom.fr, marca de ropa), sin relacion con este paquete.

@@ -2,59 +2,49 @@
 
 ## Resumen
 
-`guionista-es.llm` es un paquete de agente publicado por CommandPrompt bajo el identificador `llm:885c73afd0a02111`, concebido como un guionista en castellano (etiquetado es-419) para los films verticales 9:16 del ecosistema æ. No es un modelo de pesos nuevos: es un contenedor en formato llm/1 v0.3 (DRAFT) que fija un modelo base externo, `LiquidAI/LFM3-1.7B-GGUF`, en la revision `cd0c74c575b5b416f3011b5b4c298077f26ca8c2` y en el fichero `LFM3-1.7B-Q4_K_M.gguf` (1.099.627.808 bytes). El paquete en si ocupa solo 8.611 bytes e incluye firma OMS, vocabulario JSON-LD, grants y memoria de persona, pero no los pesos.
+`guionista-es.llm` es un agente empaquetado en formato `llm/1` (versión 0.3.1 DRAFT) desarrollado por CommandPrompt para el proyecto llm.store. No es un modelo de pesos en el sentido habitual: el archivo `.llm` es un zip de 8.698 bytes que contiene una firma OpenSSF Model Signing (OMS) v1.0, un manifiesto JSON-LD con el pin del modelo base, grants restrictivos y una memoria de persona. El modelo base al que apunta es `LiquidAI/LFM3-1.7B-GGUF`, del que no se incluyen pesos y que debe descargarse aparte.
 
-Su funcion concreta es leer `notes.md` y `sources.json` y proponer un `cues.md` con entre 12 y 15 lineas de voz en off, cada cifra con fuente y fecha, y marcando con `[FUENTE PENDIENTE]` cualquier dato sin respaldo documental. El agente opera con permisos restrictivos: solo lectura de esos dos ficheros, escritura propuesta sobre `cues.md`, sin red, con un maximo de 6 rondas y coste declarado de 0 dolares.
-
-La relevancia es mas de formato y gobernanza que de capacidad bruta: el paquete se presenta como un fichero llm/1 verificable, firmado con OpenSSF Model Signing (OMS) v1.0 en modo clave y descrito contra la ontologia æ, con la autoridad final reservada al humano (`HUMAN://ROOT`). Conviene tratarlo como artefacto experimental y de nicho: cero descargas y cero likes en el momento de la consulta, y una especificacion marcada explicitamente como borrador por su autor.
+Su función concreta es actuar como guionista en español (es-419) para películas verticales 9:16 del sistema æ: lee `notes.md` y `sources.json`, y propone un `cues.md` con 12-15 líneas de voz en off, cada cifra con fuente y fecha, marcando las fuentes ausentes como `[FUENTE PENDIENTE]`. Es relevante como ejemplo de empaquetado de agentes con autoridad humana explícita (`HUMAN://ROOT`), permisos de solo restricción y verificación criptográfica reproducible, más que por sus capacidades de generación en sí.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible para el paquete; el modelo base LFM3-1.7B es de tipo LFM (familia LiquidAI, tag `other (lfm1.0)`) |
-| Parametros totales | 1,7B en el modelo base (LFM3-1.7B) |
-| Parametros activos | No aplica (no se describe como MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_M en el fichero fijado (`LFM3-1.7B-Q4_K_M.gguf`) |
-| Idiomas soportados | Espanol (es) |
-| Licencia | MIT para el paquete `.llm`, la spec llm/1, el vocabulario y las herramientas; los pesos del modelo base quedan bajo LFM Open License v1.0 (`license: other`, LiquidAI) |
-| Formato de pesos | GGUF (pesos externos, fijados por hash); el paquete es un zip con estructura OMS |
-| Tamano del paquete | 8.611 bytes |
-| Identidad | `llm:885c73afd0a02111` |
-| Formato de especificacion | llm/1 v0.3 (DRAFT) |
-| Firma | OMS v1.0 (modo clave) + `predicate.ae` |
-| Herramientas | `read`, `ls`, `write` (solo propuestas) |
-| Acceso a red | Ninguno |
-| Rondas maximas | 6 |
-| Coste declarado | 0 USD |
+| Arquitectura | no disponible (el paquete no contiene pesos; el modelo base es LFM3, familia lfm1.0) |
+| Parametros totales | 1.700 millones (modelo base LFM3-1.7B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q4_K_M (archivo `LFM3-1.7B-Q4_K_M.gguf`, 1.099.627.808 bytes) |
+| Idiomas soportados | es (español, variante es-419) |
+| Licencia | MIT |
+| Formato de pesos | GGUF (modelo base); el paquete `.llm` es un zip con firma OMS, manifiesto JSON-LD y grants, sin pesos |
 
 ## Arquitectura y entrenamiento
 
-El paquete no entrena ni distribuye pesos. Su arquitectura logica es la de un agente llm/1: un zip que a su vez es un directorio de modelo OMS, con `model.sig` (bundle Sigstore, in-toto v1, predicate v1.0 mas `predicate.ae`), `llm.json` en JSON-LD contra `llm-context.jsonld`, `model.sha256` con el pin del modelo base, `grants.json` de permisos restrictivos, `memory/` con `persona.json` y el bundle original `source.llm0.json`, `receipts.jsonl` con el recibo genesis `LLM://PACK` y un `viewport/index.html` estatico sin scripts.
+El paquete `guionista-es.llm` no describe la arquitectura del modelo base más allá de identificarlo como `LiquidAI/LFM3-1.7B-GGUF` (familia `lfm1.0`), fijado a la revisión `cd0c74c575b5c416f3011b5b4c298077f26ca8c2`. No se indica número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO. El runtime referenciado es `Lfm3ForCausalLM.js` alojado en un Space de WebGPU, lo que sugiere inferencia en navegador mediante WebGPU, aunque el paquete no lo declara como requisito.
 
-El modelo que ejecuta la generacion es LFM3-1.7B en cuantizacion Q4_K_M, servido mediante un runtime WebGPU publicado por la comunidad (`Lfm3ForCausalLM.js`, con sha256 fijado). No se aportan datos sobre tokens de entrenamiento, composicion del corpus, RLHF/DPO ni innovaciones de atencion del modelo base. La parte diferencial esta en la capa de gobernanza: grants que solo restringen lo que el host permite (nunca amplian), escritura siempre como propuesta con parada en `WAITING_FOR_HUMAN` y sellado humano, y verificacion en dos pasos (OMS estandar y comprobacion æ que exige `restrict_only` verdadero y coincidencia entre `predicate.ae` y `llm.json`).
+La innovación técnica destacable no está en el modelo sino en el formato `llm/1`: un zip que es a la vez un directorio de modelo OMS firmado en modo clave con predicado OMS-strict, descrito en JSON-LD contra la ontología æ. Incluye `model.sig` (bundle Sigstore, in-toto v1), `llm.json` (pin del modelo, herramientas, política, `grants_summary`, `restrict_only`, autoridad), `model.sha256`, `grants.json`, `memory/` con `persona.json` y `source.llm0.json`, `receipts.jsonl` con recibos `LLM://PACK` y `LLM://RESIGN`, y una tarjeta estática `viewport/index.html` sin scripts. La versión 0.3.1 re-firma el paquete para que el predicado valide estrictamente contra el esquema oficial OMS v1.0, moviendo los campos duplicados a `llm.json`.
 
 ## Capacidades
 
-- Generacion de guiones de voz en off para piezas verticales 9:16, con 12 a 15 lineas por propuesta.
-- Lectura de notas y fuentes en ficheros locales (`read:notes.md`, `read:sources.json`) y listado de directorio (`ls`).
-- Escritura de propuestas sobre `cues.md` (`propose-write:cues.md`), sin edicion directa ni publicacion.
-- Marcado explicito de datos sin respaldo como `[FUENTE PENDIENTE]`, con exigencia de fecha y origen por cifra.
-- Operacion sin red: no consulta fuentes externas ni descarga datos durante la ejecucion.
-- Trazabilidad y verificacion criptografica del paquete mediante OMS y `ae_oms.py check`.
-- Memoria de persona y grants persistidos en el bundle (`memory/persona.json`, `grants.json`).
-- No se documentan capacidades de tool calling generico, agentes multi-paso abiertos, vision, audio ni modo de razonamiento extendido.
+- Generación de texto en español (es-419) orientada a guiones de voz en off para vídeo vertical 9:16.
+- Lectura de archivos `notes.md` y `sources.json` mediante las herramientas `read` y `ls`.
+- Propuesta de escritura de `cues.md` mediante `write`, siempre como propuesta sujeta a sellado humano.
+- Trazabilidad de cifras: cada dato debe llevar fuente y fecha; las fuentes ausentes se marcan como `[FUENTE PENDIENTE]`.
+- Flujo agente con límite de 6 rondas, coste 0 dólares y sin acceso a red.
+- Parada explícita en estado `WAITING_FOR_HUMAN` para que `HUMAN://ROOT` selle la propuesta.
+- Verificación criptográfica del paquete mediante `model-signing` y el script `ae_oms.py`.
+- No se documentan capacidades de tool calling genérico, razonamiento multi-paso abierto, visión, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- Produccion de cortos verticales 9:16: el agente recibe las notas editoriales y el JSON de fuentes y devuelve un `cues.md` con 12-15 lineas de voz en off listas para revision, lo que encaja con el flujo de films de æ.
-- Verificacion de cifras en piezas informativas: al exigir fuente y fecha por cada dato y marcar `[FUENTE PENDIENTE]`, sirve como primer filtro de calidad antes de la revision humana.
-- Redaccion asistida en castellano para equipos pequenos: el modelo base de 1,7B en Q4_K_M permite ejecucion local con requisitos modestos, adecuado para estaciones de trabajo sin GPU dedicada.
-- Auditoria de procedencia de contenido: el paquete firmado con OMS y el pin por sha256 del GGUF permiten demostrar que un guion se genero con un artefacto y unos pesos concretos y no manipulados.
-- Integracion en pipelines editoriales con aprobacion humana: el limite de 6 rondas y la parada en `WAITING_FOR_HUMAN` encajan en flujos donde ningun texto se publica sin sellado.
-- Formacion y prototipado de agentes restringidos: util como ejemplo reproducible de grants restrict-only, memoria de persona y recibos genesis para quien disene agentes con permisos minimos.
-- Entornos con requisito de cero coste y cero red: al declarar coste 0 y no tener acceso a red, puede desplegarse en maquinas aisladas para generar borradores a partir de ficheros locales.
+- Producción de guiones para vídeo vertical 9:16: el agente lee las notas del proyecto y el fichero de fuentes, y devuelve un `cues.md` con 12-15 líneas de voz en off listas para revisión humana, con cada cifra fechada y trazada.
+- Redacción con verificación de fuentes en entornos editoriales: al marcar `[FUENTE PENDIENTE]` cuando falta respaldo, permite a un editor detectar afirmaciones sin fuente antes de publicar.
+- Flujos con aprobación humana obligatoria: cualquier escritura queda como propuesta y el agente se detiene en `WAITING_FOR_HUMAN`, lo que encaja en pipelines donde ninguna modificación se aplica sin sello de `HUMAN://ROOT`.
+- Auditoría de procedencia de agentes: el paquete firmado con OMS y el pin `model.sha256` permiten verificar qué modelo base y qué revisión exacta se usaron, útil en cumplimiento y reproducibilidad.
+- Despliegue en navegador: el runtime WebGPU referenciado (`Lfm3ForCausalLM.js`) permite ejecutar el modelo base en cliente sin servidor, adecuado para demos o herramientas internas de bajo coste.
+- Integración en un sistema de agentes con permisos acotados: los grants restrict-only (`read:notes.md`, `read:sources.json`, `propose-write:cues.md`, red ninguna) sirven como plantilla para agentes que solo deben tocar ficheros concretos.
+- Formación y experimentación con formatos de empaquetado de agentes: el paquete y su esquema `llm/1` son un caso práctico para estudiar firmas OMS aplicadas a agentes y no solo a pesos.
 
 ## Benchmarks y rendimiento
 
@@ -62,47 +52,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Pesos: un unico GGUF de 1.099.627.808 bytes (aproximadamente 1,02 GiB) en Q4_K_M; la VRAM necesaria para inferencia no esta publicada, aunque por tamano del fichero deberia ser del orden de 1 a 2 GB mas el overhead de contexto.
-- GPU recomendadas: no disponibles. El runtime referenciado es WebGPU (`Lfm3ForCausalLM.js`), lo que sugiere ejecucion en navegador o en entornos con soporte WebGPU.
-- GPU de consumo: por el tamano del GGUF es plausible que quepa en tarjetas de consumo con 4 GB o mas de VRAM, pero no hay confirmacion en la documentacion.
-- Despliegue: el paquete fija un runtime WebGPU concreto con sha256; no se mencionan vLLM, llama.cpp, Ollama ni TGI para este artefacto, aunque el formato GGUF del modelo base es compatible con dichos motores en teoria.
-- Latencia y throughput: no disponibles.
-- Almacenamiento: el paquete `.llm` ocupa 8.611 bytes; los pesos se descargan aparte desde el repositorio base en la revision fijada y se validan con `sha256sum -c model.sha256`.
+- VRAM estimada para inferencia: no disponible en el paquete. Como referencia del modelo base, un GGUF Q4_K_M de 1,7B ocupa 1.099.627.808 bytes (aproximadamente 1,1 GB), por lo que cabe holgadamente en GPUs de consumo, aunque el paquete no publica cifras de VRAM ni de latencia.
+- GPU recomendadas: no disponible.
+- Cabe en GPU de consumo: sí, por el tamaño del archivo cuantizado Q4_K_M del modelo base; no se especifican modelos concretos.
+- Opciones de despliegue: runtime WebGPU `Lfm3ForCausalLM.js` referenciado en la model card; para el GGUF base, no se documentan opciones como llama.cpp, Ollama, vLLM o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| guionista-es.llm (CommandPrompt) | 1,7B (base LFM3) | no disponible | Agente empaquetado llm/1 con gobernanza y firma OMS | MIT (paquete) + LFM Open License v1.0 (pesos) | Hugging Face, repo privado con descarga autenticada |
-| LiquidAI/LFM3-1.7B-GGUF | 1,7B | no disponible | Modelo base GGUF para inferencia local | LFM Open License v1.0 | Hugging Face, publico |
-| Modelos de guion en es de 1-3B (genericos) | 1-3B | variable | Fine-tune conversacional sin capa de gobernanza | variable | variable |
-
-La comparativa con alternativas de la misma categoria no puede completarse con datos verificables: no se dispone de benchmarks propios ni de un conjunto de modelos equivalentes de guion en castellano con empaquetado llm/1. La diferencia principal frente al modelo base no es de capacidad, sino de permisos, trazabilidad y firma.
+No se han proporcionado datos de modelos comparables en la informacion disponible. Como referencia estructural, el paquete se apoya en `LiquidAI/LFM3-1.7B-GGUF` (1,7B parámetros, licencia no indicada en la información disponible) y no incluye pesos propios, por lo que la comparación de rendimiento dependería del modelo base, del que tampoco hay benchmarks en la información disponible.
 
 ## Limitaciones y advertencias
 
-- El paquete no incluye pesos: sin descargar el GGUF desde el repositorio base en la revision exacta, el artefacto no es funcional.
-- La especificacion llm/1 v0.3 esta marcada como DRAFT por el propio autor; puede cambiar sin compatibilidad.
-- La firma OMS es una clave de release de llm.store ("Hark release key"), no el sello de un principal humano; no confiere autoridad humana, segun la propia model card.
-- El repositorio es privado: la descarga requiere estar autenticado o usar `huggingface-cli` con credenciales.
-- Cero descargas y cero likes en el momento de la consulta: sin validacion externa ni comunidad que reporte comportamiento en produccion.
-- Modelo base de 1,7B en Q4_K_M: esperable menor calidad de redaccion y mayor tasa de alucinacion que modelos mayores; el marcado `[FUENTE PENDIENTE]` mitiga pero no elimina el riesgo.
-- Ambito linguistico limitado a espanol (etiqueta es-419, variante americana), no castellano de Espana de forma explicita.
-- Sin acceso a red: no puede verificar fuentes en linea, solo las presentes en `sources.json`.
-- La licencia MIT no cubre los pesos del modelo base, sujetos a LFM Open License v1.0 de LiquidAI; revisar condiciones antes de uso comercial.
-- El limite de 6 rondas y la escritura solo como propuesta implican que no sirve para generacion masiva desatendida.
-- No hay datos publicados de contexto maximo, latencia ni rendimiento, lo que dificulta dimensionar un despliegue en produccion.
+- El paquete no contiene pesos: sin descargar `LFM3-1.7B-Q4_K_M.gguf` de la revisión fijada y verificar `model.sha256`, el agente no puede ejecutarse.
+- El formato `llm/1` v0.3.1 es un DRAFT propuesto por el autor, no un estándar consolidado; su estabilidad futura no está garantizada.
+- La clave pública de release es una clave de Hark para llm.store, no el sello de Martin; según la propia model card, no lleva autoridad de principal humano y el vínculo con el sello está pendiente.
+- El alcance es muy estrecho: guionista en español es-419 para vídeo vertical 9:16, con entradas y salidas fijas; no es un modelo generalista.
+- Sin acceso a red: no puede consultar fuentes externas, de modo que las cifras sin respaldo en `sources.json` quedan como `[FUENTE PENDIENTE]`.
+- Límite de 6 rondas y coste 0 dólares: tareas más largas o complejas quedan fuera del flujo previsto.
+- Riesgo de alucinación en cifras: el propio diseño exige marcar fuentes ausentes, lo que sugiere que el modelo base puede inventar datos si no se le restringe.
+- Licencia MIT declarada para el paquete; la licencia del modelo base no se detalla en la información disponible, por lo que conviene verificarla antes de uso comercial.
+- El paquete no incluye claves, sellos, tokens, sesiones ni secretos, y declara explícitamente que nunca deben estar dentro.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/CommandPrompt/guionista-es.llm
-- Fichero del paquete: https://huggingface.co/CommandPrompt/guionista-es.llm/resolve/main/guionista-es.llm
-- Clave publica de release: https://huggingface.co/CommandPrompt/guionista-es.llm/resolve/main/llm1-release-2026-12-p256.pub
-- Vocabulario llm/1: https://huggingface.co/CommandPrompt/guionista-es.llm/resolve/main/llm-context.jsonld
-- Herramienta de verificacion: https://huggingface.co/CommandPrompt/guionista-es.llm/resolve/main/ae_oms.py
-- Licencia: https://huggingface.co/CommandPrompt/guionista-es.llm/blob/main/LICENSE
-- Space con la especificacion llm/1: https://huggingface.co/spaces/CommandPrompt/llm.store
+- Repositorio Hugging Face: https://huggingface.co/CommandPrompt/guionista-es.llm
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF
-- Revision fijada del modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF/tree/cd0c74c575b5c416f3011b5b4c298077f26ca8c2
-- Runtime WebGPU: https://webml-community-lfm3-1-7b-webgpu-pi.static.hf.space/runtime/Lfm3ForCausalLM.js
+- Revisión fijada del modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF/tree/cd0c74c575b5c416f3011b5b4c298077f26ca8c2
+- Especificación `llm/1`: https://huggingface.co/spaces/CommandPrompt/llm.store/blob/main/SPEC-llm1-v0.3.1.md
+- Space llm.store: https://huggingface.co/spaces/CommandPrompt/llm.store
+- Ontología æ: https://huggingface.co/spaces/CommandPrompt/ae-ontology
 - OpenSSF Model Signing (OMS): https://github.com/sigstore/model-transparency
+- Runtime WebGPU: https://webml-community-lfm3-1-7b-webgpu-pi.static.hf.space/runtime/Lfm3ForCausalLM.js

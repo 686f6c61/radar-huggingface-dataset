@@ -2,50 +2,50 @@
 
 ## Resumen
 
-Qwen3.5-4B CadQuery SFT (MLX) es un conjunto de adaptadores LoRA publicados por el usuario adikal-25 sobre el modelo base Qwen/Qwen3.5-4B, orientados a la generación de programas CadQuery (Python) que construyen piezas 3D de CAD a partir de descripciones en lenguaje natural. El repositorio no contiene pesos completos del modelo, sino cuatro checkpoints de adaptadores en formato MLX (uno por cada fracción de época de entrenamiento: 0,5, 1,0, 1,5 y 2,0), lo que permite elegir el punto de control que mejor equilibrio ofrezca entre ajuste al dataset y sobreajuste.
+`adikal-25/qwen3.5-4b-cadquery-sft-mlx` es un adaptador LoRA entrenado mediante ajuste supervisado (SFT) sobre el modelo base `Qwen/Qwen3.5-4B`, especializado en la generacion de codigo CadQuery (modelado CAD parametrico en Python). Lo publica el usuario `adikal-25` en Hugging Face y esta empaquetado en formato MLX, la libreria de Apple para ejecutar y entrenar modelos en silicio Apple (M1/M2/M3/M4).
 
-El interés practico del modelo reside en su especializacion: transforma descripciones textuales de geometria en codigo ejecutable de CadQuery, una libreria Python de modelado parametrico basada en OpenCASCADE. Esto lo hace util para flujos de diseno generativo, prototipado rapido y automatizacion de tareas CAD donde se parte de especificaciones en lenguaje natural. El entrenamiento se realizo con MLX-LM 0.32.2 sobre 4.654 ejemplos del dataset CAD-Coder, con LoRA de rango 32 y escala 2.0 aplicado a las 32 capas del modelo base.
+El adaptador se ha entrenado con el dataset `gudo7208/CAD-Coder`, orientado a la sintaxis y los patrones de CadQuery, y la licencia declarada es Apache 2.0. El repositorio ocupa 1,0 GB y el acceso esta restringido (gated): es necesario aceptar las condiciones en la pagina del modelo para descargarlo.
 
-La relevancia actual viene dada por dos factores: por un lado, el modelo base Qwen3.5-4B ofrece un tamano manejable (4.000 millones de parametros, segun la nomenclatura del identificador) que cabe en hardware de consumo; por otro, el formato MLX esta optimizado para Apple Silicon, lo que facilita la experimentacion local en equipos Mac con memoria unificada. La licencia Apache 2.0 permite uso comercial sin restricciones adicionales.
+Su relevancia es acotada pero practica: permite ejecutar un asistente de modelado CAD parametrico en local sobre un Mac con Apple Silicon, sin depender de APIs externas, y sirve como ejemplo de flujo SFT+LoRA+MLX aplicado a un dominio tecnico muy especifico. No hay informacion publica sobre el proceso de entrenamiento, hiperparametros ni evaluacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base Qwen3.5-4B) con adaptadores LoRA; el repositorio solo distribuye los adaptadores |
-| Parametros totales | No disponible (el modelo base se identifica como Qwen3.5-4B; el numero exacto de parametros no se detalla en la informacion proporcionada) |
-| Parametros activos | No aplica (no se indica que el modelo base sea MoE) |
+| Arquitectura | Adaptador LoRA sobre transformer Qwen3.5-4B (arquitectura exacta del base no disponible) |
+| Parametros totales | Modelo base de 4B; parametros del adaptador no disponibles |
+| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (los adaptadores se distribuyen en formato MLX; no se especifican cuantizaciones del modelo base) |
-| Idiomas soportados | No disponible (la model card no declara idiomas; el prompt de sistema de ejemplo esta en ingles) |
+| Tipos de cuantizacion | No disponible (formato MLX; cuantizaciones concretas no declaradas) |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Adaptadores LoRA en formato MLX (carpetas `epoch-0.5`, `epoch-1.0`, `epoch-1.5`, `epoch-2.0`); los pesos del modelo base se descargan por separado |
+| Formato de pesos | MLX (adaptador LoRA); el modelo base en formato MLX/otro no disponible |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino supervisado (SFT) mediante LoRA sobre Qwen/Qwen3.5-4B. Los adaptadores se entrenaron con MLX-LM 0.32.2, con rango 32 y escala LoRA 2.0 aplicados a las 32 capas del transformer. El dataset empleado es gudo7208/CAD-Coder, con 4.654 ejemplos de descripciones textuales emparejadas con programas CadQuery. Se publican cuatro checkpoints correspondientes a 0,5, 1,0, 1,5 y 2,0 epocas (145, 290, 435 y 580 pasos de optimizador respectivamente); el de 2,0 epocas es el ultimo checkpoint de entrenamiento y la seleccion basada en geometria esta pendiente segun la model card.
+El modelo es un adaptador LoRA (Low-Rank Adaptation) entrenado con SFT sobre el checkpoint `Qwen/Qwen3.5-4B`. La libreria declarada es `mlx`, lo que indica que el entrenamiento y/o la inferencia se han realizado con el framework MLX de Apple. El dataset de entrenamiento es `gudo7208/CAD-Coder`, centrado en codigo CadQuery.
 
-No se detalla en la informacion disponible la composicion exacta del dataset, el numero de tokens de entrenamiento, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se especifican innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal. El unico detalle de inferencia relevante es que el ejemplo de uso desactiva el modo de razonamiento (`enable_thinking=False`), lo que sugiere que el modelo base dispone de etiquetas think, aunque no se documenta su comportamiento en este ajuste.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion exacta del dataset, hiperparametros del LoRA (rango, alpha, modulos objetivo), si hubo tecnicas de preferencia (RLHF/DPO) ni sobre innovaciones tecnicas adicionales. La arquitectura interna del base Qwen3.5-4B (atencion, decodificacion especulativa, modos de razonamiento) no esta detallada en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de codigo Python especificamente para CadQuery: produce programas que importan `cadquery as cq` y asignan el solido final a la variable `result`.
-- Traduccion de descripciones textuales de geometria (dimensiones, coordenadas, operaciones) a codigo CAD ejecutable.
-- Respeto de restricciones de formato mediante prompt de sistema: una unica bloque de codigo Python, sin texto adicional.
-- Uso de coordenadas y dimensiones exactas indicadas en la descripcion, sin reescalado ni recentrado (segun el prompt de sistema de ejemplo).
-- Capacidades del modelo base Qwen3.5-4B potencialmente heredadas (generacion de texto, razonamiento, codigo general, tool calling, multilingue), aunque no se documentan en la model card ni se validan en este ajuste.
-- Soporte de modo sin razonamiento (`enable_thinking=False`) en el ejemplo de inferencia.
-- No se documentan capacidades de vision, audio ni agentes multi-paso en la informacion proporcionada.
+- Generacion de codigo CadQuery (modelado CAD parametrico en Python) como tarea principal del ajuste.
+- Generacion de texto y razonamiento heredados del modelo base Qwen3.5-4B.
+- Capacidad de codigo general en Python, aunque el ajuste esta orientado a CadQuery.
+- Soporte de tool calling / function calling: no confirmado en la informacion disponible (depende del base).
+- Soporte de agentes y razonamiento multi-paso: no confirmado.
+- Capacidades multilingues: no disponibles.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Generacion automatica de piezas parametricas: a partir de una descripcion como "bloque de 20 x 12 x 4 mm centrado en el origen", el modelo produce el script CadQuery correspondiente, que puede ejecutarse para obtener el solido y exportarlo a STEP o STL.
-- Prototipado rapido en diseno mecanico: ingenieros pueden describir en lenguaje natural una pieza y obtener codigo editable en lugar de modelar manualmente, acelerando la iteracion sobre variantes geometricas.
-- Automatizacion de pipelines CAD: el codigo generado puede integrarse en scripts de CI que validen la geometria, calculen propiedades fisicas (volumen, masa) o generen planos de forma automatica.
-- Educacion y formacion en CAD parametrico: el modelo sirve como generador de ejemplos de codigo CadQuery a partir de enunciados, util para materiales docentes y ejercicios practicos.
-- Generacion de datasets sinteticos de CAD: el modelo puede producir pares descripcion-codigo adicionales que alimenten posteriores ciclos de entrenamiento o evaluacion.
-- Asistencia en entornos de diseno generativo: integrado en una interfaz de chat, permite a disenadores sin experiencia en programacion obtener scripts CAD a partir de especificaciones textuales.
-- Experimentacion local en Apple Silicon: gracias al formato MLX y al tamano del modelo base (4B), es viable ejecutarlo en un Mac con memoria unificada para pruebas de concepto sin infraestructura GPU dedicada.
+- Generacion de scripts CadQuery a partir de descripciones en lenguaje natural: el adaptador produce codigo Python con la API de CadQuery para piezas parametricas (taladros, extrusiones, chaflanes), lo que acelera el prototipado CAD.
+- Asistente local en Mac con Apple Silicon: al estar en formato MLX, se puede ejecutar en un Mac sin GPU dedicada, util para ingenieros que trabajan en local y no quieren enviar disenos a la nube.
+- Automatizacion de variantes parametricas: dado un script base, pedir al modelo que modifique parametros (diametros, longitudes, numero de taladros) y regenere el codigo, integrable en scripts de generacion de familias de piezas.
+- Educacion y formacion en CAD programatico: el modelo sirve como tutor que explica y corrige codigo CadQuery en un entorno local, con coste cero por consulta.
+- Prototipado rapido en pipelines de impresion 3D: generar el script CadQuery, exportar STL y encadenar con el slicer; el modelo ahorra la escritura manual de la geometria.
+- Revision y correccion de codigo CadQuery: pedir al modelo que detecte errores de API o de construccion geometrica en scripts existentes antes de ejecutarlos.
+- Integracion en editores con extension MLX: completado de codigo CadQuery en local para desarrolladores que prefieren no usar servicios en la nube por confidencialidad de disenos.
 
 ## Benchmarks y rendimiento
 
@@ -53,38 +53,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: no disponible de forma explicita. Al tratarse de un modelo base de 4B parametros con adaptadores LoRA, la inferencia en precision completa requeriria aproximadamente 8 GB de memoria (estimacion estandar para 4B en FP16), y menos si se cuantiza, pero no se confirma en la informacion proporcionada.
-- GPU recomendadas: no disponible. El formato MLX esta disenado para Apple Silicon (chips M1/M2/M3/M4 con memoria unificada), por lo que el entorno natural de ejecucion son equipos Mac. No se documenta soporte para CUDA.
-- Cabe en GPU de consumo: no confirmado; el modelo base de 4B es manejable en GPUs de consumo con cuantizacion, pero el repositorio solo distribuye adaptadores MLX.
-- Opciones de despliegue: MLX-LM (version 0.32.2 segun el entrenamiento) es la via documentada; el ejemplo de la model card usa `mlx_lm.load` con `adapter_path`. No se documentan vLLM, llama.cpp, Ollama ni TGI para estos adaptadores.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; el modelo base es de 4B parametros, por lo que en cuantizacion de 4 bits se situaria en torno a 2-3 GB de memoria, y en 8 bits en torno a 4-5 GB (estimacion general, no confirmada en la ficha).
+- GPU recomendadas: no disponibles; el formato MLX esta pensado para Apple Silicon (M1/M2/M3/M4 con memoria unificada).
+- Cabe en consumer GPU: si el base de 4B se cuantiza a 4-8 bits, es plausible en GPUs consumer con 8 GB o mas, pero no hay confirmacion en la informacion proporcionada.
+- Opciones de despliegue: MLX (libreria declarada). Otras opciones como vLLM, llama.cpp, Ollama o TGI no estan confirmadas para este adaptador.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| adikal-25/qwen3.5-4b-cadquery-sft-mlx | Base 4B + LoRA | No disponible | CadQuery / CAD | Apache 2.0 | Hugging Face (adaptadores MLX) |
-| Qwen/Qwen3.5-4B (base) | 4B | No disponible | Proposito general | No disponible en la informacion | Hugging Face |
-| Alternativas CAD especificas | No disponible | No disponible | CAD | No disponible | No disponible |
+| adikal-25/qwen3.5-4b-cadquery-sft-mlx | Base 4B + LoRA | No disponible | CadQuery / CAD | Apache 2.0 | Gated en HF |
+| Qwen/Qwen3.5-4B (base) | 4B | No disponible | Generalista | No disponible en la ficha | Publico en HF |
+| gudo7208/CAD-Coder (dataset) | No aplica (dataset) | No aplica | Datos CadQuery | No disponible | Publico en HF |
 
-No se dispone de datos de benchmarks ni de otros modelos CAD comparables en la informacion proporcionada para establecer una comparacion cuantitativa.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada. La comparativa se limita a parametros, enfoque y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- El repositorio contiene unicamente adaptadores LoRA; es imprescindible descargar por separado el modelo base Qwen/Qwen3.5-4B en la revision indicada (`851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a`).
-- La seleccion de checkpoint basada en geometria esta pendiente segun la model card; el checkpoint de 2,0 epocas es simplemente el ultimo entrenado, no necesariamente el mejor.
-- No se documentan evaluaciones de calidad geometrica ni benchmarks; el rendimiento real en generacion de CAD es desconocido.
-- Riesgo de alucinacion en coordenadas y dimensiones: el modelo puede generar codigo sintacticamente valido pero geometricamente incorrecto o no ejecutable.
-- El ajuste esta orientado a un unico formato de salida (bloque de codigo Python con `result`), lo que limita su uso fuera de ese contrato.
-- No se declaran idiomas soportados; el prompt de ejemplo esta en ingles, por lo que el comportamiento en castellano no esta validado.
-- El formato MLX restringe el despliegue a Apple Silicon; no hay adaptadores para CUDA, GGUF ni otros formatos en el repositorio.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base puede tener condiciones adicionales no detalladas en la informacion disponible; conviene verificar la licencia de Qwen/Qwen3.5-4B.
-- Sin datos de sesgos conocidos ni de robustez ante descripciones ambiguas.
+- Sesgos conocidos: no disponibles; al ser un ajuste de dominio, puede sobreajustarse a los patrones del dataset `CAD-Coder` y fallar en estilos de CadQuery no representados.
+- Riesgo de alucinacion: alto en APIs de CadQuery poco frecuentes o en geometrias complejas; conviene validar el codigo generado ejecutandolo antes de usarlo en produccion.
+- Limitaciones de contexto o idioma: no disponibles; el modelo no declara idiomas soportados.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el acceso al repositorio esta restringido (gated) y requiere aceptar condiciones en Hugging Face; revisar tambien la licencia del modelo base Qwen3.5-4B.
+- Caveats para produccion: no hay benchmarks publicados, el autor tiene 0 descargas y 2 likes, y el pipeline no esta declarado; se recomienda evaluar manualmente antes de integrarlo en un flujo critico. El formato MLX limita el despliegue fuera de Apple Silicon salvo conversion.
+- El adaptador LoRA requiere cargar el modelo base Qwen3.5-4B y aplicar el adaptador; no es un checkpoint autonomo.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/adikal-25/qwen3.5-4b-cadquery-sft-mlx
+- Hugging Face: https://huggingface.co/adikal-25/qwen3.5-4b-cadquery-sft-mlx
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Dataset de entrenamiento: https://huggingface.co/datasets/gudo7208/CAD-Coder
-- Libreria MLX-LM: https://github.com/ml-explore/mlx-lm
+- Dataset: https://huggingface.co/datasets/gudo7208/CAD-Coder
+- Libreria MLX: https://github.com/ml-explore/mlx
 - CadQuery: https://github.com/CadQuery/cadquery

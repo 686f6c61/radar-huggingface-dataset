@@ -2,106 +2,106 @@
 
 ## Resumen
 
-Inkling-2-Mini-TQT es una cuantización del modelo base thinkingmachines/Inkling-2-Mini, un transformer de tipo mezcla de expertos (MoE) con 25.838.258.688 parámetros totales. La publica el usuario YTan2000 bajo licencia Apache-2.0 y utiliza TQT (trellis-coded quantization), un formato de 4 y 3 bits diseñado específicamente para los expertos enrutados del modelo. El objetivo declarado es hacer viable el modelo en GPUs de consumo de 16 y 24 GB, además del DGX Spark, donde el checkpoint original en BF16 no cabría.
+Inkling-2-Mini-TQT es una cuantización en formato TQT (trellis-coded quantization) de los expertos enrutados del modelo thinkingmachines/Inkling-2-Mini, un modelo de arquitectura MoE (mixture of experts) de 25.838.258.688 parámetros totales según los metadatos del Hub. La cuantización la ha realizado el autor Scoobylolo y la publica el usuario YTan2000 en Hugging Face bajo licencia Apache-2.0.
 
-Cada archivo del repositorio es un overlay: contiene los expertos enrutados en TQT junto con copias en 8 bits (Q8_0) del embedding, la cabeza LM y las proyecciones de atención, y el resto de tensores se leen del checkpoint oficial. Esto reduce el peso de los expertos a entre 12,81 y 14,08 GB según la variante, frente a los 39,9 GB del repositorio completo.
+El objetivo es permitir la ejecución del modelo en GPUs de 16 GB y 24 GB, así como en DGX Spark, mediante overlays que sustituyen únicamente los expertos enrutados por versiones TQT de 4 y 3 bits, mientras que el resto de pesos (embeddings, LM head y proyecciones de atención, en 8 bits Q8_0) se leen del checkpoint oficial. El modelo requiere el runtime tqLLM 1.8.0 o superior, ya que otros motores no pueden leer los tipos de tensor TQT (tipos GGUF 306 y 308).
 
-Su relevancia práctica es doble: por un lado, permite ejecutar un MoE de casi 26.000 millones de parámetros en tarjetas de 16 GB con velocidades de decodificación de 43 a 73 tokens por segundo; por otro, introduce un formato de cuantización nuevo (tipos GGUF 306 y 308) que requiere un runtime específico, tqLLM 1.8.0 o superior, y no es compatible con llama.cpp, vLLM ni Ollama.
+Su relevancia radica en que reduce el tamaño de los expertos a entre 12,81 GB y 14,08 GB con una degradación de calidad medida (KLD de 0,0064 a 0,0113 frente a BF16, con un 96,2 %-96,9 % de coincidencia en el token top-1), lo que habilita la inferencia local en hardware de consumo.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos), según etiqueta `moe`; detalles de capas y configuración no disponibles |
+| Arquitectura | MoE (mixture of experts), modelo base thinkingmachines/Inkling-2-Mini |
 | Parámetros totales | 25.838.258.688 |
 | Parámetros activos | no disponible |
-| Longitud de contexto | 32.768 tokens (valor usado en los comandos de ejemplo del autor) |
-| Tipos de cuantización | TQT 4 bits, TQT mixto 4/3 bits, TQT con atención también en TQT; Q8_0 para embedding, LM head y proyecciones de atención |
+| Longitud de contexto | 32.768 tokens (configuración de ejemplo en la model card) |
+| Tipos de cuantización | TQT 4-bit y 3-bit para expertos enrutados; Q8_0 para embeddings, LM head y proyecciones de atención; variante con atención en TQT |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF con tipos TQT 306/308 (overlay parcial sobre el checkpoint oficial) |
+| Formato de pesos | GGUF (tipos TQT 306 y 308), como overlay sobre el checkpoint oficial |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Inkling-2-Mini es un transformer con arquitectura de mezcla de expertos, a juzgar por la etiqueta `moe` y por el hecho de que la cuantización se aplica exclusivamente a los expertos enrutados. No se dispone de información sobre el número de capas, la dimensión oculta, el número de expertos por capa ni la estrategia de enrutamiento. Tampoco hay datos publicados sobre el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO.
+El modelo base es un MoE de 25.838.258.688 parámetros totales. Esta publicación no entrena el modelo: es una cuantización del checkpoint oficial thinkingmachines/Inkling-2-Mini. Cada archivo del repositorio es un overlay que contiene los expertos enrutados en formato TQT más copias Q8_0 de los embeddings, el LM head y las proyecciones de atención; en la variante `tqt-16gb-dense`, las proyecciones de atención (q, k, v, o) también están en TQT. El resto de pesos se lee del checkpoint oficial.
 
-La innovación técnica relevante de esta ficha es el propio formato TQT: una cuantización con codificación de trellis aplicada a los expertos, con dos niveles de precisión (4 bits en todas las capas o mezcla de 4 y 3 bits). El autor reporta métricas de fidelidad frente a las salidas BF16 del modelo oficial sobre 16 textos reservados y 8.768 posiciones: divergencia KL de 0,0064 y 96,9 % de coincidencia en el token top-1 para la variante de 4 bits; 0,0093 y 96,2 % para la de 16 GB; y 0,0113 y 96,2 % para la variante densa. Como referencia, la propia diferencia entre BF16 y atención en F32 del modelo oficial es de KLD 0,0024 y 98,2 % de top-1.
+TQT es un formato de cuantización con codificación trellis (trellis-coded quantization) de 4 y 3 bits. La calidad se evalúa con KLD sobre vocabulario completo y acuerdo en el token top-1 frente a las salidas BF16 del modelo oficial, sobre 16 textos reservados y 8.768 posiciones. Como referencia, las propias salidas BF16 del modelo oficial frente a atención en F32 difieren en KLD 0,0024 y top-1 del 98,2 %. No se dispone de información sobre datos de entrenamiento, composición del dataset ni técnicas de alineación (RLHF/DPO) del modelo base en la información proporcionada.
 
 ## Capacidades
 
-- Generación de texto autoregresiva y razonamiento de propósito general, heredados del modelo base.
-- Capacidad de mezcla de expertos: activa solo un subconjunto de parámetros por token, lo que explica el rendimiento en GPUs pequeñas.
-- Conversación multi-turno con plantilla Jinja (`--jinja` en tqserve).
-- Servido mediante API compatible con OpenAI a través del runtime tqserve.
-- Decodificación especulativa opcional con el drafter DFlash2 de incoai, que según el autor produce salidas idénticas a la decodificación plana.
-- Soporte de contexto de hasta 32.768 tokens en la configuración de ejemplo.
-- Capacidades específicas del modelo base (código, matemáticas, tool calling, multilingüismo) no documentadas en la información disponible.
+- Generación de texto mediante el modelo base Inkling-2-Mini (capacidades detalladas del base no disponibles en esta ficha).
+- Servido mediante API compatible con OpenAI a través de tqserve.
+- Soporte de plantilla de chat con `--jinja`.
+- Decodificación especulativa con el drafter DFlash2 (incoai/Inkling-2-Mini-DFlash2), cuya salida coincide con la salida sin drafter según la model card.
+- Modo de atención y LM head en 8 bits (`--exact off`) para mayor velocidad.
+- Capacidades multilingües: no disponibles.
+- Tool calling, agentes, visión, audio o modo de razonamiento: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue local en GPU de 16 GB: con la variante `tqt-16gb-dense` y `--exact off` se obtienen 73,2 tok/s a contexto de 1K en una RTX 5060 Ti, suficiente para asistentes interactivos en estación de trabajo sin depender de la nube.
-- Servicio de chat con API OpenAI-compatible: tqserve expone el modelo con plantilla Jinja y permite integrarlo como backend en aplicaciones existentes que ya consumen la API de OpenAI, sin cambiar el código cliente.
-- Procesamiento de documentos largos: la ventana de 32.768 tokens permite resumir o extraer información de contratos, informes o transcripciones de varias decenas de páginas en una sola pasada.
-- Generación de código asistida en local: el drafter DFlash2 alcanza 117,2 tok/s en carga de código sobre RTX 5060 Ti, lo que hace viable un autocompletado de baja latencia en el editor sin enviar el código a terceros.
-- Traducción por lotes: con 100,6 tok/s medidos en carga de traducción y el drafter activado, se pueden procesar colas de documentos en hardware de consumo.
-- Investigación en eficiencia de modelos: el formato TQT y sus métricas de KLD frente a BF16 lo convierten en un banco de pruebas para estudiar el impacto de cuantizaciones agresivas en modelos MoE.
-- Prototipado en DGX Spark: la variante de 4 bits corre a 38,0 tok/s a 1K de contexto en GB10, útil para desarrollo en dispositivos compactos con memoria unificada.
+- Inferencia local en GPU de 16 GB: con `tqt-16gb` o `tqt-16gb-dense` el modelo cabe en tarjetas como la RTX 5060 Ti 16 GB, manteniendo más expertos residentes en GPU, lo que se traduce en mayor velocidad (hasta 71,3 tok/s a contexto 1K con `tqt-16gb-dense`).
+- Despliegue en DGX Spark (GB10): la variante `tqt-4bit` está pensada para este hardware, con 38,0 tok/s a contexto 1K en modo exacto y 44,9 tok/s con `--exact off`.
+- Servicio de chat compatible con OpenAI: tqserve expone una API compatible con OpenAI con plantilla Jinja, lo que permite integrar el modelo en aplicaciones existentes sin cambiar el cliente.
+- Generación de código asistida: la model card reporta 117,2 tok/s en tareas de código con el drafter DFlash2 en RTX 5060 Ti 16 GB, adecuado para autocompletado y generación en local.
+- Traducción automática: 100,6 tok/s medidos en tareas de traducción con el drafter DFlash2, útil para pipelines de traducción en local.
+- Evaluación e investigación de cuantización: el repositorio publica métricas de KLD y acuerdo top-1 frente a BF16, lo que permite comparar variantes de cuantización (4-bit frente a 3-bit, atención en TQT frente a Q8_0) en condiciones controladas.
+- Razonamiento con contexto largo: la configuración de ejemplo usa 32.768 tokens de contexto, adecuada para tareas que requieren ventanas amplias en hardware de consumo.
 
 ## Benchmarks y rendimiento
 
-El autor no publica resultados de benchmarks de calidad tipo MMLU, HumanEval o GSM8K. Sí aporta métricas de fidelidad de la cuantización y de velocidad de decodificación.
+Calidad de cuantización (KLD y acuerdo top-1 frente a BF16 del modelo oficial, 16 textos reservados, 8.768 posiciones):
 
-| Archivo | Tamaño | KLD vs BF16 | Top-1 igual | GPU objetivo |
+| Archivo | Tamaño | Expertos | KLD vs BF16 | Mismo token top-1 |
 |---|---|---|---|---|
-| `tqt-4bit` | 14,08 GB | 0,0064 | 96,9 % | 24 GB, DGX Spark |
-| `tqt-16gb` | 13,06 GB | 0,0093 | 96,2 % | 16 GB |
-| `tqt-16gb-dense` | 12,81 GB | 0,0113 | 96,2 % | 16 GB |
+| `tqt-4bit/tqt_experts.gguf` | 14,08 GB | todas las capas 4-bit | 0,0064 | 96,9 % |
+| `tqt-16gb/tqt_experts.gguf` | 13,06 GB | capas 4-bit y 3-bit | 0,0093 | 96,2 % |
+| `tqt-16gb-dense/tqt_experts.gguf` | 12,81 GB | como `tqt-16gb`, atención q/k/v/o en TQT | 0,0113 | 96,2 % |
+| Referencia: BF16 vs F32-attention del oficial | — | — | 0,0024 | 98,2 % |
 
-Velocidad de decodificación (tok/s, una petición, greedy, sin drafter, contexto 1K / 8K / 32K):
+Velocidad de decodificación (tok/s, una petición, greedy, sin drafter, tqLLM 1.8.0; contexto 1K / 8K / 32K):
 
-| GPU | Archivo | Exacto | `--exact off` |
+| GPU | Archivo | exact | `--exact off` |
 |---|---|---|---|
 | RTX 5060 Ti 16 GB | `tqt-16gb-dense` | 71,3 / 56,4 / 43,3 | 73,2 / 69,4 / 55,0 |
 | RTX 5060 Ti 16 GB | `tqt-16gb` | 58,9 / 38,4 / 31,0 | 71,0 / 63,4 / 50,1 |
 | RTX 5060 Ti 16 GB | `tqt-4bit` | 54,0 / 27,2 / 24,6 | 68,9 / 48,3 / 38,0 |
 | DGX Spark (GB10) | `tqt-4bit` | 38,0 / 36,6 / 32,1 | 44,9 / 42,7 / 36,6 |
 
-Con el drafter DFlash2 en RTX 5060 Ti 16 GB, `tqt-16gb-dense` y `--exact off`, sobre 300 tokens: chat 121,9 tok/s, código 117,2 tok/s, traducción 100,6 tok/s.
+Con el drafter DFlash2, RTX 5060 Ti 16 GB, `tqt-16gb-dense`, `--exact off`, 300 tokens: chat 121,9 tok/s, código 117,2 tok/s, traducción 100,6 tok/s.
 
 ## Requisitos de hardware
 
-- VRAM: los expertos ocupan entre 12,81 y 14,08 GB; hay que sumar el embedding, la cabeza LM, las proyecciones de atención en Q8_0 y la caché KV para 32.768 tokens, por lo que 16 GB es el mínimo realista y 24 GB el objetivo cómodo.
-- GPU recomendadas: RTX 5060 Ti 16 GB (medida por el autor), tarjetas de 24 GB y DGX Spark con GB10. No hay datos para A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: sí, en modelos de 16 GB y superiores, siempre con el archivo adecuado al tamaño de memoria.
-- Despliegue: exclusivamente tqLLM 1.8.0 o superior, con la imagen Docker `ytan2000/tqllm:1.9.2` (la 1.9.0 mantiene más expertos residentes en tarjetas de 16 GB). No es compatible con llama.cpp, vLLM, TGI ni Ollama, que no leen los tipos GGUF 306/308.
-- Latencia y throughput: ver tabla de la sección anterior; el modo `--exact off` (atención y cabeza LM en 8 bits) es entre un 5 y un 60 % más rápido según contexto y archivo.
-- Almacenamiento: el checkpoint oficial completo más el overlay suman aproximadamente 54 GB en disco.
+- VRAM: los overlays ocupan entre 12,81 GB (`tqt-16gb-dense`) y 14,08 GB (`tqt-4bit`), más los pesos densos leídos del checkpoint oficial (embeddings, LM head y atención en Q8_0 o TQT).
+- GPUs objetivo: tarjetas de 16 GB (por ejemplo RTX 5060 Ti 16 GB), de 24 GB y DGX Spark (GB10). Cabe en GPU de consumo de 16 GB con las variantes `tqt-16gb` y `tqt-16gb-dense`.
+- Despliegue: exclusivamente mediante tqLLM 1.8.0 o superior (imagen Docker `ytan2000/tqllm:latest`), con el servidor `tqserve` y API compatible con OpenAI. La versión 1.9.0 mantiene más expertos residentes en tarjetas de 16 GB. Otros motores (llama.cpp, vLLM, Ollama, TGI) no pueden leer los tipos TQT 306/308.
+- Latencia y throughput: ver tabla de velocidad; hasta 73,2 tok/s a contexto 1K en RTX 5060 Ti 16 GB con `tqt-16gb-dense` y `--exact off`, y hasta 121,9 tok/s con drafter DFlash2 en chat.
+- Nota de rendimiento: en una tarjeta de 16 GB, el archivo más pequeño mantiene más expertos en GPU, lo que explica su mayor velocidad.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-TQT | 25,84 B (MoE) | 32.768 | GGUF TQT (overlay) | Apache-2.0 | Hugging Face, runtime tqLLM |
-| thinkingmachines/Inkling-2-Mini (BF16) | 25,84 B (MoE) | no disponible | safetensors | Apache-2.0 | Hugging Face |
-| Modelos MoE de ~25-30 B en GGUF estándar | no disponible | no disponible | GGUF Q4/Q5 | variable | llama.cpp, Ollama |
+| Inkling-2-Mini-TQT (esta ficha) | 25.838.258.688 (MoE) | 32.768 (configuración de ejemplo) | GGUF TQT (overlay) | Apache-2.0 | Hugging Face, runtime tqLLM |
+| thinkingmachines/Inkling-2-Mini (modelo base) | 25.838.258.688 (MoE) | no disponible | checkpoint oficial | Apache-2.0 | Hugging Face |
+| incoai/Inkling-2-Mini-DFlash2 (drafter) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
 
-No se dispone de datos de benchmarks que permitan comparar la calidad de Inkling-2-Mini-TQT con alternativas de la misma categoría. La comparación relevante es frente al propio modelo base: la cuantización TQT preserva el 96,2-96,9 % del token top-1 con una divergencia KL de 0,0064-0,0113.
+No se dispone de datos de benchmarks del modelo base ni de modelos comparables de otros autores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dependencia total del runtime tqLLM: el modelo no funciona en ningún otro motor de inferencia, lo que limita la portabilidad y ata el despliegue al mantenimiento de un proyecto único.
-- El overlay requiere descargar además el checkpoint oficial completo; no es un modelo autónomo.
-- La variante `tqt-16gb-dense` es la más rápida pero también la de mayor divergencia (KLD 0,0113), casi cinco veces la del modelo oficial frente a su propia referencia en F32.
-- Los datos de velocidad proceden de un único entorno (RTX 5060 Ti y DGX Spark) y de la versión 1.8.0 del runtime; no hay mediciones independientes.
-- No hay información sobre sesgos, tasas de alucinación ni rendimiento multilingüe del modelo base en la documentación disponible.
-- El autor de la cuantización es un tercero (Scoobylolo) distinto del desarrollador del modelo base, sin que se documente un proceso de validación externo.
-- La licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y del runtime por separado.
-- El repositorio tiene 645 descargas y 1 like, por lo que la validación comunitaria es todavía muy escasa.
+- Dependencia de runtime: solo tqLLM 1.8.0 o superior puede leer los tipos TQT (GGUF 306/308); no es compatible con llama.cpp, vLLM, Ollama ni TGI.
+- Requiere descargar el checkpoint oficial completo además del overlay, ya que este solo contiene los expertos y algunos tensores densos.
+- Pérdida de calidad medible: KLD de 0,0064 a 0,0113 frente a BF16 y acuerdo top-1 del 96,2 %-96,9 %, inferior a la referencia BF16 vs F32-attention (KLD 0,0024, 98,2 %).
+- La variante `tqt-16gb-dense` es la más rápida pero también la de mayor degradación (KLD 0,0113).
+- El modo `--exact off` usa atención y LM head en 8 bits, lo que puede afectar ligeramente la fidelidad de la salida.
+- Idiomas soportados, sesgos, riesgo de alucinación y limitaciones del modelo base: no disponibles en la información proporcionada.
+- Licencia Apache-2.0, igual que el modelo base y el runtime, por lo que el uso comercial está permitido según la licencia, sin datos adicionales sobre restricciones específicas.
+- El repositorio tiene un tamaño de 39,9 GB, lo que implica un coste de almacenamiento y descarga considerable.
+- El modelo fue creado en noviembre de 2026 y actualizado en diciembre de 2026; la información de la model card corresponde a tqLLM 1.8.0.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/YTan2000/Inkling-2-Mini-TQT
+- Hugging Face: https://huggingface.co/YTan2000/Inkling-2-Mini-TQT
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - Runtime tqLLM: https://github.com/turbo-tan/tqllm
-- Imagen Docker del runtime: `ytan2000/tqllm:1.9.2`
 - Drafter DFlash2: https://huggingface.co/incoai/Inkling-2-Mini-DFlash2

@@ -37,8 +37,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "Phoonnx/mosstts-audio_tokenizer-nano",
-  "renamed_at": "2026-11-16T03:55:34.276Z",
+  "renamed_to": "OpenVoiceOS-Model-Exports/mosstts-audio_tokenizer-nano",
+  "renamed_at": "2026-12-17T06:38:12.084Z",
   "benchmarks": [],
   "sources": []
 }

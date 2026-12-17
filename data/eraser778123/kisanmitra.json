@@ -1,0 +1,73 @@
+{
+  "schema": 2,
+  "id": "ERASER778123/kisanmitra",
+  "slug": "eraser778123-kisanmitra",
+  "author": "ERASER778123",
+  "url": "https://huggingface.co/ERASER778123/kisanmitra",
+  "created_at": "2026-12-16T21:23:52.000Z",
+  "updated_at": "2026-12-17T05:47:06.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en",
+    "hi"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "qwen3_5",
+    "agriculture",
+    "india",
+    "farming",
+    "hinglish",
+    "lora",
+    "adaption",
+    "autoscientist",
+    "text-generation",
+    "conversational",
+    "en",
+    "hi",
+    "base_model:Qwen/Qwen3.5-2B",
+    "base_model:adapter:Qwen/Qwen3.5-2B",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 151076713,
+  "storage_human": "151 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-2B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Farmer advisory (held-out KisanMitra prompts)",
+      "dataset": null,
+      "metric": "Win rate vs base Qwen3.5-2B (AutoScientist judge)",
+      "value": 74
+    },
+    {
+      "task": "Adaption agriculture category tasks",
+      "dataset": null,
+      "metric": "Win rate (adapted 70 vs base 40)",
+      "value": 70
+    }
+  ],
+  "sources": []
+}

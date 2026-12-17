@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 34,
+  "downloads_30d": 18,
   "trending_score": 0,
   "parameters": 8175129984,
   "parameters_human": "8.18B",
@@ -42,8 +42,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "johnny-everson/Tess-4.5-27B-exl3",
+  "renamed_at": "2026-12-17T12:43:38.111Z",
   "benchmarks": [],
   "sources": [
     {

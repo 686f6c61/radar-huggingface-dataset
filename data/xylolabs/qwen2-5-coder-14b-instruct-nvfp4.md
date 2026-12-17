@@ -2,100 +2,100 @@
 
 ## Resumen
 
-Xylolabs/Qwen2.5-Coder-14B-Instruct-NVFP4 es una cuantizacion de precision NVFP4 del modelo Qwen2.5-Coder-14B-Instruct de Alibaba Qwen, publicada por Xylolabs. No es un modelo entrenado desde cero, sino un checkpoint cuantizado con ModelOpt en formato W4A16_NVFP4 (pesos de 4 bits, activaciones de 16 bits), manteniendo `embed_tokens`, `lm_head` y las layer norms en BF16. El resultado son 10,548 GB distribuidos en 3 shards, frente a los aproximadamente 28 GB del modelo BF16 original, lo que reduce drasticamente los requisitos de memoria para inferencia.
+Xylolabs/Qwen2.5-Coder-14B-Instruct-NVFP4 es una version cuantizada en NVFP4 del modelo Qwen2.5-Coder-14B-Instruct de Alibaba Qwen, publicada por Xylolabs. El modelo original esta orientado a generacion de codigo y conversacion tecnica, y esta variante aplica cuantizacion de pesos en formato NVFP4 (W4A16, segun ModelOpt) manteniendo las capas `embed_tokens`, `lm_head` y las layer norms en BF16.
 
-El modelo hereda las capacidades del Qwen2.5-Coder-14B-Instruct original: generacion de codigo, razonamiento sobre repositorios, math y soporte de tool calling, con una ventana de contexto de 32.768 tokens (ampliable a 131.072 mediante YaRN segun el modelo base). La relevancia de esta publicacion radica en que permite desplegar un modelo de codigo de 14B en hardware con VRAM limitada manteniendo una fidelidad alta respecto al BF16: la model card reporta una divergencia KL de 0,012 en WikiText-2 y un 94,77% de coincidencia top-1.
+La relevancia de esta ficha radica en que reduce el peso del checkpoint a 10,548 GB repartidos en 3 shards, lo que facilita el despliegue en GPUs con menos VRAM que las necesarias para el modelo en BF16, con una degradacion de calidad medida muy baja segun el autor (KL media de 0,012 en WikiText-2 y 96,22 % de acuerdo top-1 en chat frente a BF16).
 
-La licencia es Apache 2.0, igual que el modelo base, lo que facilita su uso comercial. El checkpoint esta pensado para entornos con GPUs NVIDIA que soporten NVFP4 (arquitecturas Blackwell y posteriores) o para pipelines de transformers con soporte de ModelOpt.
+El modelo base pertenece a la familia Qwen2.5-Coder, con arquitectura transformer decoder-only y licencia Apache 2.0. Esta variante conserva la licencia del modelo original y se distribuye en formato safetensors compatible con `transformers` y text-generation-inference.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2), cuantizado NVFP4 W4A16 |
-| Parametros totales | 14B (heredados del modelo base; recuento sin verificar en la ficha de HF) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 32.768 tokens (modelo base; ampliable a 131.072 con YaRN) |
-| Tipos de cuantizacion | NVFP4 W4A16 (pesos 4 bits, activaciones 16 bits); embed_tokens, lm_head y layer norms en BF16 |
-| Idiomas soportados | no disponible (la model card no los detalla; el modelo base Qwen2.5-Coder esta orientado a codigo y multilingue) |
+| Arquitectura | Transformer decoder-only (familia Qwen2, Qwen2.5-Coder) |
+| Parametros totales | 14B (segun el nombre del modelo base; no verificado en la informacion proporcionada) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | NVFP4 (W4A16, ModelOpt); `embed_tokens`, `lm_head` y layer norms en BF16 |
+| Idiomas soportados | No disponible en la informacion proporcionada |
 | Licencia | apache-2.0 |
 | Formato de pesos | safetensors (3 shards, 10,548 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del Qwen2.5-Coder-14B-Instruct: un transformer decoder-only denso con atencion causal estandar, RoPE y las innovaciones habituales de la familia Qwen2 (QKV bias, RMSNorm, SwiGLU). El entrenamiento original del modelo base incluyo preentrenamiento sobre un corpus masivo con enfasis en codigo, seguido de instruccion tuning y alignment. Esta publicacion no reentrena el modelo: aplica cuantizacion post-entrenamiento con NVIDIA ModelOpt en el esquema W4A16_NVFP4 sobre la revision `aedcc2d42b` del modelo base.
+Esta ficha corresponde a una cuantizacion, no a un entrenamiento desde cero. El modelo base Qwen/Qwen2.5-Coder-14B-Instruct es un transformer decoder-only de la familia Qwen2.5-Coder, orientado a generacion de codigo y conversacion tecnica. La cuantizacion se ha realizado con ModelOpt en el esquema W4A16_NVFP4, es decir, pesos en FP4 de 4 bits con activaciones en 16 bits, dejando en BF16 las capas de embedding, la cabeza de salida (`lm_head`) y las layer norms para preservar la precision numerica en los puntos mas sensibles.
 
-La innovacion tecnica de este checkpoint es precisamente el esquema de cuantizacion: NVFP4 emplea bloques de cuantizacion con escalas compartidas y microescalas para minimizar el error en pesos de 4 bits, mientras mantiene las activaciones en 16 bits para preservar la fidelidad numerica. Las capas mas sensibles (`embed_tokens`, `lm_head`, layer norms) se dejan en BF16. La model card documenta la fidelidad mediante divergencia KL y coincidencia top-1 frente al BF16 en tres conjuntos (WikiText-2, chat y texto held-out), con cero regresiones en la comprobacion de respuestas (31/33 frente a 31/33 del BF16).
+El autor indica que la cuantizacion se ha medido en una NVIDIA H200 con PyTorch y `transformers 5.27.0` en modo W4A16, comparando frente al modelo en BF16. No se detallan en la informacion disponible los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset ni si hubo RLHF o DPO), por lo que esos datos deben consultarse en la model card del modelo original.
 
 ## Capacidades
 
-- Generacion de codigo en multiples lenguajes de programacion, con especial enfasis en Python, JavaScript, TypeScript, Java, C++, Go y Rust.
-- Razonamiento sobre codigo: explicacion, refactorizacion, depuracion y generacion de tests.
-- Razonamiento matematico y resolucion de problemas paso a paso.
-- Soporte de tool calling y function calling, heredado del modelo base Instruct.
-- Capacidad de agentes y razonamiento multi-paso, adecuada para pipelines que encadenan llamadas a herramientas.
-- Generacion de texto general y conversacion multi-turno.
-- Capacidades multilingues (el modelo base Qwen2.5 soporta decenas de idiomas, aunque la model card no detalla la lista).
-- Relleno de codigo (fill-in-the-middle) segun las capacidades del modelo base Qwen2.5-Coder.
-- No incluye vision ni audio.
+- Generacion de texto y conversacion tecnica, heredadas del modelo base Qwen2.5-Coder-14B-Instruct.
+- Generacion y completado de codigo en multiples lenguajes de programacion (capacidad del modelo base; no se detalla la lista en la informacion disponible).
+- Razonamiento y resolucion de problemas de programacion (capacidad del modelo base).
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada para esta variante; debe verificarse en la model card del modelo base.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Capacidades especiales (modo thinking, vision, audio): no disponible en la informacion proporcionada.
+- Compatibilidad con text-generation-inference y endpoints compatibles, segun las etiquetas del repositorio.
 
 ## Casos de uso
 
-- Asistente de codigo en IDE: el modelo puede autocompletar y generar funciones completas con un contexto de 32.768 tokens, suficiente para incluir varios ficheros de un proyecto en la ventana y mantener coherencia entre ellos.
-- Generacion de tests unitarios en CI/CD: integrado en pipelines que reciben un diff y generan pruebas automaticas, aprovechando el soporte de tool calling para invocar frameworks de test.
-- Refactorizacion y migracion de codigo legacy: con contexto largo puede procesar modulos enteros y proponer cambios estructurales, reduciendo el coste de memoria frente al BF16 gracias a los 10,5 GB del checkpoint cuantizado.
-- Atencion al cliente tecnica: gestion de conversaciones multi-turno sobre documentacion de APIs y resolucion de dudas de integracion, con capacidad de consultar herramientas externas mediante function calling.
-- Agentes de automatizacion de tareas de desarrollo: encadenamiento de pasos (leer repositorio, identificar bug, proponer parche, ejecutar tests) gracias a las capacidades de razonamiento multi-paso.
-- Despliegue en GPUs de consumo o nodos con VRAM limitada: al ocupar 10,5 GB, cabe en una RTX 4090 (24 GB) o incluso en GPUs de 16 GB con margen para el contexto KV, algo inviable con el BF16 de ~28 GB.
-- Generacion de documentacion tecnica a partir de codigo fuente, con contexto suficiente para abarcar modulos completos.
+- Asistente de programacion en IDE: el modelo puede integrarse en extensiones de editor para autocompletado y generacion de funciones a partir de descripciones en lenguaje natural, aprovechando su especializacion en codigo y su tamano de 14B cuantizado a 4 bits para reducir el coste de inferencia en estaciones de trabajo con GPU consumer.
+- Revision de codigo en pipelines de CI/CD: puede analizar diffs y sugerir correcciones o detectar patrones problematicos en pull requests, desplegado en un endpoint compatible con text-generation-inference.
+- Generacion de tests unitarios: dado un fragmento de codigo, el modelo puede producir casos de prueba y documentacion asociada, tarea para la que los modelos Qwen2.5-Coder estan entrenados.
+- Migracion de codigo entre lenguajes o frameworks: el modelo puede traducir fragmentos de un lenguaje a otro y explicar los cambios, util en tareas de modernizacion de bases de codigo.
+- Chat tecnico de soporte a desarrolladores: conversaciones multi-turno sobre APIs, errores de compilacion y configuracion de entornos, con la ventaja de un checkpoint de 10,5 GB que cabe en GPUs de 16-24 GB.
+- Generacion de documentacion tecnica: a partir de codigo fuente, producir docstrings, README y guias de uso, con la cuantizacion NVFP4 reduciendo el coste de servir el modelo en produccion.
+- Prototipado rapido en investigacion: evaluar el comportamiento de Qwen2.5-Coder-14B en un entorno con VRAM limitada antes de decidir el despliegue en BF16 o en un modelo mayor.
 
 ## Benchmarks y rendimiento
 
-La model card solo publica metricas de fidelidad de la cuantizacion frente al BF16, no benchmarks de tareas (MMLU, HumanEval, GSM8K). Se reproducen los datos disponibles:
+El autor publica metricas de fidelidad de la cuantizacion frente al modelo en BF16, medidas en NVIDIA H200 con PyTorch y `transformers 5.27.0` en modo W4A16:
 
-| Metrica | WikiText-2 | Chat | Held-out |
-|---|---:|---:|---:|
-| Divergencia KL | 0,012107 | 0,010388 | 0,010525 |
-| Coincidencia top-1 | 94,77% | 96,22% | 95,27% |
-| Answer check | 31/33 | — | — |
+| Metrica | Xylolabs NVFP4 | BF16 |
+|---|---:|---:|
+| Tamano | 10,548 GB | No disponible en la informacion proporcionada |
+| WikiText-2 KL | 0,012107 | No disponible en la informacion proporcionada |
+| WikiText-2 top-1 | 94,77 % | No disponible en la informacion proporcionada |
+| Chat KL | 0,010388 | No disponible en la informacion proporcionada |
+| Chat top-1 | 96,22 % | No disponible en la informacion proporcionada |
+| Held-out KL | 0,010525 | No disponible en la informacion proporcionada |
+| Held-out top-1 | 95,27 % | No disponible en la informacion proporcionada |
+| Answer check | 31/33 | 31/33 |
 
-El answer check compara contra el BF16 (31/33), con cero regresiones. No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible para este checkpoint cuantizado; para esos datos habria que consultar la model card del modelo base.
+No se han publicado en la informacion disponible resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) para esta variante cuantizada; deben consultarse en la model card del modelo base Qwen/Qwen2.5-Coder-14B-Instruct.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 10,5 GB solo para pesos; anadir el cache KV. Con contexto de 32.768 tokens y atencion estandar, el cache KV puede anadir varios GB segun el batch.
-- GPUs recomendadas: NVIDIA H200 (usada para las mediciones de la model card), H100, y GPUs Blackwell (B200) que soportan NVFP4 de forma nativa. En arquitecturas anteriores (Ampere, Ada) el soporte NVFP4 depende del runtime y puede requerir emulacion o no estar disponible.
-- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) y potencialmente en GPUs de 16 GB, siempre que el runtime soporte NVFP4.
-- Opciones de despliegue: transformers (probado con `transformers 5.27.0` segun la model card), text-generation-inference (tag `text-generation-inference`), y pipelines compatibles con ModelOpt. No se documenta soporte de llama.cpp ni Ollama para NVFP4.
+- VRAM estimada para inferencia: el checkpoint pesa 10,548 GB en NVFP4; con overhead de activaciones y cache KV, se estima un minimo practico en torno a 12-14 GB para contextos cortos, aunque el autor no publica cifras de VRAM de inferencia.
+- GPU recomendadas: NVIDIA H200 (entorno de medida del autor); al ser NVFP4, el soporte nativo de FP4 requiere GPUs NVIDIA Blackwell (serie B200/GB200) o, en su defecto, kernels que emulen o descompongan el formato en GPUs Ampere/Hopper.
+- GPU consumer: el checkpoint de 10,5 GB cabe en GPUs de 16 GB o mas (por ejemplo, RTX 4080/4090 de 16-24 GB) siempre que el runtime soporte la descompresion NVFP4; el soporte en GPUs consumer no esta confirmado en la informacion proporcionada.
+- Opciones de despliegue: `transformers` (libreria declarada), text-generation-inference (etiqueta `text-generation-inference`), endpoints compatibles (etiqueta `endpoints_compatible`). No se menciona soporte de llama.cpp, Ollama ni vLLM en la informacion disponible.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---:|---|---|---|
-| Xylolabs/Qwen2.5-Coder-14B-Instruct-NVFP4 | 14B | 32.768 | NVFP4 W4A16 (10,5 GB) | apache-2.0 | Hugging Face |
-| Qwen/Qwen2.5-Coder-14B-Instruct (BF16) | 14B | 32.768 | BF16 (~28 GB) | apache-2.0 | Hugging Face |
-| Qwen2.5-Coder-7B-Instruct | 7B | 32.768 | BF16, GPTQ, AWQ, GGUF | apache-2.0 | Hugging Face |
-| DeepSeek-Coder-V2-Lite-Instruct | 16B (2,4B activos, MoE) | 128.000 | BF16, GPTQ | deepseek-license | Hugging Face |
+|---|---|---|---|---|---|
+| Xylolabs/Qwen2.5-Coder-14B-Instruct-NVFP4 | 14B (segun nombre) | No disponible | NVFP4 (W4A16) | apache-2.0 | Hugging Face |
+| Qwen/Qwen2.5-Coder-14B-Instruct (BF16) | 14B | No disponible en la informacion proporcionada | BF16 | apache-2.0 | Hugging Face |
+| Otras cuantizaciones de Qwen2.5-Coder-14B-Instruct (GGUF, AWQ, GPTQ) | 14B | No disponible en la informacion proporcionada | GGUF/AWQ/GPTQ | apache-2.0 | No disponible en la informacion proporcionada |
 
-La comparativa se limita a parametros, contexto y licencia; no hay datos de benchmarks de tareas en la informacion disponible para establecer una comparacion de rendimiento entre estos modelos. La ventaja principal del checkpoint NVFP4 es el tamano reducido (10,5 GB) frente al BF16, a costa de requerir hardware o runtime con soporte NVFP4.
+La comparativa se limita al modelo base y a otras cuantizaciones de la misma familia; no se dispone de datos de rendimiento de terceros en la informacion proporcionada para comparar frente a modelos de otros autores.
 
 ## Limitaciones y advertencias
 
-- Alucinacion: como todo modelo de lenguaje, puede generar codigo o APIs inexistentes; requiere validacion en produccion.
-- Sesgos: no se documentan sesgos especificos en la model card; el modelo base puede heredar sesgos de sus datos de entrenamiento.
-- Limitaciones de idioma: la model card no detalla los idiomas soportados; el modelo base esta optimizado para codigo y su rendimiento en lenguas distintas del ingles puede variar.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se debe conservar el aviso de licencia y el NOTICE del autor.
-- Dependencia de hardware: NVFP4 no esta soportado de forma nativa en todas las GPUs; en arquitecturas anteriores a Blackwell el rendimiento o la compatibilidad pueden verse afectados.
-- Fidelidad: aunque la coincidencia top-1 es alta (94-96%), existe una divergencia pequena frente al BF16 que puede acumularse en generaciones largas o tareas de razonamiento complejo.
-- Recuento de parametros sin verificar: la ficha de Hugging Face advierte que el recuento no esta verificado; el tamano real de pesos es 10,548 GB.
-- Madurez: el checkpoint tiene 0 descargas y 0 likes en el momento de la consulta, por lo que carece de validacion de la comunidad.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; deben consultarse en la model card del modelo base Qwen2.5-Coder-14B-Instruct.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje; la cuantizacion a 4 bits puede incrementar ligeramente los errores en tareas sensibles, aunque el autor reporta una degradacion baja (KL media de 0,012 en WikiText-2 y 31/33 en answer check, igual que BF16).
+- Limitaciones de contexto o idioma: no disponibles en la informacion proporcionada.
+- Restricciones de licencia: Apache 2.0, permisiva para uso comercial; deben respetarse las condiciones de la licencia del modelo base y los archivos LICENSE y NOTICE del repositorio.
+- Caveat importante para produccion: el formato NVFP4 requiere soporte de hardware y runtime especifico; el autor no detalla que GPUs o versiones de `transformers`/TGI soportan el formato, por lo que conviene validar el despliegue en el entorno objetivo antes de usarlo en produccion.
+- El modelo tiene un numero muy bajo de descargas (77) y 0 likes en el momento de la consulta, lo que indica validacion limitada por parte de la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/Qwen2.5-Coder-14B-Instruct-NVFP4
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Qwen2.5-Coder-14B-Instruct-NVFP4
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-14B-Instruct
-- BENCHMARKS.md: https://huggingface.co/Xylolabs/Qwen2.5-Coder-14B-Instruct-NVFP4/blob/main/BENCHMARKS.md
+- BENCHMARKS.md del repositorio: https://huggingface.co/Xylolabs/Qwen2.5-Coder-14B-Instruct-NVFP4/blob/main/BENCHMARKS.md
 - accuracy-by-size.csv: https://huggingface.co/Xylolabs/Qwen2.5-Coder-14B-Instruct-NVFP4/blob/main/accuracy-by-size.csv
-- Repositorio del autor (tensix-bfp-gptq): https://github.com/XylolabsInc/tensix-bfp-gptq
-- Revision del modelo base: `aedcc2d42b622764e023cf882b6652e646b95671`
+- Repositorio de Xylolabs referenciado en la model card: https://github.com/XylolabsInc/tensix-bfp-gptq

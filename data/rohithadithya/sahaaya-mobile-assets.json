@@ -5,7 +5,7 @@
   "author": "RohithAdithya",
   "url": "https://huggingface.co/RohithAdithya/sahaaya-mobile-assets",
   "created_at": "2026-12-12T08:12:48.000Z",
-  "updated_at": "2026-12-14T13:01:43.000Z",
+  "updated_at": "2026-12-16T11:32:33.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -17,7 +17,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 670,
+  "downloads_30d": 687,
   "trending_score": 0,
   "parameters": 443693086,
   "parameters_human": "443.7M",

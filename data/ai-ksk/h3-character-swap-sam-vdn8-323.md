@@ -2,86 +2,89 @@
 
 ## Resumen
 
-AI-KSK/h3-character-swap-sam-vdn8-323 no es un modelo de pesos, sino un paquete que distribuye un único workflow de ComfyUI para sustitución de personajes guiada por referencia, con seguimiento de sujeto mediante SAM 3.1, recorte dinámico, procesamiento de latentes de audio y vídeo enmascarados y composición por regiones locales. El grafo contiene 47 nodos y 68 enlaces, e integra un pipeline basado en MiniMax-H3 (Ref2VA) con un LoRA específico de intercambio de personaje y un compositor VDN en la etapa `stage_dmd_8nfe`. El repositorio tiene 0.0 GB, lo que confirma que no incluye pesos.
+AI-KSK/h3-character-swap-sam-vdn8-323 no es un modelo de pesos, sino un repositorio de flujo de trabajo (workflow) para ComfyUI publicado por AI-KSK dentro de su serie de episodios tecnicos. Concretamente, corresponde al episodio 323 y contiene un unico grafo JSON de 47 nodos disenado para realizar reemplazo de personajes en video guiado por imagenes de referencia, con seguimiento de sujeto, recorte dinamico, procesamiento de latentes de audio y video enmascarados y composicion por regiones locales. El repositorio incluye ademas una imagen de portada extraida de una ejecucion real.
 
-El interés del paquete es operativo: documenta una configuración concreta y reproducible de un pipeline de edición de vídeo con identidad controlada, un caso de uso que habitualmente exige encadenar segmentación, tracking, inpainting y recomposición. La model card es inusualmente explícita sobre lo que no está verificado: no hay certificación de compatibilidad, ni benchmarks, ni requisitos de hardware, ni URLs de descarga de pesos.
+El grafo se construye sobre modelos de terceros: principalmente MiniMax H3 (reference-to-video), junto con SAM 3.1 para segmentacion y seguimiento, un VAE de audio, un VAE ligero y un codificador multimodal basado en Qwen3-VL de 32B. AI-KSK no entrena ni redistribuye estos pesos; su aportacion es el cableado de nodos, los ajustes concretos y el registro de lo que funciono y lo que no.
 
-La ficha se limita a lo que la información proporcionada permite afirmar. Cualquier dato sobre rendimiento, VRAM o calidad de salida debe considerarse no disponible, ya que el propio autor declara que la configuración solo se ha inspeccionado estáticamente.
+Su relevancia es practica: ofrece una ruta reproducible (aunque dependiente de versiones) para tareas de character swap en video con sincronizacion labial por audio y repintado enmascarado, un caso de uso cada vez mas demandado en produccion audiovisual generativa. El tamano del repositorio es de 0,0 GB porque solo contiene el JSON del workflow y la imagen de portada, no los pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el paquete es un workflow de ComfyUI; el pipeline subyacente usa MiniMax-H3 Ref2VA, SAM 3.1, un text encoder Qwen3-VL 32B, VAE de vídeo y VAE de audio) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8 (modelo H3, text encoder y VAE de vídeo, según nombres de fichero `int8_convrot`); fp32 para el VAE de audio; fp16 para SAM 3.1 |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible (la model card declara explícitamente que no se afirma ninguna licencia para todo el repositorio) |
-| Formato de pesos | safetensors (referenciados, no incluidos): `MiniMax-H3-Ref2VA-int8-convrot.safetensors`, `h3_character_swap_v1.5.safetensors`, `qwen3vl_32b_minimax_h3_int8_convrot.safetensors`, `minimax_h3_lynnreal_light_vae_int8_convrot.safetensors`, `minimax_h3_audio_vae_fp32.safetensors`, `sam3.1_multiplex_fp16.safetensors`, `taeh3.safetensors` |
+| Arquitectura | No es un modelo: workflow de ComfyUI (47 nodos) sobre MiniMax H3 (reference-to-video), SAM 3.1 y Qwen3-VL 32B |
+| Parametros totales | No disponible (los pesos son de terceros y no se redistribuyen) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Los grafos referencian variantes int8 (`int8-convrot`) y fp16/fp32 de los modelos de terceros |
+| Idiomas soportados | Ingles (`en`) y chino (`zh`) segun los tags de la model card |
+| Licencia | Apache-2.0 para el contenido del repositorio (grafos y notas); los modelos referenciados tienen sus propias licencias |
+| Formato de pesos | No aplica al repo; los loaders esperan archivos `.safetensors` de terceros referenciados por nombre exacto |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ni publica un modelo. Distribuye un grafo de ComfyUI que orquesta varios componentes: un modelo generativo MiniMax-H3 en variante Ref2VA (referencia a vídeo/audio) cuantizado a int8, un LoRA de intercambio de personaje (`h3_character_swap_v1.5.safetensors`, fuerza 1 en el nodo 121), un text encoder Qwen3-VL de 32B en int8, un VAE de vídeo ligero en int8, un VAE de audio en fp32 y un checkpoint SAM 3.1 en fp16 para segmentación y tracking del sujeto. La composición final pasa por un compositor VDN identificado como `OpenVDN/vdn-minimax-h3`, etapa `stage_dmd_8nfe`.
+El repositorio no contiene un modelo entrenado, por lo que no hay arquitectura propia ni datos de entrenamiento que describir. Lo que contiene es un grafo de ComfyUI con 47 nodos que orquesta varios modelos de terceros. La composicion de nodos incluye, entre otros, dos `MarkdownNote`, dos `VAELoader`, dos `SetLatentNoiseMask`, dos `PreviewAnimation`, dos `ResolutionSelector` y dos `LoadImage`. El flujo incorpora un nodo cargador de LoRA para intercambiar adaptadores sin recablear el grafo.
 
-La configuración guardada incluye detección SAM con umbral 0,5, un objeto y intervalo 1 (nodo 53), sigma shift de 12 para vídeo y 3 para audio (nodo 38), 1 megapíxel de preprocesado (nodo 45) y 0,6 megapíxeles de generación (nodo 20). La exportación está fijada a 24 fps, H.264 MP4, `yuv420p` y CRF 19 (nodo 42). La expresión de recuento de fotogramas del nodo 19 evalúa a 243 para la duración guardada de 10 segundos, aunque el autor recomienda empezar con clips de 3 a 5 segundos. No se documenta composición del dataset de entrenamiento, número de tokens ni uso de RLHF/DPO para ninguno de los componentes.
+Los modelos referenciados por nombre de archivo dentro del grafo son: `MiniMax-H3-Ref2VA-int8-convrot.safetensors`, `h3_character_swap_v1.5.safetensors`, `minimax_h3_audio_vae_fp32.safetensors`, `minimax_h3_lynnreal_light_vae_int8_convrot.safetensors`, `qwen3vl_32b_minimax_h3_int8_convrot.safetensors`, `sam3.1_multiplex_fp16.safetensors` y `taeh3.safetensors`. El grafo los resuelve por nombre exacto, de modo que renombrar archivos o moverlos de subcarpeta rompe los loaders.
+
+La innovacion tecnica del aporte es la orquestacion: seguimiento de sujeto con SAM 3.1, recorte dinamico de la region de interes, procesamiento de latentes de audio y video con mascaras, sincronizacion labial guiada por audio y ensamblado final a MP4 mediante VideoHelperSuite.
 
 ## Capacidades
 
-- Sustitución de personaje en vídeo guiada por una imagen de referencia, manteniendo el tracking del sujeto a lo largo del clip.
-- Segmentación y seguimiento de sujeto con SAM 3.1, con descripción textual del objetivo (posición, ropa, acción) en el nodo 50.
-- Recorte dinámico y procesamiento de latentes enmascarados, separados para vídeo y audio.
-- Composición por regiones locales sobre un lienzo sin recorte generado a partir de fotogramas redimensionados del original.
-- Procesamiento de audio integrado: rama de codificación, muestreo y decodificación de audio, no un remux de la pista original.
-- Exportación de vídeo a MP4 H.264 con parámetros de codificación predefinidos.
-- No se documentan tool calling, function calling, capacidades de agente, modo thinking ni soporte multilingüe explícito.
+- Reemplazo de personaje en video guiado por una o varias imagenes de referencia.
+- Seguimiento de sujeto mediante SAM 3.1 con segmentacion multiplex.
+- Recorte dinamico (dynamic cropping) para concentrar el computo en la region del personaje.
+- Procesamiento de latentes de audio y video con mascaras (`SetLatentNoiseMask`).
+- Sincronizacion labial guiada por audio.
+- Repintado enmascarado (masked repaint) de regiones locales.
+- Composicion por regiones locales para integrar el personaje generado en el video original.
+- Carga de adaptadores LoRA sin recablear el grafo.
+- Ensamblado de salida a MP4 via `VHS_VideoCombine`.
+- Entradas: imagenes fijas, video fuente y prompts de texto.
+- Salida: video MP4.
 
 ## Casos de uso
 
-- Prototipado de sustitución de personaje en postproducción: el grafo encadena SAM 3.1, el LoRA de swap y el compositor VDN, de modo que un editor puede validar un cambio de identidad en un clip corto de 3 a 5 segundos antes de invertir en un pipeline propio.
-- Pruebas de vestuario y caracterización sobre metraje existente: al describir el sujeto en el nodo 50 por posición, ropa y acción, se puede aislar a un actor concreto en una escena con varias personas y evaluar variantes de aspecto.
-- Evaluación de modelos de segmentación en vídeo: el paquete sirve como banco de pruebas reproducible para comparar el tracking de SAM 3.1 con umbrales e intervalos distintos, ya que esos parámetros están expuestos en el nodo 53.
-- Demostraciones técnicas y material formativo: el workflow acompaña a un tutorial en vídeo del autor y a un workflow publicado en RunningHub, lo que lo hace útil para explicar un pipeline multimodal completo en un curso o taller.
-- Investigación sobre preservación de fondo en edición generativa: la model card advierte de que el lienzo sin recorte proviene de fotogramas redimensionados, por lo que el grafo permite medir empíricamente la deriva de píxeles en zonas no enmascaradas.
-- Integración en flujos de ComfyUI ya existentes: al depender de VideoHelperSuite, MaskVidExperiments y el nodo de audio de T8mars, el workflow se puede insertar como subgrafo en cadenas de posproducción más amplias que ya usen esos nodos.
-- Auditoría de licencias y derechos en pipelines generativos: la estructura separa pesos, nodos personalizados, imagen de portada y material fuente, lo que facilita documentar qué componente cubre cada licencia antes de un uso comercial.
+- Reemplazo de personaje en material de archivo: se carga un video fuente y una imagen de referencia del nuevo personaje; SAM 3.1 sigue al sujeto original y el grafo repinta la region enmascarada, util para doblaje o sustitucion de actores en piezas promocionales.
+- Sincronizacion labial para doblaje: el VAE de audio y el procesamiento de latentes enmascarados permiten ajustar el movimiento de labios al audio nuevo, adecuado para localizacion de videos a ingles o chino.
+- Prototipado de avatares en produccion audiovisual: el recorte dinamico reduce el coste computacional al concentrarse en el personaje, lo que facilita iterar sobre variantes de vestuario o apariencia con LoRAs intercambiables.
+- Creacion de contenido para redes sociales: el flujo produce MP4 directamente via VideoHelperSuite, encajando en pipelines de generacion de clips cortos con un personaje consistente a partir de una referencia.
+- Composicion de escenas con multiples tomas: la composicion por regiones locales permite integrar el personaje generado sobre el fondo original sin regenerar toda la escena.
+- Investigacion en tecnicas de edicion de video generativa: el grafo deja visibles los ajustes intermedios y los nodos de previsualizacion, util para estudiar el efecto de mascaras, recortes y pasos de difusion sobre el resultado.
+- Ejecucion en la nube sin infraestructura propia: existen copias ejecutables en RunningHub enlazadas desde la model card, utiles para probar el flujo sin montar ComfyUI localmente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que el paquete no incluye certificación de compatibilidad ni benchmark de rendimiento, y que el tiempo de ejecución, la VRAM y la calidad de salida permanecen sin verificar.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se publica ningun benchmark de tiempo de reloj, y que el tiempo de ejecucion depende de la GPU, la resolucion, el numero de pasos y los ajustes de offload.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El pipeline referenciado combina un text encoder Qwen3-VL de 32B, un modelo H3, dos VAE y SAM 3.1, pero no se publican cifras de consumo.
-- GPU recomendadas: no disponible. No se especifica ningún modelo de GPU.
-- Compatibilidad con GPU de consumo: no disponible. No se confirma que quepa en ninguna GPU consumer concreta.
-- Opciones de despliegue: ComfyUI, con nodos personalizados de T8mars (audio MiniMax-H3), SAM, MaskVidExperiments y VideoHelperSuite. No se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de grafo.
-- Latencia y throughput: no disponible. El autor no aporta tiempos de generación para la configuración guardada.
+- VRAM estimada: no disponible de forma explicita. Por los modelos referenciados (Qwen3-VL 32B en int8, MiniMax H3 int8, SAM 3.1 fp16, VAE de audio fp32) cabe esperar requisitos elevados, pero no se publica una cifra concreta.
+- GPU recomendadas: no disponible. La model card no especifica GPU concretas.
+- Compatibilidad con GPU de consumo: no disponible; no se confirma que quepa en RTX 4090 u otras consumer.
+- Opciones de despliegue: ComfyUI (build reciente) con ComfyUI-VideoHelperSuite, nodos nativos LTX-2 de ComfyUI, ComfyUI-KJNodes y ComfyMath / JSON extract nodes. Tambien hay copias ejecutables en RunningHub.
+- Latencia y throughput: no disponible; la model card declina publicar cifras sin parametros de GPU, resolucion, pasos y offload.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye otros workflows de sustitución de personaje ni modelos comparables con parámetros, contexto o licencia verificables. Los componentes citados (MiniMax-H3, SAM 3.1, Qwen3-VL 32B) aparecen solo como dependencias referenciadas por nombre de fichero, sin datos de rendimiento que permitan una comparación rigurosa.
+No disponible. El repositorio es un workflow de ComfyUI, no un modelo con pesos propios, y la informacion proporcionada no incluye workflows comparables ni datos de rendimiento frente a alternativas.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos: es un workflow. Los ficheros de modelo citados deben obtenerse por separado y el autor no proporciona URLs de descarga verificadas.
-- No se afirma ninguna licencia para el repositorio. Workflow, pesos, nodos personalizados, portada, vídeo fuente, imagen de referencia y audio pueden tener derechos distintos y deben verificarse individualmente antes de redistribuir o usar comercialmente.
-- Riesgo de selección errónea del sujeto: si la descripción SAM es imprecisa, el tracking puede fijar a la persona equivocada; hay que inspeccionar las previsualizaciones de máscara y recorte antes de generar.
-- El grafo es la variante de reemplazo VDN8 de una sola etapa, no un pipeline de upscale de dos etapas 8+4; las notas desaconsejan apilar el antiguo Turbo LoRA.
-- Sin clip de audio, la rama de codificación de audio puede fallar: no se incluye un fallback para vídeo silencioso.
-- La preservación del fondo no está garantizada a nivel de píxel, porque el lienzo sin recorte procede de fotogramas redimensionados.
-- El audio no es un remux de la pista original: pasa por codificación latente, muestreo y decodificación, con pérdida potencial de fidelidad.
-- Hay discrepancias entre las notas del grafo y la configuración guardada: las notas mencionan un fichero Ref2VA distinto (terminado en `Raw2`) y recomiendan resoluciones coherentes pese a los valores de megapíxeles distintos (1 frente a 0,6). Conviene revisar el loader activo y las entradas conectadas.
-- Un segundo cargador de imagen está guardado con `mode=4`; hay que comprobar su estado de bypass antes de confiar en él.
-- La duración guardada es de 10 segundos (243 fotogramas), aunque el autor recomienda empezar con 3 a 5 segundos.
-- Integridad de pesos, compatibilidad de extremo a extremo, VRAM y calidad de salida sin verificar. No debe inferirse éxito de una previsualización guardada ni del prefijo de un fichero.
-- Riesgo de alucinación y sesgos: no documentados para este paquete; aplican los del modelo H3 subyacente, sobre el que no se aporta información.
-- El material generado debe etiquetarse como sustitución sintética de personaje y usarse solo con material fuente autorizado.
+- Los grafos resuelven los pesos por nombre exacto de archivo; renombrar o mover los archivos rompe los loaders, de forma silenciosa o ruidosa segun el nodo.
+- Los resultados dependen del hardware y de la version de ComfyUI; un grafo que funciona en un build puede fallar en otro sin cambios en el JSON.
+- Los pesos referenciados son de terceros y no se redistribuyen; sus licencias y terminos son independientes de la Apache-2.0 del repositorio.
+- El repositorio no incluye los modelos, solo el JSON del workflow y una imagen de portada, por lo que no es autocontenido.
+- No se publican benchmarks de rendimiento ni requisitos de hardware verificados.
+- El contenido del repositorio es un grafo y notas; no hay garantia de mantenimiento ni de compatibilidad futura con nuevas versiones de ComfyUI o de los modelos referenciados.
+- La model card incluye un enlace de afiliado a una plataforma de API (88API) con divulgacion de comision; conviene tenerlo en cuenta al evaluar los recursos recomendados.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/AI-KSK/h3-character-swap-sam-vdn8-323
-- Tutorial en vídeo del autor: https://www.youtube.com/watch?v=iuEmeHgHGIg
-- Workflow en RunningHub: https://www.runninghub.ai/zh-cn/post/2113278202089521154?inviteCode=rh-v1111
-- Workflow en Civitai: https://civitai.com/models/3018150
+- Tutorial en Bilibili (chino): https://www.bilibili.com/video/BV1GLnH6NEPC/
+- Tutorial en YouTube: https://www.youtube.com/watch?v=iuEmeHgHGIg
+- Copia ejecutable en RunningHub (1): https://www.runninghub.ai/post/2113162325590102018?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub (2): https://www.runninghub.ai/post/2113278202089521154?inviteCode=rh-v1111
+- Paquete en Quark drive: https://pan.quark.cn/s/9ec095b95838
+- Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

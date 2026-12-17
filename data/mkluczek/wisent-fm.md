@@ -2,80 +2,85 @@
 
 ## Resumen
 
-Wisent-FM (conocido en polaco como "Żubruś") es un modelo en desarrollo publicado por el usuario mkluczek en Hugging Face, orientado a teledetección sobre imágenes multiespectrales del satélite Sentinel-2. El repositorio se presenta explícitamente como un placeholder o "work in progress": en el momento de la consulta no se han publicado pesos, documentación técnica ni ejemplos de uso, y el número de descargas es cero.
+Wisent-FM (con el nombre en polaco "Żubruś") es un modelo de embeddings geoespaciales orientado a imágenes multiespectrales del satélite Sentinel-2 sobre el territorio de Polonia, publicado por el usuario mkluczek en Hugging Face bajo licencia Apache 2.0. Se presenta como un modelo de tipo "pixel-based", lo que implica que genera representaciones vectoriales a partir de píxeles individuales (o vecindades locales) en lugar de operar sobre escenas completas.
 
-El modelo se describe como de enfoque "pixel-based", es decir, operaría a nivel de píxel sobre las bandas multiespectrales de Sentinel-2, y está especializado geográficamente en el territorio de Polonia. No se especifica si se trata de un transformer, una CNN, un modelo de segmentación o un encoder auto-supervisado, ni se detalla el volumen de parámetros, la longitud de contexto o el conjunto de datos de entrenamiento.
+El repositorio se encuentra en estado de marcador de posición ("Work in Progress"): el autor indica explícitamente que los pesos del modelo, la documentación y los ejemplos de uso se publicarán más adelante. En el momento de redactar esta ficha no hay información técnica disponible sobre arquitectura, tamaño, datos de entrenamiento ni rendimiento.
 
-Su relevancia actual es limitada por la ausencia de artefactos publicados, pero resulta interesante como indicio del creciente interés en modelos fundacionales de observación de la Tierra (Earth observation foundation models) regionalizados y de licencia permisiva (Apache 2.0). Cualquier evaluación práctica deberá posponerse hasta que el autor libere los pesos y la documentación.
+Su relevancia potencial radica en la combinación de teledetección (Sentinel-2), ámbito geográfico acotado (Polonia) y generación de embeddings, un nicho útil para tareas de clasificación de cobertura del suelo, detección de cambios y búsqueda semántica sobre series temporales de imágenes satelitales. Sin embargo, al no existir aún artefactos descargables, no es evaluable ni desplegable en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el autor solo indica enfoque "pixel-based") |
+| Arquitectura | no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no disponible (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de teledetección, no lingüístico) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (pesos aún no publicados) |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | no disponible (repositorio sin pesos publicados) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo. Lo único que se indica es que se trata de un modelo "pixel-based" aplicado a imágenes Sentinel-2 multiespectrales sobre Polonia, lo que sugiere un procesamiento por píxel de las bandas espectrales en lugar de un enfoque de parches o de imagen completa, pero no se confirma ni el tipo de red (transformer, CNN, MLP por píxel, etc.) ni el mecanismo de atención o convolución empleado.
+No se ha publicado información sobre la arquitectura del modelo. La única indicación técnica de la model card es que se trata de un enfoque "pixel-based" aplicado a Sentinel-2 multiespectral, lo que sugiere un modelo que produce embeddings por píxel (posiblemente un encoder tipo ViT aplicado a parches pequeños, una red convolucional ligera o un modelo tabular sobre bandas espectrales), pero no hay confirmación documentada.
 
-Tampoco se detallan los datos de entrenamiento: no se especifica el número de tokens o píxeles procesados, la composición del dataset, el rango temporal de las imágenes Sentinel-2 utilizadas, si hubo preentrenamiento auto-supervisado (por ejemplo, enmascaramiento y reconstrucción), ni si se aplicaron técnicas de ajuste fino supervisado o preferencias. No hay información sobre innovaciones técnicas como atención lineal, decodificación especulativa o destilación.
+Tampoco hay datos sobre el conjunto de entrenamiento (número de tokens o píxeles, número de escenas, período temporal cubierto, composición de bandas), ni sobre el uso de técnicas de aprendizaje autosupervisado, destilación o ajuste fino. El repositorio se describe como un placeholder pendiente de publicación.
 
 ## Capacidades
 
-- Procesamiento de imágenes multiespectrales Sentinel-2: el modelo está diseñado para operar sobre las bandas de este satélite, aunque no se detalla qué bandas concretas utiliza.
-- Enfoque a nivel de píxel: se espera que produzca una salida por píxel (posiblemente clasificación, regresión o representaciones embebidas), pero no se especifica la tarea exacta.
-- Especialización geográfica en Polonia: el modelo está acotado a la cobertura territorial polaca, lo que limita su generalización a otras regiones.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión general, tool calling, agentes ni multilingüismo.
-- No se indica soporte de modo "thinking" ni etiquetas think.
+- Generación de embeddings a partir de imágenes multiespectrales Sentinel-2 (según la model card).
+- Ámbito geográfico restringido a Polonia.
+- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas ni visión en el sentido de VLM conversacional.
+- No se documenta soporte de tool calling ni de agentes.
+- No se documenta soporte multilingüe (los idiomas aparecen como "no disponibles").
+- No se documenta ningún modo especial (thinking mode, audio, etc.).
 
 ## Casos de uso
 
-- Clasificación de cobertura del suelo en Polonia: si el modelo produce una etiqueta por píxel, podría aplicarse a la cartografía de cultivos, bosques, zonas urbanas y masas de agua a partir de escenas Sentinel-2, aunque la falta de pesos publicados impide confirmar la tarea exacta.
-- Monitorización agrícola regional: un modelo por píxel especializado en Polonia podría emplearse para estimar el estado de los cultivos o detectar cambios fenológicos en parcelas, siempre que se libere la documentación de salida esperada.
-- Detección de cambios en la cobertura terrestre: comparando representaciones por píxel entre fechas, podría apoyar estudios de deforestación, expansión urbana o cambios en humedales, pendiente de validación.
-- Análisis de masas de agua y humedales: las bandas multiespectrales de Sentinel-2 permiten índices de agua; un modelo por píxel podría integrarse en pipelines de seguimiento de inundaciones o sequías en territorio polaco.
-- Investigación académica en modelos fundacionales de observación de la Tierra: el repositorio sirve como referencia para estudiar enfoques "pixel-based" regionalizados una vez se publiquen los artefactos.
-- Prototipado de pipelines de teledetección: dado que la licencia es Apache 2.0, podría integrarse en herramientas de análisis geoespacial, pero actualmente no hay pesos que permitan ejecutar inferencia.
+- Clasificación de cobertura del suelo en Polonia: los embeddings por píxel podrían alimentar un clasificador ligero (regresión logística o MLP) entrenado con etiquetas CORINE Land Cover para segmentar cultivos, bosques y zonas urbanas.
+- Detección de cambios entre pasadas Sentinel-2: comparar la distancia coseno entre embeddings del mismo píxel en dos fechas para identificar deforestación, inundaciones o crecimiento urbano.
+- Búsqueda semántica de píxeles o parcelas: indexar embeddings en una base vectorial (FAISS, Qdrant) para recuperar zonas con características espectrales similares a una consulta dada.
+- Monitorización agrícola: usar los embeddings como features para predecir estado fenológico o estrés hídrico de parcelas a partir de series temporales de Sentinel-2.
+- Enriquecimiento de pipelines SIG: integrar el modelo en flujos de trabajo con rasterio y GDAL para generar capas vectoriales de características listas para análisis posterior.
+- Análisis de series temporales satelitales: alimentar modelos secuenciales (LSTM, Transformer temporal) con embeddings por fecha para tareas de predicción de rendimiento agrícola o alerta temprana de incendios.
+
+Advertencia: ninguno de estos casos es ejecutable actualmente porque los pesos no están publicados; los escenarios descritos son proyecciones basadas en la etiqueta "embeddings" y "sentinel-2" de la model card.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al no conocerse el tamaño del modelo ni sus pesos.
+- VRAM estimada para inferencia: no disponible (no hay pesos ni arquitectura publicados).
 - GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; al tratarse de un modelo de teledetección, los frameworks habituales de LLM probablemente no sean aplicables, pero no se confirma.
+- Opciones de despliegue: no disponible (no hay pesos en formato safetensors, GGUF ni similar; no se puede usar con vLLM, llama.cpp, Ollama ni TGI).
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Wisent-FM | no disponible | no disponible | no disponible | Apache 2.0 | Solo placeholder, sin pesos |
-| Modelos fundacionales de observación de la Tierra (categoría general) | no disponible | no disponible | no disponible | variable | no disponible en la información proporcionada |
+| Modelo | Tipo | Región / dominio | Licencia | Disponibilidad de pesos |
+|---|---|---|---|---|
+| Wisent-FM | Embeddings Sentinel-2 pixel-based | Polonia | Apache 2.0 | No publicados (placeholder) |
+| Clay (v1.5) | Embeddings Sentinel-2 (ViT) | Global | Apache 2.0 | Disponibles |
+| SatMAE | Embeddings Sentinel-2 (ViT) | Global | CC-BY-NC 4.0 | Disponibles |
+| Prithvi-EO-2.0 | Embeddings HLS/Sentinel-2 (ViT) | Global | Apache 2.0 | Disponibles |
 
-No se dispone de datos suficientes para establecer una comparativa cuantitativa con alternativas concretas de la misma categoría.
+Nota: la comparativa se basa únicamente en la categoría declarada por la model card (embeddings Sentinel-2); no hay datos de rendimiento de Wisent-FM para contrastar.
 
 ## Limitaciones y advertencias
 
-- El repositorio es un placeholder: no hay pesos, documentación técnica ni ejemplos de uso, por lo que el modelo no es utilizable actualmente.
-- Cobertura geográfica restringida a Polonia, lo que limita su validez fuera de esa región.
-- No se especifica la tarea de salida (clasificación, segmentación, regresión, embeddings), lo que impide evaluar su idoneidad para aplicaciones concretas.
-- No hay información sobre sesgos, calidad de las anotaciones ni riesgo de alucinación o error en las predicciones por píxel.
-- No se detallan los datos de entrenamiento, por lo que no puede evaluarse la representatividad temporal ni la posible contaminación de datos.
-- La licencia Apache 2.0 permite uso comercial, pero al no existir pesos publicados no puede ejercerse ese derecho de forma práctica todavía.
-- El estado "work in progress" implica que la información y los artefactos pueden cambiar sin previo aviso.
+- Repositorio en estado placeholder: no hay pesos, tokenizer, código de inferencia ni ejemplos; el modelo no es utilizable.
+- Sesgos conocidos: no disponibles, aunque el entrenamiento restringido a Polonia implica que el modelo no generalizará bien fuera de esa región geográfica.
+- Riesgo de alucinación: no aplica en el sentido habitual (no es un modelo generativo de texto), pero sí existe riesgo de embeddings poco fiables si el entrenamiento no cubre las condiciones atmosféricas o estacionales de la zona de aplicación.
+- Limitaciones de contexto o idioma: no hay información; la restricción regional a Polonia es explícita.
+- Licencia Apache 2.0: permite uso comercial y modificación, siempre que se conserve el aviso de copyright y la licencia; no obstante, al no haber pesos publicados, no hay nada que licenciar todavía.
+- Caveat para producción: no desplegar en producción hasta que el autor publique pesos, arquitectura y documentación de uso; conviene verificar la fecha de actualización del repositorio (2026-12-04) para detectar si el estado cambia.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/mkluczek/Wisent-FM
-- Imagen de portada del modelo: https://cdn-uploads.huggingface.co/production/uploads/66aa04a381dd5b0fe363b4da/8Tyyqhw8yLaiM7W3W4un6.png
+- Repositorio Hugging Face: https://huggingface.co/mkluczek/Wisent-FM
+- Perfil del autor: https://huggingface.co/mkluczek
+- No se han encontrado papers, blogs, repositorios de código ni demos asociados en la información disponible.

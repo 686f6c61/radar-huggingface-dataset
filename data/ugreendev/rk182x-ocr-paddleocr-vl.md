@@ -2,50 +2,48 @@
 
 ## Resumen
 
-RK182X-OCR-PaddleOCR-VL es una conversión al formato RKNN del modelo PaddleOCR-VL de PaddlePaddle, publicada por UGREENDEV para su ejecución sobre las NPU Rockchip RK1820 y RK1828. No se trata de un modelo entrenado desde cero, sino de un derivado cuantizado y empaquetado para inferencia en hardware embebido, con el objetivo de llevar OCR multimodal (imagen a texto) a dispositivos de borde sin depender de GPU dedicadas.
+RK182X-OCR-PaddleOCR-VL es una conversión a formato RKNN del modelo PaddleOCR-VL de PaddlePaddle, publicada por UGREENDEV para su ejecución en los aceleradores NPU Rockchip RK1820 y RK1828. El modelo original es un modelo multimodal de tipo image-text-to-text especializado en reconocimiento óptico de caracteres (OCR) y comprensión de documentos, y esta versión lo adapta para inferencia en hardware embebido con runtime RKNN v1.1.0.
 
-El repositorio incluye una única configuración, `PaddleOCR-VL-504x504-w4a16-8-4096-normal`, con cuantización w4a16 en visión, LLM y el módulo MLP-AR de visión, 8 núcleos NPU por componente y una longitud de contexto de 4096 tokens para el LLM. La resolución de entrada de visión es de 504x504 píxeles y el KVCache se almacena en fp16.
+La relevancia de esta ficha radica en que permite desplegar un OCR basado en modelo de lenguaje sobre SoC con NPU de bajo consumo, algo poco habitual en el ecosistema open source. La conversión aplica cuantización w4a16 (pesos en 4 bits, activaciones en 16 bits) tanto a la torre de visión como al LLM, con una resolución de entrada de 504x504 píxeles y una longitud de contexto de 4096 tokens para el componente de lenguaje.
 
-Su relevancia radica en que permite desplegar un modelo OCR de la familia PaddleOCR-VL en placas con NPU Rockchip, un nicho con escasa oferta de modelos multimodales listos para producción. La licencia Apache 2.0 del modelo base facilita su integración comercial, aunque el uso queda condicionado por los términos del RKNN Toolkit y del RKNN Runtime. El tamaño del repositorio es de 0,8 GB y no registra descargas ni likes en el momento de la consulta.
+El repositorio ocupa 0,8 GB e incluye una única configuración publicada (PaddleOCR-VL-504x504-w4a16-8-4096-normal), con sumas de verificación SHA-256 y documentación en inglés y chino. No se dispone de información sobre el número de parámetros del modelo base ni sobre benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Derivada de PaddleOCR-VL (modelo base multimodal imagen-texto); empaquetada en formato RKNN |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Modelo multimodal image-text-to-text (torre de visión + LLM); arquitectura interna del modelo base no disponible |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (no se indica que sea MoE) |
 | Longitud de contexto | 4096 tokens (LLM) |
-| Tipos de cuantizacion | w4a16 en visión, LLM y Vision MLP-AR; KVCache en fp16 |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (modelo base); aplican además los términos de RKNN Toolkit y RKNN Runtime |
-| Formato de pesos | RKNN (runtime v1.1.0); el repositorio incluye config.json, SHA256SUMS y documentación |
-
-Otros datos técnicos relevantes: resolución de visión 504x504, 8 núcleos NPU por componente (visión, LLM y Vision MLP-AR), chips soportados RK1820 y RK1828, y modelo base `PaddlePaddle/PaddleOCR-VL`.
+| Tipos de cuantizacion | w4a16 en visión, LLM y Vision MLP-AR; KVCache del LLM en fp16 |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | RKNN (runtime RKNN v1.1.0); el repo también incluye tags de GGUF |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no describe la arquitectura interna del modelo base más allá de identificarlo como PaddleOCR-VL, un modelo de la familia PaddleOCR orientado a OCR y comprensión de documentos con pipeline imagen-texto. La contribución de UGREENDEV consiste en la conversión y cuantización a RKNN: visión, LLM y el módulo MLP-AR de visión se cuantizan a w4a16, mientras que el KVCache del LLM se mantiene en fp16. La configuración fija 8 núcleos NPU por componente y una ventana de contexto de 4096 tokens.
+El modelo es una derivación cuantizada de PaddlePaddle/PaddleOCR-VL, un modelo multimodal que combina una torre de visión con un modelo de lenguaje para tareas de OCR y comprensión de documentos. En esta conversión RKNN, la entrada visual se procesa a una resolución de 504x504 píxeles y tanto la torre de visión como el LLM se cuantizan a w4a16, incluyendo el bloque Vision MLP-AR. La inferencia se reparte en 8 núcleos NPU para visión, 8 para el LLM y 8 para Vision MLP-AR, según la tabla de configuración del autor.
 
-No se proporcionan datos sobre el entrenamiento original (número de tokens, composición del dataset, uso de RLHF/DPO) ni sobre el proceso de calibración de la cuantización. Tampoco se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal. Cualquier afirmación sobre estos puntos requeriría consultar la model card del modelo base PaddlePaddle/PaddleOCR-VL, que no forma parte de la información disponible.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si el modelo base utilizó RLHF, DPO u otras técnicas de alineación. Tampoco se detallan innovaciones técnicas específicas más allá de la propia cuantización w4a16 y la compilación a RKNN para los chips RK1820 y RK1828.
 
 ## Capacidades
 
-- Reconocimiento óptico de caracteres (OCR) sobre imágenes de entrada de 504x504 píxeles.
-- Pipeline imagen-texto (`image-text-to-text`), orientado a la transcripción y comprensión de contenido visual.
-- Inferencia en NPU Rockchip RK1820 y RK1828 mediante RKNN Runtime v1.1.0.
-- Ejecución con cuantización w4a16, pensada para reducir el consumo de memoria y acelerar la inferencia en hardware de borde.
-- Soporte de conversación según la etiqueta `conversational` del repositorio.
-- No se documentan capacidades de tool calling, agentes, multi-step reasoning, audio ni modos de razonamiento extendido.
+- Reconocimiento óptico de caracteres (OCR) sobre imágenes de entrada a 504x504 píxeles.
+- Comprensión de documentos image-text-to-text: el modelo recibe imagen y texto y genera texto.
+- Pipeline declarado como image-text-to-text, con tag conversational, lo que indica soporte de interacción conversacional.
+- Longitud de contexto de 4096 tokens para el componente de lenguaje.
+- Ejecución en NPU Rockchip RK1820 y RK1828 mediante RKNN Runtime v1.1.0.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión general, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- Digitalización de documentos en dispositivos de borde: el modelo puede ejecutarse en placas con NPU RK1820/RK1828 para extraer texto de facturas, albaranes o formularios sin enviar imágenes a la nube, lo que reduce latencia y preserva la privacidad.
-- Lectura de matrículas y señalética en sistemas embebidos: con entrada de 504x504 y cuantización w4a16, encaja en equipos de videovigilancia o control de accesos que ya incorporan NPU Rockchip.
-- Procesamiento de tickets y recibos en terminales punto de venta: la ventana de 4096 tokens permite transcribir documentos de extensión moderada en una sola pasada.
-- Extracción de texto en escáneres y lectores de documentos portátiles: el reducido tamaño del repositorio (0,8 GB) facilita el almacenamiento local y las actualizaciones por red.
-- Automatización de archivo documental en kioscos o estaciones de autoservicio: el modelo transcribe el documento y el sistema posterior puede indexar el resultado.
-- Prototipado de pipelines OCR en laboratorio sobre hardware Rockchip: sirve para evaluar la viabilidad de PaddleOCR-VL en NPU antes de invertir en infraestructura GPU.
+- Digitalización de documentos en dispositivos embebidos: el modelo puede extraer texto de imágenes de documentos directamente en un SoC con NPU RK1820 o RK1828, sin necesidad de enviar las imágenes a la nube, lo que resulta adecuado para escáneres, terminales de punto de venta o dispositivos de oficina.
+- Procesamiento de formularios y recibos en el borde: con una ventana de 4096 tokens y entrada de 504x504 píxeles, el modelo puede transcribir tickets, facturas o formularios en un dispositivo local, reduciendo la latencia y los costes de conectividad.
+- Lectura de matrículas o etiquetas en sistemas de control de acceso: la inferencia en NPU de bajo consumo permite integrar OCR en cámaras o terminales industriales con requisitos de tiempo real moderados.
+- Automatización de archivo documental en hardware dedicado: el modelo puede alimentar pipelines de clasificación y extracción de texto en dispositivos con RK182X, donde no es viable ejecutar un LLM de gran tamaño.
+- Asistencia a la accesibilidad en dispositivos locales: transcripción de texto presente en imágenes capturadas por cámara para su lectura en voz alta o su almacenamiento, ejecutándose íntegramente en el dispositivo.
+- Prototipado de aplicaciones OCR con runtime RKNN: el repositorio incluye checksums SHA-256 y documentación de configuración, lo que facilita la verificación de integridad y el despliegue reproducible en entornos de desarrollo con chips RK1820/RK1828.
 
 ## Benchmarks y rendimiento
 
@@ -53,41 +51,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Chips soportados: Rockchip RK1820 y RK1828, con RKNN Runtime v1.1.0 y driver compatible.
-- Verificación previa del runtime en el dispositivo con `rknn-smi -v` antes de ejecutar.
-- VRAM: no aplica; el modelo se ejecuta en NPU, no en GPU. No se especifica el consumo de memoria del dispositivo.
-- GPU recomendadas: no aplica para esta conversión; para ejecutar el modelo base PaddleOCR-VL fuera de NPU sería necesario consultar su model card.
-- Compatibilidad con GPU de consumo: no disponible para esta versión RKNN.
-- Opciones de despliegue: RKNN Runtime sobre RK1820/RK1828; descarga vía Hugging Face (`hf download`) o ModelScope (`modelscope download`).
+- Chips soportados: Rockchip RK1820 y RK1828 (NPU).
+- Runtime: RKNN Runtime v1.1.0, con driver y runtime coincidentes; el autor recomienda verificar la versión en el dispositivo con `rknn-smi -v` antes de ejecutar.
+- VRAM estimada: no disponible. El repositorio ocupa 0,8 GB, pero no se especifica el consumo de memoria en ejecución.
+- GPU recomendadas: no aplica; el modelo está compilado para NPU Rockchip, no para GPU convencionales.
+- Cabe en GPU consumer: no disponible; el formato RKNN no está pensado para GPU de consumo.
+- Opciones de despliegue: RKNN Runtime v1.1.0 sobre RK1820/RK1828. El repositorio incluye el tag gguf, pero no se documenta un flujo de despliegue con llama.cpp, Ollama, vLLM o TGI.
 - Latencia y throughput: no disponibles.
-- Integridad: verificar los ficheros con `sha256sum -c SHA256SUMS` antes del despliegue.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Hardware objetivo |
 |---|---|---|---|---|---|
-| RK182X-OCR-PaddleOCR-VL | no disponible | 4096 tokens | RKNN | Apache 2.0 (base) | NPU RK1820/RK1828 |
-| PaddlePaddle/PaddleOCR-VL (modelo base) | no disponible | no disponible | safetensors (presumible, no confirmado) | Apache 2.0 | GPU |
-| Otros OCR multimodales de la familia PaddleOCR | no disponible | no disponible | no disponible | no disponible | no disponible |
+| RK182X-OCR-PaddleOCR-VL (esta ficha) | No disponible | 4096 tokens | RKNN | Apache 2.0 | NPU RK1820/RK1828 |
+| PaddlePaddle/PaddleOCR-VL (modelo base) | No disponible | No disponible | No disponible | Apache 2.0 (según repo derivado) | GPU/servidor |
+| Otros OCR open source (p. ej. variantes de PaddleOCR) | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de rendimiento comparado entre estas alternativas en la información proporcionada.
+La comparativa se limita al modelo base, ya que no se dispone de datos de parámetros, contexto ni rendimiento de alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo derivado y cuantizado: la cuantización w4a16 puede degradar la precisión del OCR respecto al modelo base en texto pequeño o de bajo contraste.
-- Resolución de entrada fija de 504x504 píxeles; documentos de alta resolución requerirán preprocesado (recorte o escalado) que puede afectar al reconocimiento.
-- Contexto limitado a 4096 tokens, insuficiente para documentos muy extensos en una sola pasada.
-- Dependencia estricta del RKNN Runtime v1.1.0 y del driver correspondiente; versiones distintas pueden provocar fallos de ejecución.
-- Solo compatible con RK1820 y RK1828; no es desplegable en GPU ni en otras NPU sin reconversión.
-- Idiomas soportados no documentados en el repositorio; conviene validar el rendimiento en el idioma objetivo antes de producción.
-- Riesgo de alucinación inherente a los modelos generativos imagen-texto; en OCR conviene aplicar validación posterior o umbrales de confianza.
-- Licencia Apache 2.0 para el modelo base, pero el uso queda sujeto además a los términos del RKNN Toolkit y del RKNN Runtime; revisar `LICENSE` y `Notice` antes de un despliegue comercial.
-- Repositorio sin descargas ni validación comunitaria en el momento de la consulta; tratar como artefacto reciente y verificar su funcionamiento en el hardware objetivo.
+- El modelo está restringido a los chips RK1820 y RK1828; no es ejecutable en GPU convencionales ni en CPU sin el runtime RKNN correspondiente.
+- Es obligatorio usar el runtime y el driver RKNN en la versión v1.1.0 y verificar la versión en el dispositivo con `rknn-smi -v`; una discrepancia puede impedir la ejecución.
+- Los archivos de una configuración deben usarse conjuntamente; mezclar ficheros de distintas configuraciones no está soportado.
+- La cuantización w4a16 puede degradar la precisión del OCR respecto al modelo base en fp16, aunque no se publican métricas que lo cuantifiquen.
+- La resolución de entrada está fijada en 504x504 píxeles; imágenes de mayor tamaño requerirán redimensionado o recorte, con la consiguiente pérdida de detalle en texto pequeño.
+- La longitud de contexto de 4096 tokens limita la cantidad de texto que puede procesarse por invocación.
+- No se dispone de información sobre sesgos, idiomas soportados ni riesgo de alucinación del modelo base.
+- La licencia Apache 2.0 del modelo base se mantiene, pero también aplican los términos de licencia del RKNN Toolkit y del RKNN Runtime; deben revisarse antes de un uso comercial.
+- El repositorio incluye un fichero Notice con requisitos de uso y atribución que debe consultarse.
+- No se documentan benchmarks ni métricas de rendimiento, por lo que no es posible evaluar su calidad frente a alternativas sin pruebas propias.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/UGREENDEV/RK182X-OCR-PaddleOCR-VL
+- Repositorio en Hugging Face: https://huggingface.co/UGREENDEV/RK182X-OCR-PaddleOCR-VL
 - Modelo base: https://huggingface.co/PaddlePaddle/PaddleOCR-VL
-- Documentación de la configuración: `PaddleOCR-VL-504x504-w4a16-8-4096-normal/README.md` (incluida en el repositorio)
-- Documentación en chino: `PaddleOCR-VL-504x504-w4a16-8-4096-normal/README_CN.md` (incluida en el repositorio)
-- ModelScope: `UGREENDEV/RK182X-OCR-PaddleOCR-VL` (referenciado en la model card; URL no proporcionada)
+- Documentación de configuración (inglés): PaddleOCR-VL-504x504-w4a16-8-4096-normal/README.md (dentro del repositorio)
+- Documentación de configuración (chino): PaddleOCR-VL-504x504-w4a16-8-4096-normal/README_CN.md (dentro del repositorio)
+- Licencia: LICENSE (raíz del repositorio)
+- Aviso de atribución: Notice (raíz del repositorio)

@@ -39,7 +39,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 83,
+  "downloads_30d": 88,
   "trending_score": 0,
   "parameters": 4045953304,
   "parameters_human": "4.05B",
@@ -59,5 +59,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Build Your Own Raspberry Pi Crypto Node - raspnode",
+      "url": "https://raspnode.com/diy.html",
+      "snippet": "Bitcoin Core - the reference Bitcoin client run by most bitcoin users if they need to run a full node (and wallet). Bitcoin Core stores the …Read more"
+    }
+  ]
 }

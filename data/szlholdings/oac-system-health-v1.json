@@ -5,7 +5,7 @@
   "author": "SZLHOLDINGS",
   "url": "https://huggingface.co/SZLHOLDINGS/oac-system-health-v1",
   "created_at": "2026-11-30T00:12:34.000Z",
-  "updated_at": "2026-12-08T02:47:19.000Z",
+  "updated_at": "2026-12-14T09:25:22.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "tabular-classification",
@@ -15,6 +15,7 @@
     "szl-estate",
     "oac",
     "tooling",
+    "license:apache-2.0",
     "region:us"
   ],
   "likes": 0,

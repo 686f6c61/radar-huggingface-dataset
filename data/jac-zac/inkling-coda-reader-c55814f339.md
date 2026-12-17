@@ -2,78 +2,97 @@
 
 ## Resumen
 
-Inkling Coda Reader (identificador `Jac-Zac/inkling-coda-reader-c55814f339`) es un ajuste fino supervisado de rango ocho sobre el modelo base `thinkingmachines/Inkling-2-Mini`, publicado por el usuario Jac-Zac. No se trata de un modelo de lenguaje completo e independiente, sino de un artefacto de corrección (un "reader" o lector) que se aplica sobre el modelo base para modificar su comportamiento en un conjunto concreto de capas o "visitas" internas, concretamente las visitas 36, 39, 42, 43, 44, 45, 46 y 47. El autor lo describe como una corrección de rango ocho en el token elegido, seguida de la "Coda" nativa de Inkling.
+Inkling Coda-2 es un adaptador o lectura derivada del modelo base `thinkingmachines/Inkling-2-Mini`, publicada por el usuario Jac-Zac en Hugging Face bajo licencia MIT. La model card describe una intervencion de "lectura" sobre las activaciones internas del modelo base: en lugar de usar la salida estandar, se leen diez visitas en el ultimo token de prompt y, a partir de la visita 41, se ejecutan las dos primeras capas nativas de Coda sobre la tercera salida de core-pass, decodificando con el mixer final, la normalizacion y la cabeza de vocabulario del propio Inkling.
 
-El modelo se entrenó sobre preguntas de respuesta intermedia redactadas por el autor, con semilla 1337, lo que sugiere un conjunto de datos pequeño y específico orientado a un comportamiento concreto más que a un uso general. El repositorio tiene un tamaño de 0.0 GB según Hugging Face, lo que es coherente con un adaptador o fichero de pesos de muy pequeño tamaño (el único fichero mencionado es `reader.safetensors`, con SHA-256 `c55814f339...`).
+El objetivo declarado es recuperar informacion oculta (productos aritmeticos) en puntos concretos de la conversacion. Segun la model card, en un panel aritmetico controlado esta lectura recupero ambos productos ocultos en 32/32 pares nuevos en el limite de respuesta, frente a 0/32 en el signo de interrogacion; el formato crudo obtuvo 0/32 pares completos en ambas posiciones. La entrada completa supero 288 de 390 preguntas puntuadas publicamente, con una media del 74,19 % entre conjuntos de datos.
 
-La relevancia de esta ficha es limitada: se trata de un experimento de investigación de un autor individual, sin descargas ni interacciones, sin model card extensa y sin benchmarks publicados. Resulta útil como referencia para quienes exploren técnicas de edición de activaciones o correcciones de bajo rango sobre modelos base, pero no como modelo listo para producción.
+Es relevante porque documenta una tecnica de interpretabilidad y extraccion de estado oculto sobre un modelo pequeno, con instrucciones de reproduccion, pesos fijados y un ZIP de envio. No obstante, el repositorio aparece con 0 GB de tamano y 0 descargas, por lo que la disponibilidad efectiva de artefactos no esta confirmada en los metadatos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Ajuste de bajo rango (rango 8) sobre el modelo base thinkingmachines/Inkling-2-Mini; no se especifica la arquitectura interna del base |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que el base sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | No disponible (derivada de `thinkingmachines/Inkling-2-Mini`; la model card menciona capas nativas Coda y core-pass) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (`reader.safetensors`) |
+| Formato de pesos | No disponible (el repo indica 0.0 GB; se enlaza un arbol de pesos fijados en Hugging Face) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto consiste en una corrección supervisada de rango ocho aplicada en el token elegido, sobre las "visitas" 36, 39, 42, 43, 44, 45, 46 y 47 del modelo base Inkling-2-Mini. El término "visitas" sugiere un esquema de cómputo recurrente o por capas visitadas repetidamente, aunque la model card no detalla la arquitectura interna del base ni el mecanismo exacto de aplicación de la corrección. Tras la corrección se emplea la "Coda" nativa de Inkling, presumiblemente una etapa final de generación o refinamiento propia del modelo base.
+La informacion disponible no describe una arquitectura completa ni un proceso de entrenamiento convencional. La model card indica que se trata de una lectura sobre el modelo base `thinkingmachines/Inkling-2-Mini`: se leen diez visitas en el ultimo token de prompt suministrado y, en la visita 41, se ejecutan las dos primeras capas nativas de Coda en la tercera salida de core-pass. La decodificacion final usa el mixer final, la normalizacion y la cabeza de vocabulario de Inkling.
 
-El entrenamiento se realizó sobre preguntas de respuesta intermedia ("authored intermediate-answer questions") con semilla 1337. No se especifica el número de ejemplos, el número de tokens, la composición del dataset ni si hubo etapas de RLHF o DPO. Tampoco se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal. La información disponible es insuficiente para reconstruir el proceso de entrenamiento.
+No se especifican numero de tokens de entrenamiento, composicion del dataset, ni si hubo RLHF, DPO u otras tecnicas de alineamiento. Tampoco se detallan innovaciones como decodificacion especulativa o atencion lineal. La contribucion tecnica declarada es el procedimiento de lectura y recuperacion de estado oculto en posiciones concretas de la conversacion, validado con un panel aritmetico controlado.
 
 ## Capacidades
 
-- No se documentan capacidades propias más allá de la corrección de comportamiento sobre el modelo base.
-- Al heredar el modelo base Inkling-2-Mini, podría conservar las capacidades de este, pero no se detallan en la información disponible.
-- Soporte de tool calling: no disponible.
+- Recuperacion de informacion oculta (productos aritmeticos) en puntos especificos de la conversacion, segun el panel controlado de la model card.
+- Lectura de estado interno en el ultimo token de prompt y en el limite de respuesta.
+- Decodificacion mediante mixer final, normalizacion y cabeza de vocabulario del modelo base Inkling.
+- Evaluacion sobre preguntas puntuadas publicamente (288/390, 74,19 % de media entre datasets).
+- Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Modo de razonamiento o "thinking": el modelo base pertenece a la familia Inkling, asociada a etiquetas think, pero no se confirma su funcionamiento en este ajuste.
-- Visión o audio: no disponible.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
 
 ## Casos de uso
 
-- Investigación sobre edición de activaciones: el artefacto sirve para estudiar cómo una corrección de rango ocho en visitas concretas altera el comportamiento del modelo base, comparando salidas con y sin la corrección.
-- Reproducción de experimentos: dado que se documenta la semilla 1337 y el SHA-256 del fichero de pesos, permite reproducir y verificar el ajuste en entornos de investigación.
-- Análisis de preguntas de respuesta intermedia: útil para evaluar cómo el modelo base responde a preguntas encadenadas y cómo la corrección modifica esas respuestas.
-- Estudio de la etapa "Coda": permite analizar el efecto de la etapa final nativa de Inkling tras aplicar la corrección.
-- Base para ajustes posteriores: al ser un adaptador pequeño con licencia MIT, puede servir como punto de partida para experimentos de bajo rango sobre el mismo modelo base.
-- Docencia y divulgación: ejemplo didáctico de ajuste supervisado de bajo rango con trazabilidad de pesos mediante hash.
+- Interpretabilidad de modelos: usar la lectura descrita para inspeccionar que informacion intermedia contiene el modelo en un token concreto y comparar posiciones de prompt y de respuesta.
+- Auditoria de razonamiento aritmetico: reproducir el panel controlado de 32 pares para verificar si el modelo mantiene productos ocultos antes de responder.
+- Investigacion en seguridad y alineamiento: analizar si el modelo dispone de informacion no reflejada en la salida textual, util para detectar discrepancias entre estado interno y respuesta.
+- Evaluacion de tecnicas de extraccion de estado: comparar el formato de lectura propuesto frente al formato crudo, que segun la model card obtuvo 0/32 pares completos.
+- Reproduccion academica: seguir las instrucciones de reproduccion y el ZIP de envio para validar los resultados reportados (288/390).
+- Prototipado de sondas sobre modelos pequenos: adaptar el procedimiento de visitas y capas Coda a otros modelos base de tamano similar.
+- Benchmarking interno: usar el panel aritmetico como prueba rapida de fidelidad de representaciones antes de desplegar variantes del modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Prueba | Resultado |
+|---|---|
+| Panel aritmetico, limite de respuesta | 32/32 pares nuevos con ambos productos ocultos recuperados |
+| Panel aritmetico, signo de interrogacion | 0/32 |
+| Formato crudo, ambas posiciones | 0/32 pares completos |
+| Preguntas puntuadas publicamente | 288/390 superadas |
+| Media entre datasets | 74,19 % |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende enteramente del modelo base Inkling-2-Mini, cuyos requisitos no se detallan.
+- VRAM estimada para inferencia: no disponible.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible; el formato safetensors sugiere integración con frameworks habituales (transformers, vLLM), pero no se confirma.
-- Latencia y throughput: no disponible.
+- Cabe en GPU de consumo: no disponible.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
+- Latencia y throughput estimados: no disponible.
+- Nota: el repositorio figura con 0.0 GB de tamano, por lo que no se puede estimar el coste de carga a partir de los metadatos.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos comparables en la información proporcionada, y el artefacto es un ajuste de bajo rango específico más que un modelo independiente.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Inkling Coda-2 (esta ficha) | No disponible | No disponible | 288/390 en preguntas publicas; 32/32 en panel aritmetico | MIT | Repo con 0 descargas y 0 GB |
+| `thinkingmachines/Inkling-2-Mini` (modelo base) | No disponible | No disponible | No disponible | No disponible | Referenciado como base_model |
+| Alternativas de la misma categoria | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de datos suficientes para comparar con alternativas concretas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Se trata de un ajuste de bajo rango sobre un modelo base, no de un modelo autónomo; requiere el base `thinkingmachines/Inkling-2-Mini` para funcionar.
-- El conjunto de entrenamiento son preguntas de respuesta intermedia redactadas por el autor, lo que limita la generalización a otros dominios.
-- No hay benchmarks, evaluación externa ni documentación de sesgos.
-- Riesgo de alucinación: no evaluado en la información disponible.
-- Idiomas y cobertura lingüística: no documentados.
-- Licencia MIT, lo que permite uso comercial del artefacto, pero conviene verificar la licencia del modelo base antes de desplegarlo.
-- Repositorio sin descargas ni interacciones: no hay evidencia de validación por parte de la comunidad.
-- La model card es extremadamente breve y no detalla el proceso de entrenamiento ni las condiciones de uso previstas.
+- La model card no documenta sesgos conocidos del modelo base ni de la lectura derivada.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; los resultados se limitan a un panel aritmetico y a preguntas puntuadas publicamente.
+- Limitaciones de contexto o idioma: no disponibles; los idiomas soportados no estan indicados.
+- Restricciones de licencia: MIT permite uso comercial, pero el modelo base `thinkingmachines/Inkling-2-Mini` puede tener condiciones propias no reflejadas aqui; conviene verificar su licencia antes de uso en produccion.
+- El repositorio muestra 0 descargas, 0 likes y 0.0 GB de tamano, lo que sugiere que los artefactos pueden no estar disponibles o no haberse subido correctamente.
+- La tecnica de lectura depende de detalles internos del modelo base (visitas, capas Coda, core-pass) y no es portable sin adaptacion.
+- Los resultados reportados (32/32, 288/390) provienen de la propia model card y no se han verificado de forma independiente en la informacion disponible.
+- No hay informacion sobre cuantizacion, formatos de pesos ni requisitos de despliegue, lo que dificulta su uso en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Jac-Zac/inkling-coda-reader-c55814f339
+- Pesos fijados: https://huggingface.co/Jac-Zac/inkling-coda-reader-c55814f339/tree/c29d04d355ca1a4570b907c7f3b5c386178f9bfc
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Instrucciones de reproduccion y ZIP de envio: referenciados en la model card como `submission/README.md` y `entry.zip`, sin URL directa disponible.

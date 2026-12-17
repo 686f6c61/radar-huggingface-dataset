@@ -2,86 +2,89 @@
 
 ## Resumen
 
-yun-persona-v1.2.1 es un ajuste fino (fine-tuning) del modelo base unsloth/gemma-4-E4B-it-unsloth-bnb-4bit, publicado por el usuario nobodZ00000 en Hugging Face. Se trata de un modelo de generación de texto derivado de la familia Gemma 4 de Google, concretamente de la variante E4B en su versión instruction-tuned y cuantizada en 4 bits por Unsloth. El propósito declarado en la model card es simplemente "persona", lo que sugiere un ajuste orientado a dotar al modelo de una personalidad o estilo conversacional concreto, aunque el autor no documenta los datos ni el procedimiento de entrenamiento.
+`nobodZ00000/yun-persona-v1.2.1` es un ajuste fino (fine-tuning) del modelo base `unsloth/gemma-4-E4B-it-unsloth-bnb-4bit`, publicado por el usuario nobodZ00000 en Hugging Face. Se trata de un modelo de generación de texto conversacional orientado a un "personaje" o persona concreta (de ahí el sufijo `persona`), entrenado mediante la librería Unsloth sobre el framework TRL de Hugging Face, lo que permite un entrenamiento aproximadamente dos veces más rápido que un pipeline estándar.
 
-La relevancia de esta ficha es limitada: el repositorio no incluye información sobre el dataset de ajuste, hiperparámetros, evaluación ni comportamiento esperado. El tamaño del repositorio (0,2 GB) es coherente con un adaptador o con pesos cuantizados de un modelo pequeño, pero no permite inferir la arquitectura exacta del modelo base. La licencia declarada es Apache 2.0, heredada del modelo base de Gemma 4, y el único idioma soportado según los metadatos es el inglés.
+El modelo hereda la arquitectura de la familia Gemma 4 en su variante E4B, es decir, una variante eficiente de alrededor de 4.000 millones de parámetros (el dato exacto no está disponible en la información proporcionada) con soporte de instrucciones (`-it`) y cuantización BNB de 4 bits en el punto de partida. El repositorio ocupa 0,2 GB, lo que es coherente con pesos cuantizados o con un ajuste de adaptadores sobre el modelo base.
 
-Se recomienda tratar este modelo como un experimento personal sin garantías de calidad, y consultar la documentación oficial de Gemma 4 para conocer las capacidades reales del modelo subyacente. Todos los datos técnicos no presentes en la información disponible se indican explícitamente como "no disponible".
+Su relevancia es limitada pero ilustrativa: es un ejemplo de ajuste fino ligero y de bajo coste sobre un modelo pequeño, publicado con licencia MIT (aunque la model card menciona también Apache 2.0, lo que supone una discrepancia que conviene revisar). El modelo declara únicamente inglés como idioma soportado y no presenta descargas ni likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivada de Gemma 4 E4B; arquitectura exacta no documentada en el repo) |
-| Parametros totales | no disponible (el modelo base E4B sugiere ~4B efectivos, sin confirmar) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | el modelo base está en bnb-4bit; el repo no especifica cuantizaciones adicionales |
-| Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer (familia Gemma 4, variante E4B); detalles internos no disponibles |
+| Parametros totales | No disponible (la nomenclatura E4B sugiere ~4B, sin confirmar) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | BNB 4-bit (heredada del modelo base `unsloth/gemma-4-E4B-it-unsloth-bnb-4bit`); otras cuantizaciones no disponibles |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | MIT segun metadatos de Hugging Face; la model card indica Apache 2.0 (discrepancia) |
+| Formato de pesos | Safetensors; compatible con transformers y text-generation-inference |
+| Tamano del repositorio | 0,2 GB |
+| Modelo base | `unsloth/gemma-4-E4B-it-unsloth-bnb-4bit` |
+| Biblioteca | transformers |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo ajustado más allá de su origen: deriva de unsloth/gemma-4-E4B-it-unsloth-bnb-4bit, un checkpoint de Gemma 4 en variante E4B (probablemente una variante eficiente de ~4B parámetros) en versión instruction-tuned y cuantizada en 4 bits con bitsandbytes por Unsloth. La model card no detalla si el ajuste se realizó con LoRA, QLoRA u otro método, ni especifica el número de tokens de entrenamiento, la composición del dataset o si hubo etapas de RLHF o DPO.
+El modelo es un ajuste fino del checkpoint cuantizado en 4 bits `unsloth/gemma-4-E4B-it-unsloth-bnb-4bit`. La arquitectura subyacente corresponde a la familia Gemma 4 de Google en su variante E4B, orientada a eficiencia computacional; no se dispone en la información proporcionada de detalles sobre número exacto de capas, dimensiones de atención, mecanismos de atención lineal o decodificación especulativa.
 
-El único dato técnico concreto es que el entrenamiento se realizó con Unsloth y la librería TRL de Hugging Face, lo que sugiere un flujo de fine-tuning supervisado (SFT) optimizado para velocidad y bajo consumo de memoria. No hay información sobre innovaciones técnicas adicionales, como decodificación especulativa, atención lineal o modos de razonamiento extendido. La ausencia de una model card sustantiva impide evaluar la calidad o el propósito real del ajuste.
+El entrenamiento se realizó con Unsloth y la librería TRL de Hugging Face, según declara la model card, con una mejora de velocidad de aproximadamente 2x respecto a un entrenamiento convencional. No se especifican el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o SFT exclusivamente. Tampoco se detalla el método de ajuste (LoRA, QLoRA u otros), aunque el tamaño del repositorio (0,2 GB) sugiere pesos cuantizados o adaptadores de bajo rango.
 
 ## Capacidades
 
-- Generación de texto en inglés: capacidad heredada del modelo base Gemma 4 E4B instruction-tuned.
-- Conversación multi-turno: presumiblemente soportada por el modelo base, aunque no verificada en este ajuste.
-- Razonamiento y código: capacidades del modelo base no documentadas en este repositorio.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: limitadas al inglés según los metadatos del repositorio.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
-- Ajuste de personalidad ("persona"): el nombre del modelo sugiere un ajuste de estilo conversacional, pero no hay documentación que lo confirme.
+- Generación de texto conversacional en inglés, orientada a mantener una "persona" o estilo de personaje concreto.
+- Instrucciones y seguimiento de diálogo multi-turno (heredado del modelo `-it`).
+- Razonamiento básico y respuesta a preguntas, sujeto a las capacidades del modelo base Gemma 4 E4B.
+- No se documenta soporte de tool calling o function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso explícito.
+- Capacidades multilingües limitadas al inglés según los metadatos.
+- No se documentan capacidades de visión, audio ni modo de pensamiento (thinking).
 
 ## Casos de uso
 
-- Prototipado de asistentes conversacionales con personalidad definida: el ajuste parece orientado a un estilo concreto de respuesta; puede usarse para experimentar con prompts de sistema y evaluar si el tono se mantiene en conversaciones multi-turno.
-- Experimentación académica con fine-tuning de Gemma 4: sirve como ejemplo de pipeline Unsloth + TRL sobre un modelo cuantizado en 4 bits, útil para reproducir flujos de entrenamiento con recursos limitados.
-- Generación de texto en inglés para tareas creativas: escritura de borradores, variaciones de estilo o ejercicios de redacción, siempre con revisión humana dada la falta de evaluación publicada.
-- Base para nuevos ajustes: al ser un checkpoint pequeño (0,2 GB) y con licencia Apache 2.0, puede servir como punto de partida para fine-tunings posteriores en entornos de investigación.
-- Evaluación comparativa de personalidad: útil en estudios sobre cómo el fine-tuning altera el tono y la coherencia de un modelo base sin cambiar su arquitectura.
-- Docencia y demostraciones: por su tamaño reducido, puede desplegarse en entornos educativos para ilustrar el ciclo completo de ajuste y publicación de un modelo en Hugging Face.
+- Personajes conversacionales en aplicaciones de chat: el ajuste `persona` está pensado para mantener un estilo de personaje consistente en conversaciones multi-turno, adecuado para asistentes con identidad definida.
+- Prototipado de chatbots de nicho: al estar cuantizado en 4 bits y ocupar 0,2 GB, permite iterar rápidamente en entornos de desarrollo con recursos limitados.
+- Investigación sobre ajuste fino ligero: sirve como ejemplo reproducible de fine-tuning con Unsloth y TRL sobre un modelo Gemma 4 pequeño.
+- Generación de diálogo en inglés para videojuegos o narrativa interactiva: el tono de personaje puede integrarse en guiones o árboles de diálogo.
+- Evaluación comparativa de técnicas de cuantización: al partir de un checkpoint BNB 4-bit, es útil para medir degradación de calidad frente al modelo base sin cuantizar.
+- Educación y demostraciones: modelo pequeño y de licencia permisiva (MIT/Apache 2.0) para enseñar pipelines de fine-tuning en talleres o cursos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; el modelo base está cuantizado en 4 bits y el repo pesa 0,2 GB, lo que sugiere que podría caber en GPUs de consumo con 8-16 GB de VRAM, pero no hay confirmación oficial.
-- GPU recomendadas: no disponible; por el tamaño del repo, una RTX 3060/4060 o superior podría ser suficiente, sin garantías.
-- ¿Cabe en GPU de consumo? Probablemente sí, dado el tamaño del repositorio, pero no está verificado.
-- Opciones de despliegue: transformers (librería declarada), text-generation-inference (tag presente) y, presumiblemente, llama.cpp u Ollama si se generan pesos GGUF, aunque no se ofrecen en el repo.
+- VRAM estimada para inferencia: no disponible de forma explícita; un modelo de ~4B en 4 bits suele requerir del orden de 3-4 GB de VRAM, pero este dato no está confirmado en la información proporcionada.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: probable en GPUs con 8 GB o más de VRAM si se confirma el tamaño de ~4B en 4 bits, pero no está verificado en la información disponible.
+- Opciones de despliegue: transformers y text-generation-inference (tags del repositorio); otras opciones como llama.cpp, Ollama o vLLM no están documentadas.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| nobodZ00000/yun-persona-v1.2.1 | no disponible (base ~4B) | no disponible | Apache 2.0 | Hugging Face, 0 descargas |
-| unsloth/gemma-4-E4B-it-unsloth-bnb-4bit (modelo base) | ~4B (E4B) | no disponible | Apache 2.0 | Hugging Face |
-| Gemma 4 E4B-it (original de Google) | ~4B (E4B) | no disponible | Apache 2.0 | Hugging Face / Google |
+| `nobodZ00000/yun-persona-v1.2.1` | No disponible (~4B segun nomenclatura E4B) | No disponible | MIT / Apache 2.0 (discrepancia) | Hugging Face, 0 descargas |
+| `unsloth/gemma-4-E4B-it-unsloth-bnb-4bit` (modelo base) | No disponible (~4B) | No disponible | Segun Gemma 4 (no disponible) | Hugging Face |
+| `AlmostNobody/yun-persona-v1.3` (version posterior citada) | No disponible | No disponible | No disponible | Hugging Face |
 
-La comparativa se limita al linaje directo del modelo, ya que no se dispone de datos de rendimiento ni de especificaciones verificables de alternativas de la misma categoría en la información proporcionada.
+No se dispone de datos suficientes para comparar rendimiento, contexto o parámetros exactos con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación: la model card no describe datos de entrenamiento, hiperparámetros ni evaluación, lo que impide validar su calidad.
-- Riesgo de alucinación: inherente a los modelos de lenguaje; sin evaluación específica, no puede acotarse.
-- Sesgos: desconocidos; al derivar de Gemma 4, hereda los sesgos del modelo base, que no se documentan en este repo.
-- Idioma: solo se declara inglés; el rendimiento en castellano no está garantizado.
-- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Gemma 4 de Google, que pueden incluir términos adicionales.
-- Uso en producción: no recomendado sin una evaluación previa propia, dado que el modelo tiene 0 descargas y 0 likes, lo que indica ausencia de validación por la comunidad.
-- Fecha de creación futura (2026-10-29): metadato atípico que sugiere posibles inconsistencias en el repositorio; conviene tratarlo con cautela.
+- Sesgos conocidos: no documentados; al derivar de un modelo base Gemma, puede heredar sesgos del corpus de entrenamiento original.
+- Riesgo de alucinación: presente como en cualquier modelo de lenguaje de tamaño medio; no se han publicado evaluaciones específicas.
+- Limitaciones de idioma: solo inglés declarado; el rendimiento en castellano no está garantizado.
+- Restricciones de licencia: existe una discrepancia entre la licencia MIT de los metadatos de Hugging Face y Apache 2.0 en la model card; conviene verificar antes de uso comercial.
+- El modelo tiene 0 descargas y 0 likes, y el autor indica una versión más reciente (`AlmostNobody/yun-persona-v1.3`), lo que sugiere que v1.2.1 puede estar obsoleta.
+- El tamaño del repositorio (0,2 GB) es reducido para un modelo de ~4B en safetensors; podría tratarse de adaptadores o pesos cuantizados, lo que afecta a cómo debe cargarse.
+- No hay documentación sobre el dataset de ajuste, lo que dificulta evaluar la calidad y la naturaleza de la "persona" entrenada.
 
 ## Enlaces
 
-- [Hugging Face: nobodZ00000/yun-persona-v1.2.1](https://huggingface.co/nobodZ00000/yun-persona-v1.2.1)
-- [Modelo base: unsloth/gemma-4-E4B-it-unsloth-bnb-4bit](https://huggingface.co/unsloth/gemma-4-E4B-it-unsloth-bnb-4bit)
-- [Unsloth (GitHub)](https://github.com/unslothai/unsloth)
-- [TRL de Hugging Face](https://github.com/huggingface/trl)
+- Hugging Face: https://huggingface.co/nobodZ00000/yun-persona-v1.2.1
+- Modelo base: https://huggingface.co/unsloth/gemma-4-E4B-it-unsloth-bnb-4bit
+- Versión posterior citada: https://huggingface.co/AlmostNobody/yun-persona-v1.3
+- Unsloth (repositorio): https://github.com/unslothai/unsloth

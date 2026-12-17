@@ -2,84 +2,94 @@
 
 ## Resumen
 
-KnowChange-M2I es un conjunto de componentes de difusion para la tarea de mask-to-image (M2I), es decir, generar imagenes realistas a partir de mascaras de segmentacion. Lo desarrolla el usuario CAPTAIN-RSLM como parte del proyecto KnowChange, cuyo codigo esta disponible en GitHub bajo el repositorio LINGQI711/KnowChange. El repositorio de Hugging Face contiene dos subdirectorios: un UNet de Stable Diffusion afinado y un ControlNet personalizado condicionado por texto, ambos con sus correspondientes archivos de configuracion.
+KnowChange-M2I es un conjunto de checkpoints de tipo mask-to-image (M2I) desarrollado por el grupo CAPTAIN-RSLM para la síntesis de datos de cambio en teledetección, presentado en el artículo "Real-World Knowledge-Guided Change Data Synthesis for Remote Sensing" (AAAI 2027). Forma parte del framework KnowChange, que combina razonamiento guiado por conocimiento visión-lenguaje con dos etapas generativas: layout-to-mask (L2M) y mask-to-image (M2I), de modo que a partir de una imagen pre-cambio, una máscara semántica y tipos de cambio deseados se generan máscaras e imágenes post-cambio plausibles.
 
-El modelo no es una pipeline de difusion completa ni autocontenida: requiere aplicar un parche de la libreria Diffusers incluido en el repositorio de codigo, descargar un modelo base de Stable Diffusion y apuntar las rutas del UNet y del ControlNet a los subdirectorios de este repositorio. Esta pensado para integrarse en el flujo de entrenamiento e inferencia de KnowChange, que aborda la deteccion de cambios en imagenes de teledeteccion (change detection) mediante generacion de mascaras e imagenes sinteticas.
+El repositorio contiene dos componentes: un `UNet2DConditionModel` ajustado con entrada de inpainting de 9 canales (aproximadamente 3,46 GB) y un `ControlTextNetModel` personalizado con condicionamiento textual (aproximadamente 1,46 GB), sumando unos 865,9 millones de parámetros en formato safetensors dentro de un repo de 5,3 GB. Es relevante porque aborda la escasez de datos etiquetados de cambio en escenarios reales de teledetección, un cuello de botella habitual en el entrenamiento de modelos de detección de cambios binarios (BCD).
 
-Con 865.925.124 parametros en formato safetensors y un tamano de repositorio de 4,9 GB, se trata de un modelo de escala media orientado a investigacion. La licencia MIT facilita su reutilizacion, aunque su dependencia de un modelo base externo y de un parche especifico de Diffusers limita su uso directo fuera del ecosistema KnowChange.
+Conviene subrayar que estos checkpoints no constituyen un pipeline autónomo: requieren el código de KnowChange, un parche específico de Diffusers, un modelo base de inpainting (HySCDG) y el checkpoint complementario KnowChange-L2M, además de un backend VLM para la fase de razonamiento.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | UNet de Stable Diffusion afinado + ControlNet condicionado por texto (componentes de difusion) |
-| Parametros totales | 865.925.124 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de difusion, no aplica ventana de contexto de texto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (condicionamiento por texto via modelo base) |
-| Licencia | MIT |
-| Formato de pesos | safetensors (libreria diffusers) |
+| Arquitectura | Difusión latente con UNet2DConditionModel (inpainting de 9 canales) y ControlTextNetModel personalizado con condicionamiento textual |
+| Parámetros totales | 865.925.124 |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de difusión, no de lenguaje) |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | MIT (las licencias del modelo base y de los datos de origen aplican por separado) |
+| Formato de pesos | safetensors (`diffusion_pytorch_model.safetensors`), librería `diffusers` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura combina dos componentes de difusion: por un lado, un UNet de Stable Diffusion afinado, que actua como denoiser principal; por otro, un ControlNet personalizado con condicionamiento por texto, que inyecta la informacion de la mascara de entrada en el proceso de generacion. Ambos se distribuyen con sus archivos de configuracion en subdirectorios separados (`unet/` y `controlnet/`). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de tecnicas de alineacion como RLHF o DPO.
+El modelo sigue un esquema de difusión latente. El componente principal es un `UNet2DConditionModel` ajustado para aceptar una entrada de inpainting de 9 canales, lo que permite condicionar la generación sobre una imagen pre-cambio y una máscara. El segundo componente es un `ControlTextNetModel`, un ControlNet específico del proyecto con condicionamiento textual que no es intercambiable con un ControlNet estándar condicionado por imagen; su uso exige el parche de Diffusers incluido en el repositorio de KnowChange.
 
-El modelo forma parte de un pipeline mas amplio: el repositorio de codigo KnowChange incluye instrucciones de entrenamiento en `Train_M2I/` y un parche de Diffusers que debe aplicarse antes de la inferencia. El modelo complementario KnowChange-L2M (layout-to-mask) genera las mascaras que este M2I consume, y el dataset Know-BCD-SEC-HR proporciona los datos de entrenamiento. No se detallan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal, dado que no aplican a este tipo de modelo generativo visual.
+El entrenamiento se enmarca en el framework KnowChange, donde un modelo de visión-lenguaje razona sobre los cambios plausibles a partir de conocimiento semántico y genera primero una máscara post-cambio (etapa L2M) que después se convierte en imagen (etapa M2I). El repositorio no incluye estados de optimizador ni de scheduler de learning rate, por lo que no es un estado de entrenamiento reanudable. No se han publicado en la información disponible el número de tokens, la composición del dataset de entrenamiento ni si se aplicaron técnicas de RLHF o DPO (poco habituales en modelos de difusión). El artículo asociado es arXiv:2608.24263.
 
 ## Capacidades
 
-- Generacion de imagenes condicionada por mascaras de segmentacion (mask-to-image).
-- Control espacial fino mediante ControlNet, lo que permite respetar la geometria de la mascara de entrada.
-- Condicionamiento por texto adicional a traves del ControlNet personalizado.
-- Integracion en pipelines de difusion basados en Diffusers, previa aplicacion del parche del repositorio.
-- Generacion de imagenes sinteticas para aumento de datos en tareas de change detection.
-- No se dispone de informacion sobre tool calling, capacidades de agente, modo thinking, vision o audio, ya que no son aplicables a un modelo de difusion de este tipo.
+- Generación de imágenes condicionada por máscara (mask-to-image) en el dominio de teledetección.
+- Inpainting con entrada de 9 canales sobre imagen pre-cambio y máscara semántica.
+- Condicionamiento textual mediante el componente ControlTextNetModel personalizado.
+- Síntesis de cambios guiada por conocimiento visión-lenguaje cuando se combina con la etapa L2M y un backend VLM (Qwen, MIMO, Doubao o GLM, según los entry points del repositorio).
+- Generación de pares imagen pre-cambio / imagen post-cambio para aumento de datos.
+- Soporte multilingüe: no disponible (etiquetado únicamente en inglés).
+- Tool calling, agentes y razonamiento multi-paso: no aplica (es un modelo generativo de imágenes, no un LLM).
+- Modo de razonamiento explícito (etiquetas think): no aplica.
 
 ## Casos de uso
 
-- Aumento de datos para change detection en teledeteccion: generar imagenes sinteticas a partir de mascaras de cambio reales para equilibrar clases poco representadas en el dataset Know-BCD-SEC-HR.
-- Investigacion en generacion condicionada por layout: usar el ControlNet con la mascara como control espacial para estudiar la fidelidad de la generacion respecto a la geometria de entrada.
-- Reproduccion de experimentos del proyecto KnowChange: aplicar el parche de Diffusers y las rutas indicadas para replicar los resultados del articulo o repositorio asociado.
-- Generacion de pares imagen-mascara para entrenamiento de segmentadores: producir imagenes realistas con su mascara correspondiente y usarlas como datos etiquetados sinteticos.
-- Prototipado de pipelines de difusion personalizados: servir como base para experimentar con UNet y ControlNet afinados en tareas de imagen a imagen condicionada.
-- Evaluacion de modelos de difusion en dominios especificos: comparar la calidad de generacion del UNet afinado frente al modelo base de Stable Diffusion en el dominio de imagenes aereas o satelitales.
+- Aumento de datos para detección de cambios binarios (BCD): generar pares sintéticos pre/post-cambio con máscaras controladas para equilibrar clases poco representadas en datasets reales de teledetección.
+- Simulación de escenarios de cambio urbano: a partir de una imagen satelital y una máscara de zonas candidatas, sintetizar nuevas construcciones o infraestructuras para evaluar la robustez de modelos BCD frente a cambios no vistos.
+- Simulación de cambios agrícolas y de cobertura del suelo: generar transiciones entre cultivos, barbechos o zonas forestales para entrenar clasificadores de uso del suelo más resistentes a variaciones estacionales.
+- Evaluación de modelos de detección de cambios en condiciones controladas: crear conjuntos de prueba con cambios conocidos y localizados para medir precisión y falsos positivos de forma reproducible.
+- Generación de datos para planificación y análisis de riesgos: sintetizar escenarios de cambio (por ejemplo, expansión de zonas inundadas o deforestación) a partir de máscaras semánticas para estudios de impacto.
+- Investigación en modelos de difusión condicionada: usar los checkpoints como base para experimentar con inpainting de 9 canales y condicionamiento textual en el dominio de la teledetección.
+- Construcción de pipelines de datos sintéticos en producción: integrar la etapa M2I con la etapa L2M y un backend VLM para generar lotes de imágenes post-cambio de forma automatizada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; con 865,9 millones de parametros en safetensors (fp32/fp16) y el modelo base de Stable Diffusion adicional, se estima un consumo de al menos 8-12 GB en fp16, aunque es una estimacion no confirmada por el autor.
-- GPU recomendadas: no disponible. Por el tamano, cabria esperar funcionamiento en GPUs de consumo con suficiente VRAM (RTX 3090, RTX 4090) y en GPUs de datacenter (A100, H100) para entrenamiento.
-- Cabe en GPU de consumo: probablemente si en modelos con 12 GB o mas de VRAM, sujeto al modelo base y a la resolucion de generacion; no confirmado.
-- Opciones de despliegue: Diffusers con el parche del repositorio KnowChange; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a difusion).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; los pesos suman aproximadamente 4,9 GB (3,46 GB de UNet más 1,46 GB de ControlNet), por lo que se requiere al menos esa cantidad de VRAM más el modelo base de inpainting HySCDG, el VAE, el text encoder y el backend VLM, lo que eleva considerablemente el requisito total.
+- GPU recomendadas: no disponibles en la información proporcionada; por el tamaño de los componentes y el pipeline completo con VLM, se recomienda una GPU con al menos 24 GB de VRAM, aunque el dato no está confirmado por el autor.
+- ¿Cabe en GPU de consumo? No disponible; los checkpoints M2I por sí solos podrían caber en GPUs de consumo de gama alta, pero el pipeline completo con el modelo base y el VLM no está documentado.
+- Opciones de despliegue: el repositorio usa Python 3.10.20, PyTorch 2.4.0 y CUDA 12.1, con un parche personalizado de Diffusers (`python diffusers_patch/apply_patch.py`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (son herramientas para LLMs, no aplicables aquí).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| KnowChange-M2I | 865,9 M (componentes) | no aplica | Mask-to-image con ControlNet | MIT | Hugging Face (requiere modelo base y parche) |
-| Stable Diffusion 1.5 (UNet) | ~860 M | no aplica | Texto a imagen | CreativeML OpenRAIL-M | Amplia |
-| ControlNet (original) | ~360 M adicionales | no aplica | Control espacial sobre SD | Apache 2.0 | Amplia |
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia cualitativa, los modelos de difusión condicionada por máscara para teledetección (por ejemplo, variantes de Stable Diffusion con ControlNet o inpainting) comparten arquitectura UNet, pero no se han aportado datos de parámetros, contexto ni rendimiento de alternativas concretas en esta ficha.
 
-La comparacion directa es limitada porque KnowChange-M2I no es una pipeline completa y esta especializado en mascaras de change detection, mientras que los alternativos son modelos genericos de texto a imagen. No se dispone de datos de rendimiento comparativo.
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| KnowChange-M2I | 865,9 M | No aplica | No disponible | MIT | Hugging Face (CAPTAIN-RSLM) |
+| Alternativas | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- No es una pipeline de difusion autocontenida: requiere un modelo base de Stable Diffusion, el parche de Diffusers del repositorio y la configuracion manual de rutas.
-- Dependencia de un repositorio de codigo externo (GitHub LINGQI711/KnowChange) para el entrenamiento y la inferencia.
-- Sesgos conocidos: no disponibles; al estar afinado sobre datos de teledeteccion, puede presentar sesgos hacia ese dominio y degradarse en otros tipos de imagenes.
-- Riesgo de alucinacion visual: como todo modelo generativo, puede producir detalles inconsistentes con la mascara de entrada, especialmente en regiones ambiguas.
-- Limitaciones de idioma: no se especifican idiomas soportados para el condicionamiento por texto.
-- Restricciones de licencia: MIT permite uso comercial, pero el modelo base de Stable Diffusion que se utilice puede tener su propia licencia (por ejemplo, CreativeML OpenRAIL-M) con restricciones adicionales.
-- Para produccion: verificar la compatibilidad del parche de Diffusers con la version instalada y validar la calidad de generacion en el dominio objetivo antes de desplegar.
+- No es un pipeline completo: el repositorio no incluye modelo base de inpainting, tokenizer, text encoder, VAE ni configuración de scheduler; hay que obtenerlos por separado (HySCDG Inpainting) y configurarlos manualmente.
+- El ControlTextNetModel es específico del proyecto y no es un ControlNet estándar condicionado por imagen; requiere el parche de Diffusers del repositorio y dependencias compatibles (Python 3.10.20, PyTorch 2.4.0, CUDA 12.1).
+- Para la generación completa es necesario el checkpoint KnowChange-L2M y un backend VLM (Qwen, MIMO, Doubao o GLM), lo que añade complejidad y requisitos de hardware.
+- No es un modelo de detección de cambios autónomo: genera datos sintéticos, no detecta cambios por sí mismo.
+- No incluye estado de optimizador ni de scheduler de learning rate; no es reanudable para entrenamiento.
+- Licencia MIT para los checkpoints, pero las licencias del modelo base y los términos de los datos de origen aplican por separado y deben respetarse.
+- El modelo está etiquetado únicamente en inglés y orientado a teledetección; el rendimiento fuera de ese dominio no está documentado.
+- Riesgo de alucinación visual: como modelo generativo, puede producir cambios poco realistas o inconsistentes con la máscara si la condición textual o la máscara son ambiguas.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- El repositorio muestra 0 descargas y 0 likes, lo que indica que es un lanzamiento reciente y sin validación comunitaria extensa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/CAPTAIN-RSLM/KnowChange-M2I
-- Repositorio de codigo: https://github.com/LINGQI711/KnowChange
+- Checkpoint complementario L2M: https://huggingface.co/CAPTAIN-RSLM/KnowChange-L2M
 - Dataset: https://huggingface.co/datasets/CAPTAIN-RSLM/Know-BCD-SEC-HR
-- Modelo layout-to-mask: https://huggingface.co/CAPTAIN-RSLM/KnowChange-L2M
+- Código: https://github.com/LINGQI711/KnowChange
+- Código de inferencia: https://github.com/LINGQI711/KnowChange/tree/main/Inference
+- Código de entrenamiento: https://github.com/LINGQI711/KnowChange/tree/main/Train_M2I
+- Entry point Qwen: https://github.com/LINGQI711/KnowChange/blob/main/Inference/scripts/KnowChange_qwen.py
+- Paper: https://arxiv.org/abs/2608.24263
+- Página del proyecto: https://knowchange.vercel.app/

@@ -2,105 +2,85 @@
 
 ## Resumen
 
-MedGemma 2 26B-A4B-it (radiance int8) es una cuantizacion en int8 del modelo medico multimodal de Google `google/medgemma-2-26B-A4B-it`, empaquetada como contenedor `.rad` para su uso con el motor de inferencia radiance sobre GPUs AMD. El modelo base es un post-entrenamiento medico de Gemma 4 26B-A4B, un transformer de tipo Mixture of Experts (MoE) con aproximadamente 26 mil millones de parametros totales y unos 3,8 mil millones activos por token, con torre de vision integrada que acepta texto e imagen como entrada y genera texto.
+`FrancyPantz/medgemma-2-26b-a4b-it-radiance-i8` es una cuantizacion en INT8 del modelo medico multimodal `google/medgemma-2-26B-A4B-it`, publicada por el usuario FrancyPantz. Se trata de un modelo de arquitectura MoE (Mixture of Experts) orientado a tareas de imagen-texto a texto en el ambito sanitario, con un total de 26.000 millones de parametros de los que aproximadamente 4.000 millones estan activos por token (de ahi el sufijo A4B).
 
-Esta derivada, publicada por el usuario FrancyPantz, incluye ademas el drafter DFlash de z-lab para decodificacion especulativa, lo que acelera la generacion sobre hardware ROCm. El contenedor esta disenado especificamente para dos tarjetas AMD Radeon AI PRO R9700 (32 GB cada una) con tensor paralelismo de grado 2, y no cabe en una sola GPU de 32 GB.
+La particularidad de esta publicacion es su empaquetado "radiance", orientado a GPUs AMD con ROCm, junto con soporte declarado de decodificacion especulativa (dflash). El modelo esta restringido (gated) en Hugging Face y su licencia es `health-ai-developer-foundations`, lo que condiciona su uso a la aceptacion de terminos especificos para aplicaciones sanitarias.
 
-La relevancia de esta ficha es doble: por un lado, muestra un caso practico de cuantizacion int8 no calibrada de un modelo medico MoE con vision sobre hardware AMD; por otro, documenta el comportamiento de un modelo con modo de razonamiento largo en el ambito clinico, con un resultado reportado de 98,0% en una muestra de 200 preguntas de MedQA. No esta destinado a uso clinico y su licencia impone restricciones de uso derivadas de los terminos HAI-DEF de Google.
+Es relevante porque combina un modelo medico multimodal de gran tamano con una cuantizacion INT8 y un stack de inferencia adaptado a hardware AMD, un nicho poco cubierto frente al ecosistema dominante de CUDA. El repositorio ocupa 67,3 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE) con torre de vision, base Gemma 4 26B-A4B |
-| Parametros totales | ~26 mil millones (modelo base) |
-| Parametros activos | ~3,8 mil millones por token |
-| Longitud de contexto | 128K validada por Google; contenedor declarado a 131072 tokens |
-| Tipos de cuantizacion | int8 (i8a8h) para atencion y expertos enrutados; bf16 para `ffn_down` denso, normas, router, embeddings y torre de vision; drafter DFlash en int8 |
-| Idiomas soportados | Ingles |
-| Licencia | Health AI Developer Foundations Terms of Use (other) |
-| Formato de pesos | Contenedor `.rad` (radiance), 33,7 GiB de pesos; repo de 36,4 GB |
-| Modalidades | Texto e imagen de entrada, texto de salida |
-| Motor de inferencia | radiance 2.4.1 o superior |
-| Hardware probado | 2x AMD Radeon AI PRO R9700 (gfx1201, 32 GB cada una), `tp: 2` |
-| Decodificacion especulativa | Drafter DFlash de z-lab, profundidad 15 |
-| Calibracion | No calibrada (round-to-nearest con busqueda de escala); error relativo medio de cuantizacion ~0,63% |
+| Arquitectura | MoE (Mixture of Experts), transformer multimodal imagen-texto |
+| Parametros totales | 26B |
+| Parametros activos | ~4B (sufijo A4B) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | INT8 (cuantizacion publicada); el modelo base admite otras |
+| Idiomas soportados | Ingles (en) |
+| Licencia | health-ai-developer-foundations (other) |
+| Formato de pesos | no disponible (repo de 67,3 GB; presumiblemente safetensors cuantizados) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE de la familia Gemma 4, con 26B de parametros totales y aproximadamente 3,8B activos por token, lo que reduce el coste computacional por token respecto a un modelo denso del mismo tamano. Incluye una torre de vision que permite la entrada de imagenes junto con texto, y un bloque FFN denso siempre activo de 2112 unidades de ancho. MedGemma 2 es el post-entrenamiento medico de Google sobre esa base, orientado a tareas clinicas y biomedicas. No se dispone en la informacion proporcionada del numero de tokens de entrenamiento, la composicion del dataset ni los detalles de RLHF/DPO del modelo base.
+El modelo base `google/medgemma-2-26B-A4B-it` emplea una arquitectura MoE con 26.000 millones de parametros totales y aproximadamente 4.000 millones activos por token, lo que reduce el coste computacional por inferencia respecto a un modelo denso del mismo tamano. Es un modelo multimodal de tipo imagen-texto a texto, disenado para tareas medicas: interpretacion de imagenes clinicas, radiologia, informes y razonamiento sobre contenido sanitario. El sufijo `-it` indica ajuste por instrucciones.
 
-La derivada int8 aplica una receta de cuantizacion propia de radiance (`gemma4-26b-a4b-iq8r-v4-i8e-tp2.recipe`), que cuantiza a int8 la atencion del tronco (qkv, q, k, output) y el `ffn_gate_up` denso con escala bf16 por cada 128 columnas y rotacion Hadamard (fwht128), sirviendose en formato i8a8h. Los expertos enrutados `gate_up` (aproximadamente el 90% de los bytes de pesos) se cuantizan igual, mientras que los `down` de los expertos y el `ffn_down` denso se mantienen en bf16 porque sus dimensiones (K = 704 y 1088 por tarjeta respectivamente) no encajan en grupos de 128 columnas. El FFN denso se rellena de ceros de 2112 a 2176 columnas para permitir el tiling, sin alterar la salida. La cuantizacion es no calibrada: las reglas GPTQ caen a round-to-nearest con busqueda de escala al no aportarse directorio de calibracion. La decodificacion especulativa se realiza con el drafter DFlash de z-lab a profundidad 15.
+Esta version concreta aplica una cuantizacion INT8 sobre el modelo base y anade un stack denominado "radiance" con soporte para ROCm (AMD), un formato de pesos o runtime asociado (tags `radiance`, `rad`, `amd`, `rocm`) y decodificacion especulativa (`dflash`, `speculative-decoding`). No se dispone en la informacion proporcionada de detalles sobre el dataset de entrenamiento, el numero de tokens, la composicion de datos ni si hubo RLHF o DPO. El tag `arxiv:2602.06036` apunta a un articulo tecnico, pero su contenido no esta disponible en la ficha.
 
 ## Capacidades
 
-- Generacion de texto con razonamiento explicito: MedGemma 2 "piensa antes de responder" y puede consumir entre 6.000 y 7.000 tokens de razonamiento en preguntas clinicas dificiles.
-- Comprension de imagenes medicas: la torre de vision permite entrada image-text-to-text, adecuada para interpretar radiografias, imagenes dermatologicas y otras modalidades.
-- Respuesta a preguntas medicas de opcion multiple y formato USMLE (MedQA).
-- Razonamiento multi-paso con modo de pensamiento activable.
-- Capacidades multilingues limitadas al ingles segun la model card.
-- No se documenta en la informacion disponible soporte de tool calling, function calling ni agentes.
+- Generacion de texto y razonamiento sobre contenido medico.
+- Procesamiento multimodal imagen-texto: entrada de imagenes (radiologia, imagenes clinicas) y salida textual.
+- Ajuste por instrucciones (`-it`), con soporte de conversaciones multi-turno.
+- Decodificacion especulativa (dflash) para acelerar la generacion.
+- Cuantizacion INT8 para reducir huella de memoria y facilitar despliegue en GPUs AMD via ROCm.
+- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun los tags.
+- Modo "thinking" o vision/audio extendido: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Evaluacion academica de conocimiento medico: el modelo responde preguntas estilo USMLE con razonamiento largo, lo que permite usarlo como banco de pruebas para estudiar el comportamiento de modelos medicos en tareas de opcion multiple.
-- Analisis asistido de imagenes radiologicas en investigacion: la torre de vision y el contexto de 128K permiten procesar estudios con descripciones textuales extensas y generar informes preliminares que un especialista revisa.
-- Prototipado de asistentes clinicos de triaje: con el modo de razonamiento y 128K de contexto, se puede construir un asistente que reciba historiales largos y genere hipotesis diferenciales para validacion por personal sanitario.
-- Investigacion sobre cuantizacion de modelos MoE medicos: el contenedor sirve como referencia reproducible (receta, script de padding y comando Docker incluidos) para estudiar el impacto de int8 no calibrada en tareas clinicas.
-- Despliegue en infraestructura AMD: equipos con GPUs Radeon AI PRO R9700 pueden ejecutar un modelo medico multimodal de 26B sin depender de CUDA, usando radiance con `tp: 2`.
-- Generacion de material educativo medico: el modelo puede redactar explicaciones y preguntas de practica a partir de textos e imagenes de referencia, con supervision editorial.
-- Aceleracion de inferencia con decodificacion especulativa: el drafter DFlash integrado permite medir el impacto de la especulacion en latencia y throughput sobre hardware ROCm en cargas medicas.
+- Asistencia en radiologia: el modelo puede recibir una imagen radiologica y generar un borrador de hallazgos descriptivos, aprovechando su naturaleza imagen-texto y su ajuste al dominio medico; el INT8 reduce el coste de despliegue en entornos con GPUs AMD.
+- Generacion de informes clinicos preliminares: a partir de imagenes y contexto textual, produce texto estructurado que un profesional revisa antes de firmar, gracias al ajuste por instrucciones del modelo base.
+- Investigacion medica y prototipado: evaluacion de modelos multimodales en pipelines de investigacion sobre datasets de imagen clinica, con la ventaja de poder ejecutarse en hardware AMD mediante ROCm.
+- Clasificacion y triaje de imagenes medicas: uso como componente de un sistema de apoyo a la decision que prioriza estudios segun hallazgos textuales generados.
+- Despliegue en infraestructura AMD on-premise: hospitales o laboratorios con GPUs AMD pueden servir el modelo con el stack radiance sin depender de CUDA.
+- Aceleracion de inferencia en produccion: la decodificacion especulativa dflash permite reducir latencia en escenarios de generacion larga (informes extensos) manteniendo la calidad del modelo base.
+- Educacion y formacion medica: generacion de explicaciones textuales sobre imagenes de ejemplo para material docente, siempre con supervision profesional.
 
 ## Benchmarks y rendimiento
 
-Evaluacion reportada por el autor con `eval/medbench.py` contra el endpoint compatible con OpenAI de radiance. Ajustes: `max_tokens` 8192, temperatura 1.0, top-p 0.95, top-k 64, pensamiento activado.
-
-| Benchmark | Preguntas | Resultado |
-|---|---|---|
-| Conjunto de sanidad inicial | 20 | 20/20 |
-| MedQA (USMLE, 4 opciones), test, muestra aleatoria semilla 42 | 200 | 196/200 = 98,0% (±1,9 al 95%) |
-| ↳ Step 1 | 111 | 111/111 |
-| ↳ Step 2&3 | 89 | 85/89 |
-
-Rendimiento observado en 2x R9700 con limite de potencia a 210 W: aproximadamente 71 tok/s de decodificacion con batch 1 (rango 64-85). Latencia por pregunta en MedQA: mediana de 31 s, maximo de 113 s. El autor advierte que la muestra de 200 preguntas tiene un margen de aproximadamente ±2 puntos y que MedQA es publico, por lo que puede existir solapamiento con los datos de entrenamiento del modelo base; debe interpretarse como verificacion de que la cuantizacion preserva la capacidad del base, no como un resultado de benchmark nuevo.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el contenedor pesa 33,7 GiB en pesos y no cabe en una GPU de 32 GB; requiere al menos 2 GPUs con tensor paralelismo de grado 2.
-- GPUs recomendadas: 2x AMD Radeon AI PRO R9700 (gfx1201, 32 GB cada una), configuracion probada por el autor. No se documenta compatibilidad con otras GPUs AMD ni con NVIDIA.
-- Consumer GPU: no cabe en GPUs de consumo de 24 GB ni en una unica tarjeta de 32 GB; la configuracion minima documentada son dos tarjetas de 32 GB.
-- Opciones de despliegue: exclusivamente el motor radiance 2.4.1 o superior, con configuracion `tp: 2`, `max-model-len: 65536`, `kv-cache-dtype: i8`, `max-num-seqs: 8`. No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: ~71 tok/s de decodificacion a batch 1 con potencia limitada a 210 W; mediana de 31 s por pregunta de MedQA con razonamiento largo.
-- Ajuste de generacion: se recomienda `max_tokens` entre 8192 y 16384 para evitar respuestas visibles vacias por consumo del presupuesto en razonamiento.
+- VRAM estimada para inferencia: con 26B parametros en INT8, el peso ocupa aproximadamente 26 GB; sumando overhead de activaciones y KV cache, se estiman 32-40 GB de VRAM para contexto moderado. El repositorio completo ocupa 67,3 GB, lo que sugiere pesos en mayor precision o multiples ficheros.
+- GPUs recomendadas: GPUs AMD con ROCm (el stack radiance esta orientado a AMD), como Instinct MI210/MI250/MI300 para el modelo completo en INT8. En el ecosistema NVIDIA, A100 80GB o H100 80GB serian adecuadas, aunque el stack radiance esta pensado para ROCm.
+- Cabe en consumer GPU: no de forma directa en GPUs de 24 GB (RTX 4090) con la cuantizacion INT8 completa; requeriria cuantizaciones adicionales (4-bit) no publicadas en esta ficha.
+- Opciones de despliegue: stack radiance con ROCm (segun los tags); vLLM, llama.cpp, Ollama o TGI no estan confirmados en la informacion proporcionada.
+- Latencia y throughput: no disponible. La decodificacion especulativa dflash deberia mejorar el throughput respecto a decodificacion autoregresiva estandar, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Hardware |
-|---|---|---|---|---|---|
-| MedGemma 2 26B-A4B-it (este, int8 radiance) | 26B totales, ~3,8B activos (MoE) | 128K | Texto + imagen | HAI-DEF | 2x AMD R9700 (32 GB) |
-| google/medgemma-2-26B-A4B-it (base) | 26B totales, ~3,8B activos (MoE) | 128K | Texto + imagen | HAI-DEF | No disponible en la informacion |
-| z-lab/Gemma-4-26B-A4B-it-DFlash (drafter) | No disponible | No disponible | Texto | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| FrancyPantz/medgemma-2-26b-a4b-it-radiance-i8 | 26B totales / ~4B activos (MoE) | no disponible | health-ai-developer-foundations | Gated en HF |
+| google/medgemma-2-26B-A4B-it (base) | 26B totales / ~4B activos (MoE) | no disponible | health-ai-developer-foundations | Gated en HF |
+| Modelos medicos multimodales densos de ~7-8B | ~7-8B | no disponible | variable | variable |
 
-No se dispone en la informacion proporcionada de resultados comparativos frente a otros modelos medicos (por ejemplo, Med-PaLM, Meditron o variantes de Llama medicas), por lo que la comparativa se limita al modelo base y al drafter empleado.
+El modelo base de Google es la alternativa directa; esta version anade cuantizacion INT8 y soporte ROCm/radiance. Frente a modelos medicos multimodales densos mas pequenos, la ventaja es la capacidad del MoE con 26B totales y solo ~4B activos, y la desventaja es el mayor requisito de memoria total. No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No apto para uso clinico: el propio autor y Google lo declaran como modelo fundacional para desarrolladores; las salidas no estan validadas para diagnostico ni decisiones de tratamiento.
-- Licencia restrictiva: se rige por los Health AI Developer Foundations Terms of Use, incluida la seccion 3.2 y la Prohibited Use Policy de HAI-DEF; el acceso esta sujeto a aceptacion de terminos (gated).
-- Cuantizacion no calibrada: el error relativo medio de cuantizacion es de aproximadamente 0,63% por grupo; el autor indica que podria seguir una version GPTQ calibrada medicamente.
-- Solo ingles: la model card declara unicamente el idioma ingles.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje en dominio medico; el razonamiento largo (6-7K tokens) no garantiza correccion factual.
-- Posible contaminacion de benchmark: MedQA es un conjunto publico y puede solaparse con datos de entrenamiento del modelo base, lo que infla el resultado reportado.
-- Dependencia de hardware y motor: solo funciona con radiance sobre GPUs AMD concretas; no hay soporte documentado para CUDA, vLLM, llama.cpp u Ollama.
-- Respuestas vacias: si no se configura un `max_tokens` generoso, el presupuesto puede agotarse en el razonamiento y dejar la respuesta visible vacia.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta, lo que limita la validacion independiente de los resultados.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al ser un modelo medico entrenado principalmente en ingles, puede presentar sesgos de poblacion y de dominio clinico.
+- Riesgo de alucinacion: relevante en contexto sanitario; las salidas deben ser revisadas por profesionales y no deben usarse como diagnostico autonomo.
+- Limitaciones de contexto o idioma: solo ingles segun los tags; la longitud de contexto no esta documentada.
+- Restricciones de licencia: licencia `health-ai-developer-foundations` con acceso restringido (gated); el uso comercial y sanitario esta sujeto a los terminos de Google para modelos de salud, que deben aceptarse en Hugging Face.
+- Caveats de produccion: es una cuantizacion de terceros (FrancyPantz), no oficial de Google; la cuantizacion INT8 puede degradar ligeramente la calidad respecto al modelo base. El stack radiance/ROCm esta orientado a AMD y su madurez frente a CUDA no esta documentada. El modelo tiene 0 descargas y 2 likes en el momento de la ficha, lo que indica escasa validacion comunitaria.
+- No se dispone de informacion sobre el articulo `arxiv:2602.06036` referenciado en los tags.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/FrancyPantz/medgemma-2-26b-a4b-it-radiance-i8
 - Modelo base: https://huggingface.co/google/medgemma-2-26B-A4B-it
-- Drafter DFlash: https://huggingface.co/z-lab/Gemma-4-26B-A4B-it-DFlash
-- Motor radiance: https://codeberg.org/StillDeadcode/radiance
-- Terminos HAI-DEF: https://developers.google.com/health-ai-developer-foundations/terms
-- Politica de uso prohibido HAI-DEF: https://developers.google.com/health-ai-developer-foundations/prohibited-use-policy
-- Paper referenciado (arxiv:2602.06036): https://arxiv.org/abs/2602.06036
+- Articulo referenciado (tag): arxiv:2602.06036 (contenido no disponible)

@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Esta ficha describe una cuantizacion GGUF del modelo Mistral-7B-Instruct-v0.2, publicada por el usuario ggufvault bajo el identificador `ggufvault/Mistral-7B-Instruct-v0.2-GGUF`. No se trata de un modelo original, sino de una conversion a formato GGUF del checkpoint oficial `mistralai/Mistral-7B-Instruct-v0.2`, pensada para su ejecucion local con llama.cpp, Ollama, LM Studio, Jan y Open WebUI. El repositorio incluye unicamente el fichero Q8_0 (7,70 GB), que segun el autor es la unica cuantizacion disponible en esta publicacion, aunque la model card menciona teoricamente Q6_K, Q5_K_M y Q4_K_M en la descripcion del metodo.
+Repositorio de cuantizaciones GGUF estáticas (Q8_0, Q6_K, Q5_K_M y Q4_K_M) del modelo Mistral-7B-Instruct-v0.2 original de Mistral AI, publicadas por el usuario ggufvault. El modelo base es un transformer decoder-only de 7.241.732.096 parámetros (7,24B) con una ventana de contexto de 32.768 tokens, pensado para generación de texto conversacional y ejecución local mediante llama.cpp, Ollama, LM Studio, Jan u Open WebUI.
 
-El modelo base, Mistral-7B-Instruct-v0.2, es un transformer decoder-only de 7.241 millones de parametros desarrollado por Mistral AI, ajustado por instrucciones y con una ventana de contexto de 32.768 tokens. Esta orientado a generacion de texto conversacional, razonamiento y soporte de tool calling mediante un formato de prompt especifico. Su licencia Apache 2.0 lo hace atractivo para uso comercial sin restricciones adicionales.
+La relevancia de esta ficha radica en que permite desplegar un modelo de 7B con contexto de 32K en hardware de consumo (GPU de 8-16 GB de VRAM o incluso CPU con cuantización Q4_K_M), sin depender de infraestructura en la nube. La cuantización se ha realizado con calibración híbrida (chat, tool calling, código y cadena de pensamiento) sobre el corpus `bartowski_v6`, lo que busca preservar calidad en múltiples dominios tras la compresión.
 
-La relevancia de esta publicacion concreta es practica: ofrece un artefacto listo para desplegar en local con un unico fichero GGUF de alta fidelidad (Q8_0), con instrucciones para Ollama, llama-server y configuraciones de Open WebUI. No obstante, al ser una cuantizacion de un tercero, conviene verificar la integridad del fichero y considerar el repositorio oficial de Mistral AI como referencia canonica.
+El repositorio ocupa 23,4 GB e incluye los ficheros GGUF de las cuatro cuantizaciones indicadas, además de la plantilla de chat Jinja2 embebida en el tokenizador para su uso con `--jinja` en llama.cpp. La licencia del modelo base es Apache 2.0, lo que facilita el uso comercial.
 
 ## Especificaciones tecnicas
 
@@ -14,76 +14,80 @@ La relevancia de esta publicacion concreta es practica: ofrece un artefacto list
 |---|---|
 | Arquitectura | MistralForCausalLM (transformer decoder-only) |
 | Parametros totales | 7.241.732.096 (7,24B) |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | 32.768 tokens |
-| Tipos de cuantizacion | Q8_0 (unico fichero publicado); la model card menciona Q6_K, Q5_K_M y Q4_K_M como parte del metodo, pero no se listan ficheros para ellos |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (Q8_0); el repositorio tambien etiqueta `pytorch` y `transformers`, pero el artefacto descargable es GGUF |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quants estáticas); los iQuants (IQ4_NL, IQ4_XS, IQ3_M, etc.) están en un repositorio separado |
+| Idiomas soportados | No disponible en la información proporcionada |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (también se referencia el modelo base en formato PyTorch/safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer decoder-only denso de 7,24B parametros, con arquitectura MistralForCausalLM. Emplea atencion con ventana deslizante (sliding window attention) y grouped-query attention, innovaciones propias de la familia Mistral que reducen el coste de atencion en contextos largos. La ventana de contexto es de 32.768 tokens. No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el ajuste por instrucciones; esos datos corresponden a la model card oficial de Mistral AI, no incluida aqui.
+El modelo base es Mistral-7B-Instruct-v0.2, un transformer decoder-only denso de 7,24B parámetros con arquitectura MistralForCausalLM y ventana de contexto de 32.768 tokens. La versión Instruct ha sido ajustada para conversación siguiendo el formato de prompt de Mistral (`[INST] ... [/INST]`), con tokens de parada `[/INST]` y `</s>`. La información disponible no detalla el número de tokens de entrenamiento ni si se emplearon técnicas de RLHF o DPO en el ajuste del modelo base.
 
-Esta publicacion concreta no entrena ni modifica el modelo: solo realiza una conversion estatica K-Quant mediante llama.cpp al formato GGUF. El proceso de cuantizacion Q8_0 preserva practicamente la calidad del BF16 original, con un tamano de fichero de 7,70 GB. La model card incluye ademas referencias a cuantizaciones I-Quant (IQ4_NL, IQ4_XS, IQ3_M, IQ2_M) como alternativas de mejor calidad por bit a <=4,5 bpw, aunque no se ofrecen ficheros de esas variantes en el repositorio.
+Esta ficha corresponde específicamente a las cuantizaciones GGUF generadas con llama.cpp mediante K-Quants estáticas. El proceso de calibración empleó el corpus `bartowski_v6` (denominado GGUFVault v6 Hybrid), que combina `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, con el objetivo de cubrir chat multi-turno, function/tool calling, razonamiento matemático y fragmentos de código. Los parámetros de calibración fueron `--chunks 40` y `--chunk 512`, es decir, unos 20.480 tokens de calibración. La plantilla de chat Jinja2 (9.320 caracteres) se ha copiado del modelo base y está embebida en el campo `tokenizer.chat_template` del GGUF, lista para `--jinja`.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con formato de prompt Mistral (`[INST]...[/INST]`).
-- Razonamiento y respuesta a instrucciones en lenguaje natural.
-- Soporte de tool calling / function calling mediante el bloque `[AVAILABLE_TOOLS]` y `[TOOL_CALLS]` descrito en la model card.
-- Integracion con servidores compatibles con OpenAI (`llama-server --jinja`) para uso como backend de agentes.
-- Capacidades multilingues: no se detallan idiomas soportados en la informacion disponible.
-- No se declaran capacidades de vision, audio ni modo thinking explicito en la informacion proporcionada.
+- Generación de texto conversacional multi-turno con formato de chat Mistral.
+- Razonamiento y matemáticas (el corpus de calibración incluye GSM8K, orientado a problemas aritméticos).
+- Generación de código (calibración con `python_code_instructions_18k_alpaca`).
+- Soporte de tool calling / function calling mediante el formato `[AVAILABLE_TOOLS]` y `[TOOL_CALLS]` documentado en la model card.
+- Ventana de contexto de 32.768 tokens, adecuada para documentos largos y conversaciones extensas.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Modo thinking, visión o audio: no disponible; el modelo base es exclusivamente de texto.
 
 ## Casos de uso
 
-- Asistente conversacional local: desplegar el fichero Q8_0 con Ollama o llama-server para un chatbot de escritorio con contexto de hasta 32.768 tokens, adecuado para conversaciones largas y documentos extensos.
-- Backend de agentes con tool calling: usar `llama-server --jinja` y el formato `[AVAILABLE_TOOLS]` para que el modelo invoque funciones en pipelines de automatizacion (consultas a APIs, operaciones sobre ficheros, busquedas).
-- Generacion de codigo en entornos sin conexion: al ejecutarse en local con llama.cpp, permite autocompletado y explicacion de codigo sin enviar datos a servicios externos, util en entornos con requisitos de privacidad.
-- Prototipado rapido de aplicaciones LLM: la compatibilidad OpenAI permite apuntar frameworks existentes (LangChain, LlamaIndex, Open WebUI) a `http://127.0.0.1:8080/v1` sin cambiar codigo.
-- Procesamiento de documentos largos: con 32K de contexto, resumir o extraer informacion de contratos, informes o transcripciones que no caben en ventanas de 4K-8K.
-- Evaluacion y benchmarking local: al ser Q8_0 casi indistinguible de BF16, sirve como referencia de calidad para comparar cuantizaciones menores (Q4_K_M, IQ4_XS) en la misma maquina.
-- Educacion e investigacion: reproducir experimentos de prompting y evaluacion en hardware de consumo sin depender de APIs.
+- Asistente conversacional local: desplegado con Ollama o LM Studio en un portátil con 8-16 GB de RAM/VRAM usando Q4_K_M o Q5_K_M, el modelo gestiona conversaciones multi-turno con la plantilla Mistral y hasta 32K tokens de contexto.
+- Generación de código en editor local: integrado vía llama.cpp o extensiones tipo Continue/Open WebUI, el modelo completa fragmentos de código Python y otros lenguajes; la calibración con instrucciones de código ayuda a mantener calidad tras la cuantización.
+- Automatización con tool calling: el formato `[AVAILABLE_TOOLS]`/`[TOOL_CALLS]` permite construir agentes que invocan funciones locales (consultas a bases de datos, APIs internas) sin salida a internet, útil en entornos con requisitos de privacidad.
+- Análisis de documentos largos: con 32K tokens de contexto, se pueden resumir o extraer información de contratos, informes o transcripciones de hasta ~24.000 palabras en una sola pasada.
+- Prototipado de chatbots de atención al cliente: para pruebas de concepto en las que no se quiere depender de APIs de pago, el modelo ofrece respuestas coherentes en castellano e inglés (siempre que el modelo base los soporte) con coste cero por token.
+- Educación y tutoría matemática: la calibración con GSM8K favorece la resolución paso a paso de problemas aritméticos, útil en aplicaciones de apoyo al estudio offline.
+- Evaluación comparativa de cuantizaciones: el repositorio incluye cuatro niveles (Q8_0 a Q4_K_M), lo que permite medir la degradación de calidad frente al modelo base en tareas concretas antes de elegir el nivel de compresión para producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni metricas comparativas; solo menciona la etiqueta `eval-results` sin aportar cifras.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona la etiqueta `eval-results` y describe el corpus de calibración, pero no incluye tablas con métricas (MMLU, HumanEval, GSM8K, etc.) para las cuantizaciones publicadas.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para Q8_0: aproximadamente 9,4 GB minimos segun la model card (7,70 GB de fichero mas margen para cache KV).
-- GPU recomendadas: cualquier GPU con >=10-12 GB de VRAM para offload completo, como RTX 3080 12GB, RTX 4070 Ti, RTX 4080, RTX 4090, A10, L4, A100 o H100.
-- Cabe en GPU de consumo: si, en RTX 3090/4090 (24 GB) con holgura y en modelos de 12-16 GB con contexto reducido; en GPUs de 8 GB requiere offload parcial a RAM.
-- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), Ollama, LM Studio, Jan, KoboldCpp, Open WebUI y llama-swap.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia (modelo de 7,24B parámetros):
+  - Q8_0: ~7,7 GB de pesos; ~9-10 GB de VRAM con overhead de contexto.
+  - Q6_K: ~5,9 GB de pesos; ~7-8 GB de VRAM.
+  - Q5_K_M: ~5,1 GB de pesos; ~6-7 GB de VRAM.
+  - Q4_K_M: ~4,4 GB de pesos; ~5-6 GB de VRAM.
+- GPU recomendadas: A100, H100 o L40S para servidores; RTX 4090, RTX 4080, RTX 3090 para estaciones de trabajo; RTX 4070/4060 Ti (16 GB) o RTX 3060 (12 GB) para uso en consumo.
+- Cabe en GPU de consumo: sí, desde 8 GB de VRAM con Q4_K_M; con Q8_0 se recomienda al menos 10-12 GB.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI; también es compatible con endpoints (etiqueta `endpoints_compatible`) y con la librería `transformers` para el modelo base.
+- Latencia y throughput estimados: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato GGUF | Notas |
 |---|---|---|---|---|---|
-| Mistral-7B-Instruct-v0.2 (esta cuantizacion, Q8_0) | 7,24B | 32.768 | Apache 2.0 | GGUF | Cuantizacion de tercero (ggufvault) |
-| mistralai/Mistral-7B-Instruct-v0.2 (original) | 7,24B | 32.768 | Apache 2.0 | safetensors | Referencia canonica en BF16 |
-| Mistral-7B-Instruct-v0.3 | 7,24B | 32.768 | Apache 2.0 | safetensors, GGUF | Version posterior con tokenizer v3 y tool calling mejorado |
-| Llama 3.1 8B Instruct | 8,03B | 131.072 | Llama 3.1 Community License | safetensors, GGUF | Contexto mucho mayor, licencia no Apache |
-
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada para cuantificar diferencias de calidad entre estas opciones.
+| ggufvault/Mistral-7B-Instruct-v0.2-GGUF (esta ficha) | 7,24B | 32.768 | Apache 2.0 | Sí (Q8_0, Q6_K, Q5_K_M, Q4_K_M) | Cuantización con calibración híbrida bartowski_v6 |
+| mistralai/Mistral-7B-Instruct-v0.2 (base) | 7,24B | 32.768 | Apache 2.0 | No (safetensors/PyTorch) | Modelo original; requiere cuantizar para uso local |
+| Mistral-7B-Instruct-v0.3 | 7,24B | 32.768 | Apache 2.0 | Disponible en terceros | Añade soporte de tool calling nativo y tokenizador v3 |
+| Llama 3.1 8B Instruct | 8B | 131.072 | Llama 3.1 Community License | Disponible en terceros | Contexto mucho mayor; licencia con restricciones comerciales |
 
 ## Limitaciones y advertencias
 
-- Alucinacion: como todo LLM de 7B, puede generar afirmaciones plausibles pero falsas, especialmente en tareas de conocimiento factual o matematicas complejas.
-- Sesgos: no se documentan en la informacion disponible; el modelo base hereda los sesgos de sus datos de entrenamiento, no auditados aqui.
-- Idiomas: no se especifican los idiomas soportados; el rendimiento fuera del ingles y lenguas principales puede degradarse.
-- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar que la cuantizacion de tercero respeta los terminos del modelo base; el autor no aporta garantias adicionales.
-- Integridad del artefacto: al ser una publicacion de un usuario no oficial (0 descargas, 0 likes), se recomienda validar el hash del fichero GGUF y comparar con la conversion oficial de Mistral AI o de ggml-org antes de usarlo en produccion.
-- Fichero unico: solo se publica Q8_0; no hay variantes menores para hardware limitado, pese a que la model card las menciona.
-- Contexto: aunque se declaran 32.768 tokens, el rendimiento efectivo en contextos muy largos puede degradarse; la model card sugiere `-c 16384` en algunos ejemplos.
-- Tool calling: requiere `--jinja` en llama-server y el formato de prompt exacto; pequenas desviaciones rompen la invocacion.
+- Sesgos conocidos: no se documentan en la información proporcionada; al tratarse de un modelo base de 7B entrenado con datos web, es esperable sesgo de género, origen y sesgo cultural occidental, pero no hay datos concretos en esta ficha.
+- Riesgo de alucinación: presente, como en cualquier LLM de 7B; la cuantización Q4_K_M puede incrementar ligeramente la tasa de errores frente a Q8_0.
+- Limitaciones de contexto e idioma: el contexto es de 32.768 tokens, pero no hay información sobre idiomas soportados ni evaluación multilingüe en este repositorio.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución; conviene conservar el aviso de licencia y la referencia al modelo base `mistralai/Mistral-7B-Instruct-v0.2`.
+- Caveats para producción: las cuantizaciones K-Quants estáticas pueden degradar tareas sensibles (matemáticas complejas, código de baja frecuencia) más que las iQuants; se recomienda validar con un conjunto propio antes de desplegar. El repositorio ocupa 23,4 GB, por lo que conviene descargar solo el fichero de la cuantización deseada. La plantilla de chat debe usarse con `--jinja` en llama.cpp para respetar el formato Mistral y el soporte de tool calling.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/ggufvault/Mistral-7B-Instruct-v0.2-GGUF
 - Modelo base: https://huggingface.co/mistralai/Mistral-7B-Instruct-v0.2
-- Perfil del cuantizador: https://huggingface.co/ggufvault
+- Repositorio de iQuants: https://huggingface.co/ggufvault/Mistral-7B-Instruct-v0.2-i1-GGUF
+- Perfil del autor: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Matriz de funcionalidades de cuantizacion de llama.cpp: https://github.com/ggml-org/llama.cpp/wiki/Feature-matrix
+- Dataset de calibración Bartowski: https://huggingface.co/datasets/bartowski/calibration_datav5
+- OpenHermes-2.5: https://huggingface.co/datasets/teknium/OpenHermes-2.5
+- GSM8K: https://huggingface.co/datasets/openai/gsm8k
+- Python code instructions: https://huggingface.co/datasets/iamtarun/python_code_instructions_18k_alpaca

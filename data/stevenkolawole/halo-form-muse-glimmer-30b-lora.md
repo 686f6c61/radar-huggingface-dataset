@@ -2,89 +2,105 @@
 
 ## Resumen
 
-Halo-form-muse-glimmer-30b-lora es un adaptador LoRA de rango 64 y alpha 128 desarrollado por el usuario stevenkolawole para el modelo base meta-models/Muse-Glimmer-30B, un transformer de 30.000 millones de parametros. El adaptador se entrena para una tarea muy concreta: escribir programas validos en FORM, el sistema de algebra simbolica de uso extendido en fisica teorica y computacion simbolica. Forma parte de la competicion Halo de White Circle, en la pista de post-entrenamiento ft-meta.
+`stevenkolawole/halo-form-muse-glimmer-30b-lora` es un adaptador LoRA de rango 64 y alpha 128 entrenado sobre el modelo base `meta-models/Muse-Glimmer-30B` (30.000 millones de parametros). Su proposito es especializar al modelo en la escritura de programas en FORM, un lenguaje de algebra simbolica, mediante fine-tuning supervisado (SFT) con una guia de escritura de FORM de aproximadamente 2.800 palabras que debe colocarse en el system prompt.
 
-La relevancia del adaptador es acotada pero clara: demuestra que un ajuste fino ligero sobre un modelo generalista mejora de forma medible la generacion de codigo en un DSL (lenguaje especifico de dominio) poco representado en los corpus de preentrenamiento. Segun la model card, el adaptador eleva la tasa de exito en un intento sobre las 727 tareas publicas de FORM del 76,0 % del modelo base al 81,6 %, una mejora emparejada de 5,6 puntos con intervalo de confianza del 95 % entre +3,6 y +7,8.
+El adaptador se entrena con datos del dataset `stevenkolawole/halo-form-sft-muse-glimmer-30b` (4.644 filas: 2.200 respuestas FORM correctas y 2.444 filas de replay general) y se publica como parte de la competicion Halo (track `ft-meta`). Es relevante porque demuestra una mejora medible de +5,6 puntos en FORM-bench (del 76,0% al 81,6% con la guia en el prompt) manteniendo practicamente intactas las capacidades generales del modelo base en MATH Level 5, MMLU-Pro, BFCL v3 e IFEval.
 
-El adaptador es pequeno (el repositorio ocupa 0,8 GB, coherente con pesos LoRA en safetensors) y se distribuye con licencia Apache 2.0. No se publican datos sobre idiomas soportados, pipeline ni resultados de benchmarks generales, por lo que su evaluacion debe limitarse al dominio FORM y al modelo base sobre el que se aplica.
+El repositorio ocupa 0,8 GB y contiene unicamente los pesos del adaptador en formato safetensors gestionados con la libreria PEFT, por lo que requiere cargar el modelo base y fusionar el adaptador para su uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer meta-models/Muse-Glimmer-30B; rango 64, alpha 128, proyecciones de atencion y MLP |
-| Parametros totales | No disponible (adaptador LoRA; el modelo base tiene 30.000 millones) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
+| Arquitectura | Adaptador LoRA (rank 64, alpha 128) sobre proyecciones de atencion y MLP del modelo base Muse-Glimmer-30B |
+| Parametros totales | No disponible (el adaptador se aplica sobre un modelo base de 30.000 millones de parametros) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (la evaluacion usa hasta 16.384 tokens nuevos de generacion) |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | Safetensors (adaptador PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 64 y alpha 128 aplicado sobre las proyecciones de atencion y MLP del modelo base Muse-Glimmer-30B (revision 1297fd7dfeac4598948a5d15886968435c81c2b7). Se entreno con el entrenador SFT de Halo (scripts/training/sft.py) sobre el dataset stevenkolawole/halo-form-sft-muse-glimmer-30b, compuesto por 4.644 filas: 2.200 filas de FORM verificadas ejecutando el propio interprete de FORM y 2.444 filas de replay. La configuracion preveia 2 epocas con semilla 0; el checkpoint publicado corresponde al paso 240.
+El adaptador es un LoRA de rango 64 y alpha 128 aplicado a las proyecciones de atencion y MLP del modelo base `meta-models/Muse-Glimmer-30B`, un transformer de 30.000 millones de parametros. No se modifica la arquitectura del modelo base; el adaptador anade matrices de bajo rango que se fusionan con los pesos originales en el momento de la inferencia.
 
-La innovacion metodologica principal es la verificacion por ejecucion: las muestras de FORM se validan ejecutandolas en el sistema simbolico antes de incorporarlas al entrenamiento, lo que reduce el ruido de etiquetas en una tarea donde la correccion sintactica y semantica es binaria. No se documentan tecnicas de RLHF, DPO ni decodificacion especulativa en la informacion disponible.
+El entrenamiento es SFT con el trainer de Halo (semilla 0) sobre el dataset `stevenkolawole/halo-form-sft-muse-glimmer-30b`, compuesto por 4.644 filas: 2.200 respuestas FORM que se ejecutaron correctamente y 2.444 filas de replay general para preservar capacidades. El checkpoint publicado corresponde al paso 240 (epoca 0,84 de las 2 epocas planificadas, 570 pasos en total), que fue el ultimo guardado por la ejecucion. El adaptador se entrena con una guia de FORM en el system prompt y debe usarse con esa misma guia (`long_guide.md`, ~2.800 palabras). No se menciona RLHF ni DPO en la informacion disponible.
 
 ## Capacidades
 
-- Generacion de programas en FORM, el sistema de algebra simbolica, incluyendo sintaxis, declaraciones y construcciones propias del lenguaje.
-- Correccion iterativa ante mensajes de error de FORM: la evaluacion con hasta un mensaje de error por intento alcanza el 91,2 % de exito.
-- Razonamiento de tipo codigo sobre un DSL de dominio especifico, con respuestas de aproximadamente 1.716 tokens en la primera respuesta (frente a 1.788 del modelo base).
-- Capacidades heredadas del modelo base Muse-Glimmer-30B, no documentadas en la model card de este adaptador.
-- Soporte de tool calling, agentes, vision o audio: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Generacion de programas en FORM, lenguaje de algebra simbolica, con una guia de escritura de ~2.800 palabras en el system prompt.
+- Razonamiento matematico y simbolico: MATH Level 5 con 94,2% frente al 96,4% del modelo base.
+- Conocimiento general: MMLU-Pro con 77,2% frente al 77,8% del modelo base.
+- Tool calling / function calling: BFCL v3 con 85,0%, identico al modelo base.
+- Seguimiento de instrucciones: IFEval con 94,6% frente al 93,8% del modelo base.
+- Generacion de texto general mediante las filas de replay incluidas en el entrenamiento.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- No se documentan capacidades de vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Generacion asistida de programas FORM en fisica teorica: el adaptador escribe codigo simbolico para calculos de teorias de campos, amplitudes o algebra de Dirac, tarea donde el modelo base falla con mas frecuencia y donde la verificacion por ejecucion del dataset de entrenamiento aporta senal de calidad.
-- Migracion de cuadernos y scripts a FORM: dado un fragmento de codigo o una expresion matematica, el adaptador produce la version equivalente en FORM, reduciendo el trabajo manual de traduccion de sintaxis.
-- Correccion automatica de errores de compilacion en FORM: con el mensaje de error del interprete como contexto, el adaptador repara el programa, aprovechando el entrenamiento con hasta un intento de correccion (91,2 % de exito en la evaluacion).
-- Docencia y formacion en computacion simbolica: generacion de ejemplos resueltos y ejercicios en FORM para cursos de fisica o matematicas computacionales, con la ventaja de que los programas se pueden ejecutar y validar.
-- Automatizacion de pipelines de calculo simbolico: integracion del adaptador en un flujo que genere el programa FORM, lo ejecute y, si falla, reintente con el mensaje de error, usando el modelo como generador de primer borrador.
-- Investigacion en post-entrenamiento para DSL: el adaptador y su configuracion (rama ft-meta del repositorio halo) sirven como referencia reproducible para ajustar modelos generalistas a lenguajes de dominio especifico con verificacion por ejecucion.
+- Generacion automatica de programas FORM: el adaptador escribe programas FORM a partir de una descripcion en lenguaje natural, usando la guia `long_guide.md` en el system prompt. Es adecuado porque el entrenamiento se hizo especificamente con esa guia y el resultado en FORM-bench lo respalda (81,6% con guia).
+- Asistencia en algebra simbolica para investigacion: integrado en un pipeline que traduce problemas matematicos a FORM y los ejecuta con el checker FORM 5.0.2, aprovechando la mejora de +5,6 puntos sobre el modelo base.
+- Evaluacion y benchmarking de modelos en tareas de lenguajes formales: el adaptador sirve como referencia reproducible para comparar el efecto del fine-tuning LoRA sobre un modelo de 30B en una tarea de dominio especifico.
+- Correccion iterativa de programas FORM: con hasta un mensaje de error de FORM por intento, el modelo resuelve el 91,2% de las tareas, lo que lo hace util en bucles de correccion automatica con feedback del interprete.
+- Sistemas de agentes con tool calling: mantiene el 85,0% en BFCL v3, por lo que puede integrarse en agentes que combinen generacion de codigo simbolico con llamadas a herramientas.
+- Generacion de codigo general y matematicas en produccion: las filas de replay general preservan MATH Level 5 (94,2%) y MMLU-Pro (77,2%), permitiendo usarlo en tareas generales sin degradacion significativa.
+- Despliegue con vLLM: la evaluacion oficial usa vLLM 0.32 con temperatura 1,0 y hasta 16.384 tokens nuevos, lo que indica que el adaptador fusionado es compatible con servidores de inferencia de alto rendimiento.
 
 ## Benchmarks y rendimiento
 
-| Modelo | Exito en un intento (727 tareas publicas de FORM, con guia) | Tokens por primera respuesta |
-|---|---|---|
-| Muse Glimmer 30B tal como se publico | 76,0 % | 1.788 |
-| Este adaptador (paso 240) | 81,6 % (mejora emparejada +5,6 puntos; IC 95 % +3,6 a +7,8) | 1.716 |
+Resultados en FORM-bench (727 tareas publicas, checker FORM 5.0.2):
 
-La evaluacion usa 3 intentos muestreados por tarea (2.181 respuestas) con la temperatura del codigo de evaluacion. Permitiendo hasta un mensaje de error de FORM por intento, el exito alcanza el 91,2 %. No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Modelo | Sin guia | Guia en el prompt | Adaptador + guia |
+|---|---|---|---|
+| Muse Glimmer 30B | 29,2% (1 intento por tarea) | 76,0% (3 intentos por tarea) | 81,6% (3 intentos por tarea) |
+
+La mejora del adaptador sobre el modelo base con guia es de +5,6 puntos (IC 95% emparejado: +3,6 a +7,8). Los tokens por primera respuesta bajan de 1.788 a 1.716. Con hasta un mensaje de error de FORM por intento, la tasa de resolucion alcanza el 91,2%.
+
+Comparacion de capacidades generales (adaptador frente al modelo base):
+
+| Benchmark | Adaptador | Modelo base |
+|---|---|---|
+| MATH Level 5 | 94,2% | 96,4% |
+| MMLU-Pro | 77,2% | 77,8% |
+| BFCL v3 | 85,0% | 85,0% |
+| IFEval | 94,6% | 93,8% |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador anade una fraccion pequena sobre el modelo base de 30.000 millones de parametros; en precision de 16 bits el modelo base requiere del orden de 60 GB de VRAM, y en cuantizacion de 4 bits alrededor de 16-18 GB, aunque estas cifras no se confirman en la informacion proporcionada.
-- GPU recomendadas: para el modelo base en 16 bits, A100 80 GB o H100; para cuantizacion de 4 bits, RTX 4090 (24 GB) o A6000 (48 GB) podrian ser suficientes, sin datos oficiales.
-- Cabe en GPU de consumo: probablemente en RTX 4090 con cuantizacion de 4 bits del modelo base, no confirmado.
-- Opciones de despliegue: el adaptador es PEFT, por lo que se carga con la libreria peft sobre el modelo base; el despliegue en vLLM, llama.cpp, Ollama o TGI no esta documentado en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Al tratarse de un adaptador sobre un modelo de 30.000 millones de parametros, la VRAM depende del modelo base y de su cuantizacion.
+- GPU recomendadas: no disponibles. La evaluacion oficial se ejecuta con vLLM 0.32, lo que requiere GPUs de datacenter (A100, H100 o similares) para el modelo base de 30B.
+- Encaje en GPU de consumo: no disponible. Un modelo de 30B en precision completa no cabe en GPU de consumo; con cuantizacion de 4 bits podria requerir del orden de 16-20 GB, pero no se confirma en la informacion.
+- Opciones de despliegue: vLLM 0.32 (usado en la evaluacion oficial), PEFT para cargar y fusionar el adaptador (`runs/form_guide/lora_merge.py`). No se documentan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. Se conoce que el adaptador reduce los tokens por primera respuesta de 1.788 a 1.716 en FORM-bench.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en FORM | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | FORM-bench (con guia) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este adaptador (LoRA sobre Muse-Glimmer-30B) | 30.000 millones (base) + LoRA r=64 | No disponible | 81,6 % en un intento | Apache 2.0 | Hugging Face |
-| Muse Glimmer 30B sin ajustar | 30.000 millones | No disponible | 76,0 % en un intento | No disponible | Modelo base referenciado |
-| Alternativas de ajuste para FORM | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Este adaptador (sobre Muse Glimmer 30B) | 30B (base) + LoRA r64 | No disponible | 81,6% | Apache 2.0 | Hugging Face |
+| Muse Glimmer 30B (base) | 30B | No disponible | 76,0% | No disponible | Hugging Face |
+| Otros adaptadores comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de informacion sobre otros adaptadores o modelos comparables en la misma tarea dentro de la informacion proporcionada.
+No se dispone de informacion sobre modelos alternativos de la misma categoria en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El adaptador solo es valido junto con el modelo base meta-models/Muse-Glimmer-30B en la revision 1297fd7dfeac4598948a5d15886968435c81c2b7; cargarlo sobre otra revision puede degradar el rendimiento.
-- El dominio esta restringido a FORM; no hay evidencia de que mejore tareas generales de codigo o razonamiento, y podria incluso degradarlas ligeramente al estar especializado.
-- La evaluacion se limita a 727 tareas publicas de FORM; el rendimiento en tareas privadas o distribuciones distintas no esta medido.
-- El checkpoint publicado es el paso 240 de un plan de 2 epocas, por lo que no es necesariamente el punto optimo de entrenamiento.
-- No se documentan sesgos, riesgos de alucinacion fuera del dominio FORM ni limitaciones de idioma; el modelo puede generar programas FORM sintacticamente plausibles pero incorrectos, por lo que se recomienda ejecutar y validar cada salida.
-- La licencia Apache 2.0 del adaptador no exime de comprobar las condiciones del modelo base y del interprete de FORM utilizados en produccion.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
+- El adaptador esta entrenado con una guia de FORM de ~2.800 palabras en el system prompt y debe usarse con esa guia; sin ella el rendimiento puede degradarse.
+- Ligera degradacion en MATH Level 5 (94,2% frente a 96,4%) y MMLU-Pro (77,2% frente a 77,8%) respecto al modelo base.
+- El checkpoint publicado corresponde al paso 240 (epoca 0,84 de 2 planificadas), es decir, un entrenamiento incompleto respecto al plan original de 570 pasos.
+- Riesgo de alucinacion en programas FORM: la tasa de resolucion sin feedback de error es del 81,6%; con un mensaje de error por intento sube al 91,2%, lo que indica que una parte de las generaciones iniciales no es correcta.
+- Restricciones de licencia: Apache 2.0 para el adaptador; la licencia del modelo base `meta-models/Muse-Glimmer-30B` no se detalla en la informacion disponible y debe verificarse antes de uso comercial.
+- Idiomas soportados no documentados; no se garantiza un comportamiento multilingue.
+- Requiere fusionar el adaptador con el modelo base antes de servir en produccion, lo que anade un paso de preparacion.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/stevenkolawole/halo-form-muse-glimmer-30b-lora
+- Repositorio Hugging Face: https://huggingface.co/stevenkolawole/halo-form-muse-glimmer-30b-lora
+- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-30B
 - Dataset de entrenamiento: https://huggingface.co/datasets/stevenkolawole/halo-form-sft-muse-glimmer-30b
-- Repositorio de codigo (rama ft-meta): https://github.com/stevenkolawole/halo
-- Modelo base: meta-models/Muse-Glimmer-30B (referenciado en la model card; no se proporciona URL directa)
+- Dataset FORM-bench: https://huggingface.co/datasets/rakab/FORM-bench
+- Writeup del proyecto: https://huggingface.co/spaces/stevenkolawole/halo-writeup
+- Guia de escritura de FORM: https://github.com/stevenkolawole/halo/blob/ft-meta/runs/form_test/guides/long_guide.md
+- Repositorio de codigo (rama `ft-meta`): https://github.com/stevenkolawole/halo

@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "Andreansyah12/indobert-easycash-sentimen",
+  "slug": "andreansyah12-indobert-easycash-sentimen",
+  "author": "Andreansyah12",
+  "url": "https://huggingface.co/Andreansyah12/indobert-easycash-sentimen",
+  "created_at": "2026-12-17T04:53:04.000Z",
+  "updated_at": "2026-12-17T04:59:11.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "bert",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 124442882,
+  "parameters_human": "124.4M",
+  "storage_bytes": 497795072,
+  "storage_human": "498 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

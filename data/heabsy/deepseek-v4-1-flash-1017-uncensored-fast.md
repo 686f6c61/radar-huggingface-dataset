@@ -2,85 +2,81 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1017-Uncensored-Fast es un ajuste fino (fine-tune) del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1017, publicado por el usuario heabsy en Hugging Face. El modelo se presenta como una variante "uncensored" orientada a razonamiento, con soporte multimodal de entrada imagen-texto, tool calling y contexto largo. El pipeline declarado es image-text-to-text, lo que indica que acepta imágenes además de texto como entrada.
+DeepSeek-V4.1-Flash-1017-Uncensored-Fast es un ajuste fino (finetune) del modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1017`, publicado por el usuario heabsy en Hugging Face. La ficha del modelo lo etiqueta como una variante "uncensored" orientada a razonamiento, con soporte de tool calling y contexto largo, y con pipeline declarado `image-text-to-text`, lo que indica capacidad de entrada multimodal (imagen y texto). El autor no publica detalles sobre el proceso de ajuste, los datos utilizados ni los cambios concretos respecto al modelo base.
 
-El modelo se distribuye bajo una licencia propia del autor (heabsy-model-license) y declara soporte de inglés y multilingüe. La model card está construida casi íntegramente con HTML y CSS de presentación, con muy poca información técnica verificable: no se detallan el número de parámetros, la longitud de contexto concreta, la composición del dataset de ajuste ni los resultados de evaluación.
+El modelo hereda la base arquitectonica y de entrenamiento de DeepSeek-V4.1-Flash-1017, pero la informacion disponible en la model card es muy limitada: no se especifican parametros, longitud de contexto, tipos de cuantizacion ni resultados de benchmarks. La relevancia de esta ficha radica en documentar lo que si se conoce (licencia, idiomas, pipeline, base model) y senalar explicitamente las lagunas de informacion, que son numerosas.
 
-La relevancia de esta ficha es limitada y debe interpretarse con cautela: se trata de una publicación con cero descargas y cero likes en el momento de la consulta, sin benchmarks publicados y con un modelo base cuya información tampoco se detalla en los datos disponibles. Cualquier evaluación de producción debería partir de una validación empírica propia y de la revisión del fichero LICENSE.md antes de su uso.
+Se trata de un modelo con 0 descargas y 0 likes en el momento de la consulta, creado en noviembre de 2026 y actualizado en diciembre de 2026. La licencia es `heabsy-model-license` (licencia propia del autor, enlazada a un archivo LICENSE.md), lo que introduce incertidumbre sobre las condiciones de uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base DeepSeek-V4.1-Flash-1017; arquitectura concreta no especificada en la información proporcionada) |
+| Arquitectura | no disponible (hereda la del modelo base DeepSeek-V4.1-Flash-1017; no se detalla en la model card) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (etiquetado como "long-context" en los tags, sin cifra concreta) |
+| Longitud de contexto | no disponible (la etiqueta `long-context` sugiere contexto extendido, pero no se indica la cifra) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | en, multilingual |
-| Licencia | heabsy-model-license (license: other, con enlace a LICENSE.md) |
+| Licencia | heabsy-model-license (licencia propia; enlace a LICENSE.md) |
 | Formato de pesos | no disponible |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo. Se sabe que es un fine-tune del modelo deepseek-ai/DeepSeek-V4.1-Flash-1017 y que el pipeline declarado es image-text-to-text, por lo que el modelo base incorpora capacidades multimodales de entrada (imagen y texto). Los tags indican soporte de razonamiento, tool calling y contexto largo, pero no se especifica si la arquitectura es un transformer denso, un mixture of experts (MoE) o un diseño híbrido.
+La model card no describe la arquitectura del modelo. Por el pipeline declarado (`image-text-to-text`) y las etiquetas (`reasoning`, `tool-calling`, `long-context`), se infiere que el modelo base DeepSeek-V4.1-Flash-1017 es un modelo multimodal de tipo transformer con capacidades de razonamiento y llamada a herramientas, pero no se aportan datos sobre numero de capas, dimensiones, mecanismo de atencion ni si emplea arquitectura MoE.
 
-Tampoco se documentan los datos de entrenamiento del ajuste fino: no se indica el número de tokens utilizados, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO u otras etapas de alineación. El calificativo "Uncensored" sugiere que el ajuste busca reducir los rechazos y filtros de seguridad del modelo base, pero no se aporta metodología ni ejemplos de evaluación que lo respalden. La model card no incluye innovaciones técnicas destacables descritas de forma explícita.
+Tampoco se documenta el proceso de entrenamiento: no hay informacion sobre el numero de tokens, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otras. La etiqueta `uncensored` sugiere que el ajuste fino relajo las restricciones de seguridad del modelo base, pero el autor no describe la metodologia ni los datos empleados para ello. No se mencionan innovaciones tecnicas concretas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: el modelo se etiqueta como "reasoning", lo que indica que está orientado a tareas que requieren cadenas de razonamiento.
-- Entrada multimodal imagen-texto: el pipeline image-text-to-text implica que acepta imágenes junto con texto como entrada.
-- Tool calling / function calling: declarado explícitamente en los tags del modelo.
-- Contexto largo: etiquetado como "long-context", aunque sin cifra concreta de ventana disponible.
-- Multilingüe: declara soporte de inglés y otros idiomas bajo la etiqueta "multilingual".
-- Modo "uncensored": el ajuste busca reducir los filtros de seguridad y los rechazos del modelo base, según el nombre y los tags.
-- No se documentan capacidades de audio, ni modo "thinking" explícito, ni otras capacidades especiales en la información proporcionada.
+- Generacion de texto y razonamiento (etiqueta `reasoning`).
+- Entrada multimodal imagen-texto (pipeline `image-text-to-text`).
+- Soporte de tool calling / function calling (etiqueta `tool-calling`).
+- Contexto largo (etiqueta `long-context`, sin cifra concreta).
+- Capacidades multilingues (etiqueta `multilingual`, con ingles como idioma principal declarado).
+- Variante "uncensored": el autor indica que se han relajado las restricciones de contenido, aunque no se detalla el alcance.
+- No se documentan capacidades de agentes, multi-step reasoning, modo thinking, audio ni otras funciones especiales.
 
 ## Casos de uso
 
-- Asistencia técnica con documentos e imágenes: el modelo puede recibir capturas de pantalla, diagramas o documentación escaneada junto con la consulta del usuario y generar respuestas contextualizadas, aprovechando su pipeline image-text-to-text.
-- Automatización de agentes con tool calling: al declarar soporte de function calling, puede integrarse en flujos de agente que consulten APIs, bases de datos o servicios externos y encadenen varias llamadas para resolver una tarea.
-- Análisis de razonamiento sobre textos largos: la etiqueta de contexto largo permite procesar informes, contratos o expedientes extensos en una sola pasada, aunque la longitud exacta debe validarse empíricamente.
-- Generación de contenido multilingüe: el soporte declarado de varios idiomas permite redactar y traducir contenido en inglés y otras lenguas, con revisión humana obligatoria por la falta de benchmarks.
-- Prototipado de investigación sobre modelos sin censura: útil para estudiar el comportamiento de modelos con filtros de seguridad reducidos en entornos controlados, siempre que se cumplan las restricciones de la licencia.
-- Extracción de información de imágenes y documentos: combinación de OCR implícito y razonamiento para estructurar datos a partir de capturas o formularios, sujeto a validación previa.
-- Evaluación comparativa de fine-tunes: como variante de un modelo base conocido, puede servir para experimentos de ablación sobre el efecto del ajuste fino en tareas de razonamiento y tool calling.
+- Asistente multimodal para analisis de imagenes: el pipeline `image-text-to-text` permite recibir una imagen junto con una pregunta en texto y generar una respuesta descriptiva o analitica, util en tareas de documentacion visual o accesibilidad.
+- Generacion de codigo con tool calling: la etiqueta `tool-calling` sugiere que el modelo puede invocar funciones externas, lo que lo hace apto para integrarse en pipelines de desarrollo asistido por IA donde se necesite ejecutar herramientas.
+- Razonamiento sobre documentos extensos: la etiqueta `long-context` indica que el modelo esta pensado para manejar entradas largas, adecuado para resumen y extraccion de informacion de documentos extensos.
+- Chat multilingue: el soporte `multilingual` permite atender conversaciones en varios idiomas, aunque el ingles es el idioma principal declarado.
+- Experimentacion con modelos sin censura: para investigadores que necesitan evaluar el comportamiento de modelos con restricciones de seguridad relajadas en entornos controlados.
+- Prototipado de agentes con herramientas: combinando tool calling y contexto largo, puede usarse como base para agentes que consultan APIs o bases de datos en tareas de varios pasos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al no conocerse el número de parámetros del modelo.
-- GPU recomendadas: no disponible por la misma razón; dependerá del tamaño real del modelo base DeepSeek-V4.1-Flash-1017.
-- Compatibilidad con GPU de consumo: no determinable sin conocer el tamaño y las cuantizaciones disponibles.
-- Opciones de despliegue: no se especifican en la model card; el campo `inference: false` indica que el autor no declara soporte de inferencia gestionada en Hugging Face. Habría que verificar la compatibilidad con vLLM, llama.cpp, Ollama o TGI una vez conocidos los formatos de pesos.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible (no se conocen los parametros del modelo).
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: la model card indica `inference: false`, por lo que no se garantiza soporte de inferencia directa en la plataforma; no se especifican frameworks compatibles (vLLM, llama.cpp, Ollama, TGI, etc.).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+No se dispone de datos suficientes para comparar este modelo con alternativas de la misma categoria, ya que no se conocen sus parametros, contexto ni rendimiento. La unica referencia es el modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1017`, del cual este es un finetune, pero tampoco se aportan especificaciones de ese modelo base en la informacion disponible.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| heabsy/DeepSeek-V4.1-Flash-1017-Uncensored-Fast | no disponible | no disponible (long-context) | heabsy-model-license | Hugging Face, 0 descargas | Fine-tune uncensored multimodal |
-| deepseek-ai/DeepSeek-V4.1-Flash-1017 (modelo base) | no disponible | no disponible | no disponible en la información proporcionada | Hugging Face | Modelo original sobre el que se ajusta |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de modelos comparables en la información proporcionada |
+| heabsy/DeepSeek-V4.1-Flash-1017-Uncensored-Fast | no disponible | no disponible | no disponible | heabsy-model-license | Hugging Face (0 descargas) |
+| deepseek-ai/DeepSeek-V4.1-Flash-1017 (base) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks publicados: no hay evidencia cuantitativa de rendimiento en MMLU, HumanEval, GSM8K ni otras tareas estándar.
-- Riesgo elevado de alucinación: sin datos de evaluación ni de alineación documentada, la fiabilidad factual no está garantizada.
-- Naturaleza "uncensored": el ajuste reduce los filtros de seguridad, lo que aumenta el riesgo de generar contenido inapropiado, dañino o no conforme a políticas de uso en producción.
-- Licencia no estándar: la heabsy-model-license debe revisarse en LICENSE.md antes de cualquier uso comercial; no se confirma que permita uso comercial.
-- Idiomas: aunque declara "multilingual", no se especifica la cobertura real ni la calidad por idioma; el castellano no está confirmado explícitamente.
-- Contexto largo sin cifra: la etiqueta "long-context" no viene acompañada de la longitud máxima verificable, lo que impide dimensionar infraestructura.
-- Cero tracción comunitaria: 0 descargas y 0 likes en el momento de la consulta, sin issues ni discusiones que permitan validar el modelo.
-- Modelo base poco documentado en la información disponible: se desconoce el tamaño, la arquitectura y el contexto reales, lo que impide estimar requisitos de hardware.
-- Campo `inference: false`: no hay soporte de inferencia declarado en Hugging Face, por lo que el despliegue corre por cuenta del usuario.
+- Sesgos conocidos: no documentados; al ser un finetune "uncensored", es probable que se hayan relajado filtros de seguridad, lo que puede aumentar la generacion de contenido sensible o inapropiado.
+- Riesgo de alucinacion: no evaluado; no hay benchmarks ni evaluaciones de fiabilidad.
+- Limitaciones de contexto o idioma: se declara `long-context` sin cifra concreta; el ingles es el idioma principal y el soporte multilingue no esta cuantificado.
+- Restricciones de licencia: la licencia `heabsy-model-license` es propia del autor y no se detallan sus terminos en la informacion disponible; es necesario revisar el archivo LICENSE.md antes de cualquier uso comercial.
+- Caveats para produccion: el modelo tiene 0 descargas y 0 likes, no se ha validado su calidad, y la model card no ofrece datos tecnicos verificables (parametros, contexto, cuantizacion). El campo `inference: false` indica que no esta habilitado para inferencia directa en la plataforma. No se recomienda su uso en produccion sin una evaluacion exhaustiva propia.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/heabsy/DeepSeek-V4.1-Flash-1017-Uncensored-Fast
+- Hugging Face: https://huggingface.co/heabsy/DeepSeek-V4.1-Flash-1017-Uncensored-Fast
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- Licencia del modelo: https://huggingface.co/heabsy/DeepSeek-V4.1-Flash-1017-Uncensored-Fast/blob/main/LICENSE.md
+- Licencia: https://huggingface.co/heabsy/DeepSeek-V4.1-Flash-1017-Uncensored-Fast/blob/main/LICENSE.md

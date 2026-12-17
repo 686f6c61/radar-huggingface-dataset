@@ -2,104 +2,108 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-INT4-W4A16-LowLatency es una compilación cuantizada a INT4 del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario Twu31. Su objetivo es reducir el coste de memoria y la latencia de decodificación para desplegar un modelo MoE de gran tamaño en una única GPU de 48 GB, orientado específicamente a agentes de voz y chat en streaming. Frente a otras cuantizaciones INT4 del mismo modelo base, extiende la cuantización a proyecciones adicionales (expertos compartidos, proyecciones de atención Gated DeltaNet y Qwen Sparse Attention) y mantiene la cabeza de salida en INT8.
+Qwen4-35B-A3B-INT4-W4A16-LowLatency es una cuantización de baja latencia del modelo Qwen4-35B-A3B de Qwen, publicada por el usuario Twu31 en Hugging Face. El modelo base es un transformer de tipo MoE (mezcla de expertos) con 35.000 millones de parámetros totales y 3.000 millones activos por token, orientado a generación de texto y conversación en inglés y chino. Esta variante aplica una receta de cuantización INT4 W4A16 con GPTQ y destilación consciente de cuantización (QAD) sobre los expertos enrutados y las proyecciones compartidas, con el objetivo de reducir la latencia en despliegues de agentes de voz y conversación.
 
-El modelo base es un transformer MoE con 57.331.821.203 parámetros totales según los pesos safetensors del repositorio, de los cuales una fracción reducida se activa por token (la nomenclatura A3B sugiere aproximadamente 3.000 millones de parámetros activos, aunque el dato exacto no está confirmado en la información disponible). Incorpora mecanismos de atención híbridos (Gated DeltaNet y Qwen Sparse Attention), una tabla n-gram en FP8 y una capa MTP (multi-token prediction) que permanece en BF16.
+La ficha destaca por su enfoque en latencia extrema: el autor reporta 178,4–178,5 tokens de salida por segundo por cliente único con intervalos de decodificación de 5,14–5,15 ms entre tokens sobre una RTX 6000 Ada de 48 GB, y hasta 731–733 tokens/s agregados con ocho clientes concurrentes. Incluye un kernel fusionado de HyperConnection para acelerar la decodificación de un solo token y un launcher de vLLM con configuración específica para chats cortos.
 
-La relevancia actual del checkpoint reside en su enfoque en latencia: el autor reporta 97,7 ms hasta el primer token y 6,03 ms por token en una RTX 6000 Ada con vLLM, además de una reducción del 21-28 % en la duración de turnos frente a otra compilación INT4 de referencia. Está publicado bajo licencia Apache 2.0 y soporta los runtimes vLLM y SGLang mediante el formato compressed-tensors.
+La relevancia actual radica en que demuestra que un MoE de 35B puede servirse con latencias de primera respuesta inferiores a 30 ms en P95 para conversaciones cortas, lo que lo hace viable para pipelines de voz en tiempo real sin síntesis de habla incluida. La licencia es Apache 2.0, lo que facilita su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atención híbrida (Gated DeltaNet + Qwen Sparse Attention) y capa MTP |
-| Parametros totales | 57.331.821.203 |
-| Parametros activos | aproximadamente 3.000 millones (según nomenclatura A3B; dato exacto no disponible) |
-| Longitud de contexto | 4.608 tokens en la configuración de ejemplo del autor; máximo del modelo base no disponible |
-| Tipos de cuantizacion | INT4 W4A16 (RTN G32 en expertos enrutados, GPTQ G128 en expertos compartidos y proyecciones de atención), INT8 en `lm_head`, BF16 en capa MTP, FP8 en tabla n-gram |
-| Idiomas soportados | inglés (en) y chino (zh) |
+| Arquitectura | Transformer MoE (mezcla de expertos) con HyperConnection, GDN y QSA |
+| Parametros totales | 35B (según el nombre del modelo; no verificado) |
+| Parametros activos | 3B (según el nombre del modelo; no verificado) |
+| Longitud de contexto | 1.536 tokens en el perfil de chat corto del launcher; no disponible el máximo del modelo base |
+| Tipos de cuantizacion | INT4 W4A16 (Marlin) para expertos enrutados y proyecciones compartidas; W8A16 G64/G32 para proyecciones GDN y HyperConnection; BF16 para proyecciones up y router; INT8 G128 para la cabeza de vocabulario; FP8 n-gram table en memoria host |
+| Idiomas soportados | en, zh |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors con compressed-tensors (compatible con Marlin, vLLM y SGLang) |
+| Formato de pesos | safetensors (compressed-tensors, GPTQ) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint es una cuantización post-entrenamiento del modelo Qwen4-35B-A3B, no un modelo entrenado desde cero. La arquitectura subyacente es un transformer de tipo mezcla de expertos (MoE) en el que cada capa selecciona ocho expertos enrutados por token, complementados por expertos compartidos que se ejecutan en cada paso de decodificación. Además, incorpora proyecciones de atención Gated DeltaNet (QKV/Z) y Qwen Sparse Attention (Q/K/V/O), lo que sugiere un diseño híbrido que combina mecanismos de atención lineal y atención dispersa para reducir el coste computacional en contextos largos. Dispone también de una capa MTP (multi-token prediction) que actúa como drafter para decodificación especulativa.
+El modelo base Qwen4-35B-A3B es un transformer de tipo MoE con 40 capas MoE y 30.720 matrices enrutadas. Cada token se enruta a ocho expertos (top-8 routing). La arquitectura incluye componentes adicionales denominados HyperConnection (con proyecciones down, up, gates de inyección y router), GDN (con proyecciones de entrada y salida) y QSA (proyecciones de atención). La cuantización de esta variante comprime los 10.240 expertos enrutados con INT4 G32 (grupos de 32 pesos con una escala compartida) y aplica GPTQ G32 a 220 proyecciones adicionales, incluidas las de expertos compartidos, entrada GDN y QSA.
 
-La receta de cuantización aplica INT4 RTN con granularidad de grupo 32 a los expertos enrutados, INT4 GPTQ con grupo 128 a los expertos compartidos, a las proyecciones Gated DeltaNet y a las proyecciones Qwen Sparse Attention, INT8 a la cabeza de salida y mantiene en BF16 la capa MTP y en FP8 la tabla n-gram. Según el autor, restaurar a BF16 las 30 proyecciones de salida de Gated DeltaNet mejoró la concordancia top-1 con el FP8 oficial en 0,69 puntos porcentuales. No se dispone de información sobre el dataset de entrenamiento original, el número de tokens ni si el modelo base utilizó RLHF o DPO.
+La receta de cuantización emplea destilación consciente de cuantización (QAD) para alinear las predicciones del modelo cuantizado con el modelo FP8 oficial de Qwen. El autor reporta una concordancia top-1 del 86,46% en 40 prompts fijos (7.189 de 8.315 posiciones) y del 74,71% en 900 turnos de diálogo (13.203 de 17.673 posiciones) respecto al modelo FP8. No se dispone de datos sobre el número de tokens de entrenamiento del modelo base ni sobre si se aplicó RLHF o DPO en esta variante.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y chino, orientada a chat multi-turno y agentes de voz.
-- Razonamiento de un solo paso con modo de pensamiento desactivable mediante `enable_thinking` en la plantilla de chat.
-- Decodificación especulativa opcional mediante la capa MTP (variante MTP-3 publicada aparte) para acelerar respuestas largas.
-- Servicio compatible con la API OpenAI de chat completions a través de vLLM y SGLang.
-- Ejecución en una sola GPU de 48 GB con el backend Marlin para los kernels MoE cuantizados.
-- Soporte de streaming token a token con `stream_interval` configurable.
-- Capacidades de tool calling y function calling: no confirmadas en la información disponible.
-- Capacidades de visión, audio o agentes multi-paso: no confirmadas en la información disponible.
+- Generación de texto en inglés y chino con modo de razonamiento opcional (controlado mediante `enable_thinking` en la plantilla de chat).
+- Conversación multi-turno optimizada para chats cortos con respuestas de aproximadamente 9,4 tokens de media en las evaluaciones del autor.
+- Decodificación especulativa (MTP) disponible en el modelo, aunque desactivada en el perfil de baja latencia del launcher.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües limitadas a inglés y chino según los metadatos.
+- Capacidades de visión o audio: no disponible en la información proporcionada.
+- Kernel fusionado de HyperConnection para decodificación de un solo token, con proyección y SiLU fusionadas.
 
 ## Casos de uso
 
-- Agentes de voz en tiempo real: la latencia de 97,7 ms hasta el primer token y 6,03 ms por token en una RTX 6000 Ada permite respuestas habladas con una cadencia natural, adecuada para asistentes telefónicos o interfaces de voz conversacionales.
-- Chat en streaming de baja latencia: con `stream_interval` a 1 y decodificación token a token, el modelo puede alimentar interfaces de chat que muestran la respuesta conforme se genera, reduciendo la percepción de espera.
-- Despliegue en una sola GPU de gama profesional: los 44,66 GB de pesos caben en una RTX 6000 Ada de 48 GB, lo que evita la necesidad de tensor parallelism y simplifica la infraestructura.
-- Atención al cliente automatizada en inglés y chino: el soporte bilingüe y la ventana de 4.608 tokens permiten gestionar conversaciones multi-turno con historial moderado en entornos de soporte.
-- Prototipado e investigación sobre cuantización: la disponibilidad de múltiples revisiones (G32, L38 QAD, G128 original) y de métricas de NLL y concordancia top-1 facilita estudios comparativos de técnicas de cuantización en modelos MoE.
-- Sustitución de modelos densos en pipelines existentes: al exponer una API compatible con OpenAI, puede integrarse en aplicaciones que ya consumen endpoints de chat completions sin cambios en el código cliente.
-- Evaluación de decodificación especulativa: la variante MTP-3 reduce el tiempo mediano de turnos de 256 tokens entre un 33,6 % y un 35,7 %, útil para entornos donde priman respuestas largas sobre el tiempo al primer token.
+- Agentes de voz en tiempo real: el modelo alcanza 27,01–27,23 ms en P95 hasta el primer texto visible y 95,23–95,55 ms hasta la respuesta completa en conversaciones cortas en chino, lo que permite integrarlo en pipelines de reconocimiento de voz y síntesis de habla con baja latencia percibida.
+- Atención al cliente automatizada: con 1.536 tokens de contexto en el perfil de chat corto y hasta ocho clientes concurrentes con 731–733 tokens/s agregados, es adecuado para gestionar conversaciones multi-turno breves en inglés y chino.
+- Asistentes conversacionales embebidos: el checkpoint de 44,72 GB cabe en una única GPU RTX 6000 Ada de 48 GB, lo que permite desplegar asistentes locales sin infraestructura multi-GPU.
+- Evaluación de cuantizaciones para producción: la comparación de concordancia top-1 con el modelo FP8 oficial (86,46% en prompts fijos y 74,71% en diálogos) sirve como referencia para decidir si la pérdida de precisión es aceptable en tareas de chat.
+- Generación de respuestas cortas de baja latencia: con intervalos de decodificación de 5,14–5,15 ms por token, es adecuado para aplicaciones que requieren respuestas de una o dos frases, como consultas de dominio o confirmaciones.
+- Investigación en decodificación especulativa y kernels fusionados: el repositorio incluye código nativo y un launcher de vLLM que permite reproducir las mediciones y experimentar con MTP y cachés de prefijo.
+- Despliegue con vLLM o SGLang: los tags del repositorio indican compatibilidad con ambos motores de inferencia, lo que facilita su integración en infraestructuras existentes.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Entorno |
-|---|---|---|
-| Tiempo hasta el primer token | 97,7 ms | RTX 6000 Ada 48 GB, vLLM, prompt de 1.536 tokens |
-| Tiempo por token (decodificación) | 6,03 ms/token | RTX 6000 Ada 48 GB, vLLM, respuesta fija de 64 tokens |
-| Tiempo total de turno (64 tokens) | 479 ms | RTX 6000 Ada 48 GB, vLLM |
-| Reducción de duración de turno vs. INT4 solo de expertos | 21-28 % (vLLM), 19-26 % (SGLang) | Cuatro cargas de trabajo emparejadas |
-| Mejora de concordancia top-1 vs. FP8 oficial | +0,69 puntos porcentuales | Al restaurar 30 proyecciones GDN a BF16 |
-| Reducción de tiempo mediano en turnos de 256 tokens (MTP-3) | 33,6-35,7 % | Dos ejecuciones HTTP de un solo flujo en vLLM, RTX 6000 Ada |
-| NLL objetivo (variante L38 QAD) | 2,2879 nats/token frente a 2,3061 del valor por defecto | 8.315 posiciones |
+| Metrica | Valor |
+|---|---|
+| Output tokens/s (1 cliente, RTX 6000 Ada 48 GB, vLLM, Marlin) | 178,43–178,49 |
+| Intervalo de decodificación mediano (1 cliente) | 5,14–5,15 ms |
+| First-token P95 (1 cliente) | 21,87–22,10 ms |
+| Output tokens/s (8 clientes concurrentes) | 731,48–733,82 |
+| Intervalo de decodificación mediano (8 clientes) | 9,69–9,70 ms |
+| First-token P95 (8 clientes) | 53,29–59,34 ms |
+| P95 hasta primer texto visible (144 conversaciones cortas en chino) | 27,01–27,23 ms |
+| P95 hasta respuesta completa (144 conversaciones cortas en chino) | 95,23–95,55 ms |
+| Tokens medios por respuesta | 9,4 |
+| Concordancia top-1 con FP8 oficial (40 prompts fijos) | 86,46% (7.189/8.315 posiciones) |
+| Concordancia top-1 con FP8 oficial (900 turnos de diálogo) | 74,71% (13.203/17.673 posiciones) |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Las mediciones de latencia excluyen la síntesis de habla y se obtuvieron con MTP desactivado y dos arranques independientes.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 44,66 GB de pesos en INT4, más caché KV y buffers; se recomienda una GPU de 48 GB con `--gpu-memory-utilization 0.95`.
-- GPU recomendadas: RTX 6000 Ada 48 GB (probada por el autor), A6000 Ada, L40S 48 GB, A100 80 GB, H100 80 GB.
-- Cabe en GPU de consumo: no en tarjetas de 24 GB (RTX 4090, RTX 3090) sin reducir contexto o aplicar offload; se requiere al menos 48 GB para la configuración de referencia.
-- Opciones de despliegue: vLLM 0.35.0rc1 con backend Marlin y compressed-tensors 0.20.1; SGLang con el build Qwen4 Cookbook fijado; no se menciona soporte de llama.cpp u Ollama.
-- Requisitos de software: Python 3.12, Linux x86-64, CUDA 13.2, torch 2.14.0, transformers 5.25.1.
-- Throughput y latencia: 6,03 ms/token en decodificación de un solo flujo; con MTP-3 el tiempo mediano de turnos de 256 tokens se reduce un 33,6-35,7 %. Throughput agregado con batching no disponible.
+- VRAM estimada: el checkpoint de referencia ocupa 44,72 GB, por lo que requiere al menos 48 GB de VRAM para cargar los pesos completos. El perfil de chat corto usa 4 GiB de KV en BF16, caché de indexador en BF16 y estado recurrente en FP32.
+- GPU recomendadas: una RTX 6000 Ada de 48 GB (SM89, 142 SMs) es la configuración validada por el autor. No se han probado otras GPU en la información disponible.
+- Cabe en GPU consumer: no disponible; el tamaño del checkpoint (44,72 GB) supera la VRAM de las GPU consumer habituales (RTX 4090 con 24 GB), por lo que no cabe en una sola unidad consumer.
+- Opciones de despliegue: vLLM con el launcher incluido (`runtime/serve.sh`), SGLang (según los tags del repositorio), y compilación desde fuente con CUDA Toolkit 13.2 mediante `--from-source`. El launcher requiere Linux x86-64, glibc 2.34+, Python 3.12 y un driver compatible con CUDA 13.2.
+- Memoria host: se recomienda al menos 64 GB de RAM para alojar la tabla n-gram FP8 de 20,48 GB y la carga del checkpoint.
+- Latencia y throughput: 178,4–178,5 tokens/s por cliente único y 731–733 tokens/s con ocho clientes, según las mediciones del autor.
 
 ## Comparativa con modelos similares
 
-| Checkpoint | Expertos enrutados | Expertos compartidos | GDN QKV/Z | QSA Q/K/V/O | `lm_head` |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Tech2wild | INT4 RTN G32 | BF16 | BF16 | BF16 | BF16 |
-| palmfuture | INT4 GPTQ G32 | BF16 | BF16 | BF16 | BF16 |
-| LowLatency (este) | INT4 RTN G32 | INT4 GPTQ | INT4 GPTQ | INT4 GPTQ | INT8 |
+| Qwen4-35B-A3B-INT4-W4A16-LowLatency (este) | 35B totales / 3B activos | 1.536 tokens (perfil chat corto) | 178,4–178,5 tokens/s (1 cliente); concordancia 86,46% con FP8 | Apache 2.0 | Hugging Face (Twu31) |
+| Qwen4-35B-A3B-FP8 (oficial) | 35B totales / 3B activos | No disponible | Referencia de precisión; sin datos de latencia en la información | Apache 2.0 (según enlace de licencia) | Hugging Face (Qwen) |
+| Twu31/Qwen4-35B-A3B-INT4-GPTQ-LowLatency (main) | 35B totales / 3B activos | No disponible | Receta distinta a la de esta ficha; sin datos comparables | Apache 2.0 | Hugging Face (Twu31) |
 
-Frente a Tech2wild y palmfuture, este checkpoint cuantiza proyecciones adicionales y usa INT8 en la cabeza de salida, lo que se traduce en turnos un 21-28 % más cortos en vLLM y un 19-26 % más cortos en SGLang según el autor. Los tres comparten el mismo modelo base Qwen4-35B-A3B y licencia Apache 2.0. No se dispone de comparación con modelos de otras familias en la información proporcionada.
+No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización INT4 introduce pérdida de precisión; el autor reporta una NLL de 2,3061 nats/token en la variante por defecto, superior a la del modelo en FP8.
-- Solo se declaran idiomas inglés y chino; el rendimiento en castellano no está verificado y probablemente sea inferior.
-- La ventana de contexto configurada en el ejemplo es de 4.608 tokens, muy por debajo de los contextos habituales de modelos actuales; ampliarla incrementa el consumo de VRAM y puede afectar a la latencia.
-- El modelo está pensado para decodificación de un solo flujo (`--max-num-seqs 1`); el rendimiento con batching concurrente no está documentado.
-- Requiere versiones muy específicas de vLLM, torch, transformers y compressed-tensors, además de CUDA 13.2, lo que limita la portabilidad.
-- Riesgo de alucinación inherente al modelo base; no se han publicado evaluaciones de sesgo en la información disponible.
-- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base Qwen4-35B-A3B antes de un uso comercial a gran escala.
-- El repositorio tiene 928 descargas y 1 like, por lo que la validación comunitaria es todavía muy limitada.
+- La cuantización INT4 introduce pérdida de precisión: la concordancia top-1 con el modelo FP8 oficial baja al 74,71% en turnos de diálogo, lo que puede afectar a tareas que requieren alta fidelidad.
+- El perfil de chat corto limita el contexto a 1.536 tokens; no es adecuado para documentos largos o conversaciones extensas sin reconfigurar el launcher.
+- Los idiomas soportados son únicamente inglés y chino; no hay evidencia de buen rendimiento en castellano.
+- Las mediciones de latencia excluyen la síntesis de habla y se obtuvieron en una configuración muy específica (RTX 6000 Ada, vLLM, Marlin, MTP desactivado); el rendimiento en otros entornos puede diferir.
+- El launcher usa `--trust-remote-code` y código nativo incluido en el repositorio; se recomienda revisar el código y las dependencias antes de ejecutarlo en producción.
+- La plantilla de chat puede activar el razonamiento si no se envía `enable_thinking: false`, lo que aumenta la latencia y el número de tokens generados.
+- El repositorio ocupa 157,1 GB, aunque el checkpoint de referencia es de 44,72 GB; es necesario descargar la revisión correcta y verificar los hashes SHA256.
+- Riesgo de alucinación: no se han publicado evaluaciones específicas de alucinación en la información disponible.
+- Sesgos conocidos: no disponible en la información proporcionada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se debe conservar el aviso de licencia y el enlace al modelo base.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Twu31/Qwen4-35B-A3B-INT4-W4A16-LowLatency
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Modelo FP8 oficial: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
+- Checkpoint de referencia LowLatency (revisión d2cfbf28): https://huggingface.co/Twu31/Qwen4-35B-A3B-INT4-GPTQ-LowLatency/tree/d2cfbf28f1125c644d3ac52733e102b05c5b4b6c
+- Launcher de vLLM: https://huggingface.co/Twu31/Qwen4-35B-A3B-INT4-GPTQ-LowLatency/blob/d2cfbf28f1125c644d3ac52733e102b05c5b4b6c/runtime/serve.sh
+- Resultados agregados de evaluación: https://huggingface.co/Twu31/Qwen4-35B-A3B-INT4-GPTQ-LowLatency/tree/d2cfbf28f1125c644d3ac52733e102b05c5b4b6c/evaluation
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/c06f0c19d9411aba77f8d5948f69ae825c7161cb/LICENSE
-- Checkpoint Tech2wild de referencia: https://huggingface.co/Tech2wild/Qwen4-35B-A3B-W4A16-FP8PLE/tree/85b7335c4cafaec7bdf5a5c56f86fc90219ca013
-- Checkpoint palmfuture de referencia: https://huggingface.co/palmfuture/Qwen4-35B-A3B-GPTQ-Int4/tree/3da0bf0b92c931c3df4ca48393a4268bf240e9e0
-- Pesos MTP-3: https://huggingface.co/Twu31/Qwen4-35B-A3B-INT4-GPTQ-LowLatency/tree/fb4ebc73fb4572d1a1791405dd50d29c43596c05
-- Revisión G32 L38 QAD: https://huggingface.co/Twu31/Qwen4-35B-A3B-INT4-GPTQ-LowLatency/tree/g32-l38-qad
-- Revisión G128 original: https://huggingface.co/Twu31/Qwen4-35B-A3B-INT4-GPTQ-LowLatency/tree/g128-original
-- Documentación de instalación de vLLM: https://docs.vllm.ai/en/latest/getting_started/installation/gpu/#install-specific-revisions

@@ -2,90 +2,107 @@
 
 ## Resumen
 
-Clairic-Tenstorrent-Tensix es una distribución de pesos cuantizados del modelo Cloudflare/clairic, preparada por Xylolabs para su ejecución nativa en aceleradores Tenstorrent mediante el stack TT-Metal/TT-NN. No se trata de un modelo nuevo entrenado desde cero, sino de una conversión de los pesos originales en BF16 a una rejilla de coma flotante por bloques (block-floating-point) que encaja de forma bit-exacta con los formatos de hardware `ttnn.bfloat4_b` y `ttnn.bfloat8_b`. De este modo, el hardware Tensix puede empaquetar las matrices sin una cuantización adicional que degradaría la precisión.
+`clairic-Tenstorrent-Tensix` es una version cuantizada de los pesos del modelo base `Cloudflare/clairic`, empaquetada especificamente para aceleradores Tensix de Tenstorrent (Wormhole y Blackhole). El trabajo lo publica Xylolabs, un proyecto comunitario independiente no afiliado a Tenstorrent Inc., y su objetivo es permitir la inferencia de `clairic` en hardware NPU de Tenstorrent mediante el formato de tiles empaquetados `bfp4-packed/`.
 
-El modelo base, Cloudflare/clairic, es un modelo de generación de texto de propósito general. La contribución de esta ficha es la versión cuantizada: las matrices lineales de MLP y expertos se almacenan en bfloat4_b, las de atención en bfloat8_b, y las normas y embeddings se mantienen en BF16. El paquete pesa 22,415 GB empaquetado, frente a los 53,8 GB del repositorio completo, lo que supone una reducción de aproximadamente el 58 % del peso respecto a los pesos en BF16.
+La cuantizacion emplea block floating point: las capas MLP usan `bfloat4_b`, las capas de atencion usan `bfloat8_b` y las normas y embeddings permanecen en `bf16`. El repositorio ocupa 22,4 GB en formato empaquetado y se distribuye bajo licencia Apache 2.0, la misma que el modelo base. La relevancia actual reside en que ofrece una via concreta para ejecutar un modelo de generacion de texto en NPUs de Tenstorrent con un impacto de calidad medido (KL medio de 0,02552 frente a BF16 y Top-1 del 93,65 %) y con metricas de rendimiento y consumo energetico publicadas sobre Blackhole.
 
-La relevancia de esta publicación es doble: por un lado, demuestra un flujo de cuantización calibrado (Hessian OBS más descenso por coordenadas) orientado a un formato de hardware concreto; por otro, ofrece una vía para desplegar el modelo base en placas Tenstorrent sin reentrenar ni recalibrar en destino. La licencia es Apache 2.0, lo que facilita su uso comercial, aunque la información publicada sobre el modelo base es escasa.
+No se dispone de informacion sobre arquitectura interna, numero de parametros ni longitud de contexto del modelo base en la informacion proporcionada; esta ficha documenta lo que el autor publica y marca explicitamente como no disponible el resto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Cloudflare/clairic; los tags indican MLP/expertos y atención, sin confirmar si es MoE) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bfloat4_b (MLP/expertos), bfloat8_b (atención), BF16 (normas y embeddings) |
-| Idiomas soportados | no disponible |
+| Arquitectura | No disponible (modelo base `Cloudflare/clairic`; empaquetado como tiles Tensix) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Block floating point: MLP `bfloat4_b`, atencion `bfloat8_b`, normas y embeddings `bf16` |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16 empaquetado en rejilla BFP4/BFP8 para TT-NN) |
+| Formato de pesos | Tiles Tensix empaquetados (`bfp4-packed/`); el repositorio usa safetensors como tag; unpack a BF16 via `tensix-bfp-gptq` |
+| Tamano del repositorio | 22,4 GB (22,452 GB empaquetado) |
+| Modelo base | `Cloudflare/clairic` (relacion: quantized) |
+| Hardware objetivo | Tenstorrent Tensix NPU (Wormhole, Blackhole) |
+| Software requerido | `tensix-runner`, `tensix-kernels`, TT-NN 0.83.0 |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo base Cloudflare/clairic: no se indica número de capas, dimensión oculta, número de cabezas de atención ni si emplea mezcla de expertos. Los tags de la versión cuantizada mencionan explícitamente matrices de MLP y de expertos, lo que sugiere una estructura con componentes tipo MoE, pero no se confirma en la información disponible. Tampoco se detallan los datos de entrenamiento, el número de tokens, la composición del corpus ni si hubo fases de RLHF o DPO.
+La informacion disponible no describe la arquitectura interna del modelo base `Cloudflare/clairic` (tipo de transformer, numero de capas, dimensiones, datos de entrenamiento o si hubo RLHF/DPO). Lo que si se documenta es el proceso de cuantizacion aplicado por Xylolabs: un esquema de block floating point con precision diferenciada por tipo de capa, donde las MLP se comprimen a `bfloat4_b`, la atencion a `bfloat8_b` y las normas y embeddings se mantienen en `bf16`.
 
-La innovación técnica de esta publicación está en el proceso de cuantización. Se parte de los pesos BF16 del commit `2c161be5` y se aplica una calibración basada en Hessian OBS (Optimal Brain Surgeon) combinada con descenso por coordenadas, de modo que cada matriz lineal cuantizada queda alineada con la rejilla de bloque flotante que espera el hardware Tensix. El resultado es que TT-NN puede cargar los tensores directamente en `ttnn.bfloat4_b` o `ttnn.bfloat8_b` sin pérdida adicional por reempaquetado. La calidad de la conversión se mide con la divergencia KL media frente a BF16 (0,025524) y el Top-1 (93,65 %), lo que indica una degradación acotada pero no despreciable.
+Los pesos resultantes se empaquetan como tiles Tensix en el directorio `bfp4-packed/`, disenados para ser consumidos directamente por el stack `tt-metal`/`ttnn` de Tenstorrent a traves de `tensix-runner` y `tensix-kernels`. El autor indica que la decodificacion greedy de 32 tokens coincide con la implementacion de referencia en `transformers` (32/32) y que la PCC por capa es igual o superior a 0,999995. Existe tambien una herramienta, `tensix-bfp-gptq`, para desempaquetar los pesos a BF16.
 
 ## Capacidades
 
-- Generación de texto autoregresiva, heredada del modelo base Cloudflare/clairic.
-- Razonamiento y respuesta a instrucciones en la medida en que lo soporte el modelo base (no detallado en la información disponible).
-- Ejecución nativa en hardware Tenstorrent mediante TT-NN, con pesos ya alineados a los formatos bfloat4_b y bfloat8_b.
-- Carga alternativa con `transformers` usando los safetensors BF16 incluidos en el repositorio.
-- Soporte de tool calling, function calling y agentes: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible; los idiomas no están declarados.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generacion de texto autoregresiva (pipeline `text-generation`).
+- Inferencia sobre NPUs Tenstorrent Tensix (Wormhole y Blackhole) mediante tiles empaquetados.
+- Decodificacion greedy verificada con coincidencia exacta (32/32) frente a `transformers`.
+- Soporte de prefill y decode con metricas publicadas (pp512, tg128, d4096 y tg sostenido).
+- Desempaquetado a BF16 para inspeccion o ejecucion en otros entornos mediante `tensix-bfp-gptq`.
+- Capacidades de razonamiento, codigo, matematicas, vision, tool calling, agentes o multilingue: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue en aceleradores Tenstorrent: cargar la carpeta `bfp4/` con TT-NN para ejecutar inferencia de texto en placas Tensix aprovechando el empaquetado nativo bfloat4_b, sin recalibrar en destino.
-- Sustitución de pesos BF16 en pipelines existentes: usar los safetensors del repositorio con `transformers` cuando se quiera reducir el peso en disco (22,4 GB empaquetados frente a 53,8 GB del repo completo) manteniendo una fidelidad medida de 0,025524 de KL media.
-- Evaluación de cuantización BFP4/BFP8: comparar la salida del modelo cuantizado contra el base BF16 con el Top-1 del 93,65 % como referencia para decidir si la pérdida es aceptable en una tarea concreta.
-- Prototipado en entornos con memoria limitada: al reducir el tamaño de los pesos, permite experimentar con el modelo base en nodos con menos VRAM o HBM, siempre que el backend soporte BFP4/BFP8.
-- Investigación en formatos de hardware: servir como caso de estudio de cuantización guiada por hardware (Hessian OBS más descenso por coordenadas) para reproducir el flujo con otros modelos.
-- Integración en servicios de generación de texto autoalojados: desplegar el modelo en infraestructura Tenstorrent propia con licencia Apache 2.0, sin dependencia de APIs externas.
+- Inferencia en NPUs Tenstorrent: ejecutar `clairic` en Wormhole o Blackhole usando `tensix-runner` con los tiles de `bfp4-packed/`, evitando GPUs NVIDIA y aprovechando el stack `tt-metal`/`ttnn`.
+- Despliegue en entornos con restriccion energetica: las metricas publicadas (77,5 W y 4,132 J/token en Blackhole p300c con limite de placa de 180 W) permiten estimar el coste energetico por token en despliegues de borde o centros de datos con presupuesto de potencia ajustado.
+- Evaluacion de cuantizacion en produccion: usar la KL media (0,02552) y el Top-1 (93,65 %) frente a BF16 para decidir si la perdida de calidad es aceptable en una tarea concreta antes de adoptar el formato `bfloat4_b`/`bfloat8_b`.
+- Prototipado y validacion de kernels: el repositorio sirve como caso de prueba para desarrolladores que escriben kernels en `tensix-kernels` o integran modelos en `tensix-runner`, con una verificacion de referencia (32/32 greedy) ya documentada.
+- Investigacion sobre block floating point: el empaquetado con precision diferenciada por capa (MLP en 4 bits, atencion en 8 bits, normas en 16 bits) es un punto de partida reproducible para estudiar el impacto de la cuantizacion BFP en modelos de texto.
+- Conversión y portabilidad de pesos: desempaquetar a BF16 con `tensix-bfp-gptq` permite reutilizar los pesos en pipelines de `transformers` o como base para otras cuantizaciones, manteniendo la licencia Apache 2.0 del modelo original.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| Divergencia KL media frente a BF16 | 0,025524 |
-| Top-1 | 93,65 % |
-| Tamano empaquetado (bfp4/) | 22,415 GB |
+Calidad de la cuantizacion frente a BF16 (datos del autor):
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los únicos datos de calidad son la KL media y el Top-1 frente a los pesos BF16 del modelo base.
+| Carpeta | Formatos | Tamano (GB, empaquetado) | KL media a BF16 | Top-1 (%) |
+|---|---|---:|---:|---:|
+| `bfp4-packed/` | MLP `bfloat4_b`; atencion `bfloat8_b`; normas y embeddings `bf16` | 22,452 | 0,02552 | 93,65 |
+
+Rendimiento en Tenstorrent Blackhole (TT-QuietBox 2, 1 chip, Blackhole p300c con limite de placa de 180 W, batch 1, decode trazado sin MTP):
+
+| Carpeta | Chips | Prefill pp512 (tok/s) | Decode tg128 (tok/s) | Decode d4096 (tok/s) | tg sostenido (tok/s) | Potencia (W) | Energia (J/tok) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `bfp4-packed/` | 1 | 967,24 | 17,91 | 17,64 | 18,75 | 77,5 | 4,132 |
+
+Condiciones declaradas: `tensix-runner` commit `ce67aea`, `tensix-kernels` commit `02d7470`, TT-NN 0.83.0; la decodificacion greedy de 32 tokens coincide con `transformers` (32/32) con PCC por capa >= 0,999995.
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/HBM estimada: el paquete empaquetado ocupa 22,415 GB; el repositorio completo pesa 53,8 GB. La memoria necesaria en ejecución depende del backend y del contexto, y no está detallada.
-- GPU recomendadas: no disponible para GPU convencionales; el destino principal es hardware Tenstorrent Tensix.
-- Compatibilidad con GPU de consumo: no confirmada; el formato bfloat4_b/bfloat8_b es específico de TT-NN y no se indica soporte en tarjetas consumer.
-- Opciones de despliegue: TT-NN con las herramientas `tensix-bfp-gptq` y `tensix-runner`; también carga con `transformers` usando los safetensors BF16.
-- Latencia y throughput: no disponibles.
+- VRAM: no aplica; el modelo esta disenado para NPUs Tenstorrent Tensix, no para GPU. El repositorio ocupa 22,4 GB en formato empaquetado.
+- Hardware objetivo: Tenstorrent Wormhole y Blackhole. Las metricas publicadas corresponden a un unico chip Blackhole p300c en una TT-QuietBox 2 con limite de placa de 180 W.
+- GPU consumer: no disponible; no se documenta ejecucion en GPUs NVIDIA o AMD.
+- Software de despliegue: `tensix-runner` (repositorio `XylolabsInc/tensix-runner`), `tensix-kernels` (`XylolabsInc/tensix-kernels`), TT-NN 0.83.0 y `tensix-bfp-gptq` para desempaquetar a BF16.
+- Descarga: `hf download Xylolabs/clairic-Tenstorrent-Tensix --include "bfp4-packed/*" --local-dir clairic-Tenstorrent-Tensix`.
+- Latencia y throughput: 967,24 tok/s en prefill pp512; 17,91 tok/s en decode tg128; 17,64 tok/s en decode d4096; 18,75 tok/s en tg sostenido; 77,5 W y 4,132 J/token en Blackhole p300c con batch 1.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Xylolabs/clairic-Tenstorrent-Tensix | no disponible | no disponible | safetensors BFP4/BFP8 | Apache 2.0 | Hugging Face |
-| Cloudflare/clairic (base) | no disponible | no disponible | BF16 | no disponible en esta ficha | Hugging Face |
+No se dispone de informacion sobre modelos comparables en la informacion proporcionada (ni sobre otras cuantizaciones de `Cloudflare/clairic`, ni sobre versiones del modelo base en otros formatos o hardware).
 
-No se dispone de información suficiente sobre otros modelos comparables de la misma categoría (mismo tamaño o misma tarea) en la documentación proporcionada, por lo que la comparativa se limita al modelo base del que deriva esta versión cuantizada.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `Xylolabs/clairic-Tenstorrent-Tensix` | No disponible | No disponible | KL 0,02552 vs BF16; Top-1 93,65 %; 967,24 tok/s prefill pp512 en Blackhole | Apache 2.0 | Hugging Face (0 descargas, 0 likes en el momento de la consulta) |
+| Alternativas | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- La cuantización introduce pérdida: la KL media de 0,025524 y el Top-1 del 93,65 % implican que aproximadamente un 6,35 % de las predicciones top-1 difieren respecto a BF16.
-- El formato bfloat4_b/bfloat8_b está atado al stack TT-NN; fuera de hardware Tenstorrent la ejecución requiere los safetensors BF16 y pierde la ventaja de empaquetado.
-- No se documentan sesgos, idiomas soportados ni comportamiento multilingüe del modelo base, lo que dificulta evaluar su idoneidad en producción.
-- Riesgo de alucinación: no evaluado en la información disponible; debe medirse en el caso de uso concreto.
-- Aunque la licencia es Apache 2.0, conviene verificar la licencia y las condiciones del modelo base Cloudflare/clairic antes de un uso comercial.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria del artefacto.
-- No se ofrecen garantías de soporte ni mantenimiento por parte del autor más allá de la actualización inicial del 2026-12-04.
+- La informacion disponible no documenta sesgos conocidos, riesgo de alucinacion ni limitaciones de idioma del modelo base.
+- No se especifica la longitud de contexto soportada; el decode d4096 sugiere al menos 4096 tokens de contexto en las pruebas, pero no se confirma el maximo.
+- La cuantizacion introduce una perdida de calidad medible: KL media de 0,02552 y Top-1 del 93,65 % frente a BF16. Para tareas sensibles a la precision conviene validar con el desempaquetado a BF16.
+- El modelo esta empaquetado exclusivamente para Tenstorrent Tensix; no es ejecutable directamente en GPUs ni en `llama.cpp`/vLLM sin desempaquetar a BF16.
+- Requiere versiones concretas del stack (`tensix-runner` `ce67aea`, `tensix-kernels` `02d7470`, TT-NN 0.83.0); otras versiones pueden no ser compatibles.
+- Las metricas de rendimiento se han medido con batch 1 y MTP desactivado; el throughput con batching o con MTP activado no se documenta.
+- Licencia Apache 2.0: permite uso comercial, pero exige conservar avisos de licencia y notificar modificaciones (el autor indica que las modificaciones estan en `NOTICE`).
+- Proyecto comunitario independiente: no esta afiliado, respaldado ni patrocinado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
+- El repositorio no registra descargas ni likes en el momento de la consulta, por lo que el soporte de la comunidad y la madurez del ecosistema son limitados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Xylolabs/clairic-Tenstorrent-Tensix
 - Modelo base: https://huggingface.co/Cloudflare/clairic
-- Repositorio de cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Repositorio de ejecución: https://github.com/XylolabsInc/tensix-runner
+- Repositorio `tensix-bfp-gptq`: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Repositorio `tensix-runner`: https://github.com/XylolabsInc/tensix-runner
+- Repositorio `tensix-kernels`: https://github.com/XylolabsInc/tensix-kernels
+- Documento de benchmarks del autor: `BENCHMARKS.md` en el repositorio del modelo (https://huggingface.co/Xylolabs/clairic-Tenstorrent-Tensix/blob/main/BENCHMARKS.md)
+- Assets de marca de Xylolabs: https://raw.githubusercontent.com/XylolabsInc/tensix-bfp-gptq/main/assets/xylolabs-lockup.svg

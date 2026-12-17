@@ -2,103 +2,91 @@
 
 ## Resumen
 
-insept-V4 es un modelo de lenguaje de tipo text-to-text desarrollado por el usuario Jjanklsmom (proyecto vinculado al repositorio de GitHub wippsanrinthailand80-commits/insept). Se trata de un modelo entrenado desde cero ("scratch"), sin pesos preentrenados ni ajuste LoRA, con 187,4 millones de parametros y una arquitectura transformer densa de 12 capas, 768 dimensiones y 12 cabezas de atencion, con una longitud de contexto de 2048 tokens y un vocabulario de 65.636 entradas. Esta disenado especificamente para una tarea de generacion aumentada por recuperacion (RAG) en la que la recuperacion de contexto ocurre antes de la generacion y el modelo produce respuestas fundamentadas con citas.
+insept V4 es un modelo de lenguaje de 187,4 millones de parametros desarrollado por el usuario Jjanklsmom (proyecto alojado en GitHub bajo el usuario wippsanrinthailand80-commits). Se trata de un modelo "ScratchGPT" entrenado desde cero, con inicializacion aleatoria y sin pesos preentrenados ni LoRA, orientado especificamente a tareas de generacion texto-a-texto con recuperacion aumentada (RAG): recibe una pregunta junto con contexto recuperado y devuelve una respuesta fundamentada con citas.
 
-El modelo esta orientado a los idiomas tailandes e ingles y se presenta como un proyecto experimental y "toy" (de juguete), segun la propia model card. Su entrenamiento se realizo en una GPU gratuita de Colab T4 durante aproximadamente 23 minutos, con 1000 pasos de optimizacion, batch efectivo de 16 y una perdida final de validacion LM de 0,798. El autor advierte explicitamente de que la perdida LM no equivale a correccion en preguntas y respuestas y de que el modelo no es un asistente fiable.
+El modelo emplea una arquitectura transformer de 768 dimensiones, 12 capas y 12 cabezas de atencion, con una longitud de contexto de 2048 tokens y un vocabulario de 65.636 tokens. Esta disenado para el idioma tailandes (th) e ingles (en), y se distribuye en formato GGUF para su uso con llama.cpp, ademas de un checkpoint en PyTorch (.pt).
 
-Su relevancia actual es limitada como modelo de produccion, pero resulta interesante como ejemplo didactico de construccion de un pipeline RAG completo (indexacion, recuperacion y generacion) con un modelo propio pequeno, reproducible en hardware de consumo y con documentacion de receta de entrenamiento abierta.
+Su relevancia es principalmente experimental: el autor lo describe explicitamente como un modelo "toy" poco entrenado (1000 pasos de optimizacion en una Colab T4 gratuita, aproximadamente 23 minutos de entrenamiento) que no debe considerarse un asistente fiable. Su interes reside en documentar el pipeline completo de RAG (recuperacion antes de generacion) y en servir como base reproducible para experimentacion en modelos tailandeses de bajo coste.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (ScratchGPT), 12 capas, 768 dimensiones, 12 cabezas de atencion |
-| Parametros totales | 187.445.760 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
+| Arquitectura | Transformer (ScratchGPT): 768d, 12 capas, 12 cabezas de atencion |
+| Parametros totales | 187.445.760 (187,4 M) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 2048 tokens |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | tailandes (th), ingles (en) |
-| Licencia | other (no especificada en detalle) |
-| Formato de pesos | checkpoint PyTorch `.pt` (`insept_v4_1000.pt`) |
+| Tipos de cuantizacion | F16 (GGUF, 364 MB) y Q4_K_M (GGUF, 128 MB); checkpoint .pt en precision original |
+| Idiomas soportados | Tailandes (th) e ingles (en) |
+| Licencia | other (licencia personalizada; no especificada en detalle) |
+| Formato de pesos | PyTorch (.pt), GGUF (F16 y Q4_K_M), safetensors no disponible |
 | Vocabulario | 65.636 tokens |
-| Tamano del repositorio | 0,7 GB |
+| Tamano del repositorio | 1,3 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer denso de tipo decoder (denominado ScratchGPT en la documentacion) con 12 capas, dimension de modelo de 768, 12 cabezas de atencion y una ventana de contexto de 2048 tokens. El vocabulario consta de 65.636 tokens, gestionado mediante la libreria `tokenizers` con un fichero `tokenizer/tokenizer.json`. La inferencia se realiza a traves de un wrapper propio de cache KV (`scratch_kv_cache.load_kv_model`), lo que sugiere una implementacion casera del mecanismo de atencion con cache de claves y valores.
+insept V4 es un transformer decoder-only de tipo GPT entrenado desde cero ("scratch"), con 12 capas, dimension de modelo 768 y 12 cabezas de atencion. El vocabulario cuenta con 65.636 tokens y la ventana de contexto es de 2048 tokens. Incluye un wrapper de cache KV propio (`scratch_kv_cache.py`) para la inferencia.
 
-El entrenamiento se realizo desde cero (inicializacion aleatoria, sin pesos preentrenados ni LoRA) en una GPU Colab T4, con 1000 pasos de optimizacion, secuencia de 2048, batch efectivo de 16 y una receta de perdida solo sobre el turno del asistente ("assistant-only loss") aplicada a los datos de chat del proyecto, combinada con un 15% de lotes QRaMola/plain-LM para mantener la paridad con la version V3. El tiempo total de entrenamiento fue de aproximadamente 23 minutos. La perdida final de validacion LM fue de 0,798 y la perdida final de entrenamiento de 1,02. No se documenta el numero total de tokens de entrenamiento, la composicion exacta del dataset ni el uso de RLHF o DPO.
+El entrenamiento se realizo en una GPU Colab T4 gratuita durante 1000 pasos de optimizacion, con longitud de secuencia 2048 y tamano de lote efectivo 16. La funcion de perdida se aplico solo sobre las respuestas del asistente ("assistant-only loss") en los datos de chat del proyecto, combinando un 15% de lotes de QRaMola/plain-LM (paridad con la version V3). El entrenamiento completo duro aproximadamente 23 minutos, lo que da una idea clara del caracter experimental del modelo. Las metricas finales reportadas son: perdida de validacion LM de 0,798 y perdida de entrenamiento de 1,02. El autor advierte explicitamente que la perdida LM no equivale a correccion en preguntas y respuestas.
+
+La innovacion principal no esta en la arquitectura, sino en el pipeline de RAG: la recuperacion se ejecuta *antes* de la generacion, de modo que el modelo no genera texto libre, sino respuestas fundamentadas en contexto recuperado con citas. El repositorio incluye configuraciones (`configs/insept_v4.json`, `configs/rag_v4.json`), scripts de indexacion (`build_rag_index.py`), de chat RAG (`rag_chat.py`) y de entrenamiento (`train_v4.py`), asi como un corpus de demostracion bilingue tailandes-ingles y un conjunto de evaluacion etiquetado (`demo_eval.jsonl`).
 
 ## Capacidades
 
-- Generacion de texto condicionada a contexto recuperado (text-to-text con recuperacion previa a la generacion).
-- Produccion de respuestas fundamentadas con citas a fragmentos del contexto recuperado.
-- Soporte de pipeline RAG completo: indexacion de documentos, recuperacion por embeddings (backend "hash" en el ejemplo) y generacion.
-- Manejo de conversaciones multi-turno basicas a traves de los datos de chat del proyecto.
-- Capacidades multilingues limitadas a tailandes e ingles.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta modo de pensamiento (thinking), vision ni audio.
+- Generacion de texto a texto condicionada por contexto recuperado (RAG), con respuestas fundamentadas y citas.
+- Procesamiento bilingue tailandes-ingles.
+- Soporte del pipeline de recuperacion previa a la generacion (indexacion de documentos, chunking, recuperacion por backend de embeddings hash).
+- Compatibilidad con llama.cpp mediante los ficheros GGUF (F16 y Q4_K_M).
+- Carga con wrapper de cache KV propio para el checkpoint PyTorch.
+- Capacidad de evaluacion mediante un conjunto etiquetado de preguntas y relevancia de chunks.
+- No dispone de tool calling, function calling, modo de razonamiento (thinking), vision, audio ni capacidades de agente multi-paso documentadas.
 
 ## Casos de uso
 
-- Demostracion educativa de un pipeline RAG completo: el modelo sirve para ilustrar el flujo de indexacion, recuperacion y generacion con citas en un entorno reproducible de bajo coste (Colab T4), usando los scripts `build_rag_index.py` y `rag_chat.py` del repositorio.
-- Prototipado de asistentes documentales en tailandes e ingles: se puede usar como generador de referencia en un sistema RAG sobre un corpus pequeno de documentos de demostracion (`demo/rag_demo_corpus`), evaluando la relevancia de los fragmentos recuperados con `demo/demo_eval.jsonl`.
-- Investigacion sobre entrenamiento desde cero en hardware de consumo: la receta documentada en `docs/V4_TRAINING.md` permite reproducir el entrenamiento en una T4 y estudiar el efecto de presupuestos reducidos (1000 pasos) sobre la calidad del modelo.
-- Pruebas de integracion de wrappers de cache KV: el modelo y su cargador (`scratch_kv_cache`) sirven como banco de pruebas para implementaciones propias de atencion con cache en PyTorch.
-- Evaluacion comparativa de generadores en RAG: dado que el autor recomienda usar un generador mas potente para respuestas utiles, el modelo puede actuar como linea base debil en experimentos de evaluacion de calidad de respuestas generadas.
-- Docencia y talleres sobre IA generativa: su tamano (187 M de parametros), su licencia permisiva en la practica y su documentacion abierta lo hacen adecuado para talleres donde no se dispone de GPUs de gama alta.
+- **Prototipado de RAG bilingue tailandes-ingles**: el modelo y su pipeline permiten montar un sistema de preguntas y respuestas sobre un corpus propio (por ejemplo, documentacion interna en tailandes) usando el script `build_rag_index.py` con backend de embeddings hash y `rag_chat.py` para consultas. Es adecuado como banco de pruebas de bajo coste antes de pasar a un generador mas potente.
+- **Investigacion academica sobre modelos tailandeses de bajo presupuesto**: el proyecto documenta una receta completa de entrenamiento desde cero en una Colab T4 (23 minutos, 1000 pasos), lo que lo convierte en una referencia reproducible para estudiar el efecto del entrenamiento a pequena escala en un idioma de recursos limitados.
+- **Evaluacion de pipelines de recuperacion**: el conjunto `demo_eval.jsonl` con relevancia de chunks etiquetada permite medir la calidad de la recuperacion de forma aislada, independientemente de la calidad del generador.
+- **Demostraciones educativas de arquitectura transformer**: el codigo de configuracion (`configs/insept_v4.json`) y el wrapper de cache KV sirven para ilustrar el funcionamiento interno de un transformer GPT de 187 M de parametros con contexto de 2048 tokens.
+- **Despliegue ligero en entornos con recursos minimos**: la cuantizacion Q4_K_M (128 MB) permite ejecutar el modelo en CPU o en GPUs de gama baja mediante llama.cpp, util para pruebas de integracion o entornos embebidos.
+- **Generacion de respuestas con citas sobre corpus pequenos**: en escenarios donde se requiere trazabilidad de fuentes (por ejemplo, consultas sobre un conjunto reducido de documentos de demostracion), el pipeline devuelve respuestas ancladas a los chunks recuperados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta metricas de entrenamiento:
-
-| Metrica | Valor |
-|---|---|
-| Perdida final de validacion LM | 0,798 |
-| Perdida final de entrenamiento | 1,02 |
-| Pasos de optimizacion | 1000 |
-| Tiempo de entrenamiento (Colab T4) | ~23 minutos |
-
-El autor advierte explicitamente de que la perdida LM no mide la correccion en preguntas y respuestas y de que las generaciones de muestra suelen ser repetitivas.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta metricas de entrenamiento: perdida de validacion LM de 0,798 y perdida de entrenamiento de 1,02 tras 1000 pasos. No hay datos de MMLU, HumanEval, GSM8K ni de evaluacion de correccion de respuestas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; con 187,4 M de parametros en precision completa (FP32) el checkpoint ocupa aproximadamente 0,75 GB, por lo que la inferencia cabe holgadamente en GPUs de consumo con 4-8 GB de VRAM.
-- GPU recomendadas: el entrenamiento se realizo en una NVIDIA T4 (Colab); para inferencia es suficiente cualquier GPU consumer moderna (GTX 1660, RTX 3060, RTX 4090) o incluso CPU para pruebas puntuales.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU con al menos 4 GB de VRAM.
-- Opciones de despliegue: el modelo se carga con el wrapper propio del proyecto (`scratch_kv_cache.load_kv_model`) y scripts de Python; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- **VRAM estimada**: el checkpoint PyTorch de 187,4 M de parametros ocupa aproximadamente 750 MB en FP32 o 375 MB en FP16; la inferencia con cache KV para 2048 tokens anade una cantidad moderada de memoria.
+- **GGUF Q4_K_M**: 128 MB de pesos, ejecutable en CPU y en cualquier GPU con poca VRAM.
+- **GGUF F16**: 364 MB de pesos.
+- **GPU recomendadas**: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es mas que suficiente; el entrenamiento se realizo en una Tesla T4 de Colab. Tambien es viable en CPU para el formato GGUF.
+- **Opciones de despliegue**: llama.cpp para los ficheros GGUF; el checkpoint .pt requiere el wrapper propio del proyecto (`scratch_kv_cache.py`). No hay soporte documentado para vLLM, TGI ni Ollama.
+- **Latencia y throughput**: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de comparaciones oficiales con otros modelos. Como referencia cualitativa por tamano y categoria (modelos pequenos para RAG y generacion de texto):
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| insept V4 | 187,4 M | 2048 | th, en | other | .pt, GGUF | Entrenado desde cero, experimental, RAG |
+| GPT-2 small | 124 M | 1024 | en | MIT | .pt, GGUF | Modelo de referencia de tamano similar, solo ingles, preentrenado a gran escala |
+| Qwen2.5-0.5B | 494 M | 32.768 | multilingue | Apache 2.0 | safetensors, GGUF | Mayor tamano y contexto, preentrenado, uso comercial permitido |
+| Typhoon (modelos tailandeses) | variable (7B+) | variable | th, en | variable | safetensors, GGUF | Familia tailandesa de mayor escala; no disponible en detalle en la informacion proporcionada |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| insept-V4 | 187,4 M | 2048 | other | Hugging Face (repo propio) |
-| Modelos comparables de la misma categoria | no disponible | no disponible | no disponible | no disponible |
-
-No se han identificado en la informacion proporcionada modelos directamente comparables con datos verificables.
+La comparativa debe interpretarse con cautela: insept V4 es un modelo experimental sin preentrenamiento a gran escala, por lo que su calidad de generacion no es comparable a la de modelos preentrenados del mismo orden de parametros. Su ventaja diferencial es la documentacion completa del pipeline RAG bilingue tailandes-ingles y la reproducibilidad del entrenamiento.
 
 ## Limitaciones y advertencias
 
-- Modelo "toy" y infraentrenado segun el propio autor: las generaciones de muestra suelen ser repetitivas y no es un asistente fiable.
-- La perdida LM baja (0,798) no implica correccion en preguntas y respuestas; hay que evaluar las respuestas generadas de forma honesta antes de afirmar calidad.
-- El autor recomienda usar el pipeline RAG con un generador mas potente para obtener respuestas utiles.
-- Sesgos conocidos: no documentados, pero al estar entrenado con datos del proyecto y posiblemente datos QRaMola, puede heredar sesgos de esas fuentes.
-- Riesgo de alucinacion: alto, dado el bajo presupuesto de entrenamiento y la naturaleza generativa del modelo.
-- Limitaciones de contexto: ventana de 2048 tokens, insuficiente para documentos largos o conversaciones extensas.
-- Limitaciones de idioma: solo tailandes e ingles; no se documenta soporte de castellano.
-- Restricciones de licencia: la licencia es "other" y no se detallan los terminos; es necesario consultar el repositorio antes de un uso comercial.
-- No se documenta soporte para tool calling, agentes ni modos de razonamiento avanzados, lo que limita su uso en produccion.
-- El formato de pesos es un checkpoint `.pt` propietario del proyecto, no safetensors ni GGUF, lo que dificulta su integracion con herramientas estandar.
+- El autor lo califica explicitamente como un modelo "toy" poco entrenado: las generaciones de muestra son a menudo repetitivas y no es un asistente fiable.
+- La perdida LM baja (0,798 en validacion) no implica correccion en preguntas y respuestas; no hay evaluacion publicada de calidad de respuestas.
+- Entrenado solo 1000 pasos en una Colab T4 (aproximadamente 23 minutos), lo que limita severamente su capacidad general.
+- Riesgo alto de alucinacion y de respuestas incoherentes fuera del pipeline RAG.
+- Cobertura linguistica limitada a tailandes e ingles; no hay datos sobre otros idiomas.
+- Contexto maximo de 2048 tokens, insuficiente para documentos largos sin chunking.
+- La licencia es "other" y no se detallan sus terminos en la informacion disponible; debe revisarse antes de cualquier uso comercial.
+- No dispone de tool calling, agentes, vision ni modo de razonamiento.
+- El uso recomendado por el propio autor es emplear el pipeline RAG con un generador mas potente para obtener respuestas utiles.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Jjanklsmom/insept-V4
-- Repositorio del proyecto en GitHub: https://github.com/wippsanrinthailand80-commits/insept
-- Documentacion del pipeline RAG (referenciada): `docs/V4_RAG.md` en el repositorio
-- Receta de entrenamiento (referenciada): `docs/V4_TRAINING.md` en el repositorio
-- Configuracion de arquitectura (referenciada): `configs/insept_v4.json`
-- Configuracion del pipeline RAG (referenciada): `configs/rag_v4.json`
+- Hugging Face: https://huggingface.co/Jjanklsmom/insept-V4
+- Repositorio GitHub del proyecto: https://github.com/wippsanrinthailand80-commits/insept

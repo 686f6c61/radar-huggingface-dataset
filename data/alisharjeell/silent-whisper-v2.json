@@ -26,7 +26,7 @@
     "license:mit",
     "region:us"
   ],
-  "likes": 1,
+  "likes": 2,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": null,
@@ -44,8 +44,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "alisharjeell/SilentWhisper2",
+  "renamed_at": "2026-12-17T09:21:08.599Z",
   "benchmarks": [],
   "sources": []
 }

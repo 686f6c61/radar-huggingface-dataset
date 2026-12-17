@@ -1,0 +1,92 @@
+{
+  "schema": 2,
+  "id": "HadrianLabs/Inkling-2-Mini-Hadrian-Aether",
+  "slug": "hadrianlabs-inkling-2-mini-hadrian-aether",
+  "author": "HadrianLabs",
+  "url": "https://huggingface.co/HadrianLabs/Inkling-2-Mini-Hadrian-Aether",
+  "created_at": "2026-12-17T05:45:52.000Z",
+  "updated_at": "2026-12-17T05:58:29.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "aether",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "aether",
+    "inkling2",
+    "inkling2_loop",
+    "moe",
+    "nvfp4",
+    "blackwell",
+    "vision",
+    "dflash2",
+    "quantized",
+    "hadrian-labs",
+    "image-text-to-text",
+    "en",
+    "base_model:thinkingmachines/Inkling-2-Mini",
+    "base_model:quantized:thinkingmachines/Inkling-2-Mini",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 33834390293,
+  "storage_human": "33.8 GB",
+  "context_length": null,
+  "base_model": "thinkingmachines/Inkling-2-Mini",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Text Generation",
+      "dataset": "WikiText-2 Raw (32c vs. UD-Q8_K_XL)",
+      "metric": "Perplexity",
+      "value": 6.4754
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "WikiText-2 Raw (32c vs. UD-Q8_K_XL)",
+      "metric": "KL Divergence (nats)",
+      "value": 0.01194
+    },
+    {
+      "task": "Code Generation",
+      "dataset": "HumanEval",
+      "metric": "pass@1 (strict execution, effort=0)",
+      "value": 95.12
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "WikiText-2 Raw (32c vs. UD-Q8_K_XL)",
+      "metric": "Perplexity",
+      "value": 6.54
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "WikiText-2 Raw (32c vs. UD-Q8_K_XL)",
+      "metric": "KL Divergence (nats)",
+      "value": 0.02006
+    },
+    {
+      "task": "Code Generation",
+      "dataset": "HumanEval",
+      "metric": "pass@1 (strict execution, effort=0)",
+      "value": 94.51
+    }
+  ],
+  "sources": []
+}

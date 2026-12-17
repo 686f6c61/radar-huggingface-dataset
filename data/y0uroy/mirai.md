@@ -2,113 +2,106 @@
 
 ## Resumen
 
-Mirai es una familia de modelos generativos de imagen autorregresivos desarrollada por el autor y0urOy, presentada en un articulo aceptado en CVPR 2026 (referencia arXiv:2601.14671). El modelo genera imagenes de 256x256 pixeles condicionadas por un identificador de clase de ImageNet (0-999), es decir, produce una imagen realista de la categoria solicitada. Tecnicamente reutiliza el generador LlamaGen y el tokenizador VQ-16 para convertir tokens visuales en pixeles, combinando un transformer autorregresivo con un decodificador vectorial-cuantizado.
+Mirai es una familia de generadores de imagenes autorregresivos desarrollada por y0urOy (investigacion academica publicada en CVPR 2026) que introduce un objetivo de entrenamiento basado en "prevision" (foresight): el modelo aprende a alinear sus estados ocultos en la rejilla 2D de la imagen con representaciones que contienen informacion sobre tokens futuros que aun no ha generado. Existen dos variantes, Mirai-I (objetivo tomado de un encoder de imagen bidireccional en la misma posicion espacial) y Mirai-E (objetivo tomado de varias posiciones por delante en una secuencia causal).
 
-La propuesta se enmarca en la linea de investigacion que sostiene que la generacion visual autorregresiva necesita "prevision" (foresight) para competir con los modelos de difusion. Mirai se distribuye en seis checkpoints: dos variantes (Mirai-I y Mirai-E) y tres tamanos cada una (B, L y XL) con 111M, 343M y 775M parametros respectivamente. El repositorio ocupa 9,8 GB en formato safetensors y se publica bajo licencia MIT, lo que facilita su reutilizacion tanto en investigacion como en productos comerciales.
+La arquitectura subyacente es LlamaGen, un transformer autorregresivo sobre tokens visuales discretizados con un tokenizador VQ-16 (VQGAN). Se ofrecen tres tamanos: B (111M parametros), L (343M) y XL (775M), y el modelo se evalua en generacion condicional por clase sobre ImageNet a 256x256. La relevancia principal es que el metodo mejora el FID de forma consistente sin coste adicional en inferencia: la generacion sigue siendo token a token, y el entrenamiento con foresight reduce el FID de LlamaGen-B de 5.34 a 4.34.
 
-Es relevante ahora porque ofrece resultados competitivos en FID sobre ImageNet 256x256 (hasta 2,59 en la variante XL) con un modelo de menos de mil millones de parametros, y porque su licencia permisiva y su integracion con el ecosistema LlamaGen lo hacen accesible para experimentacion sin las restricciones habituales de otros modelos generativos.
+El modelo se distribuye bajo licencia MIT en formato safetensors (pesos de inferencia) y requiere el tokenizador VQ de LlamaGen para funcionar. No es un modelo de lenguaje: no procesa texto ni genera descripciones, solo imagenes condicionadas por clase de ImageNet.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer autorregresivo (generador LlamaGen) con tokenizador VQ-16 |
-| Parametros totales | 111M (B), 343M (L), 775M (XL) segun tamano |
+| Arquitectura | Transformer autorregresivo (LlamaGen) sobre tokens VQ-16 |
+| Parametros totales | 111M (B), 343M (L), 775M (XL) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (generacion de tokens de imagen, no texto) |
-| Tipos de cuantizacion | no disponible (pesos en bfloat16 para inferencia) |
-| Idiomas soportados | no disponible (modelo de generacion de imagen, sin interfaz de texto) |
+| Longitud de contexto | no disponible (secuencia de tokens visuales de la imagen, 256x256) |
+| Tipos de cuantizacion | no disponible (pesos en bfloat16; no se documentan GGUF ni int8/int4) |
+| Idiomas soportados | no aplica (generacion de imagenes; sin capacidades de texto) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (checkpoints de inferencia); tokenizador en .pt |
+| Formato de pesos | safetensors (inferencia); tokenizador VQ en .pt |
 
 ## Arquitectura y entrenamiento
 
-Mirai emplea un transformer autorregresivo que predice tokens visuales de forma secuencial, siguiendo el paradigma de LlamaGen. La imagen se representa mediante el tokenizador VQ-16 (codigo de cuantizacion vectorial con factor de reduccion 16), que discretiza la imagen en una rejilla de tokens; el generador autorregresivo modela la distribucion de esos tokens condicionada por la clase de ImageNet, y el decodificador VQ reconstruye la imagen final de 256x256. El condicionamiento es por clase (class-conditional), no por texto, por lo que no existe prompt en lenguaje natural sino un identificador numerico de clase.
+Mirai emplea un generador autorregresivo tipo LlamaGen que predice tokens visuales discretos uno a uno sobre una rejilla 2D, usando un tokenizador VQ-16 (VQGAN de FoundationVision) para discretizar la imagen. La innovacion es el objetivo de entrenamiento: durante el entrenamiento se alinean los estados ocultos del generador con representaciones que codifican informacion sobre tokens posteriores. En Mirai-I esas representaciones provienen de un encoder de imagen bidireccional en la misma posicion espacial; en Mirai-E provienen de varias posiciones por delante en una secuencia causal. En inferencia no se anade computo extra: el muestreo es identico al de LlamaGen (temperatura 1.0, top-k 0, top-p 1.0, guidance scale 1.75 para L/XL y 2.0 para B).
 
-El entrenamiento se realiza sobre ImageNet 256x256. La model card no detalla el numero exacto de tokens de entrenamiento, la composicion del dataset mas alla de ImageNet ni si se aplicaron etapas de RLHF o DPO (no aplicables en generacion de imagen condicionada por clase). La innovacion tecnica destacada por el paper es el uso de "foresight" en la generacion visual autorregresiva, que segun los resultados de la Tabla 6 mejora la calidad frente a enfoques previos. La inferencia utiliza muestreo con temperature 1.0, top-k 0 y top-p 1.0, y classifier-free guidance con escala 2.0 para GPT-B y 1.75 para GPT-L y GPT-XL.
+El entrenamiento se realiza sobre ImageNet a 256x256 en modo condicional por clase (1000 clases, IDs 0-999). No se documentan en la informacion disponible el numero exacto de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF/DPO (no aplica a generacion de imagenes). La evaluacion se realiza generando 50.000 imagenes por checkpoint y puntuandolas con el evaluador ADM frente al batch de referencia de ImageNet 256x256.
 
 ## Capacidades
 
-- Generacion de imagenes de 256x256 pixeles condicionadas por un identificador de clase de ImageNet (0-999).
-- Produccion de imagenes fotorrealistas dentro de las 1000 categorias de ImageNet.
-- Dos variantes de modelo (Mirai-I y Mirai-E) con tres tamanos cada una, permitiendo ajustar el equilibrio calidad/coste.
-- Muestreo configurable mediante classifier-free guidance (cfg-scale), temperatura, top-k y top-p.
-- Generacion por lotes (num-samples) para producir multiples imagenes por clase.
-- Evaluacion reproducible con el evaluador ADM sobre 50.000 imagenes generadas.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
-- No soporta entrada de texto ni dialogo; el condicionamiento es exclusivamente por clase.
-- Capacidades multilingues no aplicables (sin interfaz de lenguaje).
+- Generacion de imagenes condicional por clase (ImageNet, 1000 clases) a 256x256.
+- Generacion autorregresiva token a token sobre tokens VQ-16.
+- Dos variantes de entrenamiento con foresight: Mirai-I (objetivo bidireccional) y Mirai-E (objetivo causal).
+- Tres tamanos escalables: B (111M), L (343M) y XL (775M).
+- Sin soporte de texto, tool calling, agentes ni razonamiento multi-paso.
+- Sin capacidades multilingues (no procesa lenguaje).
+- Sin modo thinking, vision de entrada ni audio.
+- Control de calidad mediante guidance scale (CFG) configurable en el sampler.
 
 ## Casos de uso
 
-- Generacion de datasets sinteticos para aumento de datos: el modelo puede producir imagenes etiquetadas por clase de ImageNet para entrenar o aumentar clasificadores, ya que el condicionamiento por class ID garantiza la etiqueta de forma nativa.
-- Investigacion en generacion autorregresiva: sirve como linea base reproducible (checkpoints B, L y XL con FID publicado) para comparar nuevas tecnicas de muestreo o arquitecturas frente a modelos de difusion.
-- Pruebas de estres de clasificadores: generar imagenes de clases concretas permite evaluar la robustez de modelos de vision ante distribuciones sinteticas con etiqueta conocida.
-- Prototipado rapido de pipelines de imagen: al pesar entre 111M y 775M parametros y usar safetensors, se puede integrar en scripts de PyTorch para validar flujos de generacion antes de escalar a modelos mayores.
-- Educacion y demostraciones: la licencia MIT y la simplicidad del sampler permiten usar el modelo en cursos y talleres sobre modelos generativos sin restricciones de uso comercial.
-- Benchmarking de hardware: los tres tamanos permiten medir throughput y latencia en distintas GPU con un mismo codigo de inferencia, util para dimensionar infraestructura.
-- Generacion de imagenes para pruebas de UI o contenido de relleno en entornos controlados donde se requiere una categoria concreta y no texto libre.
+- Generacion de imagenes sinteticas para aumento de datos: el modelo puede generar imagenes etiquetadas por clase de ImageNet (IDs 0-999) para ampliar datasets de entrenamiento de clasificadores, con FID competitivo (2.59 en XL) que reduce el sesgo de datos reales.
+- Investigacion en generacion autorregresiva: sirve como baseline reproducible para estudiar objetivos de entrenamiento con foresight, comparando Mirai-I frente a Mirai-E y frente a LlamaGen sin foresight.
+- Evaluacion de tokenizadores visuales: al usar el tokenizador VQ-16 de LlamaGen, permite aislar el efecto del objetivo de entrenamiento respecto al tokenizador en experimentos controlados.
+- Prototipado de pipelines de generacion condicional: el sampler de ejemplo (sample_c2i.py) permite integrar generacion por clase en scripts de investigacion con PyTorch 2.6 y CUDA bfloat16.
+- Benchmarking de metricas generativas: los checkpoints estan pensados para reproducir la evaluacion ADM con 50.000 imagenes, util para validar implementaciones de FID/sFID/IS/Precision/Recall.
+- Educacion y divulgacion: el codigo de inferencia y evaluacion publico permite estudiar en detalle como funciona un generador autorregresivo de imagenes sin dependencias propietarias.
+- Comparativa de arquitecturas: al compartir tokenizador y arquitectura base con LlamaGen, es adecuado para comparar variantes de entrenamiento en condiciones equivalentes.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la Tabla 6 del paper sobre ImageNet 256x256 (FID y sFID menor es mejor; IS, Precision y Recall mayor es mejor).
+Resultados en ImageNet 256x256 condicional por clase (Tabla 6 del paper CVPR 2026):
 
-Mirai-I:
-
-| Tamano | FID | sFID | IS | Precision | Recall |
+| Modelo | FID ↓ | sFID ↓ | IS ↑ | Precision ↑ | Recall ↑ |
 |---|---:|---:|---:|---:|---:|
-| B (111M) | 4,34 | 7,13 | 226,8 | 0,84 | 0,47 |
-| L (343M) | 3,07 | 6,72 | 263,7 | 0,83 | 0,53 |
-| XL (775M) | 2,59 | 6,60 | 286,9 | 0,82 | 0,56 |
+| Mirai-I-B | 4.34 | 7.13 | 226.8 | 0.84 | 0.47 |
+| Mirai-I-L | 3.07 | 6.72 | 263.7 | 0.83 | 0.53 |
+| Mirai-I-XL | 2.59 | 6.60 | 286.9 | 0.82 | 0.56 |
+| Mirai-E-B | 4.49 | 6.78 | 225.7 | 0.84 | 0.47 |
+| Mirai-E-L | 3.29 | 6.64 | 262.3 | 0.84 | 0.52 |
+| Mirai-E-XL | 2.76 | 6.48 | 296.7 | 0.84 | 0.55 |
 
-Mirai-E:
-
-| Tamano | FID | sFID | IS | Precision | Recall |
-|---|---:|---:|---:|---:|---:|
-| B (111M) | 4,49 | 6,78 | 225,7 | 0,84 | 0,47 |
-| L (343M) | 3,29 | 6,64 | 262,3 | 0,84 | 0,52 |
-| XL (775M) | 2,76 | 6,48 | 296,7 | 0,84 | 0,55 |
-
-No se han publicado en la informacion disponible resultados comparativos directos con otros modelos en la model card.
+Referencia del paper: Mirai-I reduce el FID de LlamaGen-B de 5.34 a 4.34. No se proporcionan en la informacion disponible resultados de benchmarks de modelos de lenguaje (MMLU, HumanEval, GSM8K) porque no aplican a este modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; por tamano, los checkpoints van de 111M a 775M parametros, lo que en bfloat16 supone aproximadamente 0,2 GB (B), 0,7 GB (L) y 1,5 GB (XL) solo para pesos, mas el tokenizador VQ-16 y las activaciones.
-- GPU recomendadas: el ejemplo oficial usa una GPU CUDA con soporte bfloat16; por tamano, cualquier GPU consumer moderna con bf16 (por ejemplo RTX 30/40 series) deberia poder ejecutar los tres tamanos.
-- Cabe en GPU consumer: si, previsiblemente en todas las variantes; los pesos XL en bf16 rondan 1,5 GB, muy por debajo de la VRAM tipica de tarjetas consumer.
-- Opciones de despliegue: el codigo oficial es un sampler de PyTorch (sample_c2i.py) que carga safetensors; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput: no disponibles; dependen del numero de tokens generados de forma autorregresiva y del tamano del modelo.
-- Requisitos de software: PyTorch 2.6, torchvision 0.21, safetensors y huggingface_hub >= 0.34.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repo ocupa 9.8 GB en total (incluye los seis checkpoints). El checkpoint XL (775M) en bfloat16 requiere aproximadamente 1.5-2 GB de pesos mas el tokenizador y buffers de activacion, por lo que cabe con holgura en GPUs consumer.
+- GPU recomendadas: cualquier GPU CUDA con soporte de bfloat16 (el ejemplo usa CUDA con bfloat16). No se especifican modelos concretos como A100, H100 o RTX 4090.
+- Cabe en GPU consumer: si, dado el tamano de los checkpoints (111M-775M) y el uso de bfloat16; se requiere soporte de bfloat16 en la GPU.
+- Opciones de despliegue: el sampler oficial es un script de PyTorch (sample_c2i.py) con safetensors y huggingface_hub. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a generacion de imagenes autorregresiva de este tipo).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. El coste de inferencia es el de LlamaGen (generacion token a token), sin computo extra por el objetivo de foresight.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto / resolucion | FID (ImageNet 256) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Mirai-I-XL | 775M | 256x256 | 2,59 | MIT | Hugging Face |
-| Mirai-E-XL | 775M | 256x256 | 2,76 | MIT | Hugging Face |
-| LlamaGen (familia base) | hasta ~775M | 256x256 | no disponible en esta ficha | no disponible | Hugging Face (FoundationVision) |
+| Mirai-I-XL | 775M | 256x256 | 2.59 | MIT | Hugging Face (safetensors) |
+| Mirai-E-XL | 775M | 256x256 | 2.76 | MIT | Hugging Face (safetensors) |
+| LlamaGen-B (referencia) | 111M | 256x256 | 5.34 | no disponible en la informacion | FoundationVision/LlamaGen |
+| LlamaGen-L / XL | 343M / 775M | 256x256 | no disponible en la informacion | no disponible en la informacion | FoundationVision/LlamaGen |
 
-No se dispone en la informacion proporcionada de datos de benchmarks de otros modelos comparables (por ejemplo, modelos de difusion como DiT o LDM) para establecer una comparativa numerica rigurosa; se indica "no disponible" para esas filas.
+La comparativa se limita a LlamaGen, del que Mirai hereda arquitectura y tokenizador. No se dispone de datos de otros generadores autorregresivos comparables (p. ej. VQGAN, MaskGIT, VAR) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El condicionamiento es exclusivamente por clase de ImageNet (0-999); no acepta prompts de texto ni instrucciones en lenguaje natural.
-- La resolucion esta fijada en 256x256; no se documenta soporte para otras resoluciones.
-- Sesgos conocidos: al entrenarse sobre ImageNet, hereda los sesgos de representacion y las desequilibrios de dicha base de datos (categorias sobrerrepresentadas, estereotipos visuales).
-- Riesgo de artefactos y alucinacion visual: al ser autorregresivo, puede generar imagenes incoherentes o con detalles incorrectos, especialmente en clases poco frecuentes.
-- Recall limitado (0,47-0,56), lo que indica que la cobertura de la distribucion real es parcial; puede faltar diversidad frente a la referencia.
-- No apto para tareas de lenguaje, dialogo, codigo ni agentes; no dispone de tool calling.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que la validacion comunitaria es practicamente nula.
-- La fecha de creacion indicada (2026-12-04) es posterior a la redaccion habitual de fichas; conviene verificar la vigencia de los enlaces y del paper.
-- Licencia MIT permite uso comercial, pero el autor no ofrece garantias ni soporte; el modelo se distribuye "tal cual".
-- Para produccion, es necesario validar la calidad por clase concreta y monitorizar artefactos, dado que los benchmarks agregados no reflejan el rendimiento en cada categoria.
+- Modelo exclusivamente de generacion de imagenes: no procesa ni genera texto, por lo que no sirve para tareas de lenguaje.
+- Condicionado por clase de ImageNet (1000 clases): no admite prompts de texto ni control fino por atributos.
+- Resolucion fija de 256x256 en los resultados publicados; no se documenta soporte para otras resoluciones.
+- Riesgo de sesgos heredados de ImageNet (desequilibrios de clases, sesgos demograficos y culturales del dataset).
+- Riesgo de alucinacion visual: como todo generador, puede producir imagenes plausibles pero incorrectas respecto a la clase solicitada; el recall moderado (0.47-0.56) indica cobertura limitada de la distribucion real.
+- Dependencia obligatoria del tokenizador VQ-16 de LlamaGen (vq_ds16_c2i.pt) con una revision concreta; sin el, los pesos no son utilizables.
+- Requiere GPU CUDA con bfloat16; no se documenta soporte CPU ni cuantizacion para hardware limitado.
+- Licencia MIT: permite uso comercial, pero el tokenizador de LlamaGen tiene su propia licencia que debe verificarse por separado.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema y soporte comunitario limitados.
+- Los resultados de benchmarks provienen del paper y de la model card; no se han verificado de forma independiente en la informacion disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/y0urOy/Mirai
-- Paper CVPR 2026: https://openaccess.thecvf.com/content/CVPR2026/html/Yu_Mirai_Autoregressive_Visual_Generation_Needs_Foresight_CVPR_2026_paper.html
+- Hugging Face: https://huggingface.co/y0urOy/Mirai
+- Project page y muestras generadas: https://y0uroy.github.io/Mirai/
 - Codigo oficial: https://github.com/y0urOy/Mirai
-- Pagina del proyecto: https://y0uroy.github.io/Mirai/
 - Instrucciones de evaluacion: https://github.com/y0urOy/Mirai/blob/main/evaluations/README.md
+- Paper CVPR 2026: https://openaccess.thecvf.com/content/CVPR2026/html/Yu_Mirai_Autoregressive_Visual_Generation_Needs_Foresight_CVPR_2026_paper.html
+- arXiv: https://arxiv.org/abs/2601.14671
+- Hugging Face Papers: https://huggingface.co/papers/2601.14671
 - Tokenizador VQ-16 (LlamaGen): https://huggingface.co/FoundationVision/LlamaGen/blob/81e41139272c038412e4fe8f1c52a51ebbf95b8b/vq_ds16_c2i.pt
-- Referencia arXiv: arXiv:2601.14671 (segun tags de la model card)

@@ -2,54 +2,52 @@
 
 ## Resumen
 
-Theo Von voice model es un modelo de conversión de voz (voice conversion) basado en RVC v2 (Retrieval-based Voice Conversion, versión 2) con una frecuencia de muestreo de 40 kHz. Lo publica el usuario mojonk en Hugging Face bajo el identificador `mojonk/theo-von-rvc`. No se trata de un modelo de lenguaje: es un checkpoint de conversión de voz entrenado para transformar una grabación de voz de entrada en una voz sintética que imita el timbre y las características vocales del cómico y podcaster Theo Von. El modelo se entrenó en una GPU alquilada en RunPod en noviembre de 2026 y se distribuye como un archivo `.pth` junto con un índice de características `.index`, empaquetados en un zip de aproximadamente 0,1 GB.
+Theo Von voice models (RVC v2, 40k) es un paquete de dos modelos de conversion de voz basados en RVC v2 (Retrieval-based Voice Conversion, version 2) con frecuencia de muestreo de 40 kHz, entrenados por el usuario mojonk (AirBudd Dwyer) para replicar la voz del comico y podcaster Theo Von. El repositorio incluye dos variantes diferenciadas por su proposito: una optimizada para canto y otra para habla o sintesis de texto a voz (TTS).
 
-El problema que resuelve es el de la clonación y conversión de voz de un hablante concreto para tareas de doblaje, contenido creativo o experimentación con síntesis de voz. Al estar basado en RVC v2, se integra en el ecosistema de herramientas de inferencia de voz (por ejemplo, las interfaces web y de línea de comandos de RVC) y no en pipelines de texto generativo. El repositorio no incluye información sobre arquitectura interna, parámetros ni contexto, puesto que RVC no es un transformer de lenguaje sino un sistema de conversión de voz con encoder de contenido, extractor de pitch y decoder vocoder.
+Cada archivo comprimido contiene un checkpoint de modelo en formato `.pth` junto con su indice de caracteristicas `.index`, que es el componente de recuperacion que caracteriza a RVC. El modelo de canto se entreno sobre 1.522 clips (72,4 minutos) durante 114 epocas, mientras que el de habla se entreno sobre 880 clips (37,5 minutos) extraidos de episodios del podcast Joe Rogan Experience durante 160 epocas. Ambos entrenamientos se realizaron en GPUs alquiladas en RunPod.
 
-La relevancia de esta ficha es limitada y hay que enmarcarla con honestidad: se trata de un modelo de nicho, con cero descargas y cero likes en el momento de la consulta, sin pipeline declarado y con una licencia "other" sin texto disponible. Sirve como ejemplo de checkpoint comunitario de RVC y como advertencia sobre las implicaciones éticas y legales de la clonación de voz de personas reales.
+Es relevante para desarrolladores e investigadores interesados en pipelines de conversion de voz, clonacion de voz few-shot y generacion de audio para doblaje, modding o prototipado creativo, ya que ilustra un caso practico de ajuste fino de RVC con conjuntos de datos pequenos y recursos de computo alquilados. El tamano total del repositorio es de 0,5 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RVC v2 (Retrieval-based Voice Conversion), 40 kHz; arquitectura interna no detallada en la model card |
+| Arquitectura | RVC v2 (Retrieval-based Voice Conversion, basada en VITS/HuBERT) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible (formato `.pth` de PyTorch; no se documentan variantes de cuantización) |
-| Idiomas soportados | no disponible (la conversión de voz no declara idiomas; el dataset es habla en inglés de Theo Von) |
-| Licencia | other (sin texto de licencia disponible) |
-| Formato de pesos | `.pth` (PyTorch) + `.index` (índice de características), distribuidos en un zip |
+| Parametros activos | no disponible |
+| Longitud de contexto | no aplica (modelo de audio, no de texto) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de voz, depende del audio de entrada) |
+| Licencia | other |
+| Formato de pesos | `.pth` (checkpoint PyTorch) + `.index` (indice de caracteristicas FAISS) |
 | Frecuencia de muestreo | 40 kHz |
-| Dataset de entrenamiento | 1522 clips, 72,4 minutos de audio |
-| Epocas de entrenamiento | 114 |
-| Hardware de entrenamiento | GPU alquilada en RunPod |
-| Tamano del repositorio | 0,1 GB |
+| Version del framework | RVC v2 |
 
 ## Arquitectura y entrenamiento
 
-RVC v2 es una familia de modelos de conversión de voz que combina un encoder de contenido (habitualmente basado en HuBERT o representaciones auto-supervisadas de habla), un extractor de pitch (en este caso se recomienda RMVPE) y un decoder generativo que reconstruye la forma de onda en la voz objetivo. El checkpoint publicado incluye un índice `.index` que habilita la recuperación de características (retrieval) para mejorar la similitud con el hablante durante la inferencia. La model card no detalla la arquitectura interna, el número de parámetros ni la composición exacta del dataset más allá del recuento de clips y la duración total.
+RVC (Retrieval-based Voice Conversion) es una arquitectura de conversion de voz que combina un codificador de contenido basado en HuBERT para extraer representaciones foneticas del audio de entrada, un indice de recuperacion (FAISS) que busca caracteristicas similares en el conjunto de entrenamiento para preservar el timbre objetivo, y un decodificador generativo (herencia de VITS) que sintetiza el audio convertido. La version v2 y la tasa de 40 kHz permiten una reproduccion de frecuencias mas alta que la v1 (32 kHz), con mayor fidelidad en agudos y armonicos.
 
-El entrenamiento se realizó en noviembre de 2026 sobre una GPU alquilada en RunPod, con 1522 clips que suman 72,4 minutos de audio y 114 épocas. No se documenta el uso de RLHF, DPO ni técnicas de alineación, algo esperable en un modelo de conversión de voz. La model card sí ofrece parámetros de inferencia recomendados: pitch 0, protección 0,33 y seguimiento de pitch con RMVPE. No hay información sobre aumentación de datos, limpieza del dataset ni evaluación objetiva de calidad.
+El entrenamiento se dividio en dos variantes con propositos distintos. La variante de canto (`Theo Von (v1, old_theo).zip`) se entreno con 1.522 clips que suman 72,4 minutos durante 114 epocas, con un indice de caracteristicas mas pequeno que favorece la retencion de melodias sostenidas y un rango vocal y de tono mas amplio. La variante de habla (`Theo Von.zip`) se entreno con 880 clips que suman 37,5 minutos, extraidos de los episodios JRE #2478, #2413 y #1118, durante 160 epocas, buscando claridad y naturalidad para TTS, dialogo y entregas habladas o de rap. No se especifica en la model card si se aplicaron tecnicas de aumento de datos, balanceo de clases ni funciones de perdida concretas.
 
 ## Capacidades
 
-- Conversión de voz de un hablante de entrada a la voz objetivo de Theo Von, manteniendo el contenido lingüístico de la grabación original.
-- Síntesis de voz a 40 kHz, lo que permite una calidad de muestreo superior a la de modelos RVC a 32 kHz.
-- Recuperación de características mediante el índice `.index`, que mejora la similitud tímbrica con el hablante de referencia.
-- Seguimiento de pitch con RMVPE, adecuado para voces con entonación variable.
-- No soporta tool calling, function calling ni razonamiento multi-paso: no es un modelo de lenguaje.
-- No tiene capacidades multilingües declaradas ni modo de pensamiento, visión o audio de entrada más allá del propio audio de voz.
-- No se documentan capacidades de control emocional, estilo ni prosodia más allá de los parámetros de pitch y protección.
+- Conversion de voz de un audio fuente a la voz objetivo (timbre de Theo Von).
+- Soporte de canto: la variante `old_theo` mantiene melodias sostenidas y rangos de tono amplios.
+- Soporte de habla y TTS: la variante `Theo Von.zip` produce voz clara y natural para dialogo y narracion.
+- Seguimiento de tono mediante RMVPE (pitch tracking) para preservar la entonacion del audio de entrada.
+- Control de proteccion de consonantes y sibilantes mediante el parametro `protect` (valor recomendado 0,33).
+- Ajuste de tono mediante el parametro `pitch` (valor recomendado 0).
+- No incluye capacidades de generacion de texto, razonamiento, codigo, matematicas, vision, tool calling ni agentes; es exclusivamente un modelo de audio.
 
 ## Casos de uso
 
-- Doblaje creativo y parodia: convertir la voz de un actor o colaborador a la de Theo Von para sketches, vídeos de humor o contenido satírico, usando el checkpoint en una interfaz RVC con pitch 0 y protección 0,33.
-- Producción de pódcast experimental: generar una versión sintética de una intervención con la voz del cómico para probar formatos o maquetas antes de grabar con la persona real, siempre con permiso.
-- Investigación en conversión de voz: usar el modelo como caso de estudio de un checkpoint RVC v2 a 40 kHz entrenado con pocos datos (72,4 minutos) para analizar la calidad de la similitud y los artefactos.
-- Docencia y divulgación sobre clonación de voz: demostrar en talleres cómo funciona RVC v2 y qué riesgos éticos implica la clonación de personas reales.
-- Pruebas de integración de pipelines RVC: validar herramientas de inferencia (interfaces web, scripts de línea de comandos) con un modelo pequeño de 0,1 GB antes de desplegar otros checkpoints más pesados.
-- Creación de contenido para redes: generar audios cortos con la voz clonada para vídeos de entretenimiento, asumiendo las obligaciones legales de etiquetado de contenido sintético.
+- Doblaje y parodia de podcast: usar la variante de habla para convertir la voz de un locutor en la de Theo Von en episodios simulados o sketches, aprovechando el entrenamiento sobre banter de estudio de JRE para un timbre natural.
+- Produccion de covers musicales: emplear la variante de canto con el parametro `pitch` ajustado para interpretar canciones con la voz de Theo Von, manteniendo melodias sostenidas gracias a su rango vocal amplio.
+- Generacion de TTS para proyectos creativos: integrar el modelo en un pipeline de sintesis de voz (por ejemplo, con un TTS previo que genere el audio fuente) para producir narraciones con el timbre objetivo.
+- Modding de videojuegos: sustituir lineas de dialogo de personajes por la voz de Theo Von en mods de PC, usando la variante de habla para lineas cortas y rapidas.
+- Creacion de contenido para redes sociales: generar clips de audio con la voz del comediante para videos cortos, memes o montajes, aprovechando la baja latencia de RVC en GPU consumer.
+- Prototipado de investigacion en conversion de voz: usar los dos modelos como referencia para comparar el efecto del tamano del dataset y el numero de epocas en la calidad del timbre (72,4 min / 114 epocas frente a 37,5 min / 160 epocas).
+- Evaluacion de pipelines de recuperacion de caracteristicas: analizar como el indice `.index` afecta a la fidelidad de la voz en distintos tipos de audio de entrada (habla frente a canto).
 
 ## Benchmarks y rendimiento
 
@@ -57,36 +55,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; por el tamaño del checkpoint (0,1 GB) y la naturaleza de RVC v2, la inferencia suele caber en GPUs de consumo con 4-8 GB de VRAM, aunque no hay dato confirmado en la model card.
-- GPU recomendadas: no disponible. El entrenamiento se realizó en una GPU alquilada en RunPod sin especificar el modelo.
-- Cabida en GPU de consumo: probablemente sí en tarjetas tipo RTX 3060, RTX 4060 o superiores, pero es una estimación, no un dato publicado.
-- Opciones de despliegue: interfaces y herramientas del ecosistema RVC (interfaz web de RVC, scripts de inferencia en Python con PyTorch). No se documenta soporte para vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la model card; en RVC v2 a 40 kHz el consumo tipico ronda los 2-4 GB de VRAM en FP16, aunque este dato no esta confirmado por el autor.
+- GPU recomendadas: no disponible; el autor menciona entrenamiento en GPUs alquiladas en RunPod, sin especificar modelo.
+- Compatibilidad con GPU consumer: por el tamano del repositorio (0,5 GB) y la naturaleza de RVC, es probable que quepa en GPUs consumer como RTX 3060, RTX 4060 o superiores, pero no se confirma en la documentacion.
+- Opciones de despliegue: RVC WebUI, aplicaciones derivadas de RVC (por ejemplo, w-okada voice changer, RVC GUI) y scripts de inferencia en Python con PyTorch; no se mencionan vLLM, llama.cpp, Ollama ni TGI porque no aplican a modelos de audio.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Frecuencia | Datos de entrenamiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| mojonk/theo-von-rvc | RVC v2 | 40 kHz | 1522 clips, 72,4 min, 114 épocas | other (sin texto) | Hugging Face, 0 descargas |
-| Otros checkpoints RVC v2 de la comunidad | RVC v2 | 32-40 kHz | Variable | Variable (a menudo other) | Hugging Face y foros |
-| Modelos de conversión de voz comerciales (p. ej. servicios de clonación) | Propietarios | Variable | No público | Comercial | APIs de pago |
+| Modelo | Tipo | Frecuencia | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Theo Von RVC v2 (este) | RVC v2, conversion de voz | 40 kHz | other | Hugging Face (mojonk/theo-von-rvc) |
+| RVC v1 generico | RVC v1, conversion de voz | 32 kHz | MIT (framework) | Multiples repos en GitHub |
+| So-VITS-SVC 4.1 | SVC, conversion de canto | 44,1 kHz | AGPL-3.0 (framework) | GitHub |
+| OpenVoice (MyShell) | Clonacion de voz zero-shot | 22-24 kHz | MIT | GitHub y Hugging Face |
 
-No se dispone de datos de benchmarks ni de una comparativa cuantitativa fiable con alternativas concretas en la información proporcionada.
+La comparativa se centra en el framework y la categoria, ya que no existen modelos publicos equivalentes entrenados especificamente con la voz de Theo Von. RVC v2 a 40 kHz ofrece mayor fidelidad que RVC v1 (32 kHz) y So-VITS-SVC 4.1 esta mas orientado a canto que a habla, mientras que OpenVoice se enfoca en clonacion zero-shot con menor tasa de muestreo.
 
 ## Limitaciones y advertencias
 
-- La licencia es "other" y no se incluye el texto de la licencia, por lo que no se puede confirmar si el uso comercial está permitido; hay que contactar con el autor antes de usarlo en producción.
-- El modelo clona la voz de una persona real (Theo Von) sin que conste autorización; su uso puede vulnerar derechos de imagen, derechos de personalidad y normativa sobre contenido sintético.
-- Riesgo alto de uso fraudulento (suplantación, deepfakes de audio); se recomienda etiquetar cualquier audio generado como sintético.
-- El dataset es pequeño (72,4 minutos), lo que puede provocar artefactos, inestabilidad en registros alejados del original y menor robustez ante ruido.
-- No hay evaluación objetiva de calidad, similitud ni inteligibilidad publicada.
-- No se documentan sesgos, pero al entrenarse con la voz de un único hablante, la salida estará sesgada hacia sus características vocales y acento.
-- El repositorio tiene 0 descargas y 0 likes, sin pipeline declarado, lo que sugiere que no ha sido validado por la comunidad.
-- No es un modelo de lenguaje: no genera texto, no razona y no admite instrucciones en lenguaje natural.
+- La licencia es "other" sin texto explicito en la model card; no se especifican permisos de uso comercial, por lo que debe consultarse con el autor antes de cualquier despliegue productivo.
+- Se trata de la voz de una persona real (Theo Von); su uso puede vulnerar derechos de imagen, voz y publicidad, ademas de las politicas de las plataformas de distribucion.
+- Riesgo de uso indebido: la clonacion de voz de una persona publica puede emplearse para suplantacion, desinformacion o fraude; se recomienda no publicar audio sin marcas de agua o etiquetado explicito.
+- El indice de caracteristicas puede sobreajustarse al dataset de entrenamiento (72,4 min y 37,5 min son conjuntos pequenos), lo que puede degradar la calidad fuera del dominio (por ejemplo, acentos, ruido de fondo o estilos vocales no vistos).
+- No se documentan sesgos de idioma ni de acento; el dataset proviene de podcast en ingles, por lo que la calidad en otros idiomas no esta garantizada.
+- El parametro `protect` y `pitch` requieren ajuste manual; valores distintos a los recomendados (0,33 y 0) pueden producir artefactos.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion de la comunidad.
+- No se proporcionan resultados de benchmarks objetivos (MOS, F0 RMSE, etc.) que permitan cuantificar la calidad subjetiva.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mojonk/theo-von-rvc
-- Repositorio RVC (Retrieval-based Voice Conversion): no disponible en la información proporcionada
-- Paper de RVC: no disponible en la información proporcionada
-- Demo: no disponible en la información proporcionada
+- Hugging Face: https://huggingface.co/mojonk/theo-von-rvc
+- Repositorio oficial de RVC: https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI
+- Repositorio de So-VITS-SVC (alternativa): https://github.com/svc-develop-team/so-vits-svc
+- OpenVoice (alternativa): https://github.com/myshell-ai/OpenVoice
+- RunPod (plataforma de entrenamiento mencionada): https://www.runpod.io

@@ -5,7 +5,7 @@
   "author": "amazeble",
   "url": "https://huggingface.co/amazeble/Qwen4-35B-A3B-Uncensored-Pruned-128exp",
   "created_at": "2026-12-15T11:07:35.000Z",
-  "updated_at": "2026-12-15T11:11:30.000Z",
+  "updated_at": "2026-12-17T05:02:44.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -22,7 +22,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 307,
   "trending_score": 0,
   "parameters": 18920993920,
   "parameters_human": "18.92B",

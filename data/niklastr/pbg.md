@@ -2,86 +2,82 @@
 
 ## Resumen
 
-PBG (Prefix-Conditioned Boltzmann Generators) es una familia de checkpoints de modelos generativos para la muestrear conformaciones moleculares de peptidos, desarrollada por Niklas Rindtorff y Alexander Tong y publicada en 2026. El repositorio de Hugging Face `niklastr/pbg` recoge los pesos entrenados que respaldan las tablas y figuras del articulo homonimo, junto con los checkpoints padres sin entrenar y la linea base ROBIN.
+PBG (Prefix-Conditioned Boltzmann Generators) es una coleccion de checkpoints de modelos generativos de conformaciones moleculares, concretamente peptidos, publicada por el autor de Hugging Face `niklastr` y asociada al articulo *Prefix-Conditioned Boltzmann Generators* (Rindtorff & Tong, 2026). No es un modelo de lenguaje: es un generador de Boltzmann autoregresivo implementado en JAX que muestrea conformaciones moleculares condicionadas por un prefijo, un enfoque pensado para muestrear la distribucion de Boltzmann de sistemas moleculares sin necesidad de simulacion de dinamica molecular extensiva.
 
-Tecnicamente se trata de generadores de Boltzmann autorregresivos implementados en JAX, con tamanos que van desde 8M hasta 640M parametros en la cohorte principal (30M, 49M, 85M, 160M, 320M y 640M en la Tabla 1 del articulo), ademas de una variante PBG-Joint de 160M y un drafter de 15M para decodificacion especulativa. El modelo opera sobre vocabularios de coordenadas discretizadas (`bin4096`) en lugar de tokens de texto, lo que lo situa en el ambito de la fisica estadistica computacional y el diseno de farmacos, no en el del procesamiento de lenguaje natural.
+El repositorio pesa 24,6 GB e incluye checkpoints entrenados (`checkpoints/<id>.ckpt`), sus padres sin entrenar (`parents/<id>.ckpt`) y una linea base ROBIN (`baselines/robin_epoch_949_time.ckpt`). El manifiesto `manifest.tsv` asigna a cada fichero su rol en el articulo (por ejemplo, "Table 1: PBG 85M (D/N 768)"), su tamano y su SHA-256. La licencia es MIT, lo que facilita su reutilizacion en investigacion y en desarrollo, aunque la ausencia de una model card detallada limita la informacion disponible sobre datos de entrenamiento, contexto y rendimiento.
 
-Su relevancia radica en que aplica el paradigma de generacion autorregresiva y decodificacion especulativa, habitual en los LLM, al muestreo de distribuciones de Boltzmann sobre conformaciones de peptidos, un problema central en docking, plegado y evaluacion de energia libre. El repositorio es de gran tamano (950,4 GB) porque contiene decenas de checkpoints intermedios y de ablacion, no un unico modelo.
+Su relevancia radica en que propone una alternativa autoregresiva y condicionada por prefijo a los generadores de Boltzmann clasicos basados en normalizing flows o difusion, con implementacion en JAX y checkpoints publicos para reproducir los resultados del articulo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Generador de Boltzmann autorregresivo (transformer) implementado en JAX |
-| Parametros totales | 8M a 640M segun variante; familia principal: 30M, 49M, 85M, 160M, 320M, 640M; PBG-Joint 160M; drafter 15M |
-| Parametros activos | no disponible (no se describe como MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (checkpoints en formato `.ckpt` de JAX) |
-| Idiomas soportados | no aplica (modelo molecular, no linguistico) |
+| Arquitectura | Generador de Boltzmann autoregresivo, condicionado por prefijo (implementado en JAX) |
+| Parametros totales | No disponible de forma agregada; el manifiesto menciona al menos una variante de 85M (PBG 85M, D/N 768) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (checkpoints en formato `.ckpt` de JAX; no se publican versiones GGUF ni cuantizadas) |
+| Idiomas soportados | No disponible (modelo molecular, no linguistico) |
 | Licencia | MIT |
-| Formato de pesos | `.ckpt` (pickle JAX), cargable con `pbg.checkpoint.load_pickle` |
+| Formato de pesos | `.ckpt` (checkpoints JAX); manifiesto `manifest.tsv` con rol, tamano y SHA-256 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un generador autorregresivo que modela conformaciones de peptidos token a token sobre un vocabulario de coordenadas discretizadas (`bin4096`). Los identificadores de checkpoint (`dipper_<size>_core_bin4096_..._step_<n>`) indican el nombre interno del entrenamiento ("dipper"), el tamano, el vocabulario de coordenadas y el paso de entrenamiento. La implementacion esta en JAX y el codigo asociado vive en el repositorio `NiklasTR/pbg`.
+La arquitectura es un generador de Boltzmann autoregresivo condicionado por prefijo: el modelo genera conformaciones moleculares de forma secuencial, condicionando cada paso en un prefijo dado. El nombre tecnico del repositorio (`boltzmann-generator`, `molecular-conformations`, `peptides`, `autoregressive`) confirma que el dominio de aplicacion son conformaciones de peptidos. La implementacion esta en JAX, lo que sugiere un diseno orientado a entrenamiento e inferencia diferenciables y a aceleracion en TPU/GPU mediante el ecosistema JAX.
 
-El repositorio incluye cohortes de escalado de "Many Peptides" (de 8M a 85M con 12 vocabularios de coordenadas distintos), una cohorte de escalado MDQM9-nc, modelos de vacio y microsolvatacion (85M, 47M y 160M), un drafter de 15M para decodificacion especulativa, y una escalera de ablaciones del protocolo ROBIN-a-PBG, profundidad de simulacion, diversidad de sistemas y semillas de entrenamiento. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se empleo RLHF o DPO; el articulo referenciado es la fuente primaria para esos datos.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni sobre si se emplearon tecnicas de RLHF o DPO, que en cualquier caso no serian el mecanismo habitual en un generador de Boltzmann. Los checkpoints incluyen tanto modelos entrenados como sus "padres" sin entrenar, lo que permite reproducir el proceso de entrenamiento desde cero mediante `scripts/create_parent_checkpoints.py`. Tambien se publica una linea base ROBIN (`baselines/robin_epoch_949_time.ckpt`) para comparar en la Tabla 1 del articulo.
 
 ## Capacidades
 
-- Generacion de conformaciones moleculares de peptidos mediante muestreo autorregresivo sobre coordenadas discretizadas.
-- Modelado de distribuciones de Boltzmann condicionadas por prefijo (prefix-conditioned), segun el titulo del trabajo.
-- Escalado controlado de 8M a 640M parametros para estudiar leyes de escalado en muestreo conformacional.
-- Decodificacion especulativa mediante un drafter dedicado de 15M parametros.
-- Variantes para vacio, microsolvatacion y el conjunto MDQM9-nc.
-- Modelo conjunto (PBG-Joint 160M) que combina dominios, con un control emparejado solo de peptidos.
-- No soporta tool calling, agentes, vision, audio ni capacidades multilingues: es un modelo cientifico de dominio especifico.
+- Generacion autoregresiva de conformaciones moleculares de peptidos condicionada por un prefijo.
+- Muestreo de la distribucion de Boltzmann de sistemas moleculares (generador de Boltzmann).
+- Checkpoints entrenados y checkpoints padre sin entrenar para reproducir el entrenamiento.
+- Linea base ROBIN incluida para comparacion experimental.
+- Implementacion en JAX, compatible con aceleracion en GPU y TPU.
+- No es un modelo de lenguaje: no soporta generacion de texto, tool calling, agentes, vision ni capacidades multilingues.
 
 ## Casos de uso
 
-- Muestreo de ensembles conformacionales de peptidos: generar conformaciones a partir de la distribucion aprendida para estimar propiedades termodinamicas sin recurrir a dinamica molecular exhaustiva.
-- Plegado y docking asistido: usar el generador como propuesta de conformaciones que luego se refinan con metodos fisicos o de scoring.
-- Evaluacion de energia libre: emplear los ensembles generados para calcular diferencias de energia libre entre estados conformacionales de interes.
-- Estudios de escalado en ML cientifico: la cohorte de 8M a 640M permite analizar como escala el rendimiento con el tamano del modelo en una tarea de fisica estadistica.
-- Investigacion en decodificacion especulativa: el drafter de 15M sirve como banco de pruebas para tecnicas de aceleracion en dominios no linguisticos.
-- Comparacion de protocolos de entrenamiento: las ablaciones ROBIN-a-PBG y de profundidad de simulacion permiten reproducir y contrastar metodologias de generacion de Boltzmann.
-- Modelado en disolvente: las variantes de microsolvatacion y vacio permiten estudiar el efecto del entorno en las conformaciones generadas.
+- Investigacion en generadores de Boltzmann: usar los checkpoints para reproducir los resultados de la Tabla 1 del articulo y comparar con la linea base ROBIN incluida.
+- Muestreo de conformaciones de peptidos: generar ensembles conformacionales condicionados por un prefijo para estudiar la distribucion de Boltzmann de peptidos sin recurrir a dinamica molecular extensiva.
+- Desarrollo de metodos autoregresivos para fisica estadistica computacional: partir del codigo y los checkpoints como base para experimentar con variantes de generadores de Boltzmann condicionados por prefijo.
+- Reproducibilidad de experimentos: los checkpoints padre sin entrenar permiten reconstruir el entrenamiento desde cero y verificar los resultados publicados.
+- Aceleracion en hardware especializado: al estar implementado en JAX, puede desplegarse en TPU o GPU para generar grandes volumenes de conformaciones en pipelines de investigacion.
+- Comparacion de metodos generativos: usar PBG frente a ROBIN como referencia en estudios comparativos de generadores de Boltzmann en peptidos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a las tablas y figuras del articulo *Prefix-Conditioned Boltzmann Generators* (Rindtorff & Tong, 2026) y al dataset `niklastr/pbg_rollouts`, que contiene las muestras detras de las metricas reportadas, pero los valores numericos no se incluyen en la informacion proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente referencia la Tabla 1 del articulo *Prefix-Conditioned Boltzmann Generators* (Rindtorff & Tong, 2026), donde se comparan los checkpoints con la linea base ROBIN, pero los valores numericos no se proporcionan en el repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Los checkpoints son de JAX y no se especifican requisitos; por tamano, las variantes de 30M a 640M son manejables en GPU de consumo, pero el formato y el pipeline de inferencia no estan documentados.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: probable para las variantes pequenas (8M a 160M) dado su tamano, aunque no confirmado por el autor.
-- Opciones de despliegue: carga via `pbg.checkpoint.load_pickle` en Python con JAX; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este dominio).
+- VRAM estimada: no disponible de forma explicita. El manifiesto menciona una variante de 85M de parametros; el repositorio completo pesa 24,6 GB, por lo que conviene descargar solo el checkpoint necesario con `hf download niklastr/pbg checkpoints/<id>.ckpt`.
+- GPU recomendadas: no disponibles. Al estar implementado en JAX, es compatible con GPU NVIDIA con CUDA y con TPU.
+- Cabe en GPU de consumo: no disponible; no se especifica el requisito minimo.
+- Opciones de despliegue: inferencia mediante el codigo del repositorio `NiklasTR/pbg` (JAX); no se distribuyen versiones para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
 - Latencia y throughput: no disponibles.
-- Nota de almacenamiento: el repositorio completo ocupa 950,4 GB; conviene descargar solo los checkpoints necesarios con `hf download` y el fichero concreto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Dominio | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PBG (este) | 8M-640M | no disponible | Conformaciones de peptidos | MIT | Hugging Face (`niklastr/pbg`) |
-| ROBIN (baseline) | no disponible | no disponible | Generacion de Boltzmann | no disponible | Checkpoint incluido en el repo |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de informacion sobre otros modelos comparables de la misma categoria en la informacion proporcionada.
+| PBG (este modelo) | Al menos 85M en una variante; no disponible el total | No disponible | No disponible (Tabla 1 del articulo) | MIT | Checkpoints en Hugging Face |
+| ROBIN (linea base incluida) | No disponible | No disponible | Linea base de la Tabla 1 | No disponible | Incluido en el mismo repo |
+| Otros generadores de Boltzmann (normalizing flows, difusion) | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo de dominio muy especifico (conformaciones de peptidos); no es un modelo de lenguaje y no debe evaluarse con benchmarks de NLP.
-- No se documentan sesgos, tasas de alucinacion ni limitaciones de contexto en la informacion disponible.
-- El formato `.ckpt` es un pickle de JAX: requiere el codigo `pbg` para cargarlo y no es directamente compatible con ecosistemas GGUF/Ollama.
-- El repositorio es enorme (950,4 GB); descargar el repo completo es costoso en disco y ancho de banda.
-- La licencia MIT permite uso comercial, pero la responsabilidad sobre la validez cientifica de las conformaciones generadas recae en el usuario.
-- No hay datos publicados de benchmarks en la informacion disponible; cualquier afirmacion de rendimiento debe verificarse en el articulo y en `pbg_rollouts`.
+- Modelo de dominio especifico (conformaciones de peptidos): no es un modelo de proposito general ni de lenguaje.
+- La model card es muy escueta: faltan datos de entrenamiento, contexto, benchmarks numericos y guias de uso en produccion.
+- Los checkpoints estan en formato `.ckpt` de JAX, sin versiones cuantizadas ni formatos estandar como GGUF o safetensors.
+- El repositorio completo ocupa 24,6 GB; descargar solo el checkpoint necesario es recomendable para evitar consumo innecesario de disco.
+- Licencia MIT: permite uso comercial, pero no se especifican restricciones adicionales ni condiciones de atribucion mas alla de la propia licencia.
+- No se dispone de informacion sobre sesgos, alucinacion o limitaciones de contexto, al no tratarse de un modelo linguistico.
+- La fecha de creacion del repositorio (2026-07-04) y la referencia al articulo de 2026 indican que se trata de material muy reciente; conviene verificar la reproducibilidad de los resultados con el codigo del repositorio.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/niklastr/pbg
 - Codigo: https://github.com/NiklasTR/pbg
 - Dataset de muestras: https://huggingface.co/datasets/niklastr/pbg_rollouts
-- Articulo: *Prefix-Conditioned Boltzmann Generators* (Rindtorff & Tong, 2026); no se proporciona URL directa en la informacion disponible.
+- Articulo de referencia: *Prefix-Conditioned Boltzmann Generators* (Rindtorff & Tong, 2026)

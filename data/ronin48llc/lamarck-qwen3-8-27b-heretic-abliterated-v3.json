@@ -5,7 +5,7 @@
   "author": "Ronin48LLC",
   "url": "https://huggingface.co/Ronin48LLC/Lamarck-Qwen3.8-27B-Heretic-abliterated-v3",
   "created_at": "2026-12-16T04:47:47.000Z",
-  "updated_at": "2026-12-16T04:48:24.000Z",
+  "updated_at": "2026-12-16T11:40:51.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 5,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

@@ -5,7 +5,7 @@
   "author": "i2bskn",
   "url": "https://huggingface.co/i2bskn/kannuki-4b-v0.2-GGUF",
   "created_at": "2026-12-16T08:32:51.000Z",
-  "updated_at": "2026-12-16T09:14:11.000Z",
+  "updated_at": "2026-12-16T11:48:16.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

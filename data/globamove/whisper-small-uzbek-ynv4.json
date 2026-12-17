@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "GlobaMove/whisper-small-uzbek-ynv4",
+  "slug": "globamove-whisper-small-uzbek-ynv4",
+  "author": "GlobaMove",
+  "url": "https://huggingface.co/GlobaMove/whisper-small-uzbek-ynv4",
+  "created_at": "2026-12-17T09:45:29.000Z",
+  "updated_at": "2026-12-17T09:46:09.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "transformers",
+  "languages": [
+    "uz"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "whisper",
+    "automatic-speech-recognition",
+    "globalmove",
+    "uz",
+    "base_model:Yorkinjon/whisper-small-uzbek-ynv3",
+    "base_model:finetune:Yorkinjon/whisper-small-uzbek-ynv3",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 241734912,
+  "parameters_human": "241.7M",
+  "storage_bytes": 966995080,
+  "storage_human": "967 MB",
+  "context_length": null,
+  "base_model": "Yorkinjon/whisper-small-uzbek-ynv3",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

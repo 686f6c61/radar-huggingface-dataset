@@ -2,100 +2,95 @@
 
 ## Resumen
 
-Caliper F12 es un adaptador LoRA de tipo PEFT sobre el modelo base Qwen/Qwen3.5-4B, desarrollado por xdiag-ai dentro del proyecto nanotest (Xdiag). Su proposito es leer pantallas de ecografia obstetrica y extraer de forma automatica las medidas de biometria fetal (DBP, DOF, CA, femur), los valores de Doppler (umbilical, ACM, uterinas, ducto venoso), la frecuencia cardiaca fetal y el liquido amniotico, devolviendo los resultados en texto corto con unidades en mm, cm/s o bpm.
+Caliper F12 es un adaptador LoRA sobre el modelo base Qwen/Qwen3.5-4B, desarrollado por xdiag-ai, especializado en biometría fetal y preinforme obstétrico a partir de la pantalla de una ecografía. El modelo recibe como entrada una imagen de pantalla de ecografía obstétrica junto con una pregunta en portugués brasileño, y devuelve mediciones en texto corto (mm, cm/s o bpm) de estructuras como BPD, OFD, AC y FL, además de índices Doppler (arteria umbilical, ACM, arterias uterinas, ducto venoso), frecuencia cardiaca fetal y líquido amniótico.
 
-El adaptador es un ajuste fino de bajo rango (LoRA rank 32) entrenado sobre imagenes de pantallas de ecografia del acervo legado de Xdiag, con los valores de referencia extraidos del informe medico correspondiente. Una innovacion destacable es el mecanismo anti-atajo: durante el entrenamiento de la tarea de medicion, la caja con el numero que muestra el ecografo se cubre, de modo que el modelo debe aprender a medir a partir de las cruces de calibracion y la regla visibles en pantalla, no a leer el numero ya calculado.
-
-Esta version F12 es una version anterior a la que el equipo usa en produccion (F12b). Segun la model card, F12 mejora la lectura de Doppler, frecuencia cardiaca y liquido casi sin error, pero empeora la medicion de la circunferencia abdominal (CA) respecto a la epoca 2. Se publica como adaptador unico, sin pesos del modelo base, y no incluye ninguna imagen ni dato de paciente. Es un modelo de investigacion, no una herramienta clinica.
+La relevancia del modelo radica en su enfoque contra atajos: para la tarea de medición, la caja con el número impreso por la máquina se cubre, de modo que el modelo debe medir a partir de las cruces (calipers), la regla y la etiqueta corta visibles en la imagen. El adaptador tiene un tamaño de repositorio de 0,3 GB, se distribuye bajo licencia Apache 2.0 y está orientado a investigación, no a uso clínico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer Qwen/Qwen3.5-4B |
-| Parametros totales | no disponible (solo se publica el adaptador LoRA; el modelo base es Qwen3.5-4B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base Qwen3.5-4B, no especificada en la informacion) |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
-| Idiomas soportados | portugues (pt) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador LoRA); requiere el modelo base Qwen/Qwen3.5-4B |
-| Rank LoRA | 32 |
-| Tasa de aprendizaje | 5e-5 |
-| Tamano del repositorio | 0,3 GB |
-| Libreria | peft |
+| Arquitectura | Adaptador LoRA (rank 32) sobre Qwen/Qwen3.5-4B (transformer multimodal con vision) |
+| Parametros totales | No disponible (el adaptador se distribuye como pesos LoRA; el modelo base es de 4B) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos del adaptador en safetensors; la cuantizacion depende del modelo base) |
+| Idiomas soportados | Portugues (brasileno) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen/Qwen3.5-4B, un transformer multimodal (etiquetado como vision en el modelo) con licencia Apache 2.0. El ajuste es un LoRA de rank 32 con tasa de aprendizaje 5e-5, una sola pasada sobre los datos y continuacion de la epoca 2 del proyecto. El entrenamiento se realizo en 11,2 horas sobre una RTX 3080 Ti limitada a 180 W.
+Caliper F12 es un adaptador LoRA de rank 32 entrenado sobre Qwen/Qwen3.5-4B, un modelo base multimodal con capacidad de vision. El entrenamiento de esta version continua desde la epoca 2 y utiliza 6.226 pantallas de ecografia en 14.247 ejemplos: 10.247 de Doppler, frecuencia cardiaca fetal y liquido, mas 4.000 de biometria para evitar olvido catastrófico. Se uso una tasa de aprendizaje de 5e-5, una pasada (una epoca) y 11,2 horas de entrenamiento en una RTX 3080 Ti a 180 W.
 
-Los datos de entrenamiento de esta version F12 consisten en 6.226 pantallas de ecografia obstetrica expandidas a 14.247 ejemplos: 10.247 ejemplos de Doppler, frecuencia cardiaca y liquido amniotico, y 4.000 de biometria para evitar el olvido catastrofico de la tarea previa. Los valores de referencia se extrajeron de los informes medicos asociados. El conjunto se dividio por paciente, con un 10 por ciento reservado para test mediante sorteo fijo. La innovacion tecnica principal es el enmascaramiento de la caja de resultado numerico durante el entrenamiento de medicion, forzando al modelo a medir a partir de las cruces de calibracion, la regla y la etiqueta corta visibles en la pantalla. No se menciona uso de RLHF ni DPO.
+Los datos provienen de un acervo clinico legado de ecografia obstetrica, con la verdad de referencia tomada del informe firmado, y la particion se realizo por paciente (10% de test, semilla fija). Como medida anti-atajo, en la tarea de medicion se cubre la caja con el numero impreso por la maquina, de forma que el modelo solo ve las cruces de medicion, la regla y la etiqueta corta.
 
 ## Capacidades
 
-- Lectura de pantallas de ecografia obstetrica como entrada (imagen) junto con una pregunta de tarea.
-- Extraccion de biometria fetal: DBP (diametro biparietal), DOF (diametro occipitofrontal), CA (circunferencia abdominal) y femur.
-- Lectura de Doppler: arteria umbilical, arteria cerebral media (ACM), arterias uterinas y ducto venoso.
-- Lectura de frecuencia cardiaca fetal (FC) en bpm.
-- Estimacion de liquido amniotico (ILA).
-- Medicion de estructuras a partir de las cruces y la regla cuando el numero del ecografo esta cubierto.
-- Salida en texto corto con unidades explicitas (mm, cm/s, bpm) por estructura.
-- Capacidad multilingue limitada al portugues.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso en agente.
+- Lectura de pantallas de ecografia obstetrica y extraccion de biometria fetal: BPD, OFD, AC, FL.
+- Extraccion de indices Doppler: arteria umbilical, ACM, arterias uterinas y ducto venoso.
+- Lectura de frecuencia cardiaca fetal (FHR) y liquido amniotico.
+- Medicion desde las cruces (calipers) cuando el numero impreso esta cubierto.
+- Generacion de preinforme obstetrico en texto corto con unidades (mm, cm/s, bpm).
+- Procesamiento de imagen y texto (vision-lenguaje) con prompts y respuestas en portugues brasileno.
+- No se documenta soporte de tool calling, agentes ni modos de razonamiento extendido.
 
 ## Casos de uso
 
-- Triaje y preinforme en ecografia obstetrica: el modelo lee la pantalla del ecografo y genera un borrador estructurado con las medidas de biometria y Doppler, que el medico revisa antes de firmar el informe. Adecuado por su capacidad de extraer multiples estructuras en una sola pasada.
-- Digitalizacion de acervos historicos: conversion de pantallas de ecografias del acervo legado en registros de medidas estructuradas, aprovechando que el modelo fue entrenado precisamente sobre ese tipo de imagenes.
-- Control de calidad de mediciones: comparacion de las medidas leidas por el modelo con las del informe para detectar discrepancias o errores de transcripcion en grandes volumenes de estudios.
-- Formacion y docencia: uso del modelo para senalar que estructuras y medidas aparecen en una pantalla concreta, como apoyo a residentes en la identificacion de planos y calibraciones.
-- Investigacion retrospectiva: extraccion masiva de biometria y Doppler de estudios archivados para construir cohortes de investigacion, con la salvedad de que los errores de medicion deben caracterizarse por estructura.
-- Asistencia en entornos con alta carga: generacion de preinformes para reducir el tiempo de transcripcion manual, siempre con validacion medica obligatoria y sin sustituir el examen.
+- Extraccion estructurada de biometria fetal: a partir de una captura de pantalla de ecografia, el modelo devuelve BPD, OFD, AC y FL en milimetros, lo que permite poblar bases de datos clinicas o sistemas de historia electronica sin transcripcion manual.
+- Preinforme obstetrico automatizado: el modelo genera un borrador de informe con las mediciones y los indices Doppler, que el medico revisa y firma, reduciendo el tiempo de documentacion.
+- Control de calidad retrospectivo: procesar un acervo legado de pantallas para detectar discrepancias entre las mediciones registradas y las visibles en la imagen.
+- Investigacion en ecografia obstetrica: usar el adaptador para anotar grandes volumenes de imagenes con mediciones cuantitativas y estudiar correlaciones con resultados perinatales.
+- Asistencia en tiempo real durante el examen: integrado en una estacion de trabajo, el modelo puede mostrar las mediciones detectadas en pantalla para que el operador las confirme.
+- Formacion y simulacion: comparar las mediciones del modelo con las de residentes en casos de prueba para evaluar la precision de la lectura de calipers.
+- Validacion de algoritmos de medicion: servir como referencia o linea base en estudios comparativos frente a otros sistemas de biometria automatica.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card para esta version F12 y versiones anteriores del proyecto:
+| Metrica | Valor | Notas |
+|---|---|---|
+| Error medio BPD (medido) | 2,24 mm | Epoca 1 |
+| Error medio AC (medido) | 8,02 mm | Epoca 1 |
+| Error medio femur (medido) | 2,21 mm | Epoca 1 |
+| Error medio CA (medido) | 5,72 mm | Epoca 2 |
+| Error medio DOF (medido) | 2,35 mm | Epoca 2 |
+| Edad gestacional correcta | 84% | Epoca 2, test de 414 examenes |
+| Error medio CA (medido) | 6,97 mm | F12 (esta version) |
+| Error medio ILA (liquido) | 0,76 cm | F12 (esta version) |
 
-| Version | Fecha | Lectura | Medicion (error medio) | IG en test de 414 |
-|---|---|---|---|---|
-| Epoca 1 | 2026-12-07 | 100% hasta 2 mm | DBP 2,24 mm; CA 8,02 mm; femur 2,21 mm | no disponible |
-| Epoca 2 | 2026-12-08 | no disponible | CA 5,72 mm; DOF 2,35 mm | 84% |
-| F12 | 2026-12-09 | Doppler, FC y liquido casi sin error | CA empeorada (6,97 mm) | no disponible |
-
-La model card indica que la version F12b, no publicada en este repositorio, obtiene DBP 1,67 mm, DOF 2,04 mm, femur 1,44 mm y CA 6,21 mm, con un 94% de acierto de edad gestacional (IG) en el test de 414 estudios, a un punto del techo del 95%. Tambien senala que el ILA tiene un error medio de 0,76 cm. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+La model card indica que esta version lee Doppler, frecuencia cardiaca y liquido amniotico casi sin error, pero la medicion de CA empeoro respecto a la epoca 2. No se publican resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el adaptador ocupa 0,3 GB; el modelo base Qwen3.5-4B requiere aproximadamente 8-9 GB en FP16 y en torno a 3-4 GB en cuantizacion de 4 bits, aunque estas cifras no se confirman en la informacion disponible.
-- GPU de entrenamiento documentada: RTX 3080 Ti a 180 W, 11,2 horas para una pasada sobre 14.247 ejemplos.
-- GPU recomendadas para inferencia: RTX 3090, RTX 4090, A100 o H100 para mayor throughput; el modelo base de 4B cabe en GPU de consumo con cuantizacion.
-- Despliegue: al ser un adaptador PEFT, requiere cargar el modelo base con la libreria peft (Transformers) o fusionar el adaptador. Opciones como vLLM, llama.cpp, Ollama o TGI no estan documentadas para este adaptador en la informacion disponible.
+- El adaptador LoRA ocupa 0,3 GB en disco; la inferencia requiere cargar el modelo base Qwen/Qwen3.5-4B.
+- VRAM estimada: no disponible de forma explicita; para un modelo de 4B en precision completa se requiere aproximadamente 8-10 GB, y en cuantizacion de 4 bits alrededor de 3-4 GB (estimacion orientativa, no confirmada en la model card).
+- GPU recomendadas: no disponible; el entrenamiento se realizo en una RTX 3080 Ti (12 GB) a 180 W.
+- Cabe en GPU de consumo: si, previsiblemente en RTX 3080 Ti o superiores, aunque no se documenta oficialmente.
+- Opciones de despliegue: no disponible; al ser un adaptador PEFT sobre Qwen, seria compatible con frameworks que soporten PEFT y modelos multimodales, pero no se especifica.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables de la misma categoria (adaptadores medicos sobre modelos de 4B para lectura de ecografia obstetrica). Se indica "no disponible".
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Caliper F12 | Adaptador LoRA sobre 4B | No disponible | Biometria fetal en ecografia | Apache 2.0 | Hugging Face |
+| Caliper F12b (version en uso) | Adaptador LoRA sobre 4B | No disponible | Biometria fetal en ecografia | No disponible | No publicada (solo se menciona) |
+| Qwen/Qwen3.5-4B (base) | 4B | No disponible | Vision-lenguaje general | Apache 2.0 | Hugging Face |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Caliper F12 | LoRA sobre Qwen3.5-4B | no disponible | apache-2.0 | Hugging Face (adaptador) |
-| Alternativas | no disponible | no disponible | no disponible | no disponible |
+No se dispone de informacion sobre otros modelos comparables en la misma categoria (biometria fetal automatica desde pantalla de ecografia).
 
 ## Limitaciones y advertencias
 
-- La medicion de la circunferencia abdominal (CA) empeora respecto a la epoca 2, con un error medio de 6,97 mm.
-- El liquido amniotico (ILA) no alcanza precision de informe clinico, con 0,76 cm de error medio.
-- Falta la validacion de la lectura del medico caso a caso; el modelo no ha sido evaluado contra interpretacion clinica individual.
+- La medicion de CA empeoro respecto a la epoca 2 (6,97 mm de error medio).
+- La medicion de liquido amniotico no tiene precision de informe clinico (ILA con 0,76 cm de error medio).
+- No hay revision caso por caso por un medico.
 - Es un modelo de investigacion: no sustituye el examen ni el informe del medico.
-- Solo soporta portugues; no se documenta rendimiento en otros idiomas.
-- No se publican datos de sesgo, calibracion ni robustez ante pantallas de baja calidad o aparatos no representados en el acervo de entrenamiento.
-- Riesgo de alucinacion en la lectura de valores numericos y en la estimacion de medidas a partir de cruces cuando la imagen es ambigua.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y los datos de entrenamiento deben verificarse por separado; el adaptador no incluye imagenes ni datos de pacientes.
-- Es una version anterior a F12b; para uso real el equipo recomienda la version en produccion.
+- Solo se publica el adaptador y la model card; no se publican pantallas de ecografia, informes ni datos de pacientes.
+- El modelo esta entrenado y evaluado exclusivamente en portugues brasileno; no se documenta soporte de otros idiomas.
+- No se documentan sesgos conocidos ni riesgos de alucinacion especificos, aunque al ser un modelo de investigacion sin validacion clinica deben asumirse.
+- La licencia Apache 2.0 permite uso comercial, pero el uso clinico no esta validado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/xdiag-ai/caliper-f12
+- Hugging Face: https://huggingface.co/xdiag-ai/caliper-f12
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Proyecto nanotest (Xdiag): no disponible como enlace en la informacion proporcionada
-- Paper, blog o demo: no disponibles en la informacion proporcionada

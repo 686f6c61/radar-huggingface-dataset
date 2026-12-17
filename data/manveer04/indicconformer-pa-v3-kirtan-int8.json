@@ -24,8 +24,8 @@
     "kirtan",
     "int8",
     "pa",
-    "base_model:surindersinghssj/indicconformer-pa-v3-kirtan",
-    "base_model:quantized:surindersinghssj/indicconformer-pa-v3-kirtan",
+    "base_model:Gurbani-AI-sevadaar/sttm-asr-conformer-v3",
+    "base_model:quantized:Gurbani-AI-sevadaar/sttm-asr-conformer-v3",
     "license:apache-2.0",
     "region:us"
   ],

@@ -2,118 +2,101 @@
 
 ## Resumen
 
-El modelo `qsh-medical-breastmnist-encoder-square-head` es un clasificador de imagenes medicas de mama publicado por el usuario Daemons-Q en Hugging Face. Se trata de un modelo dividido (split model) disenado para un caso de uso de aprendizaje federado medico (`medical_fl`) dentro de una demo de orquestacion cuantica-segura llamada QSMPC-QKD-QHE-AI-Hybrid. La parte del cliente es una pequena CNN encoder que se ejecuta en claro sobre la imagen local del usuario, mientras que la cabeza de clasificacion se evalua bajo cifrado homomorfico CKKS sobre los latentes cifrados del encoder.
+`qsh-medical-breastmnist-encoder-square-head` es un modelo de clasificación de imágenes médicas publicado por el usuario Daemons-Q como parte del proyecto QSMPC-QKD-QHE-AI-Hybrid, una demostración de orquestación "quantum-safe" con cifrado homomórfico CKKS. El modelo se distribuye como un clasificador binario de ultrasonidos de mama (BreastMNIST, 28x28 píxeles) dividido en dos piezas: un encoder CNN que el cliente ejecuta en claro sobre su propia imagen y una cabeza clasificadora que se evalúa cifrada bajo CKKS sobre los 128 latentes del encoder.
 
-El modelo es un destilado de un ResNet-18 profesor: el encoder se ajusto por coincidencia de funciones contra las caracteristicas agrupadas del profesor, y la cabeza se entreno con las etiquetas suaves del mismo. El resultado es una red de aproximadamente 1,18 millones de parametros que transporta la representacion de un profesor de 11,17 millones. El objetivo declarado es superar la linea base de ResNet-18 a 28 px en BreastMNIST (AUC 0,901) acercandose al techo publicado de AutoML Vision (AUC 0,919).
+La arquitectura es una CNN pequeña de seis convoluciones 3x3 (64, 128 y 256 canales, con batch norm y ReLU), pooling global promedio y una capa densa a 128 dimensiones; la cabeza aplica estandarización, una densa 128→16, elevación al cuadrado y una densa 16→2. El encoder se entrenó por ajuste de funciones (function matching) a las características pooled de un ResNet-18 docente, y la cabeza con las etiquetas suaves del docente, de modo que el estudiante (1.179.250 parámetros) replica la representación del docente (11.171.266 parámetros).
 
-La relevancia del modelo es fundamentalmente demostrativa: ilustra como un cliente puede ejecutar inferencia local sin exponer sus datos, evaluando la parte sensible bajo cifrado. No obstante, su rendimiento medido (AUC 0,923 en 156 imagenes de evaluacion) lo situa en un rango competitivo para la tarea concreta de clasificacion binaria de ecografias mamarias a baja resolucion.
+Es relevante por su enfoque de privacidad: demuestra un flujo de inferencia médica federada donde el cliente no comparte la imagen en claro y el servidor solo evalúa la cabeza sobre latentes cifrados. El repositorio no contiene pesos en safetensors ni GGUF, sino ONNX y un `weights.json`, y el modelo no registra descargas ni likes en el Hub.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN dividida: encoder convolucional en claro + cabeza densa bajo CKKS |
-| Parametros totales | 1.179.250 (student); el teacher ResNet-18 tiene 11.171.266 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, entrada 28x28) |
-| Tipos de cuantizacion | no disponible (pesos ONNX y JSON; no se documentan cuantizaciones) |
-| Idiomas soportados | no disponible (clasificacion de imagenes, sin componente textual) |
-| Licencia | other / cc-by-4.0-asserted-by-medmnist (CC BY 4.0 segun MedMNIST) |
-| Formato de pesos | ONNX (`encoder.onnx`, `model.onnx`) y JSON (`weights.json` para la cabeza) |
-
-Detalle de la arquitectura del encoder: seis convoluciones 3x3 (64, 128 y 256 canales, con batch norm y ReLU), global average pool y capa densa a 128 dimensiones. La cabeza cifrada aplica estandarizacion, densa 128->16, x^2 y densa 16->2.
+| Arquitectura | CNN (6 convoluciones 3x3: 64, 128, 256 canales con batch norm y ReLU; global average pool; densa a 128) + cabeza cifrada (estandarizacion, densa 128→16, x^2, densa 16→2) |
+| Parametros totales | 1.179.250 (estudiante); docente ResNet-18 de referencia con 11.171.266 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (clasificacion de imagenes de 28x28) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de vision, sin componente de texto) |
+| Licencia | other (`cc-by-4.0-asserted-by-medmnist`, enlace a CC BY 4.0) |
+| Formato de pesos | ONNX (`onnx/encoder.onnx`, `onnx/model.onnx`) y `weights.json` para la cabeza |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una red neuronal convolucional pequena pensada para inferencia dividida. La parte del cliente (`onnx/encoder.onnx`) procesa la imagen de 28x28 en claro y produce 128 latentes. La cabeza (`weights.json`) se evalua bajo el esquema de cifrado homomorfico CKKS sobre esos 128 latentes cifrados, de modo que el servidor no ve las caracteristicas en claro. El fichero `onnx/model.onnx` contiene ambas partes unidas en texto plano para volver a puntuar resultados.
+El modelo es una CNN dividida en dos componentes. El encoder (`onnx/encoder.onnx`) procesa la imagen de 28x28 en claro y produce un vector de 128 latentes; la cabeza (`weights.json`) se evalúa bajo CKKS sobre esos latentes cifrados y devuelve dos logits. `onnx/model.onnx` es la versión unida en texto plano para re-puntuación. El encoder se ajustó por function matching a las características pooled de un ResNet-18 docente y la cabeza se entrenó con las etiquetas suaves del docente, lo que transfiere la representación del docente a una red mucho menor.
 
-El entrenamiento es de destilacion guiada por profesor: el encoder se ajusto por coincidencia de funciones contra las caracteristicas agrupadas del ResNet-18 del sistema, y la cabeza se entreno sobre las etiquetas suaves del profesor. Ademas de las 546 imagenes de entrenamiento de BreastMNIST, el encoder se ajusto sobre imagenes adicionales sin etiquetas de BUS-UCLM v3 y BUSI_WHU v3 (sin leer sus etiquetas), con conversion a escala de grises y redimensionado a 28x28, y filtrado de duplicados por correlacion de Pearson r = 0,98 respecto a validacion y test (no se elimino ninguna). No se documenta el uso de RLHF ni DPO.
+Los datos de entrenamiento son MedMNIST v2 BreastMNIST: 780 imágenes de 28x28 (546 de entrenamiento y 156 de evaluación), derivadas de BUSI (Al-Dhabyani et al., 2020). El autor documenta que el encoder se ajustó además a imágenes adicionales sin etiquetas, convertidas a escala de grises y redimensionadas a 28x28, descartando las que tuvieran correlación de Pearson r ≥ 0.98 con imágenes de validación o test de BreastMNIST. No se menciona RLHF, DPO ni entrenamiento por refuerzo; el procedimiento es destilación supervisada por etiquetas suaves.
 
 ## Capacidades
 
-- Clasificacion binaria de imagenes de ecografia mamaria a 28x28 (benigno/maligno).
-- Inferencia dividida con evaluacion de la cabeza bajo cifrado homomorfico CKKS.
-- Ejecucion del encoder en claro en el cliente, apta para entornos con restricciones de privacidad.
-- Exportacion a ONNX y soporte de `onnxruntime-web` para ejecucion en navegador.
-- Re-puntuacion en texto plano mediante el modelo unido (`model.onnx`).
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues.
-- No dispone de modo thinking, vision de alta resolucion ni audio.
+- Clasificación binaria de imágenes de ultrasonidos de mama a 28x28 píxeles (benigno/maligno).
+- Inferencia dividida: encoder en claro en el cliente y cabeza evaluable bajo cifrado homomórfico CKKS.
+- Exportación a ONNX y ejecución en navegador mediante `onnxruntime-web` (etiqueta del repositorio).
+- Re-puntuación en texto plano mediante el modelo unido `onnx/model.onnx`.
+- No dispone de generación de texto, razonamiento, código, matemáticas, visión general, tool calling, agentes ni capacidades multilingües.
+- No dispone de modo de razonamiento (thinking) ni de procesamiento de audio.
 
 ## Casos de uso
 
-- Demostracion de aprendizaje federado medico con privacidad: el cliente ejecuta el encoder en local y solo comparte latentes cifrados, lo que permite ilustrar un flujo de entrenamiento o inferencia sin exponer imagenes de pacientes.
-- Clasificacion de ecografias mamarias en entornos con requisitos de privacidad: el modelo puede puntuar imagenes de 28x28 en el dispositivo del usuario y enviar solo el resultado cifrado al servidor.
-- Inferencia en navegador: gracias a `onnxruntime-web` y al encoder ONNX, puede desplegarse en una pagina web que procese la imagen localmente sin subirla.
-- Evaluacion comparativa de tecnicas de cifrado homomorfico: sirve como banco de pruebas para medir el coste de evaluar una cabeza densa bajo CKKS frente a la version en claro.
-- Investigacion en destilacion de conocimiento: el par profesor ResNet-18 / estudiante CNN permite estudiar la transferencia de representacion con una reduccion de parametros de aproximadamente 9,5x.
-- Prototipado de pipelines de diagnostico asistido de baja resolucion: util para validar arquitecturas ligeras antes de escalar a resoluciones mayores o datasets mas amplios.
-- Docencia y divulgacion: ejemplo reproducible de modelo dividido con licencia permisiva y pesos publicos para explicar privacidad y cifrado en IA medica.
+- Clasificación de ecografías mamarias en un flujo federado: el cliente ejecuta el encoder localmente sobre la imagen y envía solo los 128 latentes cifrados; el servidor evalúa la cabeza sin ver la imagen original.
+- Demostración de privacidad en IA médica: el proyecto QSMPC-QKD-QHE-AI-Hybrid usa este modelo como pieza de una orquestación quantum-safe, útil para prototipos de cumplimiento y auditoría de privacidad.
+- Inferencia en navegador: al estar exportado a ONNX y etiquetado para `onnxruntime-web`, permite ejecutar el encoder en el cliente web sin backend de GPU.
+- Re-puntuación y validación de pipelines: `onnx/model.onnx` permite reproducir la decisión en claro y comparar contra la ruta cifrada para detectar errores de implementación del esquema CKKS.
+- Investigación sobre destilación docente-estudiante: el par ResNet-18 (11,17 M parámetros) y estudiante (1,18 M) sirve para estudiar cuánta representación se conserva al reducir el tamaño en casi un orden de magnitud.
+- Benchmark de referencia en MedMNIST: con AUC 0,922932 frente al baseline publicado de 0,901 (ResNet-18 @28px) y el techo de 0,919 (Google AutoML Vision), es un punto de comparación para métodos ligeros sobre BreastMNIST.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos publicados en la model card (n_eval = 156):
-
 | Metrica | Valor |
 |---|---|
-| agreement | 0,948718 |
-| auc | 0,922932 |
-| auc_judging | 0,917075 |
-| disagreement_on_positives | 0,095238 |
-| majority_class_rate | 0,730769 |
+| agreement | 0.948718 |
+| auc | 0.922932 |
+| auc_judging | 0.917075 |
+| disagreement_on_positives | 0.095238 |
+| export_seed | 2 |
+| majority_class_rate | 0.730769 |
 | n_classes_predicted | 2 |
-| student_metric | 0,865385 |
-| teacher_metric | 0,865385 |
-| student_params | 1.179.250 |
-| teacher_params | 11.171.266 |
+| n_eval | 156 |
+| student_metric | 0.865385 |
+| student_params | 1179250 |
+| teacher_metric | 0.865385 |
+| teacher_params | 11171266 |
 
-Comparacion con lineas base publicadas:
-
-| Modelo | AUC | ACC |
-|---|---|---|
-| Este modelo (student) | 0,923 | no disponible |
-| ResNet-18 @28px, MedMNIST v2 (Yang et al., 2023) | 0,901 | 0,863 |
-| Google AutoML Vision, MedMNIST v2 | 0,919 | no disponible |
-
-El modelo supera la linea base de ResNet-18 y el techo de AutoML Vision en AUC sobre el conjunto de evaluacion, aunque con solo 156 imagenes y sin intervalos de confianza publicados.
+Baselines publicados citados por el autor: AUC objetivo 0,901 (ResNet-18 @28px, MedMNIST v2, Yang et al., Scientific Data 10:41, 2023; AUC 0,901 / ACC 0,863) y techo publicado 0,919 (Google AutoML Vision, MedMNIST v2).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB; el encoder tiene 1,18 millones de parametros y entrada de 28x28, por lo que cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU moderna sirve; no se requiere A100 ni H100. Una RTX 4090 o incluso una GPU integrada es suficiente.
-- Cabe en GPU consumer: si, en cualquier modelo con al menos 1 GB de VRAM, e incluso en CPU.
-- Opciones de despliegue: ONNX Runtime (incluido `onnxruntime-web` para navegador), llama.cpp no aplica (no es modelo de lenguaje), vLLM y TGI no aplican. La cabeza cifrada requiere una implementacion de CKKS (no incluida en el repositorio).
-- Latencia y throughput: no disponibles en la informacion proporcionada; el coste dominante en el flujo cifrado sera la evaluacion CKKS de la cabeza, no el encoder.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; por el tamaño (1,18 M parámetros y entrada 28x28), el modelo es muy pequeño y cabe en cualquier GPU consumer.
+- GPU recomendadas: no se especifican; cualquier GPU con soporte ONNX Runtime es suficiente, y también CPU.
+- Cabe en GPU consumer: sí, con margen amplio (el tamaño del repo es 0,0 GB).
+- Opciones de despliegue: ONNX Runtime, `onnxruntime-web` (navegador), y evaluación de la cabeza bajo CKKS en el servidor según el proyecto del autor.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada | AUC | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Rendimiento (AUC) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (student) | 1.179.250 | 28x28 | 0,923 | CC BY 4.0 (segun MedMNIST) | Hugging Face, ONNX |
-| ResNet-18 @28px (MedMNIST v2) | 11.171.266 | 28x28 | 0,901 | no disponible | referencia publicada |
-| Google AutoML Vision (MedMNIST v2) | no disponible | 28x28 | 0,919 | propietaria | servicio comercial |
-
-La comparativa se limita a las lineas base citadas en la model card; no se dispone de otros modelos comparables con pesos publicos en la informacion proporcionada.
+| qsh-medical-breastmnist-encoder-square-head (estudiante) | 1.179.250 | imagen 28x28 | 0,922932 | other (CC BY 4.0 asserted by MedMNIST) | Hugging Face, ONNX |
+| ResNet-18 @28px (docente / baseline) | 11.171.266 | imagen 28x28 | 0,901 publicado (0,865385 docente medido aquí) | no disponible | baseline MedMNIST v2 |
+| Google AutoML Vision (techo publicado) | no disponible | imagen 28x28 | 0,919 | no disponible | servicio propietario |
 
 ## Limitaciones y advertencias
 
-- El conjunto de evaluacion es muy pequeno (156 imagenes), por lo que las metricas tienen alta varianza y no se publican intervalos de confianza.
-- La tasa de clase mayoritaria es 0,731, lo que indica un desbalance notable; la exactitud puede enganar.
-- Contaminacion del dataset: se detecto un par de imagenes identicas a nivel de pixel entre train (etiquetada como maligna) y test (etiquetada como benigna), lo que supone un 0,64% del test imposible de acertar. Un analisis mas laxo (RMSE <= 0,05) encuentra 216 pares casi duplicados, 120 cruzando fronteras de split y 6 cruzando y contradiciendo etiquetas.
-- La licencia del dataset original (BUSI) no esta publicada por sus autores; la unica licencia declarada es la CC BY 4.0 que MedMNIST aplica a su version derivada. El uso comercial debe evaluarse con cautela.
-- El modelo es especifico de la tarea y resolucion (28x28); no es un modelo general ni soporta otras modalidades.
-- Riesgo de alucinacion no aplica en el sentido textual, pero si existe riesgo de falsos positivos y negativos en la clasificacion, con `disagreement_on_positives` de 0,095.
-- No debe usarse como herramienta diagnostica clinica sin validacion externa y supervision medica.
-- La cabeza cifrada requiere infraestructura CKKS adicional no incluida en el repositorio; el modelo unido en texto plano no ofrece las garantias de privacidad de la version dividida.
+- Licencia: el autor declara `cc-by-4.0-asserted-by-medmnist`; MedMNIST licencia su conjunto derivado bajo CC BY 4.0, pero BUSI (origen de BreastMNIST) no publica licencia, solo solicita cita. El autor documenta esta ambigüedad y asume la publicación de los repos bajo esa base.
+- Contaminación del dataset: el autor cita a Pawlowska et al. (2023) sobre 155 imágenes duplicadas (19 % de 780), ocho lesiones en ambos conjuntos y 70 imágenes con estructuras ajenas a la mama; mide un par exacto duplicado entre train y test (train[115] maligno, test[76] benigno) y 216 pares casi duplicados con RMSE ≤ 0,05.
+- Fuga train/test medida: 52 de las 156 imágenes de test tienen un casi duplicado (r ≥ 0,98) en train o validación; 145 de las 546 de entrenamiento tienen otro. El autor indica que sin esas 52 imágenes los dos modelos publicados se mueven como máximo 0,0021 en AUC.
+- Sesgo de clase: `majority_class_rate` de 0,730769 indica un desequilibrio marcado hacia la clase mayoritaria; `disagreement_on_positives` de 0,095238 señala un 9,5 % de desacuerdo en positivos.
+- Tamaño de evaluación reducido: `n_eval` = 156, por lo que las métricas tienen alta varianza.
+- Riesgo de alucinación y uso clínico: es un modelo de investigación sobre un dataset pequeño; no está validado para diagnóstico clínico y no debe usarse en producción médica sin validación externa.
+- Dependencia del esquema CKKS: la ruta cifrada requiere implementar correctamente la cabeza sobre latentes cifrados; la ruta en claro (`onnx/model.onnx`) está disponible porque los pesos son públicos, lo que anula la garantía de privacidad si el cliente la usa.
+- Idiomas: no disponible; el modelo no procesa texto.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Daemons-Q/qsh-medical-breastmnist-encoder-square-head
 - Repositorio del proyecto: https://github.com/Quantum-Daemons/QSMPC-QKD-QHE-AI-Hybrid
-- Dataset MedMNIST: https://medmnist.com/
-- Paper MedMNIST v2: Yang, Shi, Wei, Liu, Zhao, Ke, Pfister & Ni, Scientific Data 10:41 (2023)
-- Paper MedMNIST Classification Decathlon: Yang, Shi & Ni, IEEE ISBI 2021
-- Dataset BUSI: Al-Dhabyani, Gomaa, Khaled & Fahmy, Data in Brief 28:104863 (2020)
-- Carta sobre contaminacion: Pawlowska, Karwat & Zolek, Data in Brief 48:109247 (2023), PMC10293973
-- BUS-UCLM v3: doi:10.17632/7fvgj4jsp7.3
-- BUSI_WHU v3: doi:10.17632/k6cpmwybk3.3
+- MedMNIST: https://medmnist.com/
 - Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+- Referencia MedMNIST v2: Yang, Shi, Wei, Liu, Zhao, Ke, Pfister & Ni, Scientific Data 10:41 (2023)
+- Referencia BUSI: Al-Dhabyani, Gomaa, Khaled & Fahmy, Data in Brief 28:104863 (2020)
+- Carta sobre duplicados: Pawlowska, Karwat & Zolek, Data in Brief 48:109247 (2023), PMC10293973

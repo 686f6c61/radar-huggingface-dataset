@@ -2,101 +2,109 @@
 
 ## Resumen
 
-ft-gemma es un ajuste fino (fine-tuning) del modelo google/gemma-4-26B-A4B-it, desarrollado por el usuario HargenZ y presentado a la competición White Circle Halo en la pista `ft-gemma`. El modelo está especializado en la predicción de resultados de ensayos clínicos (forecasting de outcomes de clinical trials) a partir de preguntas de opción múltiple y binarias sobre protocolos y resultados. Parte de una arquitectura Mixture-of-Experts con 25.805.936.206 parámetros totales y pesos en formato safetensors, distribuidos en un repositorio de 51,6 GB.
+`ft-gemma` (HargenZ/ft-gemma) es un ajuste fino (fine-tuning) del modelo `google/gemma-4-26B-A4B-it`, un transformer de tipo Mixture-of-Experts (MoE) con 25.805.936.206 parámetros totales, desarrollado por el usuario HargenZ para la competición White Circle Halo (track `ft-gemma`). El modelo está especializado en la predicción de resultados de ensayos clínicos (forecasting de outcomes) a partir de preguntas formuladas en inglés sobre protocolos y NCT IDs.
 
-El modelo se entrena mediante la herramienta Halo sobre el checkpoint base de Gemma 4, actualizando 115 módulos objetivo y manteniendo intactos los 90 shards del router MoE (byte-idénticos). El checkpoint seleccionado es `soup/merged`, entrenado en 8×H100 durante 47,63 minutos. La relevancia actual radica en su uso como banco de pruebas para evaluar la capacidad de modelos de lenguaje de predecir resultados clínicos verificables, con auditoría explícita de solapamiento entre entrenamiento y evaluación.
+La relevancia del modelo radica en que demuestra que un ajuste fino selectivo sobre un modelo base abierto de 26B parámetros puede mejorar sustancialmente el rendimiento en una tarea de dominio muy específico (predicción de resultados de ensayos clínicos) con un coste de entrenamiento muy reducido: 47,63 minutos en 8×H100 actualizando 115 módulos objetivo, manteniendo intactos los 90 shards del router MoE. El checkpoint seleccionado (`soup/merged`) eleva la precisión en 773 preguntas held-out de 2026 del 54,46% al 72,32% (+17,85 puntos, IC 95% +10,88 a +24,79).
 
-La licencia es Apache-2.0, heredada del modelo base, aunque el autor restringe el uso a investigación. El modelo solo declara soporte para inglés y no se han publicado resultados de benchmarks generales más allá de los reportados por el propio autor en la model card.
+El modelo se distribuye bajo licencia Apache 2.0, con pesos en formato safetensors, y está orientado exclusivamente a uso de investigación. No debe emplearse como consejo médico ni tiene validación clínica.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE), familia Gemma 4 |
-| Parametros totales | 25.805.936.206 |
-| Parametros activos | no disponible (el identificador A4B sugiere ~4B activos, no confirmado en la informacion) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors sin cuantizar) |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 |
+| Arquitectura | Transformer Mixture-of-Experts (MoE), basado en `google/gemma-4-26B-A4B-it` |
+| Parámetros totales | 25.805.936.206 |
+| Parámetros activos | No disponible (el sufijo A4B del modelo base sugiere ~4B activos, pero no se confirma en la información proporcionada) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
+| Tamaño del repositorio | 51,6 GB |
+| Modelo base | google/gemma-4-26B-A4B-it |
+| Pipeline | text-generation |
+| Descargas | 56 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es google/gemma-4-26B-A4B-it, un transformer con arquitectura Mixture-of-Experts de la familia Gemma 4, con 25,8 mil millones de parámetros totales. El ajuste fino se realizó con la herramienta Halo, actualizando 115 módulos objetivo sobre el checkpoint base. Los 90 shards del router MoE permanecen byte-idénticos tras el entrenamiento, lo que indica que el ajuste se concentró en capas específicas sin alterar el enrutamiento del modelo. El entrenamiento del checkpoint `soup/merged` se completó en 47,63 minutos sobre 8×H100.
+El modelo hereda la arquitectura del base `google/gemma-4-26B-A4B-it`, un transformer con capas Mixture-of-Experts (MoE) de 26B parámetros totales. El ajuste fino se realizó con el framework Halo (https://github.com/whitecircle/halo) sobre el checkpoint `soup/merged`, actualizando 115 módulos objetivo y dejando los 90 shards del router MoE byte-idénticos al modelo base. El entrenamiento completo consumió 47,63 minutos en 8×H100.
 
-El conjunto de entrenamiento consta de 33.233 filas, con una auditoría de solapamiento contra 1.630 filas de evaluación que reporta 0 coincidencias exactas de prompt, protocolo, NCT ID y grupos de alias. No se detalla la composición del dataset ni si hubo RLHF o DPO. El modelo base declara un corte de preentrenamiento en enero de 2025, con corte de instrucción no especificado. El autor indica que cambió desde google/medgemma-2-26B-A4B-it porque este último se publicó el 2026-12-03, después de las fechas de los resultados de 2026 evaluados.
+El autor indica que se partió inicialmente de `google/medgemma-2-26B-A4B-it` (publicado el 2026-12-03), pero se cambió al base `google/gemma-4-26B-A4B-it` (con corte de pre-entrenamiento declarado en enero de 2025) porque el primero se publicó después de las fechas de los outcomes de 2026 que se querían predecir, lo que habría introducido fuga de información temporal. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO. El conjunto de entrenamiento consta de 33.233 filas y el de evaluación de 1.630 filas, con una auditoría que reporta 0 solapamientos exactos de prompt, protocolo, NCT ID y alias-group entre ambos.
 
 ## Capacidades
 
-- Generación de texto conversacional y respuesta a preguntas de opción múltiple.
-- Predicción de resultados de ensayos clínicos (forecasting binario y multicategoría) sobre preguntas de evaluación de 2026.
-- Razonamiento sobre protocolos clínicos, identificadores NCT y alias de ensayos.
-- Soporte de tool calling / function calling (BFCL reportado en la evaluación del autor).
-- Capacidades matemáticas y de instrucción general evaluadas con GSM8K e IFEval.
-- Capacidades multilingües limitadas al inglés según la model card.
-- No se declaran capacidades de visión, audio ni modo de razonamiento extendido.
+- Generación de texto y respuesta conversacional en inglés.
+- Predicción de outcomes de ensayos clínicos (forecasting) a partir de preguntas sobre protocolos y NCT IDs.
+- Razonamiento de dominio clínico orientado a la tarea de forecasting.
+- Soporte de tool calling / function calling: el benchmark BFCL sube del 70,83% al 93,75% tras el ajuste fino.
+- Capacidades generales de matemáticas (GSM8K), seguimiento de instrucciones (IFEval) y conocimiento multidisciplinar (MMLU-Pro), aunque con degradación en algunas de ellas.
+- Capacidades multilingües limitadas al inglés, según la tarjeta del modelo.
+- No se documentan capacidades de visión, audio ni modo de razonamiento extendido (thinking mode) en la información disponible.
 
 ## Casos de uso
 
-- Predicción de resultados de ensayos clínicos en investigación: el modelo responde preguntas de opción múltiple sobre outcomes de trials, útil para estudiar la capacidad predictiva de LLMs en dominios biomédicos con fechas de corte controladas.
-- Evaluación de forecasting binario: clasificación de resultados sí/no en preguntas de ensayos clínicos, con métricas macro-F1 reportadas sobre conjuntos held-out de verano y otoño de 2026.
-- Investigación sobre contaminación de datos: la auditoría de solapamiento entre 33.233 filas de entrenamiento y 1.630 de evaluación sirve como caso de estudio metodológico para medir fugas de información en benchmarks clínicos.
-- Análisis de protocolos clínicos: extracción y razonamiento sobre NCT IDs, alias de ensayos y descripciones de protocolos en pipelines de investigación.
-- Benchmarking de modelos médicos: comparación de modelos base frente a ajustados en tareas de predicción clínica con particiones temporales estrictas.
-- Evaluación de tool calling en dominios científicos: uso del modelo en entornos que requieren function calling para consultar bases de datos de ensayos clínicos.
+- **Predicción de resultados de ensayos clínicos en fase de diseño**: el modelo puede recibir la descripción de un protocolo y un NCT ID y estimar el outcome binario (éxito/fracaso), útil para priorizar carteras de investigación con 72,32% de precisión en el conjunto held-out de 2026.
+- **Análisis retrospectivo de carteras clínicas**: para evaluar qué ensayos históricos habrían sido clasificados correctamente, con 0 solapamientos train-test auditados que respaldan la validez del ejercicio.
+- **Asistencia a equipos de investigación traslacional**: como herramienta de exploración para generar hipótesis sobre probabilidad de éxito de un ensayo antes de invertir en fases costosas, siempre con supervisión humana.
+- **Integración en pipelines de agentes con tool calling**: el BFCL de 93,75% permite encadenar el modelo con herramientas externas (bases de datos de ClinicalTrials.gov, calculadoras de potencia estadística) en flujos multi-paso.
+- **Generación de resúmenes estructurados de protocolos**: el modelo puede transformar descripciones largas de ensayos en campos estructurados (fase, tamaño de muestra, endpoint primario) para alimentar sistemas de gestión de cartera.
+- **Evaluación comparativa de modelos en competiciones de forecasting**: sirve como referencia reproducible para otros equipos que participen en el track `ft-gemma` de White Circle Halo, dado que el autor publica el comando de evaluación y los receipts por semilla.
+- **Investigación académica sobre ajuste fino selectivo de MoE**: el hallazgo de que actualizar 115 módulos sin tocar los 90 shards del router mantiene la capacidad general del modelo es un caso de estudio replicable.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor sobre el checkpoint `soup/merged` (conjuntos held-out de 2026):
+Resultados verificados en 2026 sobre el checkpoint `soup/merged`:
 
-| Benchmark | Base | Ajustado | Delta |
+| Benchmark | Base | Fine-tuned | Delta |
 |---|---|---|---|
-| Pooled 773 preguntas (274 trials, 3 seeds), accuracy | 54,46% | 72,32% | +17,85 pp (IC 95% +10,88 a +24,79) |
-| Summer 2026 binario (268 preguntas), macro-F1 | 58,43% | 72,12% | IC 95% −0,10 a +28,04 |
-| Fall 2026 binario (436 preguntas), macro-F1 | 48,82% | 68,60% | no disponible |
+| Pooled 773 preguntas held-out 2026 (274 ensayos, 3 semillas) | 54,46% | 72,32% | +17,85 pp (IC 95% +10,88 a +24,79) |
+| Summer 2026 binario (268 preguntas), macro-F1 | 58,43% | 72,12% | +13,69 pp (IC 95% −0,10 a +28,04) |
+| Fall 2026 binario (436 preguntas), macro-F1 | 48,82% | 68,60% | +19,78 pp |
 | GSM8K (400 preguntas) | 99,00% | 90,67% | −8,33 pp |
-| IFEval | 94,17% | 92,50% | −1,67 pp |
-| BFCL | 70,83% | 93,75% | +22,92 pp |
-| MMLU-Pro | 8,57% | 15,71% | +7,14 pp |
-| Agregado de habilidades generales | 60,75% | 65,42% | +4,67 pp |
+| IFEval (400 preguntas) | 94,17% | 92,50% | −1,67 pp |
+| BFCL (400 preguntas) | 70,83% | 93,75% | +22,92 pp |
+| MMLU-Pro (400 preguntas) | 8,57% | 15,71% | +7,14 pp |
+| Agregado de habilidades generales (400 preguntas) | 60,75% | 65,42% | +4,67 pp |
 
-El autor señala que el MMLU-Pro por debajo del azar en el modelo base refleja una puntuación de letra única sin prefijo de respuesta de chat. La repetibilidad de ejecuciones cambió las puntuaciones de una sola semilla hasta 0,39 pp.
+Notas del autor: el MMLU-Pro por debajo del azar en el base refleja una puntuación de letra de respuesta de un solo token sin prefijo de chat; la evaluación se ejecutó una vez por semilla en dos H100, con 62-65 s por semilla tras 133-140 s de setup (límite 7.100 s). Repeticiones cambiaron las puntuaciones de una semilla hasta 0,39 pp, por lo que se conservan los valores originales por semilla.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; con 25,8B parámetros en safetensors, el peso completo en fp16 requiere aproximadamente 51,6 GB, coherente con el tamaño del repositorio.
-- GPU recomendadas: el autor reporta entrenamiento y evaluación en 8×H100 y 2×H100 respectivamente; se requiere hardware de clase datacenter para el modelo sin cuantizar.
-- Cabe en GPU de consumo: no disponible; no se han publicado versiones cuantizadas (GGUF, AWQ, GPTQ) en la información disponible.
-- Opciones de despliegue: no se especifican en la model card; al ser un modelo de la familia Gemma 4 en safetensors, es compatible con frameworks estándar de Hugging Face, aunque no se confirma soporte en vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: cada semilla de evaluación fine-tuned terminó en 62-65 s tras 133-140 s de setup en 2×H100 (límite de 7.100 s).
+- **VRAM estimada para inferencia**: no disponible en la información proporcionada. Como referencia orientativa, un modelo MoE de 25,8B parámetros totales en safetensors (~51,6 GB de repositorio) requiere al menos ~52 GB en FP16/BF16 para cargar los pesos completos, y menos si se cuantiza, aunque no se documentan cuantizaciones publicadas.
+- **GPU recomendadas**: el autor reporta entrenamiento en 8×H100 y evaluación en 2×H100. No se especifican GPUs recomendadas para inferencia.
+- **Consumer GPU**: no disponible. Un modelo de este tamaño no cabe en GPUs consumer de 24 GB en FP16 sin cuantización, y no se publican versiones GGUF ni cuantizadas.
+- **Opciones de despliegue**: no se documentan en la información disponible (no se mencionan vLLM, llama.cpp, Ollama ni TGI).
+- **Latencia y throughput**: no disponibles. El único dato temporal es el de entrenamiento (47,63 min en 8×H100) y el de evaluación (62-65 s por semilla tras 133-140 s de setup en 2×H100).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Especialización |
-|---|---|---|---|---|
-| ft-gemma (HargenZ) | 25,8B totales (MoE) | no disponible | Apache-2.0 | Forecasting de ensayos clínicos |
-| google/gemma-4-26B-A4B-it | 25,8B totales (MoE) | no disponible | Apache-2.0 | Modelo base generalista |
-| google/medgemma-2-26B-A4B-it | no disponible | no disponible | no disponible | Dominio médico |
+| Modelo | Parámetros totales | Contexto | Rendimiento en tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| HargenZ/ft-gemma | 25,8B (MoE) | No disponible | 72,32% pooled held-out 2026 | Apache 2.0 | Hugging Face (56 descargas) |
+| google/gemma-4-26B-A4B-it | 25,8B (MoE) | No disponible | 54,46% pooled held-out 2026 (base) | Apache 2.0 | Hugging Face (modelo base) |
+| google/medgemma-2-26B-A4B-it | No disponible | No disponible | No disponible | No disponible | Hugging Face (descartado por fuga temporal) |
 
-No se dispone de datos de benchmarks comparativos entre estos modelos en la información proporcionada más allá de las puntuaciones base y ajustadas del propio ft-gemma.
+El modelo base `google/gemma-4-26B-A4B-it` es el comparador más directo: misma arquitectura y licencia, pero 17,85 puntos por debajo en la tarea objetivo. `medgemma-2-26B-A4B-it` se menciona como alternativa descartada por el autor por su fecha de publicación posterior a los outcomes evaluados, no por rendimiento. No se dispone de datos de benchmarks de otros modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Uso exclusivo para investigación: los pronósticos no constituyen consejo médico y no tienen uso clínico validado ni precisión diagnóstica.
-- No se han verificado revisiones de White Circle para la ejecución de entrenamiento de este modelo.
-- El modelo solo declara soporte de inglés; no se han evaluado capacidades multilingües.
-- Riesgo de alucinación en la generación de identificadores NCT, alias de ensayos o resultados clínicos no presentes en el contexto.
-- Degradación en habilidades generales tras el ajuste: GSM8K cae 8,33 pp e IFEval 1,67 pp, lo que sugiere pérdida de capacidades generales por sobreajuste al dominio clínico.
-- MMLU-Pro permanece muy por debajo de niveles esperados (15,71%), aunque el autor atribuye parte del resultado a la metodología de puntuación.
-- Variabilidad entre semillas de hasta 0,39 pp; los intervalos de confianza del conjunto Summer 2026 incluyen el cero.
-- La licencia Apache-2.0 permite uso comercial según los términos del modelo base, pero el autor restringe explícitamente el uso a investigación.
-- No se han publicado versiones cuantizadas ni guías de despliegue en producción.
+- **Uso exclusivamente de investigación**: el autor declara explícitamente que los pronósticos no son consejo médico y carecen de uso clínico validado o precisión diagnóstica.
+- **Sin revisiones verificadas de White Circle**: el autor indica que no hay revisiones verificadas de White Circle para esta ejecución de entrenamiento.
+- **Idioma**: solo inglés; no se documenta soporte multilingüe.
+- **Degradación en habilidades generales**: GSM8K cae 8,33 pp y IFEval 1,67 pp tras el ajuste fino, lo que indica un cierto olvido catastrófico en matemáticas y seguimiento de instrucciones.
+- **MMLU-Pro muy bajo**: 15,71% en el modelo ajustado (8,57% en el base), por debajo del azar, atribuido por el autor a la metodología de puntuación de un solo token sin prefijo de chat; no debe interpretarse como capacidad de conocimiento general.
+- **Riesgo de alucinación**: no se documenta una evaluación específica de alucinación; en una tarea de forecasting clínico, las predicciones erróneas pueden tener consecuencias si se usan sin supervisión.
+- **Variabilidad entre semillas**: repeticiones cambiaron las puntuaciones de una semilla hasta 0,39 pp, por lo que las cifras deben interpretarse con ese margen.
+- **Restricciones de licencia**: Apache 2.0 permite uso comercial de los pesos, pero el autor restringe el uso a investigación y prohíbe explícitamente el uso como consejo médico.
+- **Caveat de producción**: no se documentan cuantizaciones, opciones de despliegue ni latencias, lo que dificulta su integración directa en producción sin trabajo adicional de ingeniería.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/HargenZ/ft-gemma
-- Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
+- Hugging Face: https://huggingface.co/HargenZ/ft-gemma
 - Writeup de la competición: https://huggingface.co/spaces/HargenZ/whitecircle-halo-1-3-submission
-- Explorer de la competición: https://huggingface.co/spaces/HargenZ/whitecircle-halo-1-3-submission#platforms
-- Herramienta Halo: https://github.com/whitecircle/halo
+- Explorer: https://hargen-halo-showcase.lovable.app/
+- Fork del código: https://github.com/hgnzheng/halo
+- Hilo de lanzamiento: https://x.com/yzheng0vg/status/2132359814957461661
+- Framework Halo: https://github.com/whitecircle/halo
+- Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it

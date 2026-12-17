@@ -2,102 +2,102 @@
 
 ## Resumen
 
-finops-k8s-auditor-1.5b es un modelo de lenguaje de 1.5B parámetros especializado en la auditoría de bundles de infraestructura Kubernetes y Terraform. Lo desarrolla el usuario heartandkarma y parte de Qwen/Qwen2.5-1.5B-Instruct (Apache-2.0), sobre el que se aplica un ajuste fino con LoRA durante 3 épocas sobre 1016 filas sintéticas sin fuga de datos. El modelo resuelve un problema muy concreto: dada la definición de un workload (manifiestos, registry, documentos de infraestructura), devuelve un veredicto en JSON estricto sobre fiabilidad y higiene de costes FinOps.
+finops-k8s-auditor-1.5b es un modelo de 1.500 millones de parámetros derivado de Qwen/Qwen2.5-1.5B-Instruct mediante ajuste fino con LoRA durante 3 épocas y publicado en formato GGUF por el usuario heartandkarma. Su función es actuar como auditor especializado de bundles de Kubernetes y Terraform: recibe los manifiestos de una carga de trabajo y devuelve un veredicto en JSON estricto con una de cuatro clases (limpio, riesgo de OOMKill o sondas, riesgo de disponibilidad/PDB/topología, o gasto desbordado por egreso o recursos ociosos).
 
-La salida es siempre un objeto JSON de una sola clave con uno de cuatro veredictos posibles: `clean_reliable_cost_hygiene`, `oomkill_or_probe_reliability_hazard`, `availability_pdb_topology_risk` o `unbounded_egress_or_idle_spend_waste`. Esto lo convierte en un clasificador de cuatro clases disfrazado de generador de texto, pensado para integrarse en pipelines de CI/CD o en revisiones automatizadas de infraestructura sin necesidad de GPU.
+El modelo está pensado para ejecutarse en CPU con llama.cpp u Ollama, con cuantizaciones Q4_K_M (986 MB) y Q8_0 (1647 MB), lo que lo hace desplegable en entornos de CI/CD o estaciones de trabajo sin GPU. La relevancia actual reside en su enfoque de auditoría de FinOps y fiabilidad automatizada con salida estructurada y coste de inferencia prácticamente nulo.
 
-Su relevancia actual radica en el formato de distribución: se publica únicamente en GGUF, con cuantizaciones Q4_K_M (986 MB) y Q8_0 (1647 MB), y está pensado para ejecutarse en CPU mediante llama.cpp u Ollama. Es un ejemplo de modelo pequeño y de dominio muy estrecho, orientado a una tarea de clasificación estructurada más que a generación abierta. La longitud de contexto no está declarada de forma explícita en la información disponible; los ejemplos de uso emplean `-c 4096`.
+No obstante, el propio autor advierte de que todas las métricas se midieron sobre filas sintéticas generadas por el mismo generador que produjo los datos de entrenamiento, por lo que los resultados reflejan un techo de generador sintético y no precisión en datos reales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de Qwen2.5-1.5B-Instruct), ajuste fino con LoRA |
-| Parametros totales | 1.5B (según el nombre del modelo; recuento no verificado en la información disponible) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible de forma explícita; los ejemplos de la model card usan 4096 tokens |
-| Tipos de cuantizacion | GGUF Q4_K_M (986 MB) y Q8_0 (1647 MB); el modelo fusionado se generó en bf16 |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | Transformer decoder-only (base Qwen2.5-1.5B-Instruct), ajuste fino con LoRA |
+| Parametros totales | 1.5B (según nombre del modelo y modelo base; recuento no verificado) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 4096 tokens (valor usado en los ejemplos de la model card; no se declara máximo oficial) |
+| Tipos de cuantizacion | Q4_K_M (986 MB), Q8_0 (1647 MB) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); incluye Modelfile para Ollama |
+| Formato de pesos | GGUF (llama.cpp); repo de 2.6 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino por LoRA de Qwen2.5-1.5B-Instruct, un transformer decoder-only de la familia Qwen2.5. El entrenamiento consistió en 3 épocas sobre 1016 filas sintéticas con garantía de cero fuga de datos (zero-leakage), documentada mediante un fichero de procedencia con identificadores y SHA-256 canónicos. Se realizaron 189 pasos, con un tiempo de pared de 21,7 minutos en una única NVIDIA A100 y una pérdida final de 0,1025. Tras el ajuste, los pesos LoRA se fusionaron al modelo base en bf16 y se cuantizaron con llama.cpp en la versión b13171.
+El modelo parte de Qwen/Qwen2.5-1.5B-Instruct, un transformer decoder-only denso de 1.500 millones de parámetros con licencia Apache-2.0. Sobre esa base se aplicó un ajuste fino con LoRA durante 3 épocas sobre 1.016 filas sintéticas sin fuga de datos (zero-leakage), con 189 pasos de entrenamiento, 21,7 minutos en una NVIDIA A100 y una pérdida final de 0,1025. Posteriormente el adaptador se fusionó en bf16 y se cuantizó con llama.cpp build b13171.
 
-No se especifica en la información disponible la composición exacta del dataset sintético más allá de su temática (Kubernetes, Terraform, FinOps, fiabilidad SRE), ni si se aplicaron técnicas de RLHF o DPO. La innovación principal no es arquitectónica sino de formato y dominio: el modelo está entrenado para emitir siempre un objeto JSON estricto de una sola clave, lo que facilita su uso como clasificador determinista con `temperature 0` y `max_tokens 64`. La model card incluye además métricas de fidelidad de cuantización (Q4_K_M en CPU frente al modelo fusionado) y un registro de ejecución con hiperparámetros y curva de pérdida.
+La tarea es de clasificación de texto con salida estructurada: el modelo debe emitir siempre un objeto JSON estricto con la clave `verdict` y uno de los cuatro valores definidos. El autor proporciona artefactos de procedencia y evaluación (provenance.json, benchmark.json, samples.jsonl, quant_fidelity.json, run_log.json) para respaldar la ausencia de fuga entre entrenamiento y evaluación. No se documenta el uso de RLHF ni DPO en la información disponible.
 
 ## Capacidades
 
-- Clasificación de bundles de infraestructura Kubernetes y Terraform en cuatro clases de veredicto predefinidas.
-- Emisión de salida en JSON estricto con el esquema `{"verdict": "<clase>"}`, con un 100 % de validez de esquema según el autor.
-- Detección de hazards de fiabilidad: límites de memoria ausentes o mal ajustados, probes con puerto o temporización incorrectos, ausencia de margen de reinicio.
+- Clasificación de bundles de Kubernetes y Terraform en cuatro clases de veredicto: `clean_reliable_cost_hygiene`, `oomkill_or_probe_reliability_hazard`, `availability_pdb_topology_risk` y `unbounded_egress_or_idle_spend_waste`.
+- Generación de salida JSON estricta con una única clave `verdict` (100 % de validez de esquema según el autor).
+- Detección de patrones de riesgo de fiabilidad: límites de memoria ausentes o desajustados, puertos o tiempos de sonda incorrectos, ausencia de margen de reinicio.
 - Detección de riesgos de disponibilidad: réplica única, colocación sin zonas, ausencia de PDB o PDB que bloquea drenajes.
-- Detección de residuos de coste FinOps: hairpin NAT entre zonas de disponibilidad, IPs huérfanas, nodos GPU sobredimensionados en no producción, retención de logs sin límite.
-- Ejecución en CPU mediante llama.cpp, Ollama y llama-cpp-python.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento extendido; el alcance es la clasificación estructurada en inglés.
+- Detección de residuos de coste FinOps: NAT hairpin entre zonas, IPs huérfanas, nodos GPU sobredimensionados en no producción, retención de logs sin límite.
+- Modo conversacional con plantilla de chat tipo ChatML (`<|im_start|>system`, `<|im_start|>user`, `<|im_start|>assistant`).
+- No dispone de tool calling, capacidades de agente multi-paso, visión, audio ni modo de razonamiento extendido según la información disponible.
 
 ## Casos de uso
 
-- Puerta de calidad en CI/CD de infraestructura: integrar el modelo en un pipeline que, ante un cambio en los manifiestos de un workload, genere el bundle y obtenga un veredicto JSON; si la clase no es `clean_reliable_cost_hygiene`, el pipeline puede bloquear el merge o solicitar revisión. Es adecuado por su salida determinista y su bajo coste de ejecución en CPU.
-- Auditoría masiva de repositorios de manifiestos: recorrer cientos de deployments y statefulsets de una organización, construir un bundle por workload y clasificarlos por lotes para priorizar los riesgos de fiabilidad y coste antes de una migración o revisión trimestral.
-- Revisión de pull requests en equipos de plataforma: comentar automáticamente en el PR el veredicto del bundle modificado, señalando si el cambio introduce un hazard de OOMKill, un riesgo de disponibilidad o un residuo de gasto, con un coste de inferencia mínimo al caber en CPU.
-- Análisis de coste en entornos no productivos: clasificar bundles de staging y desarrollo para detectar nodos GPU sobredimensionados, IPs huérfanas o retención de logs sin límite, y alimentar informes de FinOps con etiquetas estructuradas.
-- Triaje en operaciones SRE: ante una alerta de fiabilidad, pasar el bundle del workload afectado al modelo para obtener una etiqueta inicial que oriente al operador hacia la causa probable (probe, límites, PDB o topología) antes de la investigación manual.
-- Enriquecimiento de inventarios de infraestructura: clasificar cada workload de un cluster y almacenar el veredicto como metadato para dashboards de cumplimiento, priorización de deuda técnica o informes de auditoría interna.
-- Filtrado previo en pipelines de LLM mayores: usar este modelo de 1.5B como primer clasificador barato que descarte bundles limpios, reservando modelos mayores o revisión humana para los casos marcados como defectuosos.
+- Auditoría de manifiestos en CI/CD: integrar el modelo en un pipeline que, ante cada pull request que modifique manifiestos de Kubernetes, ejecute el GGUF Q4_K_M en CPU y bloquee el merge si el veredicto no es `clean_reliable_cost_hygiene`. El coste de inferencia es despreciable y la salida JSON permite un parseo determinista.
+- Revisión previa al despliegue en entornos de staging: pasar los bundles de Terraform y Kubernetes de una carga de trabajo antes de aplicar cambios en producción para detectar límites de memoria ausentes o PDBs mal configurados que provocarían incidentes en horas de guardia.
+- Gate de FinOps en plataformas internas: usar el modelo como primer filtro para señalar gasto ocioso (IPs huérfanas, retención de logs ilimitada, nodos GPU sobredimensionados en no producción) antes de una revisión humana más profunda.
+- Clasificación masiva de inventario de cargas de trabajo: procesar cientos de manifiestos existentes con Ollama en una máquina sin GPU para priorizar qué equipos deben revisar primero sus riesgos de fiabilidad o coste.
+- Prototipado de asistentes de SRE: servir el modelo con llama-cpp-python dentro de una herramienta interna que explique, a partir del veredicto, qué categoría de problema se ha detectado en un bundle concreto.
+- Evaluación comparativa de configuraciones: usar el modelo como clasificador de referencia en experimentos que comparan variantes de manifiestos (por ejemplo, con y sin PDB) para medir si el cambio elimina un riesgo de disponibilidad.
+- Filtrado previo en pipelines de análisis de coste en la nube: combinar el veredicto con reglas deterministas para reducir el volumen de bundles que llegan a un revisor humano o a un modelo de mayor tamaño.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre las 200 filas de held-out publicadas en `heartandkarma/cloud-finops-k8s-eval-200-sample`, con decodificación greedy en bf16 sobre una NVIDIA A100 (`temperature 0`, `max_new_tokens 64`). Las métricas están marcadas como no verificadas en el model-index.
+Datos declarados por el autor en el model-index de la model card (no verificados):
 
-| Metrica | Base Qwen2.5-1.5B-Instruct | 3-epoch LoRA (este modelo) |
+| Metrica | Valor | Notas |
 |---|---|---|
-| Exact verdict accuracy | 0,0 % | 59,5 % |
-| Macro-F1 (4 clases) | 0,0000 | 0,5924 |
-| Veredicto extraído | 12,0 % | 100,0 % |
-| JSON válido según esquema | 50,5 % | 100,0 % |
-| Tasa de falso limpio en filas defectuosas | 0,7 % | 11,3 % |
-| Tasa de falsa alarma en filas limpias | 100,0 % | 68,0 % |
+| Exact verdict accuracy | 0.595 (59,5 %) | Base: 0,0 %; 200 filas held-out |
+| Macro F1 (4 clases) | 0.592359 | Base: 0,0000 |
+| Schema-valid JSON | 100,0 % | Según la tabla de la model card |
+| False-clean rate en filas defectuosas | 11,3 % | Base: 0,7 % |
+| Entrenamiento | 189 pasos, 21,7 min en A100, pérdida final 0,1025 | 3 épocas, 1.016 filas |
 
-El autor señala que el modelo base a menudo responde con el nombre de la clase sin JSON, por lo que su precisión se mide sobre la respuesta real emitida. No se han publicado en la información disponible resultados de benchmarks estándar como MMLU, HumanEval o GSM8K, ni comparaciones con otros modelos en esta tarea.
+Todas las métricas se midieron sobre filas sintéticas producidas por el mismo generador que creó los datos de entrenamiento, sin ruido OCR, sin manifiestos reales de Kubernetes, sin estado real de Terraform ni facturas reales de nube. El autor lo denomina "techo de generador sintético" y recomienda reevaluar sobre datos propios de-identificados antes de citar cualquier cifra a un cliente.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no requiere GPU; el fichero Q4_K_M ocupa 986 MB y el Q8_0 1647 MB en disco, y la inferencia está pensada para CPU.
-- GPU recomendadas: no se especifican en la información disponible; el entrenamiento se realizó en una A100, pero la inferencia documentada es en CPU.
-- Cabe en cualquier equipo consumer: el Q4_K_M puede ejecutarse en CPU con llama.cpp u Ollama sin GPU dedicada; el Q8_0 requiere algo más de memoria pero sigue siendo muy ligero.
-- Opciones de despliegue: llama.cpp (`llama-cli`), Ollama (mediante el Modelfile incluido) y llama-cpp-python (`llama_cpp.Llama` con `create_chat_completion`).
-- Latencia y throughput: no disponibles en la información proporcionada; el autor incluye un fichero `eval/quant_fidelity.json` con la concordancia entre Q4_K_M en CPU y el modelo fusionado, pero no se citan cifras de latencia.
+- VRAM estimada: no requiere GPU; el Q4_K_M (986 MB) y el Q8_0 (1647 MB) están diseñados para inferencia en CPU con llama.cpp u Ollama. En GPU, el Q4_K_M cabe holgadamente en cualquier tarjeta con 2 GB o más de VRAM.
+- GPU recomendadas: no se especifican; el modelo está optimizado para CPU. Cualquier GPU consumer (RTX 3060, RTX 4090, etc.) puede ejecutarlo con llama.cpp, pero no es el escenario previsto.
+- Cabe en GPU consumer: sí, en cualquier GPU con al menos 2 GB de VRAM en Q4_K_M y 3 GB en Q8_0.
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-cpp-python`), Ollama (incluye `Modelfile`), y cualquier runtime compatible con GGUF.
+- Latencia y throughput estimados: no disponibles en la información proporcionada. El autor documenta el tiempo de entrenamiento (21,7 min en A100) pero no métricas de inferencia.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de comparaciones con otros modelos de clasificación de infraestructura o de auditoría FinOps. Como referencia de la familia base:
-
-| Modelo | Parametros | Contexto | Tarea | Licencia | Formato |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| finops-k8s-auditor-1.5b | 1.5B | no disponible (ejemplos a 4096) | Clasificación de bundles K8s/Terraform en 4 clases | Apache-2.0 | GGUF |
-| Qwen2.5-1.5B-Instruct | 1.5B | no disponible en esta ficha | Instrucción general | Apache-2.0 | safetensors, GGUF |
-| Alternativas especializadas en FinOps/K8s | no disponible | no disponible | no disponible | no disponible | no disponible |
+| finops-k8s-auditor-1.5b | 1.5B | 4096 (uso documentado) | Auditoría K8s/Terraform, 4 clases JSON | Apache-2.0 | GGUF en HF |
+| Qwen/Qwen2.5-1.5B-Instruct | 1.5B | Hasta 128K según especificaciones de Qwen2.5 (no verificado en esta ficha) | Instrucciones generales | Apache-2.0 | Safetensors, GGUF comunitarios |
+| Modelos de clasificación genéricos (p. ej. BERT-base) | ~110M | 512 | Clasificación de texto general | Variable | Amplia |
+
+La comparación principal es con su modelo base: el ajuste fino eleva la exactitud de 0,0 % a 59,5 % en la tarea específica, a costa de perder generalidad y de especializarse en un dominio muy concreto. No se han identificado en la información disponible otros modelos auditores de FinOps/Kubernetes comparables.
 
 ## Limitaciones y advertencias
 
-- Rendimiento modesto: la precisión exacta de veredicto es del 59,5 % y el Macro-F1 de 0,5924 sobre 200 filas, lejos de un uso desatendido en producción sin revisión humana.
-- Tasa de falso limpio del 11,3 % en filas defectuosas: el modelo puede declarar limpio un bundle que tiene problemas, lo que es el error más peligroso en una puerta de calidad.
-- Tasa de falsa alarma del 68 % en filas limpias: la mayoría de bundles correctos se marcan como defectuosos, lo que genera ruido si se usa como filtro automático.
-- Solo inglés: la model card declara únicamente el idioma `en`; no hay evidencia de funcionamiento en castellano.
-- Dominio muy estrecho: está entrenado para cuatro clases concretas de auditoría K8s/Terraform; fuera de ese esquema no debe esperarse un comportamiento fiable.
-- Entrenamiento sobre datos sintéticos (1016 filas): el rendimiento en infraestructura real puede diferir del medido en el held-out publicado.
-- Riesgo de alucinación en la etiqueta: aunque el JSON es válido en el 100 % de los casos según el autor, la clase emitida puede ser incorrecta; la validez de esquema no garantiza corrección semántica.
-- Métricas no verificadas: el model-index marca los resultados como `verified: false`; proceden del propio autor.
-- Licencia Apache-2.0: permite uso comercial, pero conviene conservar los avisos de licencia y verificar las obligaciones de atribución del modelo base Qwen2.5.
-- Contexto no declarado formalmente: los ejemplos usan 4096 tokens; bundles muy grandes pueden truncarse y degradar la clasificación.
+- Techo de generador sintético: todas las métricas provienen de datos sintéticos generados por el mismo generador que produjo el entrenamiento. No hay evidencia de precisión sobre manifiestos reales, estado de Terraform real ni facturas reales de nube.
+- Exactitud moderada: 59,5 % de exactitud en veredicto exacto y Macro F1 de 0,5924 sobre 200 filas held-out; un 40,5 % de los casos se clasifican incorrectamente.
+- Tasa de falso limpio del 11,3 % en filas defectuosas: el modelo puede declarar limpio un bundle que tiene un riesgo real, lo que es especialmente peligroso en un gate de CI/CD si se usa como único criterio.
+- Sesgo de dominio: entrenado únicamente con plantillas sintéticas de Kubernetes y Terraform; es probable que falle ante manifiestos con estructuras, operadores o campos no presentes en el generador.
+- Idioma: solo inglés; los comentarios o cadenas en otros idiomas dentro de los manifiestos no están cubiertos.
+- Contexto limitado: los ejemplos usan 4096 tokens; bundles grandes con muchos manifiestos pueden truncarse.
+- Licencia Apache-2.0: permite uso comercial, pero el autor recomienda reevaluar sobre datos propios antes de citar cifras a clientes.
+- El modelo no es un auditor completo: solo emite una clase de veredicto; no explica el razonamiento ni señala la línea concreta del manifiesto que provoca el problema.
+- No dispone de tool calling ni de capacidades de agente; no debe usarse como orquestador.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/heartandkarma/finops-k8s-auditor-1.5b-GGUF
+- Hugging Face: https://huggingface.co/heartandkarma/finops-k8s-auditor-1.5b-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
 - Dataset de evaluación: https://huggingface.co/datasets/heartandkarma/cloud-finops-k8s-eval-200-sample
-- Repositorio de llama.cpp: https://github.com/ggml-org/llama.cpp
-- Ollama: https://ollama.com
-- llama-cpp-python: https://github.com/abetlen/llama-cpp-python
+- Arena de benchmarks GGUF (13 modelos): https://heartandkarma-amber-gguf-benchmark-arena.static.hf.space/
+- Servidor MCP de evaluación: https://amberprotocol.org/mcp
+- Bundle de evaluación completo: https://amberprotocol.org/store
+- API de pago por petición: https://x402.amberprotocol.org
+- Auditor DID Terminal 3: https://t3.amberprotocol.org

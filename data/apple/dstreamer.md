@@ -2,90 +2,90 @@
 
 ## Resumen
 
-DStreamer es un conjunto de checkpoints "drafter" publicados por Apple (Apple AIML Research) para su método de decodificación especulativa basada en difusión, presentado en el artículo *DStreamer: Acceptance-Aligned Diffusion Streaming for High-Throughput Serving and Online RLVR*. No es un modelo generativo autónomo: es un adaptador ligero que se acopla al modelo objetivo Qwen/Qwen3-4B y que lee su caché KV para proponer una ventana completa de tokens en una sola pasada, sin necesidad de un modelo borrador separado ni de una caché KV propia del borrador.
+dStreamer es un método de decodificación especulativa basada en difusión desarrollado por Apple, publicado como adaptador sobre el modelo Qwen/Qwen3-4B. Su drafter es un adaptador pequeño que lee la caché KV del modelo objetivo y redacta una ventana completa de tokens en una sola pasada, sin necesidad de mantener una caché KV propia para el drafter. La decodificación es sin pérdida: la salida es idéntica a la que produciría el modelo objetivo por sí solo.
 
-El repositorio incluye dos variantes: `qwen3-4b-k4`, un adaptador de 8 capas con ventana de 4 tokens orientado a vLLM y decodificación en PyTorch, y `qwen3-4b-gru-k16`, un adaptador de 4 capas con cabeza de borrador GRU y ventana de 16 tokens orientado a MLX sobre Apple silicon. El entrenamiento se realiza en tres etapas (inicialización por difusión, destilación de consistencia y RL alineado con la aceptación), y la salida es idéntica a la que produciría el modelo objetivo por sí mismo, es decir, la decodificación es sin pérdida.
+El adaptador se entrena mediante inicialización por difusión, destilación de consistencia y aprendizaje por refuerzo alineado con la aceptación (acceptance-aligned RL). Además del modo congelado para servir, la variante DStreamer++ actualiza el drafter en línea durante el entrenamiento con RLVR, manteniendo la exactitud de las muestras de la política y logrando una aceleración de extremo a extremo de 1,93–2,15× sobre Qwen3-4B, 8B y 14B.
 
-Su relevancia es doble: por un lado ataca el coste de latencia en serving de LLM sin sacrificar exactitud; por otro, introduce un mecanismo de RLVR (reinforcement learning with verifiable rewards) en línea que permite seguir entrenando el borrador durante el servicio. El tamaño del repositorio es de 0,7 GB y la licencia es específica de Apple (apple-amlr), no estándar de código abierto.
+Es relevante porque propone una alternativa a métodos como EAGLE-3 o DFlash que elimina la caché KV del drafter y ofrece hasta 3,8× de rendimiento agregado bajo vLLM con batching continuo en GSM8K, manteniendo la distribución de salida del modelo objetivo.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Adaptador de decodificación especulativa basada en difusión sobre un transformer objetivo (Qwen3-4B); variante con cabeza GRU en el checkpoint k16 |
-| Parametros totales | No disponible (el repositorio pesa 0,7 GB e incluye dos adaptadores; no se desglosa el número de parámetros del adaptador) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible para el adaptador; el modelo objetivo es Qwen3-4B (contexto nativo de Qwen3-4B, no especificado en la información proporcionada) |
-| Tipos de cuantizacion | No disponible (los pesos se distribuyen como `adapter.pt` y `head.pt` en PyTorch; no se documentan cuantizaciones GGUF/AWQ/GPTQ) |
-| Idiomas soportados | No disponible (heredados del modelo objetivo Qwen3-4B, no declarados en la model card) |
-| Licencia | Apple Machine Learning Research Model License (apple-amlr); el código del repositorio usa Apple Sample Code License |
-| Formato de pesos | PyTorch (`adapter.pt`, `head.pt`) y `config.json`; integración con vLLM y MLX |
+| Arquitectura | Adaptador de difusión sobre Qwen3-4B (target); 8 capas para la variante k4, 4 capas con cabeza GRU para la variante k16 |
+| Parámetros totales | No disponible (el repo ocupa 0,7 GB; el modelo base Qwen3-4B tiene ~4B) |
+| Parámetros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible (heredada del modelo objetivo Qwen3-4B) |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | No disponibles |
+| Licencia | apple-amlr (Apple Machine Learning Research Model License); código bajo Apple Sample Code License |
+| Formato de pesos | `adapter.pt`, `head.pt` y `config.json` (PyTorch); inferencia vía vLLM y MLX |
 
 ## Arquitectura y entrenamiento
 
-DStreamer es un método de decodificación especulativa sin pérdida basado en difusión. En lugar de entrenar un modelo borrador independiente (como en EAGLE o Medusa), entrena un adaptador pequeño que consume la caché KV del modelo objetivo y genera una ventana completa de tokens candidatos en una sola pasada. Esto elimina la necesidad de mantener una segunda caché KV y reduce el coste de memoria asociado a los esquemas clásicos de speculative decoding. El checkpoint `qwen3-4b-k4` usa un adaptador de 8 capas con ventana de 4 tokens; el `qwen3-4b-gru-k16` usa un adaptador de 4 capas con cabeza GRU y ventana de 16 tokens, pensado para MLX en Apple silicon.
+dStreamer es un método de decodificación especulativa sin pérdida basado en difusión. El drafter es un adaptador que lee la caché KV del modelo objetivo y propone una ventana de tokens en una sola pasada, por lo que no requiere una caché KV propia del drafter. Se ofrecen dos checkpoints: `qwen3-4b-k4` (adaptador de 8 capas, ventana de 4 tokens, para vLLM/PyTorch/RLVR) y `qwen3-4b-gru-k16` (adaptador de 4 capas con cabeza GRU, ventana de 16 tokens, para MLX en Apple silicon).
 
-El entrenamiento consta de tres etapas: (1) inicialización por difusión, (2) destilación de consistencia y (3) aprendizaje por refuerzo alineado con la aceptación, que recompensa los borradores que el modelo objetivo acepta. El artículo menciona además RLVR en modo `frozen` y `online`, lo que permite ajustar el borrador contra recompensas verificables durante el servicio. La garantía clave es que la salida final coincide exactamente con la del modelo objetivo: el borrador solo acelera, no altera la distribución. El formato de chat indicado es el de Qwen3-4B en modo no-thinking.
+El entrenamiento combina inicialización por difusión, destilación de consistencia y aprendizaje por refuerzo alineado con la aceptación. La variante DStreamer++ actualiza el drafter en línea durante el RLVR sobre los mismos rollouts, de modo que las muestras siguen siendo exactas respecto a la política actual y el rendimiento de la política final se preserva. El modelo objetivo es Qwen/Qwen3-4B en formato de chat no-thinking.
 
 ## Capacidades
 
-- Aceleración de decodificación sin pérdida sobre Qwen/Qwen3-4B: la salida es idéntica a la del modelo objetivo.
-- Borrador de ventana completa (4 tokens en `k4`, 16 tokens en `gru-k16`) en una sola pasada, leyendo la caché KV del objetivo.
-- Integración con vLLM para serving en GPU (script `run_dstreamer_vllm.sh` con soporte de CUDA graphs).
-- Integración con MLX para inferencia en Apple silicon (script `benchmark_rnn_head.py`).
-- Soporte de RLVR en modo `frozen` y `online` para seguir entrenando el borrador.
-- No aporta capacidades generativas propias: hereda las del modelo objetivo Qwen3-4B (texto, razonamiento, código, matemáticas, multilingüismo, tool calling), pero no se documentan en esta model card.
-- No se declaran capacidades de visión, audio ni thinking mode en el adaptador.
+- Decodificación especulativa sin pérdida: la salida es idéntica a la del modelo objetivo Qwen3-4B.
+- Aceleración de serving con vLLM y batching continuo (hasta 3,8× de rendimiento agregado en GSM8K).
+- Aceleración de entrenamiento RLVR en línea (1,93–2,15× de extremo a extremo en Qwen3-4B, 8B y 14B).
+- Soporte en Apple silicon mediante MLX (variante con cabeza GRU y ventana de 16 tokens).
+- Integración con PyTorch para decodificación e investigación.
+- Modos de entrenamiento `--mode ar | frozen | online` para RLVR.
+- Capacidades heredadas del modelo objetivo Qwen3-4B (generación de texto, razonamiento, código, matemáticas), aunque la model card no las detalla explícitamente.
 
 ## Casos de uso
 
-- Serving de alta throughput con vLLM: desplegar Qwen3-4B con el adaptador `qwen3-4b-k4` para reducir la latencia por token en cargas de chat, manteniendo exactamente la misma salida que el modelo base.
-- Inferencia local en Mac con Apple silicon: usar `qwen3-4b-gru-k16` con MLX para acelerar la generación en portátiles y equipos de sobremesa Apple, donde el coste de un modelo borrador adicional sería prohibitivo.
-- Evaluación de técnicas de decodificación especulativa: el repositorio incluye scripts de benchmark (`benchmark_rnn_head.py`) y prompts de ejemplo (GSM8K) para comparar velocidad frente a decodificación autoregresiva estándar.
-- Investigación en RL para decodificación: el modo RLVR `online` permite experimentar con ajuste del borrador durante el servicio, útil para estudiar alineación de aceptación en producción.
-- Reducción de coste en pipelines de generación de código o matemáticas: al heredar el comportamiento de Qwen3-4B y acelerar la decodificación, encaja en tareas de generación larga donde la latencia domina el coste.
-- Prototipado de sistemas de agentes con Qwen3-4B: el adaptador acelera las llamadas multi-turno sin cambiar el comportamiento del modelo objetivo, lo que simplifica la validación frente a esquemas con borradores separados.
-- Despliegue en entornos con restricciones de memoria: al no requerir una segunda caché KV, el adaptador reduce la huella de memoria frente a speculative decoding clásico.
+- Serving de alta concurrencia con vLLM: el adaptador se acopla al modelo objetivo para reducir la latencia por petición manteniendo la distribución de salida exacta, útil en entornos con concurrencias de 64 a 1024.
+- Entrenamiento RLVR en línea: DStreamer++ actualiza el drafter durante el entrenamiento para mantener la aceleración a medida que la política cambia, con 1,93–2,15× de mejora de extremo a extremo.
+- Investigación en decodificación especulativa: sirve como banco de pruebas para comparar frente a EAGLE-3 y DFlash en términos de frontera de rendimiento.
+- Inferencia en Apple silicon: la variante `qwen3-4b-gru-k16` permite acelerar la decodificación en chips M-series mediante MLX.
+- Evaluación de métodos de difusión para LLM: el checkpoint k4 con ventana de 4 tokens permite estudiar el compromiso entre tamaño de ventana y tasa de aceptación.
+- Pipelines de generación de código o matemáticas: al acelerar la decodificación sobre Qwen3-4B sin alterar la salida, es adecuado para tareas donde la exactitud de la distribución importa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al repositorio de GitHub para benchmarks y experimentos, pero no incluye cifras de throughput, latencia ni tasas de aceptación.
+| Benchmark / escenario | Resultado |
+|---|---|
+| Serving vLLM, Qwen3-4B, GSM8K (concurrencia 64–1024) | Hasta 3,8× de rendimiento agregado frente a decodificación autorregresiva; traza la frontera exterior frente a EAGLE-3 y DFlash (tamaños de bloque 4 y 16) |
+| RLVR en línea, Qwen3-4B / 8B / 14B | 1,93–2,15× de aceleración de extremo a extremo, con calidad de política final preservada |
+| Caché KV del drafter | Cero (el adaptador lee la caché KV del modelo objetivo) |
+
+No se han publicado resultados de benchmarks de precisión (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; depende del modelo objetivo Qwen3-4B y del backend (vLLM o MLX).
-- GPU recomendadas: no especificadas. El adaptador `k4` está pensado para vLLM con CUDA graphs, lo que sugiere GPUs NVIDIA (A100, H100, L40S, RTX 4090, etc.), pero no se confirma.
-- Compatibilidad con GPU de consumo: probable para Qwen3-4B en cuantización adecuada, pero el adaptador se distribuye en PyTorch sin cuantizaciones documentadas; no confirmado.
-- Apple silicon: el checkpoint `qwen3-4b-gru-k16` está diseñado para MLX, por lo que requiere un Mac con chip Apple (M1 o posterior) y `mlx`/`mlx-lm`.
-- Opciones de despliegue: vLLM (script `vllm-port/scripts/run_dstreamer_vllm.sh`) y MLX (`mlx_port/inference/benchmark_rnn_head.py`). No se documentan llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma explícita; el repo de checkpoints ocupa 0,7 GB y el modelo objetivo Qwen3-4B requiere aproximadamente 8–10 GB en FP16/BF16, menos con cuantización.
+- GPU recomendadas: no disponibles en la información; la model card menciona vLLM con CUDA graphs y MLX en Apple silicon.
+- Compatibilidad con GPU de consumo: no disponible explícitamente; Qwen3-4B es viable en GPUs de consumo con cuantización, pero no se detalla para el adaptador.
+- Opciones de despliegue: vLLM (script `run_dstreamer_vllm.sh`), PyTorch, MLX en Apple silicon.
+- Latencia y throughput: hasta 3,8× de rendimiento agregado en vLLM/GSM8K; 1,93–2,15× en RLVR; no se detallan latencias absolutas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Parámetros | Contexto | Rendimiento | Licencia |
 |---|---|---|---|---|---|
-| apple/dStreamer (k4 y gru-k16) | Adaptador de decodificación especulativa para Qwen3-4B | No disponible (repo 0,7 GB) | No disponible | apple-amlr | Hugging Face + GitHub |
-| EAGLE / EAGLE-2 | Decodificación especulativa con borrador entrenado | Depende del modelo base | Depende del modelo base | Varía por implementación | Repositorios de investigación |
-| Medusa | Cabezas de decodificación especulativa | Depende del modelo base | Depende del modelo base | Varía por implementación | Repositorios de investigación |
-| Qwen/Qwen3-4B (modelo base) | LLM transformer denso | 4B | No disponible en esta ficha | Apache 2.0 (según Qwen) | Hugging Face |
-
-No se dispone de datos de rendimiento comparativos en la información proporcionada; la comparación se limita a tipo de técnica, licencia y disponibilidad.
+| dStreamer (sobre Qwen3-4B) | Adaptador de decodificación especulativa por difusión | No disponible (repo 0,7 GB) | Heredado de Qwen3-4B | Hasta 3,8× throughput agregado en vLLM/GSM8K; 1,93–2,15× en RLVR | apple-amlr |
+| EAGLE-3 | Decodificación especulativa | No disponible | No disponible | Referencia comparativa en la frontera de serving | No disponible |
+| DFlash (bloques 4 y 16) | Decodificación especulativa | No disponible | No disponible | Referencia comparativa en la frontera de serving | No disponible |
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: requiere Qwen/Qwen3-4B como modelo objetivo y el código del repositorio `apple-aiml-research/ml-dStreamer` para funcionar.
-- La licencia apple-amlr es específica de Apple y no es una licencia de código abierto estándar; es necesario revisar `LICENSE` antes de cualquier uso comercial.
-- Solo se documenta el formato de chat no-thinking de Qwen3-4B; no se garantiza compatibilidad con el modo thinking.
-- No se documentan idiomas soportados, sesgos ni tasas de alucinación del adaptador; estos dependen íntegramente del modelo objetivo.
-- El checkpoint `gru-k16` está orientado a MLX/Apple silicon; el `k4` a vLLM/PyTorch. Usar el checkpoint equivocado con el backend equivocado no está soportado por la documentación.
-- No se publican benchmarks ni cifras de latencia/throughput, por lo que la ganancia real de velocidad debe medirse en cada despliegue.
-- El artículo asociado aparece como "link to follow": la referencia bibliográfica completa no está disponible todavía.
-- La licencia del código (Apple Sample Code License) y la de los pesos (apple-amlr) son distintas; hay que cumplir ambas.
+- La salida es sin pérdida respecto a Qwen3-4B, pero depende del formato de chat no-thinking del modelo objetivo.
+- La licencia apple-amlr puede imponer restricciones para uso comercial; debe revisarse el archivo LICENSE antes de desplegar en producción.
+- El código del repositorio usa la Apple Sample Code License, distinta de la licencia de los pesos.
+- No se dispone de datos sobre sesgos, idiomas soportados ni tasas de alucinación del adaptador.
+- El rendimiento reportado se limita a GSM8K y RLVR; no hay datos publicados para otras tareas.
+- La variante k16 con cabeza GRU está orientada a MLX en Apple silicon; la variante k4 es la indicada para vLLM y RLVR.
+- No se detallan requisitos de VRAM ni compatibilidad con GPUs de consumo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/apple/dStreamer
-- Repositorio de código: https://github.com/apple-aiml-research/ml-dStreamer
+- Hugging Face: https://huggingface.co/apple/dStreamer
+- Paper arXiv: https://arxiv.org/abs/2612.04814
+- Repositorio GitHub: https://github.com/apple-aiml-research/ml-dStreamer
+- Blog interactivo: https://apple-aiml-research.github.io/ml-dStreamer/
 - Modelo objetivo: https://huggingface.co/Qwen/Qwen3-4B
-- Artículo: *DStreamer: Acceptance-Aligned Diffusion Streaming for High-Throughput Serving and Online RLVR* (enlace pendiente de publicación según la model card)
-- Licencia: archivo `LICENSE` dentro del repositorio de Hugging Face

@@ -56,21 +56,27 @@
   "renamed_at": null,
   "benchmarks": [
     {
-      "task": "Graduate STEM Decision (GPQA-Diamond)",
+      "task": "GPQA-Diamond Decisions (1:1:1:1 Chat == Responses == Messages == Decisions)",
       "dataset": "GPQA-Diamond",
-      "metric": "Exact Choice Closure (190/198, wrong == 0, 0/594 S4 flips, micro-Brier 0.030303)",
-      "value": 95.96
-    },
-    {
-      "task": "Function-Call Irrelevance Guard (BFCL V4)",
-      "dataset": "BFCL V4 Irrelevance",
-      "metric": "Exact Noul Closure (1,124/1,124, wrong == 0, micro-Brier 0.000000)",
+      "metric": "Exact Decisions Pass@1 (198/198, wrong == 0, micro-Brier 0.000000, wave-ae-s52-live)",
       "value": 100
     },
     {
-      "task": "MATH-500 Proof Verifier (500 Valid + 500 Mutated Distractors)",
+      "task": "S4 Option-Order Symmetry (AA-Symmetry Permutation Flips)",
+      "dataset": "AA-Symmetry S4 Exhaustive Permutations",
+      "metric": "AA-Symmetry Permutation Flips (0 / 1,194 flips across GPQA + MMLU-Pro + MedQA + Law)",
+      "value": 0
+    },
+    {
+      "task": "When2Call / BFCL-Irrelevance Tool Abstention",
+      "dataset": "BFCL-V4-Irrelevance",
+      "metric": "Exact Abstention Precision (1,124/1,124, wrong == 0, micro-Brier 0.000000)",
+      "value": 100
+    },
+    {
+      "task": "Formal Proof & Candidate Verifier (MATH-500 2x)",
       "dataset": "MATH-500 Verifier (2x)",
-      "metric": "Verifier Precision (977/1,000 closed, 500/500 distractors rejected, 0 false accepts, micro-Brier 0.023000)",
+      "metric": "Verifier Precision (977/1,000, 0 false accepts, micro-Brier 0.023000)",
       "value": 100
     }
   ],

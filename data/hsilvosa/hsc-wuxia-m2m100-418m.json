@@ -31,7 +31,7 @@
   "trending_score": 0,
   "parameters": 483905536,
   "parameters_human": "483.9M",
-  "storage_bytes": 1938111250,
+  "storage_bytes": 1938105281,
   "storage_human": "1.9 GB",
   "context_length": null,
   "base_model": "facebook/m2m100_418M",

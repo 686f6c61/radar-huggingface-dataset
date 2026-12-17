@@ -2,102 +2,101 @@
 
 ## Resumen
 
-mlx-generate-ctmr es un conjunto de pesos en formato nativo MLX para Apple Silicon que repaqueta los modelos NV-Generate (MAISI) de NVIDIA, orientados a la generación incondicional de imágenes médicas volumétricas en 3D. El repositorio incluye cuatro configuraciones: CT (con VAE de imagen, UNet y ControlNet, además de la base de datos de tamaños anatómicos y el mapeo de etiquetas para CT pareado), máscaras CT aprendidas (VAE y UNet de máscara), MR general (VAE y UNet de imagen) y MR-Brain (VAE y UNet de imagen). No se trata de un modelo de lenguaje: es un modelo generativo de imágenes médicas.
+MLX-Generate-CTMR es un repositorio de pesos convertidos a MLX (el framework de Apple para Apple Silicon) de los modelos NV-Generate de NVIDIA, orientados a la generación incondicional de imágenes médicas 3D sintéticas: tomografía computarizada (CT), máscaras pareadas de CT, resonancia magnética general (MR) y resonancia magnética cerebral (MR-Brain). El trabajo original corresponde a Can Zhao, Pengfei Guo y coautores de NVIDIA, con los artículos MAISI (arXiv:2409.11169) y MAISI-v2 (arXiv:2508.05772).
 
-El trabajo original corresponde a Can Zhao, Pengfei Guo y coautores de NVIDIA, descrito en los artículos MAISI (arXiv:2409.11169) y MAISI-v2 (arXiv:2508.05772). MedMLX se limita a convertir los pesos publicados por NVIDIA a safetensors para el framework MLX, sin reentrenamiento, con el objetivo de permitir la inferencia en hardware de Apple (chips de la serie M). El repositorio ocupa 3,5 GB y la librería declarada es mlx.
+El repositorio no entrena ningún modelo nuevo: repaqueta los pesos publicados por NVIDIA (NV-Generate-CT, NV-Generate-MR y NV-Generate-MR-Brain) en formato safetensors para su ejecución nativa en Apple Silicon mediante la librería `mlx-generate-ctmr` y la CLI/MCP de MedMLX. Es relevante porque permite ejecutar localmente en Macs con chip de Apple un pipeline de síntesis de imagen médica 3D que originalmente está pensado para GPUs NVIDIA, algo útil en investigación y docencia con recursos limitados.
 
-La relevancia actual reside en la posibilidad de ejecutar síntesis de imágenes médicas 3D de alta resolución en un portátil o estación de trabajo con Apple Silicon, sin depender de GPU NVIDIA ni de infraestructura en la nube. El modelo está etiquetado como de investigación y no validado para uso clínico; la salida sintética no constituye verdad de referencia.
+El repositorio ocupa unos 3,5 GB y se organiza en cuatro directorios (`ct/`, `mask/`, `mr/`, `mr-brain/`), cada uno con su VAE de imagen y su UNet, más un ControlNet en el caso de CT. La licencia es mixta y restrictiva (términos de NVIDIA), con uso limitado a investigación y educación y sin validación clínica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo generativo de difusion (VAE + UNet, con ControlNet en CT); familia MAISI de NVIDIA |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (generacion de imagenes 3D, no texto) |
-| Tipos de cuantizacion | no disponible (pesos safetensors en MLX; no se documentan variantes cuantizadas) |
-| Idiomas soportados | en (metadatos del repositorio) |
-| Licencia | nvidia-mixed-model-terms (ver seccion de limitaciones) |
+| Arquitectura | Modelos de difusión 3D (VAE de imagen + UNet; ControlNet adicional en CT), según el linaje MAISI / MAISI-v2 |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No aplica (modelo de generación de imagen, no de texto) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; no se documentan cuantizaciones) |
+| Idiomas soportados | Inglés (metadatos del repositorio; el modelo genera volúmenes de imagen, no texto) |
+| Licencia | Mixta: NVIDIA OneWay Non-Commercial License (MR general); para CT, máscaras pareadas y MR-Brain, cumplimiento conjunto de NVIDIA Open Model License y NVIDIA Community Model License |
 | Formato de pesos | safetensors (nativo MLX) |
 | Tamano del repositorio | 3,5 GB |
-| Modalidades | CT, mascaras CT pareadas, MR general, MR-Brain |
-| Framework | MLX (Apple Silicon) |
-| Modelos base | nvidia/NV-Generate-CT, nvidia/NV-Generate-MR, nvidia/NV-Generate-MR-Brain |
+| Libreria | mlx |
+| Pipeline | unconditional-image-generation |
+| Modelo base | nvidia/NV-Generate-CT, nvidia/NV-Generate-MR, nvidia/NV-Generate-MR-Brain |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de MAISI (Medical AI for Synthetic Imaging), un pipeline de difusion para síntesis de imágenes médicas volumétricas en 3D de alta resolución. Cada configuración combina un VAE de imagen que comprime el volumen y un UNet que actúa como denoiser en el espacio latente; la configuración CT añade además un ControlNet para generación condicionada por etiquetas anatómicas y una base de datos de tamaños anatómicos (`all_anatomy_size_conditions.json`) que permite controlar las dimensiones de las estructuras generadas. La configuración de máscaras CT pareadas emplea un VAE y un UNet específicos de máscara, junto con el mapeo de etiquetas `label_dict_124_to_132.json` procedente de NV-Generate-CTMR.
+La arquitectura subyacente es la de la familia MAISI de NVIDIA: modelos de difusión para síntesis de imagen médica 3D de alta resolución, compuestos por un VAE de imagen que codifica y decodifica volúmenes y una UNet que actúa como red de denoising. En la variante CT se añade un ControlNet para el control condicional (por ejemplo, máscaras anatómicas pareadas), junto con un VAE y una UNet específicos para máscaras de CT aprendidas. MAISI-v2 introduce rectified flow y una pérdida contrastiva específica por región para acelerar la síntesis 3D de alta resolución, según el artículo arXiv:2508.05772.
 
-MAISI-v2 introduce mejoras sobre la versión original, entre ellas el uso de rectified flow y una pérdida contrastiva específica por región, según el artículo arXiv:2508.05772. Los detalles concretos de composición del dataset de entrenamiento, número de muestras y proceso de ajuste no se recogen en la información disponible. MedMLX no reentrena ni modifica los pesos: solo realiza la conversión de formato a safetensors para MLX. Las configuraciones de MR requieren un fichero `conversion.json` junto a `model.safetensors`.
+Este repositorio concreto no aporta entrenamiento propio: los pesos se convierten a safetensors para MLX sin reentrenamiento, tal como indica la model card. No se documentan en la información disponible el número de tokens, la composición del dataset ni si hubo RLHF o DPO (no aplica a un modelo de difusión). Las innovaciones técnicas destacables pertenecen al trabajo original de NVIDIA (MAISI y MAISI-v2), no a esta conversión.
 
 ## Capacidades
 
-- Generación incondicional de volúmenes CT 3D sintéticos de alta resolución.
-- Generación de volúmenes MR generales y de MR cerebral (MR-Brain).
-- Generación de máscaras CT pareadas aprendidas, lo que permite obtener pares imagen-máscara sintéticos.
-- Control condicionado de anatomía en CT mediante ControlNet, el mapeo de etiquetas y la base de datos de tamaños anatómicos.
-- Ejecución nativa en Apple Silicon mediante MLX, sin dependencia de CUDA.
-- Integración con la CLI y el servidor MCP de MedMLX (`medmlx run ...`) y con el paquete independiente `mlx-generate-ctmr`.
-- No dispone de tool calling, razonamiento multi-paso, capacidades de agente ni procesamiento de lenguaje natural; no es un modelo de texto.
+- Generación incondicional de volúmenes CT sintéticos 3D de alta resolución.
+- Generación de máscaras pareadas de CT aprendidas (VAE y UNet de máscaras).
+- Generación de resonancia magnética general (MR) y de resonancia magnética cerebral (MR-Brain) con secuencias configurables (por ejemplo, `mri_t1` en el ejemplo de la model card).
+- Control condicional mediante ControlNet en el caso de CT, con mapeo de etiquetas (`label_dict_124_to_132.json`) y base de datos de tamaños anatómicos (`all_anatomy_size_conditions.json`).
+- Ejecución nativa en Apple Silicon mediante MLX, con descarga de pesos fijada a una revisión concreta.
+- Integración con la CLI y el servidor MCP de MedMLX (`medmlx run mlx-generate-ctmr-ct`).
+- Soporte de semilla (`seed`) para reproducibilidad en la generación.
+- No es un modelo de lenguaje: no tiene tool calling, agentes, razonamiento multi-paso ni capacidades multilingües de texto.
 
 ## Casos de uso
 
-- Aumento de datos para investigación en imagen médica: generar volúmenes CT o MR sintéticos para ampliar conjuntos de entrenamiento en estudios de segmentación o detección, aprovechando que el modelo produce volúmenes 3D completos con estructura anatómica plausible.
-- Desarrollo y prueba de pipelines de procesamiento de imagen médica: usar salidas sintéticas con máscaras pareadas para validar etapas de preprocesado, registro o segmentación sin exponer datos de pacientes.
-- Docencia y formación: crear ejemplos sintéticos de anatomía CT y MR para ilustrar conceptos de imagenología en entornos educativos, dado el uso declarado de investigación y educación.
-- Prototipado en estaciones de trabajo Apple: investigadores con Mac con chip de la serie M pueden ejecutar el pipeline localmente para iterar sobre configuraciones de generación sin acceso a clústeres con GPU NVIDIA.
-- Estudios de privacidad y datos sintéticos: evaluar hasta qué punto las imágenes sintéticas preservan o no características identificables, comparando con volúmenes reales en un entorno controlado.
-- Investigación en generación condicionada por anatomía: emplear la configuración CT con ControlNet y la base de datos de tamaños anatómicos para estudiar el control de dimensiones de órganos en la síntesis.
-- Integración en flujos MCP: conectar el servidor MCP de MedMLX a asistentes que orquesten la generación de volúmenes como paso de un pipeline de investigación.
+- Aumento de datos para investigación en imagen médica: generar volúmenes CT o MR sintéticos para ampliar conjuntos de entrenamiento en estudios de segmentación o detección, aprovechando que el modelo produce volúmenes 3D de alta resolución de forma incondicional.
+- Docencia y formación radiológica: crear ejemplos sintéticos de CT y RM cerebral con fines ilustrativos, dado que el modelo está declarado para investigación y educación y no para uso clínico.
+- Desarrollo y validación de pipelines de imagen médica en Mac: probar código de preprocesado, registro o visualización de volúmenes 3D localmente en Apple Silicon sin depender de GPUs NVIDIA, gracias a los pesos MLX.
+- Evaluación de métodos de síntesis condicional: usar el ControlNet y las máscaras pareadas de CT para estudiar cómo el control anatómico afecta a la generación, con el mapeo de etiquetas y la base de datos de tamaños anatómicos incluidos.
+- Prototipado de aplicaciones de privacidad diferencial o datos sintéticos: generar volúmenes que no corresponden a pacientes reales para entornos de desarrollo donde no se pueden usar datos clínicos identificables, siempre respetando las restricciones de licencia.
+- Integración en flujos automatizados vía MCP: conectar la generación de volúmenes a un servidor MCP de MedMLX para orquestar experimentos reproducibles con semillas fijas y revisiones de pesos ancladas.
+- Benchmarking de rendimiento en Apple Silicon: medir tiempos de inferencia y consumo de memoria de un pipeline de difusión 3D en chips M-series, comparando configuraciones CT, MR y MR-Brain.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: Apple Silicon (chips de la serie M) mediante MLX; no se documenta soporte CUDA en este repositorio.
-- VRAM/unified memory estimada: no disponible de forma explícita; el repositorio completo ocupa 3,5 GB, pero la memoria necesaria en inferencia depende de la resolución del volumen y de la configuración (CT con ControlNet es la más pesada).
-- GPU recomendadas: no aplica en el sentido habitual; el entorno previsto son chips Apple M. Para la versión original de NVIDIA se requerirían GPU NVIDIA, pero este repositorio no las soporta.
-- Cabe en consumer: sí, en equipos Apple Silicon con memoria unificada suficiente; el umbral concreto no está documentado.
-- Opciones de despliegue: paquete `mlx-generate-ctmr` (>=0.8.1), CLI `medmlx` con extra `[generate,mcp]`, servidor MCP de MedMLX. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- VRAM/unified memory estimada: no disponible de forma explícita; el repositorio pesa 3,5 GB en disco, por lo que la inferencia requiere al menos esa cantidad de memoria más el overhead de activaciones de los volúmenes 3D, que no se documenta.
+- GPU recomendadas: el repositorio está diseñado para Apple Silicon (MLX); no se documentan requisitos para GPUs NVIDIA, AMD o Intel.
+- Compatibilidad con GPU de consumo: orientado a Macs con chip de Apple (M-series); no se especifican modelos concretos ni cantidades mínimas de memoria unificada.
+- Opciones de despliegue: librería `mlx-generate-ctmr` (>=0.9.0), CLI y servidor MCP de MedMLX (`medmlx[generate,mcp]`), y descarga de pesos con `huggingface-hub`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Desarrollador | Modalidad | Framework | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| mlx-generate-ctmr | MedMLX (pesos de NVIDIA) | CT, MR, MR-Brain, mascaras CT | MLX (Apple Silicon) | nvidia-mixed-model-terms | Hugging Face, 16 descargas |
-| NV-Generate-CT | NVIDIA | CT y mascaras CT pareadas | PyTorch/CUDA | Open Model License / Community Model License (segun metadatos) | Hugging Face |
-| NV-Generate-MR-Brain | NVIDIA | MR cerebral | PyTorch/CUDA | NVIDIA OneWay Non-Commercial (segun la model card de MedMLX) | Hugging Face |
-| NV-Generate-MR | NVIDIA | MR general | PyTorch/CUDA | NVIDIA OneWay Non-Commercial | Hugging Face |
+| MLX-Generate-CTMR (este) | Difusión 3D médica en MLX | No disponible | No aplica | Mixta NVIDIA (no comercial en MR; restricciones en CT) | Hugging Face, 91 descargas |
+| nvidia/NV-Generate-CT | Difusión 3D CT original | No disponible | No aplica | NVIDIA Open Model / Community Model (términos ambiguos según la model card) | Hugging Face |
+| nvidia/NV-Generate-MR-Brain | Difusión 3D MR cerebral original | No disponible | No aplica | NVIDIA (términos del modelo base) | Hugging Face |
+| nvidia/NV-Generate-MR | Difusión 3D MR general original | No disponible | No aplica | NVIDIA OneWay Non-Commercial | Hugging Face |
 
-La comparativa se limita a los modelos upstream, ya que no se dispone de datos de benchmarks ni de otros modelos comparables en la información proporcionada. La diferencia principal es el framework de ejecución: MedMLX ofrece los mismos pesos en MLX para Apple Silicon, mientras que NVIDIA los distribuye para su stack habitual.
+La comparativa se limita a los modelos originales de NVIDIA, ya que no se dispone de datos de otros modelos comparables de síntesis de imagen médica 3D en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No validado para uso clínico: la model card indica explícitamente que es para investigación y educación, y que la salida sintética no es verdad de referencia.
-- Licencia compleja y mixta: MR general está bajo NVIDIA OneWay Non-Commercial License (solo investigación no comercial). Para CT, máscaras pareadas y MR-Brain, los metadatos de NVIDIA apuntan a Open Model License mientras que el enlace de términos apunta a Community Model License; hasta que NVIDIA lo aclare, deben cumplirse ambas. La Community Model License restringe algunos usos de las salidas para desarrollar otros modelos de IA y condiciona el uso en producción.
-- MR-Brain reutiliza el VAE de CT, lo que hay que tener en cuenta al interpretar la licencia aplicable.
-- Idiomas: los metadatos solo declaran inglés; no aplica a generación de texto.
-- Sesgos y alucinación: no se documentan sesgos específicos, pero al ser un modelo generativo de imágenes médicas existe riesgo de producir anatomía sintética no plausible o artefactos; no se han publicado evaluaciones en la información disponible.
-- Limitaciones de contexto: al ser un modelo de imagen 3D, la resolución y el tamaño de volumen soportados dependen de la configuración y no se detallan.
-- Dependencia de Apple Silicon: no puede ejecutarse en GPU NVIDIA con este repositorio; requiere MLX.
-- Requiere ficheros auxiliares para MR (`conversion.json`) y para CT (`label_dict_124_to_132.json`, `all_anatomy_size_conditions.json`), que deben descargarse y colocarse correctamente.
-- Repositorio con pocas descargas (16) y sin likes: ecosistema joven, menor validación comunitaria.
-- Las fechas de creación y actualización del repositorio (2026) y la referencia a medRxiv 2026 deben tratarse con cautela; verificar la vigencia de los enlaces antes de usarlos en producción.
+- No validado para uso clínico: la model card indica explícitamente que es para investigación y educación, y que la salida sintética no es ground truth.
+- Licencia restrictiva y ambigua en CT: los metadatos de NVIDIA para CT apuntan a la Open Model License mientras que el enlace de términos apunta a la Community Model License; hasta que NVIDIA lo aclare, hay que cumplir ambas. La Community Model License restringe algunos usos de las salidas para desarrollar otros modelos de IA y condiciona el uso en producción.
+- MR general es solo para investigación no comercial bajo la NVIDIA OneWay Non-Commercial License.
+- Riesgo de alucinación en el sentido de generar anatomía plausible pero no real: los volúmenes sintéticos pueden contener estructuras inexistentes o atípicas y no deben interpretarse como hallazgos clínicos.
+- Sesgos desconocidos: no se documenta la composición del dataset de entrenamiento original ni posibles sesgos demográficos o anatómicos.
+- Solo inglés en metadatos; el modelo no procesa texto, por lo que no hay soporte multilingüe real.
+- Dependencia de Apple Silicon: al estar en MLX, no se puede ejecutar en GPUs NVIDIA sin volver a los pesos originales.
+- Repositorio con muy poca tracción (91 descargas, 0 likes) y fechas de creación/actualización en 2026; conviene verificar la revisión de pesos anclada antes de usarlo en experimentos reproducibles.
+- Requiere descargar pesos de una revisión fijada y, en MR, el archivo `conversion.json` junto a `model.safetensors`; omitirlo puede romper la carga.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/MedMLX/mlx-generate-ctmr
-- Pagina del modelo: https://medmlx.org/models/mlx-generate-ctmr/
-- GitHub de MedMLX mlx-generate-ctmr: https://github.com/MedMLX/mlx-generate-ctmr
-- GitHub de MedMLX (CLI y MCP): https://github.com/MedMLX/medmlx
+- Página del modelo en MedMLX: https://medmlx.org/models/mlx-generate-ctmr/
+- GitHub del paquete: https://github.com/MedMLX/mlx-generate-ctmr
+- GitHub de MedMLX: https://github.com/MedMLX/medmlx
 - Repositorio original de NVIDIA: https://github.com/NVIDIA-Medtech/NV-Generate-CTMR
-- Paper MAISI-v2: https://arxiv.org/abs/2508.05772
-- Paper MAISI: https://arxiv.org/abs/2409.11169
-- Paper MedMLX (medRxiv): https://www.medrxiv.org/content/10.64898/2026.10.28.26366762v1
-- Pesos NV-Generate-CT: https://huggingface.co/nvidia/NV-Generate-CT
-- Pesos NV-Generate-MR-Brain: https://huggingface.co/nvidia/NV-Generate-MR-Brain
-- Ficheros del repositorio: https://huggingface.co/MedMLX/mlx-generate-ctmr/tree/main
+- NV-Generate-CT en Hugging Face: https://huggingface.co/nvidia/NV-Generate-CT
+- NV-Generate-MR-Brain en Hugging Face: https://huggingface.co/nvidia/NV-Generate-MR-Brain
+- Artículo MAISI-v2: https://arxiv.org/abs/2508.05772
+- Artículo MAISI: https://arxiv.org/abs/2409.11169
+- Artículo MedMLX: https://www.medrxiv.org/content/10.64898/2026.10.28.26366762v1
+- DOI MedMLX: https://doi.org/10.64898/2026.10.28.26366762

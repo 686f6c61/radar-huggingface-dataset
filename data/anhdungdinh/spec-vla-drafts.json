@@ -5,7 +5,7 @@
   "author": "anhdungdinh",
   "url": "https://huggingface.co/anhdungdinh/spec-vla-drafts",
   "created_at": "2026-12-14T16:32:16.000Z",
-  "updated_at": "2026-12-15T01:31:53.000Z",
+  "updated_at": "2026-12-17T00:10:31.000Z",
   "license": "see-licence-of-each-target-model",
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -19,6 +19,7 @@
     "draft-model",
     "dflash",
     "eagle-3",
+    "arxiv:2606.31160",
     "license:other",
     "region:us"
   ],
@@ -38,8 +39,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "CRUISEResearchGroup/ReasonSpec-VLA",
+  "renamed_at": "2026-12-17T09:31:18.384Z",
   "benchmarks": [],
   "sources": []
 }

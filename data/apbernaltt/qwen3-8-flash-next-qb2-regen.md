@@ -2,117 +2,114 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next QB2 `regen` es un paquete de despliegue e inferencia para el modelo multimodal Qwen/Qwen3.8-Flash-Next, publicado por el usuario apbernalTT. No se trata de un modelo nuevo entrenado desde cero, sino de un motor de inferencia bare-metal en C++20 (denominado `tt-lab`) empaquetado como bundle v6 de `tt-model-manager` para hardware Tenstorrent Blackhole QuietBox 2. El paquete incluye firmware embebido para los núcleos RISC-V de Blackhole, kernels SFPU, servidor HTTP compatible con OpenAI y los pesos cuantizados en formato TTQ.
+`apbernalTT/qwen3.8-flash-next-qb2-regen` es un paquete de inferencia bare-metal en C++20 (denominado `tt-lab`) para el modelo multimodal Qwen/Qwen3.8-Flash-Next, empaquetado como bundle v6 de `tt-model-manager` para ejecutarse sobre hardware Tenstorrent Blackhole QuietBox 2 (4× p300c). No es un modelo nuevo: es una implementación de inferencia completa con firmware RISC-V embebido (BRISC/TRISC/ERISC1), motores SFPU y servidor HTTP compatible con la API de OpenAI, sin dependencias de Python, PyTorch, TT-Metal, Docker ni compilación JIT.
 
-El objetivo del proyecto es ejecutar un modelo de lenguaje multimodal de gran tamaño (arquitectura MoE con atención dispersa y decodificación especulativa MTP) sobre aceleradores Tenstorrent, sin depender de Python, PyTorch, TT-Metal, Docker ni compilación JIT en el host. El bundle se distribuye junto con los pesos pre-cuantizados (97,5 GiB) en un repositorio separado y aprovecha los 480 núcleos Tensix y los 32 GiB de GDDR6 por chip de un QuietBox 2 de 4 chips.
+El bundle incluye cuantización nativa de hardware en block floating point mixto BFP4/BFP8 (RTN, sin calibración ni QAT) generada desde el checkpoint original de Qwen, junto con el árbol de código fuente completo en `extra_code/qwen38_flash_next_regen/`. Está orientado a despliegue en producción sobre aceleradores Tenstorrent, con soporte de decodificación especulativa MTP-3/4, caché de prefijos CoW paginada, torre de visión de 480 núcleos y gramática FSM en dispositivo para JSON Schema y tool calling.
 
-La relevancia actual radica en que demuestra una vía de despliegue de LLMs multimodales de contexto largo (hasta 256K tokens) sobre hardware no convencional, con cifras concretas de throughput, latencia de primer token y caché de prefijos, además de incluir el código fuente completo inspeccionable. La licencia es Apache 2.0.
+La relevancia radica en que demuestra inferencia multimodal de contexto largo (hasta 256K tokens) sobre silicio no-GPU con métricas publicadas de throughput, latencia y eficiencia energética frente a soluciones NVIDIA.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE con atención dispersa (QSA), GDN, torre de visión ViT y cabezas MTP; motor de inferencia bare-metal C++20 sobre Tenstorrent Blackhole |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
-| Longitud de contexto | 262.144 tokens (256K) por defecto; configurable a 36.864 tokens en perfil B=8 |
-| Tipos de cuantización | RTN mixta BFP4/BFP8/BF16/FP32 (expertos enrutados BFP4 a 4,5 bpw; densos, QSA, GDN y cabezas en BFP8 a 8,5 bpw; router, embeddings y normas en BF16/FP32); KV cache BFP8 por defecto con opción `--kv-bfp4` |
+| Arquitectura | Transformer con MoE enrutado y Qwen Sparse Attention (según referencias de la model card); implementación de inferencia en C++20 sobre Tenstorrent Blackhole |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | 262.144 tokens (256K) en perfil por defecto; 36.864 tokens en perfil B=8 |
+| Tipos de cuantizacion | Block floating point mixto BFP4/BFP8 (RTN, nativo de hardware, sin calibración ni QAT) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | TTQ (`model-bfp4e-bfp8d-mtp.ttq`, `vision-bfp8.ttq`, `ple-table.bin`); conversión desde safetensors de Hugging Face mediante `stream_convert_qwen38.py` |
-| Modelo base | Qwen/Qwen3.8-Flash-Next (commit `de4b8e4d43b917e7706784d8bb445c9af86a3540`) |
-| Hardware objetivo | 4 chips Tenstorrent Blackhole QuietBox 2 (2× p300c), 480 núcleos Tensix, 32 GiB GDDR6/chip |
-| Tamaño de pesos | 70,2 GiB (LM + MTP) + 26,8 GiB (tabla PLE) + 459 MiB (torre de visión) |
-| Pipeline | image-text-to-text |
+| Formato de pesos | TTQ (`model-bfp4e-bfp8d-mtp.ttq`); pesos pre-cuantizados en `apbernalTT/Qwen3.8-Flash-Next-QB2-ttq` (~97,5 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-Flash-Next emplea una arquitectura MoE con atención dispersa (QSA), capas GDN, una torre de visión ViT con merger espacial y cabezas de decodificación especulativa MTP (multi-token prediction). El paquete `regen` no entrena el modelo: parte de los pesos publicados por Qwen y los convierte directamente mediante cuantización RTN (round-to-nearest) mixta en formato de bloque BFP4/BFP8, sin dataset de calibración ni QAT. Los expertos enrutados se almacenan en BFP4 (4,5 bpw), mientras que las capas densas, los mecanismos de atención, las cabezas LM/MTP y las proyecciones de visión usan BFP8 (8,5 bpw). Router, embeddings y normas se mantienen en BF16/FP32.
+El modelo base es Qwen/Qwen3.8-Flash-Next (commit `de4b8e4d43b917e7706784d8bb445c9af86a3540`), un transformer multimodal con mezcla de expertos (MoE) y Qwen Sparse Attention, según las referencias de la model card. Este repositorio no reentrena el modelo: distribuye un motor de inferencia bare-metal que ejecuta el checkpoint cuantizado sobre 480 núcleos Tensix y 32 GiB de GDDR6 por chip (pico de 30,81 GiB/chip) en una QuietBox 2 de 4 chips (2× p300c).
 
-La innovación principal reside en el motor `tt-lab`: firmware RISC-V BRISC/TRISC/ERISC1 embebido, kernels SFPU escritos a mano, prefill sistólico TP4 con tres TRISC, batching continuo (B=1..8), decodificación especulativa MTP-3/4 en dispositivo, caché de prefijos paginada copy-on-write en GDDR6, gramática FSM en dispositivo para JSON Schema y tool calling, y una torre de visión distribuida en 480 núcleos con PCC de 0,999843 frente a la referencia FP32 de Hugging Face. Todo el motor opera desde una única copia unificada de pesos en GDDR6, sin recompilación JIT ni toolchain SFPI en el host.
+Técnicamente destacan: decodificación especulativa MTP-3/4 con precisión híbrida BFP8/BFP4; prefill TP4 empaquetado multi-usuario con 3 TRISC y DVFS de un solo parámetro (1.150 MHz en prefill, 1.350 MHz en decode); conmutación de firmware DRAM-stub en 0,35–0,45 ms (70× más rápida); caché de prefijos CoW paginada en GDDR6 de tamaño automático (133K–850K tokens según perfil); torre de visión de 480 núcleos con PCC = 0,999843 frente a FP32 de Hugging Face; y gramática FSM en dispositivo (`ShardedStripMask`) para JSON Schema Draft 2020-12 y tool calling nativo. No se dispone de datos sobre el dataset de entrenamiento del modelo base ni sobre fases de RLHF/DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con contexto de hasta 262.144 tokens.
-- Procesamiento multimodal image-text-to-text: entrada de imágenes vía `image_url` junto a texto, con torre de visión de 480 núcleos.
-- Tool calling nativo con formato `qwen3_xml` y modo de razonamiento con etiquetas think (el autor reporta 45/45 de cumplimiento).
-- Salida estructurada mediante JSON Schema Draft 2020-12 a través de `response_format`, con gramática FSM en dispositivo (`ShardedStripMask`).
-- Decodificación especulativa MTP-3/MTP-4 para acelerar la generación.
-- Batching continuo de hasta 8 usuarios concurrentes.
-- Caché de prefijos paginada copy-on-write para reutilización de contexto en conversaciones multi-turno.
-- Servidor compatible con la API de OpenAI (HTTP/1.1 + SSE) en el puerto 20000.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generación de texto y razonamiento multimodal (pipeline `image-text-to-text`).
+- Soporte de entrada de imágenes mediante `image_url` junto con texto.
+- Tool calling / function calling nativo con etiquetas think y formato `qwen3_xml` (45/45 = 100 % de cumplimiento declarado, con sobrecarga de decode de +0,08 % a +2,08 %).
+- Salida estructurada mediante JSON Schema Draft 2020-12 (`response_format`) con FSM en dispositivo y cero sobrecarga apreciable.
+- Decodificación especulativa MTP-3/MTP-4 configurable.
+- Servicio multi-usuario concurrente (B=1 a B=8 según perfil) con caché de prefijos CoW paginada.
+- Contexto largo de hasta 256K tokens, con recall de aguja declarado de 5/5 a 256K en perfil de un usuario.
+- Servidor compatible con la API de OpenAI sobre HTTP/1.1 + SSE.
+- Capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistencia conversacional de contexto largo: con 256K tokens de ventana y caché de prefijos de hasta ~850K tokens, el modelo puede mantener conversaciones multi-turno con documentos extensos sin recargar el contexto, con TTFT en caliente de 160–181 ms.
-- Análisis de documentos e imágenes combinados: el pipeline image-text-to-text permite extraer información de capturas, gráficos o formularios junto a texto de referencia, usando la torre de visión con PCC 0,999843.
-- Generación de código con salida estructurada: la gramática FSM garantiza JSON válido y tool calling conforme a esquema, lo que permite integrar el modelo en pipelines que consumen respuestas parseables sin post-procesado.
-- Agentes multi-paso: el soporte de tool calling nativo y el razonamiento con etiquetas think habilitan bucles de planificación y ejecución de herramientas sobre la API compatible con OpenAI.
-- Servicio de inferencia de alta concurrencia: el perfil B=8 con 36.864 tokens de contexto y 745K de caché de prefijos ofrece 359,1 tok/s agregados E2E (439,0 en régimen estable), adecuado para backends con varios usuarios simultáneos.
-- Recuperación aumentada (RAG) sobre corpus grandes: la ventana de 256K y la caché de prefijos con speedup de 72,2× en TTFT a 128K permiten inyectar grandes bloques de contexto recuperado de forma económica.
-- Evaluación de hardware Tenstorrent en laboratorio: el bundle incluye código fuente C++20 y firmware inspeccionable, útil para investigadores que quieran estudiar o modificar el motor de inferencia.
+- Atención al cliente automatizada: el servidor OpenAI-compatible permite gestionar conversaciones multi-turno con hasta 256K tokens de contexto y caché de prefijos de 133K–850K tokens, reduciendo el TTFT en reutilizaciones de prefijo a ~163–187 ms hasta 128K.
+- Procesamiento de documentos largos con imágenes: el pipeline `image-text-to-text` con torre de visión de 480 núcleos permite extraer y razonar sobre contenido de PDFs escaneados o capturas en un único contexto de hasta 256K tokens.
+- Generación de código con salida estructurada: el tool calling nativo y la FSM de JSON Schema Draft 2020-12 permiten integrar el modelo en pipelines que requieren respuestas parseables sin post-procesado.
+- Agentes multi-paso: la decodificación especulativa MTP-3/4 y el soporte de tool calling habilitan bucles de razonamiento con llamadas a herramientas, con 270–381 tok/s en decode de un usuario.
+- Despliegue en entornos con restricciones energéticas: con 718 W de consumo de placa completa y 0,636 tok/s/W en SPEED-Bench 8K B=8, es adecuado para racks con límites térmicos o de potencia estrictos.
+- Servicio de alto rendimiento en lote: el perfil B=8 con contexto de 36.864 tokens alcanza 457,0 tok/s agregados E2E en frío (574,5 en régimen estable) y 702,0 tok/s agregados E2E en multi-turno caliente.
+- Evaluación e investigación de inferencia no-GPU: el árbol de código C++20 y firmware es inspeccionable, lo que permite reproducir y auditar las técnicas de cuantización BFP4/BFP8 y la conmutación de firmware.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor en la model card:
-
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
-| Prefill (3-TRISC sistólico TP4) | 10,3K–15,0K tok/s |
-| TTFT en frío a 8K | 0,78 s |
-| TTFT en frío a 32K | 2,93 s |
-| TTFT en frío a 128K | 13,0 s |
-| TTFT en frío a 256K | 27,6 s |
-| Decodificación single-user | 270–360 tok/s |
-| Agregado E2E SPEED-Bench 8K B=8 (frío) | 359,1 tok/s (439,0 en régimen estable) |
-| Agregado E2E con caché de prefijos en caliente | 531,4 tok/s (562,2 en tramo de decodificación) |
-| TTFT en caliente con caché de prefijos | ~160–181 ms (8K a 128K) |
-| Speedup TTFT a 128K | 72,2× |
-| Speedup TTFT a 32K B=8 | 54,6× |
-| PCC torre de visión vs. HF FP32 | 0,999843 |
-| Cumplimiento tool calling | 45/45 (100%) |
-| Sobrecarga de decodificación por gramática FSM | +0,08% a +2,10% |
-| Recall needle a 256K (perfil single-user) | 5/5 |
+| Decode single-user | 270–381 tok/s |
+| SPEED-Bench 8K B=8 (frío) | 457,0 tok/s agregados E2E; 574,5 en régimen estable |
+| Multi-turno 8K B=8 (caliente) | 702,0 tok/s agregados E2E; 739,6 en decode |
+| 32K B=8 | 686,1 tok/s agregados E2E |
+| CLI corto | 1.013 tok/s agregados |
+| Consumo placa completa (2 tarjetas) | 718 W; 0,636 tok/s/W |
+| TTFT 8K (frío) | 698 ms (11,7K tok/s) |
+| TTFT 32K | 3,00 s |
+| TTFT 128K | 13,9 s |
+| TTFT 256K | 29,6 s |
+| TTFT caliente con caché de prefijos | ~163–187 ms (2K–128K); 74× de mejora a 128K |
+| Conmutación DRAM-stub | 0,35–0,45 ms (70× más rápida) |
+| Torre de visión | PCC = 0,999843 frente a FP32 de Hugging Face |
+| Cumplimiento de tool calling | 45/45 = 100 % |
+| Recall de aguja a 256K | 5/5 (perfil de un usuario) |
+| Muestras ≥ 1.600 W (dual-card, 1 kHz ARC CSM) | 0 |
+| Throttling de `board_power` en prefill puro | 0 ms |
 
 No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Hardware obligatorio: Tenstorrent Blackhole QuietBox 2 con 4 chips (2× p300c), 480 núcleos Tensix y 32 GiB GDDR6 por chip; uso máximo reportado de 30,81 GiB/chip.
-- KMD (kernel mode driver) de Tenstorrent versión ≥ 2.11.0.
-- Almacenamiento: ~97,5 GiB para los pesos pre-cuantizados más ~16 MB del bundle v6.
-- Host: binario Linux x86_64 precompilado con firmware embebido y loader `glibc`/`libstdc++` incluido; no requiere Python, PyTorch, TT-Metal, Docker ni toolchain SFPI.
-- No cabe en GPU consumer (NVIDIA/AMD); el despliegue está atado a aceleradores Tenstorrent.
-- Despliegue mediante `tt-model-manager` v6: `tt-model pull`, `tt-model serve`, `tt-model check`, `tt-model stop`.
-- Perfiles de servicio: 256K/B=4 por defecto; B=8 con 36.864 tokens de contexto; single-user 256K con MTP-4; B=1 sin decodificación especulativa.
-- Latencia y throughput: ver tabla de benchmarks (TTFT 0,78–27,6 s en frío según contexto; 270–360 tok/s de decodificación single-user).
+- Hardware obligatorio: Tenstorrent Blackhole QuietBox 2 con 4× p300c (480 núcleos Tensix, 32 GiB GDDR6 por chip), KMD ≥ 2.11.0.
+- VRAM/GDDR6: pico de 30,80–30,81 GiB por chip; pesos pre-cuantizados de ~97,5 GiB en total.
+- No cabe en GPU de consumo: no es ejecutable sobre RTX 4090 ni GPUs convencionales; el bundle es específico para silicio Tenstorrent Blackhole.
+- Despliegue: `tt-model-manager` v6 (`tt-model pull`, `tt-model serve`, `tt-model check`, `tt-model stop`); servidor OpenAI-compatible en `http://127.0.0.1:20000` por defecto.
+- Perfiles de servicio: 256K + 4 usuarios + MTP-3 + visión (por defecto); B=8 con contexto 36.864; un usuario 256K con MTP-4; B=1 sin especulación (MTP-0).
+- No requiere Docker, Python, PyTorch, TT-Metal ni toolchain SFPI en el host.
+- Latencia y throughput: ver tabla de benchmarks (TTFT de 698 ms a 8K y 29,6 s a 256K; decode de 270–381 tok/s por usuario).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Hardware | Disponibilidad |
+| Modelo / solucion | Parametros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-Flash-Next QB2 `regen` (este paquete) | no disponible (MoE, pesos 70,2 GiB LM + 26,8 GiB PLE) | 262.144 | Apache 2.0 | Tenstorrent Blackhole QuietBox 2 (4 chips) | Hugging Face, bundle TTQ |
-| Qwen/Qwen3.8-Flash-Next (modelo base) | no disponible | no disponible | no disponible | GPU convencional | Hugging Face |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
+| apbernalTT/qwen3.8-flash-next-qb2-regen | no disponible | 256K | 270–381 tok/s decode; 457–702 tok/s agregados B=8 | Apache 2.0 | Hugging Face (bundle + pesos TTQ) |
+| Qwen/Qwen3.8-Flash-Next (modelo base) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| NVIDIA RTX PRO 6000 con SGLang 1.0 | no aplica | no disponible | Comparado en la figura de la model card (throughput vs interactividad, tok/s por $1K, tok/s por W) | no aplica | Comercial |
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada para establecer una comparación cuantitativa.
+La model card incluye una comparativa gráfica frente a NVIDIA RTX PRO 6000 con SGLang 1.0, pero los valores numéricos de esa comparación no están disponibles en el texto proporcionado.
 
 ## Limitaciones y advertencias
 
-- Dependencia total de hardware Tenstorrent Blackhole QuietBox 2; no es ejecutable en GPU convencional ni CPU.
-- El paquete no incluye los pesos en el repositorio principal (0,0 GB); hay que descargarlos del repositorio separado `apbernalTT/Qwen3.8-Flash-Next-QB2-ttq` (~97,5 GiB).
-- La cuantización BFP4 en expertos enrutados puede degradar la calidad frente al modelo base en FP32/BF16; no se aportan métricas de calidad (MMLU, HumanEval, GSM8G) que lo cuantifiquen.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; sin validación comunitaria independiente.
-- Idiomas soportados no documentados; el comportamiento multilingüe no está verificado.
-- Riesgo de alucinación inherente al modelo base; no se documentan evaluaciones de sesgo ni de seguridad.
-- El servidor escucha por defecto en `127.0.0.1`; exponerlo en LAN requiere `-- --host 0.0.0.0`, con los riesgos de seguridad asociados.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento en producción ni sobre la estabilidad del firmware bare-metal.
-- Los perfiles de servicio tienen límites de concurrencia y contexto acoplados (p. ej., B=8 reduce el contexto a 36.864 tokens), por lo que no se puede maximizar simultáneamente contexto y concurrencia.
+- Dependencia de hardware propietario: solo funciona en Tenstorrent Blackhole QuietBox 2 (4× p300c) con KMD ≥ 2.11.0; no es portable a GPU ni CPU.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinación: no disponible; no hay evaluación publicada en la información proporcionada.
+- Idiomas soportados: no disponible; no se puede confirmar cobertura multilingüe.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen/Qwen3.8-Flash-Next debe verificarse por separado.
+- El repositorio tiene 0 descargas y 0 likes; no hay evidencia de uso en producción por terceros.
+- El tamaño del repo es 0,0 GB: los pesos (~97,5 GiB) se descargan aparte con `--with-weights` desde `apbernalTT/Qwen3.8-Flash-Next-QB2-ttq`.
+- La cuantización BFP4/BFP8 sin calibración puede degradar la precisión frente al checkpoint FP original; solo se reporta PCC de la torre de visión (0,999843), no métricas de texto.
+- El servidor escucha en `127.0.0.1` por defecto; exponerlo en red requiere `-- --host 0.0.0.0`, con las implicaciones de seguridad correspondientes.
+- El perfil B=8 reduce el contexto a 36.864 tokens; el contexto completo de 256K solo está disponible con B=1 o B=4 según el perfil.
 
 ## Enlaces
 
-- Repositorio del paquete: https://huggingface.co/apbernalTT/qwen3.8-flash-next-qb2-regen
-- Repositorio de pesos cuantizados: https://huggingface.co/apbernalTT/Qwen3.8-Flash-Next-QB2-ttq
+- Hugging Face: https://huggingface.co/apbernalTT/qwen3.8-flash-next-qb2-regen
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- Pesos pre-cuantizados: https://huggingface.co/apbernalTT/Qwen3.8-Flash-Next-QB2-ttq
 - tt-model-manager: https://github.com/tenstorrent/tt-model-manager
+- Código fuente del bundle: `extra_code/qwen38_flash_next_regen/` dentro del repositorio

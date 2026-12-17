@@ -1,0 +1,66 @@
+{
+  "schema": 2,
+  "id": "IsoCell/Macro",
+  "slug": "isocell-macro",
+  "author": "IsoCell",
+  "url": "https://huggingface.co/IsoCell/Macro",
+  "created_at": "2026-12-17T08:38:45.000Z",
+  "updated_at": "2026-12-17T08:40:39.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "biology",
+    "single-cell",
+    "perturbation-prediction",
+    "pytorch",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 754289228,
+  "storage_human": "754 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Spécialiste en ouate de cellulose & systèmes d’étanchéité à l’air | ISOCELL",
+      "url": "https://www.isocell.com/fr/",
+      "snippet": "Chez ISOCELL, nous sommes les spécialistes de l’isolation cellulosique & de l’étanchéité à l’air – informez-vous maintenant sur …"
+    },
+    {
+      "title": "Specialist for Cellulose Insulation & Airtight Systems | ISOCELL",
+      "url": "https://www.isocell.com/en/",
+      "snippet": "We at ISOCELL specialise in cellulose insulation & airtightness - inform yourself now about sustainable thermal insulation and airtight …"
+    },
+    {
+      "title": "Agence de recrutement à Pau - Isocell Recrutement",
+      "url": "https://isocell-recrutement.fr/",
+      "snippet": "Votre agence de recrutement à Pau et dans les environs : demandeurs d'emploi, entreprises; Isocell Recrutement vous accompagne !"
+    },
+    {
+      "title": "SAS Isocell: Revendeur et intégrateur de logiciels pour les TPE-PME",
+      "url": "https://www.sas-isocell.fr/",
+      "snippet": "ISOCELL accompagne les TPE-PME dans leur transformation digitale grâce à des solutions performantes (Logiciels EBP, Silae, …"
+    }
+  ]
+}

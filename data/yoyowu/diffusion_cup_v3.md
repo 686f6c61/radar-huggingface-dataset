@@ -2,86 +2,88 @@
 
 ## Resumen
 
-YoyoWu/diffusion_cup_v3 es una política de control visuomotor entrenada con el marco LeRobot de Hugging Face para una tarea concreta de manipulación robótica: el apilado de vasos (cup stacking). No es un modelo de lenguaje ni un modelo fundacional generalista, sino una política de imitación basada en Diffusion Policy, un enfoque que trata el control motor como un proceso generativo de difusión y produce trayectorias de acción suaves y multimodales, especialmente adecuadas para tareas con contacto físico rico.
+`YoyoWu/diffusion_cup_v3` es una política de control visuomotor basada en Diffusion Policy, entrenada con la librería LeRobot de Hugging Face para la tarea de apilado de vasos (cup stacking). El modelo trata el control visuomotor como un proceso generativo de difusión, produciendo trayectorias de acción suaves y multi-paso que funcionan especialmente bien en manipulación con contacto rico. Lo publica el usuario YoyoWu y se distribuye en formato safetensors con licencia Apache 2.0.
 
-El modelo se distribuye en formato safetensors con 266.802.560 parámetros y un tamaño de repositorio de 1,1 GB. Está etiquetado con el pipeline `robotics`, la librería `lerobot` y el dataset de entrenamiento YoyoWu/cup_stacking_v3, bajo licencia Apache 2.0. Fue creado y actualizado el 14 de diciembre de 2026 y no registra descargas ni likes en el momento de redactar esta ficha.
+Con 266.802.560 parámetros de pesos completos y un tamaño de repositorio de 2,1 GB, no es un modelo de lenguaje sino un policy de robótica: su entrada son observaciones visuales y su salida son acciones motoras. Es relevante porque ejemplifica el flujo actual de entrenamiento y despliegue de políticas de imitación en robótica con LeRobot, permitiendo reproducir inferencia sobre un robot SO-100 follower con unos pocos comandos.
 
-Su relevancia es acotada y práctica: sirve como referencia reproducible de un pipeline completo de entrenamiento y evaluación en LeRobot para una tarea de manipulación concreta, y como punto de partida para quien quiera replicar el flujo con su propio robot SO-100 o datasets propios. No debe confundirse con un modelo de propósito general.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Diffusion Policy (política visuomotora generativa basada en difusión, integrada en LeRobot) |
-| Parametros totales | 266.802.560 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; política de control por pasos) |
-| Tipos de cuantizacion | no disponible |
+| Arquitectura | Diffusion Policy (política generativa de difusión para control visuomotor) |
+| Parámetros totales | 266.802.560 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica; política de robótica) |
+| Tipos de cuantización | no disponible |
 | Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
+| Librería | lerobot |
+| Pipeline | robotics |
+| Dataset de entrenamiento | YoyoWu/cup_stacking_v3 |
+| Tamaño del repositorio | 2,1 GB |
 
 ## Arquitectura y entrenamiento
 
-La política sigue el enfoque Diffusion Policy descrito en el paper arXiv:2303.04137: en lugar de predecir una acción única de forma determinista, modela la distribución de secuencias de acciones mediante un proceso de difusión condicionado por observaciones visuales y el estado del robot. Esto permite generar trayectorias multimodales y suaves, lo que resulta ventajoso en tareas de manipulación con contacto, como apilar objetos.
+El modelo implementa Diffusion Policy, un enfoque que modela el control visuomotor como un proceso de difusión generativo. En lugar de predecir una acción única de forma determinista, la política genera trayectorias de acción multi-paso mediante denoising iterativo, lo que produce movimientos más suaves y robustos en tareas de manipulación con contacto físico intenso, como el apilado de vasos.
 
-El entrenamiento se realizó con LeRobot sobre el dataset YoyoWu/cup_stacking_v3, un conjunto de demostraciones de la tarea de apilado de vasos. La model card no detalla el número de episodios, la composición exacta del dataset, la resolución de las cámaras ni si se aplicaron técnicas de aumento de datos o ajuste fino adicional. Tampoco se especifica si hubo entrenamiento con refuerzo o preferencias; se trata de aprendizaje por imitación supervisado a partir de demostraciones.
+El entrenamiento se ha realizado con LeRobot sobre el dataset `YoyoWu/cup_stacking_v3`, siguiendo el flujo de aprendizaje por imitación de la librería. La model card no detalla el número de tokens, la composición del dataset ni si se emplearon técnicas de RLHF o DPO (no aplicables en este dominio). Tampoco se especifica la innovación técnica concreta más allá de la propia formulación de Diffusion Policy referenciada en el paper arXiv:2303.04137.
 
 ## Capacidades
 
-- Generación de trayectorias de acción visuomotoras para control robótico de manipulación.
-- Ejecución de la tarea específica de apilado de vasos (cup stacking) para la que fue entrenada.
-- Producción de acciones suaves y multimodales gracias al muestreo por difusión.
-- Integración con el ecosistema LeRobot para entrenamiento, registro y evaluación.
-- Compatibilidad con robots tipo SO-100 (el ejemplo de la model card usa `so100_follower`).
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües, al no ser un modelo de lenguaje.
+- Generación de trayectorias de acción multi-paso para control robótico.
+- Manipulación con contacto rico (apilado de vasos) a partir de observaciones visuales.
+- Control visuomotor guiado por difusión, con movimientos suaves y coherentes.
+- Integración con el ecosistema LeRobot para entrenamiento e inferencia.
+- Ejecución de políticas sobre robots SO-100 follower mediante `lerobot-record`.
+- Soporte de evaluación episódica con grabación de datasets de evaluación.
+- No dispone de capacidades de lenguaje, tool calling, agentes ni multilingüismo.
 
 ## Casos de uso
 
-- Replicación de experimentos de Diffusion Policy: sirve como checkpoint de referencia para comparar resultados de apilado de vasos con otras políticas entrenadas en LeRobot.
-- Evaluación en robot real SO-100: mediante `lerobot-record` con `--policy.path` apuntando a este checkpoint, se pueden grabar episodios de evaluación y medir la tasa de éxito en la tarea.
-- Base para ajuste fino con datos propios: partiendo de estos pesos, un equipo puede adaptar la política a variaciones de la tarea (distintos vasos, posiciones o iluminación) con un dataset propio.
-- Docencia y formación en robótica de imitación: el flujo completo de entrenamiento y evaluación documentado en la model card es un ejemplo didáctico de un pipeline de aprendizaje por imitación.
-- Prototipado de manipulación con contacto: la naturaleza generativa de la política la hace útil para estudiar el comportamiento en tareas donde el contacto físico es crítico.
-- Referencia para benchmarking interno: permite comparar el rendimiento de políticas propias frente a una implementación estándar de Diffusion Policy en LeRobot.
+- Apilado de vasos en entorno de laboratorio: el modelo ejecuta la política entrenada sobre un robot SO-100 follower para apilar vasos, aprovechando la generación de trayectorias suaves de Diffusion Policy en tareas de contacto.
+- Investigación en aprendizaje por imitación: sirve como referencia reproducible para comparar variantes de Diffusion Policy sobre el mismo dataset `cup_stacking_v3`.
+- Evaluación de pipelines LeRobot: permite validar el flujo completo de `lerobot-record` con `--policy.path` apuntando a este checkpoint y grabar episodios de evaluación.
+- Benchmarking de políticas robóticas: al tener pesos públicos en safetensors y licencia Apache 2.0, se puede usar como baseline en experimentos de manipulación.
+- Prototipado de control visuomotor: útil para probar la formulación de difusión en tareas de contacto antes de escalar a tareas más complejas.
+- Docencia y formación en robótica: ejemplo práctico de entrenamiento y despliegue de una política de imitación con LeRobot sobre un robot de bajo coste.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card; con 266,8 millones de parámetros, el peso en precisión completa ronda 1,1 GB, por lo que debería caber en GPUs de consumo con memoria moderada, aunque no se confirma.
-- GPU recomendadas: no disponibles; el ejemplo de entrenamiento de LeRobot usa `--policy.device=cuda`, sin especificar modelo de GPU.
-- ¿Cabe en GPU de consumo? Probablemente sí por tamaño de pesos, pero no hay confirmación oficial.
-- Opciones de despliegue: LeRobot (`lerobot-train`, `lerobot-record`) con backend CUDA; no se documentan otras opciones como vLLM, llama.cpp u Ollama, que no aplican a este tipo de política.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; con 266,8 M de parámetros y pesos en safetensors de 2,1 GB, el checkpoint completo requiere del orden de varios GB de memoria, pero no se especifica la cifra exacta.
+- GPU recomendadas: no disponible; el flujo de LeRobot admite `--policy.device=cuda`.
+- Compatibilidad con GPU de consumo: no confirmada en la información disponible.
+- Opciones de despliegue: LeRobot (`lerobot-train` para entrenamiento, `lerobot-record` para inferencia/evaluación sobre robot SO-100 follower).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia de categoría, otras políticas de imitación del ecosistema LeRobot (por ejemplo, ACT) cubren tareas similares, pero no se aportan datos comparativos de parámetros, contexto ni rendimiento para este modelo concreto.
+
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
 | YoyoWu/diffusion_cup_v3 | 266.802.560 | no aplica | no disponible | Apache 2.0 | Hugging Face |
-| Otras políticas Diffusion Policy en LeRobot | no disponible | no aplica | no disponible | variable | Hugging Face |
-| Políticas ACT en LeRobot | no disponible | no aplica | no disponible | variable | Hugging Face |
-
-No se dispone de datos de rendimiento comparables publicados en la información proporcionada, por lo que la comparación cuantitativa no es posible.
+| Alternativas LeRobot (p. ej. ACT) | no disponible | no aplica | no disponible | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Es una política específica para una única tarea (apilado de vasos) y un entorno concreto; no generaliza a otras tareas sin reentrenamiento o ajuste fino.
-- No es un modelo de lenguaje: no procesa texto, no responde preguntas y no tiene capacidades multilingües.
-- No se documentan sesgos, pero al entrenarse con un dataset pequeño y específico puede heredar las condiciones de captura (iluminación, posición de cámara, tipo de vasos) y fallar fuera de ellas.
-- Riesgo de sobreajuste al dataset de demostraciones; la variabilidad del entorno real puede degradar el rendimiento.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento del modelo en producción.
-- No hay información sobre cuantización, latencia ni requisitos de hardware, lo que dificulta planificar un despliegue en tiempo real.
-- El repositorio no registra descargas ni validación comunitaria; conviene evaluar el checkpoint antes de usarlo en entornos críticos.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo de alucinación: no aplica en el sentido de lenguaje, pero la política puede generar trayectorias erróneas fuera de la distribución de entrenamiento.
+- Limitaciones de contexto o idioma: no aplica; es un modelo de robótica sin capacidades lingüísticas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución y sin garantías; revisar los términos completos de la licencia.
+- Caveat para producción: el modelo está entrenado específicamente para la tarea de apilado de vasos sobre el dataset `cup_stacking_v3`; su generalización a otras tareas, robots o entornos no está garantizada.
+- La model card incluye un ejemplo de entrenamiento con `--policy.type=act`, que no corresponde a la arquitectura de difusión de este checkpoint; conviene verificar la configuración antes de reentrenar.
+- No se documentan requisitos de hardware, latencias ni métricas de éxito, lo que dificulta planificar un despliegue en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/YoyoWu/diffusion_cup_v3
-- Dataset de entrenamiento: https://huggingface.co/datasets/YoyoWu/cup_stacking_v3
+- Dataset: https://huggingface.co/datasets/YoyoWu/cup_stacking_v3
 - Paper Diffusion Policy: https://huggingface.co/papers/2303.04137
-- Documentación de LeRobot: https://huggingface.co/docs/lerobot/index
-- Guía de entrenamiento de LeRobot: https://huggingface.co/docs/lerobot/il_robots#train-a-policy
 - Repositorio LeRobot: https://github.com/huggingface/lerobot
+- Documentación LeRobot: https://huggingface.co/docs/lerobot/index
+- Guía de entrenamiento LeRobot: https://huggingface.co/docs/lerobot/il_robots#train-a-policy

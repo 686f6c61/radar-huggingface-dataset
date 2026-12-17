@@ -2,114 +2,134 @@
 
 ## Resumen
 
-`naiss-se/global-saga` es un modelo de embeddings de texto de 27.000 millones de parámetros desarrollado por NAISS (National Academic Infrastructure for Supercomputing in Sweden) y publicado bajo licencia MIT. Se construye mediante un ajuste fino con LoRA sobre `microsoft/harrier-oss-v1-27b`, un transformer de la familia Gemma 3 (arquitectura `Gemma3TextModel`) con dimensión de embedding de 5376. El objetivo es doble: mejorar el rendimiento en sueco y en las lenguas nordicas (danes y noruego) sin degradar el anclaje global en ingles, un equilibrio dificil de conseguir en modelos especializados.
+`naiss-se/global-saga` es un modelo de embeddings de texto de 27.000 millones de parametros, desarrollado por NAISS (Suecia) sobre el modelo base `microsoft/harrier-oss-v1-27b` (licencia MIT). Su objetivo es cubrir simultaneamente recuperacion de informacion multilingue global y especializacion en las lenguas nordicas (sueco, danes y noruego), un nicho habitualmente desatendido por los grandes modelos de embeddings comerciales.
 
-La relevancia del modelo radica en su estrategia de entrenamiento "Global Replay + Nordic Specialization" sobre 831.625 tripletas con licencias plenamente abiertas, filtradas por margen de reranker y descontaminadas de MTEB. Esto permite ganancias simultaneas en benchmarks nordicos y en el ancla global inglesa (`STSBenchmark` sube de 82,65 a 86,07). Es un modelo orientado a recuperacion de informacion (retrieval), similitud semantica, clustering y clasificacion, no a generacion de texto.
+El modelo se entrena mediante LoRA en `bf16` (r=64, alpha=128) con entrenamiento contrastivo Matryoshka (dimensiones de salida 5376, 2048, 1024 y 512) sobre un corpus de 831.625 tripletas con mezcla 50/50 de "Global Replay" y "Nordic Specialization", todo con licencias abiertas (MIT, Apache-2.0, CC0, CC-BY-4.0) y filtrado contra contaminacion de MTEB. Tras el entrenamiento se aplica un merge conservador en el espacio de pesos (alpha=0.25).
 
-El modelo se distribuye en formato `safetensors` con pesos completos en `bf16` y un repositorio de 54,1 GB. Su tamano lo situa en la categoria de embeddings de "frontera", compitiendo con alternativas como `Qwen3-Embedding-8B`, al que supera en la media de retrieval sueco reportada por el autor.
+Su relevancia actual radica en que, segun la model card, alcanza el primer puesto global en el benchmark interno `NAISS-SweEmbed v1` (media de 88,23 en 10 tareas con prompts oficiales de Harrier), superando a `Qwen3-Embedding-8B` (86,41), y mantiene un rendimiento competitivo en 130 tareas activas de `MTEB(Multilingual, v2)` (72,13 de media por tarea).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer `Gemma3TextModel` (base `microsoft/harrier-oss-v1-27b`) |
+| Arquitectura | Transformer tipo encoder (etiqueta `gemma3_text` en el Hub), modelo de embeddings con Matryoshka |
 | Parametros totales | 27.009.346.304 (27B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en `bf16`; compatible con `text-embeddings-inference`) |
-| Idiomas soportados | multilingual, sv (sueco), da (danes), no (noruego), en (ingles) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 2048 tokens (segun la evaluacion de MTEB, `max_seq_length=2048`) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada |
+| Idiomas soportados | Multilingue global, con especializacion en sueco (sv), danes (da), noruego (no) e ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (`bf16`), libreria `sentence-transformers` |
-| Dimension de embedding | 5376 (Matryoshka: 5376, 2048, 1024, 512) |
-| Modelo base | `microsoft/harrier-oss-v1-27b` |
-| Pipeline | sentence-similarity |
-| Tamano del repositorio | 54,1 GB |
+| Formato de pesos | Safetensors (libreria `sentence-transformers`) |
+
+Datos adicionales del Hub: tamano del repositorio 54,1 GB, 57 descargas, 0 likes, creado el 14 de diciembre de 2026 y actualizado el 16 de diciembre de 2026. Etiquetas relevantes: `text-embeddings-inference`, `endpoints_compatible`, `mteb`, `matryoshka`.
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `microsoft/harrier-oss-v1-27b`, un transformer de la familia Gemma 3 con salida de embedding de 5376 dimensiones. Sobre esa base se aplica un ajuste fino con LoRA de rango `r=64` y `alpha=128` en precision `bf16`, ejecutado en el cluster Berzelius con GPUs NVIDIA H200. El entrenamiento emplea objetivos contrastivos con soporte Matryoshka en las dimensiones `[5376, 2048, 1024, 512]`, lo que permite truncar los embeddings a menor dimensionalidad con perdida controlada de rendimiento. Posteriormente se realiza una fusion conservadora en el espacio de pesos con `alpha=0.25`, que combina los pesos ajustados con los del modelo base para preservar capacidades globales.
+El modelo parte de `microsoft/harrier-oss-v1-27b` y se ajusta con LoRA en precision `bf16` sobre GPU NVIDIA H200 (Berzelius Hopper, NAISS), con rango r=64 y alpha de LoRA 128. El entrenamiento es contrastivo con soporte Matryoshka, lo que permite truncar el vector de embedding a 2048, 1024 o 512 dimensiones sin reentrenar, manteniendo una calidad razonable para aplicaciones con restricciones de memoria o almacenamiento vectorial.
 
-El corpus de entrenamiento consta de 831.625 tripletas auditadas, con un 56,5% de contenido nordico y un 43,5% de contenido global, todas con licencias abiertas (MIT, Apache-2.0, CC0, CC-BY-4.0). La composicion incluye 220k tripletas multilingues globales filtradas por reranker (KaLM), 214,1k tripletas sinteticas suecas con control de calidad ISO 2859-1 de siete puertas, 116,9k tripletas sinteticas danesas y noruegas, 100k del dataset `NorskHelsenett/nordic-embedding-training-data-v3`, 100k de `AllNLI`, 39,5k de `MIRACL` en 14 idiomas, 36,4k de `thivy/nordic-embedding-training-data-v4` y 4,8k de QA de Wikipedia danesa. Se excluyeron libros y archivos de prensa con copyright, resoluciones judiciales suecas (`COURTS`), decisiones del Defensor del Pueblo sueco (`jo_tillsyn`), datos personales y todos los conjuntos de evaluacion de MTEB y EuroEval.
+El corpus de entrenamiento consta de 831.625 tripletas con una mezcla 50/50 entre "Global Replay" (preservar capacidades multilingues generales) y "Nordic Specialization" (mejorar el rendimiento en lenguas nordicas). Todos los datos tienen licencias abiertas (MIT, Apache-2.0, CC0, CC-BY-4.0), se filtraron por margen de reranker y se descontaminaron frente a MTEB. Tras el ajuste LoRA se realiza un merge conservador en el espacio de pesos con alpha=0.25, lo que limita el desplazamiento respecto al modelo base y reduce el olvido catastrofico de capacidades globales.
+
+La evaluacion emplea `InstructSentenceTransformerModel` con el formato de instruccion `Instruct: {instruction}\nQuery: ` y un diccionario de prompts por tarea de 131 entradas (heredado de Harrier) para las 23 tareas sensibles a instrucciones (Clustering, MultilabelClassification e InstructionReranking).
 
 ## Capacidades
 
-- Generacion de embeddings de texto para similitud semantica y recuperacion densa (dense retrieval).
-- Soporte de recuperacion multilingue y transfronteriza entre sueco, danes, noruego e ingles.
-- Embeddings Matryoshka: permite truncar a 2048, 1024 o 512 dimensiones para reducir coste de almacenamiento y latencia.
-- Clustering semantico y clasificacion de textos (evaluado en `SweAcademicClustering` y `SwedishSentimentClassification.v2`).
-- Deteccion de paráfrasis y similitud de pares de frases (evaluado en `OpusparcusPC`).
-- Recuperacion de preguntas y respuestas sobre corpus administrativos y legislativos (evaluado en `SweRiksdagQARetrieval`).
-- Soporte de instrucciones en el prompt de consulta (prefijo `Instruct: ... Query: ...`).
-- Compatibilidad con `text-embeddings-inference` y endpoints compatibles.
-- No es un modelo generativo: no produce texto, tool calling ni razonamiento multi-paso. Su unica salida son vectores de embedding.
+- Generacion de embeddings de texto para similitud semantica, recuperacion (retrieval), reranking, clasificacion, clustering y bitext mining.
+- Soporte multilingue global con especial refuerzo en sueco, danes y noruego.
+- Embeddings Matryoshka: permite truncar a 5376, 2048, 1024 o 512 dimensiones.
+- Soporte de instrucciones por tarea (`Instruct: ... \nQuery: ...`) con prompts especificos por tipo de tarea.
+- Compatible con `sentence-transformers>=4.0,<5.0` y con `text-embeddings-inference` (etiqueta `endpoints_compatible`).
+- No es un modelo generativo: no realiza tool calling, agentes, razonamiento multi-paso ni generacion de codigo o matematicas. Su salida es un vector de embedding.
+- No dispone de capacidades de vision ni audio.
 
 ## Casos de uso
 
-- Busqueda semantica en corpus legislativos y administrativos suecos: el modelo obtiene 90,26 de NDCG@10 en `SweRiksdagQARetrieval`, por lo que es adecuado para construir motores de busqueda sobre textos del Riksdag y normativa conexa con recuperacion densa.
-- Atencion al cliente en lenguas nordicas: permite indexar FAQs y documentacion de soporte en sueco, danes y noruego y recuperar la respuesta mas relevante ante consultas de usuarios, con buen rendimiento en `SweFaqRetrieval` (84,80).
-- Sistemas RAG (retrieval-augmented generation) multilingues: sirve como recuperador en pipelines donde el generador es otro modelo; su capacidad de alinear consultas en ingles con pasajes nordicos (y viceversa) facilita bases de conocimiento paneuropeas.
-- Deduplicacion y clustering de documentacion tecnica: los embeddings Matryoshka permiten agrupar documentos por similitud semantica a 512 dimensiones para reducir coste de almacenamiento en bases vectoriales grandes.
-- Clasificacion de sentimentos y temas en resenas o tickets: el modelo alcanza 95,34 en `SwedishSentimentClassification.v2`, por lo que puede usarse como extractor de features para clasificadores ligeros en produccion.
-- Busqueda academica y bibliografica en sueco: con 80,59 de V-measure en `SweAcademicClustering`, es util para agrupar publicaciones o tesis por area tematica y para recuperacion de articulos cientificos en repositorios nordicos.
-- Moderacion y filtrado de contenido por similitud: comparar mensajes entrantes contra una base de ejemplos etiquetados mediante similitud coseno, aprovechando el buen rendimiento en pares de frases (`OpusparcusPC` 97,14).
+- Busqueda semantica en corpus nordicos: el modelo obtiene 91,17 en `WikipediaRetrievalMultilingual` (sueco) y 90,26 en `SweRiksdagQARetrieval`, lo que lo hace adecuado para motores de busqueda documental en sueco, danes y noruego con consultas en lenguaje natural.
+- Sistemas RAG multilingues: al mantener 72,13 de media en 130 tareas de `MTEB(Multilingual, v2)` y 76,09 en Retrieval, puede usarse como codificador de documentos y consultas en pipelines RAG que combinen contenido nordico y global.
+- Clasificacion de textos y analisis de sentimiento: con 95,34 en `SwedishSentimentClassification.v2` y 80,52 en `SweRecClassification.v2`, es util para moderacion de contenido, enrutado de tickets y etiquetado automatico en sueco.
+- Deduplicacion y clustering de documentos: 80,59 en `SweAcademicClustering` y 58,75 de media en Clustering de MTEB permiten agrupar articulos academicos, noticias o registros administrativos por similitud semantica.
+- Bitext mining y alineacion de corpus: 86,16 de media en BitextMining y 93,71 en `NorwegianCourtsBitextMining` lo hacen apto para construir corpus paralelos entre lenguas nordicas e ingles.
+- Reranking de resultados de busqueda: 68,86 de media en Reranking y 97,14 en `OpusparcusPC` permiten reordenar candidatos recuperados por un buscador lexico o por un retriever mas ligero.
+- Sistemas de recomendacion basados en contenido: 80,52 en `SweRecClassification.v2` y la capacidad de generar embeddings truncados a 512 dimensiones facilitan indexar catalogos grandes con menor coste de almacenamiento.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor, evaluados internamente en `bf16` sobre NVIDIA H200 con `mteb 2.28.6`. La suite sueca de 10 tareas (`NAISS-SweEmbed v1`) esta pendiente de fusion upstream (`mteb#6144`); la verificacion completa en `MTEB(Scandinavian, v1)` y `MTEB(Multilingual, v2)` esta en curso.
+Evaluacion en `bf16` sobre NVIDIA H200 con `mteb 2.28.6`. La tabla compara el modelo con su base `microsoft/harrier-oss-v1-27b`:
 
-| Metrica | Base `harrier-oss-v1-27b` | `global-saga` | Delta |
-|---|---|---|---|
+| Metrica | Base harrier-oss-v1-27b | global-saga (alpha=0.25) | Delta |
+|---|---:|---:|---:|
 | Media 10 tareas `NAISS-SweEmbed v1` | 83,15 | 84,64 | +1,49 |
-| Media 4 tareas retrieval sueco | 86,65 | 90,13 | +3,48 |
+| Media 4 tareas Swedish Retrieval | 86,65 | 90,13 | +3,48 |
 | `WikipediaRetrievalMultilingual` (sv) | 83,35 | 91,17 | +7,82 |
 | `BelebeleRetrieval` (swe) | 91,44 | 94,29 | +2,85 |
 | `SweFaqRetrieval` | 82,56 | 84,80 | +2,24 |
 | `SweRiksdagQARetrieval` (NDCG@10) | 89,23 | 90,26 | +1,03 |
-| `SweAcademicClustering` (S2S / P2P / media) | 78,69 / 80,69 / 79,69 | 78,89 / 82,30 / 80,59 | +0,90 |
+| `SweAcademicClustering` (media S2S/P2P) | 79,69 | 80,59 | +0,90 |
 | `SwedishSentimentClassification.v2` | 94,04 | 95,34 | +1,30 |
 | `SweRecClassification.v2` | 78,32 | 80,52 | +2,20 |
 | `OpusparcusPC` (sv) | 96,63 | 97,14 | +0,51 |
-| Ancla global inglesa (`STSBenchmark`) | 82,65 | 86,07 | +3,42 |
+| `STSBenchmark` (ingles) | 82,65 | 86,07 | +3,42 |
 
-Regresiones reportadas: `SIB200ClusteringS2S` cae de 45,19 a 41,65 y `NordicLangClassification` de 91,06 a 90,67. El autor indica que la media de retrieval sueco (90,13) supera a `Qwen3-Embedding-8B` (89,36) en su evaluacion interna.
+Con prompts oficiales de Harrier, la model card reporta una media de 88,23 en 10 tareas de `NAISS-SweEmbed v1` (primer puesto entre 14 modelos evaluados, +1,82 sobre `Qwen3-Embedding-8B` con 86,41), 91,92 en 4 tareas de Swedish Retrieval, 94,66 en Classification, 87,21 en `SweFaqRetrieval`, 98,20 en `SwedishSentimentClassification.v2` y 97,53 en `OpusparcusPC`.
+
+Regresiones declaradas por el autor: en `SIB200ClusteringS2S` sin prompt obtiene 41,65 frente a 45,19 del base, y en `NordicLangClassification` 90,67 frente a 91,06.
+
+Pan-Nordic `MTEB(Scandinavian, v1)` (tareas internas sin prompt): media macro 73,16; sueco 84,64 (10 tareas), danes 70,95 (8 tareas), noruego 63,90 (13 tareas). Destacan `SNLRetrieval` 97,17, `TV2Nordretrieval` 96,37, `NorwegianCourtsBitextMining` 93,71, `NordicLangClassification` 90,72 y `BornholmBitextMining` 54,36.
+
+`MTEB(Multilingual, v2)` (130 tareas activas, `max_seq_length=2048`, con prompts por tarea en 23 tareas sensibles a instrucciones):
+
+| Tipo de tarea | Tareas | global-saga |
+|---|---:|---:|
+| BitextMining | 13 | 86,16 |
+| PairClassification | 11 | 85,49 |
+| STS (`STSBenchmark`: 91,14) | 16 | 79,57 |
+| Retrieval | 18 | 76,09 |
+| Classification | 43 | 73,92 |
+| Reranking | 6 | 68,86 |
+| Clustering | 15 | 58,75 |
+| MultilabelClassification | 5 | 36,67 |
+| InstructionReranking | 3 | 5,69 |
+| Media por tarea (130 tareas) | 130 | 72,13 |
+| Media por tipo de tarea (9 tipos) | 9 | 63,47 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en `bf16`: aproximadamente 54 GB solo para pesos, mas overhead de activaciones; se recomienda al menos 64-80 GB de VRAM para lotes pequenos.
-- GPU recomendadas: NVIDIA H100 (80 GB), H200, A100 80 GB. Para `bf16` completo no cabe en GPUs de 24 GB.
-- GPUs de consumo: no cabe en `bf16` en RTX 4090 (24 GB) ni en RTX 3090. Requiere cuantizacion a 8 bits o 4 bits (no publicada oficialmente) o descarga por capas con `accelerate` para uso en CPU/offload.
-- Opciones de despliegue: `sentence-transformers>=4.0,<5.0`, `text-embeddings-inference` (endpoints compatibles), vLLM con soporte de embeddings (verificar compatibilidad con `Gemma3TextModel`), y despliegue multi-GPU con `accelerate`.
-- Latencia y throughput: no disponible en la informacion proporcionada. El uso de Matryoshka a 512 dimensiones reduce el coste de almacenamiento y de comparacion vectorial, pero no el coste de inferencia del encoder.
+- VRAM estimada para inferencia: no disponible de forma explicita en la informacion proporcionada. Con 27B parametros en `bf16` (2 bytes por parametro) el peso del modelo ronda los 54 GB, lo que exige al menos 60-80 GB de VRAM para cargar los pesos completos sin cuantizar. El tamano del repositorio en el Hub es de 54,1 GB, coherente con esa cifra.
+- GPU recomendadas: NVIDIA H200 (usada por el autor para entrenamiento y evaluacion). Para inferencia en `bf16` se requiere una GPU con 80 GB (H100, A100 80GB, H200) o repartir el modelo en varias GPU.
+- GPU de consumo: no cabe en GPU de consumo (RTX 4090 con 24 GB, RTX 3090 con 24 GB) en `bf16`. Solo seria viable mediante cuantizacion agresiva o descarga en CPU/offload, opciones no documentadas en la informacion disponible.
+- Opciones de despliegue: `sentence-transformers>=4.0,<5.0` (con `trust_remote_code=True` y `torch_dtype=torch.bfloat16`), `text-embeddings-inference` (etiqueta `text-embeddings-inference` y `endpoints_compatible` en el Hub). No se documentan recetas para llama.cpp, Ollama, vLLM ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Media retrieval sueco (reportada) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `naiss-se/global-saga` | 27B | no disponible | 90,13 (4 tareas) | MIT | Hugging Face |
-| `Qwen/Qwen3-Embedding-8B` | 8B | no disponible | 89,36 (misma eval) | Apache-2.0 | Hugging Face |
-| `microsoft/harrier-oss-v1-27b` (base) | 27B | no disponible | 86,65 (misma eval) | MIT | Hugging Face |
-| `naiss-se/nordic-saga-large` | 4,0B | no disponible | no disponible | Apache-2.0 | Hugging Face |
+| `naiss-se/global-saga` | 27B | 2048 tokens | 88,23 en `NAISS-SweEmbed v1` (con prompts); 72,13 en `MTEB(Multilingual, v2)` | MIT | Hugging Face (57 descargas) |
+| `microsoft/harrier-oss-v1-27b` | 27B | No disponible | 83,15 en `NAISS-SweEmbed v1` sin prompt; es el modelo base | MIT | Hugging Face |
+| `Qwen3-Embedding-8B` | 8B | No disponible | 86,41 en `NAISS-SweEmbed v1` (con prompts), segun la model card de global-saga | No disponible en la informacion proporcionada | Hugging Face |
+| `naiss-se/nordic-saga-large` | 4,0B | No disponible | Familia NAISS Saga, base `Qwen/Qwen3-Embedding-4B` | Apache 2.0 | Hugging Face |
+| `naiss-se/nordic-embed-saga-v2` | 404M | No disponible | Familia NAISS Saga, base `SagaEmbed/saga-embed_v1` | Apache 2.0 | Hugging Face |
 
-El modelo se posiciona como la opcion de mayor calidad de la familia Saga de NAISS, por encima de las variantes compactas de 404M (`nordic-embed-saga-v2`, `sv-embed-saga-v2`) y de la variante de 4B (`nordic-saga-large`). Frente a `Qwen3-Embedding-8B`, ofrece mas parametros y una licencia MIT mas permisiva, a costa de un mayor coste de inferencia.
+La comparativa se limita a los modelos mencionados en la model card; no se dispone de datos de benchmarks cruzados con otros modelos de embeddings de 27B fuera de los citados.
 
 ## Limitaciones y advertencias
 
-- Regresiones documentadas en `SIB200ClusteringS2S` (-3,54) y `NordicLangClassification` (-0,39) respecto al modelo base; conviene validar en tareas de clustering de temas y clasificacion de idioma antes de desplegar.
-- Los benchmarks son evaluaciones internas del autor sobre una suite sueca propia pendiente de fusion upstream; no hay verificacion independiente en `MTEB(Scandinavian, v1)` ni `MTEB(Multilingual, v2)` en el momento de la publicacion.
-- Riesgo de alucinacion no aplica directamente al ser un modelo de embeddings, pero si el riesgo de recuperar pasajes semanticamente proximos pero factualmente irrelevantes; requiere umbral de similitud y reranking en produccion.
-- Cobertura limitada a sueco, danes, noruego e ingles; el rendimiento en otras lenguas no esta evaluado ni garantizado.
-- Longitud de contexto no documentada en la informacion disponible; conviene verificar la configuracion del tokenizer y del modelo base antes de indexar documentos largos.
-- El modelo no genera texto: no puede usarse para tareas generativas, tool calling ni razonamiento multi-paso.
-- Licencia MIT permite uso comercial sin restricciones adicionales, pero los datos de entrenamiento incluyen conjuntos con licencias CC-BY-SA-4.0 (Danish Wiki-QA); conviene revisar la trazabilidad si se redistribuye el modelo en contextos con requisitos de atribucion estrictos.
-- El tamano de 27B implica coste elevado de inferencia y almacenamiento (54,1 GB en `bf16`); para despliegues de baja latencia o en hardware de consumo, las variantes compactas de la familia Saga son mas adecuadas.
+- El modelo es exclusivamente de embeddings: no genera texto, no soporta tool calling ni agentes, y no debe usarse para tareas generativas.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion proporcionada. Al entrenarse con datos abiertos filtrados por reranker, pueden persistir sesgos propios de las fuentes originales.
+- Riesgo de alucinacion: no aplica en el sentido generativo, pero el modelo puede producir similitudes semanticas erroneas en dominios muy especializados o con vocabulario fuera de distribucion.
+- Limitaciones de contexto: la evaluacion se realiza con `max_seq_length=2048`; textos mas largos deben truncarse o dividirse en fragmentos, lo que puede degradar la calidad de recuperacion en documentos extensos.
+- Limitaciones de idioma: la especializacion cubre sueco, danes y noruego; el rendimiento en otras lenguas nordicas (islandes, finlandes) o en lenguas no europeas no esta documentado. El autor declara regresiones en `SIB200ClusteringS2S` (41,65 frente a 45,19) y `NordicLangClassification` (90,67 frente a 91,06) respecto al base.
+- Restricciones de licencia: MIT, permisiva para uso comercial, con la obligacion de incluir el aviso de copyright y la licencia. El modelo base `microsoft/harrier-oss-v1-27b` tambien es MIT.
+- Caveat de produccion: el benchmark `NAISS-SweEmbed v1` es una propuesta interna del autor (pendiente de merge upstream en `mteb#6144` y `mteb#6284`), por lo que sus cifras no son directamente comparables con benchmarks MTEB oficiales. Las cifras de "primer puesto global" proceden de la propia model card y no de una evaluacion independiente.
+- El modelo requiere `trust_remote_code=True`, lo que implica ejecutar codigo del repositorio; conviene revisar el codigo antes de desplegarlo en produccion.
+- El despliegue en `bf16` exige hardware de gama alta (80 GB de VRAM); no se documentan recetas de cuantizacion para reducir requisitos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/naiss-se/global-saga
+- Hugging Face: https://huggingface.co/naiss-se/global-saga
 - Modelo base: https://huggingface.co/microsoft/harrier-oss-v1-27b
-- Variante compacta 404M: https://huggingface.co/naiss-se/nordic-embed-saga-v2
-- Variante compacta 404M (sueco): https://huggingface.co/naiss-se/sv-embed-saga-v2
-- Variante large 4B: https://huggingface.co/naiss-se/nordic-saga-large
-- Dataset nordico v3: https://huggingface.co/datasets/NorskHelsenett/nordic-embedding-training-data-v3
-- Dataset nordico v4: https://huggingface.co/datasets/thivy/nordic-embedding-training-data-v4
-- Issue de MTEB para la suite sueca: `mteb#6144` (referencia en la model card, sin URL directa proporcionada)
+- Paper tecnico (PDF): `paper/paper.pdf` dentro del repositorio del modelo
+- Fuente LaTeX del paper: `paper/paper.tex` dentro del repositorio del modelo
+- Modelo compacto 404M: https://huggingface.co/naiss-se/nordic-embed-saga-v2
+- Modelo compacto 404M (sueco): https://huggingface.co/naiss-se/sv-embed-saga-v2
+- Modelo large 4,0B: https://huggingface.co/naiss-se/nordic-saga-large
+- Issues de MTEB relacionados: `mteb#6144` y `mteb#6284` (propuesta de `MTEB(swe, v1)`)

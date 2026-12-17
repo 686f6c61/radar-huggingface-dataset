@@ -2,102 +2,104 @@
 
 ## Resumen
 
-`YahiaMahrous/phishing-fnet` es un modelo de clasificación de texto obtenido mediante fine-tuning de `google/fnet-base` para detectar correos de phishing. Lo desarrollan Yahia Mahrous Mohammed Ahmed y Mohammed Nashaat Safwat Abdelmegeed, del departamento de Ingeniería de Computadores y Comunicaciones de la Alexandria National University (ANU), bajo la supervisión de la Dra. Fatma Hossam. El modelo recibe como entrada el asunto y el cuerpo de un correo y devuelve una probabilidad binaria: legítimo (0) o phishing (1).
+`YahiaMahrous/phishing-fnet` es un modelo de clasificación de texto obtenido por ajuste fino de `google/fnet-base` para detectar correos de phishing y spam. Lo desarrollan Yahia Mahrous Mohammed Ahmed y Mohammed Nashaat Safwat Abdelmegeed (Alexandria National University), y clasifica un correo en dos clases a partir del asunto y el cuerpo: legítimo (0) o phishing (1).
 
-La arquitectura subyacente es FNet, un transformer que sustituye la self-attention por una transformada de Fourier bidimensional fija sin pesos entrenables. Esto reduce el tamaño del modelo a 82,9 millones de parámetros (un 24 % menos que BERT-base) y disminuye el uso de memoria en entrenamiento, manteniendo una precisión prácticamente idéntica. El modelo tiene una ventana de entrada de 256 tokens y está entrenado exclusivamente en inglés.
+La relevancia técnica del modelo está en su arquitectura: FNet sustituye la auto-atención de BERT por una transformada de Fourier 2-D fija, sin pesos entrenables, lo que reduce el tamaño del modelo un 24 % respecto a BERT y el uso de memoria en entrenamiento un 14 %, con una precisión prácticamente equivalente. El modelo tiene 82,9 M de parámetros, un contexto operativo de 256 tokens (el backbone admite hasta 512) y se distribuye en safetensors con licencia Apache 2.0.
 
-Su relevancia práctica radica en que ofrece una alternativa más ligera y rápida que BERT para una tarea de seguridad concreta, con métricas muy altas sobre el conjunto de test del propio corpus (F1 de 0,9928 para la clase phishing). No obstante, el propio autor advierte de una caída notable de rendimiento (hasta el 83,2 % de accuracy) sobre correos más recientes y parcialmente generados por máquina, lo que condiciona su uso en producción.
+Se publica junto a dos modelos compañeros (`phishing-bert` y `phishing-deberta`) entrenados con exactamente los mismos datos, partición y hiperparámetros, lo que permite una comparación controlada entre arquitecturas de clasificación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | FNet (transformer con transformada de Fourier 2D fija en lugar de self-attention) |
+| Arquitectura | FNet (transformer con transformada de Fourier 2-D fija en lugar de auto-atención) |
 | Parametros totales | 82.862.594 (82,9 M) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 256 tokens de entrada (el modelo base admite hasta 512; el fine-tuning trunca a 256) |
-| Tipos de cuantizacion | no disponible en la model card; al ser safetensors fp32/fp16 es convertible a GGUF/ONNX con herramientas externas |
-| Idiomas soportados | inglés (en) |
+| Longitud de contexto | 256 tokens en el ajuste fino (backbone entrenado hasta 512; pruebas de escalado hasta 4.096) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, fp16 en entrenamiento) |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería transformers) |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-FNet sustituye las capas de self-attention por una transformada de Fourier bidimensional de parámetros fijos, de modo que no aprende pesos en ese bloque. El modelo resultante es un 24 % más pequeño que BERT-base y consumió un 14 % menos de memoria de GPU durante el entrenamiento. La model card indica que los pesos son idénticos independientemente de cómo se calcule la transformada: con `transformers` estándar se usa la FFT, mientras que el código del proyecto (`src/common.py`, con `FNET_FOURIER = "auto"`) elige el método más rápido en cada ejecución (multiplicaciones matriciales en 16 bits en GPU para entradas de hasta 512 tokens, con un 12 % más de velocidad de inferencia; FFT en CPU o entradas más largas). En pruebas de escalado de longitud solo de arquitectura, FNet entrenó 1,4 veces más rápido que BERT a 512 tokens y 2,6 veces más rápido a 2.048 tokens.
+El backbone es `google/fnet-base`, un transformer en el que cada capa de auto-atención se reemplaza por una transformada de Fourier 2-D sin parámetros entrenables. En este repositorio los pesos son idénticos independientemente de cómo se calcule la transformada: con `transformers` estándar se usa FFT; el código del proyecto (`src/common.py`, variable `FNET_FOURIER = "auto"`) selecciona el método más rápido en cada ejecución, usando multiplicaciones de matrices en 16 bits en GPU para entradas de hasta 512 tokens (predicciones idénticas en los 30.350 correos de test, aproximadamente un 12 % más rápido) y FFT en CPU o para entradas más largas. En pruebas de escalado de longitud solo de arquitectura, FNet entrenó 1,4 veces más rápido que BERT a 512 tokens y 2,6 veces más rápido a 2.048 tokens, y operó a 4.096 tokens con 7 GB de memoria, donde BERT no cabe en 16 GB de GPU.
 
-El entrenamiento se realizó sobre el corpus Phishing Email Curated Datasets (Champa, CC-BY-4.0), que agrupa nueve colecciones públicas (TREC-05/06/07, CEAS-08, Enron, Ling-Spam, Nazario, Nigerian Fraud y SpamAssassin). De 208.704 filas se limpiaron hasta 202.332 correos (eliminación de HTML, duplicados y etiquetas conflictivas) y se dividieron 70/15/15 de forma estratificada: 141.632 de entrenamiento, 30.350 de validación y 30.350 de test. Los hiperparámetros fueron AdamW, learning rate 2e-5, weight decay 0,01, decaimiento lineal con 10 % de warm-up, batch 16, 3 épocas, gradient clipping 1,0, precisión mixta fp16 y semilla 42, seleccionando el mejor checkpoint por F1 de validación. El entrenamiento se ejecutó en una AMD Radeon RX 9060 XT (16 GB) con PyTorch 2.11 (ROCm) y Transformers 5.27. No se menciona RLHF ni DPO, al tratarse de una tarea de clasificación supervisada.
+Los datos provienen de Phishing Email Curated Datasets (Champa, CC-BY-4.0), con nueve corpus públicos (TREC-05/06/07, CEAS-08, Enron, Ling-Spam, Nazario, Nigerian Fraud, SpamAssassin): 208.704 filas depuradas hasta 202.332 correos (HTML eliminado, duplicados y etiquetas contradictorias retirados) y divididas 70/15/15 de forma estratificada (141.632 de entrenamiento, 30.350 de validación, 30.350 de test). El ajuste fino usó AdamW, tasa de aprendizaje 2e-5, weight decay 0,01, decaimiento lineal con 10 % de warm-up, batch 16, 3 épocas, gradient clipping 1,0, precisión mixta fp16, semilla 42 y mejor checkpoint por F1 de validación. El hardware fue una AMD Radeon RX 9060 XT (16 GB) con PyTorch 2.11 (ROCm) y Transformers 5.27. No se documenta RLHF ni DPO: es un ajuste fino supervisado de clasificación.
 
 ## Capacidades
 
-- Clasificación binaria de correos de phishing frente a legítimos a partir de asunto y cuerpo.
-- Salida de probabilidad calibrada mediante softmax sobre dos logits (legítimo/phishing).
-- Procesamiento de pares de secuencias (asunto + cuerpo) con truncado a 256 tokens.
-- Inferencia ligera: al no usar attention mask, simplifica el preprocesado (se elimina `attention_mask`).
-- Compatible con el ecosistema `transformers` (`AutoTokenizer`, `AutoModelForSequenceClassification`) y con endpoints del Hub.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio.
-- Capacidad multilingüe limitada al inglés.
-- No dispone de modo thinking ni etiquetas think.
+- Clasificación binaria de correos en legítimo (0) o phishing (1) a partir de un par de secuencias: asunto y cuerpo.
+- Entrada en formato de par de frases con truncado `only_second` y `max_length=256`.
+- Devuelve logits y probabilidades por clase mediante `AutoModelForSequenceClassification`.
+- Compatible con la librería `transformers` y con endpoints de inferencia del Hub.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un clasificador, no un modelo generativo.
+- Capacidad multilingüe: no disponible; solo inglés.
+- Capacidades especiales: ninguna declarada (sin modo thinking, visión ni audio).
 
 ## Casos de uso
 
-- Filtrado de correo entrante en pasarelas de correo: el modelo puede puntuar cada mensaje como señal adicional de phishing antes de aplicar reglas de bloqueo, aprovechando su bajo coste computacional (82,9 M de parámetros) para procesar lotes grandes.
-- Segunda opinión en un sistema antispam existente: integrar la probabilidad del modelo como feature en un clasificador o motor de reglas, dado que su salida es una probabilidad continua y no solo una etiqueta.
-- Análisis de bandejas de cuarentena: clasificar correos retenidos por otros filtros para priorizar la revisión humana de los que el modelo marque con alta probabilidad de phishing.
-- Detección en entornos con recursos limitados: desplegar en CPU o en GPU de consumo (el modelo cabe holgadamente en menos de 1 GB en fp16) para organizaciones sin infraestructura dedicada.
-- Investigación y docencia en seguridad del correo: usar el modelo y su gemelo `phishing-bert` como línea base reproducible para comparar arquitecturas (FNet frente a BERT) sobre el mismo corpus y configuración.
-- Generación de alertas en herramientas de concienciación: clasificar correos de ejemplo en campañas de formación para mostrar a los usuarios por qué un mensaje se considera sospechoso, a partir del asunto y el cuerpo.
-- Prototipado rápido con la demo de Streamlit: validar el comportamiento del modelo sobre correos concretos antes de integrarlo en un pipeline, usando el espacio desplegado por el autor.
+- Filtrado de correo entrante en pasarelas SMTP: el modelo puntúa asunto y cuerpo en una sola pasada de 256 tokens y puede actuar como primera capa de cuarentena antes de los filtros de URL y de reputación del remitente.
+- Señal adicional en un sistema antiphishing por consenso: combinado con el análisis de cabeceras, adjuntos y reputación de dominios, aporta una probabilidad calibrada (ROC-AUC 0,9996 en test) que se agrega a la decisión final.
+- Moderación de formularios y mensajería web: el mismo pipeline de clasificación de texto se puede aplicar a mensajes de contacto o tickets para detectar intentos de ingeniería social.
+- Etiquetado y triaje de buzones de soporte: clasificar automáticamente correos de usuarios para priorizar los que presentan indicios de suplantación de identidad.
+- Investigación reproducible en detección de phishing: al compartir datos, partición e hiperparámetros con `phishing-bert` y `phishing-deberta`, sirve como referencia para comparar arquitecturas con y sin auto-atención.
+- Despliegue en entornos con recursos limitados: con 82,9 M de parámetros y sin máscara de atención (se elimina `attention_mask` de la entrada), cabe en CPU y en GPU de gama media, con un coste de predicción de 4,18 ms por correo en GPU.
+- Análisis de corpus históricos de spam: útil para clasificar conjuntos como Enron o SpamAssassin en tareas de auditoría, siempre que se tenga en cuenta el sesgo temporal del entrenamiento.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre el conjunto de test retenido de 30.350 correos, según la model card:
+Resultados en el conjunto de test reservado (30.350 correos), comparados con los modelos compañeros entrenados con los mismos datos y ajustes:
 
-| Metrica | FNet (este modelo) | BERT (companero) |
-|---|---|---|
-| Accuracy | 99,31 % | 99,45 % |
-| Precision | 0,9935 | 0,9955 |
-| Recall | 0,9922 | 0,9930 |
-| F1 (phishing) | 0,9928 | 0,9942 |
-| ROC-AUC | 0,9996 | 0,9998 |
-| Phishing no detectados / falsas alarmas | 114 / 95 | 102 / 66 |
-| Parametros | 82,9 M | 109,5 M |
+| Metrica | FNet (este modelo) | BERT | DeBERTa-v3-xsmall |
+|---|---|---|---|
+| Accuracy | 99,31 % | 99,45 % | 99,41 % |
+| Precision | 0,9935 | 0,9955 | 0,9970 |
+| Recall | 0,9922 | 0,9930 | 0,9907 |
+| F1 (phishing) | 0,9928 | 0,9942 | 0,9938 |
+| ROC-AUC | 0,9996 | 0,9998 | 0,9997 |
+| Phishing no detectados | 114 | 102 | 136 |
+| Falsas alarmas | 95 | 66 | 43 |
+| Parametros | 82,9 M | 109,5 M | 70,8 M |
+| Tiempo de entrenamiento (3 epocas, GPU) | 102 min | 99 min | 87 min |
+| Tiempo de prediccion por correo (GPU) | 4,18 ms | 4,27 ms | 2,35 ms |
 
-Sobre un conjunto más reciente y parcialmente generado por máquina de 2.000 correos (Miltchev et al., 2024), la accuracy cae al 83,2 % (F1 de 0,822), según la model card.
+En un conjunto más reciente y parcialmente generado por máquina de 2.000 correos (Miltchev et al., 2024), la accuracy cae al 83,2 % (F1 0,822).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp16 para los 82,9 M de parámetros; en fp32 alrededor de 0,35 GB solo de pesos, más activaciones mínimas.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; el autor entrenó en una AMD Radeon RX 9060 XT (16 GB) con ROCm, pero para inferencia basta una GPU de gama baja.
-- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, GTX 1660 o incluso en CPU para lotes pequeños.
-- Opciones de despliegue: `transformers` (referencia), vLLM no aplica de forma típica a clasificación, pero sí `transformers` con `pipeline`, ONNX Runtime, TorchScript o exportación a GGUF para llama.cpp/Ollama con conversión externa.
-- Latencia y throughput: no se publican cifras absolutas; la model card indica que la variante con multiplicaciones matriciales en 16 bits es aproximadamente un 12 % más rápida en GPU que la FFT para entradas de hasta 512 tokens.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 82,9 M de parámetros en fp16 el peso ronda los 166 MB, por lo que la inferencia cabe con holgura en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para inferencia; el entrenamiento se realizó en una AMD Radeon RX 9060 XT de 16 GB con ROCm.
+- Cabe en GPU consumer: sí, en tarjetas de gama baja y media (por ejemplo, series RTX xx50/xx60); también es viable en CPU usando la ruta FFT.
+- Opciones de despliegue: `transformers` (ruta de referencia), endpoints de inferencia del Hub (`endpoints_compatible`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un clasificador de este tipo.
+- Latencia y throughput: 4,18 ms por correo en GPU según la model card; el uso de multiplicaciones en 16 bits en lugar de FFT aporta aproximadamente un 12 % de mejora en inferencia para entradas de hasta 512 tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | F1 phishing (test) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | F1 (phishing) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `YahiaMahrous/phishing-fnet` | 82,9 M | 256 tokens | 0,9928 | Apache 2.0 | Hugging Face |
-| `YahiaMahrous/phishing-bert` | 109,5 M | 256 tokens (entrenado igual) | 0,9942 | no disponible en la información | Hugging Face |
-| `google/fnet-base` (base) | 82,9 M | 512 tokens | no aplica (no clasificador) | Apache 2.0 | Hugging Face |
-| BERT-base genérico | 109,5 M | 512 tokens | no aplica sin fine-tuning | Apache 2.0 | Hugging Face |
+| `YahiaMahrous/phishing-fnet` | 82,9 M | 256 tokens (ajuste fino) | 0,9928 | Apache 2.0 | Hugging Face |
+| `YahiaMahrous/phishing-bert` | 109,5 M | no disponible | 0,9942 | no disponible | Hugging Face |
+| `YahiaMahrous/phishing-deberta` | 70,8 M | no disponible | 0,9938 | no disponible | Hugging Face |
+
+Los tres modelos comparten datos, partición y ajustes, por lo que la comparación es directa. FNet queda ligeramente por debajo en F1 y accuracy frente a BERT y DeBERTa-v3-xsmall, pero con menos parámetros que BERT y con la ventaja arquitectónica de escalar mejor en longitud de entrada en pruebas de arquitectura. No se dispone de datos de licencia ni de contexto de los modelos compañeros en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La etiqueta 1 agrupa phishing y otro spam, siguiendo el dataset de origen; no distingue entre ambas categorías.
-- La mayoría de los correos de entrenamiento son de aproximadamente 1998-2008; sobre correos recientes y parcialmente generados por máquina la accuracy cae al 83,2 % (F1 0,822).
-- Solo inglés; entradas de más de 256 tokens se truncan, por lo que correos largos pueden perder información relevante.
-- No utiliza remitente, cabeceras, adjuntos ni reputación de URL, lo que limita la detección de campañas que dependen de esos indicadores.
-- Riesgo de alucinación no aplica en sentido generativo, pero sí de falsos negativos y falsos positivos (114 y 95 en el test, respectivamente).
-- El autor advierte explícitamente de que el clasificador es una señal entre varias y no debe usarse de forma aislada.
-- Sesgos conocidos: no se documentan análisis de sesgo por dominio, idioma o tipo de remitente.
-- Licencia Apache 2.0, permisiva para uso comercial, pero sin garantías del autor.
-- El modelo tiene 0 descargas y 1 like en el momento de la consulta, lo que indica escasa validación por parte de la comunidad.
+- La etiqueta 1 agrupa phishing y otro spam, siguiendo el conjunto de datos original; el modelo no distingue entre ambas categorías.
+- Sesgo temporal: la mayoría de los correos de entrenamiento son de aproximadamente 1998-2008, y en un conjunto más reciente y parcialmente generado por máquina la accuracy baja al 83,2 % (F1 0,822).
+- Solo inglés; las entradas de más de 256 tokens se truncan.
+- No utiliza remitente, cabeceras, adjuntos ni reputación de URL, que son señales habituales en la detección de phishing.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí de falsos negativos (114 phishing no detectados en test) y falsos positivos (95 falsas alarmas): debe usarse como una señal entre varias, no como garantía.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución; los datos de origen (Champa) son CC-BY-4.0 y requieren atribución.
+- Para producción conviene recalibrar y validar con correos recientes del dominio objetivo, dado el desfase temporal del entrenamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/YahiaMahrous/phishing-fnet
 - Modelo base: https://huggingface.co/google/fnet-base
+- Demo en vivo: https://phishing-bert-vs-fnet.streamlit.app/
+- Codigo, notebooks, informe y paper: https://github.com/yahia-dev237/phishing-email-detection
 - Modelo compañero BERT: https://huggingface.co/YahiaMahrous/phishing-bert
-- Demo en Streamlit: https://phishing-bert-vs-fnet.streamlit.app/
-- Código, notebooks, informe y paper: https://github.com/yahia-dev237/phishing-email-detection
-- Dataset: https://zenodo.org/records/8339691
+- Modelo compañero DeBERTa: https://huggingface.co/YahiaMahrous/phishing-deberta
+- Conjunto de datos: https://zenodo.org/records/8339691

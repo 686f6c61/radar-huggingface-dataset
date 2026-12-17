@@ -2,95 +2,96 @@
 
 ## Resumen
 
-Rad-LoRA · ChestX-ray14 es un conjunto de adaptadores LoRA para clasificación multi-etiqueta de 14 patologías torácicas sobre radiografías de tórax. Lo publica el usuario LawrenceBai sobre el backbone congelado `microsoft/rad-dino` (ViT-B/14), un codificador de imagen médica entrenado con el paradigma DINOv2. No es un modelo completo: el repositorio solo contiene los pesos de los adaptadores y de la cabeza de clasificación, de modo que el backbone debe descargarse por separado desde Hugging Face.
+ChestTag es un clasificador multi-etiqueta de 14 patologías torácicas sobre radiografías de tórax, publicado por LawrenceBai (repositorio `LawrenceBai/radlora-chestxray14`). No es un modelo completo: el repositorio contiene únicamente adaptadores LoRA de rango 16 insertados en todas las capas lineales de un backbone ViT-B/14 congelado (`microsoft/rad-dino`), más una cabeza de attention pooling y 14 cabezas de clasificación. El peso empaquetado (`best.pt`) ocupa 55,44 MB y requiere cargar el backbone por separado.
 
-El modelo resuelve el problema de la clasificación débilmente supervisada en radiografía de tórax usando el dataset público NIH ChestX-ray14. Sobre el split de test oficial (25.596 imágenes) reporta un AUROC macro de 0,8462 y micro de 0,8845, con una reevaluación independiente del checkpoint. La relevancia actual está en que ofrece un punto de partida reproducible y ligero (55,44 MB de pesos) para investigación en visión médica, con la advertencia explícita de que no es un dispositivo médico.
+El modelo se entrenó sobre el dataset público NIH ChestX-ray14 y se evaluó mediante re-inferencia independiente sobre el split de test oficial (25.596 imágenes), obteniendo un macro AUROC de 0,8461682051163447 (citado como 0,8462 en el repositorio de código) y un micro AUROC de 0,8845. Es relevante como artefacto de investigación reproducible: incluye checksums, tests y scripts de evaluación, y documenta de forma explícita el ruido de etiquetas del dataset y el desplazamiento de distribución en datos externos.
 
-El contexto de uso es estrictamente de investigación: la licencia derivada es research-only y el autor desaconseja cualquier aplicación clínica. La información disponible sobre arquitectura y entrenamiento es detallada en la model card, pero no hay datos publicados sobre benchmarks comparativos con otros modelos de la misma tarea.
+La licencia es de solo uso en investigación (`research-use-only-derivatives`), derivada de una discrepancia entre la licencia MIT publicada en el Hub para el backbone y la descripción "research-only" del catálogo de Azure ML. El autor adopta la interpretación más restrictiva y prohíbe explícitamente cualquier uso clínico, diagnóstico o triaje.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer ViT-B/14 (backbone congelado `microsoft/rad-dino`) + LoRA rank-16 en todas las capas lineales + cabeza de attention pooling sobre 14 patologías |
-| Parametros totales | No disponible (el repositorio solo contiene adaptadores y cabeza; el backbone se carga aparte) |
+| Arquitectura | ViT-B/14 congelado (DINOv2, `microsoft/rad-dino`) + LoRA rango 16 en todas las capas lineales + attention pooling + 14 cabezas de clasificación |
+| Parametros totales | No disponible (solo se publican adaptadores: `best.pt` de 55,44 MB; el backbone se carga aparte) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (clasificación de imagen; resolución de entrada 518 px) |
-| Tipos de cuantizacion | No disponible (pesos en torch fp; no se documentan variantes GGUF ni int8) |
-| Idiomas soportados | en, zh (según metadatos; la tarea es clasificación de imagen, no generación de texto) |
-| Licencia | research-use-only-derivatives (código del repositorio bajo MIT) |
-| Formato de pesos | `best.pt` (torch zip, 55,44 MB, 642 miembros) + `SHA256SUMS.txt` |
+| Longitud de contexto | No aplica (modelo de visión; resolución de entrada 518 px según el ejemplo de uso) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | en, zh (etiquetas del repositorio; el modelo procesa imágenes, no texto) |
+| Licencia | `research-use-only-derivatives` (código MIT; uso clínico prohibido) |
+| Formato de pesos | `best.pt` (torch zip, 642 miembros) con tensores `lora_*` y `head_*`; sin pesos del backbone |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `microsoft/rad-dino`, un ViT-B/14 preentrenado con DINOv2 sobre imágenes médicas, y lo mantiene congelado. Sobre él se insertan adaptadores LoRA de rango 16 y alpha 16 en todas las capas lineales, más una cabeza de attention pooling que agrega los tokens en una representación única para las 14 salidas de patología. La configuración del checkpoint `r16_all_aug_g37` incluye aumento de datos, programación de learning rate coseno, learning rate 1e-4, batch size 16 y 5 épocas.
+El modelo parte de un backbone ViT-B/14 congelado (`microsoft/rad-dino`, DINOv2 preentrenado en imágenes médicas) y añade adaptadores LoRA de rango 16 con alpha 16 en todas las capas lineales. Sobre las representaciones del backbone se aplica una cabeza de attention pooling que alimenta 14 cabezas de clasificación multi-etiqueta, una por patología. La configuración del checkpoint `r16_all_aug_g37` es: r16 / alpha16 / all-linear / con aumentación de datos / attention pooling / scheduler coseno / learning rate 1e-4 / batch size 16 / grid de búsqueda 37 / 5 épocas.
 
-El entrenamiento se realizó sobre NIH ChestX-ray14, un dataset cuyas etiquetas provienen de extracción NLP sobre informes de texto libre, lo que introduce ruido de etiqueta considerable. El autor documenta una correlación de −0,697 entre la tasa de ruido por clase en entrenamiento y el AUROC por clase, y estima que la corrección del ruido elevaría el AUROC medio hasta 0,9445. No se documenta uso de RLHF ni DPO, al tratarse de una tarea de clasificación supervisada.
+El entrenamiento se realizó sobre NIH ChestX-ray14, cuyas etiquetas provienen de extracción NLP de informes FreeText y presentan ruido considerable. El propio autor documenta una correlación de −0,697 entre la tasa de ruido de etiquetas por clase en entrenamiento y el AUROC por clase; aplicando una corrección de ruido, la media alcanzaría 0,9445. No se mencionan fases de RLHF ni DPO, algo esperable en un clasificador supervisado. La innovación técnica principal es el bajo coste de adaptación (55,44 MB de adaptadores sobre un backbone congelado) y la evaluación reproducible mediante re-inferencia independiente.
 
 ## Capacidades
 
-- Clasificación multi-etiqueta de 14 patologías torácicas: Atelectasis, Cardiomegaly, Effusion, Infiltration, Mass, Nodule, Pneumonia, Pneumothorax, Consolidation, Edema, Emphysema, Fibrosis, Pleural_Thickening y Hernia (orden exacto en el repositorio de código).
-- Salida de probabilidades por clase, apta para umbralización con el umbral de Youden documentado.
+- Clasificación multi-etiqueta de 14 patologías torácicas sobre radiografías de tórax (dataset NIH ChestX-ray14).
+- Puntuación por clase con AUROC por patología entre 0,7148 (Infiltration) y 0,9548 (Emphysema).
+- Umbralización por clase mediante el índice de Youden, con F1 por clase entre 0,0852 (Pneumonia) y 0,5558 (Effusion); Hernia 0,1043.
 - Extracción de representaciones de imagen médica mediante el backbone Rad-DINO congelado.
-- Evaluación reproducible con scripts y 42 tests (9 core + 33 de inferencia) sobre Python 3.12.
-- No soporta tool calling, agentes, generación de texto ni razonamiento multi-paso: es un clasificador de imagen puro.
-- Capacidades multilingües limitadas a los metadatos (en, zh); no hay procesamiento de lenguaje natural.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un clasificador de imagen, no un modelo generativo.
+- No dispone de modo de razonamiento (thinking), visión generativa, audio ni generación de texto.
 
 ## Casos de uso
 
-- Investigación en clasificación débilmente supervisada: sirve como baseline reproducible para estudiar el efecto del ruido de etiqueta en NIH ChestX-ray14, con la ventaja de que el checkpoint y el script de reevaluación están liberados.
-- Comparación de estrategias de adaptación eficiente: al ser un LoRA rank-16 sobre un backbone congelado, permite contrastar PEFT frente a fine-tuning completo en visión médica con un coste de cómputo reducido.
-- Prototipado de pipelines de imagen médica: integrable en entornos de investigación que carguen el backbone Rad-DINO y apliquen los adaptadores para obtener probabilidades por patología en lotes de radiografías.
-- Estudio de calibración y umbralización: los umbrales de Youden por clase y las curvas AUROC permiten analizar el compromiso entre sensibilidad y especificidad en cada patología.
-- Docencia y formación técnica: el repositorio incluye tests y código de inferencia que ilustran un flujo completo de adaptación LoRA sobre un ViT médico.
-- Evaluación de robustez ante cambio de distribución: el autor documenta una brecha de 0,0973 de AUROC entre clases vistas y no vistas en un pack externo de 4.313 imágenes, útil para diseñar experimentos de generalización.
-- No es adecuado para diagnóstico, triaje ni ninguna decisión clínica, tal como advierte la propia model card.
+- Investigación en clasificación de patologías torácicas: servir como línea base reproducible para comparar adaptadores LoRA sobre Rad-DINO en ChestX-ray14, con evaluación independiente y checksums verificables.
+- Estudio de ruido de etiquetas: el modelo y los artefactos asociados permiten analizar cómo el ruido de las etiquetas NLP de ChestX-ray14 afecta al AUROC por clase, usando la correlación de −0,697 documentada como punto de partida.
+- Análisis de desplazamiento de distribución: el gap de 0,0973 AUROC entre datos vistos y no vistos en un paquete externo de 4.313 imágenes lo convierte en un caso de estudio para métodos de generalización fuera de dominio.
+- Prototipado de pipelines de clasificación multi-etiqueta: integrar el adaptador con PEFT sobre el backbone para validar arquitecturas de attention pooling y umbralización por clase antes de escalar a otros datasets.
+- Auditoría de reproducibilidad: el repositorio de código incluye 42 tests (9 core + 33 de inferencia) y CI en Python 3.12, útil como referencia de buenas prácticas de empaquetado de adaptadores.
+- Docencia y formación en visión médica: ejemplo completo de adaptación eficiente (LoRA) de un encoder médico congelado, con métricas por clase y advertencias explícitas sobre limitaciones.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| AUROC macro (test oficial, 25.596 imágenes) | 0,8461682051163447 |
-| AUROC micro | 0,8845131377751853 |
-| Rango de AUROC por clase | 0,7148 (Infiltration) – 0,9548 (Emphysema) |
-| F1 por clase en umbral de Youden | 0,0852 (Pneumonia) – 0,5558 (Effusion); Hernia 0,1043 |
-| Brecha de AUROC en pack externo (4.313 imágenes) | 0,0973 (vistas vs. no vistas) |
+| Metrica | Valor | Fuente |
+|---|---|---|
+| Macro mean AUROC (test oficial) | 0,8461682051163447 (citado como 0,8462) | `eval_reproduce.json` → `reproduced_mean_auc` |
+| Micro AUROC | 0,8845131377751853 (0,8845) | `eval_reproduce.json` → `micro_auc` |
+| Imagenes de test evaluadas | 25.596 | `eval_reproduce.json` → `test_n` |
+| Rango AUROC por clase | 0,7148 (Infiltration) – 0,9548 (Emphysema) | `eval_reproduce.json` → `per_class` |
+| Rango F1 por clase (umbral Youden) | 0,0852 (Pneumonia) – 0,5558 (Effusion); Hernia 0,1043 | `eval_reproduce.json` → `per_class` |
+| AUROC medio corregido por ruido de etiquetas | 0,9445 | Model card |
+| Gap AUROC visto vs no visto (paquete externo, 4.313 imagenes) | 0,0973 | Model card |
 
-No se han publicado resultados de benchmarks comparativos con otros modelos en la información disponible.
+No se han publicado resultados comparativos frente a otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con backbone ViT-B/14 a 518 px y batch pequeño, el consumo típico se sitúa en el rango de una GPU consumer moderna, aunque el autor no publica cifras.
-- GPU recomendadas: no documentadas; el tamaño del checkpoint (55,44 MB) y la naturaleza del backbone sugieren que una GPU con al menos 8-16 GB de VRAM es suficiente para inferencia en fp32/fp16.
-- Cabe en GPU consumer: previsiblemente sí, dado el tamaño del backbone ViT-B y la resolución de entrada, aunque no hay mediciones publicadas.
-- Opciones de despliegue: carga vía `transformers` (`Dinov2Model`, `BitImageProcessor`) más `torch.load` del checkpoint y fusión con `peft`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita. El adaptador pesa 55,44 MB; el backbone ViT-B/14 en precisión completa se sitúa en el orden de cientos de MB a ~1 GB, por lo que la inferencia cabe holgadamente en GPUs de consumo.
+- GPU recomendadas: no especificadas por el autor. Cualquier GPU con al menos ~2-4 GB de VRAM debería ser suficiente para inferencia en precisión completa del backbone ViT-B/14 a 518 px.
+- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060, RTX 4060, RTX 4090 y similares; no hay mediciones publicadas.
+- Opciones de despliegue: carga mediante `transformers` (`Dinov2Model`, `BitImageProcessor`) y fusión de adaptadores con `peft`; no se documentan soportes para vLLM, llama.cpp, Ollama ni TGI (no aplican a un clasificador de imagen).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/entrada | AUROC macro | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Rad-LoRA · ChestX-ray14 | No disponible (adaptadores LoRA sobre ViT-B/14) | Imagen 518 px | 0,8462 (test oficial) | research-use-only-derivatives | Hugging Face + GitHub |
-| `microsoft/rad-dino` (backbone) | ViT-B/14 | Imagen | No aplica (es un encoder, no clasificador de 14 clases) | MIT en HF Hub; research-only según catálogo Azure ML | Hugging Face |
-| Alternativas de clasificación en ChestX-ray14 | No disponible | No disponible | No disponible | No disponible | No disponible |
+| ChestTag (este modelo) | Adaptadores LoRA r16 sobre ViT-B/14 congelado (55,44 MB) | Imagen 518 px | Macro AUROC 0,8462 en ChestX-ray14 test | Research-use-only-derivatives | Hugging Face + GitHub |
+| `microsoft/rad-dino` (backbone) | ViT-B/14 | Imagen médica | No disponible en la información proporcionada | MIT en el Hub; research-only en Azure ML | Hugging Face |
+| Alternativas de clasificación multi-etiqueta en ChestX-ray14 | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos comparativos de otros clasificadores de las 14 patologías en la información proporcionada.
+No se dispone de datos suficientes en la información proporcionada para una comparativa numérica con otros clasificadores de ChestX-ray14.
 
 ## Limitaciones y advertencias
 
-- No es un dispositivo médico: prohibido su uso en diagnóstico, triaje o cualquier decisión clínica.
-- Ruido de etiqueta elevado en NIH ChestX-ray14 (etiquetas extraídas por NLP de informes), con correlación de −0,697 entre ruido por clase y AUROC; el F1 bajo en Hernia y Pneumonia refleja en parte la supervisión, no solo el modelo.
-- Cambio de distribución real: brecha de 0,0973 de AUROC entre clases vistas y no vistas en un pack externo, por lo que 0,846 no debe interpretarse como estimación en condiciones reales.
-- Licencia derivada restrictiva (research-only) y discrepancia entre las declaraciones upstream de Rad-DINO (MIT en HF Hub frente a research-only en Azure ML), resuelta por el autor con la lectura más estricta.
-- Solo se distribuyen adaptadores y cabeza; el backbone debe obtenerse por separado y su licencia aplica de forma independiente.
-- Idiomas declarados (en, zh) irrelevantes para la tarea, que es puramente visual.
-- Sin datos publicados de latencia, throughput ni requisitos de VRAM, lo que dificulta planificar despliegues en producción.
-- Riesgo de sesgo poblacional inherente al dataset NIH, no cuantificado en la información disponible.
+- No es un dispositivo médico: prohibido su uso para diagnóstico, triaje o cualquier decisión clínica.
+- Ruido de etiquetas dominante: las etiquetas de NIH ChestX-ray14 provienen de extracción NLP de informes; la correlación de −0,697 entre ruido por clase y AUROC indica que parte del rendimiento bajo (F1 de 0,0852 en Pneumonia, 0,1043 en Hernia) refleja la supervisión, no solo el modelo.
+- Desplazamiento de distribución real: el gap de 0,0973 AUROC entre datos vistos y no vistos en un paquete externo de 4.313 imágenes implica que 0,846 no debe leerse como estimación en condiciones reales.
+- Licencia restrictiva: `research-use-only-derivatives`; el código es MIT, pero los adaptadores no admiten uso comercial ni clínico. La discrepancia entre la licencia MIT del backbone en el Hub y la descripción research-only de Azure ML se resuelve adoptando la lectura más estricta.
+- El repositorio no contiene los pesos del backbone: es obligatorio cargar `microsoft/rad-dino` por separado y aplicar el mapeo de claves documentado en el repositorio de código.
+- Los JSON de evaluación con arrays por imagen no se publican en el repositorio de código; solo se citan campos concretos en `docs/results.md`.
+- Sesgos conocidos: no documentados explícitamente en la información disponible.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero sí existe riesgo de falsos positivos y negativos en la clasificación, especialmente en clases con F1 muy bajo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/LawrenceBai/radlora-chestxray14
-- Repositorio de código: https://github.com/NextBai/chest-xray-radlora
 - Backbone: https://huggingface.co/microsoft/rad-dino
-- Paper del backbone: Pérez-García, Sharma, Bond-Taylor et al., *Exploring scalable medical image encoders beyond text supervision*, Nature Machine Intelligence (2025); arXiv:2401.10815 — https://arxiv.org/abs/2401.10815
-- Dataset: Wang et al., *ChestX-ray8: Hospital-scale Chest X-ray Database and Benchmarks on Weakly-Supervised Classification of 14 Pathologies*, CVPR 2017.
+- Repositorio de código: https://github.com/NextBai/chesttag
+- Paper del backbone (Rad-DINO): arXiv:2401.10815 — Pérez-García, Sharma, Bond-Taylor et al., *Exploring scalable medical image encoders beyond text supervision*, Nature Machine Intelligence (2025)
+- Dataset: Wang et al., *ChestX-ray8: Hospital-scale Chest X-ray Database and Benchmarks on Weakly-Supervised Classification of 14 Pathologies*, CVPR 2017

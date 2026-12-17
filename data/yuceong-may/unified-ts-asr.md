@@ -2,92 +2,87 @@
 
 ## Resumen
 
-Unified-TS-ASR es una familia de checkpoints de investigación para reconocimiento automático del habla dirigido a un hablante objetivo (target-speaker ASR, TS-ASR) en mezclas de dos hablantes en mandarín. Lo desarrolla el autor YuCeong-May y se publica bajo licencia Apache 2.0. El modelo resuelve el problema de transcribir únicamente al hablante designado dentro de una conversación solapada, usando como pista una secuencia de texto conocida del hablante objetivo, una locución de enrolamiento del mismo hablante, o ambas simultáneamente.
+Unified-TS-ASR es una colección de checkpoints de investigación para reconocimiento automático del habla dirigido a un hablante objetivo (target-speaker ASR) en mezclas de dos hablantes en mandarín. Lo desarrolla el usuario YuCeong-May y se publica en Hugging Face bajo licencia Apache 2.0. El modelo resuelve el problema de transcribir únicamente la voz de un hablante designado dentro de una grabación con múltiples voces solapadas, algo crítico en reuniones, entrevistas o grabaciones de vigilancia.
 
-La arquitectura se basa en un backbone acústico Conformer entrenado con un objetivo CTC, sobre características de 80 filtros Mel a 16 kHz con ventanas de 25 ms y desplazamiento de 10 ms. El repositorio incluye variantes guiadas por texto, guiadas por enrolamiento y de doble pista, con distintos esquemas de muestreo de pistas negativas y cabezas auxiliares de clasificación de hablante.
+La aproximación es inusual: en lugar de depender exclusivamente de un embedding de hablante, el sistema acepta tres modalidades de guía (cue): un texto conocido que aparece en el discurso del hablante objetivo (text cue de 2 a 5 caracteres chinos), una locución de inscripción (enrollment utterance) del mismo hablante, o ambas combinadas. La arquitectura es un Conformer con objetivo CTC, con módulos específicos para inyectar la información de guía mediante cross-attention o condicionamiento FiLM.
 
-Es relevante ahora porque unifica en una sola arquitectura de reconocimiento la información léxica (la pista de texto) y la información de identidad del hablante (el enrolamiento), algo que en la literatura de TS-ASR suele abordarse con sistemas separados. El repositorio tiene 1,6 GB y está pensado como material de revisión anónima, no como un paquete listo para producción.
+El repositorio, de 1,6 GB, incluye once variantes de checkpoint que cubren desde modelos solo texto hasta modelos duales que fusionan ambas señales. Es relevante ahora porque demuestra que la información léxica (una palabra conocida del hablante) puede complementar o sustituir a la información biométrica del hablante, abriendo una vía más práctica para escenarios donde no hay una muestra limpia de enrollment.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Conformer con encoder de pista de texto (`KeywordTransformerEncoderDae`) inyectado por cross-attention en `ConformerKceEncoderDae`; variantes con fusión por concatenación y fusión paralela |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (ventana acústica no especificada; pista de texto de 2-5 caracteres chinos) |
-| Tipos de cuantizacion | no disponible (checkpoints en `model.pt` de DeepSpeed, sin versiones GGUF/ONNX publicadas) |
-| Idiomas soportados | chino mandarín |
+| Arquitectura | Conformer (encoder acústico) con módulos de guía por cross-attention y condicionamiento FiLM |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (ventana de audio; features de 25 ms con salto de 10 ms) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | Mandarín (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `model.pt` (estado DeepSpeed) más `config.yaml` por checkpoint; tokenizador `tokens_kws8408.json` y diccionario de segmentación `seg_dict_ext` |
-| Frecuencia de muestreo | 16 kHz |
-| Caracteristicas acusticas | 80 filterbanks, trama de 25 ms, desplazamiento de 10 ms |
-| Tokenizador | tokenizador por caracteres con 8.408 entradas |
-| Objetivo de entrenamiento | CTC |
+| Formato de pesos | `model.pt` (estado DeepSpeed), acompañado de `config.yaml`; no es safetensors ni GGUF |
+
+Otros datos técnicos relevantes: frecuencia de muestreo de 16 kHz, features de 80 bancos de filtros, tokenizador de caracteres con 8.408 entradas, cue de texto de 2 a 5 caracteres chinos, y evaluación sobre mezclas de dos hablantes.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un sistema de ASR tipo FunASR personalizado, no un checkpoint estándar de Transformers, por lo que no puede cargarse con `AutoModel.from_pretrained()`. El backbone acústico es un Conformer con salida CTC. La condicionalidad del hablante objetivo se implementa de tres formas según la variante: pista de texto codificada con `KeywordTransformerEncoderDae` e inyectada mediante cross-attention en `ConformerKceEncoderDae`; enrolamiento acústico con cross-attention directa sobre las características del enrolamiento (sin encoder de hablante preentrenado separado) o con reducción de tramas de enrolamiento (`enroll_lfr_m: 3`, `enroll_lfr_n: 3`); y embeddings de hablante CAM++ de 192 dimensiones con condicionamiento FiLM, que requieren un encoder de verificación de hablante chino congelado.
+El backbone acústico es un Conformer con objetivo de entrenamiento CTC. Sobre él se añaden módulos de condicionamiento según la variante:
 
-El repositorio incluye dos variantes de doble pista: `unified-ts-asr-concat`, que concatena las representaciones de ambas pistas antes de condicionar el encoder, y `unified-ts-asr-parallel`, que procesa las dos rutas de pista con fusión paralela. Las variantes de pista de texto exploran el muestreo de pistas negativas: `positive_prob: 0.7` (30 % de pistas negativas) y `positive_prob: 0.5` (50 % de pistas negativas), además de cabezas auxiliares de clasificación de hablante con pesos 0.1 y 0.5 y regularización de pesos 0.1 y 0.01. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO; el objetivo es CTC, lo que descarta un ajuste por preferencias en la fase descrita.
+- **Modelos text-cue**: la cue de texto se codifica con `KeywordTransformerEncoderDae` y se inyecta en `ConformerKceEncoderDae` mediante cross-attention.
+- **Modelos speaker-enrollment**: hay dos familias. La variante *embedding-free* usa cross-attention directa sobre las features de enrollment sin encoder de hablante preentrenado; la variante con *embedding* emplea embeddings online CAM++ de 192 dimensiones con condicionamiento FiLM (requiere un encoder de verificación de hablante chino congelado, cuya ruta de inicialización es local al proyecto).
+- **Modelos dual-cue**: `unified-ts-asr-concat` concatena las representaciones de ambas cues antes de condicionar el encoder; `unified-ts-asr-parallel` procesa las dos rutas con fusión paralela.
+
+Las variantes text-cue exploran distintas tasas de muestreo negativo de la cue (`positive_prob` de 0,7 y 0,5), y algunas añaden una cabeza auxiliar de clasificación de hablante con distintos pesos y regularización. La variante *embedding-free-low-frame* reduce los frames de enrollment con `enroll_lfr_m: 3` y `enroll_lfr_n: 3`. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO (en un modelo CTC no es lo habitual).
 
 ## Capacidades
 
-- Reconocimiento de habla dirigido a un hablante objetivo en mezclas de dos hablantes en mandarín.
-- Condicionamiento por pista de texto: una secuencia contigua de 2 a 5 caracteres chinos presente en el enunciado del hablante objetivo.
-- Condicionamiento por enrolamiento: una locución del hablante objetivo a 16 kHz.
-- Condicionamiento dual: combinación de pista de texto y enrolamiento en una misma arquitectura.
-- Selección de modo de evaluación en las variantes duales: solo texto, solo enrolamiento, ambas pistas o sin pista.
-- Transcripción con tokenizador por caracteres de 8.408 entradas.
+- Reconocimiento automático del habla en mandarín sobre mezclas de dos hablantes.
+- Selección del hablante objetivo mediante tres modalidades: text cue, enrollment speech o ambas.
+- Evaluación configurable: los modelos duales pueden operar en modo solo texto, solo enrollment, ambas cues o sin cue.
+- Codificación de cues de texto de 2 a 5 caracteres chinos mediante cross-attention.
+- Condicionamiento por embedding de hablante (CAM++ de 192 dimensiones) o por cross-attention directa sobre frames de enrollment.
 - No se documentan capacidades de tool calling, agentes, visión, audio generativo ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Transcripción de reuniones con solapamiento de hablantes: dado un fragmento de texto conocido del participante de interés, el modelo aísla y transcribe solo su intervención, lo que resulta útil para actas focalizadas en un responsable concreto.
-- Verificación de contenido publicitario o locuciones: si se conoce una frase que pronuncia el locutor objetivo, la pista de texto permite recuperar su intervención completa dentro de una mezcla con música u otra voz.
-- Indexación de archivos de audio de centros de contacto: con un enrolamiento del agente, el sistema puede separar y transcribir únicamente sus turnos para auditoría de calidad, sin transcribir al cliente.
-- Análisis de debates y entrevistas: la variante dual permite usar el nombre del participante como pista de texto y un clip de su voz como enrolamiento, aumentando la robustez en tramos donde el texto no aparece.
-- Investigación en separación de hablantes: los checkpoints con muestreo de pistas negativas (`positive_prob: 0.5` y `0.7`) sirven para estudiar la robustez del condicionamiento cuando la pista no está presente en la mezcla.
-- Evaluación comparativa de estrategias de condicionamiento: las variantes con cabeza auxiliar de hablante y regularización permiten medir el efecto de la supervisión de identidad sobre la tasa de error de caracteres.
-- Prototipado de subtitulado selectivo: en retransmisiones con dos voces, el modelo puede generar subtítulos solo del presentador usando su enrolamiento, reduciendo el ruido de transcripción del resto de participantes.
+- **Transcripción de reuniones con solapamiento de voces**: dado un fragmento de audio donde dos personas hablan a la vez, el modelo transcribe solo al hablante designado usando una palabra conocida de su intervención o una muestra previa de su voz.
+- **Actas y minutas selectivas**: en una grabación de sala con varios participantes, se puede aislar la transcripción de un participante concreto (por ejemplo, el moderador) pasando una cue textual o un enrollment de unos segundos.
+- **Verificación de contenido en llamadas**: en atención al cliente o líneas de soporte, transcribir solo al cliente o solo al agente según se proporcione una cue de texto o una locución de enrollment.
+- **Sistemas de subtitulado para entrevistas**: en entrevistas de dos personas, generar subtítulos del entrevistado usando una muestra de su voz o una palabra clave de su discurso.
+- **Análisis forense de grabaciones**: extraer la transcripción de un sospechoso o testigo concreto en una mezcla, aportando una cue textual conocida o un enrollment grabado.
+- **Investigación en separación y ASR multihablante**: como baseline reproducible para comparar métodos de condicionamiento por texto frente a enrollment en el dataset de evaluación publicado.
+- **Prototipos de asistencia a personas con discapacidad auditiva**: transcripción en tiempo casi real del hablante relevante en entornos ruidosos con múltiples voces, condicionando con una cue conocida.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente referencia un conjunto de evaluación propio, el Unified TS-ASR Evaluation Set, sin cifras de WER/CER ni comparaciones numéricas.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio pesa 1,6 GB, pero ese tamaño agrega todos los checkpoints y no permite derivar la VRAM de una variante concreta.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada; al ser un modelo Conformer de ASR, es plausible que quepa en GPUs de consumo, pero no hay datos publicados que lo verifiquen.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI. La reconstrucción requiere las clases personalizadas del repositorio de código (modelo, encoder de pista, encoder Conformer, frontend, tokenizador y dataset) y el emparejamiento estricto de `config.yaml`, `model.pt`, `tokens_kws8408.json` y `seg_dict_ext`.
+- Tamaño del repositorio: 1,6 GB, lo que sugiere checkpoints de tamaño moderado (no se detalla el número de parámetros).
+- VRAM estimada para inferencia: no disponible; orientativamente, un Conformer CTC de tamaño medio suele caber en 4-8 GB en fp16, pero este dato no está confirmado en la información proporcionada.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no confirmada; el uso de DeepSpeed en el entrenamiento no implica requisitos de inferencia elevados, pero no hay datos.
+- Opciones de despliegue: no es compatible con `AutoModel.from_pretrained()` de Transformers; requiere las clases personalizadas de estilo FunASR del repositorio de código. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tarea | Arquitectura | Contexto / pista | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Unified-TS-ASR | TS-ASR en mezclas de dos hablantes (mandarín) | Conformer + CTC con pista de texto, enrolamiento o ambas | Pista de texto de 2-5 caracteres; audio a 16 kHz | Apache 2.0 | Checkpoints de investigación en HF, carga mediante código propio |
-| Whisper (variantes multilingües) | ASR general | Transformer encoder-decoder | Ventana de 30 s por segmento | MIT | Pesos Transformers, ecosistema amplio |
-| Modelos de diarización + ASR en cascada | Separación y transcripción por hablante | Pipeline de dos etapas | Depende de los componentes | Variable | Maduro en producción |
-
-No se dispone de datos de rendimiento comparativo entre Unified-TS-ASR y estas alternativas en la información proporcionada.
+No se han proporcionado datos de modelos comparables en la información disponible. Como referencia de categoría, cabría comparar con otros sistemas de target-speaker ASR (por ejemplo, aproximaciones basadas en separación de fuentes o en enrollment con ECAPA/CAM++), pero no se dispone de cifras para una comparativa rigurosa.
 
 ## Limitaciones y advertencias
 
-- Solo admite chino mandarín; no hay soporte multilingüe documentado.
-- Diseñado para mezclas de exactamente dos hablantes; el comportamiento con más hablantes no está descrito.
-- La pista de texto debe ser una secuencia contigua de 2 a 5 caracteres presente en el enunciado del objetivo; pistas más largas o ausentes pueden degradar el condicionamiento.
-- La variante CAM++ requiere un encoder de verificación de hablante chino congelado de 192 dimensiones cuya ruta de inicialización es local al proyecto original y debe aportarse por separado.
-- Los archivos YAML contienen rutas de solo entrenamiento (manifiestos locales, ajustes de DeepSpeed, ruta de inicialización de CAM++) que deben sustituirse en un entorno nuevo.
-- No es un checkpoint de Transformers: no funciona con `AutoModel.from_pretrained()` ni con herramientas estándar de despliegue.
-- El repositorio está publicado para revisión anónima de doble ciego; la model card pide no usar ni citar mirrors no anónimos durante ese proceso.
-- Riesgo de alucinación y sesgos: no documentados en la información disponible.
-- Aunque la licencia es Apache 2.0, el estado de investigación de los checkpoints y la dependencia de código personalizado desaconsejan su uso directo en producción sin una validación propia.
+- Modelo de investigación: los checkpoints están pensados para experimentación, no para producción sin validación adicional.
+- Solo mandarín: no hay soporte multilingüe.
+- Restringido a mezclas de dos hablantes; el comportamiento con tres o más voces no está documentado.
+- Requiere reconstrucción manual: hay que emparejar `config.yaml` y `model.pt` y disponer del código del repositorio; varias rutas del YAML (manifests locales, configuración de DeepSpeed, ruta de inicialización de CAM++) apuntan al entorno original y deben sustituirse.
+- La variante con CAM++ necesita un encoder de verificación de hablante chino congelado de 192 dimensiones que no se incluye en el repositorio.
+- Riesgo de alucinación y errores de transcripción en condiciones de ruido o solapamiento severo; no hay métricas publicadas que cuantifiquen ese riesgo.
+- La cue de texto debe ser contigua y de 2 a 5 caracteres chinos; cues más largas o no presentes en el discurso del objetivo pueden degradar el resultado.
+- Licencia Apache 2.0: permite uso comercial con atribución, pero el modelo no incluye garantías ni soporte.
+- Sesgos: no se documentan sesgos conocidos, pero al estar entrenado solo en mandarín y en un dominio acústico concreto, la generalización a otros dialectos o acentos no está garantizada.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/YuCeong-May/Unified-TS-ASR)
-- [Checkpoints (página anónima de revisión)](https://anonymous-hf.com/a/x3aljjy7y3vi/)
-- [Conjunto de evaluación (página anónima de revisión)](https://anonymous-hf.com/a/fftzfmfq4pq3/)
-- [Código (repositorio anónimo)](https://anonymous.4open.science/r/Unified-TS-ASR-3F35)
+- Modelo en Hugging Face: https://huggingface.co/YuCeong-May/Unified-TS-ASR
+- Dataset de evaluación: https://huggingface.co/datasets/YuCeong-May/Unified-TS-ASR-Eval
+- Código: https://github.com/YuCeong-May/Unified-TS-ASR

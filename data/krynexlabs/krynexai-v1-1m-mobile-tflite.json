@@ -5,8 +5,8 @@
   "author": "KrynexLabs",
   "url": "https://huggingface.co/KrynexLabs/KrynexAI-v1-1M-Mobile-TFLite",
   "created_at": "2026-08-04T16:40:11.000Z",
-  "updated_at": "2026-09-21T11:03:10.000Z",
-  "license": "mit",
+  "updated_at": "2026-12-16T14:17:42.000Z",
+  "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
   "library": "litert",
@@ -43,11 +43,11 @@
     "text-generation",
     "ru",
     "en",
-    "license:mit",
+    "license:apache-2.0",
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 66,
+  "downloads_30d": 73,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -65,31 +65,5 @@
   "renamed_to": "KrynexLabs/KrynexAI-1.0-1M-Mobile-TFLite",
   "renamed_at": "2026-11-17T03:27:07.187Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "KrynexLabs/KrynexAI-v1-1M-Mobile-TFLite · Hugging Face",
-      "url": "https://huggingface.co/KrynexLabs/KrynexAI-v1-1M-Mobile-TFLite",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "KrynexLabs (KrynexLabs) - Hugging Face",
-      "url": "https://huggingface.co/KrynexLabs",
-      "snippet": "User profile of KrynexLabs on Hugging Face Recent Activity updated a model14 days ago KrynexLabs/KrynexAI-v1-1M-Mobile-TFLite liked a model14 days ago KrynexLabs/KrynexAI-v1-1M-Mobile-TFLite published a model14 days ago KrynexLabs/KrynexAI-v1-1M-Mobile-TFLite View all activity"
-    },
-    {
-      "title": "GitHub - tensorflow/tflite-support: TFLite Support is a toolkit that ...",
-      "url": "https://github.com/tensorflow/tflite-support",
-      "snippet": "TFLite Support is a toolkit that helps users to develop ML and deploy TFLite models onto mobile devices. It works cross-Platform and is supported on Java, C++ (WIP), and Swift (WIP). The TFLite Support project consists of the following major components: TFLite Support Library: a cross-platform library that helps to deploy TFLite models onto mobile devices. TFLite Model Metadata: (metadata ..."
-    },
-    {
-      "title": "Pre-trained models for TensorFlow Lite",
-      "url": "https://android.googlesource.com/platform/external/tensorflow/+/refs/heads/main/tensorflow/lite/g3doc/examples/trained/index.md",
-      "snippet": "Using pre-trained TensorFlow Lite models lets you add machine learning functionality to your mobile and edge device application quickly, without having to build and train a model. This guide helps you find and decide on trained models for use with TensorFlow Lite."
-    },
-    {
-      "title": "tflite-models · GitHub Topics · GitHub",
-      "url": "https://github.com/topics/tflite-models",
-      "snippet": "caffe computer-vision model-zoo tensorflow model models keras pytorch pretrained-models coreml onnx tensorflow-lite tflite tensorflowjs tfjs openvino edgetpu mediapipe tflite-models tf-trt Updated 4 days ago Python"
-    }
-  ]
+  "sources": []
 }

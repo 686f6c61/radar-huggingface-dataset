@@ -33,5 +33,26 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Frontend Frameworks for Responsive Web Design - GeeksforGeeks",
+      "url": "https://www.geeksforgeeks.org/blogs/best-frontend-frameworks-for-responsive-web-design/",
+      "snippet": "Oct 9, 2026 · Frontend frameworks simplify the development of responsive websites that adapt to different screen sizes and devices. …Read more"
+    },
+    {
+      "title": "Top frontend frameworks for modern web development - Hostinger",
+      "url": "https://www.hostinger.com/tutorials/frontend-frameworks/",
+      "snippet": "Apr 30, 2026 · Discover the leading frontend frameworks, their features, and use cases to choose the best one for your web …Read more"
+    },
+    {
+      "title": "19 Best Frontend Frameworks in 2026, Compared",
+      "url": "https://visionvix.com/best-frontend-frameworks/",
+      "snippet": "What are Fronted Frameworks? Frontend frameworks are pre-written collections of code, tools, and libraries that help developers …Read more"
+    },
+    {
+      "title": "10 Best Front end Frameworks for Web Development in 2026",
+      "url": "https://www.monocubed.com/blog/best-front-end-frameworks/",
+      "snippet": "May 19, 2026 · Below you will find the 10 best frontend frameworks with pros, cons, and real use cases, a scorecard and comparison …Read more"
+    }
+  ]
 }

@@ -2,96 +2,91 @@
 
 ## Resumen
 
-Singing Forensics: QUALITY_01 FULL temporal compact system es un sistema de análisis forense de audio orientado a la detección de manipulaciones en grabaciones de canto. Lo desarrolla el usuario de Hugging Face `hugeparrot` y combina un detector binario congelado (denominado R20 binary student) con una capa de calibración de calidad compuesta por 178 escalares ajustados, sumando un total de 199.952.686 parámetros. Su propósito es identificar operaciones de procesado digital (DSP) sobre pistas vocales y estimar la confianza de los eventos detectados.
+Singing Forensics temporal-small es un sistema de analisis forense de audio centrado en la deteccion de manipulaciones y artefactos en grabaciones de canto. Lo desarrolla el usuario hugeparrot y se publica bajo una licencia de uso exclusivamente investigador con terminos de terceros adicionales. El paquete combina un detector binario congelado (denominado R20 binary student) con una capa de calibracion de calidad compuesta por 178 escalares ajustados, sumando 199.952.686 parametros en total y tres ficheros de pesos que ocupan 801.485.214 bytes (aproximadamente 0,8 GB).
 
-El modelo se distribuye como un paquete de inferencia autocontenido de 801.485.214 bytes (aproximadamente 0,8 GB) que no requiere profesor, referencia limpia, caché de características ni conexión de red durante la inferencia. Trabaja sobre audio en formato WAV y produce salidas JSON con probabilidades por frame y eventos detectados. Está etiquetado para chino (zh) e inglés (en) y su licencia es de uso exclusivamente investigador con términos de terceros adicionales.
+El modelo opera exclusivamente sobre audio en bruto: no requiere profesor, referencia limpia, cache de caracteristicas ni acceso a red durante la inferencia. Su proposito es producir puntuaciones por frame y por evento que permitan distinguir audio bona fide de audio procesado con operaciones DSP (filtrado, compresion, pitch shifting, etc.). La capa de calidad solo reordena la confianza de los eventos; no modifica probabilidades por frame ni clases, intervalos, conteos o NMS.
 
-Es relevante ahora porque aborda un nicho poco cubierto: la verificación forense de voces cantadas frente a retoques de producción musical. No obstante, el propio autor advierte que los resultados provienen de desarrollo con fuentes disjuntas y no de un test ciego independiente, y que los experimentos DSP controlados no permiten afirmar identificación de AutoTune o Melodyne comerciales.
+Es relevante ahora porque plantea un enfoque reproducible y verificable (semilla fija 2026111602, comprobacion de reproduccion de pesos publicada y particion de evaluacion abierta) para una tarea poco cubierta: la forense de canto, donde los sistemas comerciales de AutoTune y Melodyne son el caso de uso mas demandado pero, segun el propio autor, no quedan establecidos por estos experimentos controlados de DSP.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Sistema conjunto de audio con detector binario congelado (R20 binary student) y capa de calibración de calidad escalar; detalles de la arquitectura neuronal no disponibles |
-| Parametros totales | 199.952.686 (incluye el estudiante binario congelado y 178 escalares de calidad ajustados) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (procesa clips de audio; ventana temporal no especificada) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | zh, en |
-| Licencia | research-use-and-upstream-terms (uso investigador y términos de terceros) |
-| Formato de pesos | no disponible (paquete PyTorch con scripts de preparación e inferencia) |
+| Arquitectura | No disponible (sistema conjunto de audio con detector binario congelado R20 y capa de calibracion de calidad de 178 escalares) |
+| Parametros totales | 199.952.686 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de audio; ventana de analisis no especificada) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | zh, en (etiquetas de idioma del repositorio; la tarea es sobre audio, no texto) |
+| Licencia | research-use-and-upstream-terms (uso investigador con terminos de terceros) |
+| Formato de pesos | No disponible explicitamente; el paquete se distribuye como directorio `Singing_Forensics` con tres assets (801.485.214 bytes) y requiere ejecutar `scripts/prepare_release.py` |
 
 ## Arquitectura y entrenamiento
 
-El sistema es un pipeline de dos etapas sobre audio. La primera es un detector binario congelado (R20 binary student) que produce probabilidades por frame y eventos candidatos mediante NMS. La segunda es una capa de calidad (quality layer) que únicamente reordena la confianza de los eventos; según la model card, no modifica las probabilidades por frame, ni las clases de evento, ni los intervalos, ni los recuentos, ni el NMS. Los pesos, coeficientes de calidad, decodificadores, semilla seleccionada y funciones de puntuación permanecen fijos tras el empaquetado.
+La informacion disponible describe un sistema conjunto ("audio-only joint system") formado por un estudiante binario congelado R20 y una capa de calidad calibrada con 178 escalares ajustados. El paquete se identifica como "QUALITY_01 FULL temporal compact system" con semilla fija 2026111602 y calibracion de confianza-calidad en modo FULL. No se detalla en la model card si el backbone es un transformer, una CNN o un modelo hibrido, ni el numero de tokens o horas de audio empleados en el entrenamiento.
 
-El entrenamiento se realizó con semilla fija 2026111602 y calibración de calidad-confianza FULL. La evaluación reportada se hizo sobre desarrollo DSP con fuentes disjuntas (1.392 clips, 24 fuentes, 11 operaciones), abierto repetidamente, lo que el autor señala explícitamente como no equivalente a un test ciego. No se distribuyen datos de audio, secretos, logs, borradores, estado del optimizador ni modelos rechazados. No hay información disponible sobre número de tokens, composición del dataset ni uso de RLHF o DPO, dado que es un modelo de audio y no de lenguaje.
+El entrenamiento se evaluo sobre un conjunto de desarrollo DSP "source-disjoint" abierto repetidamente (1.392 clips, 24 fuentes, 11 operaciones). Los deltas de eventos de las tres semillas frente a su propio padre son positivos, con media +0,006927317 y bootstrap condicional por fuente completa con correccion Holm2 p=0,00799960002; frente al control de duracion emparejada el resultado no es significativo (p=0,10684465777). El autor advierte que la busqueda adaptativa historica no queda corregida estadisticamente por estas pruebas condicionales. La comprobacion de reproduccion de pesos finales se publico antes de liberar la particion de evaluacion asociada.
 
 ## Capacidades
 
-- Detección de manipulaciones DSP en audio de canto: genera probabilidades por frame y eventos con intervalos temporales.
-- Puntuación de confianza por evento mediante la capa de calidad calibrada.
-- Inferencia totalmente local y offline, sin red, sin profesor y sin referencia limpia.
-- Procesamiento en CPU con hilos configurables (`--cpu-threads`).
-- Salida estructurada en JSON por muestra (`--output`, `--sample-id`).
-- Soporte de etiquetas de idioma zh y en a nivel de metadatos del modelo.
-- No se documentan capacidades de tool calling, agentes, visión, audio generativo ni modo de razonamiento extendido.
+- Deteccion binaria de audio bona fide frente a audio procesado con operaciones DSP.
+- Puntuacion por frame (frame macro AP) y por evento (event mAP) sobre clips de canto.
+- Reordenacion de la confianza de eventos mediante la capa de calidad, sin alterar probabilidades por frame, clases, intervalos, conteos ni NMS.
+- Inferencia solo con audio en bruto, sin referencia limpia ni cache de caracteristicas.
+- Ejecucion en CPU (el autor reporta pruebas con cuatro nucleos y concurrencia dos).
+- No se documentan capacidades de generacion de texto, codigo, vision, tool calling ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Verificación forense de grabaciones vocales en investigación musicológica: el sistema analiza un WAV y devuelve eventos con confianza, útil para estudiar si una pista presenta indicios de procesado DSP.
-- Auditoría de cadena de custodia en contextos académicos: al ser offline y determinista con semilla fija, permite reproducir el análisis sin dependencias externas.
-- Docencia en ingeniería de audio: sirve para ilustrar la diferencia entre detección por frame y reranking de eventos con una salida JSON interpretable.
-- Evaluación de robustez de detectores forenses: el paquete incluye métricas (`metrics.json`) y un freeze técnico que facilita experimentos controlados de reproducibilidad.
-- Investigación sobre calibración de confianza: los 178 escalares ajustados y las pruebas bootstrap documentadas permiten estudiar cómo una capa de calidad afecta al ranking de eventos sin alterar las detecciones base.
-- Prototipado de herramientas de análisis de producción musical en laboratorio: aunque el autor no reclama identificación de AutoTune o Melodyne, el pipeline sirve como base para experimentos con operaciones DSP conocidas.
-- Análisis por lotes en servidor de CPU: con concurrencia dos y peticiones de 6 s, puede integrarse en colas de procesamiento de clips cortos en entornos de investigación.
+- Auditoria de grabaciones musicales: el sistema permite obtener puntuaciones por frame y por evento para marcar segmentos sospechosos de procesado DSP en una mezcla vocal, gracias a su salida temporal compacta y a la calibracion de calidad que reordena los eventos mas fiables.
+- Investigacion en forense de audio: sirve como linea base reproducible (semilla fija y comprobacion de reproduccion publicada) para comparar nuevos detectores de manipulacion en canto frente a las metricas de referencia (frame macro AP 0,820 y event mAP 0,457 en desarrollo).
+- Analisis de cadenas de procesado en archivos historicos: al evaluar 11 operaciones DSP distintas, puede emplearse para caracterizar que tipo de procesado es mas probable en un clip, siempre que se respeten las advertencias sobre generalizacion.
+- Validacion de pipelines de restauracion: antes de publicar una grabacion restaurada, el modelo puede señalar si el resultado conserva caracteristicas bona fide o introduce artefactos detectables por el detector binario.
+- Docencia y formacion tecnica: el paquete incluye scripts de preparacion e inferencia (`p10_event_quality_infer.py`) que permiten demostrar en aula como se evalua un sistema forense con particiones source-disjoint.
+- Pruebas de robustez en laboratorio: con 1.392 clips y 24 fuentes en el conjunto de desarrollo, es adecuado para experimentos controlados de sensibilidad a duracion, fuente y operacion, aunque no para certificar identificacion de AutoTune o Melodyne.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado |
-|---|---|
-| Frame macro AP (desarrollo DSP, 1.392 clips / 24 fuentes / 11 operaciones) | 0,820048982 |
-| Event mAP | 0,456709991 |
-| EER binario de calidad | 9,579723 % |
-| Bona-fide AP | 0,897113800 |
-| Delta medio de eventos frente al padre (tres semillas) | +0,006927317 |
-| Bootstrap Holm2 p (frente al padre) | 0,00799960002 |
-| p frente al control de duración emparejado | 0,10684465777 (no significativo) |
-| Latencia temporal p95 (CPU servidor, 4 núcleos, concurrencia 2, peticiones 6 s) | 0,749245 s |
-| Latencia conjunta p95 (mismas condiciones) | 2,525561 s |
-| Latencia conjunta p95 con clip de 60 s | 8,997630 s |
+| Metrica | Valor | Conjunto |
+|---|---|---|
+| Frame macro AP | 0,820048982 | Desarrollo DSP source-disjoint (1.392 clips / 24 fuentes / 11 operaciones) |
+| Event mAP | 0,456709991 | Desarrollo DSP source-disjoint |
+| EER (calidad binaria) | 9,579723 % | Sin cambios respecto a R20 |
+| Bona-fide AP | 0,897113800 | Sin cambios respecto a R20 |
+| Delta medio de eventos (3 semillas vs. padre) | +0,006927317 | Holm2 p=0,00799960002 |
+| Delta vs. control de duracion emparejada | No significativo | p=0,10684465777 |
 
-Estos resultados proceden de desarrollo con fuentes disjuntas y no de un test ciego fresco. El autor indica que la mejora frente al control de duración emparejado no es estadísticamente significativa y que la búsqueda adaptativa histórica no queda corregida por estas pruebas condicionales. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) por tratarse de un modelo de audio.
+El autor indica explicitamente que estos resultados no son de un test ciego nuevo y que los experimentos DSP controlados no establecen identificacion comercial de AutoTune/Melodyne. Pitch y drift siguen siendo debiles.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el paquete está diseñado para inferencia en CPU.
-- GPU recomendadas: no disponibles; no se documenta soporte GPU.
-- Cabe en consumer GPU: no disponible; el autor menciona que los PCs domésticos no han sido medidos.
-- Despliegue: scripts PyTorch propios (`prepare_release.py`, `p10_event_quality_infer.py`) con `requirements.txt`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: en CPU de servidor con cuatro núcleos y concurrencia dos, p95 temporal de 0,749245 s y conjunta de 2,525561 s para peticiones de 6 s; 8,997630 s para clips de 60 s.
-- Almacenamiento: 801.485.214 bytes para los tres activos del paquete.
+- VRAM estimada para inferencia: no disponible; el paquete pesa 0,8 GB en disco y el autor reporta ejecucion en CPU.
+- GPU recomendadas: no disponible; no se documenta soporte GPU ni requisitos de VRAM.
+- Cabe en GPU consumer: no disponible.
+- Opciones de despliegue: ejecucion directa con Python (`scripts/prepare_release.py` y `scripts/p10_event_quality_infer.py`), dependencias en `Singing_Forensics/requirements.txt`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: en servidor CPU con cuatro nucleos y concurrencia dos, p95 temporal de 0,749245 s, p95 conjunto de 2,525561 s para peticiones de 6 s y p95 conjunto de 8,997630 s para clips de 60 s. Los PCs domesticos no estan medidos.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de detección forense de canto ni datos de alternativas con los que contrastar parámetros, contexto, rendimiento o licencia.
+No disponible. La informacion proporcionada no incluye modelos comparables de forense de canto ni resultados frente a alternativas.
 
 ## Limitaciones y advertencias
 
-- Los resultados son de desarrollo con fuentes disjuntas abiertas repetidamente, no de un test ciego; pueden estar sobreajustados al conjunto de evaluación.
-- Los experimentos DSP controlados no demuestran identificación de AutoTune o Melodyne comerciales.
-- El autor reconoce que las estimaciones de pitch y drift son débiles.
-- La capa de calidad solo reordena la confianza de eventos; no corrige probabilidades por frame ni clases, intervalos, recuentos o NMS.
-- La mejora frente al control de duración emparejado no es estadísticamente significativa (p = 0,10684465777).
-- Licencia de uso exclusivamente investigador con términos de terceros adicionales; el uso comercial no está permitido sin revisar `THIRD_PARTY_TERMS.md`.
-- El autor no reclama madurez para producción ("production readiness is not claimed").
-- Idiomas declarados zh y en; no se documenta cobertura multilingüe adicional.
-- No se han medido latencias en PCs domésticos.
-- Riesgo de alucinación o falsos positivos no cuantificado fuera del EER reportado (9,579723 %).
-- No se distribuyen datos de entrenamiento ni estado del optimizador, lo que limita la auditoría externa del entrenamiento.
+- Los resultados proceden de desarrollo DSP abierto repetidamente, no de un test ciego nuevo; pueden estar optimistas.
+- Los experimentos DSP controlados no permiten afirmar identificacion de AutoTune, Melodyne ni otras herramientas comerciales.
+- Pitch y drift se describen como debiles.
+- La capa de calidad solo reordena la confianza de eventos: no corrige probabilidades por frame ni clases, intervalos, conteos o NMS.
+- El delta frente al control de duracion emparejada no es estadisticamente significativo (p=0,10684465777).
+- La busqueda adaptativa historica no queda corregida por las pruebas condicionales reportadas.
+- Licencia de uso investigador con terminos de terceros (`research-use-and-upstream-terms`): el uso comercial no esta permitido sin revisar `THIRD_PARTY_TERMS.md`.
+- El autor declara explicitamente que es una demo de investigacion y no reclama preparacion para produccion.
+- El codigo y las instrucciones completas estan en un repositorio privado con acceso solo para el propietario, lo que limita la reproducibilidad externa.
+- El repositorio no tiene descargas ni likes y el pipeline no esta disponible en Hugging Face.
+- La ventana de analisis y el comportamiento con audio fuera de dominio (voz hablada, instrumentos, ruido) no estan documentados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/hugeparrot/singing-forensics-temporal-small
-- Términos de terceros: https://huggingface.co/hugeparrot/singing-forensics-temporal-small/blob/main/Singing_Forensics/THIRD_PARTY_TERMS.md
+- Terminos de terceros: https://huggingface.co/hugeparrot/singing-forensics-temporal-small/blob/main/Singing_Forensics/THIRD_PARTY_TERMS.md
+- Dataset de evaluacion: https://huggingface.co/datasets/hugeparrot/singing-forensics-evaluation
+- Codigo (privado, acceso del propietario): https://github.com/SuperParrot/Singing_Forensics

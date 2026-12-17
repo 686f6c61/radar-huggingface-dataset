@@ -1,0 +1,68 @@
+{
+  "schema": 2,
+  "id": "jekunz/translationese-gf-source-zsm-target-eng-10mb",
+  "slug": "jekunz-translationese-gf-source-zsm-target-eng-10mb",
+  "author": "jekunz",
+  "url": "https://huggingface.co/jekunz/translationese-gf-source-zsm-target-eng-10mb",
+  "created_at": "2026-02-18T14:36:29.000Z",
+  "updated_at": "2026-12-17T07:34:36.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gpt2",
+    "text-generation",
+    "translationese",
+    "goldfish",
+    "en",
+    "dataset:HuggingFaceFW/finetranslations",
+    "arxiv:2602.16469",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 7,
+  "trending_score": 0,
+  "parameters": 38472704,
+  "parameters_human": "38.5M",
+  "storage_bytes": 4618529312,
+  "storage_human": "4.6 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Uber for Business",
+      "url": "https://businesses.uber.com/business-travel-costs.html",
+      "snippet": "Business travel resources Uber for Business helps Uber save time and money on travel expensing Learn how Uber’s Global Travel …Read more"
+    },
+    {
+      "title": "Receipts and invoices | Riders | Uber Help",
+      "url": "https://help.uber.com/riders/section/receipts-and-invoices?nodeId=b6c5098a-e696-44d4-b2c3-18f3ec0a6c12",
+      "snippet": "Explore support and customer service resources to find solutions to issues related to Uber rides."
+    },
+    {
+      "title": "Forgot something in an Uber? We will help you find it!",
+      "url": "https://help.uber.com/riders/article/forgot-something-in-an-uber-we-will-help-you-find-it?nodeId=feab9beb-9eac-47a2-b63a-6915d8821e1d",
+      "snippet": "Explore Uber help resources or contact us to resolve issues with our products and services including Uber Rides, Uber Eats, Uber for …Read more"
+    }
+  ]
+}

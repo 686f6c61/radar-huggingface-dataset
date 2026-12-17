@@ -2,52 +2,55 @@
 
 ## Resumen
 
-Ornith-1.5-35B-A3B-Abliterated-MLX-oQ8-mtp es una cuantizacion de 8 bits en formato MLX del modelo Ornith-1.5-35B-A3B, publicado por el usuario georgeis55. Se trata de una variante derivada del checkpoint ornith-ai/Ornith-1.5-35B-A3B a la que se le ha aplicado una ablation direccional para suprimir el comportamiento de rechazo (refusal ablation) y a la que se le ha reinjertado la cabeza MTP (multi-token prediction) oficial del modelo original, cuantizada tambien a 8 bits, para habilitar decodificacion especulativa Lightning-MTP en Apple Silicon.
+Ornith-1.5-35B-A3B-Abliterated-MLX-oQ8-mtp es una cuantizacion de 8 bits en formato MLX del modelo Ornith-1.5-35B-A3B (arquitectura `qwen3_5_moe`, es decir, un transformer con mezcla de expertos) desarrollado por ornith-ai, publicada por el usuario georgeis55. Se trata de una variante "refusal-ablated": los pesos base han sido modificados mediante ablacion direccional para suprimir los comportamientos de rechazo del modelo original, y ademas se le ha injertado la cabeza MTP (multi-token prediction) oficial de Ornith para habilitar decodificacion especulativa Lightning-MTP.
 
-El modelo emplea la arquitectura qwen3_5_moe, una mezcla de expertos con 35.951.822.704 parametros totales y aproximadamente 3.000 millones de parametros activos por token (segun la nomenclatura A3B del nombre). La cuantizacion se ha realizado con la herramienta oQ (oMLX v0.6.3rc3) en precision mixta, con 8 bits y tamano de grupo 64, generando pesos en safetensors MLX con un repositorio de 75,9 GB.
-
-Su relevancia es doble: por un lado, ofrece una via practica de ejecutar un MoE de 35B en hardware Apple con decodificacion especulativa; por otro, su naturaleza de modelo con los rechazos suprimidos lo convierte en una variante sensible desde el punto de vista de seguridad, que traslada al usuario toda la responsabilidad de moderacion. La licencia declarada es MIT.
+El modelo esta pensado para ejecutarse en Apple Silicon mediante oMLX, con cuantizacion mixta en 8 bits (grupo de 64) y soporte nativo de decodificacion especulativa. El nombre indica 35B de parametros totales y 3B activos (MoE), aunque la informacion de parametros del repositorio no esta verificada. Su relevancia actual reside en combinar un MoE grande con cuantizacion oQ8 y MTP en un stack de inferencia local para Mac, a costa de eliminar las barreras de seguridad del modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | qwen3_5_moe (mezcla de expertos, transformer) |
-| Parametros totales | 35.951.822.704 |
-| Parametros activos | aproximadamente 3B (denominacion A3B) |
-| Longitud de contexto | no disponible (se han medido rendimientos hasta 32K en la model card) |
-| Tipos de cuantizacion | 8 bits, precision mixta oQ, group size 64 |
+| Arquitectura | qwen3_5_moe (transformer con mezcla de expertos) |
+| Parametros totales | 35B (segun nombre del modelo; no verificado) |
+| Parametros activos | 3B (segun nombre del modelo; no verificado) |
+| Longitud de contexto | no disponible (se evalua hasta 32K en la tabla de rendimiento) |
+| Tipos de cuantizacion | 8 bits, group size 64 (oQ, cuantizacion mixta de precision) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | MLX safetensors (repo de 75,9 GB) |
+| Formato de pesos | MLX safetensors |
+| Modelo base | ornith-ai/Ornith-1.5-35B-A3B |
+| Libreria | mlx |
+| Tamano del repo | 75.9 GB |
+| Cabeza MTP | oficial de Ornith, cuantizada a 8 bits junto con el cuerpo |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con mezcla de expertos de la familia qwen3_5_moe, con 35,95 mil millones de parametros totales y enrutamiento disperso que activa del orden de 3 mil millones de parametros por token. Esta publicacion no entrena el modelo desde cero: parte del checkpoint ornith-ai/Ornith-1.5-35B-A3B, al que se le ha aplicado una ablation direccional sobre los pesos para suprimir la conducta de rechazo, y despues se ha cuantizado con oQ (oMLX v0.6.3rc3) en una pasada unica de 8 bits con group size 64.
+El modelo deriva de Ornith-1.5-35B-A3B, un transformer con mezcla de expertos (`qwen3_5_moe`) de 35B parametros totales y 3B activos. Sobre esa base se aplicaron dos transformaciones: (1) ablacion direccional para suprimir la conducta de rechazo, y (2) re-injerto de la cabeza MTP oficial de Ornith, que la version refusal-ablated original no incluia, cuantizada en la misma pasada oQ8 que el cuerpo.
 
-La innovacion tecnica principal de esta build es la reinjertacion de la cabeza MTP oficial del checkpoint upstream, cuantizada a 8 bits junto con el cuerpo del modelo. La version refusal-ablated de partida no incluia dicha cabeza, lo que impedia usar decodificacion especulativa Lightning-MTP. Al restaurarla, el modelo puede generar varios tokens por paso de verificacion, lo que explica las tasas de decodificacion medidas. No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si el modelo base uso RLHF o DPO.
+La cuantizacion emplea oQ (oMLX v0.6.3rc3) con precision mixta a 8 bits y group size 64. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general, heredados del modelo base Ornith-1.5-35B-A3B.
-- Decodificacion especulativa mediante la cabeza MTP oficial, con soporte para Lightning-MTP.
-- Inferencia optimizada para Apple Silicon a traves de la libreria MLX.
-- Ejecucion en precision de 8 bits con cuantizacion mixta, lo que reduce el peso en memoria frente al checkpoint original.
-- Comportamiento de rechazo suprimido: el modelo responde con mayor facilidad a peticiones que el modelo instruido original rechazaria.
-- Soporte de tool calling, agentes, capacidades multilingues o modos de razonamiento extendido: no disponible en la informacion proporcionada.
+- Generacion de texto y conversacion multi-turno (pipeline `text-generation`, `conversational`).
+- Razonamiento y generacion de codigo, segun las capacidades heredadas del modelo base (no detalladas en la informacion disponible).
+- Decodificacion especulativa Lightning-MTP nativa en oMLX gracias a la cabeza MTP injertada.
+- Ejecucion local en Apple Silicon con cuantizacion 8-bit.
+- Comportamiento de rechazo suprimido: el modelo produce contenido danino, ilegal o peligrosamente incorrecto con mayor facilidad que el modelo instruct original.
+- Soporte de tool calling, agentes, vision o audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en Mac con chip de la familia M: el formato MLX y la cuantizacion a 8 bits permiten ejecutar un MoE de 35B en un unico equipo Apple Silicon, con decodificacion de aproximadamente 80-90 tok/s en un M1 Ultra de 64 nucleos graficos.
-- Investigacion sobre seguridad y alineamiento: la variante refusal-ablated sirve para estudiar como la ablation direccional afecta a la distribucion de respuestas y para construir clasificadores o filtros de moderacion externos.
-- Evaluacion de decodificacion especulativa: al incluir la cabeza MTP, es util para medir la ganancia de throughput de Lightning-MTP frente a decodificacion autoregresiva estandar en MLX.
-- Procesamiento por lotes de documentos largos en local: el rendimiento medido se mantiene estable hasta 32K tokens de contexto (1.402 tok/s de prefill y 79,2 tok/s de decode), lo que permite resumir o extraer informacion de documentos extensos sin salir del equipo.
-- Prototipado de asistentes conversacionales multi-turno en entornos de desarrollo, gracias a la velocidad de prefill (entre 1.670 y 2.084 tok/s en contextos de 1K a 8K) que reduce la latencia del primer token.
-- Pruebas de estres y red teaming controlado: al eliminar los rechazos, el modelo es adecuado para generar casos adversarios que alimenten pipelines de evaluacion de moderacion, siempre en entornos aislados y con supervision.
+- Inferencia local en Mac: el modelo esta optimizado para oMLX en Apple Silicon, con rendimiento medido de 1.670-2.084 tok/s en prefill y 76-90 tok/s en decode hasta 32K de contexto en un M1 Ultra de 64 nucleos de GPU.
+- Decodificacion especulativa: la cabeza MTP injertada permite usar Lightning-MTP en oMLX para acelerar la generacion en entornos locales.
+- Investigacion sobre seguridad y alineacion: al ser una variante refusal-ablated, es util para estudiar como se comporta un modelo sin guardrails y disenar capas de moderacion externas.
+- Evaluacion de cuantizacion oQ8: sirve como referencia para medir el impacto de la cuantizacion mixta de 8 bits sobre un MoE de 35B con cabeza MTP.
+- Prototipado de aplicaciones conversacionales en local: con 3B parametros activos y cuantizacion 8-bit, es viable en equipos con memoria unificada amplia.
+- Pruebas de pipelines de generacion de texto con contexto largo: la tabla de rendimiento cubre hasta 32K, lo que permite validar cargas de trabajo de contexto extendido en hardware Apple.
+- No se recomienda su uso en produccion orientada al usuario sin una capa de moderacion propia, dado que las guardrails originales han sido eliminadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card unicamente incluye mediciones de rendimiento de inferencia en un Apple M1 Ultra con GPU de 64 nucleos:
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye una tabla de rendimiento de inferencia en Apple M1 Ultra (64-core GPU):
 
 | Contexto | Prefill (tok/s) | Decode (tok/s) |
 |---|---:|---:|
@@ -59,34 +62,34 @@ No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K 
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: el repositorio ocupa 75,9 GB en safetensors de 8 bits; se necesita un equipo con al menos esa cantidad de memoria unificada disponible, mas el margen para el contexto KV y el runtime de MLX.
-- Hardware objetivo: Apple Silicon con MLX. Las mediciones publicadas corresponden a un M1 Ultra con GPU de 64 nucleos.
-- GPU consumer: no esta pensado para GPUs NVIDIA ni para CUDA; el formato MLX safetensors no es directamente compatible con llama.cpp, vLLM o TGI sin conversion previa.
-- Despliegue: libreria MLX y herramienta oMLX/oQ (v0.6.3rc3 o superior) para cargar la cuantizacion; la decodificacion especulativa requiere soporte de Lightning-MTP en el runtime.
-- Rendimiento estimado: prefill entre 1.402 y 2.084 tok/s y decode entre 76,1 y 90,2 tok/s en M1 Ultra de 64 nucleos, segun el contexto. No hay datos para otros chips.
+- VRAM/memoria unificada estimada: no disponible de forma verificada; el repo ocupa 75,9 GB en disco, por lo que se requiere memoria unificada amplia en Apple Silicon.
+- GPU recomendadas: Apple M1 Ultra (64-core GPU) es la referencia medida en la model card.
+- Cabe en consumer GPU: no hay datos para GPUs NVIDIA; el formato MLX esta orientado a Apple Silicon.
+- Opciones de despliegue: oMLX (libreria nativa, con Lightning-MTP), descarga via `hf download`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 1.670-2.084 tok/s en prefill y 76-90 tok/s en decode segun contexto (M1 Ultra, 64-core GPU).
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Ornith-1.5-35B-A3B-Abliterated-MLX-oQ8-mtp | 35,95B totales, ~3B activos | no disponible (medido hasta 32K) | MLX safetensors 8 bits | MIT | Refusal ablation + MTP reinjertado, orientado a Apple Silicon |
-| ornith-ai/Ornith-1.5-35B-A3B | 35,95B totales, ~3B activos | no disponible | safetensors | no disponible | Modelo base instruido, con guardrails originales |
-| Variante refusal-ablated sin MTP | 35,95B totales, ~3B activos | no disponible | safetensors | no disponible | Sin cabeza MTP, no permite decodificacion especulativa |
+| Ornith-1.5-35B-A3B-Abliterated-MLX-oQ8-mtp (este) | 35B totales / 3B activos (no verificado) | no disponible (hasta 32K medido) | MLX safetensors 8-bit | MIT | Refusal-ablated, MTP injertado, Apple Silicon |
+| ornith-ai/Ornith-1.5-35B-A3B (base) | 35B totales / 3B activos | no disponible | safetensors | no disponible | Modelo instruct original con guardrails |
+| Derivado refusal-ablated sin MTP | 35B totales / 3B activos | no disponible | no disponible | no disponible | Sin cabeza MTP, no soporta Lightning-MTP |
 
-No se dispone de datos de benchmarks que permitan comparar la calidad de estos modelos entre si.
+No se dispone de datos de benchmarks para comparar rendimiento entre estas variantes.
 
 ## Limitaciones y advertencias
 
-- La ablation direccional suprime los rechazos: el modelo producira contenido danino, ilegal o peligrosamente incorrecto con mayor facilidad que el modelo instruido original. El usuario asume toda la capa de moderacion.
-- Riesgo elevado de alucinacion y de respuestas incorrectas en dominios sensibles, agravado por la ausencia de guardrails.
-- No hay informacion sobre sesgos conocidos, composicion del dataset ni idiomas soportados.
-- La licencia MIT se declara sobre esta build, pero el autor advierte de que el usuario sigue siendo responsable de la licencia del modelo base y de la legislacion aplicable.
-- El formato MLX limita el despliegue a entornos Apple Silicon; no es portable directamente a CUDA.
-- No se han publicado evaluaciones de calidad, por lo que no hay evidencia cuantitativa de su rendimiento frente a alternativas.
-- Uso en produccion desaconsejado sin una capa externa de filtrado y sin auditoria previa del comportamiento del modelo.
+- Contenido danino: el modelo produce contenido danino, ilegal o peligrosamente incorrecto con mayor facilidad que el modelo instruct original; el usuario asume la capa de moderacion.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinacion: no disponible, pero es un riesgo general de los modelos de lenguaje.
+- Limitaciones de contexto o idioma: no se especifican idiomas soportados; el contexto maximo no esta documentado (solo se mide hasta 32K).
+- Restricciones de licencia: MIT, pero el usuario sigue siendo responsable de la licencia del modelo base y de la legislacion aplicable.
+- Caveat de produccion: el modelo no es apto para despliegues orientados al usuario sin moderacion externa; el formato MLX limita su uso a Apple Silicon y oMLX.
+- Los parametros (35B/3B) provienen del nombre del modelo y no estan verificados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/georgeis55/Ornith-1.5-35B-A3B-Abliterated-MLX-oQ8-mtp
+- Hugging Face: https://huggingface.co/georgeis55/Ornith-1.5-35B-A3B-Abliterated-MLX-oQ8-mtp
 - Modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B
-- Herramienta oQ / oMLX: https://github.com/jundot/omlx
+- oMLX (libreria de cuantizacion e inferencia): https://github.com/jundot/omlx

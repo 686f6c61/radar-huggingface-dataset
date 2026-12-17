@@ -2,49 +2,49 @@
 
 ## Resumen
 
-Blackfrost-AI-Inkling-2-Mini-Derisked-GGUF es una cuantizacion en formato GGUF del modelo Blackfrost-AI/Inkling-2-Mini-Derisked, que a su vez deriva del modelo base thinkingmachines/Inkling-2-Mini. El modelo original es un transformer de tipo Mixture of Experts (MoE) con 26.070.390.272 parametros totales, y esta publicado bajo licencia Apache 2.0. El autor de esta cuantizacion es johnlockejrr, que la ha adaptado especificamente para el runtime AMD Loom sobre hardware Strix Halo (arquitectura grafica gfx1151).
+Blackfrost-AI-Inkling-2-Mini-Derisked-GGUF es una cuantizacion en formato GGUF del modelo Blackfrost-AI/Inkling-2-Mini-Derisked, un transformer de tipo Mixture-of-Experts (MoE) de aproximadamente 26.070 millones de parametros totales, derivado a su vez del modelo upstream thinkingmachines/Inkling-2-Mini. El paquete lo publica el usuario johnlockejrr y esta disenado especificamente para el runtime AMD Loom sobre hardware Strix Halo (arquitectura gfx1151), con un unico fichero de pesos de unos 16,4 GiB en cuantizacion UD-Q4_K_XL.
 
-El objetivo principal de esta publicacion es proporcionar un checkpoint de pesos en formato GGUF compatible con el layout UD-Q4_K_XL de Unsloth, con el fin de ejecutarlo en el runtime Loom de AMD. No se trata de un modelo nuevo, sino de una conversion y reempaquetado de pesos orientado a un stack de inferencia concreto. El repositorio ocupa 18,3 GB y contiene un unico fichero GGUF de aproximadamente 16,4 GiB con 734 tensores.
+El modelo resuelve el problema de ejecutar localmente un MoE de ~26B parametros en hardware de consumo con memoria unificada, mediante una mezcla de cuantizaciones (Q8_0, NVFP4, BF16 y F32) alineada con el mapa de tensores de Unsloth. Su relevancia actual reside en que el tag de arquitectura `inkling2_loop` no es compatible con builds estandar de llama.cpp ni con lemonade, por lo que este paquete actua como checkpoint de referencia para el ecosistema Loom.
 
-La relevancia de esta ficha radica en que documenta un caso de cuantizacion especializada: mezcla tipos Q8_0, NVFP4 y F32 para distintos componentes del modelo, e incluye metadatos de arquitectura propios (`inkling2_loop`) que no cargan en builds estandar de llama.cpp. Su uso esta pensado para el ecosistema Loom, no para despliegues genericos.
+Se distribuye bajo licencia Apache 2.0, soporta unicamente ingles y contiene solo el backbone de texto: los tensores de vision y MTP del repositorio original no estan incluidos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (metadatos GGUF: `inkling2_loop`) |
-| Parametros totales | 26.070.390.272 |
+| Arquitectura | Transformer MoE con mecanismo de loop (`inkling2_loop`) |
+| Parametros totales | 26.070.390.272 (~26,07B) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | UD-Q4_K_XL compatible: Q8_0 (atencion, embeddings, salida y expertos de capas 20-23), NVFP4 + F32 scale (expertos de capas 0-19), F32/BF16 (norms, routers, controladores de bucle, queries) |
-| Idiomas soportados | en |
+| Tipos de cuantizacion | UD-Q4_K_XL (mezcla de Q8_0, NVFP4 con escalas F32, BF16 y F32) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (fichero unico `Inkling-2-Mini-Derisked-UD-Q4_K_XL.gguf`, ~16,4 GiB, 734 tensores) |
+| Formato de pesos | GGUF (734 tensores, ~16,4 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un transformer con capas de tipo Mixture of Experts, segun indican las etiquetas `moe` del repositorio y la estructura de tensores descrita en la model card (expertos en capas 0-19 en NVFP4 y expertos en capas 20-23 en Q8_0). Los metadatos de arquitectura declarados en el GGUF son `inkling2_loop`, un identificador que hace referencia a la exportacion realizada con `convert_hf_to_gguf` de Strix y que incluye tensores de control de bucle (loop controllers) renombrados a la nomenclatura de loom-fun.
+La arquitectura declarada en los metadatos es `inkling2_loop`, un transformer de tipo Mixture-of-Experts con tensores de control de bucle (loop controllers) que el autor del paquete ha renombrado a la nomenclatura de loom-fun. El reparto de cuantizacion es el siguiente: atencion, embeddings y salida seleccionados en Q8_0; expertos MoE de las capas 0 a 19 en NVFP4 con escalas F32 (las escalas son unos y las block scales portan la magnitud); expertos de las capas 20 a 23 en Q8_0; y normas, routers, controladores de bucle y queries en F32 o BF16. El modelo base derisked parte de atencion en BF16 y expertos en NVFP4/MXFP8, que se de-cuantizaron a BF16 GGUF antes de aplicar `llama-quantize` con un fichero de tipos de tensor al estilo Unsloth.
 
-El proceso de cuantizacion descrito es el siguiente: se parte del checkpoint BF16 del modelo derisked en Hugging Face (con atencion en BF16 y expertos en NVFP4/MXFP8), se convierte a GGUF mediante la herramienta de Strix (decuantizando los expertos a BF16), se aplica `llama-quantize` con un fichero `--tensor-type-file` al estilo Unsloth, y finalmente se alinean nombres y escalas para el IR de Loom. Los tensores de vision y MTP del repositorio original no se incluyen: el paquete es unicamente el backbone de texto. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se detalla el numero de parametros activos por token ni la longitud de contexto nativa. El paquete incluye unicamente el backbone de texto: los tensores de vision y MTP del repositorio Hugging Face original quedan excluidos.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, segun la etiqueta `conversational` y el pipeline `text-generation`.
-- Razonamiento y generacion de codigo: no se documentan capacidades especificas en la informacion disponible, aunque el modelo base es de proposito general.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: limitadas al ingles (`language: en`).
-- Capacidades especiales: el modelo base incluye tensores de vision y MTP, pero esta cuantizacion los excluye explicitamente, por lo que no hay soporte multimodal en este paquete.
-- Decodificacion especulativa: el autor indica que se puede usar un drafter DFlash/DSpark del repositorio `unsloth/Inkling-2-Mini-GGUF` (`dspark-Inkling-2-Mini-Q8_0.gguf`), no incluido en este repositorio.
+- Generacion de texto conversacional en ingles (pipeline `text-generation`, tag `conversational`).
+- Razonamiento y generacion de codigo: capacidades inferidas del modelo base, no verificadas en la informacion disponible.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: limitadas al ingles segun el campo `language`.
+- Capacidad especial: arquitectura con bucle iterativo (`inkling2_loop`) y compatibilidad con decodificacion especulativa mediante drafters DFlash/DSpark del repositorio `unsloth/Inkling-2-Mini-GGUF` (fichero `dspark-Inkling-2-Mini-Q8_0.gguf`).
+- Vision: no incluida en este paquete (tensores de vision excluidos).
 
 ## Casos de uso
 
-- Inferencia local en hardware AMD Strix Halo: el paquete esta disenado para ejecutarse con `loom-serve` sobre `amdgpu://` en la arquitectura gfx1151, lo que permite desplegar un MoE de 26.000 millones de parametros en un equipo de escritorio con GPU integrada de AMD.
-- Experimentacion con cuantizacion mixta NVFP4/Q8_0: util para investigadores que quieran evaluar el impacto de combinar formatos de baja precision en expertos con capas de atencion en Q8_0 en un mismo checkpoint.
-- Pruebas de decodificacion especulativa: al poder emparejarse con un drafter DSpark del repositorio de Unsloth, sirve para medir aceleraciones en generacion autoregresiva dentro del stack Loom.
-- Desarrollo de pipelines de inferencia sobre Loom: el repositorio incluye instrucciones de `loom-fetch` y `loom-serve`, por lo que es adecuado para integrar el modelo en flujos de trabajo basados en el IR de Loom.
-- Evaluacion comparativa de cuantizaciones: al existir la version original en BF16/NVFP4 y esta version GGUF UD-Q4_K_XL, permite comparar calidad y velocidad entre ambas en el mismo hardware.
-- Prototipado de asistentes conversacionales en ingles: con 26.000 millones de parametros totales y licencia Apache 2.0, puede usarse como base para demos de chat en entornos controlados, siempre que se valide la calidad frente al modelo original.
+- Inferencia local en Strix Halo: el paquete esta optimizado para `loom-serve` sobre AMD gfx1151 con `--pool_backing=fixed`, permitiendo ejecutar un MoE de ~26B parametros en memoria unificada con un unico fichero de 16,4 GiB.
+- Servidor de chat en ingles para uso personal o de equipo pequeno: el modelo esta etiquetado como conversacional y puede servirse mediante el runtime Loom con el companion card `johnlockejrr/Blackfrost-AI-Inkling-2-Mini-Derisked-loom`.
+- Decodificacion especulativa acelerada: combinando este checkpoint con el drafter DSpark de `unsloth/Inkling-2-Mini-GGUF` se puede reducir la latencia por token en generacion autoregresiva.
+- Experimentacion con arquitecturas MoE de bucle: util para investigadores que quieran evaluar el comportamiento de `inkling2_loop` sin necesidad de convertir manualmente los pesos desde BF16.
+- Integracion en pipelines de generacion de texto en ingles: el formato GGUF y la licencia Apache 2.0 permiten su uso en aplicaciones comerciales con atribucion.
+- Referencia de cuantizacion para otros modelos MoE: el mapa de tipos de tensor (Q8_0/NVFP4/BF16/F32) sirve como plantilla reproducible para cuantizar modelos similares con `llama-quantize`.
 
 ## Benchmarks y rendimiento
 
@@ -52,41 +52,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el fichero GGUF ocupa aproximadamente 16,4 GiB, por lo que se necesita al menos esa cantidad de memoria grafica o memoria unificada disponible para cargar los pesos, mas el espacio para el contexto y buffers de ejecucion.
-- GPU recomendadas: el autor indica explicitamente AMD Strix Halo (gfx1151) como plataforma objetivo. No se documentan GPU de NVIDIA ni otras arquitecturas en la model card.
-- Compatibilidad con GPU de consumo: el modelo esta pensado para memoria unificada de APUs Strix Halo; no se confirma su funcionamiento en GPU de consumo NVIDIA o AMD discretas con el runtime Loom.
-- Opciones de despliegue: AMD Loom (`loom-serve`, `loom-fetch`). El autor advierte que las builds estandar de lemonade y muchas builds de llama.cpp no cargan la arquitectura `inkling2_loop`; se requiere el paquete Loom o un fork que reconozca dicha arquitectura.
-- Notas de despliegue: en hrx-loom 0.3.x debe omitirse `--parameter_mode=preload` (opcion exclusiva de 0.2). Si aparecen errores de alineacion DMA de 512 bytes al cargar el GGUF, se recomienda usar el modo por defecto o `file` en lugar de `direct`.
-- Latencia y throughput: no disponible en la informacion proporcionada.
+- VRAM/memoria estimada: ~16,4 GiB para el fichero UD-Q4_K_XL, mas overhead del runtime y del contexto KV.
+- GPU recomendadas: AMD Strix Halo con gfx1151 es el objetivo declarado; no se especifican GPUs NVIDIA.
+- Cabe en GPU de consumo: si, en equipos con memoria unificada de al menos 24-32 GiB (Strix Halo); en GPUs discretas de 24 GiB el margen es ajustado.
+- Opciones de despliegue: AMD Loom (`loom-serve`, `loom-fetch`) es la via soportada. Los builds estandar de llama.cpp y lemonade no cargan la arquitectura `inkling2_loop`; se requiere un fork que la reconozca.
+- Latencia y throughput: no disponible. El autor menciona que el paquete esta pensado para ahorrar VRAM y acelerar el setup local, pero no publica cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Blackfrost-AI-Inkling-2-Mini-Derisked-GGUF (este) | 26.070.390.272 | no disponible | GGUF UD-Q4_K_XL (~16,4 GiB) | Apache 2.0 | Hugging Face, orientado a AMD Loom |
-| Blackfrost-AI/Inkling-2-Mini-Derisked | no disponible | no disponible | BF16 + NVFP4/MXFP8 (HF) | Apache 2.0 | Hugging Face |
-| thinkingmachines/Inkling-2-Mini | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-| unsloth/Inkling-2-Mini-GGUF | no disponible | no disponible | GGUF (incluye drafter DSpark Q8_0) | no disponible | Hugging Face |
-
-No se dispone de datos de rendimiento ni de contexto para establecer una comparacion cuantitativa con alternativas de la misma categoria.
+| Blackfrost-AI-Inkling-2-Mini-Derisked-GGUF | ~26,07B | no disponible | Apache 2.0 | GGUF (UD-Q4_K_XL) | Solo texto, optimizado para Loom/Strix Halo |
+| Blackfrost-AI/Inkling-2-Mini-Derisked | ~26,07B | no disponible | Apache 2.0 | BF16 + NVFP4/MXFP8 (HF) | Modelo base, incluye vision y MTP |
+| thinkingmachines/Inkling-2-Mini | no disponible | no disponible | no disponible | HF | Modelo upstream |
+| unsloth/Inkling-2-Mini-GGUF | no disponible | no disponible | no disponible | GGUF | Incluye drafter DSpark para decodificacion especulativa |
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles (`language: en`); no se documentan capacidades multilingues.
-- Excluye los tensores de vision y MTP del modelo original, por lo que no ofrece capacidades multimodales.
-- Requiere un runtime especifico (AMD Loom o un fork compatible con `inkling2_loop`); las builds estandar de llama.cpp y lemonade no cargan esta arquitectura.
-- El modelo base es una version "derisked" de un modelo previo; el autor remite a la model card del modelo base para notas de uso y seguridad, que no se detallan en esta ficha.
-- No se han publicado benchmarks que permitan evaluar la degradacion de calidad introducida por la cuantizacion mixta NVFP4/Q8_0.
-- Riesgo de alucinacion y sesgos: no disponible en la informacion proporcionada.
-- Licencia Apache 2.0 permite uso comercial, pero se recomienda revisar la model card del modelo base y del modelo upstream para condiciones adicionales.
-- El autor mantiene mas de 100 modelos gratuitos y solicita donaciones via Ko-fi; esto no afecta a la licencia, pero conviene tenerlo en cuenta para la sostenibilidad del repositorio.
+- Solo soporta ingles; no hay evidencia de capacidades multilingues.
+- No incluye tensores de vision ni de MTP: cualquier caso de uso multimodal queda fuera del alcance de este paquete.
+- La arquitectura `inkling2_loop` no es compatible con llama.cpp estandar ni con lemonade; el despliegue requiere Loom o un fork especifico.
+- En hrx-loom 0.3.x debe omitirse `--parameter_mode=preload` (solo valido en 0.2) y conviene usar el modo por defecto o `file` en lugar de `direct` si aparecen errores de alineacion DMA de 512 bytes.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible; se remite a la model card del modelo base derisked.
+- Licencia Apache 2.0: permite uso comercial con atribucion, pero el autor recomienda revisar las notas de seguridad y uso del modelo base.
+- El modelo base se denomina "derisked", pero no se detalla en la informacion proporcionada que riesgos concretos se mitigaron.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/johnlockejrr/Blackfrost-AI-Inkling-2-Mini-Derisked-GGUF
-- Modelo base (derisked): https://huggingface.co/Blackfrost-AI/Inkling-2-Mini-Derisked
+- Repositorio GGUF: https://huggingface.co/johnlockejrr/Blackfrost-AI-Inkling-2-Mini-Derisked-GGUF
+- Modelo base derisked: https://huggingface.co/Blackfrost-AI/Inkling-2-Mini-Derisked
 - Modelo upstream: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Paquete Loom complementario: https://huggingface.co/johnlockejrr/Blackfrost-AI-Inkling-2-Mini-Derisked-loom
-- Referencia de layout UD-Q4_K_XL: https://huggingface.co/loom-fun/unsloth-Inkling-2-Mini-loom
-- Drafter DSpark (decodificacion especulativa): https://huggingface.co/unsloth/Inkling-2-Mini-GGUF
-- Apoyo al autor: https://ko-fi.com/johnlockejrr
+- Companion card Loom: https://huggingface.co/johnlockejrr/Blackfrost-AI-Inkling-2-Mini-Derisked-loom
+- Pack Loom de referencia: https://huggingface.co/loom-fun/unsloth-Inkling-2-Mini-loom
+- GGUF de Unsloth (drafter DSpark): https://huggingface.co/unsloth/Inkling-2-Mini-GGUF
+- Apoyo al autor (Ko-fi): https://ko-fi.com/johnlockejrr

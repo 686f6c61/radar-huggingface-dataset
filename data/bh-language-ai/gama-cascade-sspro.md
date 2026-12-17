@@ -2,107 +2,112 @@
 
 ## Resumen
 
-GAMA Cascade es un sistema de composición de modelos orientado a GUI grounding y computer use, publicado por BH-Language-AI. No se trata de un modelo monolítico entrenado desde cero, sino de una cascada de decisión que orquesta tres modelos base: Qwen3.5-27B (con un adaptador LoRA propio de rango 64 entrenado durante 320 pasos), Indeed-UI-32B y KV-Ground-8B, junto con un juez de 32B para Set-of-Mark (SoM). El objetivo es localizar el elemento de interfaz correcto (texto o icono) a partir de una instrucción en lenguaje natural y una captura de pantalla.
+GAMA Cascade (repositorio `BH-Language-AI/gama-cascade-sspro`) es un sistema de *computer-use* y *GUI grounding* desarrollado por BH-Language-AI que combina tres modelos de grounding visual con una regla de decisión en cascada. El objetivo es localizar el punto exacto (clic) sobre una captura de pantalla a partir de una instrucción en lenguaje natural, una tarea crítica para agentes que operan interfaces gráficas. Es relevante porque demuestra que una composición bien diseñada de modelos abiertos puede superar a los modelos individuales en el benchmark ScreenSpot-Pro.
 
-El sistema se evaluó sobre ScreenSpot-Pro, el benchmark de referencia para grounding en pantallas de alta resolución, alcanzando un 85,71 % de precisión media (92,9 % en texto, 74,0 % en iconos) sobre 1.581 anotaciones con cero fallos de parseo. La entrada `GAMA-Cascade` figura en el leaderboard oficial del benchmark. La relevancia actual reside en que demuestra que una arquitectura de composición con puertas de desacuerdo y verificación por logprobs puede superar a modelos individuales más grandes sin reentrenamiento masivo.
+El repositorio **no contiene pesos** (0 B de modelo): es un informe de medición con predicciones por ítem, reglas de decisión y scripts de verificación. Los pesos reales residen en tres repositorios separados: `BH-Language-AI/lumi-vl-27b-cua` (LoRA de 27B sobre Qwen3.5-27B, Apache-2.0), `intelligence-indeed/Indeed-UI-32B` (Apache-2.0) y `vocaela/KV-Ground-8B-BaseGuiOwl1.5-0315` (CC-BY-NC-SA, sin uso comercial). El sistema reporta un 85,71 % de precisión media en ScreenSpot-Pro (1.581 ítems), con 92,9 % en texto y 74,0 % en iconos.
 
-La licencia del artefacto es Apache-2.0, pero la cascada incorpora un componente (KV-Ground-8B) bajo CC-BY-NC-SA, lo que condiciona el uso comercial del conjunto. Los idiomas declarados son bosnio, croata, serbio e inglés.
+La arquitectura subyacente es de tipo *image-text-to-text* basada en transformers, con modelos de la familia Qwen3.5 como base y una capa de orquestación (cascada con *gate* por desacuerdo, *Set-of-Mark* con juez de 32B y PACE basado en logprobs de los dígitos de coordenadas). Los idiomas declarados son bosnio, croata, serbio e inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cascada de decisión sobre transformers multimodales (image-text-to-text); base Qwen3.5-27B + LoRA r64, Indeed-UI-32B, KV-Ground-8B, juez SoM 32B |
-| Parametros totales | No disponible como cifra única; componentes de 27B, 32B y 8B |
+| Arquitectura | Transformer multimodal (image-text-to-text) con composición en cascada de tres modelos de grounding |
+| Parametros totales | No disponible como sistema único; componentes: 27B (LoRA sobre Qwen3.5-27B), 32B (Indeed-UI-32B) y 8B (KV-Ground-8B) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (evaluado en bf16) |
+| Tipos de cuantizacion | No disponible (las mediciones se hicieron en bf16) |
 | Idiomas soportados | bs, hr, sr, en |
-| Licencia | Apache-2.0 (con componente KV-Ground bajo CC-BY-NC-SA) |
-| Formato de pesos | No disponible (librería transformers; se mencionan predicciones JSON, no pesos publicados) |
+| Licencia | Apache-2.0 (repositorio); el componente KV-Ground-8B es CC-BY-NC-SA (sin uso comercial) |
+| Formato de pesos | El repositorio no contiene pesos (0 B); los checkpoints están en los repositorios de los modelos base |
 
 ## Arquitectura y entrenamiento
 
-La cascada aplica una política de decisión en cuatro niveles. Primero, el Qwen3.5-27B con LoRA propio evalúa cuatro recortes de la imagen (factores 1,0 / 0,70 / 0,50 / 0,35); si los cuatro coinciden dentro de 5/1000, se acepta su punto. En caso contrario, Indeed-UI-32B evalúa dos recortes (0,50 / 0,70) y, si coinciden dentro de 10/1000, se acepta su punto. Si tampoco, se recurre al fallback KV-Ground-8B. Por último, un mecanismo Set-of-Mark con juez de 32B marca puntos candidatos con insignias numeradas y líneas guía, y decide entre el punto del juez y el candidato previo según acuerdo (≤5/1000) o según la confianza PACE.
+El sistema no es un modelo monolítico, sino una **composición en cascada** de tres *grounders* públicos más una regla de decisión. La base principal es Qwen3.5-27B, sobre la que se aplica un LoRA (r64, 320 pasos) que constituye el modelo `lumi-vl-27b-cua`. Se combina con Indeed-UI-32B y con KV-Ground-8B (derivado de Qwen3.5-9B) como *fallback*. La regla de cascada incorpora tres mecanismos acumulativos: *gate* por autodesacuerdo entre crops (v5), Set-of-Mark con un juez de 32B (v6) y PACE, que usa la probabilidad logarítmica de los dígitos de las coordenadas predichas (v7).
 
-El adaptador LoRA (r64, 320 pasos) se entrenó sobre Qwen3.5-27B y aporta +0,57 pp sobre el modelo base con zoom (78,05 % frente a 77,48 %). La receta de zoom (recorte del 50 % con reescalado BICUBIC al tamaño original) aporta +6,3 pp frente a no aplicar zoom. PACE es una media ponderada del logprob de los dígitos de coordenadas, con peso creciente según el valor posicional (centenas > decenas > unidades), y alcanza un AUROC de 0,777 para predecir acierto sobre 400 muestras (correctas −0,50 frente a incorrectas −0,74). No se documentan datos de preentrenamiento propios ni etapas de RLHF/DPO; el sistema reutiliza modelos ya entrenados.
+El protocolo de evaluación usa el harness oficial `likaixin2000/ScreenSpot-Pro-GUI-Grounding` (ruta Qwen-VL), con 1.581 anotaciones (977 de texto, 604 de icono), preprocesado nativo `max_pixels=1e8`, `smart_resize(factor=32)`, decodificación greedy (`do_sample=False`, `enable_thinking=False`) y métrica `point-in-bbox` sin tolerancia. Se ejecutó en LUMI-G con 8× AMD MI250X (64 GB/GCD) en bf16. Una innovación destacable es la **receta de zoom**: recortar el 50 % de la imagen alrededor de la predicción inicial y redimensionar a resolución original (`resize_to_origin`), lo que aporta +6,3 pp frente a no redimensionar (+2,5 pp).
 
 ## Capacidades
 
-- GUI grounding: localización de elementos de interfaz (texto e iconos) a partir de instrucción y captura de pantalla.
-- Computer use (CUA): base para agentes que operan interfaces gráficas mediante clics coordinados.
-- Decodificación greedy con modo thinking desactivado (etiquetas think no empleadas en la evaluación).
-- Verificación de desacuerdo entre múltiples modelos y recortes como mecanismo de autoconfianza.
-- Set-of-Mark con juez de 32B para desambiguación de candidatos.
-- Confianza por logprobs de dígitos (PACE) para detectar coordenadas poco fiables.
-- Capacidades multilingües limitadas a bs, hr, sr, en.
-- No se documentan capacidades de tool calling, agentes multi-paso, audio ni generación de código.
+- Localización de puntos (clic) sobre capturas de pantalla a partir de instrucciones en lenguaje natural (*GUI grounding*).
+- *Computer-use* y operación de interfaces gráficas mediante predicción de coordenadas.
+- Razonamiento visual multimodal (entrada imagen + texto, salida de coordenadas).
+- Composición en cascada con mecanismos de confianza: *gate* por desacuerdo, Set-of-Mark y PACE.
+- Receta de zoom con recorte y redimensionado para aumentar la resolución efectiva.
+- Soporte multilingüe limitado a bosnio, croata, serbio e inglés.
+- Evaluación reproducible con predicciones por ítem y scripts de verificación.
+- No se declara soporte de *tool calling*, agentes multi-paso ni modos de razonamiento explícitos más allá de `enable_thinking=False` en la evaluación.
 
 ## Casos de uso
 
-- Automatización de pruebas de interfaz: la cascada localiza botones y campos por instrucción en lenguaje natural, permitiendo generar clics sintéticos en pipelines de QA sobre aplicaciones de escritorio.
-- Agentes de operación de escritorio: integrado como módulo de grounding en un agente CUA que traduce tareas de usuario en coordenadas de clic sobre capturas de pantalla de alta resolución.
-- Asistencia a accesibilidad: localización de controles de interfaz para usuarios que dictan acciones por voz, con la ventana de zoom compensando pantallas de alta densidad.
-- RPA sobre aplicaciones legacy: sustitución de selectores frágiles por grounding visual, útil cuando el DOM no es accesible o la app es una imagen.
-- Evaluación comparativa de modelos de grounding: la receta de zoom y el harness reproducible permiten medir modelos propios contra los cinco baselines publicados.
-- Investigación en composición de modelos: la puerta de desacuerdo y PACE sirven como referencia para diseñar sistemas de enrutado entre modelos con verificación de confianza.
-- Grounding multilingüe en bosnio, croata y serbio: aplicable a interfaces localizadas en esas lenguas, con el inglés como caso principal.
+- Automatización de pruebas de interfaz: el sistema localiza elementos (botones, iconos, campos) sobre capturas para generar clics en pipelines de QA de aplicaciones de escritorio y web, aprovechando la precisión en texto (92,9 %) e iconos (74,0 %).
+- Agentes RPA de escritorio: integrado en un agente que recibe una instrucción y debe pulsar el control correcto; la cascada con *fallback* de 8B reduce fallos cuando el modelo principal duda.
+- Asistencia a personas con discapacidad motriz: traducción de instrucciones en lenguaje natural a coordenadas de clic sobre la pantalla, con la receta de zoom para objetivos pequeños.
+- Análisis de accesibilidad de interfaces: detección y localización de controles para auditar si son identificables por instrucción textual.
+- Generación de datasets de grounding: uso del sistema para etiquetar automáticamente pares instrucción-coordenada sobre capturas nuevas, con verificación mediante los scripts publicados.
+- Evaluación comparativa de modelos de grounding: el repositorio sirve como banco de pruebas reproducible (harness, predicciones y reglas) para medir modelos propios frente a los públicos en ScreenSpot-Pro.
+- Operación de aplicaciones heredadas sin API: clics guiados por descripción textual donde no existe integración programática.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre ScreenSpot-Pro (1.581 anotaciones: 977 texto, 604 icono), métrica point-in-bbox inclusiva sin tolerancia, greedy, sin thinking.
+Resultados en ScreenSpot-Pro (1.581 ítems, harness oficial, greedy, sin tolerancia):
 
-| Modelo / version | avg | text | icon |
+| Modelo / versión | avg | text | icon |
 |---|---|---|---|
-| GAMA Cascade v7 | 85,71 % | 92,9 % | 74,0 % |
-| GAMA Cascade v6 | 85,58 % | 92,7 % | 74,0 % |
-| GAMA Cascade v5 | 84,63 % | 91,4 % | 73,7 % |
-| Indeed-UI-32B + zoom 50 % (medición propia) | 82,61 % | no disponible | no disponible |
-| GUI-Owl-1.5-32B + zoom 50 % (medición propia) | 81,09 % | no disponible | no disponible |
-| Indeed-UI-8B + zoom 50 % (medición propia) | 80,33 % | no disponible | no disponible |
-| KV-Ground-8B + zoom 50 % (medición propia) | 80,20 % | no disponible | no disponible |
 | Qwen3.5-27B stock + zoom 50 % | 77,48 % | 86,49 % | 62,91 % |
-| Qwen3.5-27B + LoRA propio (r64, 320 pasos) | 78,05 % | 87,10 % | 63,41 % |
+| + LoRA propio (r64, 320 pasos) | 78,05 % | 87,10 % | 63,41 % |
 | Qwen3.5-27B stock sin zoom | 71,73 % | 83,01 % | 53,48 % |
+| GAMA Cascade v5 | 84,63 % | 91,4 % | 73,7 % |
+| GAMA Cascade v6 | 85,58 % | 92,7 % | 74,0 % |
+| **GAMA Cascade v7** | **85,71 %** | **92,9 %** | **74,0 %** |
 
-Split-half ×20 sobre v7: media 86,00 %, mínimo 84,83 %; v7 ≥ v6 en 20/20 particiones. Distribución de la fuente de decisión en v7: 834 items por el 27B propio (4 recortes de acuerdo), 331 por Indeed-32B (2 recortes), 282 por SoM con acuerdo del 32B, 100 por fallback KV-Ground-8B y 34 por SoM tras caída de PACE. El autor declara explícitamente que no reclama el primer puesto ni un récord mundial, ya que la diferencia con las cifras públicas (85,1 / 85,33) cae dentro del intervalo de confianza.
+Reproducciones de modelos públicos con el mismo harness:
+
+| Modelo | Publicado | Medición propia | Δ |
+|---|---|---|---|
+| Indeed-UI-32B + zoom 50 % | 82,7 % | 82,61 % | −0,09 |
+| Indeed-UI-8B + zoom 50 % | 81,0 % | 80,33 % | −0,67 |
+| KV-Ground-8B + zoom 50 % | 80,5 % | 80,20 % | −0,30 |
+| GUI-Owl-1.5-32B + zoom 50 % | 80,3 % | 80,86 % (corregido a 81,09 %) | +0,56 |
+| Qwen3.5-27B stock + zoom 50 % | — | 77,48 % | — |
+
+Validación *split-half* ×20: v7 con media 86,00 % y mínimo 84,83 %; v6 con media 85,85 % y mínimo 84,70 %; v7 ≥ v6 en 20/20 particiones. Distribución de la fuente de decisión en v7: 834 ítems por el 27B propio (4 crops de acuerdo), 331 por Indeed-32B (2 crops de acuerdo), 282 por SoM (juez 32B), 100 por *fallback* KV-Ground-8B y 34 por SoM tras caída de PACE. La entrada `GAMA-Cascade` figura en el leaderboard oficial con avg 0,85705, text 0,92938 e icon 0,74007.
 
 ## Requisitos de hardware
 
-- Evaluación realizada en LUMI-G con 8× AMD MI250X (64 GB por GCD) en bf16.
-- VRAM estimada: no disponible de forma agregada; los componentes de 27B y 32B en bf16 requieren del orden de 54-64 GB cada uno, y el de 8B en torno a 16 GB, por lo que la cascada completa no cabe en una GPU de consumo.
-- GPU recomendadas: A100 80 GB, H100 80 GB o MI250X para los componentes de 27B/32B; el fallback de 8B puede ejecutarse en RTX 4090 (24 GB) con cuantización.
-- No cabe en GPU de consumo en su configuración completa; solo el componente de 8B es viable en consumer.
-- Opciones de despliegue: transformers con el harness oficial `likaixin2000/ScreenSpot-Pro-GUI-Grounding` (ruta Qwen-VL); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; la cascada implica múltiples pasadas (hasta 4 recortes del 27B, 2 del 32B y el juez SoM), lo que multiplica el coste frente a una inferencia única.
+- VRAM estimada: no disponible de forma explícita; las mediciones se hicieron en bf16 sobre 8× AMD MI250X (64 GB/GCD). Por tamaño de componentes, el 32B y el 27B requieren GPUs de centro de datos en bf16.
+- GPU recomendadas: AMD MI250X (usada en la evaluación); por tamaño, alternativas equivalentes como A100 80 GB o H100 para los componentes de 27B/32B.
+- GPU de consumo: no cabe en GPUs de consumo en bf16 para los componentes grandes; el componente de 8B podría ejecutarse en GPUs de gama alta con cuantización, aunque no se publican datos al respecto.
+- Opciones de despliegue: transformers (librería declarada); no se especifican vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | ScreenSpot-Pro (avg) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| GAMA Cascade v7 | 27B + 32B + 8B (composición) | No disponible | 85,71 % | Apache-2.0 + componente CC-BY-NC-SA | Pesos no publicados; predicciones y verify.py sí |
-| Indeed-UI-32B | 32B | No disponible | 82,61 % (medición propia) | Apache-2.0 | Hugging Face |
-| GUI-Owl-1.5-32B | 32B | No disponible | 81,09 % (medición propia) | Apache-2.0 | Hugging Face |
-| KV-Ground-8B | 8B | No disponible | 80,20 % (medición propia) | CC-BY-NC-SA | Hugging Face |
+| Modelo | Parámetros | ScreenSpot-Pro (avg) | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| GAMA Cascade v7 | 27B + 32B + 8B (composición) | 85,71 % | Apache-2.0 (con componente CC-BY-NC-SA) | Pesos en repos separados |
+| Indeed-UI-32B + zoom | 32B | 82,61 % (medido) | Apache-2.0 | Público |
+| KV-Ground-8B + zoom | 8B | 80,20 % (medido) | CC-BY-NC-SA | Público |
+| GUI-Owl-1.5-32B + zoom | 32B | 81,09 % (medido) | No disponible | Público |
+| Qwen3.5-27B stock + zoom | 27B | 77,48 % (medido) | No disponible | Público |
 
 ## Limitaciones y advertencias
 
-- Point-in-bbox no equivale a usabilidad: un punto dentro de la caja no garantiza que el clic produzca la acción correcta en la aplicación.
-- Los iconos son el punto débil: 74,0 % frente a 92,9 % en texto; toda la brecha se concentra ahí.
-- Licencia mixta: KV-Ground-8B es CC-BY-NC-SA, lo que restringe el uso comercial de la cascada completa pese a que el artefacto se declare Apache-2.0.
-- No se publican pesos del sistema ni del adaptador LoRA; solo predicciones y scripts de verificación.
-- Riesgo de alucinación de coordenadas mitigado parcialmente por PACE y la puerta de desacuerdo, pero no eliminado.
-- Idiomas limitados a bs, hr, sr, en; sin cobertura documentada de castellano.
-- El propio autor reconoce que la ventaja frente a las cifras públicas (85,1 / 85,33) está dentro del intervalo de confianza y que el mínimo split-half (84,83 %) queda por debajo.
-- El coste computacional de la cascada (múltiples pasadas de modelos de 27B y 32B) es elevado para producción en tiempo real.
-- Corrección documentada: la cifra previa de GUI-Owl (80,86 %) fue retirada y sustituida por 81,09 % al publicarse el fichero de predicciones.
+- El repositorio **no contiene pesos**: `from_pretrained()` no funciona; es un informe de evidencia.
+- El componente KV-Ground-8B tiene licencia CC-BY-NC-SA, lo que **impide el uso comercial** de la cascada completa tal como está compuesta.
+- El autor no reclama el puesto número uno ni récord mundial: la diferencia con los números publicados (85,1 / 85,33) está dentro del intervalo de confianza y el mínimo *split-half* (84,83 %) queda por debajo.
+- Riesgo de alucinación de coordenadas en interfaces densas o con iconos ambiguos (precisión en iconos del 74,0 % frente al 92,9 % en texto).
+- Idiomas limitados a bs, hr, sr y en; no se declara soporte de español.
+- Longitud de contexto y cuantizaciones no disponibles; las mediciones son en bf16 con hardware de centro de datos.
+- Los espejos (GitCode, CSDN) pueden estar desactualizados; la versión oficial es la de Hugging Face.
+- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica adopción aún nula.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/BH-Language-AI/gama-cascade-sspro
-- Leaderboard oficial ScreenSpot-Pro: https://gui-agent.github.io/grounding-leaderboard
-- Predicciones y herramientas de verificación: https://github.com/gamai-io/cua/tree/main/predictions
-- Harness de evaluación: https://github.com/likaixin2000/ScreenSpot-Pro-GUI-Grounding
-- Modelo base Qwen3.5-27B: https://huggingface.co/Qwen/Qwen3.5-27B
-- Modelo base Indeed-UI-32B: https://huggingface.co/intelligence-indeed/Indeed-UI-32B
-- Modelo base KV-Ground-8B: https://huggingface.co/vocaela/KV-Ground-8B-BaseGuiOwl1.5-0315
+- Repositorio Hugging Face: https://huggingface.co/BH-Language-AI/gama-cascade-sspro
+- Modelo LoRA 27B: https://huggingface.co/BH-Language-AI/lumi-vl-27b-cua
+- Modelo Indeed-UI-32B: https://huggingface.co/intelligence-indeed/Indeed-UI-32B
+- Modelo KV-Ground-8B: https://huggingface.co/vocaela/KV-Ground-8B-BaseGuiOwl1.5-0315
+- Leaderboard oficial de grounding: https://gui-agent.github.io/grounding-leaderboard
+- Predicciones y scripts: https://github.com/gamai-io/cua/tree/main/predictions
+- Harness de evaluación: `likaixin2000/ScreenSpot-Pro-GUI-Grounding`

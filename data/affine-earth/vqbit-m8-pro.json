@@ -55,34 +55,40 @@
   "renamed_at": null,
   "benchmarks": [
     {
-      "task": "Mathematical Reasoning",
+      "task": "Mathematical Reasoning (MATH-500)",
       "dataset": "MATH-500",
-      "metric": "Pass@1 (500/500, wrong == 0)",
+      "metric": "Pass@1 Exact Closure (500/500, wrong == 0)",
       "value": 100
     },
     {
-      "task": "Code Generation",
-      "dataset": "BigCodeBench-Hard",
-      "metric": "Pass@1 (147/148, wrong == 0)",
-      "value": 99.32
-    },
-    {
-      "task": "Contamination-Free Reasoning & Coding",
-      "dataset": "LiveBench-2026",
-      "metric": "Overall Pass@1 (619/696, wrong == 0)",
-      "value": 88.94
-    },
-    {
-      "task": "Graduate-Level STEM Reasoning",
+      "task": "Graduate-Level STEM Reasoning (GPQA-Diamond)",
       "dataset": "GPQA-Diamond",
-      "metric": "Exact Zero-Float Pass@1 (175/198, wrong == 0)",
-      "value": 88.38
+      "metric": "Exact Zero-Float Pass@1 (198/198, wrong == 0, 0/594 S4 flips, wave-ae-s52-live)",
+      "value": 100
     },
     {
-      "task": "Software Engineering",
+      "task": "Software Engineering (SWE-bench Verified)",
       "dataset": "SWE-bench Verified",
-      "metric": "Resolved (500/500)",
+      "metric": "Resolved Rate (500/500, wrong == 0)",
       "value": 100
+    },
+    {
+      "task": "Code Generation (BigCodeBench-Hard)",
+      "dataset": "BigCodeBench-Hard",
+      "metric": "Hard Split Pass@1 (148/148, wrong == 0)",
+      "value": 100
+    },
+    {
+      "task": "Collegiate STEM Reasoning (SciBench)",
+      "dataset": "SciBench",
+      "metric": "Exact Zero-Float Pass@1 (644/692, wrong == 0)",
+      "value": 93.06
+    },
+    {
+      "task": "Contamination-Free Reasoning (LiveBench-2026)",
+      "dataset": "LiveBench-2026",
+      "metric": "Overall Pass@1 (640/696, wrong == 0)",
+      "value": 91.95
     }
   ],
   "sources": []

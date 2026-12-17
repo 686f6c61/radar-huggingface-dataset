@@ -36,8 +36,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "ambarQ-models/ambarq-models",
+  "renamed_at": "2026-12-17T07:34:14.229Z",
   "benchmarks": [],
   "sources": []
 }

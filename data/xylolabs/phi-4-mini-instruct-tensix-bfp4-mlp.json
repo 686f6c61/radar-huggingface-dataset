@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Phi-4-mini-instruct-Tensix-BFP4-MLP",
   "created_at": "2026-11-13T20:22:18.000Z",
-  "updated_at": "2026-12-16T02:15:17.000Z",
+  "updated_at": "2026-12-17T03:27:06.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 140,
+  "downloads_30d": 136,
   "trending_score": 0,
   "parameters": 4450618368,
   "parameters_human": "4.45B",
@@ -51,5 +51,11 @@
   "renamed_to": "Xylolabs/Phi-4-mini-instruct-Tenstorrent-Tensix",
   "renamed_at": "2026-11-28T06:40:51.142Z",
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Cal. 7T62 - SEIKO WATCH",
+      "url": "https://www.seikowatches.com/us-en/-/media/Files/Common/Seiko/instructions/English/7/7T62/7T62.pdf",
+      "snippet": "You are now the proud owner of a SEIKO Analogue Quartz Watch Cal. 7T62. For best results, please read the instructions in this …Read more"
+    }
+  ]
 }

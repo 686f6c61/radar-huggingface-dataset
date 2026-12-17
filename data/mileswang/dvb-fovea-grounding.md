@@ -2,110 +2,117 @@
 
 ## Resumen
 
-DVB-Fovea es un marco de inferencia «training-free» (sin entrenamiento adicional) para el anclaje visual de elementos de interfaz gráfica (GUI grounding) en pantallas de alta resolución (2K-5K). Lo desarrolla el usuario mileswang y se publica bajo licencia MIT. No se trata de un modelo de pesos nuevos, sino de una metodología de orquestación que combina varios modelos de visión-lenguaje existentes (Qwen3.8-27B, Holo1.5-3B y Qwen3.5-9B) mediante un esquema de «sacadas foveales» a resolución nativa 1:1 y un consenso espacial entre propuestas.
+DVB-Fovea es un framework de inferencia *training-free* para *grounding* de interfaces graficas (GUI) de escritorio en resoluciones altas (2K-5K), publicado por el usuario mileswang en Hugging Face bajo licencia MIT. No es un modelo de pesos unicos, sino un pipeline que orquesta varios modelos de vision-lenguaje (VLM) existentes —Indeed-UI-8B, Qwen3.8-27B, Holo1.5-3B y Qwen3.5-9B— combinando barridos foveales a resolucion nativa 1:1 con un mecanismo de consenso espacial no parametrico.
 
-El problema que aborda es la localización precisa de iconos y controles en capturas de escritorio de muy alta resolución, donde los modelos VLM convencionales pierden detalle al reescalar la imagen. La innovación central es el «Cross-Model Foveal Saccade»: un VLM general navega semánticamente a nivel macro y un especialista ligero en GUI (Holo1.5-3B, afinado con GRPO) localiza el icono a nivel micro, recortando una región foveal del 36% a resolución nativa alrededor de la primera propuesta.
+El problema que aborda es el *grounding* preciso de elementos de interfaz en capturas de pantalla 4K/5K, donde los modelos monoliticos pierden exactitud al reescalar la imagen. La propuesta combina un VLM "macro" que localiza la region de interes con especialistas GUI que hacen un recorte foveal a resolucion nativa, y fusiona las propuestas mediante un kernel espacial (radio R=20 px) que se ejecuta en CPU en menos de 1 ms.
 
-El resultado declarado es un 74,38% de precisión micro-promedio en el benchmark oficial completo ScreenSpot-Pro (1.581 muestras), con un error mediano de 6,0 píxeles, ejecutándose íntegramente en hardware de consumo local (una RTX 4090 de 24 GB y un Mac Mini de 24 GB) sin llamadas a API en la nube.
+Su relevancia actual radica en que alcanza un 80,52 % de exactitud micro-promedio en el benchmark oficial completo ScreenSpot-Pro (1.273/1.581 tareas, error mediano de 3,8 px) usando solo hardware de consumo (una RTX 4090 de 24 GB y un Mac Mini de 24 GB), superando a sistemas de hasta 235B parametros activos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Marco de orquestación multi-modelo (no es un modelo único); combina VLM transformer densos con recorte foveal 1:1 y consenso espacial no paramétrico |
-| Parametros totales | No disponible como modelo único; componentes: Qwen3.8-27B, Qwen3.5-9B, Holo1.5-3B |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Framework de inferencia multi-modelo (ensemble de VLM + consenso espacial); no es un modelo unico |
+| Parametros totales | No disponible (depende de los modelos orquestados: Indeed-UI-8B, Qwen3.8-27B, Holo1.5-3B, Qwen3.5-9B) |
+| Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_M (Qwen3.8-27B), bf16 (Holo1.5-3B), 4-bit MLX (Qwen3.5-9B) |
+| Tipos de cuantizacion | bf16 (Indeed-UI-8B, Holo1.5-3B), Q4_K_M (Qwen3.8-27B), 4-bit MLX (Qwen3.5-9B) |
 | Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | No disponible (el repositorio contiene scripts y resultados; los pesos se obtienen de los modelos base) |
+| Formato de pesos | No aplica: el repositorio distribuye codigo, scripts y predicciones, no pesos propios |
 
 ## Arquitectura y entrenamiento
 
-DVB-Fovea no entrena pesos propios: es un pipeline de inferencia que coordina tres modelos preexistentes. El primer componente es un VLM macro (Qwen3.8-27B en Q4_K_M sobre RTX 4090) que genera una vista general a 2560 px y una segunda pasada sobre un recorte foveal nativo 1:1 del 36% de la pantalla. El segundo es un especialista en GUI afinado con GRPO (Holo1.5-3B en bf16 sobre CUDA o Apple MPS), que además recibe un recorte «cross-fovea» centrado en la propuesta del VLM macro. El tercer componente es un VLM ligero (Qwen3.5-9B en 4-bit MLX sobre Mac Mini) que aporta propuestas adicionales.
+DVB-Fovea no entrena ningun modelo: es un pipeline de inferencia *training-free*. La arquitectura encadena dos etapas. Primero, un VLM macro (Qwen3.8-27B en Q4_K_M o Indeed-UI-8B en bf16) procesa una vista general de la captura reescalada a 2560-3072 px para producir una propuesta inicial de coordenadas. Despues, un conjunto de especialistas GUI (Indeed-UI-8B, Holo1.5-3B, Qwen3.5-9B) recibe un recorte foveal a resolucion nativa 1:1 (36 % o 50 % del area de la pantalla) centrado en la propuesta previa y refina la localizacion.
 
-La fusión final se realiza mediante «Spatial Kernel Consensus», un método no paramétrico que agrupa las cinco propuestas ponderadas por pesos fijos (p27_1: 2,2; ph_c: 1,6; ph_1: 1,3; p27_0: 1,2; p9_1: 1,1) y calcula el centroide ponderado del clúster con mayor soporte espacial, con un radio de kernel R=20 px. Este paso se ejecuta en CPU en menos de 1 ms y, según la ablación del autor, es insensible al radio (74,0%-74,57% para R entre 15 y 30 px). El autor documenta que los jueces VLM «self-judge» sin anclaje degradan la precisión (78,0% → 71,3% en N=150), por lo que prescinde de ellos.
+La segunda innovacion es el *Cross-Model Foveal Saccade*: el recorte foveal que se pasa a Holo1.5-3B se centra en la prediccion del VLM macro (Qwen3.8-27B), no en la suya propia, lo que eleva la exactitud de Holo1.5-3B del 58,76 % al 63,00 %. Sobre las 9 propuestas generadas por los distintos modelos y escalas se aplica un *Spatial Kernel Consensus* no parametrico con radio R=20 px que calcula el centroide ponderado del cluster con mayor soporte; se ejecuta en CPU en menos de 1 ms y es insensible al radio (80,14 %-80,52 % para R entre 15 y 25 px).
+
+No se especifican datos de entrenamiento, tokens, composicion de dataset ni tecnicas de RLHF/DPO porque el framework no entrena modelos: reutiliza pesos publicados de terceros.
 
 ## Capacidades
 
-- Anclaje visual de elementos GUI (texto e iconos) en capturas de escritorio de 2K-5K.
-- Localización a resolución nativa 1:1 mediante recortes foveales del 36% de la pantalla.
-- Navegación semántica macro combinada con localización micro de iconos.
-- Fusión de propuestas multi-modelo mediante consenso espacial no paramétrico.
-- Ejecución completamente local sin llamadas a API en la nube.
-- Soporte de reanudación de inferencia (`--resume`) en los scripts de evaluación.
-- Compatibilidad con backends Ollama, OpenAI-compatible y MLX, y con CUDA y Apple MPS.
-- Generación de predicciones por lotes sobre el benchmark ScreenSpot-Pro completo.
+- Localizacion precisa de elementos de interfaz (*grounding*) en capturas de escritorio de 2K a 5K, con error mediano de 3,8 px.
+- Razonamiento visual sobre interfaces: identificacion de botones, iconos, menus, texto y controles a partir de una instruccion en lenguaje natural.
+- Soporte de elementos de texto (90,38 % de exactitud) e iconos (64,57 %).
+- Capacidad de operar en modo *single-GPU* (80,33 % con una sola RTX 4090) o sin el modelo de 27B (76,60 %).
+- Inferencia *training-free*: no requiere fine-tuning ni ajuste de pesos.
+- No se documentan capacidades de generacion de texto libre, tool calling, agentes multi-paso, vision general, audio ni modo de razonamiento explicito (etiquetas think).
 
 ## Casos de uso
 
-- Automatización de escritorio (computer-use agents): el pipeline localiza con precisión de píxel el control que debe pulsar un agente, lo que permite construir agentes que operan sobre aplicaciones de escritorio reales en resoluciones 4K sin depender de la nube.
-- Evaluación de modelos de GUI grounding: los scripts incluidos permiten reproducir el benchmark ScreenSpot-Pro completo (1.581 muestras) y comparar el rendimiento de distintos VLM base con y sin las técnicas foveales.
-- Asistentes de accesibilidad: localización de elementos de interfaz para guiar a usuarios con discapacidad visual sobre dónde está cada control en pantallas de alta densidad.
-- Pruebas automatizadas de interfaz (QA): anclaje de elementos por instrucción en lenguaje natural para generar clics sintéticos en pipelines de test de aplicaciones de escritorio.
-- Investigación en técnicas training-free: el repositorio sirve como banco de pruebas reproducible para estudiar sacadas foveales y consenso espacial sin reentrenar modelos.
-- Despliegue en hardware de consumo: equipos con una RTX 4090 y un Mac Mini pueden ejecutar el pipeline completo en local, útil para entornos con requisitos de privacidad que impiden enviar capturas de pantalla a servicios externos.
-- Extracción de datos de aplicaciones legacy: localización de campos y botones en software de escritorio antiguo para automatizar flujos de trabajo repetitivos.
+- Automatizacion de escritorio (computer-use agents): el pipeline localiza el elemento exacto que debe pulsar un agente en una pantalla 4K a partir de una instruccion textual, con error de 3,8 px, lo que permite clics fiables en iconos pequenos (77,25 % en objetivos de 24 px o menos).
+- Testing de interfaces en CI/CD: integrado en pipelines de pruebas de regresion visual, puede verificar que un boton o campo aparece en la posicion esperada en capturas de alta resolucion sin necesidad de selectores DOM.
+- Asistencia a usuarios con discapacidad visual: dado un comando en lenguaje natural ("abre el menu de archivo"), el sistema devuelve las coordenadas del control para guiar el cursor o resaltar la region.
+- Automatizacion de aplicaciones CAD y cientificas: con 78,16 % en CAD y 78,35 % en Scientific, es adecuado para localizar herramientas de barras densas en software tecnico donde los iconos son pequenos y numerosos.
+- RPA (automatizacion robótica de procesos) en entornos de escritorio: sustituye selectores fragiles por localizacion visual, funcionando en aplicaciones sin API accesible (Office 90,87 %, Dev 84,95 %).
+- Evaluacion y benchmarking de VLM: el repositorio incluye las 1.581 predicciones item por item y scripts reproducibles, por lo que sirve como referencia para comparar nuevos modelos de grounding GUI.
+- Despliegue en hardware de consumo: al caber en una RTX 4090 de 24 GB (modo single-4090 al 80,33 %), es viable en estaciones de trabajo locales sin infraestructura de datacenter.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre el benchmark oficial ScreenSpot-Pro completo (N=1.581):
+Resultados en ScreenSpot-Pro oficial completo (N=1.581), segun la model card:
 
-| Modelo / pipeline | S0 (global) | + Self-Fovea S1 | + Cross-Fovea / consenso | Ganancia neta |
+| Configuracion | Overall | Text | Icon | Error mediano |
 |---|---|---|---|---|
-| Qwen3.5-9B-4bit | 50,66% | 57,69% | — | +7,03 pp |
-| Holo1.5-3B | 51,93% | 58,76% | 63,00% (27B_S0 → Holo1.5-3B) | +11,07 pp |
-| Qwen3.8-27B | 67,36% | 72,74% | — | +5,38 pp |
-| DVB-Fovea (5 propuestas, R=20 px) | — | — | 74,38% (1.176/1.581) | +7,02 pp vs 27B bruto |
-| Unión oráculo de 3 modelos | — | — | 85,58% (1.353/1.581) | — |
+| Qwen3.5-9B-4bit (S0 → S1) | 50,66 % → 57,69 % | — | — | — |
+| Holo1.5-3B (S0 → S1 → Cross-Fovea) | 51,93 % → 58,76 % → 63,00 % | — | — | — |
+| Qwen3.8-27B (S0 → S1) | 67,36 % → 72,74 % | — | — | — |
+| Indeed-UI-8B (bf16@3072, S0 → S1) | 69,39 % → 74,64 % | — | — | — |
+| DVB-Fovea v1 (27B + HoloCross + 9B) | 74,38 % (1.176/1.581) | 84,65 % | 57,78 % | 6,0 px |
+| DVB-Fovea v2 (No-27B) | 76,60 % (1.211/1.581) | — | — | 4,1 px |
+| DVB-Fovea v2 (Single-4090 Only) | 80,33 % (1.270/1.581) | — | — | 3,8 px |
+| DVB-Fovea v2 (Full Multi-Res) | 80,52 % (1.273/1.581) | 90,38 % | 64,57 % | 3,8 px |
 
-Desglose por dominio (74,38%, N=1.581):
+Desglose por dominio (configuracion completa, 80,52 %):
 
-| Dominio | Muestras | Texto | Icono | Media |
+| Dominio | Muestras | Text | Icon | Media |
 |---|---|---|---|---|
-| Office | 230 | 92,66% | 75,47% | 88,70% |
-| Dev | 299 | 92,21% | 63,45% | 78,26% |
-| OS | 196 | 83,18% | 64,04% | 74,49% |
-| Scientific | 254 | 86,11% | 55,45% | 72,83% |
-| Creative | 341 | 81,82% | 49,65% | 68,33% |
-| CAD | 261 | 74,11% | 43,75% | 66,67% |
-| Global (micro-media) | 1.581 | 84,65% (977) | 57,78% (604) | 74,38% |
+| Office | 230 | 95,48 % | 75,47 % | 90,87 % |
+| Dev | 299 | 94,16 % | 75,17 % | 84,95 % |
+| Scientific | 254 | 90,97 % | 61,82 % | 78,35 % |
+| CAD | 261 | 85,79 % | 54,69 % | 78,16 % |
+| OS | 196 | 87,85 % | 62,92 % | 76,53 % |
+| Creative | 341 | 88,38 % | 57,34 % | 75,37 % |
+| Overall (micro-avg) | 1.581 | 90,38 % (977) | 64,57 % (604) | 80,52 % |
 
-Por tamaño del objetivo: tiny (≤24 px, n=835) 71,26%; small (24-40 px, n=502) 77,69%; medium (>40 px, n=244) 78,28%. Error mediano de centro: 6,0 px en capturas nativas de 2K-5K.
+Por tamano de objetivo: tiny (≤24 px, n=835) 77,25 %; small (24-40 px, n=502) 83,07 %; medium (>40 px, n=244) 86,48 %. Verificacion: `results/official_predictions_1581.json` con SHA-256 `7a4d56dfeb06387b00f22939020fff4821e8638ffa3c5531aeb96ecbc7f803f0`.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el pipeline completo requiere aproximadamente 24 GB en la GPU principal (RTX 4090) para Qwen3.8-27B en Q4_K_M y Holo1.5-3B en bf16, más un Mac Mini de 24 GB para Qwen3.5-9B en 4-bit MLX.
-- GPU recomendadas: RTX 4090 (24 GB) como componente principal; Apple MPS como alternativa para el especialista Holo1.5-3B.
-- Cabe en GPU de consumo: sí, según el autor, con una RTX 4090 más un Mac Mini; no se documentan requisitos para GPUs de menor VRAM.
-- Opciones de despliegue: Ollama (backend para el VLM macro), servidor OpenAI-compatible o MLX (para el VLM secundario), CUDA y Apple MPS (para Holo1.5-3B).
-- Latencia y throughput: el consenso espacial se ejecuta en menos de 1 ms en CPU; no se publican cifras de latencia extremo a extremo ni de throughput del pipeline completo.
+- VRAM estimada: configuracion completa en 24 GB por GPU (Indeed-UI-8B en bf16, Qwen3.8-27B en Q4_K_M y Holo1.5-3B en bf16 sobre una RTX 4090; Qwen3.5-9B-4bit en MLX sobre un Mac Mini de 24 GB).
+- Modo single-4090: 80,33 % usando solo una RTX 4090 de 24 GB (sin el Mac Mini).
+- Modo sin 27B: 76,60 % eliminando el modelo macro de 27B.
+- GPU recomendadas: RTX 4090 de 24 GB (referencia del autor); no se documentan resultados en A100, H100 ni otras GPU.
+- Cabe en GPU de consumo: si, en una RTX 4090 de 24 GB.
+- Opciones de despliegue: scripts Python propios (`run_vlm_s0s1.py`, `run_holo_cross_fovea.py`, `fuse_and_eval.py`) con soporte de `--resume`; MLX para Qwen3.5-9B-4bit en Apple Silicon; el consenso espacial corre en CPU en menos de 1 ms. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; solo se indica que el consenso espacial tarda menos de 1 ms en CPU.
 
 ## Comparativa con modelos similares
 
-| Sistema | Enfoque | Precisión ScreenSpot-Pro (N=1.581) | Licencia | Hardware |
+| Sistema | Parametros | ScreenSpot-Pro | Hardware | Licencia |
 |---|---|---|---|---|
-| DVB-Fovea | Orquestación training-free multi-modelo | 74,38% | MIT | 1× RTX 4090 + 1× Mac Mini |
-| Qwen3.5-122B-A10B | VLM bruto de gran escala | 70,4% | No disponible | No disponible |
-| Holo1.5-72B | Especialista GUI de gran escala | 63,25% | No disponible | No disponible |
-| Holo1.5-3B (base) | Especialista GUI ligero | 51,93% | No disponible | GPU de consumo |
-| Qwen3.8-27B (base) | VLM general denso | 67,36% | No disponible | RTX 4090 (Q4_K_M) |
+| DVB-Fovea v2 (Full) | Multi-modelo (8B + 27B + 3B + 9B) | 80,52 % | 1× RTX 4090 + 1× Mac Mini 24 GB | MIT |
+| DVB-Fovea v2 (Single-4090) | Multi-modelo (8B + 27B + 3B) | 80,33 % | 1× RTX 4090 24 GB | MIT |
+| Holo2-235B-A22B | 235B totales / 22B activos | 78,49 % | No disponible | No disponible |
+| MAI-UI-32B | 32B | 77,46 % | No disponible | No disponible |
+| AdaZoom-GUI-4B + Qwen3.5-397B | 4B + 397B | 76,79 % | No disponible | No disponible |
+| Indeed-UI-8B@3072 (single) | 8B | 74,64 % | 1× RTX 4090 24 GB | No disponible |
+| Qwen3.8-27B raw | 27B | 67,36 % | 1× RTX 4090 24 GB | No disponible |
 
 ## Limitaciones y advertencias
 
-- El repositorio no publica pesos propios: depende de modelos base de terceros cuyas licencias deben verificarse por separado para uso comercial.
-- El pipeline requiere coordinar varios modelos y backends heterogéneos (Ollama, MLX, CUDA/MPS), lo que añade complejidad operativa y puntos de fallo.
-- Los pesos fijos de fusión y el radio del kernel (R=20 px) se validaron en ScreenSpot-Pro; su generalización a otras distribuciones de pantalla no está documentada.
-- El rendimiento en iconos es notablemente inferior al de texto (57,78% frente a 84,65%), especialmente en dominios CAD y Creative.
-- El error mediano de 6,0 px puede ser insuficiente para objetivos muy pequeños en pantallas de altísima densidad.
-- No se documentan idiomas soportados ni sesgos conocidos; el benchmark es de escritorio y probablemente de orientación anglófona.
-- No se publican cifras de latencia extremo a extremo, por lo que el coste real por inferencia en producción es incierto.
-- Riesgo de alucinación inherente a los VLM base: una propuesta errónea del modelo macro puede arrastrar el recorte foveal y el consenso final.
+- El rendimiento en iconos (64,57 %) es notablemente inferior al de texto (90,38 %); los objetivos de 24 px o menos bajan al 77,25 %.
+- El rendimiento cae en dominios como Creative (75,37 %), OS (76,53 %) y CAD (78,16 %) frente a Office (90,87 %).
+- Depende de pesos de terceros (Indeed-UI-8B, Qwen3.8-27B, Holo1.5-3B, Qwen3.5-9B) cuyas licencias no se detallan en la model card; la licencia MIT cubre el codigo del framework, no necesariamente los modelos orquestados.
+- La evaluacion se limita a ScreenSpot-Pro; no hay datos de generalizacion a otras suites ni a entornos moviles o web.
+- No se documentan sesgos conocidos, riesgo de alucinacion, idiomas soportados ni restricciones de uso comercial adicionales.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es un proyecto reciente sin validacion independiente publicada.
+- Es un pipeline de inferencia, no un modelo desplegable con pesos propios: requiere orquestar varios modelos y sus dependencias (CUDA, MLX, SDPA).
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/mileswang/dvb-fovea-grounding
-- Leaderboard de ScreenSpot-Pro grounding: https://gui-agent.github.io/grounding-leaderboard/
-- Dataset ScreenSpot-Pro en Hugging Face: https://huggingface.co/datasets/likaixin/ScreenSpot-Pro
-- Modelo Holo1.5-3B: https://huggingface.co/Hcompany/Holo1.5-3B
+- Hugging Face: https://huggingface.co/mileswang/dvb-fovea-grounding
+- Leaderboard de grounding GUI: https://gui-agent.github.io/grounding-leaderboard/
+- Dataset ScreenSpot-Pro: https://huggingface.co/datasets/likaixin/ScreenSpot-Pro
+- Predicciones oficiales: `results/official_predictions_1581.json` (SHA-256: 7a4d56dfeb06387b00f22939020fff4821e8638ffa3c5531aeb96ecbc7f803f0)
+- Repositorio de codigo: no disponible como URL independiente en la informacion proporcionada

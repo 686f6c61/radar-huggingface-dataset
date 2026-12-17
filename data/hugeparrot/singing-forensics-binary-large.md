@@ -2,88 +2,83 @@
 
 ## Resumen
 
-R19 large binary research system es un sistema de verificación forense de audio orientado a la detección binaria de canto sintético frente a canto real. No se distribuye como un único checkpoint, sino como un ensamble heterogéneo congelado de varios expertos (tres cabezas MERT, codificadores base y un ancla Nes2Net-X-SeLU) combinados mediante un combinador de puntuaciones sin etiquetas. Lo publica el usuario hugeparrot en Hugging Face y está etiquetado explícitamente como material de investigación.
+El modelo `hugeparrot/singing-forensics-binary-large` (también referido como R19 large binary research system) es un sistema de clasificación binaria orientado a análisis forense de audio cantado, desarrollado por el usuario hugeparrot. No se trata de un único checkpoint, sino de un ensemble heterogéneo congelado combinado mediante un score combiner sin etiquetas. El sistema integra tres cabezales MERT, varios codificadores base y pesos de anclaje Nes2Net-X-SeLU, todo incluido en el repositorio de 5,3 GB.
 
-El sistema reporta un EER local de 1,6373 % sobre una vista de exclusión de 64.734 ensayos del conjunto CtrSVDD. El propio autor advierte que se trata de un resultado local adaptativo, no de un envío al servidor del reto ni de una afirmación de SOTA global, y que el método es transductivo (usa estadísticas de población del lote objetivo). El repositorio ocupa 5,3 GB e incluye los estados finales de los expertos, pero no checkpoints intermedios, audio de entrenamiento ni registros de predicción.
+El modelo está pensado para investigación en detección forense de canto (por ejemplo, distinguir audio cantado real frente a sintético o manipulado en el contexto del conjunto de datos CtrSVDD). Su relevancia radica en que reporta un EER local de 1,6373 % sobre una vista de exclusión de 64.734 ensayos, aunque el propio autor advierte que se trata de un resultado adaptativo local y transductivo, no de un envío al servidor del reto ni de una afirmación de SOTA global.
 
-La relevancia actual es acotada: interesa a equipos que trabajan en detección de deepfakes de voz y canto, forense de audio y evaluación anti-spoofing, no como modelo generativo. Su licencia restringe el uso a investigación y remite a términos de terceros para los componentes subyacentes.
+El acceso al código de composición final y a los cargadores de componentes requiere acceso al repositorio privado de GitHub del autor. La licencia es de uso exclusivamente investigador y está sujeta a términos de terceros.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Ensamble heterogéneo congelado (cabezas MERT, codificadores base, ancla Nes2Net-X-SeLU) con combinador de puntuaciones |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (tarea de audio, no de texto) |
-| Licencia | research-use-and-upstream-terms (other) |
-| Formato de pesos | no disponible (repo de 5,3 GB; incluye estados de expertos y pesos de ancla) |
+| Arquitectura | Ensemble heterogéneo congelado con score combiner sin etiquetas; incluye tres cabezales MERT, codificadores base y anclaje Nes2Net-X-SeLU |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de audio, no de texto) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible (modelo de audio, no de texto) |
+| Licencia | research-use-and-upstream-terms (uso exclusivo en investigación, con términos de terceros) |
+| Formato de pesos | estados de expertos y pesos de anclaje incluidos en el repositorio (formato exacto no disponible) |
 
 ## Arquitectura y entrenamiento
 
-El sistema no es un transformer único entrenado de extremo a extremo, sino una composición de expertos congelados. La model card menciona tres cabezas MERT (familia de modelos de representación de audio musical), codificadores base y un ancla Nes2Net-X-SeLU, todos ellos estados finales incluidos en el repositorio. La decisión final se toma con un combinador de puntuaciones sin etiquetas que agrega los flujos de puntuación de cada experto.
+El sistema es un ensemble heterogéneo congelado que combina varios expertos: tres cabezales MERT, codificadores base y un anclaje Nes2Net-X-SeLU. La decisión final se obtiene mediante un score combiner sin etiquetas que opera sobre las puntuaciones de los componentes. El repositorio incluye todos los estados finales de los expertos necesarios, pero no incluye optimizadores, checkpoints intermedios, candidatos de desarrollo, audio del conjunto de datos ni registros de predicciones.
 
-El punto crítico del diseño es que la inferencia es transductiva: R19 utiliza estadísticas de población del lote objetivo (target-batch population statistics) para combinar puntuaciones, lo que significa que el resultado depende del conjunto de audio evaluado en conjunto y no solo de cada muestra por separado. Además, el experimento registrado fusionó un flujo de puntuación de ancla publicado por el propio autor, y la model card reconoce que no se ha establecido la equivalencia entre ese flujo y el audio crudo procesado con los pesos de ancla liberados. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo ajuste fino con RLHF o DPO.
+El entrenamiento y la evaluación se realizaron en el contexto del reto CtrSVDD. El autor indica que el sistema emplea estadísticas poblacionales del lote objetivo y es transductivo, y que se inspeccionaron resultados de pruebas anteriores, por lo que el intervalo de bootstrap posterior a la selección es nominal. Además, la fusión experimental reutilizó el flujo de puntuaciones de anclaje publicado por el autor, y no se ha establecido equivalencia con audio crudo nuevo para ese flujo. No se dispone de información sobre número de tokens, composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Clasificación binaria de audio de canto: distingue canto sintético (generado) de canto real en el marco de la tarea CtrSVDD.
-- Detección forense de audio: orientada a escenarios de verificación de autenticidad de grabaciones musicales.
-- Combinación de múltiples expertos de representación de audio (MERT y Nes2Net-X-SeLU) para producir una puntuación final.
-- Operación por lotes: el combinador requiere estadísticas de población del lote, por lo que el diseño está pensado para evaluación conjunta de conjuntos de audio.
-- No se documentan capacidades de generación de texto, código, matemáticas, visión, tool calling, agentes ni multilingüismo.
+- Clasificación binaria de audio cantado en contexto forense (detección de audio cantado real frente a sintético o manipulado).
+- Procesamiento de audio mediante cabezales MERT y codificadores base.
+- Combinación de puntuaciones de múltiples expertos mediante un score combiner sin etiquetas.
+- Operación transductiva utilizando estadísticas poblacionales del lote objetivo.
+- No se dispone de información sobre soporte de tool calling, agentes, razonamiento multi-paso, capacidades multilingües ni modos especiales como thinking o visión.
 
 ## Casos de uso
 
-- Evaluación de sistemas anti-spoofing en investigación: usar el ensamble como referencia para medir la dificultad de detectar canto sintético en un corpus propio, siempre que se respete la licencia de investigación.
-- Auditoría de datasets musicales: aplicar el sistema por lotes para señalar posibles pistas sintéticas en una colección antes de su publicación o entrenamiento.
-- Estudio de métodos transductivos: analizar cómo las estadísticas de población del lote afectan al EER en tareas de detección binaria de audio.
-- Reproducción de experimentos de forense de audio: comparar el EER local reportado (1,6373 % sobre 64.734 ensayos) con resultados propios bajo la misma vista de exclusión.
-- Detección de contenido generado en plataformas de música: como componente de un pipeline de moderación que marque candidatos para revisión humana, no como decisor automático.
-- Investigación sobre fusión de puntuaciones: estudiar el combinador sin etiquetas y el peso del ancla Nes2Net-X-SeLU en el rendimiento global del ensamble.
+- Detección forense de canto sintético en investigación académica: el ensemble combina varios expertos (MERT, Nes2Net-X-SeLU) para clasificar audio cantado, adecuado para estudios de detección de deepfakes musicales dentro del marco del reto CtrSVDD.
+- Evaluación de sistemas de detección de audio manipulado: el modelo sirve como referencia para comparar metodologías de detección binaria sobre vistas de exclusión con decenas de miles de ensayos.
+- Investigación en combinación de puntuaciones sin etiquetas: el score combiner permite estudiar técnicas de fusión de expertos congelados sin necesidad de etiquetas en el lote objetivo.
+- Análisis de audio en pipelines de verificación de autenticidad: puede integrarse como componente de clasificación binaria en flujos de verificación de contenido musical, siempre que se respete la licencia de investigación.
+- Reproducción de experimentos académicos: el repositorio incluye los estados finales de los expertos y los pesos de anclaje, lo que permite reproducir la composición final descrita en el manifiesto.
+- Estudio de robustez transductiva: el uso de estadísticas poblacionales del lote objetivo lo hace adecuado para investigar el comportamiento de sistemas transductivos en escenarios de evaluación por lotes.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Contexto |
+| Métrica | Valor | Condiciones |
 |---|---|---|
-| EER local | 1,6373047904 % | Vista de exclusión de 64.734 ensayos de CtrSVDD, resultado local adaptativo |
-| Comparación con 1,57 % | No supera de forma demostrada | El autor indica que no hay evidencia de batir 1,57 % bajo un setup de entrenamiento completo idéntico |
+| EER local | 1,6373047904 % | Vista de exclusión de 64.734 ensayos del conjunto CtrSVDD; resultado adaptativo local, transductivo, no es envío al servidor del reto |
 
-No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de texto, ya que el modelo no es de lenguaje. El único dato numérico es el EER citado, con las salvedades metodológicas indicadas por el autor.
+El autor advierte explícitamente que este resultado no constituye una afirmación de SOTA global ni evidencia de superar el 1,57 % bajo un esquema de entrenamiento completo idéntico. No se han publicado otros resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio de 5,3 GB sugiere que los pesos caben en GPUs de consumo con suficiente memoria, pero no se documenta el pico de memoria en ejecución.
-- GPU recomendadas: no disponible. Por el tamaño del ensamble, una GPU con al menos 8-16 GB de VRAM es un punto de partida razonable, pero no está confirmado por el autor.
-- Cabe en GPU de consumo: probablemente sí en modelos con 12 GB o más, sin dato oficial.
-- Opciones de despliegue: no disponible. La model card remite a un repositorio privado de GitHub para el código de composición y los cargadores de componentes, por lo que no hay integración documentada con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; el repositorio ocupa 5,3 GB en disco, pero no se especifica el consumo de memoria en inferencia.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: no disponible; el código de composición final y los cargadores de componentes están en un repositorio privado de GitHub con acceso restringido al propietario.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| R19 large binary research system | Ensamble forense de audio | no disponible | EER local 1,6373 % (CtrSVDD, vista de exclusión) | research-use-and-upstream-terms | Hugging Face, código en repo privado |
-| Alternativas de detección anti-spoofing de canto | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone en la información proporcionada de modelos comparables con datos verificables de parámetros, contexto o rendimiento bajo la misma métrica. La comparación con el 1,57 % citado por el autor no es válida como comparativa de modelos, ya que corresponde a un setup de entrenamiento distinto.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. El autor menciona un resultado de referencia del 1,57 % en el contexto del reto CtrSVDD, pero no identifica el sistema que lo obtuvo ni ofrece una comparativa estructurada.
 
 ## Limitaciones y advertencias
 
-- Resultado local adaptativo: el EER de 1,6373 % no es un envío al servidor del reto ni una afirmación de SOTA global.
-- Inferencia transductiva: el combinador usa estadísticas de población del lote objetivo, por lo que el rendimiento puede degradarse si se evalúan muestras individuales o lotes de composición distinta.
-- Equivalencia no establecida: no se ha demostrado que el audio crudo procesado con los pesos de ancla liberados reproduzca el flujo de puntuación del autor original.
-- Métrica no transferible: el autor advierte que la métrica no debe asignarse silenciosamente a otro recorte, dataset o API en línea.
-- Licencia restrictiva: uso limitado a investigación y sujeto a términos de terceros de los componentes upstream; no se autoriza uso comercial sin revisar dichos términos.
-- Código no público: la composición final y los cargadores están en un repositorio privado de GitHub, lo que dificulta la reproducibilidad independiente.
-- Sin datos de sesgo, alucinación o cobertura lingüística: al ser un clasificador de audio, estos riesgos se traducen en falsos positivos y falsos negativos sobre canto real o sintético, sin información publicada sobre su tasa en dominios distintos a CtrSVDD.
-- Sin benchmarks de texto ni capacidades generativas: no debe evaluarse con métricas de LLM.
+- El resultado de EER (1,6373 %) es un resultado adaptativo local y transductivo, no una sumisión al servidor del reto ni una afirmación de SOTA global.
+- El sistema utiliza estadísticas poblacionales del lote objetivo (target-batch population statistics), lo que implica dependencia del lote de evaluación.
+- Se inspeccionaron resultados de pruebas anteriores, por lo que el intervalo de bootstrap posterior a la selección es nominal.
+- La fusión experimental reutilizó el flujo de puntuaciones de anclaje del autor; no se ha establecido equivalencia con audio crudo nuevo para ese flujo.
+- La métrica no debe asignarse silenciosamente a un recorte, conjunto de datos o API en línea diferente.
+- La licencia es de uso exclusivo en investigación y está sujeta a términos de terceros (THIRD_PARTY_TERMS.md); no se permite uso comercial sin verificación adicional.
+- El código de composición final y los cargadores de componentes están en un repositorio privado de GitHub con acceso restringido al propietario, lo que limita la reproducibilidad pública.
+- No se dispone de información sobre sesgos, riesgo de alucinación (en el sentido de clasificación errónea), limitaciones de idioma o de contexto, ya que es un modelo de audio.
+- El repositorio no incluye optimizadores, checkpoints intermedios, candidatos de desarrollo, audio del conjunto de datos ni registros de predicciones.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/hugeparrot/singing-forensics-binary-large
+- Hugging Face: https://huggingface.co/hugeparrot/singing-forensics-binary-large
 - Términos de terceros: https://huggingface.co/hugeparrot/singing-forensics-binary-large/blob/main/Singing_Forensics/THIRD_PARTY_TERMS.md
-- Repositorio de código: privado, no enlazado en la información disponible
-- Paper, blog o demo: no disponible
+- Conjunto de datos de evaluación: https://huggingface.co/datasets/hugeparrot/singing-forensics-evaluation
+- Repositorio de código (privado, requiere acceso del propietario): https://github.com/SuperParrot/Singing_Forensics

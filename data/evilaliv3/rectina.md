@@ -2,109 +2,113 @@
 
 ## Resumen
 
-Rectina es un modelo de detección de tinta diseñado para leer los papiros carbonizados de Herculano a partir de tomografías de rayos X (X-ray CT). Lo desarrolla evilaliv3 en el marco del Vesuvius Challenge y resuelve un problema muy concreto: dado un volumen de superficie segmentado, asignar a cada píxel de esa superficie una puntuación de tinta. Se publica como dos checkpoints independientes, Rectina m1 y Rectina m2, que se comparan respectivamente con los lectores de referencia Reader v2 y Reader v3 del desafío.
+Rectina es un conjunto de cuatro checkpoints de deteccion de tinta (ink detection) desarrollados por evilaliv3 para el Vesuvius Challenge, la iniciativa de lectura de los papiros carbonizados de Herculano mediante tomografia computerizada de rayos X. El modelo resuelve un problema concreto: dado un volumen de superficie renderizado a lo largo de la normal de una superficie tifxyz, asignar a cada pixel de superficie una puntuacion float32 entre 0 y 1 que indique si porta tinta. Los lectores de referencia del ecosistema son Reader v2 y Reader v3, y Rectina se presenta como una alternativa con mejoras medibles de AUC en la mayoria de unidades de evaluacion.
 
-La arquitectura es una U-Net 3D tridimensional con tallo (stem) 2D, identificada en la configuración embebida como `vesuvius_unet_3d_stem_2d`, que opera sobre recortes de 17 × P × P píxeles. Rectina m1 trabaja con parches de 128 píxeles y Rectina m2 con parches de 384 píxeles. No es un modelo de lenguaje: no genera texto ni código, sino mapas de puntuación float32 entre 0 y 1 por píxel de superficie.
+La familia se organiza en dos pares: Rectina m1 (checkpoint tras el primer paso de entrenamiento) y Rectina m2 (tras dos pasos adicionales), comparados respectivamente con Reader v2 y Reader v3; y una segunda familia reconstruida, Rectina m3 (al final de la etapa 2) y Rectina m4 (al final de las etapas 3 y 4), entrenada desde cero con la rama principal de villa y renders bicubicos. La arquitectura es una U-Net 3D con stem 2D (vesuvius_unet_3d_stem_2d) que opera sobre recortes de 17 x P x P pixeles, con P = 128 para m1 y P = 384 para m2.
 
-Su relevancia es acotada pero real: en las 14 unidades de evaluación, Rectina m1 supera a Reader v2 en 12 de 14 (diferencia media de AUC +0,0192) y Rectina m2 supera a Reader v3 en 11 de 14 (+0,0104). Son mejoras modestas pero medidas sobre datos abiertos del Vesuvius Challenge, un dominio donde cada décima de AUC cuenta para recuperar texto legible de papiros que no se pueden abrir físicamente.
+El interes actual radica en que el Vesuvius Challenge publica datos abiertos y los lectores de tinta son el cuello de botella para reconstruir texto legible en papiros que no pueden abrirse fisicamente. Rectina se distribuye con licencia MIT y pesos PyTorch con configuracion embebida, lo que facilita su reproduccion con el codigo ink_detection de villa.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | U-Net 3D con tallo 2D (`vesuvius_unet_3d_stem_2d`), recorte 17 × P × P |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; entrada de parche de 128 px (m1) y 384 px (m2) |
-| Tipos de cuantización | no disponible (checkpoints PyTorch en float32) |
-| Idiomas soportados | no aplica (modelo de visión, no lingüístico) |
-| Licencia | CC BY-NC 4.0 (pesos y model card), MIT (código de la receta), sujeta a los términos de datos de scrollprize.org |
-| Formato de pesos | checkpoints PyTorch (.pt) con configuración embebida |
-| Tamaño del repositorio | 1,7 GB |
-| Salida | puntuación float32 entre 0 y 1 por píxel de superficie (no calibrada) |
+| Arquitectura | U-Net 3D con stem 2D (vesuvius_unet_3d_stem_2d), recorte de entrada 17 x P x P |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision 3D, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (pesos PyTorch en precision de entrenamiento) |
+| Idiomas soportados | no disponible (modelo de imagen, no de texto) |
+| Licencia | MIT |
+| Formato de pesos | checkpoint PyTorch con configuracion embebida |
+| Tamano del repo | 1.7 GB (cuatro checkpoints, figuras y tarjetas) |
+| Tamano de parche | 128 px (m1), 384 px (m2); m3 y m4 no disponible |
+| Salida | score float32 entre 0 y 1 por pixel de superficie (no calibrado) |
+| Fecha de creacion | 2026-10-31 |
+| Ultima actualizacion | 2026-12-13 |
 
 ## Arquitectura y entrenamiento
 
-Rectina es una U-Net tridimensional con tallo 2D que procesa un volumen de superficie renderizado a lo largo de la normal de una superficie `tifxyz`. La entrada es un recorte de 17 × P × P, donde la primera dimensión corresponde a la profundidad del volumen renderizado y P al tamaño del parche en el plano de la superficie. La salida es un mapa de puntuaciones de tinta por píxel. Los checkpoints incluyen la configuración que reconstruye la arquitectura mediante el código `ink_detection` del proyecto `villa`.
+Rectina emplea una U-Net 3D con stem 2D que procesa recortes de 17 x P x P pixeles extraidos de un volumen de superficie renderizado a lo largo de la normal de una superficie tifxyz. La configuracion embebida en cada checkpoint permite reconstruir la arquitectura sin ficheros externos, y la inferencia se realiza con el codigo ink_detection del proyecto villa. La salida es un mapa de scores float32 por pixel de superficie; los valores ordenan pixeles pero no son probabilidades calibradas, advertencia que el propio README de Reader v3 tambien hace explicita.
 
-El entrenamiento usa datos abiertos del Vesuvius Challenge. Rectina m1 corresponde al primer paso (s1) de la receta: lotes de 64 parches extraídos de ocho rollos con cuotas por rollo (0139: 12, 1667: 8, Paris4: 6, 0814: 7, 0009B: 8, 0343P: 5, 0500P2: 7, 0172: 11), sobre el conjunto de etiquetas `43965c9d120c` de 103 unidades (74 con etiquetas trasladadas entre resoluciones de escaneo y colocadas con una transformación y desplazamiento registrados, 5 unidades nativas con desplazamiento medido y 24 unidades compuestas). Rectina m2 continúa desde el checkpoint de m1 durante dos pasos adicionales cuyas cuotas por rollo no figuran en la tabla publicada de la receta. No se documentan en la información disponible detalles sobre función de pérdida, aumentos de datos ni regularización.
+El entrenamiento de m1 y m2 usa datos abiertos del Vesuvius Challenge. El primer paso (s1) muestrea lotes de 64 parches de ocho rollos con cuotas por rollo: 0139 (12), 1667 (8), Paris4 (6), 0814 (7), 0009B (8), 0343P (5), 0500P2 (7) y 0172 (11), sobre el conjunto de etiquetas 43965c9d120c de 103 unidades (74 con etiquetas desplazadas entre resoluciones de escaneo y colocadas con transformacion y offset registrados, 5 unidades nativas con desplazamiento medido y 24 unidades compuestas). Rectina m1 es el checkpoint de ese paso y m2 continua desde m1 durante dos pasos adicionales cuyas cuotas por rollo no aparecen en la tabla publicada de la receta. La familia m3/m4 se entreno de nuevo con la rama principal de villa, renders bicubicos de las superficies de entrenamiento, limite de revisitacion del muestreador y las etapas s1, ft116k y s2 para m3, seguidas de s3 y s4 para m4. Cada modelo es una unica ejecucion con una sola semilla.
 
 ## Capacidades
 
-- Detección de tinta píxel a píxel sobre volúmenes de superficie segmentados de papiros carbonizados.
-- Salida de puntuaciones float32 entre 0 y 1 por píxel de superficie, útiles para ordenar y priorizar regiones candidatas.
-- Lectura de volúmenes renderizados a lo largo de la normal de una superficie `tifxyz`.
-- Dos variantes con distinto tamaño de parche: m1 con 128 px (más adecuada para superficies con detalle fino) y m2 con 384 px (más contexto espacial por parche).
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües.
-- No es un modelo generativo de texto ni de imagen: no produce transcripciones ni texto, solo mapas de probabilidad relativa de tinta.
+- Deteccion de tinta pixel a pixel sobre superficies renderizadas de papiros carbonizados: devuelve un score float32 entre 0 y 1 por pixel de superficie.
+- Lectura de volumenes de superficie renderizados a lo largo de la normal de una superficie tifxyz.
+- Procesamiento de recortes 3D de 17 x P x P pixeles, con P = 128 en m1 y P = 384 en m2 (m3 y m4 sin dato publicado).
+- Ranking de pixeles por probabilidad relativa de tinta, apto para umbralizado y segmentacion.
+- No es un modelo de lenguaje: no soporta generacion de texto, tool calling, agentes ni capacidades multilingues.
+- No dispone de modo thinking, vision 2D generica, audio ni otras modalidades fuera de la CT volumetrica.
 
 ## Casos de uso
 
-- Lectura de papiros de Herculano: procesar superficies segmentadas de un rollo carbonizado y obtener un mapa de tinta que permita a los filólogos identificar letras y trazos sin desenrollar físicamente el papiro; es el caso de uso central del modelo.
-- Comparación de lectores en pipelines de investigación: usar Rectina m1 y m2 como referencias adicionales frente a Reader v2 y Reader v3 para triangular resultados y detectar regiones donde los lectores discrepan.
-- Priorización de regiones de interés: ordenar los píxeles de una superficie por puntuación de tinta para que los equipos de imagen dediquen esfuerzo de reconstrucción y segmentación a las zonas con mayor probabilidad de contener texto.
-- Validación cruzada de segmentaciones: aplicar el lector sobre superficies generadas por distintos métodos de segmentación y usar la coherencia de las puntuaciones como señal de calidad de la superficie.
-- Investigación en visión 3D aplicada a patrimonio: servir como punto de partida o baseline para experimentos con U-Nets 3D sobre volúmenes de rayos X de materiales arqueológicos.
-- Reproducibilidad del Vesuvius Challenge: integrar los checkpoints en la carpeta de resultados del artículo para reproducir las figuras y las métricas AUC publicadas sobre las 14 unidades de evaluación.
+- Segmentacion de tinta en superficies de papiros de Herculano: el modelo recibe un volumen de superficie renderizado y produce un mapa de scores por pixel que permite aislar las zonas con trazos de tinta para su posterior lectura por los lectores del Vesuvius Challenge.
+- Comparacion y seleccion de lectores en pipelines de investigacion: al ofrecer cuatro checkpoints con metricas AUC frente a Reader v2 y v3 en 14 unidades de evaluacion, permite elegir el checkpoint mas adecuado segun la unidad y el presupuesto de computo.
+- Reproduccion de resultados del Vesuvius Challenge: los checkpoints con configuracion embebida y el codigo ink_detection de villa permiten reproducir las cifras publicadas (por ejemplo, AUC 0.8395 de m1 y 0.8466 de m2 en la unidad ag1).
+- Analisis de superficies a distintas resoluciones de parche: m1 con parche de 128 px y m2 con parche de 384 px permiten evaluar el efecto del campo receptivo sobre la deteccion de trazos finos.
+- Generacion de mapas de calor para inspeccion humana: los scores continuos permiten a los investigadores priorizar regiones de un rollo para revision manual o para entrenar modelos posteriores de reconocimiento de caracteres.
+- Integracion en pipelines de reconstruccion de texto: los mapas de tinta sirven como entrada a etapas de binarizacion, segmentacion de letras y OCR aplicado a papiros virtualmente desenrollados.
+- Evaluacion metodologica de lectores de tinta: la disponibilidad de cuatro checkpoints y de las unidades de evaluacion permite estudiar la variabilidad entre ejecuciones y la calibracion de scores.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados son diferencias de AUC frente a los lectores de referencia sobre 14 unidades (8 held-out y 6 de control). No se publican valores absolutos de AUC salvo el ejemplo de la unidad ag1.
+Los resultados publicados se expresan como diferencia de AUC frente a Reader v2 y Reader v3 sobre 14 unidades de evaluacion (8 retenidas y 6 de control en el caso de m1 frente a v3).
 
-| Comparación | Unidades superadas | Diferencia media de AUC | Diferencia mediana de AUC | Unidad que baja la media |
-|---|---|---|---|---|
-| Rectina m1 vs Reader v2 (8 held-out) | 8 de 8 | +0,0275 | +0,0270 | no aplica |
-| Rectina m1 vs Reader v2 (6 control) | 4 de 6 | +0,0081 | +0,0104 | w058 (-0,0083) |
-| Rectina m1 vs Reader v2 (14 total) | 12 de 14 | +0,0192 | no disponible | no disponible |
-| Rectina m2 vs Reader v3 (8 held-out) | 6 de 8 | +0,0157 | +0,0137 | 20250919140325 (-0,0082) |
-| Rectina m2 vs Reader v3 (6 control) | 5 de 6 | +0,0035 | +0,0040 | ag1 (-0,0047) |
-| Rectina m2 vs Reader v3 (14 total) | 11 de 14 | +0,0104 | no disponible | no disponible |
-| Rectina m1 vs Reader v3 (8 held-out) | 6 de 8 | no disponible | +0,0162 | no disponible |
-| Rectina m1 vs Reader v3 (6 control) | 3 de 6 | no disponible | -0,0046 | no disponible |
+| Modelo | Referencia | Unidades donde supera | Diferencia media de AUC |
+|---|---|---|---|
+| Rectina m1 | Reader v2 | 12 de 14 | +0.0192 |
+| Rectina m1 | Reader v3 | 6 de 8 retenidas y 3 de 6 de control | no disponible |
+| Rectina m2 | Reader v3 | 11 de 14 | +0.0104 |
+| Rectina m3 | Reader v2 | 9 de 14 | +0.0072 |
+| Rectina m3 | Reader v3 | 6 de 14 | -0.0047 |
+| Rectina m4 | Reader v3 | 10 de 14 | +0.0056 |
+| Rectina m4 | Reader v2 | 11 de 14 | +0.0175 |
 
-Ejemplo concreto de AUC absoluta: Rectina m1 sobre la unidad ag1 = 0,8395; Rectina m2 sobre ag1 = 0,8466.
-
-Sobre las cuatro unidades de control con etiquetas de los organizadores (0343, ag1, ag2, w00): Rectina m1 supera a Reader v3 en 2 de 4 (mediana -0,0046) y a Reader v2 en 3 de 4 (mediana +0,0104); Rectina m2 supera a Reader v3 en 3 de 4 (mediana +0,0063). El autor advierte que los recuentos son descriptivos, que no se muestra una dispersión entre semillas (cada modelo es una única ejecución) ni corrección por comparaciones múltiples, y que las puntuaciones no están calibradas.
+Ejemplo concreto publicado: en la unidad ag1, Rectina m1 obtiene AUC 0.8395 y Rectina m2 obtiene AUC 0.8466. El autor advierte que las diferencias de m3 y m4 son pequenas frente a la variacion entre evaluaciones, que no se muestra dispersion entre semillas (cada modelo es una unica ejecucion), que no hay correccion por comparaciones multiples y que los scores no estan calibrados. Una comprobacion de solapamiento de claves de segmento no encontro ninguna de las 14 unidades entre los segmentos de las configuraciones de entrenamiento, aunque la comparacion es de segmentos y no de areas vecinas de un mismo volumen.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la información proporcionada. El repositorio ocupa 1,7 GB, pero no se detalla el consumo en inferencia.
-- GPU recomendadas: no disponible. Al ser un modelo de visión 3D con parches de 128 y 384 píxeles, se espera que requiera GPU con memoria suficiente para volúmenes 3D, pero no se publican requisitos concretos.
-- ¿Cabe en GPU de consumo? no disponible.
-- Opciones de despliegue: el autor indica que los checkpoints se cargan con el código `ink_detection` de `villa` y el programa lector, junto con los componentes de render, lectura y conversión, se publicarán con la carpeta de resultados del artículo. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. El tamano del repo es de 1.7 GB para los cuatro checkpoints, figuras y tarjetas, lo que da una cota superior del peso combinado de los pesos.
+- GPU recomendadas: no disponible. Al ser una U-Net 3D sobre recortes de 17 x 128 x 128 (m1) y 17 x 384 x 384 (m2), m2 requiere mas memoria por parche que m1; no se publican cifras de VRAM.
+- Cabe en GPU de consumo: no disponible; no se especifica.
+- Opciones de despliegue: inferencia con PyTorch y el codigo ink_detection de villa, segun indica la model card. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de vision 3D).
 - Latencia y throughput: no disponibles.
+- El programa lector y los componentes de render, lectura y conversion se publicaran junto con la carpeta de resultados del articulo, segun la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamaño de parche | Referencia de comparación | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Rectina m1 | U-Net 3D con tallo 2D | 128 px | Supera a Reader v2 en 12 de 14 unidades | CC BY-NC 4.0 | Hugging Face (evilaliv3/rectina) |
-| Rectina m2 | U-Net 3D con tallo 2D | 384 px | Supera a Reader v3 en 11 de 14 unidades | CC BY-NC 4.0 | Hugging Face (evilaliv3/rectina) |
-| Reader v2 | Lector de referencia del Vesuvius Challenge | no disponible | Referencia frente a m1 | no disponible | no disponible en la información |
-| Reader v3 | Lector de referencia del Vesuvius Challenge | no disponible | Referencia frente a m2 | no disponible | no disponible en la información |
-
-No se dispone de datos de parámetros, contexto ni rendimiento absoluto de Reader v2 y Reader v3 más allá de las comparaciones de AUC recogidas en la tabla de benchmarks.
+| Modelo | Tipo | Parametros | Contexto | Rendimiento relativo | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Rectina m1 | U-Net 3D, parche 128 px | no disponible | no aplica | +0.0192 AUC medio sobre Reader v2 en 12/14 unidades | MIT | Hugging Face (evilaliv3/rectina) |
+| Rectina m2 | U-Net 3D, parche 384 px | no disponible | no aplica | +0.0104 AUC medio sobre Reader v3 en 11/14 unidades | MIT | Hugging Face (evilaliv3/rectina) |
+| Rectina m3 | U-Net 3D (villa, renders bicubicos) | no disponible | no aplica | +0.0072 sobre v2 (9/14); -0.0047 sobre v3 (6/14) | MIT | Hugging Face (evilaliv3/rectina) |
+| Rectina m4 | U-Net 3D (villa, renders bicubicos) | no disponible | no aplica | +0.0056 sobre v3 (10/14); +0.0175 sobre v2 (11/14) | MIT | Hugging Face (evilaliv3/rectina) |
+| Reader v2 | Lector de tinta del Vesuvius Challenge | no disponible | no aplica | referencia base | no disponible | no disponible |
+| Reader v3 | Lector de tinta del Vesuvius Challenge | no disponible | no aplica | referencia base; scores no calibrados | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Las puntuaciones son una medida relativa de tinta, no probabilidades calibradas; el propio autor lo señala igual que la documentación de Reader v3.
-- Cada modelo es una única ejecución: no se muestra dispersión entre semillas, lo que impide estimar la variabilidad de los resultados.
-- No hay corrección por comparaciones múltiples; los recuentos sobre 14 unidades son descriptivos.
-- La regla de adopción del artículo (al menos 6 de 8 unidades held-out por encima de la referencia y ganancia mediana de AUC superior a 0,003) también es descriptiva: de seis variantes del mismo procedimiento puntuadas sobre las mismas 14 unidades, cuatro la cumplen frente a Reader v3 y seis frente a Reader v2, y la elección entre ellas se hizo sobre estas mismas unidades.
-- La comprobación de solapamiento de claves de segmento no encontró ninguna de las 14 unidades entre los segmentos de las configuraciones de entrenamiento, pero compara segmentos, no áreas vecinas de un mismo volumen.
-- Licencia CC BY-NC 4.0: uso no comercial con atribución; el uso comercial requiere autorización expresa del autor.
-- Los datos de entrenamiento están sujetos a la licencia de datos del Vesuvius Challenge (dl.ash2txt.org LICENSE.txt), que condiciona también el uso derivado.
-- El modelo no genera texto ni transcripciones: la interpretación filológica del mapa de tinta queda fuera de su alcance.
-- No se han publicado requisitos de hardware, latencia ni throughput, lo que dificulta planificar un despliegue en producción.
-- El programa lector y los componentes de render, lectura y conversión aún no estaban publicados en el momento de la información disponible; solo se anuncian junto con la carpeta de resultados del artículo.
+- Los scores de salida son un ranking relativo de tinta, no probabilidades calibradas; no deben interpretarse como probabilidades absolutas sin calibracion.
+- Cada modelo es una unica ejecucion con una sola semilla: no se muestra dispersion entre semillas.
+- No hay correccion por comparaciones multiples en las cifras de AUC publicadas.
+- Las diferencias de m3 y m4 frente a Reader v3 son pequenas frente a la variacion entre evaluaciones, por lo que la superioridad no es concluyente en todos los casos.
+- La comprobacion de solapamiento entre unidades de evaluacion y segmentos de entrenamiento compara segmentos, no areas vecinas de un mismo volumen, por lo que no descarta por completo la proximidad espacial.
+- Las cuotas por rollo de los pasos adicionales de m2 no estan en la tabla publicada de la receta.
+- El programa lector y los componentes de render, lectura y conversion no estaban publicados en el momento de la model card; se anuncian junto con la carpeta de resultados del articulo.
+- No se publican datos de sesgos, idiomas (no aplica), parametros totales, cuantizacion ni requisitos de hardware.
+- Licencia MIT: permite uso comercial, pero el modelo se distribuye sin garantias y con datos de entrenamiento procedentes del Vesuvius Challenge, cuyos terminos de uso de datos deben respetarse por separado.
+- El modelo esta especializado en deteccion de tinta en CT de papiros; no es transferible a otras tareas de vision sin reentrenamiento.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/evilaliv3/rectina
-- Carpeta del checkpoint m1: https://huggingface.co/evilaliv3/rectina/tree/main/m1
-- Model card de m1: https://huggingface.co/evilaliv3/rectina/blob/main/m1/README.md
-- Carpeta del checkpoint m2: https://huggingface.co/evilaliv3/rectina/tree/main/m2
-- Model card de m2: https://huggingface.co/evilaliv3/rectina/blob/main/m2/README.md
-- Artículo y código (resultados): https://github.com/evilaliv3/vesuvius-challenge-pipeline/tree/main/results/db27c806-rectina
+- Repositorio en Hugging Face: https://huggingface.co/evilaliv3/rectina
+- Carpeta Rectina m1: https://huggingface.co/evilaliv3/rectina/tree/main/m1
+- Tarjeta Rectina m1: https://huggingface.co/evilaliv3/rectina/blob/main/m1/README.md
+- Tarjeta Rectina m2: https://huggingface.co/evilaliv3/rectina/blob/main/m2/README.md
+- Tarjeta Rectina m3: https://huggingface.co/evilaliv3/rectina/blob/main/m3/README.md
+- Tarjeta Rectina m4: https://huggingface.co/evilaliv3/rectina/blob/main/m4/README.md
+- Commit inicial de m1 y m2: https://huggingface.co/evilaliv3/rectina/commit/6375fb761e97641d0ae814d59f4db09a1331aef2
+- Articulo sobre m1 y m2 (PDF): https://github.com/evilaliv3/vesuvius-challenge-pipeline/blob/e4001d64956660fd5fe6c7a55e227d8eacccfdb1/results/db27c806-rectina/article.pdf
+- Carpeta de resultados del pipeline: https://github.com/evilaliv3/vesuvius-challenge-pipeline/tree/e4001d64956660fd5fe6c7a55e227d8eacccfdb1/results/db27c806-rectina
 - Vesuvius Challenge: https://scrollprize.org
-- Licencia de datos del Vesuvius Challenge: https://dl.ash2txt.org/LICENSE.txt

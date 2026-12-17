@@ -2,93 +2,93 @@
 
 ## Resumen
 
-class-forcedalign es un sistema de alineamiento forzado (forced alignment) de audio con transcripción, diseñado específicamente para grabaciones ruidosas de aulas en las que conviven niños y adultos. Dado un archivo de audio y su transcripción, el modelo devuelve timestamps a nivel de enunciado y de palabra en una única tabla. Lo desarrolla el usuario sabatb72 y se publica bajo licencia Apache 2.0.
+`class-forcedalign` es un sistema de alineamiento forzado (forced alignment) de audio y transcripcion desarrollado por el usuario sabatb72. Su objetivo es obtener marcas temporales a nivel de emision (utterance) y de palabra a partir de una grabacion y su transcripcion, en escenarios especialmente dificiles: aulas ruidosas donde coexisten voces infantiles y adultas. No es un modelo unico, sino un ensemble que combina las salidas de varios alineadores y las fusiona mediante votacion.
 
-El sistema no es un modelo único, sino un ensemble que combina cuatro alineadores: un wav2vec2 ajustado a aulas (aadel4/Wav2vec_Classroom_WSP_FT), NVIDIA Parakeet TDT 0.6B v3, Qwen3-ASR 1.7B con Qwen3-ForcedAligner 0.6B, y WhisperX con Whisper large-v2, además de BEACON. Los tiempos a nivel de enunciado se obtienen por votación entre los modelos, mientras que los tiempos por palabra provienen del alineador de Qwen.
+El paquete se distribuye como libreria de Python (`class_forcedalign`) bajo licencia Apache 2.0 y esta orientado a un unico idioma, el ingles. El repositorio de Hugging Face no almacena pesos propios (tamano de 0,0 GB); el componente descarga y orquesta modelos externos como Wav2Vec2, Parakeet, Qwen3-ASR/ForcedAligner y WhisperX.
 
-Es relevante para investigación educativa y análisis de habla en entornos reales, donde los alineadores convencionales fallan por ruido, solapamiento de voces y mezcla de hablantes infantiles y adultos. El repositorio es de tamaño 0.0 GB y no incluye pesos propios: actúa como capa de orquestación sobre modelos de terceros.
+Su relevancia radica en que el alineamiento forzado es un paso critico en pipelines de analisis de habla en educacion, transcripcion diarizada y evaluacion de pronunciacion, y los alineadores convencionales suelen degradarse con ruido de fondo y multiples hablantes. La propuesta de ensemble busca mitigar esa fragilidad combinando varios sistemas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Ensemble de alineadores: wav2vec2, Parakeet TDT, Qwen3-ASR + Qwen3-ForcedAligner, WhisperX (Whisper large-v2) y BEACON |
-| Parametros totales | No disponible (depende de los modelos componentes; Parakeet 0.6B, Qwen3-ASR 1.7B, Qwen3-ForcedAligner 0.6B, Whisper large-v2 ~1.55B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Ensemble de alineadores forzados (Wav2Vec2, Parakeet TDT, Qwen3-ASR + Qwen3-ForcedAligner, WhisperX, BEACON) |
+| Parametros totales | no disponible (depende de los modelos externos orquestados) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible (el repositorio no contiene pesos; los modelos componentes se descargan por separado) |
+| Formato de pesos | no disponible (el repo no contiene pesos; se distribuye como paquete Python) |
 
 ## Arquitectura y entrenamiento
 
-class-forcedalign es una capa de orquestación escrita como librería de Python (library_name: class-forcedalign) que ejecuta varios alineadores sobre la misma entrada y fusiona sus salidas. Para los timestamps de enunciado aplica una votación entre las predicciones de cada modelo componente; para los timestamps de palabra utiliza la salida de Qwen3-ForcedAligner. El resultado se entrega en una tabla con columnas separadas por modelo (`start_w2v`, `start_parakeet`, `start_qwen`, `start_whisperx`, etc.) además de los tiempos votados.
+El sistema no entrena un modelo propio, sino que actua como capa de orquestacion y fusion sobre cuatro alineadores externos: `aadel4/Wav2vec_Classroom_WSP_FT` (Wav2Vec2 ajustado a habla de aula), `nvidia/parakeet-tdt-0.6b-v3`, `Qwen/Qwen3-ASR-1.7B` junto con `Qwen/Qwen3-ForcedAligner-0.6B`, y `WhisperX` con `Systran/faster-whisper-large-v2`, ademas de `BEACON`. Cada modelo produce sus propias marcas temporales y el sistema las combina mediante votacion para obtener el `start`/`end` final a nivel de emision, conservando tambien las marcas individuales de cada modelo (`start_w2v`, `start_parakeet`, `start_qwen`, `start_whisperx`, etc.).
 
-No se dispone de información sobre el proceso de entrenamiento, volumen de datos, composición del dataset ni técnicas de ajuste (RLHF/DPO), ya que el repositorio no entrena modelos propios. La innovación principal es el enfoque de ensemble y votación orientado a robustez en audio de aula con hablantes infantiles y adultos, un dominio donde los alineadores estándar suelen degradarse.
+No se dispone de informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni si hubo ajuste con RLHF o DPO, ya que el proyecto no entrena pesos propios. La innovacion tecnica destacable es precisamente el esquema de ensemble con votacion, pensado para robustecer el alineamiento frente a ruido y voces mixtas de ninos y adultos, un escenario donde los alineadores individuales tienden a fallar.
 
 ## Capacidades
 
-- Alineamiento forzado de audio con transcripción, devolviendo timestamps a nivel de enunciado, de palabra o ambos.
-- Votación entre cuatro alineadores para los tiempos de enunciado, con columnas individuales por modelo para inspección.
-- Timestamps por palabra en formato de diccionario por palabra (por ejemplo, `{"happens",[62.453 62.713]}`).
-- Entrada flexible: archivo de audio, array de numpy o diccionario de audio de Hugging Face `datasets`.
-- Transcripción en CSV o DataFrame con columna `text`; admite columnas opcionales de `start`/`end` aproximados y texto plano con un enunciado por línea.
-- Modo silencioso con registro en archivo de log; opción `quiet=False` para ver la salida completa de cada modelo.
-- Diseñado para audio ruidoso de aulas con niños y adultos.
-- Solo inglés.
+- Alineamiento forzado de audio con transcripcion, devolviendo marcas temporales a nivel de emision y de palabra.
+- Salida unificada en una tabla (DataFrame) exportable a CSV, con columnas de inicio y fin por emision.
+- Nivel de granularidad configurable: `utterance`, `word` o `both`.
+- Acepta audio en varios formatos: fichero de audio, array de NumPy o diccionario de audio de `datasets`.
+- Acepta transcripcion en CSV o DataFrame con columna `text`, con `start`/`end` aproximados opcionales, o texto plano con una emision por linea.
+- Fusion por votacion de las marcas temporales de cuatro alineadores distintos.
+- Registro de log de la salida de cada modelo, con opcion `quiet=False` para inspeccion completa.
+- Capacidad de ejecucion en GPU (`device="cuda"`).
 
 ## Casos de uso
 
-- Investigación educativa en aulas: alinear grabaciones de clase con su transcripción para obtener tiempos precisos de intervención de alumnos y docentes, aprovechando la robustez del ensemble frente a ruido y voces infantiles.
-- Análisis de interacción en entornos escolares: medir turnos de habla, duraciones y solapamientos a partir de los timestamps por enunciado votados entre modelos.
-- Anotación de corpus de habla infantil: generar timestamps por palabra para corpus lingüísticos donde la precisión en habla infantil es crítica y los alineadores estándar fallan.
-- Evaluación de sistemas ASR: comparar los tiempos de cada componente (`start_w2v`, `start_parakeet`, `start_qwen`, `start_whisperx`) para diagnosticar discrepancias entre alineadores en un mismo audio.
-- Transcripción sincronizada para subtitulado: producir subtítulos con marcas temporales a nivel de palabra a partir de una transcripción existente.
-- Auditoría de calidad de transcripciones: detectar enunciados que no se pueden alinear (quedan vacíos en la salida) como señal de errores en la transcripción o de audio problemático.
-- Investigación en psicolingüística: extraer latencias y duraciones de producción oral en estudios con población infantil.
+- Analisis de habla en aulas: el sistema esta disenado especificamente para grabaciones ruidosas con ninos y adultos, por lo que resulta adecuado para investigacion educativa donde se necesita segmentar y temporizar intervenciones de alumnos y docentes.
+- Transcripcion diarizada con marcas temporales: al devolver `start`/`end` por emision, puede alimentar pipelines de subtitulado o de analisis conversacional que requieran sincronizacion precisa entre texto y audio.
+- Evaluacion de pronunciacion y fluidez: las marcas a nivel de palabra (`start_end_word`) permiten medir duraciones, pausas y ritmo en estudios de adquisicion del lenguaje.
+- Generacion de subtitulos SRT/VTT: la tabla resultante con inicio y fin por emision se puede transformar directamente en subtitulos sincronizados.
+- Control de calidad de transcripciones: comparar las marcas de los distintos modelos (`start_w2v`, `start_parakeet`, etc.) permite detectar segmentos donde los alineadores discrepan y revisar manualmente esas zonas.
+- Investigacion en procesamiento de habla: sirve como linea base de ensemble para comparar el rendimiento de alineadores individuales frente a la fusion por votacion en condiciones de ruido.
+- Extraccion de caracteristicas temporales para modelos posteriores: las duraciones por palabra y emision pueden usarse como features en tareas de clasificacion de habla o analisis de interaccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma agregada; depende de los modelos componentes cargados simultáneamente (Parakeet 0.6B, Qwen3-ASR 1.7B, Qwen3-ForcedAligner 0.6B, Whisper large-v2 ~1.55B y wav2vec2). La carga conjunta de todos ellos requiere una GPU con memoria suficiente para sumar sus pesos; la instalación parcial (`pip install class-forcedalign` sin `[all]`) reduce a wav2vec2 únicamente.
-- GPU recomendadas: no especificadas por el autor. El ejemplo de uso emplea `device="cuda"`; para el ensemble completo se recomienda una GPU de datacenter (A100, H100) o una consumer de gama alta con VRAM suficiente para todos los componentes.
-- Cabe en GPU consumer: no confirmado; con la instalación mínima (solo wav2vec2) es viable en GPUs consumer modestas.
-- Opciones de despliegue: uso como librería de Python (`pip install class-forcedalign` o `class-forcedalign[all]`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma explicita; al orquestar modelos como Whisper large-v2, Qwen3-ASR-1.7B y Parakeet 0.6B, el consumo agregado sera sustancialmente mayor que el de un unico alineador, aunque no se especifica cifra.
+- GPU recomendadas: no disponible; el ejemplo de uso indica `device="cuda"`, por lo que se asume soporte de GPU NVIDIA.
+- Cabe en GPU de consumo: no disponible; depende de los modelos descargados y de si se ejecutan secuencialmente o en paralelo.
+- Opciones de despliegue: paquete Python `class_forcedalign` instalable con `pip install "class-forcedalign[all]"`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Idiomas | Licencia | Enfoque |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| class-forcedalign | Ensemble de alineadores | No disponible (suma de componentes) | en | Apache 2.0 | Alineamiento forzado robusto en aulas ruidosas |
-| WhisperX | Alineador sobre Whisper | ~1.55B (large-v2) | Multilingüe | MIT (código) / MIT (pesos Whisper) | Alineamiento por palabra con VAD y diarización |
-| Qwen3-ForcedAligner | Alineador dedicado | 0.6B | No disponible | No disponible | Timestamps por palabra |
-| NVIDIA Parakeet TDT 0.6B v3 | ASR con timestamps | 0.6B | No disponible | No disponible | Transcripción y alineamiento |
+| class-forcedalign | Ensemble de alineadores | no disponible (orquesta modelos externos) | no disponible | Apache 2.0 | Paquete Python + repo HF sin pesos |
+| WhisperX | Alineador forzado sobre Whisper | depende de Whisper (large-v2 ~1.5B) | no disponible | MIT (WhisperX) / MIT (Whisper) | Codigo abierto en GitHub |
+| Qwen3-ForcedAligner-0.6B | Alineador forzado | 0.6B | no disponible | no disponible | Hugging Face |
+| Parakeet TDT 0.6B v3 | ASR/alineamiento | 0.6B | no disponible | no disponible | Hugging Face (NVIDIA) |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
+La comparativa es aproximada: `class-forcedalign` no es un modelo de pesos unicos, sino un envoltorio que combina varios de estos sistemas, por lo que su rendimiento dependera de los modelos subyacentes y del esquema de votacion.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no hay indicación de soporte multilingüe.
-- El repositorio no contiene pesos propios: depende de la disponibilidad y licencias de los modelos de terceros (wav2vec2 de aadel4, Parakeet de NVIDIA, Qwen3-ASR y Qwen3-ForcedAligner de Qwen, Whisper large-v2 de Systran, BEACON).
-- Los enunciados que no se pueden alinear quedan vacíos en la salida; no se documenta cómo tratarlos en producción.
-- El rendimiento real en aulas ruidosas no está cuantificado con benchmarks publicados.
-- Riesgo de alucinación y sesgos: no evaluado en la información disponible; al depender de modelos ASR, puede heredar sus sesgos y errores.
-- Sin descargas ni likes en Hugging Face en el momento de la consulta; proyecto sin validación comunitaria.
-- La licencia Apache 2.0 del repositorio no cubre necesariamente los modelos componentes, cuyas licencias deben verificarse por separado antes de uso comercial.
-- No se documentan requisitos de hardware ni latencias, lo que dificulta planificar despliegues en producción.
+- Solo soporta ingles; no hay evidencia de capacidades multilingues.
+- El repositorio no contiene pesos propios (0,0 GB); requiere descargar varios modelos externos, con las implicaciones de licencia y almacenamiento que ello conlleva.
+- No se han publicado benchmarks, por lo que el rendimiento real del ensemble frente a alineadores individuales no esta cuantificado.
+- El proyecto tiene 0 descargas y 0 likes, lo que indica una adopcion nula y ausencia de validacion comunitaria.
+- Al depender de multiples modelos, los requisitos de VRAM y el tiempo de ejecucion seran mayores que los de un unico alineador; no se documentan cifras.
+- Riesgo de alucinacion o desalineamiento en segmentos con ruido extremo o solapamiento de voces; la propia documentacion indica que las emisiones que no se pueden alinear se dejan vacias.
+- No se especifican sesgos conocidos ni restricciones adicionales de uso comercial mas alla de la licencia Apache 2.0.
+- El codigo de la libreria `class_forcedalign` no se detalla en la informacion disponible; conviene revisar el repositorio antes de usarlo en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/sabatb72/class-forcedalign
-- Wav2vec2 de aulas: https://huggingface.co/aadel4/Wav2vec_Classroom_WSP_FT
+- Wav2Vec2 classroom: https://huggingface.co/aadel4/Wav2vec_Classroom_WSP_FT
 - NVIDIA Parakeet TDT 0.6B v3: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
-- Qwen3-ASR 1.7B: https://huggingface.co/Qwen/Qwen3-ASR-1.7B
-- Qwen3-ForcedAligner 0.6B: https://huggingface.co/Qwen/Qwen3-ForcedAligner-0.6B
-- WhisperX (repositorio): https://github.com/m-bain/whisperX
-- faster-whisper-large-v2: https://huggingface.co/Systran/faster-whisper-large-v2
-- BEACON (repositorio): https://github.com/MagicLuke/BEACON
+- Qwen3-ASR-1.7B: https://huggingface.co/Qwen/Qwen3-ASR-1.7B
+- Qwen3-ForcedAligner-0.6B: https://huggingface.co/Qwen/Qwen3-ForcedAligner-0.6B
+- WhisperX (GitHub): https://github.com/m-bain/whisperX
+- Faster-Whisper large-v2: https://huggingface.co/Systran/faster-whisper-large-v2
+- BEACON (GitHub): https://github.com/MagicLuke/BEACON

@@ -5,7 +5,7 @@
   "author": "hommy98",
   "url": "https://huggingface.co/hommy98/qwen3-1.7b-char-structure",
   "created_at": "2026-12-11T17:20:19.000Z",
-  "updated_at": "2026-12-13T13:13:39.000Z",
+  "updated_at": "2026-12-16T15:23:46.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

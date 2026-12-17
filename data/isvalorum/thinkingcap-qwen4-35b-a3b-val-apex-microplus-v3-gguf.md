@@ -2,93 +2,97 @@
 
 ## Resumen
 
-ThinkingCap-Qwen4-35B-A3B-VAL-APEX-MicroPlus-V3-GGUF es una cuantizacion GGUF del modelo base bottlecapai/ThinkingCap-Qwen4-35B-A3B, publicada por el usuario IsValorum bajo la serie de cuantizaciones APEX. El modelo base es un transformer de tipo Mixture of Experts (MoE) con arquitectura hibrida que combina capas de atencion y capas con estado recurrente (SSM), disenado para ser eficiente en tokens durante el razonamiento. La cuantizacion MicroPlus ocupa 9,94 GiB, lo que la hace viable en GPUs de consumo con 12-16 GB de VRAM.
+ThinkingCap-Qwen4-35B-A3B-VAL-APEX-MicroPlus-V3-GGUF es una cuantización GGUF del modelo base bottlecapai/ThinkingCap-Qwen4-35B-A3B, publicada por IsValorum dentro de su serie APEX. El modelo base es un transformer de mezcla de expertos (MoE) de 35.000 millones de parámetros totales y 3.000 millones activos, orientado a un razonamiento eficiente en tokens (etiquetas think compactas) y con soporte de entrada imagen-texto, según el pipeline declarado image-text-to-text.
 
-El modelo resuelve el problema de desplegar un MoE de gran tamano en hardware limitado. Con 55.518.065.792 parametros totales segun los safetensors del modelo base, la cuantizacion agresiva (IQ2_XS, IQ2_XXS) reduce el peso a menos de 10 GiB manteniendo tensores criticos en mayor precision: proyecciones de atencion en Q8_0/Q5_K, tensores de la ruta recurrente SSM en BF16 y F32, y el tensor de salida en Q6_K.
+La contribución de esta ficha no es el modelo original, sino el proceso de cuantización: una asignación quirúrgica de precisión por tensor (por ejemplo, Q8_0 en proyecciones de atención de ciertas capas, Q6_K en output.weight, Q4_K en token_embd.weight y BF16 en parámetros recurrentes) que comprime el modelo hasta un footprint de 9,94 GiB en la variante MicroPlus, permitiendo ejecutarlo en GPU de consumo con llama.cpp.
 
-Es relevante ahora porque permite ejecutar un modelo MoE de 35B (nombre comercial) con vision (pipeline image-text-to-text) en estaciones de trabajo con una sola GPU consumer, usando llama.cpp. La licencia Apache 2.0 facilita su uso comercial. El modelo base pertenece presuntamente a la familia Qwen4, aunque no se dispone de confirmacion oficial en la informacion proporcionada.
+Es relevante ahora porque demuestra que un MoE de 35B con solo 3B activos puede caber en menos de 10 GiB manteniendo capas críticas en alta precisión, lo que abre la puerta a agentes locales con herramientas (MCP), búsqueda web y visión en equipos de escritorio. La licencia Apache 2.0 y el formato GGUF facilitan su integración en ecosistemas locales.
 
 ## Especificaciones tecnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE hibrido con capas de atencion y capas SSM/recurrentes (según mapa de tensores) |
-| Parametros totales | 55.518.065.792 |
-| Parametros activos | no disponible (el nombre indica 35B-A3B, pero no se confirma en la informacion) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ2_XS, IQ2_XXS (cuantizacion mixta por tensor: Q8_0, Q5_K, Q4_K, Q6_K, BF16, F32) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer MoE (mezcla de expertos) con componentes recurrentes/SSM (tensores ple_conv1d, ple_key) |
+| Parámetros totales | 35B (según nombre del modelo; recuento no verificado) |
+| Parámetros activos | 3B (según nombre del modelo; no verificado) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | GGUF con mezcla por tensor: Q8_0, Q6_K, Q5_K, Q4_K, BF16; tags iq2_xs e iq2_xxs (variantes de muy baja precisión) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El mapa de tensores auditado del GGUF revela una arquitectura hibrida: 30 bloques con tensores `ssm_a`, `ssm_conv1d`, `ssm_dt`, `ssm_beta_alpha` y `attn_qkv_gate`, lo que indica capas con estado recurrente (tipo Mamba/SSM) combinadas con proyecciones de atencion (`attn_q`, `attn_k`, `attn_v`, `attn_output`) en un subconjunto de bloques (patron cada 4 capas desde la 3 hasta la 39). Tambien aparece un tensor `ple_conv1d`, `ple_key` y `ple_value` en el bloque 1, lo que sugiere un mecanismo de embedding posicional o de memoria recurrente adicional.
+El modelo base es un transformer MoE de 35B parámetros totales con 3B activos por token, lo que reduce el coste de inferencia frente a un denso equivalente. La model card del repositorio cuantizado menciona tensores recurrentes (ple_conv1d, ple_key) en el bloque 1, lo que sugiere un componente híbrido SSM/recurrente además de la atención estándar. El mapa de tensores auditado indica 40 bloques (blk.0 a blk.39), con proyecciones de atención diferenciadas (attn_qkv_gate en 30 capas y attn_q, attn_k, attn_v, attn_output en 10 capas con patrón cada 4 bloques).
 
-La cuantizacion APEX MicroPlus aplica precision selectiva: las proyecciones de atencion de las capas con atencion completa se mantienen en Q8_0 y Q5_K, los parametros de la ruta recurrente SSM en BF16 y F32 (preservando la estabilidad numerica del estado recurrente), el tensor de salida en Q6_K y los embeddings en Q4_K. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en la informacion proporcionada.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF, DPO u otras fases de alineamiento. Los tags indican "token-efficient" y "efficient-thinking", lo que apunta a un modo de razonamiento con etiquetas think optimizado para consumir menos tokens de cadena de pensamiento.
+
+La innovación destacable de esta publicación es la cuantización quirúrgica: en lugar de aplicar un único tipo de cuantización uniforme, se asignan precisiones distintas por tensor (Q8_0 en proyecciones de atención críticas, Q6_K en la capa de salida, Q4_K en embeddings y en attn_qkv_gate, BF16 en parámetros recurrentes), con el objetivo de preservar calidad en las capas sensibles mientras se reduce el tamaño total a 9,94 GiB en la variante MicroPlus.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento multi-paso, segun los tags del modelo (`conversational`, `efficient-thinking`).
-- Procesamiento de imagen y texto (pipeline `image-text-to-text`), lo que implica capacidades de vision.
-- Razonamiento eficiente en tokens (`token-efficient`, `efficient-thinking`), orientado a reducir el consumo de tokens en cadenas de pensamiento.
-- Soporte de tool calling y function calling: no confirmado explicitamente en la informacion disponible.
-- Soporte de agentes: el autor lo integra en su aplicacion V-Agent con servidores MCP, lo que sugiere compatibilidad con flujos de agentes.
-- Capacidades multilingues: no disponible.
-- Modo thinking: los tags mencionan `thinkingcap` y `efficient-thinking`, pero no se detalla el mecanismo.
+- Generación de texto y razonamiento con modo de pensamiento eficiente en tokens (etiquetas think).
+- Procesamiento de imagen y texto (pipeline image-text-to-text), lo que implica capacidades de visión.
+- Soporte de mezcla de expertos con activación dispersa (3B activos de 35B).
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Soporte de tool calling / function calling: no confirmado explícitamente en la model card, aunque el ecosistema V-Agent del autor integra servidores MCP.
+- Razonamiento multi-paso y uso como agente: inferido por el diseño del ecosistema V-Agent, no confirmado por el modelo en sí.
+- Capacidades especiales: cuantización por tensor con precisión diferenciada; variantes "Abliterated" en la familia (eliminación de rechazos).
 
 ## Casos de uso
 
-- Asistente local en estacion de trabajo con GPU consumer: con 9,94 GiB de pesos, el modelo cabe en GPUs de 12 GB (RTX 3060 12GB, RTX 4070) o 16 GB (RTX 4060 Ti 16GB, RTX 4080) dejando margen para el contexto KV. Adecuado para asistentes personales con privacidad total.
-- Procesamiento de documentos con imagenes: el pipeline image-text-to-text permite extraer informacion de capturas, diagramas o formularios escaneados en local, sin enviar datos a la nube.
-- Agentes autonomos de escritorio: integrable en V-Agent con servidores MCP para busqueda web, lectura de paginas, ejecucion de comandos y gestion de archivos, con aprobaciones por accion.
-- Razonamiento eficiente en tokens: para pipelines donde el coste por token importa (por ejemplo, clasificacion o extraccion estructurada a gran escala), el tag `token-efficient` sugiere cadenas de pensamiento mas cortas.
-- Prototipado de aplicaciones MoE en hardware limitado: util para investigadores que quieran evaluar el comportamiento de un MoE hibrido de 55B parametros sin acceso a clusters multi-GPU.
-- Despliegue en entornos air-gapped: al ser GGUF y Apache 2.0, puede ejecutarse en llama.cpp sin telemetria ni conexion, adecuado para entornos con requisitos de confidencialidad.
-- Fine-tuning o evaluacion comparativa de cuantizaciones: la serie APEX ofrece tiers MiniPlus (14,39 GiB), NanoPlus (11,57 GiB) y MicroPlus (9,94 GiB), lo que permite comparar el impacto de la cuantizacion en la calidad.
+- Agente local de escritorio con herramientas: el modelo puede ejecutarse en llama.cpp dentro de V-Agent con servidores MCP para ficheros, comandos, búsqueda web y navegador, aprovechando su footprint de 9,94 GiB para caber en GPU de consumo.
+- Asistente de código en estación de trabajo: con 3B parámetros activos y cuantización Q4_K/Q5_K en proyecciones, es viable para autocompletado y refactorización local sin depender de la nube.
+- Procesamiento de documentos con imagen: el pipeline image-text-to-text permite extraer información de capturas, diagramas o páginas escaneadas en flujos de oficina.
+- Razonamiento con presupuesto de tokens ajustado: el modo "efficient-thinking" reduce el coste de cadenas de pensamiento en tareas de clasificación, extracción y resumen donde no se necesita razonamiento extenso.
+- Despliegue en equipos con 12-16 GB de VRAM: la variante MicroPlus (9,94 GiB) permite cargar el modelo completo en una RTX 4070 Ti o 4080, dejando margen para el contexto KV.
+- Investigación sobre cuantización selectiva: el mapa de tensores auditado sirve como referencia para estudiar el impacto de precisiones diferenciadas en MoE híbridos.
+- Servicio de inferencia en edge con llama.cpp: al no requerir vLLM ni GPUs de datacenter, encaja en entornos con CPU + GPU integrada o GPUs de gama media.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 10-12 GB para los pesos en MicroPlus (9,94 GiB) mas el espacio para el contexto KV y buffers de computo. Con contexto largo, la VRAM total puede superar los 14-16 GB.
-- GPU recomendadas: RTX 4060 Ti 16GB, RTX 4080, RTX 4090, A100, H100. En GPUs de 12 GB (RTX 3060 12GB, RTX 4070) cabe con contexto moderado.
-- Cabe en GPU consumer: si, en modelos con 12 GB o mas de VRAM, con limitaciones de contexto.
-- Opciones de despliegue: llama.cpp (CUDA, Vulkan, CPU segun la model card), V-Agent (aplicacion de escritorio del autor con cuatro motores locales: llama.cpp, Strata/PolyStrata, Strata Rust/RustingStrata y Project Maya). No se mencionan vLLM, TGI ni Ollama en la informacion.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: 9,94 GiB para la variante MicroPlus (según la tabla de la familia); 11,57 GiB para NanoPlus y 14,39 GiB para MiniPlus. El repositorio completo ocupa 115,0 GB por incluir todas las variantes y ficheros.
+- GPU recomendadas: RTX 4070 Ti / 4080 / 4090 para MicroPlus con contexto moderado; A100 o H100 no son necesarias para esta cuantización, pero permitirían contextos más largos y mayor throughput.
+- Cabe en GPU de consumo: sí, en tarjetas con 12 GB o más de VRAM para MicroPlus; NanoPlus y MiniPlus requieren 16 GB o más.
+- Opciones de despliegue: llama.cpp (CUDA, Vulkan, CPU), V-Agent (cliente de escritorio del autor), Strata/PolyStrata y Strata Rust/RustingStrata (motores propios del ecosistema V-Agent). vLLM, TGI y Ollama no están confirmados en la información disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| ThinkingCap-Qwen4-35B-A3B MicroPlus (este) | 55.518.065.792 | no disponible | Apache 2.0 | GGUF | Cuantizacion IQ2_XS/XXS mixta, 9,94 GiB, vision |
-| ThinkingCap-Qwen4-35B-A3B NanoPlus | no disponible | no disponible | Apache 2.0 | GGUF | Tier superior, 11,57 GiB |
-| ThinkingCap-Qwen4-35B-A3B MiniPlus | no disponible | no disponible | Apache 2.0 | GGUF | Tier superior, 14,39 GiB |
+| ThinkingCap-Qwen4-35B-A3B VAL-APEX MicroPlus V3 (este) | 35B totales / 3B activos | No disponible | Apache 2.0 | GGUF | Cuantización quirúrgica por tensor, 9,94 GiB, visión |
+| ThinkingCap-Qwen4-35B-A3B VAL-APEX NanoPlus V3 | 35B / 3B | No disponible | Apache 2.0 | GGUF | 11,57 GiB, misma familia |
+| ThinkingCap-Qwen4-35B-A3B VAL-APEX MiniPlus V3 | 35B / 3B | No disponible | Apache 2.0 | GGUF | 14,39 GiB, misma familia |
+| bottlecapai/ThinkingCap-Qwen4-35B-A3B (base) | 35B / 3B | No disponible | No disponible | No disponible | Modelo original sin cuantizar |
 
-No se dispone de datos de rendimiento ni de modelos comparables externos en la informacion proporcionada. La comparativa se limita a los tiers de la misma familia APEX.
+No se dispone de datos de benchmarks ni de modelos externos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion IQ2_XS/IQ2_XXS es agresiva: aunque se preservan tensores criticos en mayor precision, es probable una perdida de calidad respecto al modelo base en tareas de razonamiento complejo y codigo. No hay benchmarks que cuantifiquen esta perdida.
-- El modelo base tiene 55.518.065.792 parametros totales, muy superior a los 35B que sugiere el nombre; el nombre comercial puede inducir a error sobre el tamano real.
-- No se dispone de informacion sobre sesgos, idiomas soportados ni riesgos de alucinacion especificos.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base es de un autor tercero (bottlecapai) y no se detalla si hay restricciones adicionales en su model card original.
-- El modelo tiene solo 20 descargas y 0 likes en el momento de la ficha, lo que implica poca validacion comunitaria.
-- El pipeline image-text-to-text sugiere vision, pero no se detalla el codificador visual ni la resolucion de imagen soportada.
-- La integracion con V-Agent es una aplicacion del autor de la cuantizacion; no es un requisito, pero la model card esta orientada a ese ecosistema.
-- No se dispone de informacion sobre el contexto maximo, lo que dificulta planificar despliegues con ventanas largas.
+- El recuento de parámetros (35B/3B) proviene del nombre del modelo y no está verificado; no debe usarse para inferir tamaño de pesos ni VRAM.
+- La cuantización IQ2_XS e IQ2_XXS (mencionada en tags) puede degradar notablemente la calidad en tareas de razonamiento; la variante MicroPlus usa mezcla Q4_K/Q5_K/Q6_K/Q8_0, pero conviene validar en el caso de uso concreto.
+- Riesgo de alucinación no cuantificado: no hay benchmarks publicados que permitan estimar la tasa de error.
+- Idiomas soportados no disponibles; no se garantiza un rendimiento adecuado en castellano.
+- Longitud de contexto no disponible; planificar despliegues con contexto conservador.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base bottlecapai/ThinkingCap-Qwen4-35B-A3B no tiene licencia declarada en esta ficha; verificar antes de producción.
+- El repositorio ocupa 115,0 GB por incluir múltiples variantes; descargar solo el fichero GGUF necesario.
+- Las variantes "Abliterated" eliminan mecanismos de rechazo; no usar en producción sin filtros adicionales.
+- El ecosistema V-Agent es un proyecto personal del autor de la cuantización; su madurez y soporte no están garantizados.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/IsValorum/ThinkingCap-Qwen4-35B-A3B-VAL-APEX-MicroPlus-V3-GGUF
+- Hugging Face: https://huggingface.co/IsValorum/ThinkingCap-Qwen4-35B-A3B-VAL-APEX-MicroPlus-V3-GGUF
 - Modelo base: https://huggingface.co/bottlecapai/ThinkingCap-Qwen4-35B-A3B
-- Tier MiniPlus: https://huggingface.co/IsValorum/ThinkingCap-Qwen4-35B-A3B-VAL-APEX-MiniPlus-V3-GGUF
-- Tier NanoPlus: https://huggingface.co/IsValorum/ThinkingCap-Qwen4-35B-A3B-VAL-APEX-NanoPlus-V3-GGUF
-- Mapa de tensores: https://huggingface.co/IsValorum/ThinkingCap-Qwen4-35B-A3B-VAL-APEX-MicroPlus-V3-GGUF/blob/main/tensor-map.tsv
-- V-Agent (aplicacion de escritorio): https://github.com/IsValorum/V-Agent
-- Releases de V-Agent: https://github.com/IsValorum/V-Agent/releases/latest
-- Arquitectura de V-Agent: https://github.com/IsValorum/V-Agent/blob/main/docs/ARCHITECTURE.md
-- Licencia de V-Agent: https://github.com/IsValorum/V-Agent/blob/main/LICENSE
+- Variante MiniPlus: https://huggingface.co/IsValorum/ThinkingCap-Qwen4-35B-A3B-VAL-APEX-MiniPlus-V3-GGUF
+- Variante NanoPlus: https://huggingface.co/IsValorum/ThinkingCap-Qwen4-35B-A3B-VAL-APEX-NanoPlus-V3-GGUF
+- Variante MicroPlus Abliterated: https://huggingface.co/IsValorum/ThinkingCap-Qwen4-35B-A3B-VAL-APEX-MicroPlus-V3-Abliterated-GGUF
+- V-Agent (repositorio): https://github.com/IsValorum/V-Agent
+- V-Agent (releases): https://github.com/IsValorum/V-Agent/releases/latest
+- V-Agent (arquitectura): https://github.com/IsValorum/V-Agent/blob/main/docs/ARCHITECTURE.md
 - Apoyo al autor: https://ko-fi.com/isvalorum
+- Mapa de tensores: ./tensor-map.tsv (relativo al repositorio de Hugging Face)

@@ -2,67 +2,83 @@
 
 ## Resumen
 
-Qwen3.8-27B-TQ es una distribución cuantizada del modelo Qwen3.8-27B (27.373.132.800 parámetros) publicada por el usuario YTan2000 para el motor de inferencia tqLLM 1.0. No se trata de un modelo nuevo, sino de una conversión a formato GGUF con tipos de tensor propios de tqLLM (TQ3 y TQ4) que comprimen los pesos hasta 3,125 y 4,125 bits por peso respectivamente, con el objetivo de ejecutar un modelo de 27B en GPUs de 16 GB y 24 GB sin degradar de forma apreciable la calidad respecto a BF16.
+Qwen3.8-27B-TQ es una coleccion de cuantizaciones GGUF del modelo Qwen3.8-27B de Alibaba, publicada por el usuario YTan2000 y disenada especificamente para el motor de inferencia tqLLM. El repositorio ofrece cuatro variantes de peso (TQ_XS, TQ_S, TQ_M y TQ_L) que comprimen el modelo original de 27.000 millones de parametros hasta un rango de 11,85 a 14,72 GB, junto con un modelo borrador DFlash2 para decodificacion especulativa exacta. El objetivo es claro: ejecutar un modelo de 27B con contexto largo en GPUs de consumo de 16 GB y 24 GB sin degradar de forma significativa la calidad respecto a BF16.
 
-La ficha se apoya en la model card del autor, que documenta cinco variantes de pesos (TQ_XS, TQ_S, TQ_M, TQ_L y TQ_L-QSA) entre 11,85 GB y 14,83 GB, un modelo borrador DFlash2 para decodificación especulativa exacta y una caché KV cuantizada a unos 3 bits por valor. La relevancia actual está en que permite desplegar un modelo de razonamiento de 27B con contexto largo en hardware de consumo, a costa de depender de un motor propietario y no estándar.
+La relevancia de esta publicacion reside en la combinacion de dos tecnicas: cuantizacion por rotacion de bloques (TQ3 y TQ4, con 3,125 y 4,125 bits por peso respectivamente) y decodificacion especulativa con un borrador de 0,79 GB que verifica el modelo principal en una sola pasada. Segun los datos de la model card, la variante TQ_L alcanza un KLD medio de 0,022 frente a BF16 y conserva el mismo token top en el 93,7 % de los casos. El modelo base Qwen3.8-27B incorpora una cabeza MTP (multi-token prediction) y una plantilla de chat corregida.
 
-La licencia declarada es Apache 2.0, heredada del modelo base, y el pipeline es text-generation con compatibilidad con endpoints OpenAI a través del servidor tqserve. El modelo solo declara inglés entre sus idiomas soportados.
+Una advertencia importante: estos archivos no son compatibles con llama.cpp, Ollama ni LM Studio, porque utilizan tipos GGUF propietarios del motor tqLLM (tipos 300 y 301). Su despliegue requiere el contenedor Docker de tqLLM.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base Qwen3.8-27B; no se detalla en la información disponible si es denso o MoE) |
-| Parámetros totales | 27.373.132.800 |
-| Parámetros activos | no disponible |
-| Longitud de contexto | 32.768 tokens en el ejemplo de despliegue; atención dispersa (QSA) a partir de 48K claves en la variante TQ_L-QSA |
-| Tipos de cuantización | TQ3 (3,125 bits/peso) y TQ4 (4,125 bits/peso); caché KV en tq3 (~3 bits por valor) |
-| Idiomas soportados | en (inglés) |
+| Arquitectura | Transformer (modelo base Qwen3.8-27B, con cabeza MTP); cuantizacion por rotacion de bloques TQ3/TQ4 |
+| Parametros totales | 27B (segun el nombre del modelo base; no verificado en la model card) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 32.768 tokens en la configuracion de ejemplo; atencion dispersa (sparse attention) mas alla de 48K claves en la variante TQ_L-QSA |
+| Tipos de cuantizacion | TQ3 (3,125 bits por peso) y TQ4 (4,125 bits por peso); escala FP16 por bloque de 128 pesos; KV cache en tq3 (aproximadamente 3 bits por valor) |
+| Idiomas soportados | Ingles (segun la model card); no disponible para otros idiomas |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF con tipos de tensor propios de tqLLM (300, 301); no cargable en llama.cpp, Ollama ni LM Studio |
+| Formato de pesos | GGUF con tipos propietarios de tqLLM (300, 301); no compatible con llama.cpp, Ollama ni LM Studio |
+
+Tamano de los archivos:
+
+| Archivo | Tamano | Uso previsto |
+|---|---|---|
+| `Qwen3.8-27B-TQ_XS.gguf` | 11,85 GB | GPUs de 16 GB con mas margen para contexto |
+| `Qwen3.8-27B-TQ_S.gguf` | 12,55 GB | GPUs de 16 GB; mas cercano a BF16 que TQ_XS |
+| `Qwen3.8-27B-TQ_M.gguf` | 13,14 GB | Mezcla experimental TQ3/TQ4; fuera del conjunto con control de calidad (solo KLD) |
+| `Qwen3.8-27B-TQ_L.gguf` | 14,72 GB | GPUs de 24 GB y GB10; mas cercano a BF16 (tensores TQ4) |
+| `Qwen3.8-27B-TQ_L-QSA.gguf` | 14,83 GB | TQ_L mas 16 indexadores QSA en FP16; atencion dispersa mas alla de 48K claves |
+| `drafters/Qwen3.8-27B-DFlash2-TQ3.gguf` | 0,79 GB | Modelo borrador DFlash2 en pesos TQ3 |
+| `mtp-vocab/atx_65536.txt` | 0,4 MB | Lista de tokens del borrador (65.536 ids) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen3.8-27B, desarrollado por el equipo Qwen de Alibaba. La información disponible no detalla la arquitectura interna del modelo base (número de capas, tipo de atención, composición del dataset de entrenamiento ni si hubo RLHF o DPO), por lo que esos datos deben consultarse en la model card original de Qwen. Sí se sabe que el modelo incluye una cabeza MTP (multi-token prediction) y una plantilla de chat propia, y que el autor de esta conversión ha sustituido la plantilla por una versión corregida de froggeric.
+El modelo base es Qwen3.8-27B, un transformer de 27.000 millones de parametros desarrollado por el equipo Qwen de Alibaba, que incluye una cabeza MTP y una plantilla de chat corregida por froggeric. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-La innovación técnica de esta distribución es la cuantización por rotación: cada bloque de 128 pesos se rota para repartir los valores atípicos y se almacena con una única escala FP16 por bloque más códigos de 8 o 16 niveles, según TQ3 o TQ4. Este linaje procede de TurboQuant (Google Research). Además, la decodificación especulativa se realiza con un borrador DFlash2 (0,79 GB, pesos TQ3) que propone varios tokens y el modelo de 27B los valida en una sola pasada; según el autor, todos los tokens aceptados son exactos, de modo que la salida es la del propio modelo, solo más rápida. La variante TQ_L-QSA añade 16 indexadores QSA en FP16 que habilitan atención dispersa más allá de 48K claves.
+La innovacion principal de esta publicacion es el formato de cuantizacion TQ3/TQ4, derivado de la investigacion TurboQuant de Google Research. Cada bloque de 128 pesos se rota para repartir los valores atipicos (outliers) y se almacena una unica escala FP16 por bloque junto con codigos de 8 o 16 niveles. Esto permite un unico factor de escala por bloque de 128 pesos sin perdida apreciable de precision. La decodificacion especulativa se implementa con el modelo borrador DFlash2 (metodo de Jian Chen, Yesheng Liang y Zhijian Liu, arXiv 2602.06036): el borrador propone varios tokens y el modelo de 27B los verifica en una sola pasada, de modo que cada token aceptado es exacto y la salida es identica a la del modelo sin borrador, solo que mas rapida.
+
+La variante TQ_L-QSA anade 16 indexadores QSA en FP16 procedentes de higa2515/Qwen3.8-27B-QSA-BF16, que habilitan atencion dispersa cuando el contexto supera las 48.000 claves. El almacenamiento del KV cache en formato tq3 (aproximadamente 3 bits por valor) y la gestion TqCache (que mantiene el KV mas antiguo en RAM del sistema cuando no cabe en la GPU) permiten contextos largos en tarjetas de 16 GB, a costa de cierta latencia por PCIe.
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento con modo thinking activable (`REASONING=on`).
-- Razonamiento matemático: la model card reporta GSM8K del 94,6 % al 95,4 % según variante.
-- Conocimiento general y experto: MMLU-Pro del 78,7 % al 83,5 % y GPQA Diamond del 82,83 % al 87,88 %.
-- Generación de código: puntuaciones BenchLoop de coding entre 79,2 y 87,5 según variante.
-- Tool calling / function calling: tarea toolcall de BenchLoop con 86,7 en las tres variantes medidas.
-- Extracción de datos estructurados: tarea dataextract de BenchLoop entre 88,4 y 92,9.
-- Seguimiento de instrucciones: tarea instructfollow entre 76,7 y 91,1, con variabilidad notable entre variantes.
-- Contexto largo: 32K tokens en el ejemplo de despliegue, con caché KV cuantizada y volcado a RAM del sistema cuando no cabe en VRAM; atención dispersa a partir de 48K claves en TQ_L-QSA.
-- Decodificación especulativa exacta mediante el borrador DFlash2 incluido.
+- Generacion de texto conversacional con plantilla de chat embebida y corregida.
+- Razonamiento con modo thinking activable mediante la variable `REASONING=on` (la model card menciona etiquetas think).
+- Generacion de codigo: la tarea `coding` de BenchLoop obtiene 79,2 en TQ_XS, 85,4 en TQ_S y 87,5 en TQ_L.
+- Matematicas y razonamiento: GSM8K con 94,6-95,4 % de acierto segun la variante.
+- Tool calling / function calling: tarea `toolcall` de BenchLoop con 86,7 en las tres variantes medidas.
+- Seguimiento de instrucciones: tarea `instructfollow` con 76,7 (TQ_XS), 91,1 (TQ_S) y 84,5 (TQ_L).
+- Extraccion de datos: tarea `dataextract` con 88,4-92,9.
+- Contexto largo: hasta 32.768 tokens en la configuracion de ejemplo, con atencion dispersa mas alla de 48K claves en la variante QSA.
+- Decodificacion especulativa exacta mediante el borrador DFlash2.
 - Servidor compatible con la API de OpenAI (`/v1/chat/completions`).
-- Capacidades multimodales, de audio o de visión: no disponibles en la información proporcionada.
+- Capacidades multimodales (vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Razonamiento matemático en local: el modelo resuelve problemas de GSM8K con precisión superior al 94 % en las variantes medidas, por lo que puede usarse como asistente de resolución de problemas paso a paso en entornos sin conexión a la nube, aprovechando el modo thinking.
-- Asistencia de código en estaciones de trabajo con GPU de 16 GB: la variante TQ_S cabe en una RTX 5060 Ti y ofrece 109 tok/s en código con el borrador activo, suficiente para autocompletado y revisión de parches en un IDE.
-- Agentes con tool calling: la puntuación de 86,7 en la tarea toolcall y el servidor compatible con OpenAI permiten integrar el modelo en frameworks de agentes que ya hablan el protocolo de OpenAI, sustituyendo el endpoint por el servidor tqserve local.
-- Procesamiento de documentos largos: con contexto de 32K tokens y la opción de mantener la caché KV más antigua en RAM del sistema, el modelo puede resumir o extraer datos de contratos, informes o expedientes que no caben en modelos más pequeños.
-- Extracción de datos estructurados de texto libre: la tarea dataextract ronda el 88-93 %, lo que lo hace adecuado para convertir correos, formularios o transcripciones en JSON validable dentro de un pipeline ETL.
-- Evaluación de calidad de modelos en investigación: las métricas KLD frente a BF16 (de 0,022 a 0,079) y el porcentaje de coincidencia en el token top (88,6 % a 93,7 %) permiten estudiar el impacto de la cuantización por rotación en tareas de razonamiento.
-- Despliegue en DGX Spark / GB10: la variante TQ_L está pensada para GB10 y alcanza 72,4 tok/s en razonamiento, lo que habilita prototipos de agentes autónomos en hardware de bajo consumo.
+- Asistente de programacion local en GPU de 16 GB: con TQ_S (12,55 GB) y el borrador DFlash2 se obtienen 166,5 tok/s en razonamiento y 109,0 tok/s en codigo sobre una RTX 5060 Ti de 16 GB, suficiente para autocompletado y revision de codigo en el puesto de trabajo sin depender de la nube.
+- Atencion al cliente automatizada multi-turno: la ventana de 32.768 tokens permite mantener historiales largos de conversacion, y el servidor compatible con OpenAI simplifica la integracion con frameworks existentes.
+- Agentes con tool calling: la puntuacion de 86,7 en la tarea `toolcall` de BenchLoop respalda el uso en flujos de agente que invocan funciones externas, con el modo thinking activado para pasos de razonamiento intermedios.
+- Analisis de documentos extensos en equipos de 24 GB: la variante TQ_L-QSA con atencion dispersa mas alla de 48K claves permite procesar contratos, informes o bases de codigo completas sin truncar el contexto.
+- Extraccion estructurada de datos en pipelines internos: la tarea `dataextract` (88,4-92,9) y el formato GGUF con servidor local facilitan el procesamiento por lotes de documentos en entornos con requisitos de privacidad.
+- Despliegue en DGX Spark / GB10: la variante TQ_L esta pensada para GB10, con 72,4 tok/s en razonamiento y 61,0 tok/s en codigo, adecuada para prototipos de investigacion en hardware ARM.
+- Evaluacion comparativa de cuantizaciones: el repositorio publica KLD, coincidencia de token top y puntuaciones por tarea para cada variante, lo que permite a investigadores medir el compromiso entre tamano y calidad.
 
 ## Benchmarks y rendimiento
 
-Calidad por variante (datos de la model card; KLD sobre GB10, GSM8K/MMLU-Pro sobre GB10 salvo * en RTX 3090, GPQA sobre RTX 3090):
+Calidad por variante (KLD en GB10; GSM8K, MMLU-Pro y GPQA segun la model card):
 
-| Métrica | TQ_XS | TQ_S | TQ_M | TQ_L |
+| Metrica | TQ_XS | TQ_S | TQ_M | TQ_L |
 |---|---:|---:|---:|---:|
-| Tamaño | 11,85 GB | 12,55 GB | 13,14 GB | 14,72 GB |
-| KLD vs BF16 (menor es mejor) | 0,079 | 0,055 | 0,045 | 0,022 |
+| Tamano | 11,85 GB | 12,55 GB | 13,14 GB | 14,72 GB |
+| KLD medio frente a BF16 (menor es mejor) | 0,079 | 0,055 | 0,045 | 0,022 |
 | Mismo token top que BF16 | 88,6 % | 90,1 % | 91,2 % | 93,7 % |
 | GSM8K (1319, greedy, thinking on) | 95,4 % * | 94,6 % | - | 94,9 % |
 | MMLU-Pro (subconjunto de 291 preguntas) | 78,7 % * | 83,2 % | - | 83,5 % |
 | GPQA Diamond (198) | 84,85 % | 82,83 % | - | 87,88 % |
+
+(*) Medido en RTX 3090; el resto en GB10. El error estandar de MMLU-Pro con 291 preguntas es de aproximadamente 2,4 puntos; las diferencias en GSM8K entre archivos estan dentro del ruido. TQ_M solo tiene datos de KLD.
 
 BenchLoop por tarea (RTX 3090, mismo motor):
 
@@ -75,61 +91,51 @@ BenchLoop por tarea (RTX 3090, mismo motor):
 | instructfollow | 76,7 | 91,1 | 84,5 |
 | reasonmath | 80,0 | 80,0 | 80,0 |
 
-Velocidad (prompts canónicos de LocalMaxxing, borrador DFlash2-TQ3, contexto 32K, thinking on, mediana de tok/s):
+Velocidad (prompts canonicos LocalMaxxing, borrador DFlash2-TQ3, contexto de 32K, thinking on, mediana en tok/s):
 
-| Hardware | TQ_XS razonamiento / código | TQ_S razonamiento / código | TQ_L razonamiento / código |
+| Hardware | TQ_XS razonamiento / codigo | TQ_S razonamiento / codigo | TQ_L razonamiento / codigo |
 |---|---:|---:|---:|
 | RTX 3090 24 GB | 271,3 / 149,8 | 251,7 / 173,4 | - |
 | RTX 5060 Ti 16 GB (Windows 11 / WSL 2) | 175,9 / 98,8 | 166,5 / 109,0 | - |
 | GB10 (DGX Spark) | 99,7 / 67,6 | 92,8 / 60,4 | 72,4 / 61,0 |
 
+Todas las filas usan el borrador (decodificacion especulativa, salida exacta). Mediana de 5 ejecuciones (RTX 3090: 3 ejecuciones). El guion indica que no se ha medido. La velocidad de decodificacion con borrador depende del texto: el codigo y las respuestas con mucha copia aceptan mas borradores que la prosa abierta.
+
 ## Requisitos de hardware
 
-- VRAM estimada: 11,85 GB (TQ_XS), 12,55 GB (TQ_S), 13,14 GB (TQ_M), 14,72 GB (TQ_L) y 14,83 GB (TQ_L-QSA) solo para pesos; hay que sumar la caché KV en tq3 y los buffers de inferencia.
-- GPUs objetivo declaradas: TQ_XS y TQ_S para GPUs de 16 GB; TQ_L para GPUs de 24 GB y GB10.
-- Cabe en GPU de consumo: sí, en RTX 5060 Ti 16 GB (Windows 11 / WSL 2) y RTX 3090 24 GB, con velocidades medidas de 166,5 a 271,3 tok/s en razonamiento.
-- Cabe en Apple Silicon: la variante TQ_L-QSA es el archivo por defecto en Mac según la model card (filas de tqLLM 1.5.0), aunque no se aportan cifras de rendimiento para esa plataforma.
-- Opciones de despliegue: exclusivamente el motor tqLLM 1.0 mediante contenedor (`ytan2000/tqllm:1.0.0` o `ghcr.io/turbo-tan/tqllm:1.0.0`), en x86-64 (RTX 30/40/50) y arm64 (GB10 / DGX Spark). No es compatible con llama.cpp, Ollama ni LM Studio.
-- Memoria fuera de GPU: con `KV_FORMAT=tq3`, TqCache mantiene la caché KV más antigua en RAM del sistema cuando el contexto solicitado no cabe en la GPU, con coste de decodificación por PCIe.
-- Throughput de referencia: 271,3 tok/s (TQ_XS, RTX 3090, razonamiento) y 98,8 tok/s (TQ_XS, RTX 5060 Ti, código).
+- VRAM estimada: entre 11,85 GB (TQ_XS) y 14,83 GB (TQ_L-QSA) solo para los pesos; hay que sumar el KV cache (almacenado en tq3, aproximadamente 3 bits por valor) y el borrador de 0,79 GB.
+- GPUs de 16 GB: TQ_XS y TQ_S estan disenadas para este rango; con TqCache, el KV mas antiguo se guarda en RAM del sistema si no cabe en la GPU (exacto, con coste de latencia por PCIe).
+- GPUs de 24 GB: TQ_L (14,72 GB) y TQ_L-QSA (14,83 GB) estan pensadas para este rango; la RTX 3090 es el hardware de referencia de los benchmarks.
+- Hardware ARM: GB10 / DGX Spark con TQ_L; la imagen Docker funciona en x86-64 (RTX 30/40/50) y arm64 (GB10 / DGX Spark).
+- Opciones de despliegue: exclusivamente tqLLM 1.0 (`docker pull ytan2000/tqllm:latest` o `ghcr.io/turbo-tan/tqllm:latest`). No es compatible con llama.cpp, Ollama ni LM Studio.
+- Latencia y throughput: segun la tabla de velocidad, de 72,4 a 271,3 tok/s en razonamiento y de 60,4 a 173,4 tok/s en codigo, dependiendo de la variante y del hardware.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de otros modelos en la información proporcionada, por lo que la comparación se limita a las variantes internas de esta misma distribución.
-
-| Criterio | TQ_XS | TQ_S | TQ_L | TQ_L-QSA |
-|---|---|---|---|---|
-| Tamaño | 11,85 GB | 12,55 GB | 14,72 GB | 14,83 GB |
-| KLD vs BF16 | 0,079 | 0,055 | 0,022 | no disponible |
-| Mismo token top que BF16 | 88,6 % | 90,1 % | 93,7 % | no disponible |
-| Hardware objetivo | GPU 16 GB | GPU 16 GB | GPU 24 GB / GB10 | Apple Silicon (por defecto) |
-| Contexto largo | 32K con caché en RAM | 32K con caché en RAM | 32K con caché en RAM | atención dispersa > 48K claves |
-| Licencia | Apache 2.0 | Apache 2.0 | Apache 2.0 | Apache 2.0 |
-
-Comparación con alternativas de otros autores (Qwen3.8-27B en BF16, GGUF de unsloth u otros modelos de 27B): no disponible en la información proporcionada.
+No se han publicado en la informacion disponible datos de modelos comparables de la misma categoria (mismo tamano, misma tarea o mismo formato de cuantizacion). La model card solo referencia el modelo base Qwen/Qwen3.8-27B y la fuente BF16 unsloth/Qwen3.8-27B-GGUF, sin ofrecer comparativas con otras cuantizaciones ni con modelos de otros desarrolladores.
 
 ## Limitaciones y advertencias
 
-- Dependencia de un motor no estándar: los tensores TQ3/TQ4 usan tipos GGUF propios (300, 301) y no se pueden cargar en llama.cpp, Ollama ni LM Studio; el despliegue exige el contenedor tqLLM.
-- Idiomas: la model card solo declara inglés; no hay datos sobre calidad en castellano ni en otros idiomas.
-- Idiomas y sesgos del modelo base: no se documentan en la información disponible los sesgos conocidos de Qwen3.8-27B; deben consultarse en la model card original.
-- Riesgo de alucinación: no cuantificado en la información proporcionada; aplica el riesgo habitual de los modelos generativos, especialmente en modo thinking con razonamiento largo.
-- Variante TQ_M experimental: solo dispone de KLD, sin puntuaciones de tareas, y el autor la excluye del conjunto validado por calidad.
-- Ruido en las métricas: MMLU-Pro sobre 291 preguntas tiene un error estándar de unos 2,4 puntos y las diferencias de GSM8K entre archivos están dentro del ruido, según el propio autor.
-- Variabilidad en instrucciones: la tarea instructfollow cae a 76,7 en TQ_XS frente a 91,1 en TQ_S, lo que sugiere que la variante más comprimida puede degradar el seguimiento de instrucciones.
-- La velocidad con borrador depende del texto: el código y las respuestas con mucha copia aceptan más propuestas que la prosa abierta.
-- Licencia: Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base Qwen3.8-27B y del borrador DFlash2 (el repositorio incluye un archivo `drafters/NOTICE` con su aviso de licencia).
-- Fechas del repositorio: creado el 2026-10-08 y actualizado el 2026-11-17, con 8.103 descargas y 2 likes en el momento de la consulta.
+- Incompatibilidad de formato: los tensores TQ3/TQ4 usan tipos GGUF propietarios (300, 301) del motor tqLLM; el modelo no carga en llama.cpp, Ollama ni LM Studio.
+- Idioma: la model card solo declara soporte de ingles; no hay datos sobre otros idiomas.
+- La variante TQ_M es experimental y queda fuera del conjunto con control de calidad: solo se publica KLD, sin puntuaciones de tarea.
+- Riesgo de alucinacion: no se han publicado evaluaciones de factualidad ni de tasas de alucinacion en la informacion disponible.
+- Sesgos: no se han documentado sesgos conocidos en la informacion disponible.
+- El rendimiento de la decodificacion especulativa depende del tipo de texto: la prosa abierta acepta menos borradores que el codigo o las respuestas con mucha copia.
+- El error estandar de MMLU-Pro con 291 preguntas es de aproximadamente 2,4 puntos, por lo que las diferencias pequenas entre variantes no son concluyentes.
+- La licencia Apache 2.0 permite uso comercial, pero el borrador DFlash2 incluye un aviso de licencia propio en `drafters/NOTICE` que conviene revisar antes de distribuirlo.
+- El modelo base es Qwen3.8-27B, con fecha de creacion del repositorio en 2026; no hay informacion sobre el proceso de entrenamiento ni sobre posibles restricciones adicionales del modelo base.
+- La longitud de contexto de 32.768 tokens es la configuracion de ejemplo; el maximo real depende de la VRAM disponible y del uso de TqCache.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/YTan2000/Qwen3.8-27B-TQ
+- Repositorio en Hugging Face: https://huggingface.co/YTan2000/Qwen3.8-27B-TQ
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Motor tqLLM: https://tqllm.com
-- Créditos del motor: https://tqllm.com/credits
-- Paper DFlash2: https://arxiv.org/abs/2602.06036
-- Repositorio DFlash: https://github.com/z-lab/dflash
-- GGUF BF16 de origen (unsloth): https://huggingface.co/unsloth
+- Fuente BF16 GGUF: https://huggingface.co/unsloth/Qwen3.8-27B-GGUF
 - Plantillas de chat corregidas: https://huggingface.co/froggeric/Qwen-Fixed-Chat-Templates
 - Indexadores QSA: https://huggingface.co/higa2515/Qwen3.8-27B-QSA-BF16
+- Motor tqLLM: https://tqllm.com
+- Creditos del motor: https://tqllm.com/credits
+- Repositorio DFlash: https://github.com/z-lab/dflash
+- Paper DFlash2: https://arxiv.org/abs/2602.06036
 - TurboQuant (Google Research): https://research.google/blog/turboquant-redefining-ai-efficiency-with-extreme-compression/

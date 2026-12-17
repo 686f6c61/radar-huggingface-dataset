@@ -2,82 +2,82 @@
 
 ## Resumen
 
-MIDI Arranger (midiarr) es un modelo publicado por Project Los Angeles en Hugging Face cuyo objetivo declarado es convertir un archivo MIDI de piano solista en un arreglo MIDI multi-instrumental. La model card lo presenta con el lema "Turn any solo Piano MIDI into a true multi-instrumental MIDI" y lo etiqueta como "MIDI arranger" y "MIDI orchestration". El repositorio está asociado al dataset `projectlosangeles/Discover-MIDI-Dataset` y se distribuye bajo licencia Apache 2.0.
+MIDI Arranger (midiarr) es un modelo seq2seq autorregresivo desarrollado por Project Los Angeles que transforma una pista MIDI de piano solista en un arreglo multiinstrumental completo, con opción de añadir batería. El modelo aborda un problema poco cubierto por la IA generativa musical: la orquestación automática de material MIDI existente, manteniendo la estructura armónica y melódica del piano original mientras añade instrumentos adicionales.
 
-La información disponible es muy limitada: no se especifican arquitectura, número de parámetros, longitud de contexto ni formato de pesos, y el repositorio no declara un pipeline de Hugging Face. El modelo está etiquetado únicamente para inglés y registra cero descargas y un "me gusta" en el momento de la consulta, lo que sugiere un proyecto reciente o de nicho dentro de la comunidad de generación musical simbólica.
+Se distribuyen dos variantes: una base de 140M parámetros entrenada sobre aproximadamente 550.000 pares de piano/arreglo de alta calidad, y una versión "quality enhanced" de 203M parámetros entrenada sobre más de 4,43 millones de pares. El repositorio ocupa 4,1 GB e incluye los pesos en formato `.pth` (PyTorch), un cuaderno de inferencia y un espacio de demostración en Hugging Face. La licencia es Apache 2.0.
 
-Por su planteamiento, se orienta a tareas de orquestación automática y arreglo musical sobre datos MIDI, un área donde los modelos de lenguaje simbólico y los sistemas secuencia-a-secuencia se aplican a la manipulación de eventos musicales (notas, canales, programas de instrumento). Cualquier evaluación rigurosa requiere consultar el repositorio y el dataset asociado, ya que la model card no aporta detalles técnicos verificables.
+El modelo está etiquetado como "first of its kind" por el autor y se presenta como una herramienta especializada para flujos de trabajo de producción musical basados en MIDI, no como un modelo de propósito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible |
+| Arquitectura | Seq2seq autorregresiva (AR) |
+| Parametros totales | 140M (variante base) / 203M (variante enhanced) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (etiqueta de idioma del repositorio; el modelo opera sobre datos MIDI) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | PyTorch (`.pth`) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la información disponible. La model card no describe si se trata de un transformer, un modelo secuencia-a-secuencia, un modelo de lenguaje simbólico sobre tokens MIDI o cualquier otra aproximación. Tampoco se detallan el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de ajuste como RLHF o DPO.
+El modelo es una arquitectura seq2seq autorregresiva que toma como entrada una secuencia MIDI de piano solista y genera como salida una secuencia MIDI con múltiples pistas instrumentales. El autor no detalla en la model card el tipo exacto de bloques (transformer, atención lineal, etc.), la longitud máxima de secuencia ni el esquema de tokenización MIDI empleado.
 
-El único dato de entrenamiento disponible es la referencia al dataset `projectlosangeles/Discover-MIDI-Dataset`, que el autor declara como fuente de datos. No se especifican innovaciones técnicas como decodificación especulativa, atención lineal o mecanismos híbridos. Cualquier afirmación adicional sobre el entrenamiento sería especulativa y no se incluye.
+El entrenamiento se realizó sobre el Discover MIDI Dataset, un conjunto de pares piano/arreglo de alta calidad. La variante base se entrenó durante 4.604 pasos con una pérdida final de 0,4044 sobre unos 550.000 pares; la variante enhanced se entrenó durante 11.338 pasos con una pérdida final de 0,3172 sobre más de 4,43 millones de pares. No se menciona en la información disponible el uso de RLHF, DPO u otras técnicas de alineación.
 
 ## Capacidades
 
-- Conversión de MIDI de piano solista a arreglo MIDI multi-instrumental, según el objetivo declarado en la model card.
-- Orquestación simbólica: asignación de partes a distintos instrumentos MIDI.
-- Trabajo sobre datos MIDI, no sobre audio: la entrada y la salida son eventos musicales simbólicos.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: el modelo está etiquetado únicamente para inglés; no se documentan otras lenguas.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Orquestación automática de MIDI: convierte una pista de piano solista en un arreglo multiinstrumental.
+- Añadido opcional de batería al arreglo generado.
+- Generación de pistas MIDI para múltiples instrumentos a partir de una única entrada.
+- Preservación de la estructura armónica y melódica del piano original (según la descripción del autor).
+- Dos niveles de calidad/velocidad: modelo base (140M) y modelo enhanced (203M).
+- No se documentan capacidades de tool calling, agentes, visión, audio ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Arreglo automático de bocetos pianísticos: un compositor introduce un MIDI de piano y obtiene una versión multi-instrumental como punto de partida para orquestar, lo que acelera la fase de preproducción.
-- Generación de maquetas orquestales: estudios pequeños pueden producir demos con varios instrumentos sin un arreglista humano, usando el MIDI resultante en su DAW.
-- Educación musical: uso en entornos docentes para ilustrar cómo una línea de piano puede distribuirse entre instrumentos y familias orquestales.
-- Prototipado en producción musical: integración en un pipeline que recibe MIDI de entrada y devuelve MIDI arreglado para su revisión posterior por un humano.
-- Investigación en generación musical simbólica: el modelo y su dataset asociado sirven como referencia para experimentos de orquestación automática y evaluación de arreglos.
-- Herramientas para DAWs: potencial integración como plugin o servicio que transforme pistas de piano en arreglos multi-pista dentro de un flujo de trabajo musical.
+- **Producción musical asistida**: un compositor introduce una idea de piano en MIDI y obtiene en segundos un arreglo orquestal completo que puede editar en su DAW, acelerando la fase de maquetación.
+- **Prototipado rápido de bandas sonoras**: para cine, videojuegos o publicidad, el modelo permite generar versiones orquestadas de temas de piano para presentar a clientes antes de contratar arreglistas.
+- **Educación musical**: estudiantes de composición pueden comparar su piano original con el arreglo generado para estudiar decisiones de orquestación e instrumentación.
+- **Generación de contenido para bibliotecas musicales**: productores que necesitan volumen de pistas instrumentales pueden partir de bancos de MIDI de piano y expandirlos a arreglos completos con batería opcional.
+- **Preproducción en estudios**: los arreglos generados sirven como guía temporal para músicos de sesión, indicando qué instrumentos y registros cubrir.
+- **Investigación en generación musical simbólica**: el modelo y el Discover MIDI Dataset permiten reproducir y extender experimentos de seq2seq sobre MIDI, así como entrenar variantes con datos propios.
+- **Automatización de arreglos para karaoke o versiones instrumentales**: a partir de una pista de piano se pueden generar acompañamientos multiinstrumentales para versiones sin voz.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card declara la métrica "accuracy" en sus metadatos, pero no se aportan valores numéricos ni comparaciones con otros sistemas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta la pérdida de entrenamiento de cada variante (0,4044 para el modelo base tras 4.604 pasos; 0,3172 para el enhanced tras 11.338 pasos), sin métricas de evaluación estandarizadas ni comparaciones cuantitativas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el tamaño y la arquitectura del modelo.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- **VRAM estimada para inferencia**: no disponible en la información proporcionada. Por el tamaño (140M–203M parámetros en precisión completa), el modelo es pequeño y previsiblemente cabe en GPU de consumo, pero el autor no publica cifras.
+- **GPU recomendadas**: no disponible. No se especifican GPU de referencia (A100, H100, RTX 4090, etc.).
+- **GPU de consumo**: no confirmado explícitamente; por tamaño de parámetros es plausible que funcione en GPU consumer, pero no hay datos oficiales.
+- **Opciones de despliegue**: el autor proporciona un cuaderno de inferencia en PyTorch y un Space de demostración en Hugging Face. No se mencionan vLLM, llama.cpp, Ollama ni TGI (el formato `.pth` y la naturaleza MIDI del modelo no encajan con esos runners estándar de LLM).
+- **Latencia y throughput**: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa fiable con otros modelos de arreglo MIDI. Los datos de arquitectura, parámetros y rendimiento del modelo no están publicados, por lo que cualquier comparación numérica sería especulativa.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| projectlosangeles/midiarr | no disponible | no disponible | apache-2.0 | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No se dispone de información sobre modelos comparables en la documentación proporcionada. El autor lo describe como "first of its kind" en orquestación MIDI automática, pero no se aportan alternativas ni comparaciones. Por tanto, la comparativa se indica como no disponible.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos; al entrenarse sobre un dataset MIDI concreto, el estilo y el repertorio del arreglo pueden estar sesgados hacia la distribución de ese dataset.
-- Riesgo de alucinación musical: al no publicarse métricas, no puede descartarse la generación de arreglos incoherentes o no reproducibles.
-- Limitaciones de idioma: el modelo está etiquetado solo para inglés, aunque en tareas MIDI el idioma afecta principalmente a metadatos y etiquetas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del dataset `Discover-MIDI-Dataset` si se reutiliza para entrenamiento o redistribución.
-- Ausencia de pipeline declarado en Hugging Face: la integración con herramientas estándar puede requerir trabajo adicional.
-- Escasa tracción y documentación: cero descargas y una única interacción en el momento de la consulta; la madurez del proyecto es baja y no hay garantías de mantenimiento.
-- No se especifican requisitos de hardware ni formatos de pesos, lo que dificulta planificar su despliegue en producción.
+- **Idioma y dominio**: el modelo está orientado exclusivamente a datos MIDI y etiquetado en inglés; no es un modelo de texto general.
+- **Dependencia del dataset**: el rendimiento está ligado a la distribución del Discover MIDI Dataset; estilos musicales poco representados (música no occidental, géneros electrónicos, etc.) pueden degradar la calidad del arreglo.
+- **Riesgo de alucinación musical**: como modelo generativo, puede producir arreglos con instrumentación incoherente, disonancias o partes no deseadas que requieren revisión humana.
+- **Contexto y longitud**: no se documenta la longitud máxima de secuencia MIDI soportada; piezas largas podrían requerir segmentación manual.
+- **Formato de pesos**: los pesos están en `.pth`, lo que exige cargar el código del autor en PyTorch; no hay versiones GGUF ni compatibles con runners estándar.
+- **Licencia**: Apache 2.0 permite uso comercial, pero conviene revisar las licencias de los datos de entrenamiento (Discover MIDI Dataset) antes de explotar comercialmente los arreglos generados.
+- **Madurez**: el repositorio tiene 0 descargas y 1 like en el momento de la consulta; es un proyecto reciente sin validación comunitaria extensa.
+- **Documentación incompleta**: faltan detalles de arquitectura, tokenización, contexto y evaluación, lo que dificulta reproducir el entrenamiento o auditar el modelo.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/projectlosangeles/midiarr
-- Dataset asociado: https://huggingface.co/datasets/projectlosangeles/Discover-MIDI-Dataset
+- Modelo en Hugging Face: https://huggingface.co/projectlosangeles/midiarr
+- Pesos del modelo base (140M): https://huggingface.co/projectlosangeles/midiarr/blob/main/midiarr_trained_model_4604_steps_0.4044_loss.pth
+- Pesos del modelo enhanced (203M): https://huggingface.co/projectlosangeles/midiarr/blob/main/midiarr_enhanced_trained_model_11338_steps_0.3172_loss.pth
+- Cuaderno de inferencia: https://huggingface.co/projectlosangeles/midiarr/blob/main/inference_code/MIDI_Arranger_Inference_Notebook.ipynb
+- Demo Space: https://huggingface.co/spaces/projectlosangeles/MIDI-Arranger
+- Dataset de entrenamiento: https://huggingface.co/datasets/projectlosangeles/Discover-MIDI-Dataset

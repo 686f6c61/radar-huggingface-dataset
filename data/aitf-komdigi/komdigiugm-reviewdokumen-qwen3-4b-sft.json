@@ -44,8 +44,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "aitf-komdigi/KomdigiUGM-ReviewDokumen-Qwen3-4B-SFT-timA",
+  "renamed_at": "2026-12-17T09:15:07.243Z",
   "benchmarks": [],
   "sources": []
 }

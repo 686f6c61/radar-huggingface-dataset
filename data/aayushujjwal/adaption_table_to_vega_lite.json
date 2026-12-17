@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "aayushujjwal/adaption_table_to_vega_lite",
+  "slug": "aayushujjwal-adaption_table_to_vega_lite",
+  "author": "aayushujjwal",
+  "url": "https://huggingface.co/aayushujjwal/adaption_table_to_vega_lite",
+  "created_at": "2026-12-17T07:40:36.000Z",
+  "updated_at": "2026-12-17T07:40:41.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "nemotron_h",
+    "lora",
+    "adapter",
+    "adaption",
+    "autoscientist",
+    "custom_code",
+    "en",
+    "base_model:nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-BF16",
+    "base_model:adapter:nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-BF16",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 68466084,
+  "storage_human": "68 MB",
+  "context_length": null,
+  "base_model": "nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-BF16",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

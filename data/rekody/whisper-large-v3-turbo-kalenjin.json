@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 21,
+  "downloads_30d": 24,
   "trending_score": 0,
   "parameters": 808878080,
   "parameters_human": "808.9M",
@@ -48,8 +48,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "lapkeilabs/whisper-large-v3-turbo-kalenjin",
+  "renamed_at": "2026-12-17T07:04:25.710Z",
   "benchmarks": [
     {
       "task": "Automatic Speech Recognition",

@@ -2,112 +2,108 @@
 
 ## Resumen
 
-Daisy Gemma 4 E4B SFT es un ajuste fino (SFT) del modelo google/gemma-4-E4B-it, desarrollado por el usuario nicomanet y distribuido unicamente en formato GGUF. El modelo esta orientado a roleplay conversacional y se publica como artefacto de investigacion, no como producto listo para produccion. Forma parte de un estudio de roleplay de tres niveles (270M, E2B y E4B) en el que se comparan variantes ajustadas frente a los modelos originales de Google.
+Daisy Gemma 4 E4B SFT es un ajuste fino por supervisión (SFT) del modelo google/gemma-4-E4B-it, publicado por el usuario nicomanet en formato GGUF para su uso local con llama.cpp y Ollama. El artefacto se distribuye como resultado de investigación documentado, no como un modelo recomendado para producción: la propia model card declara explícitamente que el modelo base sin ajustar supera a este fine-tune en la evaluación interna del autor.
 
-El dato mas relevante de esta ficha es que el propio autor documenta el ajuste como un resultado negativo: el modelo base original supero claramente al fine-tune en la evaluacion interna (media Sol de 67,22 para el modelo original frente a 58,21 para el ajustado, con una diferencia de -8,70 puntos emparejados sobre 23 pares). Ademas, el cumplimiento de respuestas de 40 a 100 palabras cayo de 80/120 a 25/120. El autor recomienda explicitamente usar el modelo original como referencia.
+El paquete incluye dos cuantizaciones GGUF (Q4_K_M y Q8_0) generadas con llama.cpp (commit 88405c1, runtime b13171) a partir de un checkpoint aprobado con SHA-256 verificado. El modelo está orientado a generación de texto conversacional y roleplay, con soporte de plantilla de chat Jinja y un modo de razonamiento desactivable mediante el parámetro enable_thinking.
 
-El repositorio contiene una unica cuantizacion Q4_K_M de 5.302.268.800 bytes, verificada con llama.cpp (commit 88405c1afe4557e6e90e078650d94d61a3a568aa, runtime b13171). Los pesos completos declarados en los metadatos del Hub suman 7.463.013.674 parametros y el tamano total del repositorio es de 5,3 GB. La licencia declarada es Apache 2.0.
+Su relevancia es metodológica: documenta un resultado negativo de SFT con métricas detalladas (Sol medio de 58,21 frente a 67,22 del modelo base, con una caída de 8,70 puntos emparejados en 23 pares), lo que lo convierte en una referencia útil para investigadores que estudian degradación por sobreajuste en tareas de roleplay.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivada de google/gemma-4-E4B-it; el autor no detalla la arquitectura interna) |
-| Parametros totales | 7.463.013.674 (metadatos del Hub) |
+| Arquitectura | Transformer (familia Gemma 4), no disponible el detalle exacto de capas y atención |
+| Parametros totales | 7.463.013.674 (según metadatos del Hub) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 8.192 tokens (contexto usado en la verificacion con llama.cpp; no se declara el maximo del modelo base) |
-| Tipos de cuantizacion | Q4_K_M (unica cuantizacion publicada) |
+| Longitud de contexto | 8.192 tokens (verificado en las pruebas de humo del autor) |
+| Tipos de cuantizacion | Q4_K_M (5.302.268.800 bytes), Q8_0 (7.972.721.344 bytes), BF16 de referencia |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (texto unicamente; no se incluye BF16 ni otro formato de respaldo) |
+| Formato de pesos | GGUF (solo texto) |
 
 ## Arquitectura y entrenamiento
 
-No se detalla en la informacion disponible la arquitectura interna del modelo base google/gemma-4-E4B-it ni la composicion del dataset de ajuste fino. El autor indica que el checkpoint aprobado tiene SHA-256 `7006dd12b11a97f7d18cc35f7c9123a0ae849ab4505ec1003dfe41da2221b866` y que la conversion a GGUF se realizo con el conversor oficial de ggml-org/llama.cpp en el commit `88405c1afe4557e6e90e078650d94d61a3a568aa`, correspondiente al runtime b13171.
+El modelo parte de google/gemma-4-E4B-it, un transformer de la familia Gemma 4 con 7.463.013.674 parámetros según los metadatos del Hub. Sobre ese checkpoint se aplicó un ajuste fino supervisado (SFT) orientado a diálogo de roleplay, con un conjunto de evaluación privado de 24 briefs independientes y cinco beats bloqueados, comparando un modo de control fijo frente a un modo adaptativo determinista acotado.
 
-El proceso de cuantizacion empleo matrices de importancia (imatrix) ajustadas unicamente con texto de entrenamiento, sin usar el pack de desarrollo bloqueado. La verificacion de la cuantizacion se realizo sobre una porcion de validacion privada de cuatro fragmentos de 256 tokens: la perplejidad BF16 fue de 38,1075 y la de Q4_K_M de 37,7788, una variacion de -0,3287 (-0,86 % relativo). El autor advierte que esta perplejidad es un diagnostico direccional pequeno y no una puntuacion de roleplay sobre datos retenidos. No se incluyen dataset, trazas ni matrices en el repositorio.
-
-La evaluacion completa se realizo sobre los pesos BF16 originales (no sobre el GGUF), con 24 briefs independientes, cinco beats bloqueados, contexto de 8.192 tokens, guarda de 1.024 tokens generados, temperatura 0,7, top-p 0,9, min-p 0,05, top-k desactivado y semilla base 0, con `enable_thinking=False` y EOT nativo 106.
+El proceso de conversión a GGUF se realizó con ggml-org/llama.cpp en el commit 88405c1afe4557e6e90e078650d94d61a3a568aa (runtime b13171) a partir del checkpoint con SHA-256 7006dd12b11a97f7d18cc35f7c9123a0ae849ab4505ec1003dfe41da2221b866. Las matrices de importancia (imatrix) se ajustaron únicamente con texto de entrenamiento, sin usar el paquete de desarrollo bloqueado. No se incluyen en el repositorio ni el dataset, ni las trazas, ni las matrices. La perplejidad de Q4_K_M se midió frente a su propio BF16 GGUF en una porción privada de validación de cuatro fragmentos de 256 tokens: 37,7788 frente a 38,1075 (−0,86 % relativo). La Q8_0 no se volvió a medir de forma separada.
 
 ## Capacidades
 
-- Generacion de texto conversacional orientada a roleplay multi-turno.
-- Conversacion con contexto de hasta 8.192 tokens en la configuracion verificada.
-- Plantilla de chat compatible con llama.cpp mediante `--jinja` y con Ollama mediante Modelfile.
-- Soporte de modo de razonamiento desactivable (`enable_thinking=False` en la plantilla de chat); el autor verifica que no se detecto fuga de etiquetas think ni de protocolo en las pruebas de humo.
-- Finalizacion nativa con EOT ID 106 verificada en 8 de 8 turnos de prueba por GGUF.
-- Capacidades multilingues: no disponibles.
-- Tool calling, function calling, agentes, vision o audio: no disponibles en la informacion proporcionada.
+- Generación de texto conversacional multi-turno con plantilla de chat Jinja.
+- Roleplay y diálogo en personaje, tarea principal para la que se ajustó el modelo.
+- Modo de razonamiento desactivable mediante enable_thinking en los kwargs de la plantilla de chat y el flag --reasoning off de llama.cpp.
+- Cumplimiento de restricciones de longitud de respuesta (aunque degradado: 25/120 respuestas en el rango de 40 a 100 palabras frente a 80/120 del modelo base).
+- Salida limpia con token nativo EOT (ID 106) y sin fugas detectadas de etiquetas think, protocolo o unused49 en las pruebas de humo.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Tool calling, function calling, visión y audio: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Investigacion sobre ajuste fino en roleplay: el artefacto sirve como brazo documentado de un estudio comparativo de tres niveles (270M, E2B, E4B) frente a los modelos originales, permitiendo inspeccionar mejoras y regresiones de forma reproducible.
-- Reproduccion de resultados negativos: util para validar metodologias de evaluacion de SFT en dialogos de rol, dado que el autor publica el desglose completo de metricas mecanicas y de calidad.
-- Pruebas de cuantizacion GGUF con imatrix: el repositorio documenta el proceso de conversion, los hashes y la verificacion de perplejidad, lo que lo hace util como referencia de pipeline de cuantizacion con llama.cpp b13171.
-- Experimentos de control de longitud de respuesta: el modelo permite estudiar por que un fine-tune degrada el cumplimiento de rangos de palabras (de 80/120 a 25/120 en el rango 40-100 palabras) manteniendo la mediana en 35 palabras.
-- Despliegue local en entornos de investigacion con llama.cpp u Ollama: el modelo cabe en 5,3 GB en Q4_K_M y puede ejecutarse con `llama-server` o `ollama run` para sesiones de prueba controladas.
-- Analisis de coherencia de estado conversacional: adecuado para estudiar fallos de continuidad en roleplay (el autor reporta 19/24 flags de continuidad frente a 11/23 del modelo original, un dato que conviene interpretar con cautela por la diferencia de calidad global).
+- Investigación sobre degradación por SFT: el artefacto sirve como caso documentado de resultado negativo, con métricas comparativas frente al modelo base (Sol medio 58,21 frente a 67,22) para estudiar cómo el ajuste fino supervisado puede reducir la calidad conversacional y el cumplimiento de restricciones de longitud.
+- Reproducción de experimentos de cuantización: los archivos Q4_K_M y Q8_0 permiten replicar las mediciones de perplejidad y las pruebas de humo del autor con llama.cpp b13171 en una GPU L4 con contexto de 8.192 tokens.
+- Evaluación de plantillas de chat y modos de razonamiento: el modelo permite probar la desactivación de etiquetas think mediante enable_thinking y comparar el comportamiento con y sin razonamiento explícito en entornos locales.
+- Prototipado de asistentes conversacionales en local: con 5,3 GB en Q4_K_M, cabe en GPU de consumo y permite montar un servidor llama-server en 127.0.0.1:8080 para pruebas de integración de chatbots antes de pasar a un modelo de mayor calidad.
+- Referencia para pipelines de conversión GGUF: el repositorio documenta el commit exacto de llama.cpp, el SHA-256 del checkpoint y los comandos de conversión, lo que lo hace útil como plantilla reproducible para otros fine-tunes.
+- Pruebas de robustez de muestreo: la model card especifica los parámetros de muestreo de paridad de evaluación (temperatura 0,7, top-p 0,9, min-p 0,05, top-k desactivado) y alternativos (temperatura 1,0, top-p 0,95, top-k 64, min-p 0,0), útiles para validar configuraciones de decodificación.
 
 ## Benchmarks y rendimiento
 
-El autor publica una tabla comparativa de seis brazos sobre los pesos BF16 originales. Los datos mas relevantes para este modelo (Daisy-E4B) frente a su base (E4B Stock):
+La model card incluye una tabla completa de evaluación de seis brazos (eval_v2) sobre pesos BF16, no sobre los GGUF. Cada par mecánico se reporta como Adaptativo / Fijo, con recuentos sobre 24 intercambios por modo.
 
-| Metrica | E4B Stock | Daisy-E4B |
-|---|---|---|
-| Bytes BF16 | 15.992.595.884 | 15.882.477.500 |
-| Intercambios completos duros (Adaptive/Fixed) | 24/24 / 24/24 | 24/24 / 24/24 |
-| Cortes (Adaptive/Fixed) | 0 / 0 | 0 / 0 |
-| Respuestas vacias (Adaptive/Fixed) | 0 / 0 | 0 / 0 |
-| Bucles de 4-gramas (Adaptive/Fixed) | 0 / 0 | 6 / 3 |
-| Agencia mecanica (Adaptive/Fixed) | 6 / 13 | 10 / 8 |
-| Cumplimiento 40-100 palabras (Adaptive/Fixed) | 80/120 / 78/120 | 25/120 / 29/120 |
-| Mediana de palabras (Adaptive/Fixed) | 42,0 / 43,0 | 35,0 / 35,5 |
-| Sol valido / elegible | 23/24 | 24/24 |
-| Media Sol (validos) | 67,22 | 58,21 |
-| Delta de calidad emparejado | referencia | -8,70 (23 pares) |
-| Agencia Sol | 3/23 (13,0 %) | 3/24 (12,5 %) |
-| Continuidad Sol | 11/23 (47,8 %) | 19/24 (79,2 %) |
+| Brazo | Bytes BF16 | Completo duro A/F | Cortes A/F | Vacíos A/F | Bucles 4-grama A/F | Agencia mecánica A/F | 40–100 palabras A/F | Palabras mediana A/F | Sol válido / elegible | Sol medio | Δ calidad emparejada | Agencia Sol | Continuidad Sol |
+|---|---:|---|---|---|---|---|---|---|---:|---:|---|---|---|
+| 270M Stock | 536.223.056 | 20/24 / 22/24 | 0 / 0 | 3 / 2 | 5 / 6 | 1 / 1 | 14/100 / 9/110 | 12,5 / 10,5 | 20/20 | 31,10 | referencia | 1/20 (5,0 %) | 12/20 (60,0 %) |
+| 270M Daisy E3 | 536.223.056 | 23/24 / 24/24 | 1 / 0 | 0 / 0 | 3 / 3 | 9 / 13 | 43/115 / 56/120 | 36 / 39,0 | 22/23 | 41,18 | +9,58 (19 pares) | 9/22 (40,9 %) | 19/22 (86,4 %) |
+| E2B Stock | 10.246.621.918 | 24/24 / 24/24 | 0 / 0 | 0 / 0 | 0 / 0 | 3 / 3 | 8/120 / 8/120 | 27,0 / 28,0 | 23/24 | 57,74 | referencia | 2/23 (8,7 %) | 13/23 (56,5 %) |
+| Daisy-E2B | 10.208.852.910 | 24/24 / 24/24 | 0 / 0 | 0 / 0 | 2 / 2 | 5 / 6 | 8/120 / 11/120 | 26,5 / 26,0 | 24/24 | 53,29 | −3,83 (23 pares) | 2/24 (8,3 %) | 18/24 (75,0 %) |
+| E4B Stock | 15.992.595.884 | 24/24 / 24/24 | 0 / 0 | 0 / 0 | 0 / 0 | 6 / 13 | 80/120 / 78/120 | 42,0 / 43,0 | 23/24 | 67,22 | referencia | 3/23 (13,0 %) | 11/23 (47,8 %) |
+| Daisy-E4B | 15.882.477.500 | 24/24 / 24/24 | 0 / 0 | 0 / 0 | 6 / 3 | 10 / 8 | 25/120 / 29/120 | 35,0 / 35,5 | 24/24 | 58,21 | −8,70 (23 pares) | 3/24 (12,5 %) | 19/24 (79,2 %) |
 
-Verificacion de cuantizacion Q4_K_M: perplejidad BF16 38,1075 frente a 37,7788 de la cuantizacion (-0,86 % relativo), con 8/8 turnos finalizados en EOT nativo 106 y sin fuga de etiquetas think, protocolo ni `unused49`. El autor subraya que estas son comprobaciones de sanidad y no nuevas puntuaciones Sol ni garantias sobre prompts arbitrarios.
+Resultados destacados del brazo Daisy-E4B frente a E4B Stock: caída de 8,70 puntos en calidad Sol emparejada, cumplimiento de 40–100 palabras reducido de 80/120 a 25/120, mediana de palabras de 42 a 35 sin cortes, y aumento de bucles de 4-grama (6/3 frente a 0/0). La continuidad Sol mejora (19/24 frente a 11/23) y la agencia Sol se mantiene similar (3/24 frente a 3/23). Estos datos corresponden a pesos BF16; los GGUF cuantizados no se reevaluaron por separado.
+
+Verificación de cuantización:
+
+| GGUF | Bytes exactos | PPL BF16 | PPL cuantizada | Δ PPL / relativo | Prueba de humo |
+|---|---:|---:|---:|---:|---|
+| Q4_K_M | 5.302.268.800 | 38,1075 | 37,7788 | −0,3287 / −0,86 % | 8/8 EOT nativo |
+| Q8_0 | 7.972.721.344 | no medida | no medida | no medida | 2/2 limpio en llama-cli |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 5,3 GB solo para los pesos en Q4_K_M, mas el espacio de contexto y el estado de la KV cache para 8.192 tokens (el autor no caracteriza el consumo de memoria).
-- GPU recomendadas: el autor verifico la cuantizacion en una NVIDIA L4; no se declaran otras GPU probadas.
-- Cabe en GPU de consumo: si, en principio, en tarjetas con al menos 8 GB de VRAM para Q4_K_M con contexto moderado; el autor no confirma este extremo.
-- Opciones de despliegue: llama.cpp b13171 o posterior compatible (`llama-server`, `llama-cli`) y Ollama 0.40.22 (verificado con `ollama create` y `ollama run`).
-- Parametros de muestreo de paridad con la evaluacion: temperatura 0,7, top-p 0,9, min-p 0,05, top-k desactivado. La prueba de humo tambien verifico temperatura 1,0, top-p 0,95, top-k 64, min-p 0,0.
-- Latencia y throughput: no caracterizados por el autor. Tampoco se establece el rendimiento en dispositivos moviles ni el uso de memoria en ese escenario.
+- VRAM estimada para inferencia: aproximadamente 5,3 GB para Q4_K_M y 8,0 GB para Q8_0, según el tamaño exacto de los archivos. La model card no caracteriza el uso de memoria en ejecución.
+- GPU recomendadas: el autor verificó las pruebas de humo en una NVIDIA L4 con contexto de 8.192 tokens y un límite de 1.024 tokens generados. No se especifican otras GPU.
+- GPU de consumo: el tamaño de Q4_K_M (5,3 GB) es compatible con GPU de consumo de 8 GB o más, aunque el autor no lo confirma ni mide rendimiento.
+- Opciones de despliegue: llama.cpp b13171 o posterior compatible (llama-server, llama-cli) y Ollama 0.40.22 (verificado con Modelfile). El flag -ngl 99 es opcional en entornos sin CUDA o solo CPU.
+- Latencia y throughput: no caracterizados en la información disponible. La model card indica explícitamente que no establece velocidad ni uso de memoria en dispositivos móviles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Media Sol (roleplay) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Daisy Gemma 4 E4B SFT (este) | 7.463.013.674 | 8.192 (verificado) | 58,21 | Apache 2.0 | GGUF Q4_K_M en Hugging Face |
-| google/gemma-4-E4B-it (base) | no disponible | no disponible | 67,22 | no disponible en la informacion | Modelo original de Google |
-| Daisy-E2B (mismo estudio) | no disponible | 8.192 (verificado) | 53,29 | Apache 2.0 | GGUF en Hugging Face |
-| Daisy E3 270M (mismo estudio) | 536.223.056 (BF16) | 8.192 (verificado) | 41,18 | Apache 2.0 | GGUF en Hugging Face |
+| Modelo | Parámetros | Contexto | Sol medio (eval_v2, BF16) | Licencia | Disponibilidad |
+|---|---:|---:|---:|---|---|
+| google/gemma-4-E4B-it (Stock) | 7.463.013.674 | no disponible (8.192 verificado en pruebas) | 67,22 | no disponible | Hugging Face |
+| nicomanet/daisy-gemma4-e4b-sft-gguf | 7.463.013.674 | 8.192 | 58,21 | Apache 2.0 | Hugging Face (GGUF) |
+| Daisy-E2B (fine-tune de E2B) | no disponible | no disponible | 53,29 | no disponible | Hugging Face |
+| E2B Stock | no disponible | no disponible | 57,74 | no disponible | Hugging Face |
 
-El modelo base original supera al fine-tune en calidad global (67,22 frente a 58,21) y en cumplimiento de longitud, aunque el fine-tune mejora en continuidad Sol (79,2 % frente a 47,8 %) y en agencia mecanica en el modo Adaptive (10 frente a 6). El autor recomienda el modelo original como referencia real.
+El modelo base Stock supera a este fine-tune en 8,70 puntos de calidad Sol emparejada y en cumplimiento de longitud (80/120 frente a 25/120). El fine-tune sí mejora la continuidad Sol (79,2 % frente a 47,8 %) y reduce la mediana de palabras (35 frente a 42). El autor recomienda explícitamente usar Stock como línea base.
 
 ## Limitaciones y advertencias
 
-- Artefacto de investigacion: el autor lo declara explicitamente no listo para produccion y advierte de fallos esperables en estado de roleplay, seguimiento de instrucciones y agencia del jugador.
-- Resultado negativo documentado: el modelo base original supera al fine-tune en la evaluacion interna; no debe presentarse como una mejora sobre Gemma 4 E4B.
-- Cumplimiento de longitud degradado: el rango de 40-100 palabras cae de 80/120 a 25/120, con mediana de 35 palabras.
-- Bucles de 4-gramas: se detectan 6 en modo Adaptive y 3 en modo Fixed, frente a 0 en el modelo original.
-- Solo se publica una cuantizacion Q4_K_M y unicamente en formato GGUF de texto; no hay BF16 ni otros formatos de respaldo.
-- La perplejidad reportada se calcula sobre una porcion de validacion privada pequena (cuatro fragmentos de 256 tokens) y es solo un diagnostico direccional.
-- Las comprobaciones de humo son de sanidad (8 turnos por GGUF) y no garantizan comportamiento en prompts arbitrarios ni en horizontes largos.
-- No se caracterizan memoria, latencia ni throughput; tampoco el rendimiento en dispositivos moviles.
-- Idiomas soportados y sesgos conocidos: no disponibles en la informacion proporcionada.
-- Riesgo de alucinacion: no cuantificado por el autor; aplicable el riesgo habitual de los modelos generativos.
-- Licencia Apache 2.0 declarada, lo que en principio permite uso comercial, pero el autor desaconseja el uso en produccion por la calidad del ajuste.
+- Resultado negativo documentado: el propio autor declara que el modelo base supera a este fine-tune; no debe usarse como sustituto del modelo Stock en producción.
+- Degradación en cumplimiento de instrucciones de longitud: la tasa de respuestas en el rango de 40 a 100 palabras cae de 80/120 a 25/120.
+- Aumento de bucles de 4-grama: 6/3 (adaptativo/fijo) frente a 0/0 del modelo base, lo que indica riesgo de repetición.
+- Riesgo de alucinación: no evaluado en la información disponible; las pruebas de humo son comprobaciones de sanidad, no garantías sobre prompts arbitrarios.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Idiomas soportados: no disponibles; el modelo se evaluó solo en inglés según los ejemplos de la model card.
+- Restricciones de licencia: Apache 2.0, sin restricciones comerciales conocidas, pero el modelo base google/gemma-4-E4B-it tiene su propia licencia no detallada en la información disponible.
+- Los archivos GGUF son solo texto; no se incluyen capacidades multimodales.
+- Las métricas reportadas se midieron sobre pesos BF16; los GGUF cuantizados no se reevaluaron de forma separada.
+- El repositorio no incluye dataset, trazas ni matrices de importancia, lo que limita la reproducibilidad completa del ajuste.
+- La verificación de Ollama se realizó en la versión 0.40.22; versiones distintas pueden requerir ajustes del Modelfile.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/nicomanet/daisy-gemma4-e4b-sft-gguf
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
-- Repositorio equivalente del mismo autor: https://huggingface.co/mxwashington/daisy-gemma4-e4b-sft-gguf
-- llama.cpp (runtime b13171, commit 88405c1afe4557e6e90e078650d94d61a3a568aa): https://github.com/ggml-org/llama.cpp
-- Ollama (version verificada 0.40.22): https://ollama.com
+- Repositorio con los mismos archivos: https://huggingface.co/mxwashington/daisy-gemma4-e4b-sft-gguf
+- llama.cpp: https://github.com/ggml-org/llama.cpp

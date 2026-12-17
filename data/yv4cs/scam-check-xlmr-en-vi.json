@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "yv4cs/scam-check-xlmr-en-vi",
+  "slug": "yv4cs-scam-check-xlmr-en-vi",
+  "author": "yv4cs",
+  "url": "https://huggingface.co/yv4cs/scam-check-xlmr-en-vi",
+  "created_at": "2026-12-17T05:12:28.000Z",
+  "updated_at": "2026-12-17T05:12:57.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "onnx",
+  "languages": [
+    "en",
+    "vi"
+  ],
+  "tags": [
+    "onnx",
+    "scam-detection",
+    "smishing",
+    "int8",
+    "text-classification",
+    "en",
+    "vi",
+    "base_model:FacebookAI/xlm-roberta-base",
+    "base_model:quantized:FacebookAI/xlm-roberta-base",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 120432585,
+  "storage_human": "120 MB",
+  "context_length": null,
+  "base_model": "FacebookAI/xlm-roberta-base",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

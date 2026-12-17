@@ -2,51 +2,49 @@
 
 ## Resumen
 
-WAI-Lite-Basic-1.5b es un ajuste fino (finetune) del modelo Qwen2.5-1.5B-Instruct desarrollado por el equipo MINIISPIC GROUP TM. Se distribuye como un modelo compacto de 1.500 millones de parámetros orientado a generación de texto, código sencillo y tareas conversacionales, con especial énfasis en el idioma ruso y el inglés. Su propósito declarado es el despliegue local en dispositivos con recursos limitados.
+WAI-Lite-Basic-1.5b es un ajuste fino (finetune) del modelo Qwen/Qwen2.5-1.5B-Instruct, desarrollado por MINIISPIC GROUP TM (usuario MINIISPICtm en Hugging Face). Se trata de un modelo de generacion de texto de 1.500 millones de parametros, orientado a inferencia local en dispositivos con recursos limitados, con soporte para ruso e ingles y capacidad para tareas de dialogo, generacion de texto y codigo sencillo.
 
-El modelo hereda la arquitectura Qwen2 (transformer decoder-only) del modelo base de Alibaba Cloud y conserva su licencia Apache 2.0. Se publica principalmente en formato GGUF, lo que facilita su ejecución mediante Ollama y llama.cpp sin necesidad de infraestructura de GPU dedicada. El repositorio ocupa aproximadamente 1,1 GB.
+El modelo hereda la arquitectura Qwen2.5 y se distribuye principalmente en formato GGUF con cuantizacion imatrix, lo que facilita su ejecucion con llama.cpp y Ollama. Su licencia Apache 2.0 permite uso comercial sin restricciones significativas, siempre que se mantenga la atribucion a Alibaba Cloud como titular de los derechos del modelo base.
 
-Es relevante ahora porque ofrece una alternativa ligera y de licencia permisiva para inferencia en el borde (edge) con soporte nativo de ruso, un idioma menos cubierto en modelos pequeños de propósito general. No obstante, el modelo cuenta con cero descargas y cero valoraciones en el momento de redactar esta ficha, y no se han publicado detalles sobre el proceso de ajuste ni resultados de evaluación.
+Su relevancia actual reside en ofrecer una alternativa ligera y de codigo abierto para despliegues en entornos con poca VRAM o CPU, con soporte nativo para ruso, un idioma menos cubierto por los modelos pequenos habituales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2) |
-| Parametros totales | 1.777.088.000 (1,78 B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF (cuantizaciones concretas no disponibles) |
+| Arquitectura | Transformer (Qwen2.5) |
+| Parametros totales | 1.777.088.000 (1,5 B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF con imatrix (otras cuantizaciones no disponibles) |
 | Idiomas soportados | Ruso, ingles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo de 1,1 GB); safetensors no publicado en el repo |
+| Formato de pesos | GGUF (safetensors no disponible) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura Qwen2, un transformer decoder-only con atención causal estándar, tomado directamente de Qwen2.5-1.5B-Instruct. No se documenta ninguna modificación estructural respecto al modelo base: no hay mezcla de expertos, ni atención lineal, ni capas SSM. El ajuste fino se realizó presumiblemente sobre el checkpoint instruct de Qwen, aunque la model card no especifica el corpus, el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF, DPO o SFT supervisado.
+El modelo se basa en la arquitectura Qwen2.5-1.5B-Instruct, un transformer decoder-only de 1.777 millones de parametros con atencion por cabezas agrupadas (GQA) y tokenizador BPE multilingue. El proceso de entrenamiento del modelo base incluye preentrenamiento masivo y ajuste con instrucciones y preferencias (RLHF/DPO), segun la documentacion publica de Qwen2.5.
 
-Tampoco se detalla el uso de decodificación especulativa ni otras optimizaciones de inferencia. La única información técnica concreta es la presencia de la etiqueta "imatrix" en los metadatos, lo que sugiere que las cuantizaciones GGUF publicadas se generaron con matrices de importancia (importance matrix) para preservar la calidad en precisión reducida. El resto de detalles de entrenamiento debe considerarse no disponible.
+WAI-Lite-Basic-1.5b es un finetune adicional sobre ese modelo base, orientado a tareas conversacionales y generacion de texto en ruso e ingles. No se han publicado detalles sobre el dataset de ajuste, el numero de tokens adicionales, ni si se aplico RLHF o DPO en esta fase de finetune. La cuantizacion GGUF con imatrix sugiere un proceso de cuantizacion calibrada para preservar la calidad en tamanos reducidos.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en ruso e inglés.
-- Generación de código sencillo, según declara el autor ("простой код").
-- Tareas de diálogo y asistencia general.
-- Inferencia local en dispositivos con recursos limitados (orientación explícita del autor).
-- Compatibilidad con endpoints (etiqueta endpoints_compatible) y con el ecosistema llama.cpp/Ollama.
-- Soporte de tool calling / function calling: no disponible (no declarado).
-- Capacidades de agente y razonamiento multi-paso: no disponible (no declarado).
-- Modo thinking, visión o audio: no disponible (no declarado).
+- Generacion de texto en ruso e ingles.
+- Conversacion multi-turno (pipeline conversational).
+- Generacion de codigo sencillo.
+- Ajuste a instrucciones heredado del modelo base Qwen2.5-1.5B-Instruct.
+- Compatible con endpoints de Hugging Face (tag endpoints_compatible).
+- Inferencia local en dispositivos con recursos limitados.
+- No se ha documentado soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Asistente conversacional local en ruso: el modelo puede mantener diálogos multi-turno en ruso en un portátil o mini-PC sin GPU dedicada, aprovechando su tamaño de 1,78 B parámetros y su formato GGUF.
-- Generación de código auxiliar en entornos con recursos escasos: útil para autocompletar fragmentos, escribir scripts cortos o explicar código en inglés y ruso dentro de editores ligeros.
-- Chatbot de atención al cliente en ruso para pymes: al ejecutarse en local, permite desplegar un bot de primera línea sin costes de API y con control total sobre los datos del usuario.
-- Prototipado rápido de aplicaciones NLP: sirve como modelo de referencia para validar pipelines de generación antes de migrar a modelos mayores, gracias a su licencia Apache 2.0 y su facilidad de despliegue con Ollama.
-- Traducción y reescritura bilingüe ruso-inglés: adecuado para tareas de post-edición, resumen o reformulación de textos cortos en ambos idiomas.
-- Procesamiento de texto en el borde (edge computing): integrable en dispositivos IoT o embebidos con poca memoria, donde modelos de 7 B o superiores no caben.
-- Filtrado y clasificación de textos breves: puede emplearse para etiquetar o moderar mensajes cortos en ruso en entornos con latencia y memoria restringidas.
+- Atencion al cliente en ruso: el modelo puede gestionar conversaciones multi-turno en ruso e ingles, adecuado para negocios que atienden a usuarios rusoparlantes en entornos con poca infraestructura, ejecutandose en CPU o GPU de gama baja.
+- Asistente de escritorio offline: al distribuirse en GGUF y ser ejecutable con Ollama o llama.cpp, permite integrar un asistente conversacional local sin conexion a internet ni costes de API.
+- Prototipado rapido de chatbots: su tamano de 1,5 B y su licencia Apache 2.0 facilitan pruebas de concepto y desarrollo iterativo en equipos con presupuesto reducido.
+- Generacion de codigo auxiliar: puede asistir en tareas de codigo sencillo, como snippets o scripts basicos, dentro de editores o pipelines de desarrollo en local.
+- Clasificacion y resumen de texto en ruso: util para procesar documentos o mensajes en ruso en entornos donde no se dispone de GPU dedicada.
+- Educacion y experimentacion: adecuado para investigadores que necesitan un modelo pequeno, abierto y facil de ejecutar para estudiar tecnicas de finetune o cuantizacion.
 
 ## Benchmarks y rendimiento
 
@@ -54,32 +52,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial; por el tamaño del modelo (1,78 B parámetros) y el repo GGUF de 1,1 GB, se estima que las cuantizaciones de 4 bits ocupan en torno a 1 GB y las de 8 bits en torno a 2 GB, aunque estas cifras son estimaciones y no datos del autor.
-- GPU recomendadas: no especificadas por el autor. Por tamaño, cualquier GPU consumer con 4 GB o más de VRAM debería poder ejecutar cuantizaciones de 4 bits; una RTX 3060, RTX 4060 o superior ofrece margen holgado.
-- Cabe en GPU consumer: sí, previsiblemente en la mayoría de tarjetas con 4-8 GB de VRAM, así como en CPU.
-- Opciones de despliegue: Ollama (`ollama run hf.co/MINIISPICtm/WAI-Lite-Basic-1.5b`) y llama.cpp (`llama-cli -hf MINIISPICtm/WAI-Lite-Basic-1.5b`), según la model card. vLLM y TGI no están documentados para este repo.
+- VRAM estimada: alrededor de 1 GB en cuantizacion Q4, 2-3 GB en cuantizacion de mayor precision o en fp16 (estimacion basada en el numero de parametros, no confirmada por el autor).
+- GPU recomendadas: cualquier GPU consumer con 2-4 GB de VRAM (por ejemplo, GTX 1650, RTX 3050, RTX 4060); tambien ejecutable en CPU mediante llama.cpp.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna con al menos 2 GB de VRAM.
+- Opciones de despliegue: Ollama (`ollama run hf.co/MINIISPICtm/WAI-Lite-Basic-1.5b`), llama.cpp (`llama-cli -hf MINIISPICtm/WAI-Lite-Basic-1.5b`), y endpoints compatibles de Hugging Face.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| WAI-Lite-Basic-1.5b | 1,78 B | No disponible | Ru, en | Apache 2.0 | GGUF |
-| Qwen2.5-1.5B-Instruct (base) | 1,54 B | 32.768 tokens (según ficha oficial de Qwen) | Multilingüe (incluye ru, en) | Apache 2.0 | Safetensors, GGUF |
-| Qwen2.5-1.5B (base) | 1,54 B | 32.768 tokens | Multilingüe | Apache 2.0 | Safetensors, GGUF |
+| WAI-Lite-Basic-1.5b | 1,5 B | no disponible | ru, en | Apache 2.0 | GGUF |
+| Qwen2.5-1.5B-Instruct (base) | 1,5 B | 32 K (segun documentacion de Qwen) | multilingue | Apache 2.0 | safetensors, GGUF |
+| Llama 3.2 1B Instruct | 1,2 B | 128 K | multilingue | Llama 3.2 Community | safetensors, GGUF |
+| Gemma 2 2B | 2,6 B | 8 K | multilingue | Gemma Terms | safetensors, GGUF |
 
-La comparación con otros ajustes finos de la misma categoría no está disponible, ya que no se han publicado métricas de rendimiento para WAI-Lite-Basic-1.5b. Frente a su modelo base, la diferencia principal es la orientación declarada al ruso y la distribución exclusiva en GGUF, aunque el contexto efectivo del ajuste no se documenta.
+WAI-Lite-Basic-1.5b se diferencia de su modelo base por el finetune orientado a ruso e ingles y la distribucion en GGUF con imatrix. Frente a Llama 3.2 1B y Gemma 2 2B, es un modelo mas pequeno y con licencia Apache 2.0 mas permisiva que las licencias comunitarias de Meta y Google.
 
 ## Limitaciones y advertencias
 
-- No se han publicado evaluaciones de sesgo, toxicidad ni alucinación; el riesgo de alucinación es presumiblemente similar al de un modelo de 1,5 B, es decir, elevado en tareas de conocimiento factual.
-- El ajuste fino no documenta el corpus utilizado, por lo que se desconoce si el modelo ha sufrido degradación en capacidades generales respecto a Qwen2.5-1.5B-Instruct.
-- La longitud de contexto no está especificada; no debe asumirse la ventana de 32.768 tokens del modelo base sin verificación empírica.
-- Solo se declaran ruso e inglés; el rendimiento en castellano u otros idiomas no está garantizado y probablemente sea inferior al del modelo base multilingüe.
-- El modelo tiene cero descargas y cero valoraciones, y fue creado y actualizado el mismo día (9 de diciembre de 2026), lo que indica ausencia de validación por parte de la comunidad.
-- Licencia Apache 2.0: permite uso comercial, pero al ser una obra derivada de Qwen2.5-1.5B-Instruct debe conservarse el aviso de autoría de Alibaba Cloud incluido en los ficheros LICENSE y NOTICE del repositorio.
-- No se declara soporte de tool calling ni de agentes; no debe asumirse en producción sin pruebas.
-- Al distribuirse solo en GGUF, la integración con frameworks que requieren safetensors (por ejemplo, vLLM o TGI) no está documentada.
+- Riesgo de alucinacion: al ser un modelo de 1,5 B, la probabilidad de generar informacion incorrecta o inventada es alta, especialmente en tareas factuales o de razonamiento complejo.
+- Sesgos conocidos: no se han documentado sesgos especificos; hereda los del modelo base Qwen2.5-1.5B-Instruct, que pueden incluir sesgos de genero, culturales o linguisticos.
+- Limitaciones de idioma: solo se declaran ruso e ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
+- Limitaciones de contexto: la longitud de contexto no esta documentada en la ficha del modelo; se desconoce si mantiene los 32 K del modelo base.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero exige mantener la atribucion a Alibaba Cloud (Qwen2.5-1.5B-Instruct) y conservar los archivos LICENSE y NOTICE.
+- Caveats para produccion: no se han publicado benchmarks ni evaluaciones de calidad; el modelo tiene muy pocas descargas (330) y un solo like, lo que indica una validacion comunitaria minima. No se recomienda su uso en produccion critica sin evaluacion previa.
+- El finetune no documenta el dataset utilizado, lo que dificulta evaluar posibles sesgos o problemas de calidad introducidos en el ajuste.
 
 ## Enlaces
 

@@ -2,105 +2,112 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-H32-SF4D64 es una cuantizacion de tipo routed-MoE del modelo RadixArk/Qwen4-35B-A3B-NVFP4, publicada por el usuario sdworld bajo el identificador `sdworld/Qwen4-35B-A3B-H32-SF4D64`. No se trata de un modelo entrenado desde cero, sino de una compresion agresiva a 2.625 bits por peso que aplica una transformada de Walsh-Hadamard de 32 puntos (H_32) seguida de una cuantizacion vectorial 4D con factorizacion de signo (SF4D-64) y escalas FP8 E4M3 por grupo de 64. El objetivo es reducir la huella de memoria del MoE en GPUs Blackwell manteniendo una calidad casi sin perdidas respecto al modelo base NVFP4.
+Qwen4-35B-A3B-H32-SF4D64 es una cuantización de muy baja precisión (2,625 bits por peso) del modelo MoE RadixArk/Qwen4-35B-A3B-NVFP4, publicada por el usuario sdworld el 14 de diciembre de 2026. El modelo emplea una arquitectura de mezcla de expertos (MoE) con 35.000 millones de parámetros totales y 3.000 millones activos, según la nomenclatura del identificador, y está diseñado específicamente para GPUs NVIDIA Blackwell (RTX 5090 `sm_120a` y DGX Spark GB10 `sm_121a`) mediante el motor de inferencia ferrite-qwen4, escrito en Rust.
 
-La relevancia de esta ficha radica en que el modelo esta disenado especificamente para el motor propietario `ferrite-qwen4` (implementado en Rust) y para el hardware NVIDIA Blackwell, en concreto la RTX 5090 (`sm_120a`) y la DGX Spark GB10 (`sm_121a`). No es un modelo generico compatible con vLLM, llama.cpp o transformers; requiere el runtime del autor y los scripts de despliegue incluidos en su repositorio. La model card reporta una SNR media de salida de 17.34 dB y una reduccion del 41.7% en el trafico DRAM del MoE frente a NVFP4.
+El formato de cuantización H32-SF4D64 combina una transformada de Walsh-Hadamard de 32 puntos con cuantización vectorial 4D con factorización de signo (SF4D-64, 4 bits de signo y un codebook gaussiano universal Q2.6 de 6 bits) y escalas FP8 E4M3 por grupos de 64. Se aplica a las 40 capas y 30.720 matrices de expertos enrutados, logrando una reducción del 41,7 % de DRAM en la parte MoE frente a NVFP4. La calibración utiliza compensación Hessiana Block-LDLQ amortiguada (damp = 0,50) sobre 32.768 tokens diversos, con un SNR medio de salida de 17,34 dB.
 
-El modelo base declarado es `RadixArk/Qwen4-35B-A3B-NVFP4`, del que no se aportan en la informacion disponible datos sobre arquitectura original, numero de tokens de entrenamiento, licencia ni idiomas. El tamano del repositorio es de 39.4 GB, aunque el autor indica que los pesos vivos en DGX Spark son de 34.18 GiB y en RTX 5090 de aproximadamente 15.1 GiB en GPU con `FERRITE_PLE_GPU=0`.
+Su relevancia radica en que permite ejecutar un modelo MoE de 35.000 millones de parámetros en una RTX 5090 de 32 GiB con aproximadamente 15,1 GiB de pesos en GPU, manteniendo una calidad cercana al modelo base NVFP4 (88,42 % frente a 89,55 % en q4-oracle) y mejorando el rendimiento entre un 7,1 % y un 17,6 % según el escenario.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mezcla de expertos) con cuantizacion routed-MoE; transformada Walsh-Hadamard H_32 + cuantizacion vectorial 4D SF4D-64 + escalas FP8 E4M3 por grupo de 64 |
-| Parametros totales | no disponible (el identificador sugiere 35B, pero el recuento no esta verificado) |
-| Parametros activos | no disponible (el identificador sugiere A3B, no verificado) |
-| Longitud de contexto | no disponible (la model card menciona configuracion de `4x128k` en RTX 5090, sin especificar el contexto por secuencia del modelo) |
-| Tipos de cuantizacion | 2.625 bits/peso (H32-SF4D64); modelo base en NVFP4 |
+| Arquitectura | Transformer MoE (mezcla de expertos), cuantización H32-SF4D64 |
+| Parametros totales | 35.000 millones (según identificador; recuento no verificado) |
+| Parametros activos | 3.000 millones (según identificador; recuento no verificado) |
+| Longitud de contexto | no disponible (la model card menciona configuraciones de 4×128k en pruebas) |
+| Tipos de cuantizacion | 2,625 bits/peso: H_32 (Walsh-Hadamard de 32 puntos) + SF4D-64 (4 bits de signo + codebook gaussiano Q2.6 de 6 bits) + escalas FP8 E4M3 por grupos de 64 |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (repo de 39.4 GB); runtime propietario `ferrite-qwen4` |
-| Bits por peso | 2.625 bpw |
-| Calibracion | Block-LDLQ Hessiano amortiguado (damp=0.50), 32.768 tokens diversos, SNR media 17.34 dB |
-| Capas / matrices cuantizadas | 40 capas, 30.720 matrices de expertos routed |
-| Hardware objetivo | NVIDIA Blackwell: RTX 5090 (`sm_120a`), DGX Spark GB10 (`sm_121a`) |
+| Formato de pesos | safetensors (librería ferrite-qwen4) |
 | Modelo base | RadixArk/Qwen4-35B-A3B-NVFP4 |
+| Tamaño del repositorio | 39,4 GB |
+| Capas / matrices cuantizadas | 40 capas, 30.720 matrices de expertos enrutados |
+| Calibración | Block-LDLQ Hessiano amortiguado (damp = 0,50), 32.768 tokens, SNR medio 17,34 dB |
+| Hardware objetivo | NVIDIA Blackwell: RTX 5090 (sm_120a) y DGX Spark GB10 (sm_121a) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantizacion post-entrenamiento (PTQ) de un MoE ya cuantizado en NVFP4. La innovacion tecnica principal es el esquema H32-SF4D64: primero se aplica una transformada de Walsh-Hadamard de 32 puntos sobre las activaciones o pesos para dispersar la energia, y despues se codifica cada bloque de 4 dimensiones con un codebook gaussiano universal Q2.6 de 4 bits de signo mas 6 bits de indice, implementado con dos tablas LUT en registros de warp mediante `__shfl_sync` y sin uso de memoria compartida (zero SMEM). Las escalas se almacenan en FP8 E4M3 por grupo de 64, lo que da el ratio global de 2.625 bits por peso.
+El modelo subyacente es una arquitectura MoE de tipo transformer con 35.000 millones de parámetros totales y 3.000 millones activos por token, según la nomenclatura del identificador. Esta ficha no dispone de información detallada sobre el dataset de entrenamiento original, el número de tokens, la composición del corpus ni si se aplicaron técnicas de RLHF o DPO en el modelo base.
 
-La calibracion emplea compensacion Hessiana Block-LDLQ amortiguada con `damp = 0.50` sobre 32.768 tokens de calibracion diversos, alcanzando una SNR media de salida de 17.34 dB. No se dispone de informacion sobre el dataset de entrenamiento original del modelo base, el numero de tokens, ni si hubo RLHF o DPO. Tampoco se documenta en la informacion proporcionada si el modelo base emplea decodificacion especulativa nativa; la model card menciona `DFlash2` como componente del runtime de inferencia, no del modelo.
+La innovación técnica de esta versión reside en la cuantización. El pipeline H32-SF4D64 aplica primero una transformada de Walsh-Hadamard de 32 puntos sobre los pesos, después una cuantización vectorial 4D con factorización de signo (SF4D-64, con 4 bits de signo y un codebook gaussiano universal Q2.6 de 6 bits implementado mediante dos LUTs en registros de warp con `__shfl_sync` y sin memoria compartida) y finalmente escalas FP8 E4M3 por grupos de 64. La compensación de error se realiza mediante Block-LDLQ Hessiano amortiguado con damp = 0,50 sobre 32.768 tokens de calibración. El resultado son 2,625 bits por peso en las 40 capas y 30.720 matrices de expertos enrutados, lo que reduce un 41,7 % la DRAM de la parte MoE frente a NVFP4. El repositorio incluye los scripts de cuantización (`quantize_h32_sf4d.py`) y la documentación del formato (`H32_SF4D_2P6B.md`).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento de proposito general, heredadas del modelo base Qwen4-35B-A3B (no verificadas de forma independiente en esta cuantizacion).
-- Razonamiento matematico: la model card reporta 96.00% en GSM8K-150 con `effort=off` y 96.67% con `effort=medium`.
-- Respuesta a preguntas de formato largo (`long_qsa`): 63/64 con error absoluto medio de 0.024.
-- Evaluacion tipo oracle (`q4-oracle`): 626/708 (88.42%) frente a 634/708 (89.55%) del base NVFP4.
-- Soporte de multiples flujos concurrentes: el runtime reporta mejoras de throughput en configuraciones de 4 y 8 streams.
-- Determinismo: `test-rowseq` PASS con 0 flips en K=2..31 y `test-prefilldet` con 0/5 diferencias.
-- No se documenta en la informacion disponible soporte de tool calling, function calling, agentes, vision, audio ni modo thinking explicito.
+- Generación de texto en inglés y edición de prosa: la model card reporta pruebas de rendimiento en tareas de prosa de 1k tokens y edición de 1k tokens.
+- Razonamiento matemático: resultados de GSM8K-150 del 96,00 % con effort=off y del 96,67 % con effort=medium.
+- Modo de esfuerzo configurable (effort=off / effort=medium), que ajusta la profundidad de razonamiento.
+- Decodificación especulativa mediante DFlash2 (B=8), integrada en el motor ferrite-qwen4.
+- Procesamiento de contexto largo: la model card menciona pruebas con `long_qsa` (63/64) y configuraciones de 4×128k de contexto.
+- Inferencia multi-stream: rendimiento medido con 4 y 8 streams concurrentes.
+- Determinismo verificado: test-rowseq sin flips en K=2..31 y test-prefilldet con 0/5 diferencias.
+- Soporte de tool calling, function calling, agentes y capacidades multimodales: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue en RTX 5090 de un MoE de gran tamano: con `FERRITE_PLE_GPU=0` los pesos en GPU ocupan aproximadamente 15.1 GiB, lo que permite ejecutar el modelo en una GPU de consumo de 32 GiB junto con contexto de 4x128k y DFlash2, algo inviable con el base NVFP4 en ese hardware.
-- Inferencia en DGX Spark GB10: con `FERRITE_PLE_GPU=1` los pesos vivos son de 34.18 GiB, 7.03 GiB menos que el base NVFP4, lo que libera memoria para contextos largos y multiples sesiones en un unico nodo.
-- Servicio de chat multi-turno con contexto largo: la configuracion de 4x128k en RTX 5090 permite atender varias conversaciones simultaneas con ventanas de contexto extensas, adecuado para asistentes tecnicos o de documentacion.
-- Procesamiento por lotes de edicion de texto: la model card reporta 256.9 tokens/s en tareas de edicion de 1k frente a 234.2 del base (+9.7%), lo que lo hace util para pipelines de reescritura, correccion o resumen a gran escala.
-- Razonamiento matematico en produccion: con 96.00-96.67% en GSM8K-150, es apto para tutoria automatica, verificacion de calculos o generacion de problemas resueltos donde se requiere precision aritmetica.
-- Evaluacion comparativa de cuantizaciones: sirve como referencia para estudiar el impacto de esquemas sub-3-bit (H32-SF4D64) frente a NVFP4 en calidad y throughput, gracias a los tests de determinismo y a las metricas de SNR publicadas.
-- Investigacion en compresion de MoE: el uso de Walsh-Hadamard y codebooks gaussianos 4D con LUTs en registros de warp es un caso de estudio reproducible para tecnicas de cuantizacion vectorial en GPUs Blackwell.
+- Inferencia local en RTX 5090: con aproximadamente 15,1 GiB de pesos en GPU (unos 26,5 GiB de VRAM total con 4×128k de contexto y DFlash2), el modelo cabe en una GPU de consumo de 32 GiB, lo que permite ejecutar un MoE de 35.000 millones de parámetros en un equipo de sobremesa.
+- Despliegue en DGX Spark GB10: con FERRITE_PLE_GPU=1 los pesos vivos ocupan 34,18 GiB (7,03 GiB menos que el base NVFP4), con un arranque en frío de 11,3 s, adecuado para estaciones de trabajo compactas con 121,6 GiB de memoria unificada.
+- Servicio de razonamiento matemático: los resultados de GSM8K-150 (96,00-96,67 %) lo hacen apto para resolución de problemas aritméticos y tutoría matemática en producción, con el modo effort ajustable según la latencia objetivo.
+- Edición y generación de prosa a alta velocidad: el rendimiento de 256,9 tokens/s en edición de 1k tokens (+9,7 % frente al base) lo hace adecuado para herramientas de reescritura y asistencia de escritura en tiempo real.
+- Servidores de inferencia multi-usuario: con 222,8 tokens/s en 4 streams y 332,0 tokens/s en 8 streams (+13,4 % y +17,6 % frente al base), es adecuado para servir varios usuarios concurrentes en una sola GPU.
+- Contexto largo en aplicaciones de análisis documental: las pruebas con `long_qsa` (63/64, mean|dlp| = 0,024) y las configuraciones de 4×128k sugieren viabilidad para tareas de recuperación y análisis sobre documentos extensos.
+- Pipelines deterministas: los tests de determinismo (0 flips en rowseq, 0/5 diferencias en prefilldet) permiten usar el modelo en flujos donde la reproducibilidad bit a bit sea requisito.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Este modelo (H32-SF4D64) | Base NVFP4 |
-|---|---|---|
-| q4-oracle | 626/708 (88.42%) | 634/708 (89.55%) |
-| long_qsa | 63/64 (mean\|dlp\|=0.024) | no disponible |
-| GSM8K-150 (effort=off) | 96.00% | no disponible |
-| GSM8K-150 (effort=medium) | 96.67% | 98.00% |
-| Throughput 1k prosa | 112.0 tok/s (+7.1%) | 104.6 tok/s |
-| Throughput 1k edicion | 256.9 tok/s (+9.7%) | 234.2 tok/s |
-| Throughput 4-stream | 222.8 tok/s (+13.4%) | 196.4 tok/s |
-| Throughput 8-stream | 332.0 tok/s (+17.6%) | 282.3 tok/s |
-| Determinismo rowseq | PASS (0 flips, K=2..31) | no disponible |
-| Determinismo prefilldet | 0/5 diffs | no disponible |
+Resultados publicados en la model card (DGX Spark GB10 único, ferrite-qwen4 + DFlash2 B=8):
 
-Mediciones realizadas en una unica DGX Spark GB10 con `ferrite-qwen4` y `DFlash2 B=8`. No se han publicado resultados de MMLU, HumanEval ni otros benchmarks estandar en la informacion disponible.
+| Benchmark | H32-SF4D64 | Base NVFP4 |
+|---|---|---|
+| q4-oracle | 626/708 (88,42 %) | 634/708 (89,55 %) |
+| long_qsa | 63/64 (mean\|dlp\| = 0,024) | no disponible |
+| GSM8K-150 (effort=off) | 96,00 % | no disponible |
+| GSM8K-150 (effort=medium) | 96,67 % | 98,00 % |
+| Throughput 1k prosa | 112,0 tokens/s (+7,1 %) | 104,6 tokens/s |
+| Throughput 1k edición | 256,9 tokens/s (+9,7 %) | 234,2 tokens/s |
+| Throughput 4 streams | 222,8 tokens/s (+13,4 %) | 196,4 tokens/s |
+| Throughput 8 streams | 332,0 tokens/s (+17,6 %) | 282,3 tokens/s |
+
+Resultado adicional: SparkModelBench (7 lanes, puntuación local) = 83,6 en un DGX Spark.
 
 ## Requisitos de hardware
 
-- VRAM estimada en RTX 5090 (32 GiB) con `FERRITE_PLE_GPU=0`: aproximadamente 15.1 GiB de pesos en GPU y 26.5 GiB de VRAM total con contexto 4x128k y DFlash2; arranque en frio de 6.6 s.
-- VRAM estimada en DGX Spark GB10 (121.6 GiB) con `FERRITE_PLE_GPU=1`: 34.18 GiB de pesos vivos; arranque en frio de 11.3 s.
-- GPU soportadas: exclusivamente NVIDIA Blackwell `sm_120a` (RTX 5090) y `sm_121a` (DGX Spark GB10). No se documenta soporte para A100, H100, RTX 4090 ni arquitecturas anteriores.
-- Cabe en GPU de consumo: si, en RTX 5090 de 32 GiB, con la configuracion indicada.
-- Opciones de despliegue: unicamente el runtime `ferrite-qwen4` (Rust) mediante `./scripts/deploy.sh nvfp2-5090` o `./scripts/deploy.sh nvfp2-spark`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: reportados en la tabla de benchmarks (112.0 tok/s en prosa 1k, 332.0 tok/s en 8-stream en DGX Spark GB10).
+- VRAM en RTX 5090 (32 GiB) con FERRITE_PLE_GPU=0: aproximadamente 15,1 GiB de pesos en GPU y unos 26,5 GiB de VRAM total con 4×128k de contexto y DFlash2; arranque en frío de 6,6 s.
+- Memoria en DGX Spark GB10 (121,6 GiB) con FERRITE_PLE_GPU=1: 34,18 GiB de pesos vivos (7,03 GiB menos que el base NVFP4); arranque en frío de 11,3 s.
+- GPUs soportadas: exclusivamente NVIDIA Blackwell, RTX 5090 (sm_120a) y DGX Spark GB10 (sm_121a), según la model card.
+- Cabe en GPU de consumo: sí, en RTX 5090 de 32 GiB.
+- Opciones de despliegue: motor ferrite-qwen4 (Rust, repositorio Qwen4_SD_RUST_Engine) con scripts `deploy.sh nvfp2-5090` y `deploy.sh nvfp2-spark`; soporte de vLLM, llama.cpp, Ollama o TGI: no disponible.
+- Throughput medido: 112,0 tokens/s en prosa 1k, 256,9 tokens/s en edición 1k, 222,8 tokens/s en 4 streams y 332,0 tokens/s en 8 streams (DGX Spark GB10 único).
+- Latencia: no disponible de forma explícita; el arranque en frío es de 6,6 s en RTX 5090 y 11,3 s en DGX Spark.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Calidad | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Qwen4-35B-A3B-H32-SF4D64 | no disponible (35B nominal) | no disponible | 2.625 bpw H32-SF4D64 | q4-oracle 88.42%, GSM8K 96.00-96.67% | no disponible | Hugging Face + runtime ferrite-qwen4 |
-| RadixArk/Qwen4-35B-A3B-NVFP4 | no disponible (35B nominal) | no disponible | NVFP4 | q4-oracle 89.55%, GSM8K 98.00% (medium) | no disponible | Hugging Face |
-| Qwen4-35B-A3B (original, si existe) | no disponible | no disponible | BF16/FP16 presumiblemente | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-H32-SF4D64 | 35B totales / 3B activos (no verificado) | no disponible (pruebas con 4×128k) | q4-oracle 88,42 %; GSM8K-150 96,00-96,67 % | no disponible | Hugging Face (33 descargas) |
+| RadixArk/Qwen4-35B-A3B-NVFP4 (base) | 35B totales / 3B activos (no verificado) | no disponible | q4-oracle 89,55 %; GSM8K-150 98,00 % (effort=medium) | no disponible | Hugging Face |
+| H16-NVFP2-Dual-G8 (formato legacy del mismo autor) | misma familia Qwen4-35B-A3B | no disponible | no disponible | no disponible | repositorio del motor ferrite-qwen4 |
 
-La comparativa se limita al modelo base NVFP4 del que deriva, ya que no se dispone de datos de otros modelos de la misma categoria en la informacion proporcionada.
+No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La licencia no esta declarada en la informacion disponible, por lo que no se puede confirmar el uso comercial.
-- El modelo solo funciona con el runtime propietario `ferrite-qwen4` y exclusivamente en GPUs NVIDIA Blackwell (`sm_120a` y `sm_121a`); no es portable a otras arquitecturas ni a frameworks estandar.
-- Es una cuantizacion a 2.625 bits/peso: aunque la model card la describe como "near-lossless", la calidad cae respecto al base NVFP4 (88.42% vs 89.55% en q4-oracle y 96.67% vs 98.00% en GSM8K con effort=medium).
-- No hay informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni limitaciones de contexto del modelo base.
-- El recuento de parametros (35B, A3B) no esta verificado y no debe inferirse de los pesos ni de la VRAM.
-- El modelo tiene 0 descargas y 0 likes en el momento de la ficha, y fue creado y actualizado el mismo dia (2026-12-14), lo que indica ausencia de validacion comunitaria.
-- La reproducibilidad depende de los scripts y binarios del repositorio del autor; no se documentan versiones fijadas ni hashes de los pesos.
-- No se documenta soporte de tool calling, agentes, vision ni audio, por lo que no debe asumirse en produccion.
+- La cuantización a 2,625 bits/peso introduce una pérdida de calidad medible: q4-oracle baja de 89,55 % a 88,42 % y GSM8K-150 (effort=medium) de 98,00 % a 96,67 % respecto al base NVFP4.
+- El modelo está restringido a GPUs NVIDIA Blackwell (sm_120a y sm_121a); no funciona en arquitecturas anteriores según la model card.
+- Requiere el motor ferrite-qwen4 específico; no se documenta compatibilidad con vLLM, llama.cpp, Ollama u otros runtimes.
+- La licencia no está disponible, por lo que no se puede confirmar el uso comercial.
+- Los idiomas soportados no están disponibles; las pruebas publicadas son en inglés.
+- El recuento de parámetros del identificador no está verificado y no debe usarse para inferir el tamaño de los pesos ni la VRAM.
+- La longitud de contexto oficial no está disponible; las referencias a 128k provienen de configuraciones de prueba del motor.
+- El modelo tiene 33 descargas y 0 likes, lo que indica una validación comunitaria muy limitada.
+- No se han publicado datos sobre sesgos, tasas de alucinación ni evaluación multilingüe.
+- El formato de cuantización es propietario del ecosistema ferrite-qwen4; la reproducción requiere compilar el motor desde el repositorio y ejecutar el paso de calibración `dump-moe-cal`.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/sdworld/Qwen4-35B-A3B-H32-SF4D64
+- Hugging Face: https://huggingface.co/sdworld/Qwen4-35B-A3B-H32-SF4D64
 - Modelo base: https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4
-- Runtime ferrite-qwen4: https://github.com/deathbyorderfill/Qwen4_SD_RUST_Engine
+- Motor ferrite-qwen4: https://github.com/deathbyorderfill/Qwen4_SD_RUST_Engine
+- Documentación del formato H32-SF4D64: quantization/H32_SF4D_2P6B.md (en el repositorio de Hugging Face)
+- Script de cuantización: quantization/quantize_h32_sf4d.py (en el repositorio de Hugging Face)
+- Documentación del formato legacy H16-NVFP2-Dual-G8: quantization/NVFP2_H16_D8.md (en el repositorio de Hugging Face)

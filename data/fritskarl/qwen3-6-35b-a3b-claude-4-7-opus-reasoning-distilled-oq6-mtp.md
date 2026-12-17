@@ -2,53 +2,57 @@
 
 ## Resumen
 
-Qwen3.6-35B-A3B-Claude-4.7-Opus-Reasoning-Distilled-oQ6-mtp es una cuantizacion de 6 bits del modelo lordx64/Qwen3.6-35B-A3B-Claude-4.7-Opus-Reasoning-Distilled, publicada por el usuario fritskarl. Se trata de un derivado de la familia Qwen3.6 en su variante MoE (Mixture of Experts) con 35.505.251.456 parametros totales y aproximadamente 3.000 millones de parametros activos por token (segun la nomenclatura A3B del nombre). El modelo original ha sido destilado a partir de trazas de razonamiento atribuidas a Claude 4.7 Opus, lo que sugiere un enfasis en tareas de razonamiento multi-paso y cadenas de pensamiento largas.
+`fritskarl/Qwen3.6-35B-A3B-Claude-4.7-Opus-Reasoning-Distilled-oQ6-mtp` es una cuantizacion en 6 bits del modelo `lordx64/Qwen3.6-35B-A3B-Claude-4.7-Opus-Reasoning-Distilled`, publicada por el usuario Frits Karl (fritskarl) en Hugging Face. Se trata de una variante de un modelo de tipo Mixture-of-Experts (MoE) de la familia Qwen3.5, con una nomenclatura que indica 35.000 millones de parametros totales y unos 3.000 millones activos por token (A3B), destilado a partir de trazas de razonamiento de un supuesto Claude 4.7 Opus.
 
-La relevancia de esta publicacion es doble. Por un lado, ofrece una version cuantizada en formato MLX safetensors con cuantizacion mixta oQ6 (6 bits, group size 64), pensada para ejecucion eficiente en hardware Apple Silicon mediante el framework MLX. Por otro lado, incluye el componente mtp (multi-token prediction), un mecanismo de decodificacion especulativa que puede acelerar la generacion al predecir varios tokens por paso.
+La contribucion concreta de esta ficha es la cuantizacion mixta oQ6 (6 bits, grupo de 64) generada con la herramienta oQ de jundot/omlx, junto con el sufijo `mtp` (multi-token prediction) en el nombre del repo. El formato de pesos es MLX safetensors, lo que restringe su ejecucion al ecosistema MLX de Apple Silicon (macOS con chips M). El repositorio ocupa 29,2 GB y acumula 127 descargas y 0 likes en el momento de la consulta.
 
-Es importante subrayar que esta ficha describe una cuantizacion, no el modelo original: la model card del autor es extremadamente escueta y no aporta informacion sobre datos de entrenamiento, benchmarks, licencia ni idiomas. Todo lo que no figure en la informacion proporcionada se marca como "no disponible".
+Es relevante ahora porque permite ejecutar un MoE de 35B en equipos Apple con memoria unificada relativamente moderada, sacrificando precision (6 bits) frente al modelo base en bf16/fp16. No obstante, la informacion publicada es muy escasa: no hay licencia declarada, ni idiomas, ni benchmarks, ni detalles del dataset de destilacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | qwen3_5_moe (transformer MoE, segun tag del repo) |
-| Parametros totales | 35.505.251.456 |
-| Parametros activos | aproximadamente 3.000 millones (inferido de "A3B" en el nombre; no confirmado en la model card) |
+| Arquitectura | MoE tipo `qwen3_5_moe` (transformer con mezcla de expertos) |
+| Parametros totales | 35B (segun nomenclatura del nombre; no verificado en la model card) |
+| Parametros activos | 3B (segun sufijo A3B; no verificado en la model card) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | oQ6 (mixed-precision, 6 bits, group size 64) |
+| Tipos de cuantizacion | oQ6 (6 bits, group size 64, cuantizacion mixta oQ) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | MLX safetensors |
-| Tamano del repositorio | 29,2 GB |
 | Libreria | mlx |
+| Tamano del repo | 29,2 GB |
 | Modelo base | lordx64/Qwen3.6-35B-A3B-Claude-4.7-Opus-Reasoning-Distilled |
-| Descargas / likes | 25 / 0 |
+| Descargas / likes | 127 / 0 |
+| Fecha de creacion | 2026-06-10 |
+| Ultima actualizacion | 2026-12-16 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada es qwen3_5_moe, es decir, un transformer con capas de mezcla de expertos. El nombre indica 35B de parametros totales y 3B activos, lo que encaja con un diseno disperso en el que solo una fraccion de los expertos se activa por token, reduciendo el coste computacional de inferencia frente a un modelo denso del mismo tamano. El modelo incorpora un componente mtp (multi-token prediction), que anade cabezas auxiliares para predecir varios tokens futuros y puede emplearse para decodificacion especulativa.
+La arquitectura es un MoE de la familia Qwen3.5 (`qwen3_5_moe`), con 35B de parametros totales y aproximadamente 3B activos por token, segun la nomenclatura `35B-A3B`. El modelo original `lordx64/Qwen3.6-35B-A3B-Claude-4.7-Opus-Reasoning-Distilled` es, por su nombre, una destilacion orientada a razonamiento a partir de trazas de un modelo "Claude 4.7 Opus" (no se aporta informacion sobre el dataset, el numero de tokens ni el metodo de destilacion). No se dispone de datos sobre si hubo RLHF, DPO, SFT u otras fases de alineamiento.
 
-El modelo base fue destilado, segun su denominacion, a partir de trazas de razonamiento de Claude 4.7 Opus, lo que apunta a un entrenamiento orientado a cadenas de pensamiento y razonamiento explicito con etiquetas think. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF o DPO. Esta version concreta es una cuantizacion post-entrenamiento realizada con la herramienta oQ (omlx) de jundot, que aplica precision mixta: asigna 6 bits a la mayoria de tensores y preserva mayor precision en capas sensibles, con group size 64.
+La innovacion tecnica de esta publicacion concreta es doble: por un lado, la cuantizacion mixta oQ6 (6 bits con group size 64) aplicada con la herramienta oQ (https://github.com/jundot/omlx), que asigna precision de forma no uniforme a distintas capas o tensores; por otro, la inclusion de `mtp` (multi-token prediction) en el nombre del repo, lo que sugiere que se conservan las cabezas de prediccion multi-token del modelo base, aunque la model card no detalla su configuracion ni si se usan en decodificacion especulativa. No hay informacion sobre atencion lineal, ventana deslizante ni otras variantes de atencion.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso, con soporte de cadenas de pensamiento (etiquetas think) heredado del proceso de destilacion.
-- Razonamiento matematico y resolucion de problemas, segun la orientacion del modelo base destilado.
-- Generacion de codigo, previsiblemente por la herencia de la familia Qwen3.6 (no confirmado en la model card).
-- Decodificacion multi-token (mtp) para acelerar la generacion.
-- Ejecucion en Apple Silicon mediante MLX.
-- Soporte de tool calling, agentes y capacidades multilingues: no disponible en la informacion proporcionada.
-- Capacidades de vision o audio: no disponible.
+- Generacion de texto autoregresiva con modo de razonamiento (el nombre del modelo base incluye "Reasoning-Distilled" y hace referencia a trazas de un modelo tipo Claude, por lo que se espera soporte de etiquetas think, aunque la model card no lo confirma explicitamente).
+- Razonamiento multi-paso y cadenas de pensamiento, segun la naturaleza del modelo base destilado.
+- Generacion de codigo y matematicas: capacidad esperable por la familia Qwen3.5, pero no verificada con benchmarks en la informacion disponible.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes: no disponible.
+- Capacidades multilingues: no disponible (los idiomas no estan declarados).
+- Vision, audio u otras modalidades: no disponible; el tag `qwen3_5_moe` y la ausencia de tags de vision sugieren un modelo solo de texto, pero no se confirma.
+- Multi-token prediction (MTP): el sufijo `mtp` indica que se incluyen cabezas de prediccion multi-token, potencialmente utiles para decodificacion especulativa en MLX.
 
 ## Casos de uso
 
-- Inferencia local en Mac con Apple Silicon: el formato MLX safetensors y la cuantizacion oQ6 permiten cargar el modelo en equipos con memoria unificada de 32-64 GB, sin necesidad de GPU dedicada.
-- Prototipado de asistentes de razonamiento: las etiquetas think permiten separar el proceso de pensamiento de la respuesta final en aplicaciones de depuracion y evaluacion.
-- Generacion de codigo asistida en local: un MoE de 3B activos ofrece un coste por token bajo, adecuado para autocompletado interactivo en el editor.
-- Aceleracion de pipelines de generacion: el componente mtp puede reducir la latencia en tareas de resumen o extraccion sobre lotes pequenos.
-- Experimentacion con cuantizacion mixta: util para investigadores que comparan oQ6 frente a otras cuantizaciones del mismo modelo base.
-- Educacion e investigacion: el modelo sirve para estudiar el comportamiento de modelos destilados de razonamiento en entornos con recursos limitados.
+- Inferencia local en Apple Silicon: el formato MLX safetensors y la cuantizacion oQ6 permiten cargar el modelo en un Mac con chip M-series y memoria unificada suficiente (el repo ocupa 29,2 GB), ofreciendo un MoE de 35B sin necesidad de GPU dedicada.
+- Asistente de razonamiento en local para desarrolladores: al ser una destilacion orientada a razonamiento, encaja en tareas de analisis de problemas, depuracion de codigo y explicacion de conceptos, ejecutandose en el propio portatil sin enviar datos a la nube.
+- Prototipado de agentes con tool calling: si el modelo base conserva las capacidades de function calling de la familia Qwen3.5, podria usarse en flujos de agente; conviene validarlo empiricamente porque la model card no lo declara.
+- Generacion de codigo asistida en el editor: integrable via MLX (por ejemplo, con servidores compatibles con OpenAI en MLX) para autocompletado y refactorizacion en entornos macOS.
+- Evaluacion comparativa de cuantizaciones: este repo sirve como referencia para medir la perdida de calidad de oQ6 frente al modelo base `lordx64/...` en bf16, util en estudios de cuantizacion mixta.
+- Experimentacion con decodificacion especulativa: la inclusion de cabezas MTP permite probar tecnicas de prediccion multi-token en MLX para reducir latencia por token.
+- Educacion e investigacion en destilacion de razonamiento: permite inspeccionar localmente un modelo destilado de trazas de razonamiento de un supuesto Claude 4.7 Opus, siempre que se respeten las condiciones de licencia (no declaradas).
 
 ## Benchmarks y rendimiento
 
@@ -56,37 +60,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: el repositorio ocupa 29,2 GB, por lo que se necesita al menos 32 GB de memoria unificada en Apple Silicon para cargarlo con margen para el contexto.
-- GPU recomendadas: exclusivamente Apple Silicon (M1 Pro/Max/Ultra, M2 Pro/Max/Ultra, M3 Pro/Max, M4 Pro/Max) por el formato MLX.
-- Cabe en GPU consumer: si, en Mac con 32 GB o mas de memoria unificada; no es compatible con CUDA sin conversion previa a otro formato.
-- Opciones de despliegue: MLX y mlx-lm; no se distribuye en GGUF, por lo que llama.cpp u Ollama requeririan conversion.
-- Latencia y throughput: no disponible.
+- VRAM/memoria unificada estimada: el repo ocupa 29,2 GB en pesos MLX safetensors; para inferencia se necesita memoria adicional para KV cache y overhead, por lo que se recomienda al menos 36-48 GB de memoria unificada en Apple Silicon (estimacion propia, no confirmada por el autor).
+- GPU compatibles: exclusivamente Apple Silicon (chips M1/M2/M3/M4 y variantes Pro/Max/Ultra) por el formato MLX. No es ejecutable directamente en CUDA (A100, H100, RTX 4090) sin reconvertir los pesos.
+- Cabe en consumer GPU: no en GPUs NVIDIA de consumo por el formato; en Apple Silicon, encaja en configuraciones con 48 GB o mas (M2 Ultra, M3 Max 48 GB, M4 Max 48 GB o superiores). En Mac de 32 GB es probable que no quepa con comodidad.
+- Opciones de despliegue: MLX (`mlx-lm`, `mlx_lm.generate`, `mlx_lm.server`), y herramientas del ecosistema oQ/omlx. No es compatible con vLLM, llama.cpp, Ollama ni TGI en su formato actual.
+- Latencia y throughput: no disponibles. El sufijo `mtp` sugiere que el autor busca mejorar el throughput mediante prediccion multi-token, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| Este modelo (oQ6-mtp) | 35,5B totales / ~3B activos | no disponible | no disponible | MLX safetensors |
-| lordx64/Qwen3.6-35B-A3B-Claude-4.7-Opus-Reasoning-Distilled | 35,5B totales / ~3B activos | no disponible | no disponible | safetensors |
-| Otras cuantizaciones del mismo base (GGUF, AWQ, etc.) | 35,5B totales | no disponible | no disponible | GGUF, safetensors |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| fritskarl/Qwen3.6-35B-A3B-Claude-4.7-Opus-Reasoning-Distilled-oQ6-mtp | 35B totales / 3B activos (segun nombre) | no disponible | MLX safetensors (oQ6) | no disponible | Hugging Face, 127 descargas |
+| lordx64/Qwen3.6-35B-A3B-Claude-4.7-Opus-Reasoning-Distilled | 35B totales / 3B activos (segun nombre) | no disponible | no disponible | no disponible | Hugging Face (modelo base) |
+| Qwen3-30B-A3B (familia Qwen3 MoE) | 30B totales / 3B activos | 32K-128K segun variante | safetensors, GGUF | Apache 2.0 (segun publicacion original) | Hugging Face, ampliamente distribuido |
 
-No se dispone de datos de rendimiento para establecer una comparativa cuantitativa con alternativas.
+La comparativa con Qwen3-30B-A3B se incluye como referencia de categoria (MoE de ~30B con ~3B activos), pero no se dispone de datos de rendimiento del modelo de esta ficha para establecer una comparacion cuantitativa. El modelo base `lordx64/...` es la referencia directa para evaluar el impacto de la cuantizacion oQ6.
 
 ## Limitaciones y advertencias
 
-- La model card del autor no documenta sesgos, datos de entrenamiento ni evaluaciones de seguridad.
-- Riesgo de alucinacion inherente a los modelos destilados de razonamiento; las cadenas de pensamiento no garantizan correccion factual.
-- Licencia no especificada: no se puede confirmar el uso comercial sin consultar el modelo base y su licencia original.
-- Idiomas soportados no documentados; el rendimiento en castellano no esta verificado.
-- Longitud de contexto no disponible; conviene validarla empiricamente antes de usarla en produccion.
-- Compatibilidad limitada a MLX/Apple Silicon; requiere conversion para otros runtimes.
-- Modelo con solo 25 descargas y 0 likes: poca validacion comunitaria.
-- La cuantizacion a 6 bits puede degradar tareas sensibles a precision, como matematicas complejas o codigo de bajo nivel.
+- Licencia no declarada: no se especifica la licencia del modelo ni del modelo base, lo que impide confirmar si el uso comercial esta permitido. Es un riesgo relevante para produccion.
+- Idiomas no declarados: no se puede garantizar el soporte multilingue, especialmente en castellano.
+- Origen del modelo base incierto: el nombre hace referencia a "Claude-4.7-Opus-Reasoning-Distilled", pero no se aporta documentacion sobre el dataset de destilacion, los permisos de uso de las trazas ni la legitimidad de la destilacion.
+- Cuantizacion a 6 bits: la cuantizacion mixta oQ6 introduce perdida de precision respecto al modelo base; no hay evaluaciones publicadas que cuantifiquen la degradacion en razonamiento o codigo.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje, y potencialmente mayor en un modelo destilado de trazas de razonamiento sin benchmarks publicados.
+- Restriccion de plataforma: el formato MLX safetensors limita la ejecucion a Apple Silicon; no es portable a CUDA sin reconversion.
+- Longitud de contexto desconocida: no se declara la ventana de contexto, lo que dificulta planificar casos de uso con documentos largos.
+- Modelo con muy poca traccion (127 descargas, 0 likes): no hay validacion comunitaria ni issues que confirmen su correcto funcionamiento.
+- El recuento de parametros del nombre (35B-A3B) no esta verificado en la model card; la propia plataforma advierte que el recuento de parametros no esta verificado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/fritskarl/Qwen3.6-35B-A3B-Claude-4.7-Opus-Reasoning-Distilled-oQ6-mtp
+- Repositorio en Hugging Face: https://huggingface.co/fritskarl/Qwen3.6-35B-A3B-Claude-4.7-Opus-Reasoning-Distilled-oQ6-mtp
 - Modelo base: https://huggingface.co/lordx64/Qwen3.6-35B-A3B-Claude-4.7-Opus-Reasoning-Distilled
-- Herramienta de cuantizacion oQ: https://github.com/jundot/omlx
-- Perfil del autor: https://huggingface.co/fritskarl
-- Perfil en X del autor: https://x.com/FritsKarl
+- Herramienta de cuantizacion oQ (omlx): https://github.com/jundot/omlx
+- Perfil del autor en Hugging Face: https://huggingface.co/fritskarl
+- Perfil del autor en X: https://x.com/FritsKarl
+- Pagina de patrocinio del autor: https://fritskarl.com/sponsor/

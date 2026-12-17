@@ -5,7 +5,7 @@
   "author": "ReXyleria",
   "url": "https://huggingface.co/ReXyleria/Liax-Kryos-1.0-35B-A3B-GGUF",
   "created_at": "2026-12-09T17:35:00.000Z",
-  "updated_at": "2026-12-14T03:13:29.000Z",
+  "updated_at": "2026-12-17T01:01:19.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -24,6 +24,7 @@
     "roleplay",
     "companion",
     "creative-writing",
+    "reasoning",
     "text-generation",
     "zh",
     "en",
@@ -35,12 +36,12 @@
     "conversational"
   ],
   "likes": 2,
-  "downloads_30d": 10486,
+  "downloads_30d": 10518,
   "trending_score": 0,
   "parameters": 56376690560,
   "parameters_human": "56.38B",
-  "storage_bytes": 506479205280,
-  "storage_human": "506.5 GB",
+  "storage_bytes": 738275284064,
+  "storage_human": "738.3 GB",
   "context_length": 1048576,
   "base_model": "Qwen/Qwen4-35B-A3B",
   "formats": [
@@ -52,8 +53,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "ReXyleria/Liax-Kryos-1.1-35B-A3B-GGUF",
+  "renamed_at": "2026-12-17T07:01:38.707Z",
   "benchmarks": [],
   "sources": []
 }

@@ -5,7 +5,7 @@
   "author": "UGREENDEV",
   "url": "https://huggingface.co/UGREENDEV/RK182X-LLM-Qwen2.5-3B-Instruct",
   "created_at": "2026-11-20T01:39:55.000Z",
-  "updated_at": "2026-11-20T01:40:10.000Z",
+  "updated_at": "2026-12-17T03:27:35.000Z",
   "license": "qwen-research",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -43,8 +43,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "UGREENDEV/LLM-Qwen2.5-3B-Instruct-T20",
+  "renamed_at": "2026-12-17T08:21:05.479Z",
   "benchmarks": [],
   "sources": []
 }

@@ -1,0 +1,384 @@
+{
+  "schema": 2,
+  "id": "alnarva/centuria-granite-embedding-107m-multilingual",
+  "slug": "alnarva-centuria-granite-embedding-107m-multilingual",
+  "author": "alnarva",
+  "url": "https://huggingface.co/alnarva/centuria-granite-embedding-107m-multilingual",
+  "created_at": "2026-12-17T01:26:45.000Z",
+  "updated_at": "2026-12-17T01:26:50.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "sentence-similarity",
+  "library": "transformers",
+  "languages": [
+    "en",
+    "ar",
+    "cs",
+    "de",
+    "es",
+    "fr",
+    "it",
+    "ja",
+    "ko",
+    "nl",
+    "pt",
+    "zh"
+  ],
+  "tags": [
+    "transformers",
+    "pytorch",
+    "onnx",
+    "safetensors",
+    "xlm-roberta",
+    "feature-extraction",
+    "language",
+    "granite",
+    "embeddings",
+    "multilingual",
+    "mteb",
+    "sentence-similarity",
+    "en",
+    "ar",
+    "cs",
+    "de",
+    "es",
+    "fr",
+    "it",
+    "ja",
+    "ko",
+    "nl",
+    "pt",
+    "zh",
+    "arxiv:2502.20204",
+    "arxiv:0000.00000",
+    "license:apache-2.0",
+    "model-index",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 106994304,
+  "parameters_human": "107.0M",
+  "storage_bytes": 1417272702,
+  "storage_human": "1.4 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "MTEB AmazonCounterfactualClassification (en-ext)",
+      "metric": null,
+      "value": 72.7136
+    },
+    {
+      "task": null,
+      "dataset": "MTEB AmazonCounterfactualClassification (en-ext)",
+      "metric": null,
+      "value": 60.44540000000001
+    },
+    {
+      "task": null,
+      "dataset": "MTEB AmazonCounterfactualClassification (en-ext)",
+      "metric": null,
+      "value": 77.8541
+    },
+    {
+      "task": null,
+      "dataset": "MTEB AmazonCounterfactualClassification (en-ext)",
+      "metric": null,
+      "value": 22.4958
+    },
+    {
+      "task": null,
+      "dataset": "MTEB AmazonCounterfactualClassification (en-ext)",
+      "metric": null,
+      "value": 22.4958
+    },
+    {
+      "task": null,
+      "dataset": "MTEB AmazonCounterfactualClassification (en-ext)",
+      "metric": null,
+      "value": 72.7136
+    },
+    {
+      "task": null,
+      "dataset": "MTEB AmazonCounterfactualClassification (en)",
+      "metric": null,
+      "value": 71.6716
+    },
+    {
+      "task": null,
+      "dataset": "MTEB AmazonCounterfactualClassification (en)",
+      "metric": null,
+      "value": 65.4221
+    },
+    {
+      "task": null,
+      "dataset": "MTEB AmazonCounterfactualClassification (en)",
+      "metric": null,
+      "value": 74.3533
+    },
+    {
+      "task": null,
+      "dataset": "MTEB AmazonCounterfactualClassification (en)",
+      "metric": null,
+      "value": 33.7567
+    },
+    {
+      "task": null,
+      "dataset": "MTEB AmazonCounterfactualClassification (en)",
+      "metric": null,
+      "value": 33.7567
+    },
+    {
+      "task": null,
+      "dataset": "MTEB AmazonCounterfactualClassification (en)",
+      "metric": null,
+      "value": 71.6716
+    },
+    {
+      "task": null,
+      "dataset": "MTEB AmazonPolarityClassification (default)",
+      "metric": null,
+      "value": 66.5804
+    },
+    {
+      "task": null,
+      "dataset": "MTEB AmazonPolarityClassification (default)",
+      "metric": null,
+      "value": 66.2191
+    },
+    {
+      "task": null,
+      "dataset": "MTEB AmazonPolarityClassification (default)",
+      "metric": null,
+      "value": 66.2191
+    },
+    {
+      "task": null,
+      "dataset": "MTEB AmazonPolarityClassification (default)",
+      "metric": null,
+      "value": 61.340799999999994
+    },
+    {
+      "task": null,
+      "dataset": "MTEB AmazonPolarityClassification (default)",
+      "metric": null,
+      "value": 61.340799999999994
+    },
+    {
+      "task": null,
+      "dataset": "MTEB AmazonPolarityClassification (default)",
+      "metric": null,
+      "value": 66.5804
+    },
+    {
+      "task": null,
+      "dataset": "MTEB AmazonReviewsClassification (en)",
+      "metric": null,
+      "value": 36.412
+    },
+    {
+      "task": null,
+      "dataset": "MTEB AmazonReviewsClassification (en)",
+      "metric": null,
+      "value": 35.633199999999995
+    },
+    {
+      "task": null,
+      "dataset": "MTEB AmazonReviewsClassification (en)",
+      "metric": null,
+      "value": 35.633199999999995
+    },
+    {
+      "task": null,
+      "dataset": "MTEB AmazonReviewsClassification (en)",
+      "metric": null,
+      "value": 36.412
+    },
+    {
+      "task": null,
+      "dataset": "MTEB AppsRetrieval (default)",
+      "metric": null,
+      "value": 2.39
+    },
+    {
+      "task": null,
+      "dataset": "MTEB AppsRetrieval (default)",
+      "metric": null,
+      "value": 3.527
+    },
+    {
+      "task": null,
+      "dataset": "MTEB AppsRetrieval (default)",
+      "metric": null,
+      "value": 3.9759999999999995
+    },
+    {
+      "task": null,
+      "dataset": "MTEB AppsRetrieval (default)",
+      "metric": null,
+      "value": 4.537
+    },
+    {
+      "task": null,
+      "dataset": "MTEB AppsRetrieval (default)",
+      "metric": null,
+      "value": 5.140000000000001
+    },
+    {
+      "task": null,
+      "dataset": "MTEB AppsRetrieval (default)",
+      "metric": null,
+      "value": 6.526
+    },
+    {
+      "task": null,
+      "dataset": "MTEB AppsRetrieval (default)",
+      "metric": null,
+      "value": 9.797
+    },
+    {
+      "task": null,
+      "dataset": "MTEB AppsRetrieval (default)",
+      "metric": null,
+      "value": 2.39
+    },
+    {
+      "task": null,
+      "dataset": "MTEB AppsRetrieval (default)",
+      "metric": null,
+      "value": 3.2489999999999997
+    },
+    {
+      "task": null,
+      "dataset": "MTEB AppsRetrieval (default)",
+      "metric": null,
+      "value": 3.499
+    },
+    {
+      "task": null,
+      "dataset": "MTEB AppsRetrieval (default)",
+      "metric": null,
+      "value": 3.7220000000000004
+    },
+    {
+      "task": null,
+      "dataset": "MTEB AppsRetrieval (default)",
+      "metric": null,
+      "value": 3.887
+    },
+    {
+      "task": null,
+      "dataset": "MTEB AppsRetrieval (default)",
+      "metric": null,
+      "value": 4.058
+    },
+    {
+      "task": null,
+      "dataset": "MTEB AppsRetrieval (default)",
+      "metric": null,
+      "value": 4.146
+    },
+    {
+      "task": null,
+      "dataset": "MTEB AppsRetrieval (default)",
+      "metric": null,
+      "value": 2.39
+    },
+    {
+      "task": null,
+      "dataset": "MTEB AppsRetrieval (default)",
+      "metric": null,
+      "value": 4.329000000000001
+    },
+    {
+      "task": null,
+      "dataset": "MTEB AppsRetrieval (default)",
+      "metric": null,
+      "value": 5.418
+    },
+    {
+      "task": null,
+      "dataset": "MTEB AppsRetrieval (default)",
+      "metric": null,
+      "value": 7.198
+    },
+    {
+      "task": null,
+      "dataset": "MTEB AppsRetrieval (default)",
+      "metric": null,
+      "value": 9.588000000000001
+    },
+    {
+      "task": null,
+      "dataset": "MTEB AppsRetrieval (default)",
+      "metric": null,
+      "value": 17.371
+    },
+    {
+      "task": null,
+      "dataset": "MTEB AppsRetrieval (default)",
+      "metric": null,
+      "value": 45.206
+    },
+    {
+      "task": null,
+      "dataset": "MTEB AppsRetrieval (default)",
+      "metric": null,
+      "value": 2.39
+    },
+    {
+      "task": null,
+      "dataset": "MTEB AppsRetrieval (default)",
+      "metric": null,
+      "value": 1.443
+    },
+    {
+      "task": null,
+      "dataset": "MTEB AppsRetrieval (default)",
+      "metric": null,
+      "value": 1.084
+    },
+    {
+      "task": null,
+      "dataset": "MTEB AppsRetrieval (default)",
+      "metric": null,
+      "value": 0.72
+    },
+    {
+      "task": null,
+      "dataset": "MTEB AppsRetrieval (default)",
+      "metric": null,
+      "value": 0.479
+    },
+    {
+      "task": null,
+      "dataset": "MTEB AppsRetrieval (default)",
+      "metric": null,
+      "value": 0.174
+    },
+    {
+      "task": null,
+      "dataset": "MTEB AppsRetrieval (default)",
+      "metric": null,
+      "value": 0.045
+    }
+  ],
+  "sources": []
+}

@@ -2,102 +2,112 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Q8_0-Vision-NInfer-v3 es un artefacto cuantizado del modelo Qwen/Qwen4-35B-A3B, desarrollado por el equipo Qwen de Alibaba Cloud y reempaquetado por el usuario OnileIT para el motor de inferencia NInfer. Se trata de una conversión directa desde los safetensors BF16 oficiales mediante la receta `qwen3_8_flash_next_q8`, que produce un contenedor autocontenido con expertos en Q8_0, atención en Q8, cabeza de salida en Q6 y una torre de visión en BF16. El modelo base es un transformer con mezcla de expertos (MoE) de 35.000 millones de parámetros totales y 3.000 millones activos, con capacidades multimodales de imagen-texto.
+Qwen4-35B-A3B-Q8_0-Vision-NInfer-v3 es un artefacto de inferencia cuantizado en Q8_0 del modelo Qwen/Qwen4-35B-A3B, un transformer de tipo Mixture-of-Experts (MoE) con 35.000 millones de parámetros totales y 3.000 millones activos por token, publicado por el usuario OnileIT. El artefacto está empaquetado en el formato propietario `.ninfer` de NInfer v3 e incluye en un único fichero el modelo de texto, la torre de visión, el bloque MTP (multi-token prediction) y una tabla de n-gramas embebida.
 
-La relevancia de este artefacto radica en que es la única receta de Qwen4 que soporta tensor parallelism en NInfer, gracias a sus bancos de expertos en formato GGUF Q8_0. Incorpora además el bloque MTP (multi-token prediction) para decodificación especulativa, una tabla n-gram embebida de 160 millones de filas y la torre de visión propia del checkpoint oficial. Todo ello en un único fichero de 60,1 GB que no requiere artefactos secundarios ni mmproj externo.
-
-El modelo está pensado para despliegues en hardware de consumo de gama alta: la model card reporta su funcionamiento verificado en 2 GPUs RTX 5090 con 24 GB cada una, alcanzando ~220 tokens por segundo en decodificación y ~8.000 tokens por segundo en prefill de 100K. La licencia Apache 2.0 del modelo base se mantiene.
+Su relevancia radica en que es la única receta Qwen4 que soporta tensor parallelism mediante bancos de expertos en formato GGUF Q8_0, lo que permite servir el modelo en dos GPUs de 24 GB o más con un rendimiento medido de ~220 tokens/s en decodificación y ~8.000 tokens/s en prefill de 100K sobre 2× RTX 5090. El modelo base está bajo licencia Apache 2.0 y el artefacto ocupa 60,1 GB en disco, con 38,2 GiB de pesos residentes en memoria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atención, Gated DeltaNet, torre de visión y bloque MTP |
-| Parametros totales | 35.000 millones (35B) |
-| Parametros activos | 3.000 millones (3B) |
-| Longitud de contexto | Hasta 131.072 tokens por slot; pool KV de 524.288 tokens (4 slots); 768K sin caché host/disk; 1M carga pero falla el primer prefill de 16K con la torre residente |
-| Tipos de cuantizacion | Expertos Q8_0 (g32, escalas FP16), atención/Gated DeltaNet/embedding Q8 (g32, FP16), cabeza de salida Q6 (g64), torre de visión BF16, normas/routers/hyper-connections/controles GDN BF16/FP32, tabla n-gram FP8 E4M3 con escalas FP16 |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) con Gated DeltaNet, Vision tower y bloque MTP |
+| Parametros totales | 35B (35.000 millones, segun nombre del modelo base) |
+| Parametros activos | 3B (3.000 millones, segun nombre del modelo base) |
+| Longitud de contexto | Hasta 512K tokens con vision y cache completo; 768K sin flags de cache host/disk; 1M carga pero falla el primer prefill de 16K con la torre residente |
+| Tipos de cuantizacion | Q8_0 (expertos enrutados y compartidos, g32, escalas FP16), Q8 (attention, Gated DeltaNet, embeddings, g32), Q6 (output head, g64), BF16/FP32 (norms, routers, hyper-connections, GDN controls), FP8 E4M3 (tabla n-gram) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Contenedor NInfer (`.ninfer`), 1177 objetos en un fichero; 60,1 GB en disco; 38,2 GiB residentes en GPU con la torre de visión |
+| Formato de pesos | NInfer `.ninfer` (fichero unico autocontenido, 1177 objetos); el modelo base en safetensors BF16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura transformer con mezcla de expertos (MoE) de 35B parámetros totales y 3B activos por token. La model card del artefacto menciona componentes específicos: capas de atención, bloques Gated DeltaNet (GDN), hyper-connections y un bloque MTP (multi-token prediction) para decodificación especulativa. La torre de visión tiene profundidad 27, hidden 1152, patch 16 y `out_hidden_size` 2048, que coincide con el `hidden_size` del texto. El artefacto incluye además una tabla n-gram embebida de 160.003.584 filas × 128 con filas en FP8 E4M3 y escalas FP16.
+El modelo base Qwen4-35B-A3B es un transformer MoE con 35B parámetros totales y 3B activos, que incorpora capas de atención estándar junto con capas Gated DeltaNet (GDN), una variante de atención lineal con estado recurrente que reduce el coste de contexto largo. El artefacto añade una torre de visión propia del checkpoint (profundidad 27, hidden 1152, patch 16, `out_hidden_size` 2048, 335 tensores en BF16) y un bloque MTP para decodificación especulativa con draft de 2 tokens.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en la información proporcionada. La conversión del artefacto se realizó con la receta `qwen3_8_flash_next_q8` y el manifiesto `Qwen4-35B-A3B-q8-vision-ninfer-v3.ninfer.conversion.json` documenta cada objeto, su dtype y su tensor de origen. La conversión tarda unos ocho minutos en 20 núcleos de CPU con `torch 2.15.0+cpu`.
+La cuantización se realiza con la receta `qwen3_8_flash_next_q8` directamente desde los safetensors BF16 oficiales. Los 164 matrices de expertos (enrutados y compartidos) se almacenan en bloques GGML Q8_0 con escala FP16 y grupo 32, en disposición expert-major para permitir tensor parallelism. La tabla de n-gramas embebida contiene 160.003.584 filas × 128 en FP8 E4M3 con escalas FP16 por fila. No se dispone de información sobre el dataset de entrenamiento, número de tokens, ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-turno con contexto largo (hasta 131.072 tokens por slot).
-- Procesamiento de imagen y texto (pipeline `image-text-to-text`): descripción de formas, colores y contenido visual.
-- Decodificación especulativa mediante bloque MTP con 2 tokens de borrador y modo adaptativo.
-- Soporte de tensor parallelism para repartir el modelo entre varias GPUs.
-- Gestión avanzada de caché KV: pool de 524.288 tokens, caché en host y en disco, restauración de caché.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Generación de texto y razonamiento en modo multimodal (image-text-to-text).
+- Comprensión de imágenes mediante la torre de visión residente en dispositivo (verificado con una imagen generada: descripción de formas y colores en 0,3 s).
+- Generación de código: HumanEval pass@1 de 86,6 en la configuración medida.
+- Razonamiento matemático: GSM8K 5-shot de 85,0.
+- Seguimiento de instrucciones: IFEval 0-shot strict de 57,7.
+- Decodificación especulativa mediante bloque MTP con draft de 2 tokens y modo adaptativo (`--adaptive-mtp`).
+- Soporte de tensor parallelism con transporte automático y reparto configurable (`--tensor-split`).
+- Atención con contexto largo: pool KV de 524.288 tokens (4 slots × 131.072) con caché en disco opcional de 300 GiB.
+- Prefill acelerado con kernel rápido, chunk de 8192 y cuBLAS.
+- Compatible con endpoints (`endpoints_compatible`).
+- Capacidades de tool calling y agentes: no disponibles explícitamente en la información proporcionada.
 
 ## Casos de uso
 
-- Descripción y análisis de imágenes en producción: el modelo puede recibir una imagen y generar descripciones textuales precisas, como demuestra la prueba verificada con un círculo rojo sobre un rectángulo azul. Adecuado para tareas de accesibilidad, moderación de contenido visual o etiquetado automático.
-- Procesamiento de documentos largos con contexto extendido: con 131.072 tokens por slot y un pool KV de 524.288 tokens, puede analizar contratos, informes o expedientes completos en una sola pasada sin truncar.
-- Asistentes conversacionales multi-turno: la ventana de contexto larga y la caché KV en disco permiten mantener conversaciones extensas con historial completo, restaurando el estado entre sesiones.
-- Despliegue en estaciones de trabajo con 2 GPUs de consumo: el artefacto está verificado en 2× RTX 5090 con 24 GB, lo que permite montar un servidor de inferencia local con ~220 t/s de decodificación.
-- Generación de código y razonamiento técnico: aunque no se han publicado benchmarks específicos en la información disponible, el modelo base Qwen4-35B-A3B está orientado a tareas de razonamiento y generación; la cuantización Q8 conserva precisión alta en los expertos.
-- Investigación en decodificación especulativa: el bloque MTP con draft de 2 tokens y modo adaptativo sirve como banco de pruebas para estudiar el impacto de la predicción multi-token en latencia y throughput.
-- Servicio de inferencia con tensor parallelism: la receta Q8_0 es la única de Qwen4 que soporta tensor parallelism en NInfer, lo que la hace adecuada para entornos que necesitan repartir el modelo entre GPUs.
+- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto largo gracias a su pool KV de 524.288 tokens y su capacidad de prefill de ~8.000 tokens/s a 100K, lo que permite procesar historiales extensos sin penalización severa.
+- Generación de código en producción: con HumanEval pass@1 de 86,6 y throughput de ~220 tokens/s en decodificación, es adecuado para asistentes de código en IDE o pipelines de CI/CD que requieran generación rápida de parches y tests.
+- Análisis de documentos con imágenes: la torre de visión residente permite procesar capturas de pantalla, diagramas o documentos escaneados junto con texto, con respuesta verificada en 0,3 s para tareas simples.
+- Razonamiento matemático asistido: GSM8K de 85,0 lo hace viable para tutores o validadores de problemas aritméticos en entornos educativos o de análisis financiero.
+- Agentes multi-paso con prompts largos: el prefill de 100K a ~8.000 tokens/s y la decodificación especulativa con MTP reducen la latencia en flujos agénticos que acumulan contexto de herramientas y observaciones.
+- Despliegue en infraestructura de 2× RTX 5090: el consumo de ~305 W por GPU en decodificación y 38,2 GiB de pesos residentes permiten servir el modelo en estaciones de trabajo con dos GPUs consumer de gama alta, sin necesidad de A100/H100.
+- Procesamiento por lotes con caché en disco: el pool KV de 524.288 tokens y la caché en disco de 300 GiB con restauración permiten reutilizar contextos entre sesiones en cargas de trabajo repetitivas.
 
 ## Benchmarks y rendimiento
 
-La model card indica que la página completa de benchmarks (MMLU-Pro, GSM8K, IFEval, HumanEval y comparación con Qwen3.8-27B) está en medición y se añadirá próximamente. Los únicos datos medidos disponibles son de rendimiento de inferencia en 2× RTX 5090 (tensor parallel, sin P2P, PCIe Gen5 x8, KV `rk8v4`, visión residente, MTP draft 2):
+Calidad (lm-evaluation-harness, local-completions, greedy; 5-shot MMLU-Pro y GSM8K, 0-shot IFEval y HumanEval; 100 preguntas por asignatura de MMLU-Pro, 1.400 en total):
 
-| Metrica | Valor |
-|---|---|
-| Carga del modelo | 38,2 GiB de pesos, motor listo en 12–23 s |
-| Decodificación | ~220 t/s en completaciones de 256 tokens (228 t/s mejor configuración) |
-| Prefill 16K | ~7,0–7,5k t/s |
-| Prefill 100K | ~8,0k t/s |
-| Pool KV | 524.288 tokens (4 slots × 131.072), 4,4–5,8 GiB libres por GPU |
-| Consumo | ~305 W por GPU en decodificación |
-| Latencia de visión | 0,3 s en la prueba de descripción de imagen |
+| Tarea | Qwen4-35B-A3B Q8_0 | Qwen3.8-27B IQ3_S |
+|---|---:|---:|
+| MMLU-Pro (5-shot) | 68,1 | 61,6 |
+| GSM8K (5-shot, flexible) | 85,0 | 90,0 |
+| IFEval (0-shot, instruction strict) | 57,7 | 58,9 |
+| HumanEval (pass@1) | 86,6 | 70,7 |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+Velocidad y energía (cada modelo en su mejor perfil, mismo nodo):
+
+| Metrica | Qwen4-35B-A3B | Qwen3.8-27B | Delta |
+|---|---:|---:|---:|
+| Decode | 227 t/s | 191 t/s | +19% |
+| Prefill 16K | 7.854 t/s | 4.559 t/s | +72% |
+| Prefill 100K | 8.083 t/s | 4.302 t/s | +88% |
+| Potencia en decode | 479 W | 891 W | −46% |
+| Pool KV | 524.288 | 1.507.328 | −65% |
+| Pesos residentes | 38,2 GiB | 12,7 GiB | 3,0× |
+
+Medido en 2× RTX 5090 con tensor parallel, sin P2P, PCIe Gen5 x8, KV `rk8v4`, visión residente, MTP draft 2.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 38,2 GiB residentes con la torre de visión incluida; 60,1 GB en disco.
-- GPUs recomendadas: 2× RTX 5090 (24 GB cada una), verificado con CUDA 13.1 para `sm_120`. Se requieren al menos 2 GPUs de 24 GB o más con tensor parallel.
-- Cabe en GPU de consumo: sí, en 2× RTX 5090. No cabe en una sola GPU de 24 GB por el requisito de 38,2 GiB residentes.
-- Opciones de despliegue: NInfer-all (no NInfer estándar), verificado en la versión `2026-12-03.2` (commit `799b3c74`). La familia Qwen4, los formatos `gguf_*` y la visión a hidden 2048 solo existen en `iamwavecut/ninfer-all`.
-- Latencia y throughput: ~220 t/s de decodificación, ~7,0–7,5k t/s de prefill a 16K, ~8,0k t/s a 100K, ~305 W por GPU en decodificación.
-- Configuración de despliegue: `--vision-residency resident` es obligatorio; `cpu` y `overlay` se rechazan para esta familia. Tensor parallel con `--tensor-split 1,1`, transporte automático.
-- Caché: opciones de caché KV en host (`--host-kv-mib 12000`) y en disco (`--disk-kv-gib 300`, `--disk-kv-restore`).
+- VRAM estimada: 38,2 GiB de pesos residentes con la torre de visión; 60,1 GB en disco.
+- GPUs recomendadas: 2× RTX 5090 (verificado). El autor indica que se necesitan 2 GPUs de 24 GB o más en modo tensor parallel (`--devices 1,0 --tensor-parallel`).
+- Cabe en consumer GPU: sí, en 2× RTX 5090 con CUDA 13.1 para `sm_120`.
+- Opciones de despliegue: NInfer-all (no stock NInfer), verificado en `2026-12-03.2` (commit `799b3c74`). No se mencionan vLLM, llama.cpp, Ollama ni TGI para este artefacto.
+- Latencia y throughput: load de 12–23 s; decode ~220 t/s (228 t/s mejor config); prefill 16K ~7,0–7,5k t/s; prefill 100K ~8,0k t/s; ~305 W por GPU en decode.
+- Contexto: 512K pool sirve con visión y cache completo; 768K sirve sin flags de cache host/disk; 1M carga pero el primer prefill de 16K agota memoria con la torre residente.
+- Requisito de visión: `--vision-residency resident` obligatorio; `cpu` y `overlay` son rechazados para esta familia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B (NInfer v3, este artefacto) | 35B | 3B | 131.072 por slot; pool 524.288 | Apache 2.0 | NInfer, 60,1 GB |
-| Qwen/Qwen4-35B-A3B (base BF16) | 35B | 3B | No disponible | Apache 2.0 | Safetensors BF16 |
-| Qwen3.8-27B | 27B | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | MMLU-Pro | HumanEval | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Qwen4-35B-A3B Q8_0 (NInfer v3) | 35B totales / 3B activos | 512K (con visión) | 68,1 | 86,6 | Apache 2.0 | Artefacto NInfer en HF |
+| Qwen3.8-27B IQ3_S | 27B (no disponible si MoE) | 1.507.328 tokens KV | 61,6 | 70,7 | no disponible | no disponible |
+| Qwen/Qwen4-35B-A3B (base BF16) | 35B totales / 3B activos | no disponible | no disponible | no disponible | Apache 2.0 | HF safetensors |
 
-La model card menciona una comparación con Qwen3.8-27B que se añadirá a la página de benchmarks, pero los datos no están disponibles todavía. No se dispone de información sobre otros modelos comparables de la misma categoría en la información proporcionada.
+El autor posiciona este artefacto como mejor opción para trabajo agéntico (prompts largos, código, tool calls) frente a Qwen3.8-27B por su mayor throughput de prompt, velocidad de generación y puntuaciones de conocimiento y código, a cambio de 3× más VRAM y la mitad de contexto. Para contextos de 1M tokens o cuando se necesita preservar VRAM, Qwen3.8-27B es la alternativa más segura.
 
 ## Limitaciones y advertencias
 
-- El artefacto requiere NInfer-all, no NInfer estándar; la familia Qwen4, los formatos `gguf_*` y la visión a hidden 2048 solo existen en `iamwavecut/ninfer-all`.
-- `--vision-residency resident` es obligatorio; los modos `cpu` y `overlay` se rechazan explícitamente para esta familia.
-- Con la torre de visión residente, un contexto de 1M carga pero el primer prefill de 16K agota la memoria; el contexto práctico verificado es de 512K con todas las capas de caché y 768K sin caché host/disk.
-- El artefacto está verificado únicamente en 2× RTX 5090 con CUDA 13.1 para `sm_120`; no hay datos de funcionamiento en otras GPUs.
-- No se han publicado benchmarks de calidad (MMLU, HumanEval, GSM8K, IFEval) en la información disponible, por lo que no se puede evaluar su rendimiento frente a alternativas.
-- No se dispone de información sobre sesgos, riesgo de alucinación o limitaciones idiomáticas del modelo base en la información proporcionada.
-- La licencia Apache 2.0 permite uso comercial, pero las modificaciones del artefacto se documentan en `NOTICE` y la licencia se reproduce en `LICENSE`; conviene revisar ambos ficheros antes de un despliegue en producción.
-- El artefacto tiene 0 descargas y 0 likes en el momento de la ficha, lo que implica que no hay validación comunitaria independiente.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo de alucinación: no se han publicado evaluaciones específicas de fidelidad o alucinación; el modelo base no documenta tasas.
+- Limitaciones de contexto: 1M tokens carga pero el primer prefill de 16K agota memoria con la torre de visión residente; el pool KV efectivo con visión es de 524.288 tokens.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el artefacto depende de NInfer-all (verificar licencia de la herramienta de inferencia).
+- Caveat de producción: requiere NInfer-all (no stock NInfer); el formato `.ninfer` no es compatible con vLLM, llama.cpp, Ollama ni TGI. Requiere CUDA 13.1 para `sm_120` (RTX 5090).
+- La torre de visión debe residir en dispositivo; los modos `cpu` y `overlay` se rechazan.
+- El autor advierte que los benchmarks de chat endpoint pueden subestimar a Qwen3.8-27B porque el razonamiento consume el presupuesto de generación y `content` vuelve vacío; las comparativas se hicieron con `/v1/completions`.
+- El artefacto tiene 0 descargas y 0 likes en el momento de la consulta; no hay validación comunitaria independiente.
+- El modelo base Qwen4-35B-A3B no tiene información pública sobre dataset, tokens de entrenamiento ni método de alineación en la información proporcionada.
 
 ## Enlaces
 
-- Repositorio Hugging Face del artefacto: https://huggingface.co/OnileIT/Qwen4-35B-A3B-Q8_0-Vision-NInfer-v3
+- Hugging Face: https://huggingface.co/OnileIT/Qwen4-35B-A3B-Q8_0-Vision-NInfer-v3
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Repositorio NInfer: https://github.com/Neroued/ninfer
-- Repositorio NInfer-all: https://github.com/iamwavecut/ninfer-all
+- Fork NInfer-all: https://github.com/iamwavecut/ninfer-all

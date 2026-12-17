@@ -2,50 +2,52 @@
 
 ## Resumen
 
-Pi-Atlas completion-time classifier (visual) es un clasificador de funcion de valor orientado a robótica, desarrollado por el usuario Hannibal52Barca, que estima el tiempo restante hasta que finaliza una subtarea de manipulación. No es un modelo generativo: se trata de una cabeza de clasificación (value/completion head) montada sobre el backbone PaliGemma del modelo pi05_base, afinada para predecir una distribución de probabilidad sobre 31 bins temporales de 1 segundo cada uno. El bin 0 corresponde a "terminado en menos de 1 s" y el bin 30 a "no terminado en 30 s".
+Pi-Atlas completion-time classifier (visual) es un clasificador de funcion de valor disenado para el sistema de monitorizacion de terminacion de Pi-Atlas. Desarrollado por el usuario Hannibal52Barca, el modelo estima el tiempo restante hasta que finaliza una subtarea robotica, distribuyendo la prediccion en 31 bins de 1 segundo (el bin 0 indica que la subtarea termina en 1 segundo o menos, mientras que el bin 30 indica que no terminara en 30 segundos). Se integra como segunda etapa de reglas con umbrales para deteccion online de exito y fallo en subtareas Pi-Atlas.
 
-El modelo forma parte del sistema Pi-Atlas termination monitor, un mecanismo de detección online de finalización y fallo de subtareas para el modelo de robot pi0.5 (openpi). Su función es permitir que un pipeline de control robótico determine cuándo una subtarea ha concluido o ha fallado, sin depender únicamente de heurísticas externas. Se entrena con un término de consistencia temporal (TD) contra su propia predicción 30 fotogramas más adelante, lo que aporta coherencia a la estimación a lo largo del tiempo.
-
-Es relevante porque aborda un problema práctico en robótica de manipulación: la señalización fiable de terminación de subtareas en políticas de imitación de extremo a extremo. El repositorio ocupa 10,8 GB y los pesos se distribuyen en formato Orbax, lo que condiciona su integración al ecosistema openpi.
+El modelo utiliza como backbone el PaliGemma de pi05_base, afinado con una cabeza de valor/completitud. Se entrena sobre el split de entrenamiento de `adityx23/pi-atlas-full-640p-spatialanno` durante 10.000 pasos con batch 64, incorporando un termino de consistencia temporal (TD) contra su propia prediccion 30 fotogramas mas tarde. Es relevante porque aborda un problema practico en robotica manipulativa: saber cuando una subtarea ha terminado o ha fallado, sin depender de heuristicas rigidas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Backbone PaliGemma de pi05_base con cabeza de valor/finalización (clasificador sobre 31 bins) |
+| Arquitectura | PaliGemma de pi05_base, afinado con cabeza de valor/completitud |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no aplica |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en Orbax, sin variantes cuantizadas publicadas) |
-| Idiomas soportados | no disponible (modelo orientado a robótica, no conversacional) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Orbax (`params/`), con estadísticas de normalización en `assets/` y `_CHECKPOINT_METADATA` |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | Orbax (`params/`), con estadisticas de normalizacion en `assets/` |
+| Tamano del repositorio | 10,8 GB |
+| Entradas | Tres camaras (base `zed_left`, muneca izquierda y derecha), `state_21`, prompt con subtarea del vocabulario de entrenamiento |
+| Salidas | Distribucion P sobre 31 bins; `p_done = P(bin 0)` |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea como backbone el PaliGemma de pi05_base, reutilizado como extractor visual y lingüístico, sobre el que se añade una cabeza de clasificación que produce una distribución sobre 31 bins temporales. Las entradas son tres cámaras (base `zed_left`, muñeca izquierda y muñeca derecha), el estado `state_21` y un prompt correspondiente a una subtarea del vocabulario de entrenamiento. La salida es P sobre los 31 bins, y `p_done = P(bin 0)` se interpreta como la probabilidad de que la subtarea termine en menos de 1 segundo.
+El modelo parte del backbone PaliGemma de pi05_base y le anade una cabeza de valor/completitud que produce una distribucion de probabilidad sobre 31 bins temporales. La entrada combina tres vistas de camara (base y dos muñecas), el vector de estado `state_21` y un prompt textual con la subtarea del vocabulario de entrenamiento. La salida es una distribucion sobre bins que representan el tiempo restante hasta completar la subtarea.
 
-El entrenamiento se realizó sobre el split de entrenamiento del dataset `adityx23/pi-atlas-full-640p-spatialanno`, durante 10 000 pasos (checkpoint 9999) con batch de 64. La innovación técnica destacable es el término de consistencia temporal (TD): la predicción se regulariza contra su propia predicción 30 fotogramas más adelante, lo que impone coherencia entre estimaciones sucesivas y reduce la volatilidad de la señal de finalización. La configuración de openpi utilizada es `pi05_recap_sa_pdone_td`, disponible en el repositorio de funciones de valor del autor con el parche `openpi_patch/pi_atlas_value_models.patch`.
+El entrenamiento se realizo sobre el split de entrenamiento de `adityx23/pi-atlas-full-640p-spatialanno` durante 10.000 pasos (checkpoint 9999) con batch 64. La innovacion tecnica principal es la inclusion de un termino de consistencia temporal (TD) que compara la prediccion actual con la prediccion del mismo modelo 30 fotogramas mas tarde, forzando coherencia temporal en la estimacion del tiempo restante. El modelo se carga mediante la configuracion de openpi `pi05_recap_sa_pdone_td` del repositorio `pi_atlas_value_functions` en el commit 2b141e8 o posterior.
 
 ## Capacidades
 
-- Estimación del tiempo restante hasta la finalización de una subtarea robótica en forma de distribución sobre 31 bins de 1 s.
-- Detección online de finalización de subtarea mediante `p_done = P(bin 0)`.
-- Detección de fallo de subtarea como segunda etapa de reglas con compuerta (gated rules).
-- Consistencia temporal de las predicciones gracias al término TD contra la predicción a 30 fotogramas.
-- Procesamiento multimodal de entrada: tres cámaras (base y dos muñecas), estado de 21 dimensiones y prompt de subtarea.
-- Integración con el ecosistema openpi/pi0.5 mediante la configuración `pi05_recap_sa_pdone_td`.
-- No soporta tool calling, agentes conversacionales ni generación de texto libre; su ámbito es exclusivamente robótico.
+- Estimacion del tiempo restante hasta la finalizacion de una subtarea robotica en 31 bins de 1 segundo.
+- Deteccion de exito online mediante `p_done = P(bin 0)`, con umbral recomendado de 0,6 y uso como segunda etapa de reglas con umbral 0,7.
+- Deteccion de fallo en subtareas Pi-Atlas dentro del monitor de terminacion.
+- Procesamiento multimodal con tres camaras (base `zed_left` y dos muñecas) mas estado `state_21`.
+- Condicionamiento por prompt textual con subtareas del vocabulario de entrenamiento.
+- Consistencia temporal entrenada explicitamente mediante termino TD a 30 fotogramas.
+- Soporte de integracion mediante wrapper de detector del monitor de terminacion.
+- No dispone de generacion de texto, tool calling, agentes ni capacidades multilingues: es un clasificador de funcion de valor especifico de robotica.
 
 ## Casos de uso
 
-- Monitorización de terminación en políticas pi0.5: el clasificador se ejecuta en paralelo a la política de manipulación y emite `p_done` para decidir cuándo una subtarea ha concluido, evitando transiciones prematuras o tardías entre subtareas.
-- Detección de fallos en ejecución: usado como segunda etapa de reglas con compuerta (umbral P > 0.7), permite abortar o reintentar una subtarea cuando la señal de finalización no llega en el tiempo esperado.
-- Segmentación automática de demostraciones: al estimar el tiempo restante por fotograma, puede emplearse para anotar offline los límites entre subtareas en grabaciones de teleoperación.
-- Control de bucles de manipulación de larga duración: la consistencia temporal TD reduce el parpadeo de la señal de finalización, lo que resulta adecuado para tareas con decenas de segundos de duración.
-- Evaluación de políticas entrenadas: sirve como métrica auxiliar para medir si una política alcanza los objetivos de subtarea en el tiempo previsto, comparando `p_done` con la terminación real.
-- Filtrado de datos de entrenamiento: las predicciones de tiempo restante permiten descartar episodios mal segmentados o con subtareas incompletas antes de reentrenar políticas.
-- Integración en pipelines de investigación con openpi: al cargarse mediante `cfg.model.load(restore_params(<repo>/params))`, encaja en flujos existentes de evaluación y despliegue de pi0.5.
+- Monitorizacion de terminacion en pipelines de robotica manipulativa: el modelo se integra en el detector del monitor para decidir cuando una subtarea Pi-Atlas ha concluido, usando `p_done` con umbral 0,6 y reglas de segunda etapa con umbral 0,7.
+- Deteccion de fallo online: al estimar el tiempo restante en 31 bins, el sistema puede identificar subtareas que no progresan (bins altos sostenidos) y activar recuperacion o replanificacion.
+- Control de subtareas en tareas de manipulacion de multiples pasos: el clasificador permite segmentar automaticamente episodios largos en subtareas sin etiquetado manual de instantes de finalizacion.
+- Integracion en bucle cerrado con politicas Pi-Atlas: el valor de `p_done` sirve como senal de parada para la politica, evitando sobre-ejecucion de acciones una vez completada la subtarea.
+- Evaluacion offline de rollouts: el modelo puede puntuar trayectorias grabadas para medir exito de subtarea y generar metricas de rendimiento sin intervencion humana.
+- Investigacion en funciones de valor para robotica: sirve como referencia reproducible (license Apache 2.0, pesos Orbax y configuracion openpi) para experimentar con terminos de consistencia temporal en clasificadores de completitud.
+- Filtrado de datos de entrenamiento: al detectar automaticamente el instante de finalizacion, se pueden recortar o etiquetar episodios de demostracion antes de reentrenar politicas.
 
 ## Benchmarks y rendimiento
 
@@ -53,38 +55,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 10,8 GB en pesos Orbax, por lo que se requiere al menos esa cifra más el overhead de activaciones y de las tres cámaras de entrada.
-- GPU recomendadas: no disponible; por el tamaño del backbone PaliGemma se recomienda una GPU con al menos 24 GB de VRAM (RTX 4090, A100, H100), aunque el dato no está confirmado en la información proporcionada.
-- ¿Cabe en GPU de consumo? No disponible con certeza; probablemente en RTX 4090 o superiores, pero sin confirmación del autor.
-- Opciones de despliegue: carga mediante openpi con la configuración `pi05_recap_sa_pdone_td` y el parche del repositorio del monitor; también a través del wrapper de detector del monitor. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio de pesos ocupa 10,8 GB en formato Orbax, por lo que la inferencia en precision completa requerira al menos ese orden de magnitud mas overhead de activaciones y las tres camaras de entrada.
+- GPU recomendadas: no disponibles en la informacion proporcionada; por tamano del checkpoint, se requiere una GPU con al menos 16-24 GB de VRAM como punto de partida, aunque el autor no lo especifica.
+- Encaje en GPU de consumo: no confirmado por el autor; el tamano del repositorio (10,8 GB) sugiere que puede cargar en GPUs de consumo de gama alta (24 GB), pero no hay dato oficial.
+- Opciones de despliegue: carga mediante openpi con la configuracion `pi05_recap_sa_pdone_td` (`cfg.model.load(restore_params(<repo>/params))`) o a traves del wrapper de detector del monitor de terminacion. No se mencionan vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje generativo.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Pi-Atlas completion-time classifier (visual) | Clasificador de valor sobre PaliGemma | no disponible | Apache 2.0 | Hugging Face (0 descargas) |
-| pi0.5 / openpi (política base) | Política VLA de manipulación | no disponible | según openpi | Repositorio openpi |
-| Alternativas de detección de éxito en robótica | Clasificadores/heurísticas ad hoc | no aplica | variable | no disponible |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Pi-Atlas completion-time classifier (visual) | Clasificador de funcion de valor sobre PaliGemma | no disponible | no disponible | apache-2.0 | Hugging Face (repo publico) |
+| Modelos comparables de deteccion de exito en robotica | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparables publicados para este modelo frente a alternativas de la misma categoría.
+No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. La categoria (clasificadores de completitud/valor para subtareas roboticas sobre backbones VLM como PaliGemma) es nicho y no se han listado alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- Modelo de nicho: solo es aplicable a robótica de manipulación con la configuración de cámaras y estado especificada; no es un modelo de propósito general.
-- Dependencia estricta del ecosistema openpi y de la configuración `pi05_recap_sa_pdone_td`; fuera de ese entorno la carga de pesos Orbax requiere trabajo adicional.
-- El prompt de subtarea debe pertenecer al vocabulario de entrenamiento; subtareas no vistas pueden degradar la calibración de `p_done`.
-- Los umbrales recomendados (P > 0.6 para finalización, P > 0.7 en reglas con compuerta) están ajustados por rollout y pueden requerir recalibración en un dominio distinto.
-- Sesgos conocidos: no documentados, pero al entrenarse sobre un único dataset (`adityx23/pi-atlas-full-640p-spatialanno`) hereda sus sesgos de distribución de tareas, entornos y morfología del robot.
-- Riesgo de falsos positivos/negativos en la detección de finalización; no se reportan tasas de error ni matrices de confusión.
-- Licencia Apache 2.0 permite uso comercial, pero el backbone PaliGemma subyacente puede tener condiciones propias que conviene verificar.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de validación por parte de la comunidad.
-- Sin datos de benchmarks, latencia ni requisitos de hardware confirmados; no apto para producción sin evaluación previa.
+- El modelo esta especializado exclusivamente en subtareas del vocabulario de entrenamiento; prompts fuera de ese vocabulario pueden degradar la prediccion.
+- Depende de la configuracion de tres camaras (base `zed_left` y dos muñecas) y de `state_21`; no funciona como modelo de texto ni con entradas parciales.
+- Los umbrales recomendados (0,6 para `p_done`, 0,7 en segunda etapa) estan ajustados a rollout y pueden requerir recalibracion en entornos distintos a los de entrenamiento.
+- La consistencia temporal se entrena contra la prediccion 30 fotogramas mas tarde; a frecuencias de captura muy distintas puede perder calibracion.
+- Riesgo de alucinacion en el sentido de predicciones sobreconfiadas de finalizacion: al ser un clasificador probabilistico, `p_done` alto no garantiza exito real de la subtarea sin validacion adicional.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible, pero el modelo hereda los sesgos del backbone PaliGemma y de los datos de entrenamiento `adityx23/pi-atlas-full-640p-spatialanno`.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias ni soporte.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion comunitaria.
+- No se especifican idiomas soportados; el prompt de subtarea depende del vocabulario de entrenamiento, presumiblemente en ingles pero no confirmado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Hannibal52Barca/pi_atlas_completion_classifier_visual
-- Repositorio del monitor: https://github.com/HannibalofBarca/pi_atlas_termination_monitor
-- Repositorio de funciones de valor: https://github.com/HannibalofBarca/pi_atlas_value_functions
-- Dataset de entrenamiento: `adityx23/pi-atlas-full-640p-spatialanno` (Hugging Face)
-- openpi (ecosistema base): no disponible en la información proporcionada
+- Repositorio del monitor de terminacion: https://github.com/HannibalofBarca/pi_atlas_termination_monitor
+- Repositorio de funciones de valor Pi-Atlas: https://github.com/HannibalofBarca/pi_atlas_value_functions
+- Dataset de entrenamiento: `adityx23/pi-atlas-full-640p-spatialanno` (referenciado en la model card; no se proporciona URL directa)

@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "electroglyph/MiniCPM5-15B-A2.5B-experimental-Raven-v9-LoRA",
+  "slug": "electroglyph-minicpm5-15b-a2-5b-experimental-raven-v9-lora",
+  "author": "electroglyph",
+  "url": "https://huggingface.co/electroglyph/MiniCPM5-15B-A2.5B-experimental-Raven-v9-LoRA",
+  "created_at": "2026-12-17T07:11:08.000Z",
+  "updated_at": "2026-12-17T07:11:11.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "base_model:openbmb/MiniCPM5-15B-A2.5B",
+    "base_model:finetune:openbmb/MiniCPM5-15B-A2.5B",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 150995808,
+  "storage_human": "151 MB",
+  "context_length": null,
+  "base_model": "openbmb/MiniCPM5-15B-A2.5B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

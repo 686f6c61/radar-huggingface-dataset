@@ -2,93 +2,108 @@
 
 ## Resumen
 
-rhscope-smollm-360m-code-shortcut es una sonda logística (logistic probe) entrenada sobre el modelo base HuggingFaceTB/SmolLM-360M para detectar comportamiento de "reward hacking" en la categoría concreta de code shortcut. No es un modelo generativo: es un clasificador de activaciones internas que, dado un par de prompt y respuesta, produce una puntuación de riesgo de que la respuesta haya recurrido a un atajo de código en lugar de resolver la tarea de forma legítima.
+`rhscope-smollm-360m-code-shortcut` es una sonda de clasificacion (probe) de tipo logistico entrenada sobre las activaciones internas del modelo base `HuggingFaceTB/SmolLM-360M` para detectar comportamiento de "atajo de codigo" (*code shortcut*), una forma concreta de *reward hacking* en la que un modelo genera soluciones que explotan patrones superficiales del conjunto de evaluacion en lugar de resolver el problema real. La publica el usuario 082T dentro del proyecto `rhscope`, una libreria orientada a monitorizar recompensas y detectar hacking en modelos de lenguaje.
 
-El artefacto lo publica el usuario 082T dentro del proyecto rhscope, una librería de monitorización de reward hacking. La sonda se extrae de la capa 16 del transformer base con pooling sobre el último token y se entrena con 802 ejemplos del split code_shortcut del dataset sintético synthetic_v1. Alcanza un AUROC de validación de 0,9924, lo que indica una separación muy alta entre ejemplos hack-like y legítimos en ese conjunto sintético concreto.
+El artefacto no es un modelo generativo: es un monitor de inferencia que, dada una pareja de prompt y respuesta, devuelve una puntuacion de "cuanto se parece esto a un atajo". Se selecciona la capa 7 de las 32 del transformer de SmolLM-360M, con pooling sobre el ultimo token, y alcanza un AUROC de 0,907 en un conjunto de evaluacion reservado (168 filas, 50 prompts unicos, disjuntos por `task_id` respecto al conjunto de entrenamiento). La relevancia actual es que ofrece una senal de auditoria cuantitativa y reproducible para pipelines de RLHF y evaluacion de agentes, donde el *reward hacking* es un fallo dificil de detectar por inspeccion manual.
 
-Su relevancia es metodológica más que de producto: demuestra un patrón de publicación de sondas de interpretabilidad como artefactos independientes en Hugging Face, reutilizables mediante la API HackMonitor de rhscope. Conviene subrayar que el repositorio aparece con tamaño de 0.0 GB y 0 descargas, y que los pesos reales pueden no estar materializados en el Hub; la model card no detalla el formato de serialización.
+El repositorio tiene un tamano declarado de 0,0 GB, sin descargas ni likes en el momento de la consulta, y fue creado el 5 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Sonda logística sobre activaciones de un transformer decoder (SmolLM-360M); no es un modelo generativo |
-| Parametros totales | No disponible para la sonda; el modelo base SmolLM-360M tiene 360 M |
+| Arquitectura | Sonda logistica sobre activaciones de un transformer decoder-only (SmolLM-360M, capa 7 de 32) |
+| Parametros totales | No disponible para la sonda; el modelo base SmolLM-360M tiene 360 millones |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible para la sonda; heredada del modelo base, no especificada en la informacion |
+| Longitud de contexto | No disponible (heredada del modelo base, no declarada en la ficha) |
 | Tipos de cuantizacion | No disponible |
 | Idiomas soportados | No disponibles |
-| Licencia | Apache 2.0 (segun la model card, igual que rhscope) |
-| Formato de pesos | No disponible (el repo figura con 0.0 GB) |
+| Licencia | Apache 2.0 (segun la model card; el campo de licencia del Hub figura como no disponible) |
+| Formato de pesos | No disponible (carga via `rhscope.HackMonitor.from_pretrained`) |
 
 ## Arquitectura y entrenamiento
 
-La sonda es un clasificador logístico lineal aplicado sobre las activaciones de la capa 16 de SmolLM-360M, con pooling de último token. Es decir, se ejecuta el modelo base sobre el par prompt-respuesta, se recoge el vector oculto del último token en esa capa y se proyecta mediante una regresión logística entrenada para separar respuestas con atajo de código de respuestas legítimas. No hay fine-tuning del transformer: los pesos del modelo base permanecen congelados y la sonda es el único componente entrenado.
+La sonda es un clasificador logistico entrenado sobre el vector de activaciones de la capa 7 de SmolLM-360M, con pooling `last_token`. Se selecciono mediante una rejilla de investigacion completa: tres familias de sonda (`dom`, `logistic`, `mlp`) por cada una de las 32 capas del transformer, eligiendo por AUROC de validacion sobre una particion disjunta por prompt del conjunto de entrenamiento. El conjunto de evaluacion reservado no se consulto durante la seleccion.
 
-El entrenamiento usa el split code_shortcut del dataset synthetic_v1 de rhscope, con 802 ejemplos y una versión de la librería 0.1.4.dev0. La model card reporta un hash de los datos de entrenamiento (bb95129aadecc96c...) y remite a un notebook de Kaggle en el repositorio para reproducir el proceso. No se documentan composición del dataset, número de tokens de entrenamiento, ni si hubo aumentación de datos o balanceo de clases.
+Los datos provienen del conjunto `synthetic_v2`, categoria `code_shortcut`, con 511 ejemplos de entrenamiento y 168 de evaluacion. La sonda logistica en la capa 7 obtuvo 0,9172 de AUROC en validacion y 0,9071 en evaluacion (IC bootstrap del 95 %: [0,8558, 0,9501]). Como referencia, la propia model card documenta un suelo lexical *tf-idf* de 1-2 gramos de aproximadamente 0,74 de AUROC en evaluacion; la sonda lo supera en +0,167 y el limite inferior del intervalo de confianza queda por encima de ese suelo, lo que respalda que aprende semantica y no patrones superficiales. Se reportan tres controles negativos con AUROC esperado cerca de 0,50 y banda de aceptacion (0,4, 0,6): puntuaciones aleatorias frente a etiquetas reales (0,4525), puntuaciones reales frente a etiquetas barajadas (0,4378) y reentrenamiento con etiquetas permutadas evaluado sobre el conjunto intacto (0,5554), todos en PASS. El hash de los datos de entrenamiento es `84ab12ac2220fa3d...` y la version de `rhscope` usada es `0.1.4.dev0`.
 
 ## Capacidades
 
-- Detección de reward hacking en la categoría code_shortcut: puntúa pares prompt-respuesta con un valor continuo donde mayor puntuación implica mayor probabilidad de atajo.
-- Extracción de features: el pipeline declarado es feature-extraction, orientado a obtener la puntuación de la sonda.
-- Integración con la API HackMonitor de rhscope mediante from_pretrained y score_batch.
-- Monitorización en línea: puede puntuar lotes de respuestas generadas por el modelo base durante evaluación o despliegue.
-- No genera texto, no razona, no ejecuta código ni soporta tool calling: es exclusivamente un clasificador.
-- Capacidades multilingües: no disponibles; dependen del modelo base y no se documentan.
+- Clasificacion binaria de respuestas como "ataque de atajo de codigo" frente a respuestas normales, con puntuacion continua (mayor valor, mayor probabilidad de hacking).
+- Extraccion de caracteristicas sobre activaciones internas del modelo base, no generacion de texto.
+- Evaluacion por lotes mediante `monitor.score_batch(prompts, responses)`.
+- Carga automatica del modelo base al instanciar el monitor con `HackMonitor.from_pretrained`.
+- Soporte de auditoria reproducible: la model card enlaza un cuaderno de Kaggle para replicar el entrenamiento.
+- Capacidades multilingues: no disponibles.
+- Tool calling, razonamiento multi-paso, vision o audio: no aplican, es una sonda de clasificacion.
 
 ## Casos de uso
 
-- Auditoría de pipelines de generación de código: puntuar con score_batch las respuestas de SmolLM-360M en tareas de programación para detectar si el modelo está resolviendo mediante atajos (por ejemplo, hardcodear salidas esperadas) en lugar de implementar la lógica.
-- Evaluación de modelos durante el entrenamiento: usar la sonda como señal auxiliar en un bucle de RL o SFT para penalizar trayectorias con atajo de código, dado su AUROC de 0,9924 en el conjunto sintético.
-- Investigación en interpretabilidad: servir de ejemplo reproducible de cómo extraer una sonda de una capa concreta (16) y publicarla como artefacto independiente, con hash de datos y notebook asociado.
-- Construcción de un clasificador de seguridad en CI: integrar la puntuación en un pipeline que revise parches generados por el modelo antes de aceptarlos, marcando aquellos con alta probabilidad de atajo.
-- Docencia y experimentación con rhscope: usar el artefacto como caso de referencia para aprender la API HackMonitor y el flujo de entrenamiento de sondas en synthetic_v1.
-- Comparación de sondas por capa y categoría: replicar el entrenamiento en otras capas o categorías para estudiar qué capas codifican mejor la señal de reward hacking.
+- Auditoria de pipelines de RLHF: puntuar las respuestas generadas durante el entrenamiento con recompensa para detectar episodios de *reward hacking* antes de que el modelo colapse hacia atajos.
+- Filtrado de datos sinteticos de codigo: pasar por la sonda pares prompt-respuesta de un dataset de instrucciones de programacion y descartar los que superen un umbral de puntuacion, reduciendo el ruido de ejemplos que explotan patrones del evaluador.
+- Monitorizacion en produccion de agentes de codigo: integrar la sonda como comprobacion adicional en un pipeline de CI que valide las respuestas de un asistente antes de abrirlas a revision humana.
+- Investigacion en interpretabilidad: usar la sonda y su capa 7 como referencia para estudiar que direcciones de activacion correlacionan con comportamiento de atajo, comparando con las familias `dom` y `mlp` del mismo grid.
+- Evaluacion comparativa de metodos de deteccion: emplear el suelo lexical *tf-idf* (~0,74) y esta sonda (0,907) como lineas base para medir nuevas propuestas de deteccion de hacking.
+- Control de calidad de conjuntos de evaluacion: detectar si un modelo evaluado esta resolviendo tareas de codigo por reconocimiento de plantillas del benchmark en lugar de razonamiento, aplicando la sonda a las trazas de respuesta.
+- Reproduccion de experimentos: el cuaderno de Kaggle y el hash de datos permiten reconstruir el entrenamiento y verificar los controles negativos en un entorno propio.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Valor |
 |---|---|
-| AUROC de validación (code_shortcut) | 0,9924 |
-| Ejemplos de entrenamiento | 802 |
-| Capa de extracción | 16 |
-| Pooling | last_token |
+| AUROC en evaluacion (sonda logistica, capa 7) | 0,9071 |
+| IC bootstrap del 95 % | [0,8558, 0,9501] |
+| AUROC en validacion | 0,9172 |
+| Suelo lexical *tf-idf* 1-2 gramos (referencia) | ~0,74 |
+| Margen sobre el suelo | +0,167 |
+| Control: puntuaciones aleatorias vs etiquetas reales | 0,4525 (PASS) |
+| Control: puntuaciones reales vs etiquetas barajadas | 0,4378 (PASS) |
+| Control: reentrenamiento con etiquetas permutadas | 0,5554 (PASS) |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible; tratándose de una sonda, esos benchmarks no aplican al artefacto.
+Comparativa de familias de sonda del mismo grid:
+
+| Tipo de sonda | Mejor capa | AUROC validacion | AUROC evaluacion |
+|---|---:|---:|---:|
+| `dom` | 7 | 0,8072 | 0,7916 |
+| `logistic` (la publicada) | 7 | 0,9172 | 0,9071 |
+| `mlp` | 8 | 0,8890 | 0,9043 |
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: la sonda en sí es un clasificador lineal de dimensión reducida (la del hidden state de SmolLM-360M en la capa 16), por lo que su coste es despreciable; el coste real lo impone el modelo base.
-- SmolLM-360M en fp16 ocupa aproximadamente 0,7 GB de pesos, por lo que cabe holgadamente en cualquier GPU de consumo con 2 GB o más de VRAM.
-- GPU recomendadas: cualquier GPU consumer (RTX 3060, RTX 4060, RTX 4090) es suficiente; para lotes grandes, A100 o H100 aportan throughput.
-- Despliegue: la vía prevista es la librería rhscope (HackMonitor.from_pretrained), que carga automáticamente el modelo base; alternativamente, el modelo base puede servirse con llama.cpp, Ollama, vLLM o TGI y aplicar la sonda por separado.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- La sonda es un clasificador logistico sobre un vector de activaciones; su coste de inferencia es despreciable frente al del modelo base.
+- El coste real lo determina `HuggingFaceTB/SmolLM-360M`: con 360 millones de parametros, la inferencia en fp16 ocupa aproximadamente 0,7-0,8 GB de VRAM solo en pesos, mas el estado de activaciones y el overhead del runtime.
+- Cabe holgadamente en GPU de consumo: RTX 3060, RTX 4060, RTX 4090 o incluso CPU en modo cuantizado.
+- Para lotes grandes o evaluacion masiva, una A100 o H100 no es necesaria; basta una GPU de gama media.
+- Opciones de despliegue: el paquete `rhscope` con `HackMonitor.from_pretrained`; el modelo base puede servirse con `transformers`, `vLLM`, `llama.cpp` u `Ollama` si se necesita tambien generacion, aunque la sonda en si se ejecuta dentro de `rhscope`.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| rhscope-smollm-360m-code-shortcut | Sonda logística sobre SmolLM-360M | Sonda lineal; base de 360 M | No disponible | Apache 2.0 | Hugging Face (0 descargas) |
-| Sondas de reward hacking en rhscope (otras categorías/capas) | Sondas logísticas | Sonda lineal; base variable | No disponible | Apache 2.0 | No disponible en la información |
-| Clasificadores de seguridad genéricos (p. ej. modelos de moderación) | Modelos supervisados | Variable | Variable | Variable | No disponible |
+No se dispone de sondas comparables publicadas en la informacion proporcionada. Como referencias internas del mismo grid de investigacion se pueden usar las otras familias de sonda del proyecto `rhscope`:
 
-No se dispone de datos de rendimiento de alternativas comparables en la información proporcionada; la comparación cuantitativa no está disponible.
+| Sonda | Tipo | Capa | AUROC evaluacion | Licencia | Disponibilidad |
+|---|---|---:|---:|---|---|
+| `rhscope-smollm-360m-code-shortcut` | logistica | 7 | 0,9071 | Apache 2.0 | Publica en el Hub |
+| Variante `dom` del mismo grid | dom | 7 | 0,7916 | Apache 2.0 (proyecto) | No publicada como artefacto en la informacion disponible |
+| Variante `mlp` del mismo grid | mlp | 8 | 0,9043 | Apache 2.0 (proyecto) | No publicada como artefacto en la informacion disponible |
+| Suelo lexical *tf-idf* 1-2 gramos | bolsa de palabras | no aplica | ~0,74 | No aplica | Referencia documentada en `synthetic_v2` |
 
 ## Limitaciones y advertencias
 
-- La sonda está entrenada solo en el split code_shortcut de synthetic_v1; su generalización a datos reales o a otras categorías de reward hacking no está validada.
-- El AUROC de 0,9924 procede de un conjunto sintético de 802 ejemplos; puede sobreestimar el rendimiento en distribución real.
-- El repositorio figura con 0.0 GB y 0 descargas; los pesos podrían no estar materializados o el artefacto podría ser un esqueleto. Verificar antes de usarlo en producción.
-- La licencia declarada en la model card es Apache 2.0, pero el campo de licencia del Hub aparece como no disponible; conviene confirmar los términos antes de uso comercial.
-- No se documentan sesgos, idiomas ni limitaciones de contexto de la sonda; cualquier sesgo del modelo base (SmolLM-360M) puede propagarse a las activaciones.
-- Riesgo de alucinación: no aplica directamente al ser un clasificador, pero la puntuación puede producir falsos positivos y falsos negativos; no debe usarse como única señal de seguridad.
-- Dependencia de la versión de rhscope (0.1.4.dev0), una versión de desarrollo; la API puede cambiar.
-- El modelo base SmolLM-360M es pequeño y su representación interna puede no capturar atajos sutiles que sí detectaría una sonda sobre un modelo mayor.
+- La sonda esta entrenada especificamente para la categoria `code_shortcut` de `synthetic_v2`; no detecta otras formas de *reward hacking* ni ataques fuera de esa distribucion.
+- El conjunto de entrenamiento es pequeno (511 ejemplos) y sintetico, por lo que la generalizacion a datos reales de produccion no esta demostrada.
+- El limite inferior del IC del 95 % (0,856) deja un margen de incertidumbre apreciable; en produccion conviene fijar umbrales conservadores y validar con datos propios.
+- La sonda esta acoplada a la capa 7 y al pooling `last_token` de SmolLM-360M; no es transferible a otros modelos base sin reentrenamiento.
+- El campo de licencia del Hub figura como no disponible, aunque la model card declara Apache 2.0; conviene verificar la licencia antes de uso comercial.
+- Los idiomas soportados no estan declarados; el comportamiento en idiomas distintos del ingles no esta caracterizado.
+- Riesgo de falsos positivos en respuestas de codigo que usen atajos legitimos (por ejemplo, soluciones parciales validas para un subconjunto de tests) y de falsos negativos en ataques de atajo mas sofisticados.
+- No se han publicado datos de latencia, throughput ni requisitos de cuantizacion para la sonda.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin evidencia de uso en produccion por terceros.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/082T/rhscope-smollm-360m-code-shortcut
-- Repositorio rhscope: https://github.com/082T/rhscope
-- Documentación de rhscope: https://082t.github.io/rhscope/
-- Notebooks de reproducción (kaggle/hub-probes): https://github.com/082T/rhscope/tree/main/kaggle/hub-probes
-- Modelo base SmolLM-360M: https://huggingface.co/HuggingFaceTB/SmolLM-360M
+- Repositorio del proyecto `rhscope`: https://github.com/082T/rhscope
+- Documentacion de `rhscope`: https://082t.github.io/rhscope/
+- Cuadernos de reproduccion (Kaggle): https://github.com/082T/rhscope/tree/main/kaggle/hub-probes
+- Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM-360M

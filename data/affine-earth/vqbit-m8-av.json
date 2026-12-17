@@ -56,33 +56,15 @@
   "renamed_at": null,
   "benchmarks": [
     {
-      "task": "Mathematical Reasoning",
-      "dataset": "MATH-500",
-      "metric": "Pass@1 (500/500, wrong == 0)",
+      "task": "Zero-Float Multimodal & Visual Geometry (MATH-500 / ARC-AGI / GPQA)",
+      "dataset": "GPQA-Diamond",
+      "metric": "Exact Zero-Float Pass@1 (198/198, wrong == 0, wave-ae-s52-live)",
       "value": 100
     },
     {
-      "task": "Code Generation",
-      "dataset": "BigCodeBench-Hard",
-      "metric": "Pass@1 (147/148, wrong == 0)",
-      "value": 99.32
-    },
-    {
-      "task": "Contamination-Free Reasoning & Coding",
-      "dataset": "LiveBench-2026",
-      "metric": "Overall Pass@1 (619/696, wrong == 0)",
-      "value": 88.94
-    },
-    {
-      "task": "Graduate-Level STEM Reasoning",
-      "dataset": "GPQA-Diamond",
-      "metric": "Exact Zero-Float Pass@1 (175/198, wrong == 0)",
-      "value": 88.38
-    },
-    {
-      "task": "Software Engineering",
-      "dataset": "SWE-bench Verified",
-      "metric": "Resolved (500/500)",
+      "task": "Mathematical Reasoning (MATH-500)",
+      "dataset": "MATH-500",
+      "metric": "Pass@1 Exact Closure (500/500, wrong == 0)",
       "value": 100
     }
   ],

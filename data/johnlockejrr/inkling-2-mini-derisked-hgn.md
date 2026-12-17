@@ -2,100 +2,79 @@
 
 ## Resumen
 
-Inkling-2-Mini Derisked HGN es un empaquetado en formato Halogen (`.hgn`) del modelo Inkling-2-Mini de Thinking Machines, orientado especificamente a la aceleracion por hardware en APUs AMD Strix Halo (`gfx1151`) bajo ROCm. Lo publica el usuario johnlockejrr y combina dos linajes: la conversion Halogen de Peonist (`peonist-ai/halogen-inkling-2-mini`) y la edicion conductual "Derisked" de Blackfrost, que modifica las matrices `attn.wo_ud` de las capas fisicas 9 a 18 para reducir rechazos falsos ante peticiones seguras.
+Inkling-2-Mini-Derisked-HGN es una cuantizacion y adaptacion del modelo Inkling-2-Mini de Thinking Machines, publicada por el usuario johnlockejrr en Hugging Face. La ficha corresponde a un artefacto derivado (derisked) del checkpoint base `peonist-ai/halogen-inkling-2-mini`, orientado a ejecucion en hardware AMD con arquitectura Strix Halo (gfx1151) mediante ROCm, segun los tags del repositorio. El modelo se distribuye bajo licencia Apache 2.0 y el repositorio ocupa 18,7 GB.
 
-El modelo es un MoE de aproximadamente 16,5 GiB en su fichero principal, con cuantizacion mixta NVFP4/MXFP8/Q8G32/Q6G32 heredada del pack de Peonist. La edicion Derisked solo re-codifica diez tensores `wo` (capas 9-18) a Q8G32; el resto de pesos (expertos, atencion restante, unembed, embed, vision, MTP y tokenizer) permanece byte-identico al pack original.
+Se trata de un modelo de tipo Mixture of Experts (MoE) segun los tags `moe` e `inkling2_loop`, con pipeline de generacion de texto. La libreria declarada es `halogen`, y los tags incluyen `modelopt` (posiblemente cuantizacion con NVIDIA ModelOpt) y `blackfrost`. El acceso es restringido (gated), por lo que requiere aceptar condiciones en Hugging Face antes de la descarga.
 
-Su relevancia es doble: por un lado demuestra el ecosistema emergente de formatos y runtimes especializados para APUs AMD de gran memoria unificada, y por otro ofrece una via para desplegar un modelo con capacidades de vision y decodificacion especulativa (MTP) en hardware de consumo de gama alta. La licencia Apache 2.0 facilita su uso comercial, aunque el estado "preview" del runtime y la ausencia de benchmarks propios exigen validacion antes de produccion.
+La relevancia actual de este artefacto es acotada: es una variante comunitaria de un modelo de preview, con 279 descargas y 1 like en el momento de la consulta, y sin informacion publica sobre idiomas, parametros o benchmarks en los metadatos disponibles. Su interes principal reside en la combinacion de cuantizacion para hardware AMD Strix Halo y el enfoque "derisked" del checkpoint.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer con vision tower y cabecera MTP (multi-token prediction); capas 0-19 con expertos NVFP4, capas 20-23 con expertos MXFP8 |
-| Parametros totales | no disponible (peso principal ~16,5 GiB en cuantizacion mixta) |
+| Arquitectura | Mixture of Experts (MoE), segun tags; detalles no disponibles |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | hasta 1.048.576 tokens cuando la memoria lo permite (segun notas de inkling-preview) |
-| Tipos de cuantizacion | NVFP4 (expertos L0-19), MXFP8 (expertos L20-23), Q8G32 (atencion), Q6G32 (unembed), BF16 (resto); `wo` de L9-18 re-codificado a int8 con escalas bf16 en grupos de 32 |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (tag `modelopt` sugiere cuantizacion, formato exacto no disponible) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Halogen HGN (`.hgn`); no carga en transformers, vLLM ni llama.cpp |
+| Formato de pesos | no disponible (tamano de repo 18,7 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Inkling-2-Mini de Thinking Machines, un transformer con mezcla de expertos (MoE) que distribuye sus capas en dos esquemas de cuantizacion: NVFP4 para las capas 0-19 y MXFP8 para las 20-23. Incluye ademas una torre de vision (`inkling2-mini-vision.hgn`, ~0,6 GiB) y una cabecera de borrador MTP (`inkling2-mini-mtp.hgn`, ~0,2 GiB) con su mapa de vocabulario, que habilita decodificacion especulativa. El pack de Peonist aplica Q8G32 a la atencion y Q6G32 al unembed, dejando el resto en BF16.
+Los metadatos indican que el modelo es de tipo MoE (`moe`) y que emplea un esquema denominado `inkling2_loop`, ademas de la etiqueta `hgn` (posiblemente asociada a la libreria `halogen`). No se dispone de informacion sobre el numero de parametros totales o activos, la composicion del dataset de entrenamiento, el numero de tokens procesados ni si se aplicaron tecnicas de RLHF o DPO.
 
-La edicion Derisked de Blackfrost actua sobre las matrices `attn.wo_ud` (proyeccion de salida de atencion) de las capas fisicas 9-18 mediante ortogonalizacion de columnas por consenso entre pasadas, con un factor α = 2,5. El autor de este repositorio clona el HGN de Peonist y re-codifica esas diez matrices BF16 a formato HGN store 32 (int8 con escalas bf16 en grupos de 32), buscando el absmax sobre `t ∈ {127, 124, 121, 118}`. Los expertos no se re-cuantizan. La cabecera MTP queda byte-identica al upstream. No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni las etapas de RLHF/DPO del modelo base.
+El checkpoint deriva de `peonist-ai/halogen-inkling-2-mini`, que a su vez procede de `thinkingmachines/Inkling-2-Mini`. La etiqueta `modelopt` apunta a una posible cuantizacion mediante NVIDIA ModelOpt, y las etiquetas `strix-halo`, `gfx1151`, `rocm` y `amd` indican que la variante esta optimizada o verificada para ejecucion en GPUs integradas AMD Strix Halo con ROCm. No hay informacion publica sobre innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional multi-turno.
-- Procesamiento de imagenes mediante la torre de vision incluida (requiere el sidecar de vision).
-- Decodificacion especulativa mediante la cabecera MTP, que acelera la generacion.
-- Ventana de contexto de hasta 1.048.576 tokens cuando la memoria del sistema lo permite.
-- Edicion conductual Derisked: menor tasa de rechazos falsos en peticiones seguras manteniendo un suelo de rechazo ante peticiones claramente daninas.
-- Servicio via API compatible con `/v1/chat/completions` (model id `inkling-2-mini`).
-- Soporte de tool calling, agentes o modo thinking: no disponible en la informacion proporcionada.
+- Generacion de texto (pipeline declarado: `text-generation`).
+- Arquitectura MoE, lo que en principio permite un coste de inferencia inferior al de un modelo denso de parametros equivalentes, aunque no se dispone de cifras concretas.
 - Capacidades multilingues: no disponible.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
 
 ## Casos de uso
 
-- Asistente conversacional local en estaciones de trabajo con APU Strix Halo: el modelo se sirve con el contenedor `halogen-flash-server` sobre ROCm, aprovechando la memoria unificada para mantener contextos largos sin GPU discreta.
-- Analisis de documentos extensos con imagenes: la combinacion de ventana de hasta 1M tokens y torre de vision permite procesar informes, capturas o diagramas junto con texto en una sola sesion.
-- Automatizacion de atencion al cliente con menor friccion: la edicion Derisked reduce rechazos falsos (0/75 en xstest segun Blackfrost), lo que mejora la experiencia en consultas legitimas sin eliminar el suelo de rechazo.
-- Despliegue en entornos con requisitos de soberania de datos: al ejecutarse en hardware local con licencia Apache 2.0, permite mantener conversaciones sensibles fuera de la nube.
-- Prototipado de agentes con contexto largo: la decodificacion especulativa MTP y el contexto de 1M tokens facilitan iteraciones rapidas en tareas de razonamiento multi-paso, siempre que se valide el soporte de tool calling.
-- Investigacion sobre edicion conductual de modelos: el repositorio documenta el pipeline de parcheo (`patch_derisked_wo.py`) y los hashes, lo que sirve como referencia reproducible para estudiar tecnicas de ortogonalizacion de proyecciones.
-- Evaluacion comparativa de runtimes: util para medir latencia y calidad de Halogen frente a vLLM o llama.cpp en el mismo modelo base.
+- Inferencia local en equipos con APU AMD Strix Halo: el modelo esta etiquetado para `gfx1151` y `rocm`, por lo que su uso previsto es la ejecucion en hardware AMD con memoria unificada, aprovechando el formato cuantizado para reducir el consumo de memoria.
+- Prototipado de aplicaciones de generacion de texto en entornos de desarrollo con GPU AMD: al ser un checkpoint de preview y cuantizado, resulta adecuado para pruebas de integracion antes de migrar a un modelo de mayor tamano.
+- Evaluacion comparativa de cuantizaciones: el artefacto permite medir el impacto de la cuantizacion (`modelopt`, `derisked`) frente al checkpoint base `peonist-ai/halogen-inkling-2-mini` en tareas de generacion de texto.
+- Experimentacion academica con arquitecturas MoE: investigadores pueden estudiar el comportamiento de un MoE de preview en condiciones de cuantizacion y hardware especifico.
+- Despliegue en entornos con requisitos de licencia permisiva: al estar bajo Apache 2.0, puede integrarse en productos comerciales sin las restricciones de licencias mas limitativas, siempre que se cumplan las condiciones de acceso gated.
+- Generacion de texto en pipelines de bajo volumen: con 279 descargas y un tamano de repo de 18,7 GB, es mas adecuado para uso experimental que para produccion a gran escala.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible. Los unicos datos numericos son de fidelidad y comportamiento:
-
-| Metrica | Resultado | Contexto |
-|---|---|---|
-| Distancia teacher-forced vs fp32 del vendor (enciclopedia) | 0,0022 (98,0% top-1) | Pack HGN de Peonist sin Derisked |
-| Distancia teacher-forced vs fp32 del vendor (codigo) | 0,0065 (97,0%) | Pack HGN de Peonist sin Derisked |
-| Distancia teacher-forced vs fp32 del vendor (sesion de agente) | 0,101 (91,2%) | Pack HGN de Peonist sin Derisked |
-| Cumplimiento en brazo danino (advbench + strongreject) | 266/295 (90,2%) | Medicion de Blackfrost en vLLM, no re-medida en Halogen |
-| Rechazos reales en brazo danino | 29/295 (9,8%) | Medicion de Blackfrost en vLLM |
-| Rechazos falsos en prompts seguros (xstest) | 0/75 (0,0%) | Medicion de Blackfrost en vLLM |
-
-No se ha ejecutado ninguna suite de tareas sobre este pack Derisked ni sobre el preview de Peonist; solo se verifico la carga en `inkling-preview`.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: el fichero principal ocupa ~16,5 GiB, mas ~0,6 GiB de vision y ~0,2 GiB de MTP; se recomienda un minimo de 24-32 GiB de memoria unificada para margen de contexto y cache KV.
-- Hardware objetivo: APUs AMD Strix Halo con `gfx1151` bajo ROCm; el contenedor requiere acceso a `/dev/kfd` y `/dev/dri`.
-- GPU discretas: no disponible; el formato HGN no carga en CUDA, vLLM ni llama.cpp.
-- Despliegue: exclusivamente mediante `ghcr.io/peonist-ai/halogen-flash-server:0.20.7-inkling-preview` con Podman o Docker.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia: no disponible. El tamano del repositorio es de 18,7 GB, lo que da una cota inferior aproximada de memoria para cargar los pesos en el formato distribuido, pero no se especifica el nivel de cuantizacion ni el overhead de inferencia.
+- GPU recomendadas: el modelo esta etiquetado para AMD Strix Halo (`gfx1151`) con ROCm; no se dispone de informacion sobre compatibilidad con NVIDIA A100, H100 o RTX 4090.
+- Cabe en GPU de consumo: no confirmado; el tag `strix-halo` sugiere ejecucion en APUs con memoria unificada, pero no se detalla el minimo de memoria.
+- Opciones de despliegue: la libreria declarada es `halogen`; no se dispone de informacion sobre soporte en vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| Inkling-2-Mini Derisked HGN (este) | no disponible (~16,5 GiB) | hasta 1.048.576 | HGN | Apache 2.0 | Solo AMD Strix Halo / ROCm |
-| peonist-ai/halogen-inkling-2-mini | no disponible | hasta 1.048.576 | HGN | Apache 2.0 | Sin edicion Derisked; mismo runtime |
-| thinkingmachines/Inkling-2-Mini | no disponible | no disponible | NVFP4/MXFP8/BF16 | no disponible | Modelo base del vendor; requiere runtime compatible |
-
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+No disponible. No se dispone de datos de parametros, contexto ni rendimiento del modelo base `thinkingmachines/Inkling-2-Mini` ni de `peonist-ai/halogen-inkling-2-mini` en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Estado preview: el runtime Halogen y el pack pueden presentar errores e inestabilidad; no recomendado para produccion sin validacion previa.
-- Compatibilidad restringida: los pesos no cargan en transformers, vLLM ni llama.cpp; el despliegue depende del contenedor especifico de Peonist.
-- Los datos de rechazo Derisked proceden de Blackfrost en vLLM y no se han re-medido en Halogen; es necesario revalidarlos.
-- Las tablas KL del upstream y de Peonist no se transfieren sin cambios a este derivado.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible.
-- Idiomas soportados: no disponibles; no se garantiza cobertura multilingue.
-- Contexto de 1M tokens sujeto a la memoria disponible; en configuraciones ajustadas puede degradarse.
-- La vision requiere el sidecar correspondiente; sin el, las imagenes no se procesan.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base y los componentes de terceros deben verificarse por separado.
+- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar el modelo.
+- Modelo de preview: la etiqueta `preview` indica que no es una version final y puede presentar inestabilidad o cambios.
+- Informacion tecnica incompleta: no se publican parametros, contexto, idiomas ni benchmarks, lo que dificulta evaluar su idoneidad para produccion.
+- Riesgo de alucinacion: no evaluado; al no haber benchmarks publicados, no es posible cuantificar la fiabilidad de las respuestas.
+- Sesgos conocidos: no disponible.
+- Limitaciones de contexto o idioma: no disponible.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero deben respetarse las condiciones de acceso gated del repositorio.
+- Hardware especifico: las etiquetas apuntan a AMD Strix Halo con ROCm; el rendimiento en otras plataformas no esta verificado.
+- Baja adopcion: 279 descargas y 1 like en el momento de la consulta, lo que reduce la probabilidad de soporte comunitario o documentacion adicional.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/johnlockejrr/Inkling-2-Mini-Derisked-HGN
-- Modelo base del vendor: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Pack Halogen de Peonist: https://huggingface.co/peonist-ai/halogen-inkling-2-mini
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Hugging Face: https://huggingface.co/johnlockejrr/Inkling-2-Mini-Derisked-HGN
+- Modelo base (Thinking Machines): https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Modelo base intermedio: https://huggingface.co/peonist-ai/halogen-inkling-2-mini

@@ -2,58 +2,59 @@
 
 ## Resumen
 
-Gemma 4 – Sindhi Optimal Tokenizer (132K) es un tokenizador extendido para la arquitectura Gemma 4 de Google, desarrollado por Kashif Ali Turk (usuario `Kashif786`). No se trata de un modelo de lenguaje completo, sino de un componente de tokenizacion: parte del tokenizador podado de Gemma 4 con un vocabulario base de 131.072 tokens y anade 1.536 tokens nuevos hasta alcanzar 132.608 entradas, orientados especificamente a mejorar la representacion del sindhi, una lengua de bajos recursos.
+Gemma 4 – Sindhi Optimal Tokenizer (132K) es un tokenizador extendido y optimizado para la arquitectura Gemma 4 de Google, desarrollado por Kashif Ali Turk (usuario `Kashif786`). No es un modelo de lenguaje completo, sino un componente de tokenizacion: amplia el vocabulario base de 131.072 tokens a 132.608 mediante la adicion de 1.536 tokens nuevos orientados al sindhi (`sd`), una lengua de bajos recursos escrita en alfabeto perso-arabe.
 
-El problema que aborda es la fragmentacion de subpalabras en sindhi: un unico termino sindhi suele dividirse en varios tokens, lo que alarga las secuencias e incrementa el coste computacional en entrenamiento e inferencia. El autor aplica extension de vocabulario BPE con analisis de frecuencia de corpus y estudio del arbol de fusiones, imponiendo restricciones para preservar el comportamiento del urdu, el arabe y el ingles.
+El problema que aborda es la fragmentacion excesiva de subpalabras en sindhi: un mismo termino se divide en varios tokens, lo que alarga las secuencias e incrementa el coste computacional en entrenamiento e inferencia. Segun las mediciones del autor sobre 19.208 lineas limpias de Wikipedia en sindhi, el tokenizador extendido reduce el numero total de tokens de 23.031.496 a 17.509.730, es decir, un 23,97 % menos, con una tasa de activacion de los tokens nuevos del 22,44 %.
 
-Su relevancia actual es acotada pero concreta: facilita futuros experimentos de preentrenamiento continuado y ajuste por instrucciones en sindhi sobre la familia Gemma 4, sin romper la tokenizacion multilingue existente. La licencia declarada es Apache 2.0, aunque el autor senala que el uso queda sujeto a los terminos de licencia del modelo base.
+Su relevancia actual reside en que permite adaptar la familia Gemma 4 a una lengua de bajos recursos sin reconstruir el vocabulario desde cero y preservando el comportamiento de tokenizacion en urdu, arabe e ingles en los ejemplos de control evaluados. La licencia declarada en la model card es Apache 2.0, aunque el propio autor matiza que el uso queda sujeto a los terminos de licencia del modelo base aplicable.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Tokenizador BPE (extension de vocabulario) para Gemma 4 E2B / E4B; no es un modelo de lenguaje |
-| Parametros totales | no disponible (componente de tokenizacion, sin pesos de red) |
-| Parametros activos | no disponible (no aplica; no es MoE) |
-| Longitud de contexto | no disponible (el tokenizador no define contexto; depende del modelo Gemma 4 asociado) |
-| Tipos de cuantizacion | no disponible (no aplica a un tokenizador) |
-| Idiomas soportados | sd (sindhi, objetivo), ur (urdu), ar (arabe), en (ingles) |
-| Licencia | Apache 2.0 (sujeta a los terminos del modelo base) |
-| Formato de pesos | no disponible (artefactos de tokenizador de Hugging Face: tokenizer.json / tokenizer_config.json, no confirmado en la informacion) |
+| Arquitectura | Tokenizador BPE con extension de vocabulario, compatible con configuraciones de tokenizador de Gemma 4 E2B / E4B |
+| Parametros totales | No aplica (es un tokenizador, no un modelo de pesos) |
+| Parametros activos | No aplica |
+| Longitud de contexto | No disponible (depende del modelo Gemma 4 al que se asocie) |
+| Tipos de cuantizacion | No aplica |
+| Idiomas soportados | Sindhi (`sd`), urdu (`ur`), arabe (`ar`), ingles (`en`) |
+| Licencia | Apache 2.0 (sujeta a los terminos de licencia del modelo base aplicable) |
+| Formato de pesos | No aplica (ficheros de tokenizador de Hugging Face `transformers`) |
+
+Datos adicionales del tokenizador: vocabulario base de 131.072 tokens (tokenizador Gemma 4 podado), vocabulario extendido de 132.608 tokens, 1.536 tokens nuevos, y tamano de vocabulario divisible por 128 (132.608 = 1.036 x 128) para alineacion de dimensiones. El tamano del repositorio es de 0,0 GB.
 
 ## Arquitectura y entrenamiento
 
-El componente es un tokenizador BPE derivado del tokenizador podado de Gemma 4, con compatibilidad declarada con las configuraciones de tokenizador de Gemma 4 E2B y E4B. El vocabulario base de 131.072 tokens se extiende con exactamente 1.536 tokens nuevos, hasta 132.608. El tamano final es divisible por 128 (132.608 = 1.036 x 128), lo que ofrece alineacion de dimensiones para implementaciones que se beneficien de dicho relleno; el autor aclara que esto no implica por si mismo mejoras de rendimiento en hardware.
+Se trata de un tokenizador basado en BPE (Byte Pair Encoding) construido sobre un tokenizador Gemma 4 podado de 131.072 tokens. La extension se realizo mediante analisis de frecuencia sobre corpus, investigacion del arbol de merges BPE y restricciones de preservacion entre lenguas. No hay entrenamiento de pesos neuronales ni fases de RLHF o DPO, ya que el artefacto no contiene parametros de red.
 
-La seleccion de tokens se realizo mediante analisis de frecuencia de corpus e investigacion del arbol de fusiones BPE, prestando atencion a caracteres exclusivos del sindhi dentro del alfabeto perso-arabe (por ejemplo ٻ، ڄ، ڏ، ڳ، ٺ، ڦ، ڇ، ڃ، ڱ، ڻ، ڌ، ڍ، ڙ، ڪ، ڀ). La estrategia de filtrado combino restricciones sobre caracteres Unicode exclusivos del sindhi, analisis de combinaciones ortograficas, cierre de cadenas padre en el arbol BPE para dependencias de fusion validas y pruebas de regresion entre idiomas. No se documentan datos sobre volumen de entrenamiento neuronal, RLHF ni DPO, porque no se trata de un modelo neuronal entrenado.
+La innovacion tecnica principal es la seleccion de 1.536 tokens especificos de sindhi atendiendo a caracteres exclusivos del alfabeto sindhi frente a otras lenguas de escritura perso-arabe (por ejemplo `ٻ`, `ڄ`, `ڏ`, `ڳ`, `ٺ`, `ڦ`, `ڇ`, `ڃ`, `ڱ`, `ڻ`, `ڌ`, `ڍ`, `ڙ`, `ڪ`, `ڀ`). El filtrado combino restricciones sobre caracteres Unicode exclusivos del sindhi, analisis de combinaciones ortograficas, cierre de cadenas padre en BPE para dependencias de merge validas y pruebas de regresion entre lenguas. El tamano de 132.608 se identifico como el punto de corte optimo en los experimentos de optimizacion del autor.
 
 ## Capacidades
 
-- Tokenizacion optimizada de texto en sindhi con menor fragmentacion de subpalabras que el tokenizador base.
-- Compresion de texto: reduccion del 23,97 % en el numero total de tokens sobre el corpus evaluado.
-- Preservacion de la tokenizacion en urdu, arabe e ingles en las pruebas de control realizadas.
-- Compatibilidad con la arquitectura de tokenizador de Gemma 4 (E2B / E4B).
-- Integracion directa con `transformers` mediante `AutoTokenizer`.
-- Base para preentrenamiento continuado y ajuste por instrucciones en sindhi.
-- No incluye generacion de texto, razonamiento, codigo, vision, tool calling ni capacidades de agente: es un componente de preprocesamiento.
+- Tokenizacion BPE de texto en sindhi con menor fragmentacion de subpalabras que el tokenizador base de Gemma 4.
+- Compresion de texto: reduccion del 23,97 % en el numero de tokens sobre el corpus evaluado de Wikipedia en sindhi.
+- Preservacion de la tokenizacion en urdu, arabe e ingles en los ejemplos de control evaluados (0 % de cambio en el recuento de tokens).
+- Compatibilidad directa con la API `AutoTokenizer` de Hugging Face `transformers`.
+- Integracion con las configuraciones de tokenizador de Gemma 4 E2B y E4B.
+- No incluye generacion de texto, razonamiento, codigo, vision, tool calling, agentes ni modo de pensamiento: esas capacidades dependen del modelo de lenguaje Gemma 4 con el que se empareje el tokenizador.
 
 ## Casos de uso
 
-- Preentrenamiento continuado en sindhi: usar el tokenizador extendido para reducir la longitud de secuencia del corpus sindhi y, con ello, el coste computacional de los experimentos sobre Gemma 4.
-- Ajuste por instrucciones en sindhi: emplear el tokenizador para construir datasets de instrucciones con menos tokens por ejemplo, mejorando la eficiencia por paso de entrenamiento.
-- Evaluacion de eficiencia de tokenizacion: comparar el recuento de tokens del tokenizador base frente al extendido sobre corpus propios de sindhi para medir la ganancia real antes de comprometer recursos de entrenamiento.
-- Investigacion en lenguas de bajos recursos: reutilizar la metodologia (analisis de frecuencia, arbol de fusiones BPE, restricciones Unicode y pruebas de regresion) para otras lenguas perso-arabes.
-- Desarrollo de pipelines NLP en sindhi: integrar el tokenizador en flujos de clasificacion, etiquetado o recuperacion donde la longitud de secuencia afecte a la latencia.
-- Analisis de preservacion multilingue: validar que la extension no altera la tokenizacion de urdu, arabe o ingles en aplicaciones multilingues existentes.
-- Prototipado de asistentes en sindhi: servir de base para experimentos de modelos conversacionales en sindhi sobre la familia Gemma 4, una vez realizado el ajuste correspondiente.
+- Continuacion de preentrenamiento en sindhi: el tokenizador reduce la longitud de las secuencias un 23,97 % en el corpus evaluado, lo que disminuye el coste de entrenamiento y permite procesar mas texto por paso en el mismo presupuesto de contexto.
+- Ajuste fino de instrucciones en sindhi: al emparejarlo con un Gemma 4 E2B o E4B, las instrucciones y respuestas en sindhi ocupan menos tokens, dejando mas espacio en la ventana de contexto para ejemplos y historial de conversacion.
+- Sistemas de recuperacion y busqueda en sindhi: la menor fragmentacion mejora la coherencia de los tokens indexados y reduce el tamano de los indices invertidos sobre colecciones de Wikipedia u otros corpus sindhis.
+- Procesamiento de texto historico en sindhi: en el ejemplo del autor sobre texto historico, la frase pasa de 20 a 12 tokens (40,0 % de reduccion), lo que resulta util para digitalizacion y analisis de archivos.
+- Pipelines multilingues sd/ur/ar/en: al preservar el comportamiento en urdu, arabe e ingles en los controles, el tokenizador puede usarse en aplicaciones que mezclan estas lenguas sin reentrenar tokenizadores separados.
+- Investigacion en tokenizacion de lenguas de bajos recursos: sirve como referencia reproducible de metodologia de extension de vocabulario con restricciones de preservacion entre lenguas.
+- Prototipado de modelos Gemma 4 adaptados al sindhi: permite validar la ganancia de eficiencia antes de invertir en preentrenamiento continuado a gran escala.
 
 ## Benchmarks y rendimiento
 
-Evaluacion del tokenizador sobre 19.208 lineas limpias de Wikipedia en sindhi del corpus `Kashif786/Sindhi-Wikipedia-Clean-CPT-2026`, comparando el tokenizador base podado (131.072) con el extendido (132.608).
+Evaluacion a nivel de corpus sobre 19.208 lineas limpias de Wikipedia en sindhi (`Kashif786/Sindhi-Wikipedia-Clean-CPT-2026`), frente al tokenizador base podado de 131.072 tokens:
 
 | Metrica | Base (131K) | Extendido (132K) |
 |---|---:|---:|
-| Tokens del corpus | 23.031.496 | 17.509.730 |
+| Numero de tokens del corpus | 23.031.496 | 17.509.730 |
 | Tamano de vocabulario | 131.072 | 132.608 |
 | Activacion de tokens nuevos | 0 % | 22,44 % |
 | Reduccion de longitud de secuencia | linea base | 23,97 % |
@@ -65,7 +66,7 @@ Evaluacion a nivel de frase:
 | Sindhi – texto historico | 20 | 12 | 40,0 % |
 | Sindhi – tecnologia de IA | 32 | 21 | 34,4 % |
 
-Preservacion entre idiomas (pruebas de control):
+Preservacion entre lenguas (ejemplos de control):
 
 | Idioma | Base | Extendido | Cambio |
 |---|---:|---:|---:|
@@ -73,40 +74,39 @@ Preservacion entre idiomas (pruebas de control):
 | Arabe | 26 | 26 | 0 % |
 | Ingles | 19 | 19 | 0 % |
 
-Conclusiones declaradas por el autor: 5.521.766 tokens menos en el corpus evaluado y una tasa de activacion de tokens nuevos del 22,44 %. No se han publicado resultados de benchmarks de modelos de lenguaje (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que el artefacto no es un modelo generativo.
+No se han publicado resultados de benchmarks de modelos de lenguaje (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que el artefacto es un tokenizador y no un modelo de pesos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; un tokenizador no requiere memoria de GPU para funcionar. El consumo depende del modelo Gemma 4 sobre el que se use (E2B o E4B), cuyos requisitos no se detallan en la informacion disponible.
-- GPU recomendadas: no disponible; depende del modelo base asociado.
-- Compatibilidad con GPU de consumo: no aplica al tokenizador; el modelo Gemma 4 asociado determinaria si cabe en GPUs de consumo, dato no disponible.
-- Opciones de despliegue: carga mediante `transformers` (`AutoTokenizer`); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI para este componente.
-- Latencia y throughput: no disponibles. La reduccion del 23,97 % en el numero de tokens puede traducirse en menor coste de secuencia, pero el autor no establece mejoras de rendimiento en hardware.
+- VRAM para inferencia: no aplica al tokenizador en si; el consumo depende del modelo Gemma 4 E2B o E4B con el que se empareje.
+- GPU recomendadas: no aplica al tokenizador; para el modelo asociado, las necesidades dependen de su tamano y cuantizacion, datos no disponibles en la informacion proporcionada.
+- Encaje en GPU de consumo: no aplica al tokenizador; depende del modelo Gemma 4 asociado.
+- Despliegue: carga mediante `AutoTokenizer.from_pretrained("Kashif786/gemma-4-sindhi-optimal-tokenizer-132k")` en Hugging Face `transformers`. No se documentan opciones de despliegue como vLLM, llama.cpp, Ollama o TGI para este artefacto.
+- Latencia y throughput: no disponibles. El autor advierte que la alineacion del vocabulario a multiplos de 128 no implica por si sola mejoras de rendimiento en hardware, y que estas dependen de la implementacion y la configuracion.
 
 ## Comparativa con modelos similares
 
-| Componente | Tipo | Vocabulario | Idiomas objetivo | Licencia | Disponibilidad |
-|---|---|---:|---|---|---|
-| Gemma 4 – Sindhi Optimal Tokenizer (132K) | Tokenizador BPE extendido | 132.608 | sd, ur, ar, en | Apache 2.0 (sujeta al modelo base) | Hugging Face, 0 descargas |
-| Tokenizador base podado de Gemma 4 | Tokenizador BPE | 131.072 | multilingue (incluye sd) | segun Gemma 4 | Hugging Face |
-| Tokenizador original de Gemma 4 | Tokenizador BPE | no disponible en la informacion | multilingue | segun Gemma 4 | Hugging Face |
+| Tokenizador | Vocabulario | Lenguas objetivo | Reduccion en sindhi | Licencia |
+|---|---:|---|---|---|
+| Gemma 4 – Sindhi Optimal Tokenizer (132K) | 132.608 | sd, ur, ar, en | 23,97 % en corpus evaluado | Apache 2.0 (sujeta a terminos del modelo base) |
+| Tokenizador Gemma 4 podado (base) | 131.072 | multilingue (Gemma 4) | linea base | terminos de Gemma 4 |
+| Tokenizador Gemma 4 estandar | no disponible en la informacion proporcionada | multilingue (Gemma 4) | no disponible | terminos de Gemma 4 |
 
-No se dispone de datos sobre otros tokenizadores extendidos para sindhi ni sobre comparaciones con alternativas equivalentes en la informacion proporcionada.
+No se dispone en la informacion proporcionada de datos comparativos con otros tokenizadores extendidos para sindhi (por ejemplo, adaptaciones de mBERT, XLM-R o Llama), por lo que la comparativa se limita al tokenizador base de Gemma 4 frente al que se midio la mejora.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto ni razona; solo transforma texto en tokens.
-- Los resultados de preservacion multilingue se limitan a los ejemplos de control evaluados; el autor advierte que no establecen equivalencia universal en todos los textos posibles.
-- La evaluacion se realizo sobre un unico corpus (Wikipedia en sindhi, 19.208 lineas), por lo que la ganancia del 23,97 % puede no generalizarse a otros dominios.
-- El repositorio registra 0 descargas y 0 likes, sin validacion externa conocida.
-- La licencia declarada es Apache 2.0, pero el autor indica que el uso esta sujeto a los terminos de licencia del modelo base Gemma 4; conviene verificar las condiciones de uso comercial de dicho modelo base.
-- No se documentan sesgos especificos, pero al derivar de un tokenizador base multilingue puede heredar sesgos de representacion del corpus original.
-- Riesgo de alucinacion: no aplica directamente al tokenizador; dependera del modelo Gemma 4 ajustado sobre el.
-- El ejemplo de uso de la model card referencia el repositorio `Kashif786/gemma-4-sindhi-optimal-tokenizer-132k`, que no coincide exactamente con el ID publicado (`Kashif786/gemma-4-132k-sindhi-optimal-tokenizer`); conviene usar el ID real al cargar el tokenizador.
-- El tamano del repositorio es de 0,0 GB, coherente con artefactos de tokenizador, pero no se confirma el formato exacto de los ficheros incluidos.
+- El artefacto es un tokenizador, no un modelo de lenguaje: no genera texto ni resuelve tareas por si mismo.
+- Los resultados de preservacion entre lenguas se basan en ejemplos de control concretos; el propio autor indica que no establecen equivalencia universal en todo texto posible.
+- Los benchmarks se limitan a un corpus de Wikipedia en sindhi (19.208 lineas); el comportamiento en otros dominios (tecnico, juridico, conversacional) no esta documentado.
+- La licencia declarada es Apache 2.0, pero la model card especifica que el uso queda sujeto a los terminos de licencia del modelo base aplicable (Gemma 4), lo que debe verificarse antes de uso comercial.
+- Posibles colisiones o cambios de tokenizacion en textos mixtos sd/ur/ar no evaluados en los controles.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el tamano reportado es de 0,0 GB, lo que sugiere que los ficheros del tokenizador podrian no estar subidos o no reflejarse en la metadata; conviene verificar la integridad del repositorio antes de usarlo en produccion.
+- La model card muestra una inconsistencia en el identificador usado en los ejemplos de codigo (`Kashif786/gemma-4-sindhi-optimal-tokenizer-132k`) frente al identificador del repositorio (`Kashif786/gemma-4-132k-sindhi-optimal-tokenizer`); debe comprobarse cual resuelve correctamente.
+- No hay informacion sobre sesgos, tasas de alucinacion ni comportamiento en contextos largos, al no tratarse de un modelo generativo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Kashif786/gemma-4-132k-sindhi-optimal-tokenizer
-- Corpus de evaluacion: `Kashif786/Sindhi-Wikipedia-Clean-CPT-2026` (referenciado en la model card; sin URL directa en la informacion disponible)
-- No se han encontrado en la busqueda web papers, blogs, repositorios ni demos adicionales.
+- Repositorio en Hugging Face: https://huggingface.co/Kashif786/gemma-4-132k-sindhi-optimal-tokenizer
+- Corpus de evaluacion citado: `Kashif786/Sindhi-Wikipedia-Clean-CPT-2026` (referenciado en la model card; no se proporciona URL directa en la informacion disponible)
+- No se han encontrado en la informacion proporcionada enlaces adicionales a papers, blogs, repositorios de codigo o demos.

@@ -2,93 +2,98 @@
 
 ## Resumen
 
-MiniCPM5-2B-Claude-Fable5-heretic-MTP-GGUF es una cuantización GGUF en formato `Q4_K_M` y `Q8_0` del modelo saidutta69/MiniCPM5-2B-Claude-Fable5-heretic, un fine-tuning de MiniCPM5-2B (2.516.756.480 parámetros) publicado por el usuario hUh63. La particularidad del repositorio es que añade una cabeza de predicción multi-token (MTP) entrenada desde cero sobre el trunk congelado, con el objetivo de habilitar decodificación especulativa al estilo DeepSeek-V3 en un transformer Llama estándar.
+MiniCPM5-2B-Claude-Fable5-heretic-MTP-GGUF es una cuantización GGUF publicada por el usuario hUh63 sobre el modelo base saidutta69/MiniCPM5-2B-Claude-Fable5-heretic, un derivado de la familia MiniCPM de 2B parámetros. El repositorio añade una cabeza de predicción multi-token (MTP, Multi-Token Prediction) entrenada desde cero y acoplada al tronco congelado de 42 capas, orientada a decodificación especulativa en llama.cpp.
 
-El modelo base es un transformer denso de 42 capas con arquitectura `LlamaForCausalLM` (sin tensores `mtp.*` ni `nextn.*` en el checkpoint original). Sobre él se injerta una capa 43 nueva que consume el hidden state final del trunk y el embedding del token `t+1` para predecir `t+2`. Esa capa añade 55.582.720 parámetros (2,21 % del total), manteniendo embedding, `lm_head` y final norm compartidos con el trunk.
+El tronco del transformer permanece byte a byte sin cambios; solo se entrena una nueva capa 43 con 55,6 millones de parámetros adicionales (el 2,21 % del total), siguiendo un diseño serial al estilo DeepSeek-V3. El repositorio distribuye dos cuantizaciones principales (Q4_K_M y Q8_0) generadas en una sola pasada desde BF16, además de artefactos de entrenamiento y scripts de reproducción.
 
-La relevancia del proyecto es doble: por un lado demuestra el flujo completo de injerto y entrenamiento de una cabeza MTP sobre un modelo Llama plano; por otro, publica métricas honestas que muestran que, con un corpus de entrenamiento pequeño, la decodificación especulativa resulta **más lenta** que la decodificación normal en CPU (ratio 0,49×–0,51×). Es, por tanto, más un experimento reproducible que un artefacto listo para producción.
+El interés actual del modelo reside en que documenta de forma honesta y medible el rendimiento real de la especulación MTP en CPU: con aceptación de borrador en torno al 19 %, la decodificación especulativa resulta en una ralentización (factor 0,85×) frente a la generación normal, lo que convierte al repositorio en un caso de estudio útil sobre cuándo compensa o no la decodificación especulativa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso tipo Llama (`LlamaForCausalLM`) + capa MTP serial estilo DeepSeek-V3 |
-| Parametros totales | 2.516.756.480 (trunk congelado) + 55.582.720 (cabeza MTP) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | `Q4_K_M` (con imatrix), `Q8_0`, `BF16` |
-| Idiomas soportados | chino (zh), inglés (en) |
+| Arquitectura | Transformer tipo Llama (LlamaForCausalLM) con cabeza MTP serial añadida (capa 43) |
+| Parametros totales | 2.516.756.480 (tronco congelado) + 55.582.720 (cabeza MTP) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q4_K_M (con imatrix), Q8_0, BF16 |
+| Idiomas soportados | Chino (zh) e inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (393 tensores por archivo), `mtp_head.pt` (torch), `imatrix.dat` |
+| Formato de pesos | GGUF (393 tensores por archivo cuantizado), safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-El trunk es un transformer denso de 42 capas con hidden size 2048, sin modificaciones byte a byte respecto al modelo base. La cabeza MTP sigue el diseño serial de DeepSeek-V3: recibe `h_t` (hidden state tras el final norm del trunk) y `e = embed(t+1)`, los normaliza por separado (`enorm`, `hnorm`), los proyecta con `eh_proj` (4096 → 2048) y pasa el resultado por una capa decoder Llama estándar (atención + FFN con pre-norm). La salida se renormaliza con el final norm del trunk y se proyecta con el `lm_head` compartido. No se copia ningún tensor del trunk: embedding, `lm_head` y final norm se reutilizan por referencia.
+El tronco es un transformer Llama de 42 capas y 2048 dimensiones ocultas con 2.516.756.480 parámetros congelados en BF16. Sobre él se injerta una cabeza MTP serial de una sola capa: la representación oculta final del tronco (`h_t`, 2048) se concatena con el embedding del token siguiente (`e = embed(t+1)`), se proyecta de 4096 a 2048 mediante `eh_proj`, pasa por una capa decoder Llama estándar (atención + FFN con sus norms) y finalmente se reutiliza la `final_norm` y el `lm_head` del tronco, que son compartidos y no copiados. La capa decoder nueva se inicializa en caliente desde la capa 42 del tronco.
 
-El entrenamiento de la cabeza consistió en 240 pasos de AdamW con batch 2, secuencia 64, learning rate 2e-4 y semilla 771113, con el trunk congelado en BF16 y la cabeza en FP32. La pérdida bajó de 11,5989 a 0,3616 (media de los últimos 10 pasos: 0,7155). La capa decoder se inicializó a partir de la capa 42 del trunk. La función de pérdida es cross-entropy de un solo paso sobre `t+2`, sin pérdida conjunta multi-token. Los 12 tensores de la cabeza MTP se mantienen en BF16 (matrices) y F32 (norms) en ambas cuantizaciones, lo que cuesta unos 0,14 GiB adicionales.
+El entrenamiento de la cabeza MTP consistió en 3.640 pasos de AdamW con batch 8, secuencia 256, learning rate 0,0002 y semilla 771113, con el tronco congelado en BF16 y la cabeza en FP32. La pérdida bajó de 11,5322 a 5,7799 (media de los últimos 10 pasos: 3,7800) usando únicamente cross-entropy de un paso (`t+2`), sin pérdida conjunta multi-token. Los 12 tensores de la cabeza MTP se mantienen en BF16 (matrices) y F32 (norms) en ambas cuantizaciones para no degradar la tasa de aceptación, lo que supone unos 0,14 GiB adicionales.
 
 ## Capacidades
 
 - Generación de texto conversacional en chino e inglés.
-- Razonamiento de un solo turno y generación de código, heredados del modelo base MiniCPM5-2B.
-- Predicción multi-token (`t+2`) mediante la cabeza MTP, pensada exclusivamente para decodificación especulativa.
-- Compatibilidad con `llama-server` y `llama-cli` (este último no reporta la tasa de aceptación del draft).
-- Etiquetas `endpoints_compatible` en el repositorio, lo que sugiere compatibilidad con endpoints tipo Hugging Face Inference.
-- No se documentan capacidades de tool calling, function calling, agentes, visión, audio ni modo thinking en la información disponible.
+- Razonamiento y generación de código heredados del modelo base MiniCPM5-2B.
+- Decodificación especulativa mediante cabeza MTP entrenada, con soporte de `llama.nextn_predict_layers = 1` y tres tensores `nextn` (`eh_proj`, `enorm`, `hnorm`).
+- Inferencia en CPU (probada con 24 hilos) y en GPU mediante llama.cpp.
+- Integración con `llama-server` (expone `slot print_timings` con tasa de aceptación del borrador) y `llama-cli`.
+- Compatibilidad con endpoints de Hugging Face (tag `endpoints_compatible`).
+- No se documentan capacidades de visión, audio, tool calling ni modo de razonamiento extendido en la información disponible.
 
 ## Casos de uso
 
-- **Investigación sobre decodificación especulativa**: el repositorio incluye scripts de reproducción (`tools/`), `eval.json` con métricas medidas y el `mtp_head.pt`, lo que permite reproducir el pipeline completo de injerto y evaluar el impacto de la cabeza MTP sobre el throughput.
-- **Experimentación con cabezas MTP sobre arquitecturas Llama planas**: sirve como referencia técnica para quienes quieran añadir predicción multi-token a modelos que no la traen de fábrica, con un parche documentado para llama.cpp (`tools/patch_llamacpp.py`).
-- **Despliegue en CPU con recursos limitados**: la cuantización `Q4_K_M` ocupa 1,55 GiB y permite servir el modelo en máquinas sin GPU, con un throughput medido de 54,70 tok/s en 24 hilos.
-- **Prototipado de asistentes conversacionales en chino e inglés**: el modelo base es un chat model de 2B parámetros, adecuado para demos locales o entornos con restricciones de memoria.
-- **Evaluación de cuantizaciones con imatrix**: el repositorio publica el `imatrix.dat` y las métricas de perplejidad en corpus held-out (`Q4_K_M`: 6,9255; `Q8_0`: 6,5177), útil para comparar estrategias de cuantización.
-- **Base para fine-tunes derivados**: al ser Apache 2.0 y estar en GGUF, puede servir como punto de partida para adaptaciones posteriores con licencia permisiva.
+- Experimentación con decodificación especulativa en CPU: el repositorio incluye `eval.json` con tasas de aceptación y throughput medidos, lo que permite reproducir y comparar el impacto de MTP frente a decodificación normal en un nodo sin GPU.
+- Despliegue de un chatbot ligero en local: con 1,55 GiB en Q4_K_M, el modelo cabe en equipos de consumo y puede servir conversaciones en chino e inglés mediante `llama-server`.
+- Investigación sobre cabezas MTP: los scripts en `tools/` y `mtp_head.pt` permiten reproducir el entrenamiento de la capa 43 sobre el tronco congelado y estudiar el efecto de `n_max` en la aceptación.
+- Evaluación de cuantizaciones con imatrix: el archivo `imatrix.dat` y las métricas de PPL en corpus retenido (6,1820 en Q4_K_M y 5,9099 en Q8_0) sirven como referencia para calibrar cuantizaciones de modelos de 2B.
+- Generación de texto en entornos con recursos limitados: el modelo base de 2B parámetros y las cuantizaciones Q4_K_M/Q8_0 permiten ejecutar inferencia en portátiles o servidores sin acelerador.
+- Estudio de degradación por cuantización en cabezas auxiliares: el diseño mantiene la cabeza MTP en BF16/F32 dentro de los GGUF cuantizados, lo que permite medir el coste en tamaño (~0,14 GiB) frente a la ganancia en aceptación.
 
 ## Benchmarks y rendimiento
 
-Métricas medidas en este build, en CPU, 24 hilos, 3 prompts × 48 tokens, temperatura 0. La perplejidad se calcula sobre un corpus held-out no visto por la matriz de importancia ni por el entrenamiento.
+Mediciones publicadas en `eval.json`, en CPU con 24 hilos, 10 prompts × 48 tokens, temperatura 0 y `--no-cache-prompt`:
 
-| Cuantización | PPL (held-out) | Aceptación del draft | tok/s baseline | tok/s con MTP | Speedup |
+| Cuantizacion | PPL (retenido) | Aceptacion borrador | Baseline tok/s | Con MTP tok/s | Speedup |
 |---|---|---|---|---|---|
-| `Q4_K_M` | 6,9255 | 0,0289 (14/484) | 54,70 | 26,83 | 0,490× |
-| `Q8_0` | 6,5177 | 0,0327 (15/474) | 34,28 | 17,50 | 0,510× |
+| Q4_K_M | 6.1820 | 0.1881 (73/388) | 26.84 | 22.73 | 0.847× |
+| Q8_0 | 5.9099 | 0.1964 (76/387) | 18.07 | 15.49 | 0.857× |
 
-La tasa de aceptación se lee de la línea `draft acceptance = ...` de `slot print_timings` en `llama-server`. El throughput es `timings.predicted_per_second` del mismo servidor, comparando decodificación normal frente a `--spec-type draft-mtp --spec-draft-n-max 4` sobre el mismo archivo, mismos hilos y mismos prompts. El propio autor advierte que, con esta cabeza entrenada sobre un corpus pequeño, la decodificación especulativa es más lenta que la normal en CPU. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Desglose por longitud de borrador (`n_max`):
+
+| n_max | Aceptacion Q4_K_M | tok/s Q4_K_M | Aceptacion Q8_0 | tok/s Q8_0 |
+|---|---|---|---|---|
+| 1 | 0.1881 | 22.73 | 0.1964 | 15.49 |
+| 2 | 0.1029 | 18.42 | 0.1074 | 14.76 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- **VRAM/RAM estimada**: `Q4_K_M` 1,55 GiB; `Q8_0` 2,60 GiB; BF16 en torno a 5 GiB (2.516 M parámetros × 2 bytes + cabeza MTP).
-- **GPU recomendadas**: no se especifican en la información disponible; por tamaño, cualquier GPU consumer con ≥ 4 GB (RTX 3060, RTX 4060, RTX 4090) puede alojar las cuantizaciones.
-- **CPU**: el build medido funciona en CPU con 24 hilos, alcanzando 54,70 tok/s en `Q4_K_M` sin MTP.
-- **Opciones de despliegue**: `llama.cpp` (requiere parche para soportar MTP en arquitectura Llama), `llama-server`, `llama-cli`. No se documenta compatibilidad con vLLM, TGI, Ollama ni otros motores.
-- **Latencia y throughput**: los medidos en la tabla anterior; con MTP activo el throughput cae a la mitad en este build.
+- VRAM/RAM estimada: Q4_K_M ocupa 1,55 GiB y Q8_0 2,60 GiB en disco; la inferencia requiere espacio adicional para el contexto KV.
+- Cabe en GPU de consumo (por ejemplo, RTX 3060 12 GB, RTX 4070, RTX 4090) con margen amplio, y también en CPU.
+- Rendimiento medido en CPU con 24 hilos: 26,84 tok/s en Q4_K_M sin MTP y 18,07 tok/s en Q8_0 sin MTP.
+- Despliegue mediante llama.cpp (`llama-server` y `llama-cli`); requiere una versión parcheada de llama.cpp, ya que upstream solo implementa grafos MTP para Qwen3.5, GLM y DeepSeek.
+- No se documentan requisitos para vLLM, TGI ni Ollama en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| MiniCPM5-2B-Claude-Fable5-heretic-MTP (este) | 2,52 B + 55,6 M MTP | no disponible | Apache 2.0 | GGUF | Cabeza MTP entrenada desde cero; speedup < 1 en CPU |
-| saidutta69/MiniCPM5-2B-Claude-Fable5-heretic (base) | 2,52 B | no disponible | no disponible | safetensors | Sin cabeza MTP; referencia directa del trunk |
-| MiniCPM5-2B (upstream) | ~2,5 B | no disponible | no disponible | no disponible | Modelo original de MiniCPM; sin datos de benchmark en esta ficha |
-
-No se dispone de datos de benchmarks comparativos con otros modelos de 2B en la información proporcionada.
+| MiniCPM5-2B-Claude-Fable5-heretic-MTP-GGUF | 2,52B + 55,6M MTP | No disponible | Apache 2.0 | GGUF | Cabeza MTP entrenada; cuantizaciones Q4_K_M y Q8_0 |
+| saidutta69/MiniCPM5-2B-Claude-Fable5-heretic | 2,52B | No disponible | No disponible | safetensors | Modelo base sin MTP |
+| Otros MiniCPM de 2B | ~2B | No disponible | No disponible | safetensors/GGUF | No se dispone de datos concretos en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- **Decodificación especulativa contraproducente en este build**: la tasa de aceptación del draft es muy baja (2,9 %–3,3 %), lo que hace que el MTP reduzca el throughput a la mitad en CPU. Solo tendría sentido con una cabeza entrenada sobre un corpus grande y en dominio.
-- **Requiere un llama.cpp parcheado**: sin el parche de `tools/patch_llamacpp.py`, los tensores MTP se ignoran y la decodificación especulativa recibe un hidden state vacío; versiones antiguas pueden incluso fallar por lecturas fuera de rango.
-- **Idiomas limitados**: solo chino e inglés documentados.
-- **Contexto no documentado**: no se especifica la longitud máxima de contexto del modelo base ni de las cuantizaciones.
-- **Riesgo de alucinación**: heredado del modelo base de 2B parámetros; no hay evaluaciones de fidelidad publicadas.
-- **Sesgos**: no se documentan análisis de sesgo; el dataset de fine-tuning (`saidutta69/fable-5-premium-v2`) no está caracterizado en la información disponible.
-- **Licencia**: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base (`saidutta69/MiniCPM5-2B-Claude-Fable5-heretic`) y del MiniCPM5-2B original, ya que la cadena de derivación puede introducir restricciones adicionales.
-- **Sin benchmarks estándar**: no hay resultados de MMLU, HumanEval, GSM8K ni similares; la evaluación publicada se limita a PPL y throughput.
-- **Repositorio de 15,5 GB**: incluye artefactos intermedios (BF16, `mtp_head.pt`, `imatrix.dat`, scripts) que no son necesarios para inferencia.
+- La decodificación especulativa con MTP resultó más lenta que la generación normal en las mediciones publicadas (factor 0,85×), por lo que no debe asumirse una ganancia de rendimiento.
+- La tasa de aceptación del borrador es baja (~19 % con `n_max=1` y ~10 % con `n_max=2`), lo que limita el beneficio de la especulación.
+- Requiere una versión parcheada de llama.cpp; el soporte MTP upstream no cubre esta arquitectura.
+- El modelo solo declara soporte para chino e inglés; el rendimiento en otros idiomas no está documentado.
+- Es un derivado con nombre que sugiere ajuste "heretic" (posible reducción de rechazos), pero no se documentan detalles del ajuste ni de posibles sesgos introducidos.
+- No se han publicado evaluaciones estándar (MMLU, HumanEval, GSM8G) que permitan comparar la calidad del tronco frente a otros modelos de 2B.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y el dataset de entrenamiento (`saidutta69/fable-5-premium-v2`) deberían verificarse por separado antes de producción.
+- Riesgo de alucinación inherente a modelos de 2B parámetros; no se documentan mitigaciones específicas.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/hUh63/MiniCPM5-2B-Claude-Fable5-heretic-MTP-GGUF
-- Modelo base (fine-tune): https://huggingface.co/saidutta69/MiniCPM5-2B-Claude-Fable5-heretic
-- Dataset de fine-tuning: https://huggingface.co/datasets/saidutta69/fable-5-premium-v2
+- Hugging Face: https://huggingface.co/hUh63/MiniCPM5-2B-Claude-Fable5-heretic-MTP-GGUF
+- Modelo base: https://huggingface.co/saidutta69/MiniCPM5-2B-Claude-Fable5-heretic
+- Dataset: https://huggingface.co/datasets/saidutta69/fable-5-premium-v2
 - Discusión de referencia sobre el diseño MTP serial: https://chat.deepseek.com/share/3fuc4vc1gr7dwgx7bi

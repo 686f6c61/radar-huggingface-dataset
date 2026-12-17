@@ -2,127 +2,110 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-DFlash2-llamacpp es un modelo borrador (draft model) para decodificación especulativa de tipo DFlash2, diseñado para acelerar la inferencia del modelo objetivo Qwen4-35B-A3B en llama.cpp. Lo publica el usuario erythropygia y parte del draft original de RadixArk (también distribuido como sagittarius-a), al que reentrena sobre características capturadas del propio llama.cpp, con datos en turco e inglés y en modos de razonamiento activado y desactivado. Su relevancia es práctica: el draft original degrada el rendimiento en turco (aceptación de tokens del 7-23 % y generación más lenta que sin draft en muchas mediciones), mientras que esta versión recupera aceleraciones de entre el 12 % y el 90 % según tarea e idioma.
+Qwen4-35B-A3B-DFlash2-llamacpp es un modelo borrador (draft model) para decodificacion especulativa de tipo DFlash2, publicado por el usuario erythropygia y destinado a acelerar la inferencia de Qwen/Qwen4-35B-A3B dentro de llama.cpp. No es un modelo generativo autonomo: se ejecuta junto al modelo objetivo y propone tokens que este valida, reduciendo el numero de pasos de decodificacion y aumentando los tokens por segundo.
 
-El modelo no es un generador autónomo: es un componente auxiliar que propone tokens que el modelo objetivo verifica, de modo que la calidad final la determina Qwen4-35B-A3B. Se publica en formato GGUF BF16 para llama.cpp y en el formato de exportación SGLang de SpecForge. La arquitectura del draft es `dflash` y conserva el diseño del modelo de RadixArk, con una ventana deslizante de 2.048 tokens que el autor señala como posible causa de la menor ganancia en contextos largos.
+El modelo parte de RadixArk/Qwen4-35B-A3B-Dflash2 y se ha reentrenado para adaptarse a las senales que llama.cpp produce en tiempo de ejecucion cuando el objetivo esta cuantizado, algo que el borrador original no contemplaba porque se entreno con estados ocultos de SGLang en precision completa. Incluye entrenamiento especifico para turco, ingles y codigo, con y sin modo de razonamiento (etiquetas think), y se distribuye en formato GGUF bajo licencia Apache 2.0.
 
-El repositorio ocupa 3,2 GB y los metadatos del Hub indican 395.158.784 parámetros en los pesos completos. La licencia es Apache 2.0 y los idiomas medidos son turco e inglés (incluido código); otros idiomas no se probaron.
+Su relevancia practica es acotada pero clara: en un objetivo Qwen4-35B-A3B cuantizado a Q4_K_M sobre una RTX 3090, el autor reporta mejoras de hasta el 76 % en tokens/s frente a la inferencia sin borrador, y correcciones sobre el borrador original, que degradaba el rendimiento en turco con el razonamiento desactivado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | dflash (draft model para decodificacion especulativa DFlash2 sobre Qwen4-35B-A3B) |
-| Parametros totales | 395.158.784 (metadatos del Hub) |
-| Parametros activos | no disponible (no es un modelo MoE; el objetivo Qwen4-35B-A3B si lo es) |
-| Longitud de contexto | ventana deslizante de 2.048 tokens en el draft; contexto medido hasta 30k tokens en el objetivo |
-| Tipos de cuantizacion | BF16 (GGUF publicado); el objetivo se ejecuta en Q4_K_M en las pruebas |
-| Idiomas soportados | turco (tr) e ingles (en), incluido codigo; otros idiomas no probados |
+| Arquitectura | Draft model DFlash2 para decodificacion especulativa sobre Qwen4-35B-A3B (transformer; lee estados ocultos de varias capas del objetivo) |
+| Parametros totales | 395.158.784 segun metadatos del Hub (el nombre del repo indica 35B-A3B, correspondiente al modelo objetivo, no al borrador) |
+| Parametros activos | no disponible (el objetivo Qwen4-35B-A3B es MoE; el borrador no declara su configuracion) |
+| Longitud de contexto | no disponible en el borrador; el ejemplo de uso configura el servidor con `-c 40000` y se evalua hasta 30k tokens de contexto |
+| Tipos de cuantizacion | BF16 (archivo `Qwen4-35B-A3B-DFlash2-llamacpp-BF16.gguf`); no se listan otras variantes |
+| Idiomas soportados | tr, en (turco e ingles), con soporte adicional para codigo (Python, Rust) |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (BF16) y safetensors (export SGLang de SpecForge) |
+| Formato de pesos | GGUF (libreria gguf); el repo incluye tambien safetensors segun tags |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un draft de decodificación especulativa DFlash2 que lee las entradas de capa del modelo objetivo en los índices `[20, 24, 28, 32, 36]` de llama.cpp (equivalentes a `target_layer_ids` `[19, 23, 27, 31, 35]` en SpecForge). Propone tokens que Qwen4-35B-A3B verifica por lotes, de forma que la salida final la produce el objetivo. La arquitectura interna se mantiene sin cambios respecto a `RadixArk/Qwen4-35B-A3B-Dflash2` y el GGUF comparte diseño y metadatos con sagittarius-a.
+DFlash2 es una familia de modelos borrador que no predicen solo a partir del texto: leen tambien los estados ocultos del modelo objetivo en varias capas. El borrador original se entreno con estados ocultos generados por SGLang sobre el modelo en precision completa, mientras que en llama.cpp el objetivo suele estar cuantizado y las entradas se calculan de otra forma (para Qwen4, la media de los 4 flujos de hyper-connection). Este desajuste degradaba la aceptacion de tokens en tiempo de ejecucion.
 
-El reentrenamiento se hizo sobre características capturadas del propio llama.cpp, con datos en turco e inglés y en modos de razonamiento activado y desactivado. Los conjuntos de datos citados son `erythropygia/Qwen4-35B-A3B-Uncensored-Turkish-SelfDistill` y `Quardo/Turkish-Chat_GPT-4O`. El autor indica que el draft se ajustó contra el GGUF abliterado `Qwen4-35B-A3B-Uncensored` en Q4_K_M. No se detallan el número de tokens de entrenamiento ni si hubo RLHF o DPO.
+El reentrenamiento se hizo con SpecForge, partiendo del borrador original (warm start), con tres fuentes de datos: caracteristicas capturadas directamente de llama.cpp con el objetivo Q4_K_M tal como se alimentan al borrador; auto-destilacion con 10.300 prompts (mayoritariamente turcos, mas ingles y codigo) respondidos por el propio objetivo a temperatura 0, con razonamiento activado y desactivado; y destilacion KL sobre conversaciones en turco de Quardo/Turkish-Chat_GPT-4O, con la perdida calculada como KL frente a la distribucion del objetivo y no como entropia cruzada sobre el texto del dataset.
+
+El entrenamiento consta de dos rondas. La v1 encadeno un piloto de 1M tokens de auto-destilacion, 1M tokens de Quardo con KL, 2 epocas sobre 3,6M tokens de auto-destilacion y 1 epoca sobre 8,0M tokens de Quardo intercalados. La v2, publicada, anade 1 epoca sobre 2,0M tokens de auto-destilacion con razonamiento activado, 5,0M tokens nuevos de Quardo y 1,8M tokens de replay sin razonamiento, con tasas de aprendizaje de 1e-4 a 4-6e-5, tamano de bloque 8, 512 anclas, ponderacion posicional exponencial (gamma = 7) y secuencias de hasta 4.096 tokens. La longitud de aceptacion simulada en conjunto de evaluacion paso de 1,39 con el borrador original a 2,31 tras la v1, y a 2,205 en la evaluacion mixta final de la v2.
 
 ## Capacidades
 
-- Decodificación especulativa: propone tokens para que Qwen4-35B-A3B los verifique, con aceptación del 34-40 % (razonamiento desactivado) y del 39-42 % (razonamiento activado) en todas las longitudes medidas.
-- Aceleración en código: hasta +90 % de tokens/s en Rust y Python con razonamiento desactivado frente a ejecutar sin draft.
-- Aceleración en prosa inglesa: +30 % con razonamiento desactivado y +13 % con razonamiento activado.
-- Aceleración en turco: +24 % en ambos modos, frente al draft original, que ralentizaba la generación en turco.
-- Compatibilidad con modos de razonamiento: entrenado tanto con razonamiento activado como desactivado.
-- Contexto largo: mantiene ganancias del 12-24 % hasta 30k tokens de contexto en el objetivo.
-- No soporta tool calling, agentes ni visión por sí mismo; estas capacidades dependen del modelo objetivo Qwen4-35B-A3B.
-- Integración con llama.cpp (`--spec-type draft-dflash2`) y con SGLang (`--speculative-algorithm DFLASH`).
+- Generacion de borradores de tokens para decodificacion especulativa en llama.cpp (`--spec-type draft-dflash2`).
+- Aceleracion de generacion en turco, ingles y codigo (Python, Rust).
+- Funcionamiento con modo de razonamiento activado y desactivado (etiquetas think).
+- Aceptacion de tokens superior al borrador original en contextos largos (hasta 30k tokens evaluados).
+- Aceptacion de tokens redactados del 35 % en texto turco con razonamiento desactivado y del 34 % con razonamiento activado, frente al 12 % y 21 % del borrador original.
+- No es un modelo conversacional autonomo: no genera respuestas finales por si mismo ni soporta tool calling propio; su funcion es asistir al modelo objetivo.
 
 ## Casos de uso
 
-- Servicio de chat en turco con llama.cpp: desplegar Qwen4-35B-A3B con este draft reduce la latencia de generación un 24 % respecto a no usar draft, lo que mejora la experiencia en conversaciones multi-turno sin cambiar el modelo que produce las respuestas.
-- Asistencia de código en producción: con razonamiento desactivado, la generación de Rust y Python pasa de unos 92-100 tokens/s a 181-186 tokens/s en una RTX 3090, adecuado para autocompletado e integración en pipelines de CI/CD.
-- Procesamiento de documentos largos en turco: con contextos de hasta 30k tokens, mantiene 111-121 tokens/s, útil para resumir conversaciones o reescribir funciones de un módulo compartido.
-- Investigación sobre decodificación especulativa: el repositorio incluye el export SGLang de SpecForge, que sirve como punto de partida para reentrenar drafts sobre otros idiomas o dominios.
-- Despliegue en hardware de consumo: el draft en BF16 y el objetivo en Q4_K_M caben en una GPU de 24 GB como la RTX 3090, lo que permite montar un servidor de inferencia local acelerado.
-- Evaluación comparativa de drafts: sus tablas de aceptación y throughput por longitud de contexto permiten medir el impacto de distintos `--spec-draft-n-max` en cargas turcas o de código.
-- Sustitución del draft original en instalaciones existentes: al compartir arquitectura y metadatos con sagittarius-a, se puede cambiar el fichero `-md` sin modificar el resto de la configuración de llama-server.
+- Servicio de chat en turco con llama.cpp: el borrador eleva la aceptacion de tokens en turco del 12 % al 35 % con el razonamiento desactivado, lo que se traduce en un 17 % mas de tokens/s en texto turco y un 12 % mas en conversaciones de 30k tokens frente a la inferencia sin borrador.
+- Asistente de codigo en produccion sobre GPU de consumo: con `--spec-draft-n-max 6` (razonamiento desactivado) o 5 (activado), el rendimiento en Python y Rust sube un 76 % y un 42 % respectivamente frente a no usar borrador, lo que permite servir completado de codigo en una RTX 3090.
+- Conversaciones largas con contexto de 30k tokens: el modelo mantiene ganancias del 12-33 % en conversaciones largas en turco e ingles, adecuado para agentes con historial extenso o analisis de documentos.
+- Despliegue en servidor llama.cpp con objetivo cuantizado Q4_K_M: es el escenario para el que fue entrenado, ya que las caracteristicas se capturaron del propio llama.cpp con esa cuantizacion, evitando el desajuste de dominio del borrador original.
+- Evaluacion comparativa de tecnicas de decodificacion especulativa: sirve como referencia reproducible para medir aceptacion de tokens y throughput con y sin borrador en un mismo banco de pruebas.
+- Inferencia bilingue turco-ingles con modo de razonamiento: util en aplicaciones de soporte o analisis que alternan ambos idiomas y requieren trazas de razonamiento, con ganancias del 19-28 % segun el caso.
 
 ## Benchmarks y rendimiento
 
-Resultados del autor en RTX 3090 con llama.cpp, objetivo Q4_K_M, decodificación greedy y `--spec-draft-n-max 4`.
+Resultados reportados por el autor en RTX 3090 con llama.cpp, objetivo Qwen4-35B-A3B-Uncensored Q4_K_M, decodificacion greedy y `--spec-draft-n-max 4`. Tokens/s, media de 3 ejecuciones.
 
-Prompts cortos, razonamiento desactivado (600 tokens de salida, tokens/s):
-
-| Draft | Rust | Python | Prosa inglesa | Media turco | Aceptacion TR |
-|---|---:|---:|---:|---:|---:|
-| ninguno | 100 | 92 | 95 | 98 | – |
-| version anterior (v1) | 181 | 180 | 120 | 116 | 38,5 % |
-| este modelo | 181 | 186 | 124 | 122 | 39,6 % |
-
-Prompts cortos, razonamiento activado (800 tokens de salida, tokens/s):
-
-| Draft | Rust | Python | Prosa inglesa | Media turco | Aceptacion TR |
-|---|---:|---:|---:|---:|---:|
-| ninguno | 98 | 99 | 99 | 99 | – |
-| original (RadixArk / sagittarius-a) | 126 | 141 | 96 | 101 | 23 % |
-| version anterior (v1) | 129 | 144 | 100 | 114 | 35,4 % |
-| este modelo | 138 | 147 | 112 | 123 | 37,4 % |
-
-Contexto largo, razonamiento desactivado (tokens/s):
-
-| Draft | 2k | 8k | 16k | 30k |
+| Razonamiento desactivado | Sin borrador | Borrador original | Este modelo | Ganancia |
 |---|---:|---:|---:|---:|
-| ninguno | 101,6 | 101,0 | 102,0 | 99,3 |
-| original (RadixArk) | 84,6 | 76,2 | 74,5 | 73,3 |
-| este modelo | 127,4 | 115,0 | 115,8 | 111,0 |
+| Python | 106 | 138 | 187 | +76 % |
+| Rust | 105 | 135 | 185 | +76 % |
+| Texto en turco | 106 | 75 | 124 | +17 % |
+| Texto en ingles | 105 | 101 | 126 | +20 % |
+| Conversacion larga en turco (30k) | 99 | 73 | 111 | +12 % |
+| Conversacion larga en ingles (30k) | 94 | 113 | 125 | +33 % |
 
-Contexto largo, razonamiento activado (tokens/s):
-
-| Draft | 2k | 8k | 16k | 30k |
+| Razonamiento activado | Sin borrador | Borrador original | Este modelo | Ganancia |
 |---|---:|---:|---:|---:|
-| ninguno | 102,4 | 102,8 | 100,9 | 98,4 |
-| original (RadixArk) | 99,9 | 92,1 | 91,7 | 89,1 |
-| este modelo | 133,5 | 122,5 | 121,0 | 121,7 |
+| Python | 98 | 143 | 151 | +54 % |
+| Rust | 98 | 124 | 139 | +42 % |
+| Texto en turco | 98 | 100 | 125 | +28 % |
+| Texto en ingles | 97 | 99 | 115 | +19 % |
+| Conversacion larga en turco (30k) | 98 | 89 | 122 | +24 % |
+| Conversacion larga en ingles (30k) | 91 | 93 | 114 | +24 % |
 
-Datos adicionales: el draft añade un 5 % al procesamiento del prompt (30k tokens: 10,8 s frente a 10,2 s sin draft). La salida no es idéntica bit a bit a la ejecución sin draft: de 48 salidas por modo, coincidieron 0 (razonamiento desactivado) y 6 (razonamiento activado). No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K) en la información disponible.
+Barrido de `--spec-draft-n-max` (ganancia frente a sin borrador, razonamiento desactivado): n-max 4 es el mejor ajuste general (+76 % en codigo, +20 % en ingles, +17 % en turco, +30 % a 2k de contexto, +17 % a 16k y +13 % a 30k). Para codigo exclusivamente, n-max 6 llega a +92 % con razonamiento desactivado y n-max 5 a +65 % con razonamiento activado. El borrador usa tamano de bloque 8, por lo que llama.cpp limita n-max a 7.
 
 ## Requisitos de hardware
 
-- VRAM del draft: BF16 con 395 millones de parámetros, aproximadamente 0,8 GB, más el espacio del modelo objetivo.
-- Modelo objetivo: Qwen4-35B-A3B en Q4_K_M; el autor lo ejecuta en una RTX 3090 de 24 GB con `-ngl 99`.
-- GPU recomendadas: RTX 3090 (medido), RTX 4090, A100 y H100 para mayor throughput; cualquier GPU con capacidad para el objetivo en Q4_K_M.
-- Cabe en GPU de consumo: sí, con el objetivo cuantizado en Q4_K_M en 24 GB.
-- Despliegue: llama.cpp (`llama-server` con `--spec-type draft-dflash2`, `-ctkd bf16 -ctvd bf16`) y SGLang (`--speculative-algorithm DFLASH`) mediante el export de SpecForge.
-- Throughput medido: 111-186 tokens/s según tarea, idioma y longitud de contexto en RTX 3090.
-- Latencia de primer token: penalización de aproximadamente el 5 % en el procesamiento del prompt.
+- El borrador pesa 3,2 GB en el repositorio y se ejecuta en BF16; debe residir en GPU junto al objetivo para evitar transferencias (`-ngld 99`).
+- El ejemplo de uso del autor emplea una RTX 3090 con el objetivo Q4_K_M, `-ngl 99` y contexto de 40.000 tokens.
+- Cabe en GPU de consumo con 24 GB de VRAM siempre que el objetivo cuantizado Q4_K_M comparta la misma tarjeta; no se han publicado medidas para tarjetas de menor capacidad.
+- Despliegue mediante llama.cpp (`llama-server`), con las opciones `--spec-type draft-dflash2`, `-md`, `-ngld 99`, `-ctkd bf16` y `-ctvd bf16`.
+- Throughput reportado en RTX 3090: entre 111 y 187 tokens/s segun tarea y modo de razonamiento, frente a 94-106 tokens/s sin borrador.
+- No se han publicado datos de latencia ni de despliegue en vLLM, Ollama o TGI; la integracion documentada es exclusivamente con llama.cpp.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Rol | Parametros | Contexto | Rendimiento relativo | Licencia |
 |---|---|---|---|---|---|
-| Este modelo (DFlash2-llamacpp) | 395 M | ventana deslizante de 2.048 | +12 % a +90 % frente a sin draft; aceptacion TR 34-42 % | Apache 2.0 | Hugging Face, GGUF y safetensors |
-| RadixArk/Qwen4-35B-A3B-Dflash2 (sagittarius-a) | no disponible | no disponible | aceptacion TR 14-25 %; ralentiza turco hasta un 40 % con razonamiento desactivado | no disponible | Hugging Face |
-| Version anterior (v1, DFlash2-Turkish) | no disponible | no disponible | aceptacion TR 35,4-38,5 %; menor ganancia en codigo y prosa | no disponible | Hugging Face |
+| Qwen4-35B-A3B-DFlash2-llamaccpp (este) | Borrador DFlash2 para llama.cpp | 395 M (metadatos) | no disponible (evaluado hasta 30k) | 111-187 tokens/s en RTX 3090 con objetivo Q4_K_M | Apache 2.0 |
+| RadixArk/Qwen4-35B-A3B-Dflash2 | Borrador DFlash2 original | no disponible | no disponible | 73-143 tokens/s en las mismas pruebas; aceptacion en turco del 12-21 % | no disponible |
+| Qwen/Qwen4-35B-A3B | Modelo objetivo MoE | 35B totales, 3B activos (segun nombre) | no disponible | 94-106 tokens/s sin borrador en RTX 3090 | no disponible |
+
+El borrador original tambien se distribuye bajo el nombre sagittarius-a segun la model card. No se dispone de comparativas con otros borradores de llama.cpp (por ejemplo, borradores EAGLE o MTP de otros modelos) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo se midieron turco e inglés (incluido código); el comportamiento en otros idiomas no está verificado.
-- La ganancia se reduce en contexto largo, sobre todo cuando la respuesta copia texto del inicio del contexto; el autor atribuye como posible causa la ventana deslizante de 2.048 tokens, sin verificarlo.
-- La salida no es idéntica bit a bit a la ejecución sin draft: llama.cpp verifica los tokens por lotes y toma rutas numéricas distintas; no se midió el efecto sobre la calidad de las respuestas.
-- Con razonamiento activado, la longitud del texto de pensamiento varía entre configuraciones, de modo que cada fila de las tablas mide texto ligeramente distinto.
-- El draft se ajustó contra el GGUF abliterado `Qwen4-35B-A3B-Uncensored` en Q4_K_M; su comportamiento con otras cuantizaciones o variantes del objetivo no está documentado.
-- No es un modelo autónomo: no genera respuestas finales por sí mismo y requiere siempre Qwen4-35B-A3B como verificador.
-- Licencia Apache 2.0, que permite uso comercial, pero las condiciones del modelo objetivo y de los conjuntos de datos de entrenamiento deben comprobarse por separado.
-- El repositorio no registra descargas ni likes en el momento de la consulta, por lo que no hay validación independiente de los resultados del autor.
+- Solo funciona con llama.cpp y con el modelo objetivo Qwen4-35B-A3B; no es un modelo generativo independiente.
+- El rendimiento depende fuertemente de la cuantizacion del objetivo: el entrenamiento se hizo con Q4_K_M y no hay datos para otras cuantizaciones.
+- Las ganancias en turco y en contextos largos son modestas (12-17 % con razonamiento desactivado) y con n-max alto pueden volverse negativas (por ejemplo, -7 % a 30k con n-max 7).
+- Las cifras de rendimiento proceden de un unico hardware (RTX 3090) y de un conjunto de pruebas pequeno; no hay verificacion independiente.
+- El modelo se entreno con datos auto-destilados del objetivo sin censura y con un dataset de conversaciones en turco generadas por GPT-4O; no se documentan evaluaciones de sesgo ni de seguridad.
+- El idioma distinto del turco e ingles y del codigo no esta cubierto por el entrenamiento.
+- La model card no detalla la configuracion arquitectonica del borrador ni su longitud de contexto nativa.
+- La fecha de creacion del repositorio (diciembre de 2026) y el nombre Qwen4 no permiten confirmar la disponibilidad publica del modelo objetivo desde esta ficha.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/erythropygia/Qwen4-35B-A3B-DFlash2-llamacpp
+- Repositorio Hugging Face: https://huggingface.co/erythropygia/Qwen4-35B-A3B-DFlash2-llamacpp
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Draft original: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- Dataset de autodestilación: https://huggingface.co/datasets/erythropygia/Qwen4-35B-A3B-Uncensored-Turkish-SelfDistill
-- Dataset turco de chat: https://huggingface.co/datasets/Quardo/Turkish-Chat_GPT-4O
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- SpecForge: https://github.com/sgl-project/SpecForge
-- SGLang: https://github.com/sgl-project/sglang
+- Borrador original: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Dataset de auto-destilacion: https://huggingface.co/datasets/erythropygia/Qwen4-35B-A3B-Uncensored-Turkish-SelfDistill
+- Dataset de conversaciones en turco: https://huggingface.co/datasets/Quardo/Turkish-Chat_GPT-4O
+- Herramienta de entrenamiento SpecForge: https://github.com/sgl-project/SpecForge

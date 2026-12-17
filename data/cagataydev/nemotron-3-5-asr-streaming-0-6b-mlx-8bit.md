@@ -2,94 +2,100 @@
 
 ## Resumen
 
-Nemotron 3.5 ASR streaming 0.6B MLX 8-bit es una cuantización del modelo de reconocimiento automático del habla (ASR) desarrollado por NVIDIA, adaptada por el usuario cagataydev para ejecutarse sobre el framework MLX de Apple. El modelo original está pensado para transcripción de voz en tiempo real (streaming), con detección automática del idioma y puntuación, y este derivado lo empaqueta en 8 bits para que funcione de forma eficiente en hardware Apple Silicon, incluidos dispositivos iOS.
+Nemotron 3.5 ASR streaming 0.6B en version MLX de 8 bits es una cuantizacion del modelo de reconocimiento automatico del habla (ASR) de NVIDIA, realizada por el usuario cagataydev para ejecutarse en el framework MLX de Apple. El modelo original, de 0,6 mil millones de parametros, esta disenado para transcripcion en streaming: genera texto mientras el hablante sigue hablando, lo que lo hace adecuado para aplicaciones en tiempo real sobre dispositivos Apple.
 
-La relevancia de esta ficha radica en que permite desplegar un motor ASR multilingüe de aproximadamente 0,6 mil millones de parámetros en un Mac o un iPhone sin depender de servicios en la nube. El repositorio ocupa 0,8 GB y el archivo cuantizado pesa 756 MB, lo que lo hace manejable en memoria unificada de equipos de consumo. La licencia original OpenMDW-1.1 se mantiene en esta versión.
+Esta version cuantizada a 8 bits ocupa 756 MB en disco (el repositorio completo pesa 0,8 GB) y mantiene una precision practicamente identica a la del modelo original sin cuantizar: 11,8 % de tasa de error de palabras (WER) en turco y 8,3 % en ingles, frente al 11,9 % y 8,2 % del original. Soporta 34 idiomas, entre ellos espanol, ingles, aleman, frances, arabe, japones, coreano, chino, hindi y la mayoria de lenguas europeas.
 
-Cabe señalar que se trata de una conversión comunitaria: la precisión de esta cuantización concreta no ha sido medida por el autor, y las cifras de referencia disponibles corresponden al modelo base de NVIDIA. La información técnica sobre arquitectura interna y datos de entrenamiento no está detallada en la model card proporcionada.
+Su relevancia radica en que permite desplegar ASR multilingue en streaming directamente en macOS e iOS mediante `mlx-audio`, sin depender de servidores externos, con un peso inferior a 1 GB y una degradacion minima por la cuantizacion. La licencia OpenMDW-1.1 del modelo original se mantiene en esta version derivada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo ASR de tipo nemotron_asr; detalles internos no especificados) |
-| Parámetros totales | no disponible (el nombre indica 0.6B; el recuento no está verificado) |
-| Parámetros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | no disponible (modelo ASR de NVIDIA; arquitectura interna no detallada en la informacion proporcionada) |
+| Parametros totales | 0,6 B (segun el nombre del modelo base) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | 8 bits (grupo de 64) en capas lineales y de embedding; 6-bit, 5-bit y 4-bit disponibles en otros repositorios del mismo autor |
-| Idiomas soportados | 35 idiomas: en, es, de, fr, it, ar, ja, ko, pt, ru, hi, zh, vi, he, nl, cs, da, pl, no, sv, th, tr, bg, el, et, fi, hr, hu, lt, lv, ro, sk, uk, mt, sl |
-| Licencia | OpenMDW-1.1 |
-| Formato de pesos | safetensors (MLX) |
+| Tipos de cuantizacion | 8 bits (esta version); tambien disponibles 6, 5 y 4 bits en repositorios del mismo autor |
+| Idiomas soportados | 34: en, es, de, fr, it, ar, ja, ko, pt, ru, hi, zh, vi, he, nl, cs, da, pl, no, sv, th, tr, bg, el, et, fi, hr, hu, lt, lv, ro, sk, uk, mt, sl |
+| Licencia | OpenMDW-1.1 (etiquetada como "other" en Hugging Face) |
+| Formato de pesos | safetensors (formato MLX) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo base más allá de la etiqueta `nemotron_asr` y de indicar que se trata de un sistema de reconocimiento de voz con capacidad de streaming. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o ajuste supervisado. Tampoco se detalla si emplea atención lineal, decodificación especulativa u otras innovaciones.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo original en la documentacion proporcionada. Se trata de un modelo de NVIDIA de 0,6 B de parametros orientado a reconocimiento automatico del habla en modo streaming, es decir, con capacidad de emitir transcripcion parcial mientras se recibe audio. El modelo base es `nvidia/nemotron-3.5-asr-streaming-0.6b`.
 
-Sobre el proceso de cuantización sí hay información concreta: las capas lineales y de embedding se cuantizan a 8 bits con tamaño de grupo 64, afectando a 223 capas, mientras que las capas convolucionales y de normalización permanecen en bf16. La fuente de la conversión es la versión bf16 publicada por mlx-community. El autor advierte que algunos de los idiomas listados en el modelo original de NVIDIA requieren ajuste fino (fine-tuning) antes de ser utilizables en la práctica.
+La version aqui descrita es una conversion a MLX y cuantizacion a 8 bits realizada por cagataydev, sin reentrenamiento. No se detallan en la informacion disponible los datos de entrenamiento (numero de tokens, composicion del corpus) ni si se aplicaron tecnicas de ajuste como RLHF o DPO. La evaluacion del autor indica que la cuantizacion a 8 bits no degrada de forma apreciable la precision respecto al modelo original.
 
 ## Capacidades
 
-- Transcripción de voz a texto en tiempo real (streaming), procesando audio de 16 kHz mono a medida que llega.
-- Detección automática del idioma de entrada, con posibilidad de forzarlo mediante un código como `tr-TR`.
-- Añadido automático de puntuación al texto transcrito.
-- Soporte multilingüe declarado para 35 idiomas.
-- Integración con mlx-audio en Python y con mlx-audio-swift en Swift.
-- Ejecución en GPU de Apple Silicon, incluidos dispositivos iOS (con la limitación de que iOS no permite trabajo en GPU en segundo plano).
-- No se documentan capacidades de tool calling, agentes, visión ni audio más allá del ASR.
+- Reconocimiento automatico del habla (speech-to-text) en 34 idiomas.
+- Transcripcion en streaming: el texto se genera mientras el hablante continua hablando.
+- Deteccion automatica del idioma en la transcripcion (segun la metodologia de evaluacion del autor).
+- Ejecucion local en dispositivos Apple mediante el framework MLX y la libreria `mlx-audio`.
+- Orientado a despliegue en iOS y macOS (tag `ios`).
+- No se documentan capacidades de traduccion, diarizacion de hablantes, puntuacion automatica ni marcas de tiempo en la informacion disponible.
 
 ## Casos de uso
 
-- Transcripción de reuniones en local: el modelo puede convertir audio de una reunión en texto con puntuación y detección de idioma, ejecutándose íntegramente en un Mac sin enviar datos a la nube.
-- Subtitulado en directo de vídeo o streaming: gracias a su modo streaming y a su tamaño reducido (756 MB), puede alimentarse con fragmentos de audio según llegan y generar subtítulos con baja latencia en hardware Apple.
-- Aplicaciones iOS de dictado: mediante mlx-audio-swift, un desarrollador puede integrar dictado multilingüe en una app iPhone, asumiendo la restricción de que la GPU no opera en segundo plano.
-- Asistentes de voz para atención al cliente en dispositivos: el modelo transcribe la consulta del usuario y detecta su idioma automáticamente, lo que permite enrutar la conversación a un sistema de respuesta adecuado.
-- Archivado y búsqueda de audio: transcripción por lotes de grabaciones históricas en 35 idiomas para indexar y buscar contenido textual, ejecutable en un equipo de sobremesa con memoria unificada.
-- Prototipado e investigación en ASR: al ser una cuantización ligera y de código abierto bajo OpenMDW-1.1, sirve para experimentar con pipelines de reconocimiento de voz en entornos Apple sin infraestructura GPU dedicada.
-- Accesibilidad: generación de transcripciones en vivo para personas con discapacidad auditiva en dispositivos personales, con soporte de varios idiomas.
+- Dictado por voz en aplicaciones iOS y macOS: el modelo cabe en 756 MB y se ejecuta en local con MLX, permitiendo dictado sin conexion y sin enviar audio a servidores externos, con transcripcion incremental mientras el usuario habla.
+- Subtitulado en tiempo real de reuniones o videollamadas: la naturaleza streaming del modelo permite generar subtitulos parciales durante la conversacion; es adecuado para reuniones en cualquiera de los 34 idiomas soportados.
+- Asistentes de voz integrados en apps nativas de Apple: la inferencia local con `mlx-audio` reduce la latencia y elimina la dependencia de APIs en la nube, algo critico para interacciones conversacionales.
+- Transcripcion de notas de voz y mensajes de audio: el modelo puede procesar grabaciones cortas en ingles y en la mayoria de lenguas europeas; conviene validar el rendimiento en frases muy cortas en turco, donde el autor reporta fallos frecuentes en fragmentos de 1 a 3 segundos.
+- Accesibilidad: conversion de voz a texto para personas con discapacidad auditiva en aplicaciones locales, aprovechando el soporte multilingue y la ejecucion en dispositivo.
+- Procesamiento de audio en entornos con privacidad estricta: al ejecutarse completamente en local, es apto para aplicaciones sanitarias, legales o corporativas donde el audio no puede salir del dispositivo.
+- Prototipado rapido de pipelines ASR: la API de `mlx-audio` permite cargar el modelo y transcribir un fichero WAV en pocas lineas de Python, util para experimentacion en equipos Apple.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que la precisión de estos archivos cuantizados aún no se ha medido y que las cifras de referencia del modelo original de NVIDIA figuran en su propia model card.
+El autor publica una evaluacion de tasa de error de palabras (WER, menor es mejor) sobre los primeros 100 clips de los conjuntos de test FLEURS de cada idioma, con audio limpio de frases leidas, deteccion de idioma por el propio modelo, ignorando mayusculas y puntuacion, y contando "17" igual que "seventeen":
+
+| Version | Turco (WER) | Ingles (WER) |
+|---|---|---|
+| Original sin cuantizar | 11,9 % | 8,2 % |
+| 8 bits (esta version) | 11,8 % | 8,3 % |
+
+El autor advierte que, con 100 clips, diferencias de aproximadamente un punto pueden deberse al azar. No se han publicado resultados de benchmarks adicionales (por ejemplo, MMLU, HumanEval o GSM8K, que no aplican a un modelo ASR) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el archivo cuantizado pesa 756 MB; el repositorio completo ocupa 0,8 GB. La memoria necesaria para inferencia será algo superior al tamaño de los pesos, aunque no se proporciona una cifra exacta.
-- Hardware objetivo: Apple Silicon (MLX). El modelo está diseñado para ejecutarse en la GPU de chips Apple, incluidos dispositivos iOS.
-- GPU dedicadas (A100, H100, RTX 4090): no aplica directamente, ya que el formato es MLX y no está pensado para CUDA.
-- Cabe en hardware de consumo: sí, en equipos Apple Silicon con memoria unificada suficiente; el tamaño reducido lo hace apto para Mac y iPhone.
-- Opciones de despliegue: mlx-audio (Python) y mlx-audio-swift (Swift). No se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
-- Latencia y throughput: no disponibles.
+- Tamanio en disco: 756 MB para la version de 8 bits; el repositorio completo ocupa 0,8 GB.
+- VRAM/RAM estimada para inferencia: no disponible de forma explicita; por el tamanio de pesos (756 MB) mas las activaciones, el modelo esta pensado para ejecutarse en memoria unificada de equipos Apple.
+- GPU recomendadas: no se especifican; el modelo usa MLX, por lo que esta orientado a chips Apple Silicon (M1 y posteriores) y a dispositivos iOS compatibles.
+- Compatibilidad con GPU de consumo: no aplica a GPUs NVIDIA/AMD, ya que el formato MLX es especifico del ecosistema Apple; no hay version GGUF documentada en esta ficha.
+- Opciones de despliegue: `mlx-audio` (libreria `mlx_audio.stt`), con carga mediante `load("cagataydev/nemotron-3.5-asr-streaming-0.6b-mlx-8bit")` y transcripcion con `model.generate("speech.wav").text`. No se documentan otras opciones como vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles; el autor solo indica que el modelo emite texto en streaming mientras el hablante sigue hablando.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|
-| Nemotron 3.5 ASR streaming 0.6B MLX 8-bit (este) | 0.6B (no verificado) | no disponible | 35 | OpenMDW-1.1 | safetensors MLX 8-bit |
-| Nemotron 3.5 ASR streaming 0.6B MLX 6-bit | 0.6B (no verificado) | no disponible | 35 | OpenMDW-1.1 | safetensors MLX 6-bit (617 MB) |
-| Nemotron 3.5 ASR streaming 0.6B MLX 4-bit | 0.6B (no verificado) | no disponible | 35 | OpenMDW-1.1 | safetensors MLX 4-bit (478 MB) |
-| nvidia/nemotron-3.5-asr-streaming-0.6b (original) | 0.6B (no verificado) | no disponible | 35 | OpenMDW-1.1 | no disponible |
+No se dispone de datos de benchmarks de modelos alternativos en la informacion proporcionada. Se ofrece una comparativa de variantes del mismo modelo, que son las alternativas directamente documentadas:
 
-Las alternativas mostradas son variantes del mismo modelo base con distinta cuantización; no se dispone de información sobre otros modelos ASR comparables en la documentación proporcionada.
+| Modelo | Parametros | Cuantizacion | Tamanio | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| nemotron-3.5-asr-streaming-0.6b (original) | 0,6 B | sin cuantizar | no disponible | OpenMDW-1.1 | Hugging Face (nvidia) |
+| nemotron-3.5-asr-streaming-0.6b-mlx-8bit (este) | 0,6 B | 8 bits | 756 MB | OpenMDW-1.1 | Hugging Face (cagataydev) |
+| nemotron-3.5-asr-streaming-0.6b-mlx-6bit | 0,6 B | 6 bits | 617 MB | OpenMDW-1.1 | Hugging Face (cagataydev) |
+| nemotron-3.5-asr-streaming-0.6b-mlx-5bit | 0,6 B | 5 bits | 547 MB | OpenMDW-1.1 | Hugging Face (cagataydev) |
+| nemotron-3.5-asr-streaming-0.6b-mlx-4bit | 0,6 B | 4 bits | 478 MB | OpenMDW-1.1 | Hugging Face (cagataydev) |
+
+No hay comparativa con otros modelos ASR (por ejemplo, Whisper u otros) en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- La precisión de esta cuantización de 8 bits no ha sido medida; el rendimiento puede diferir del modelo original en bf16.
-- Algunos de los 35 idiomas declarados requieren ajuste fino antes de ser utilizables, según advierte el propio autor.
-- No se documentan sesgos conocidos ni tasas de alucinación para este modelo.
-- La licencia OpenMDW-1.1 debe revisarse antes de un uso comercial; se trata de una licencia "other" con términos propios.
-- En iOS, MLX no puede ejecutar trabajo en GPU mientras la app está en segundo plano, lo que limita el streaming continuo en ese escenario.
-- El formato MLX limita el despliegue a hardware Apple; no es portable a GPUs NVIDIA o AMD sin conversión.
-- La información sobre arquitectura, contexto y datos de entrenamiento es escasa, lo que dificulta evaluar su idoneidad en producción sin pruebas propias.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que carece de validación comunitaria.
+- El autor reporta que, en sus pruebas, el modelo falla a menudo con frases cortas en turco de 1 a 3 segundos, mientras que frases turcas mas largas y frases cortas en ingles funcionan correctamente.
+- La evaluacion se realizo sobre audio limpio de frases leidas (FLEURS); el rendimiento en audio ruidoso, conversacional o con acentos no esta documentado.
+- Con solo 100 clips por idioma, las diferencias de aproximadamente un punto de WER pueden ser ruido estadistico.
+- El modelo esta cuantizado a 8 bits; aunque la degradacion medida es minima en turco e ingles, no se han publicado evaluaciones de la cuantizacion en el resto de los 32 idiomas.
+- La licencia OpenMDW-1.1 debe revisarse antes de uso comercial; no se detallan en la informacion disponible las restricciones concretas de dicha licencia.
+- El formato MLX limita el despliegue a hardware y software de Apple; no es directamente utilizable en servidores Linux con GPU NVIDIA sin reconversion.
+- No se documentan mecanismos de puntuacion, marcas de tiempo, diarizacion ni deteccion de silencios, lo que puede requerir postprocesado en produccion.
+- Riesgo de alucinacion en transcripcion: no se aportan datos especificos sobre inserciones o texto inventado en audio ambiguo o silencioso.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/cagataydev/nemotron-3.5-asr-streaming-0.6b-mlx-8bit
 - Modelo base: https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b
-- Variante 6-bit: https://huggingface.co/cagataydev/nemotron-3.5-asr-streaming-0.6b-mlx-6bit
-- Variante 5-bit: https://huggingface.co/cagataydev/nemotron-3.5-asr-streaming-0.6b-mlx-5bit
-- Variante 4-bit: https://huggingface.co/cagataydev/nemotron-3.5-asr-streaming-0.6b-mlx-4bit
-- Conversión bf16 de referencia: https://huggingface.co/mlx-community/nemotron-3.5-asr-streaming-0.6b
-- mlx-audio (Python): https://github.com/Blaizzy/mlx-audio
-- mlx-audio-swift (Swift): https://github.com/Blaizzy/mlx-audio-swift
+- Version 6 bits: https://huggingface.co/cagataydev/nemotron-3.5-asr-streaming-0.6b-mlx-6bit
+- Version 5 bits: https://huggingface.co/cagataydev/nemotron-3.5-asr-streaming-0.6b-mlx-5bit
+- Version 4 bits: https://huggingface.co/cagataydev/nemotron-3.5-asr-streaming-0.6b-mlx-4bit
 - Licencia OpenMDW-1.1: https://openmdw.ai/license/1-1/

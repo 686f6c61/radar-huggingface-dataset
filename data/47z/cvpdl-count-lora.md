@@ -2,102 +2,98 @@
 
 ## Resumen
 
-cvpdl-count-lora es un adaptador LoRA (Low-Rank Adaptation) publicado por el usuario 47z sobre el modelo base Qwen/Qwen2.5-VL-3B-Instruct. Se trata de un ajuste fino supervisado orientado a una tarea muy concreta: deteccion de objetos mediante un esquema de "contar primero" (count-first), en el que el modelo emite una linea COUNT con el numero de instancias por clase antes de generar las cajas delimitadoras. El adaptador se entrena unicamente sobre las proyecciones del transformer de lenguaje (q/k/v/o/gate/up/down) con rango 64 y alpha 128, dejando el codificador visual congelado.
+`47z/cvpdl-count-lora` es un adaptador LoRA (Low-Rank Adaptation) de tipo PEFT entrenado sobre el modelo base multimodal `Qwen/Qwen2.5-VL-3B-Instruct` para una tarea muy concreta: deteccion de objetos guiada por texto con un paso previo de conteo por clase. El autor lo presenta como el modelo final de un proyecto de fin de curso (CVPDL) y lo publica junto a un adaptador de control, `boxes-only/`, entrenado con el mismo dataset y la misma receta pero sin la linea de conteo en el objetivo de entrenamiento.
 
-El modelo procede de un proyecto de fin de curso (CVPDL) y se distribuye como adaptador PEFT en formato safetensors, con un tamano de repositorio de aproximadamente 0,5 GB. No es un modelo de proposito general: su utilidad esta acotada a la deteccion de objetos guiada por categorias en texto, con resultados reportados sobre COCO, LVIS y VisDrone.
+La innovacion del enfoque es el orden de generacion: el adaptador emite primero una linea `COUNT {"clase": n, ...}` con el numero de instancias por categoria y despues las cajas delimitadoras en formato de coordenadas. Segun los resultados reportados por el autor, este "contar primero" mejora de forma notable la F1@IoU 0.5 en deteccion abierta, especialmente en escenarios con objetos pequenos y densos como VisDrone (51,2 frente a 38,2 del control).
 
-Su relevancia es principalmente metodologica: demuestra que un esquema de razonamiento explicito de conteo previo mejora la deteccion en el modelo base, con incrementos notables de F1@IoU 0.5 frente a la misma receta sin la linea COUNT (por ejemplo, 51,2 frente a 38,2 en VisDrone). No obstante, se trata de un artefacto de investigacion con cero descargas y sin licencia declarada, lo que limita seriamente su uso en produccion.
+El modelo base tiene 3B parametros, es de tipo vision-language (image-text-to-text) y el adaptador ocupa un repositorio de 1,0 GB. El interes practico es acotado: es un experimento de investigacion reproducible, no un modelo de proposito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre transformer multimodal Qwen2.5-VL-3B-Instruct (vision-language) |
-| Parametros totales | No disponible (adaptador LoRA; el modelo base tiene 3B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base Qwen2.5-VL-3B-Instruct; no declarada en la model card) |
-| Tipos de cuantizacion | No disponible (entrenado y evaluado en bf16; el adaptador se distribuye en safetensors) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
-| Rango LoRA / alpha | r 64 / alpha 128 |
-| Modulos adaptados | q, k, v, o, gate, up, down (transformer de lenguaje); codificador visual congelado |
-| Modelo base | Qwen/Qwen2.5-VL-3B-Instruct (bf16) |
-| Libreria | peft |
-| Tamano del repositorio | ~0,5 GB |
+| Arquitectura | Vision-language transformer (Qwen2.5-VL-3B-Instruct) con adaptadores LoRA en el modelo de lenguaje |
+| Parametros totales | 3B en el modelo base; parametros del adaptador no disponibles |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (entrenado y evaluado en bf16) |
+| Idiomas soportados | no disponibles (heredados del modelo base Qwen2.5-VL) |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (PEFT, libreria `peft`) |
+| Modelo base | Qwen/Qwen2.5-VL-3B-Instruct |
+| Configuracion LoRA | r=64, alpha=128, modulos q/k/v/o/gate/up/down del LM; encoder visual congelado |
+| Entrenamiento | SFT de una sola etapa, 4.000 pasos, batch efectivo 32 |
+| Pipeline | image-text-to-text |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen2.5-VL-3B-Instruct, un modelo vision-language que combina un codificador visual con un transformer de lenguaje. El ajuste LoRA congela el codificador visual y entrena matrices de bajo rango (r 64, alpha 128) insertadas en las proyecciones de atencion y en las capas feed-forward (q/k/v/o/gate/up/down) del transformer de lenguaje. El entrenamiento consiste en un unico estadio de SFT (Supervised Fine-Tuning) de 4.000 pasos con batch efectivo de 32; el checkpoint publicado corresponde al paso 4.000.
+El adaptador se aplica sobre `Qwen/Qwen2.5-VL-3B-Instruct`, un modelo multimodal de 3.000 millones de parametros que combina un encoder visual con un modelo de lenguaje transformer. Los LoRA (rango 64, alpha 128) se insertan unicamente en las proyecciones `q`, `k`, `v`, `o`, `gate`, `up` y `down` del modelo de lenguaje; el encoder visual permanece congelado. Esto concentra la adaptacion en la generacion textual de la secuencia de salida (conteo y cajas) sin alterar la representacion visual.
 
-La innovacion tecnica principal es el esquema count-first: el modelo se entrena para producir primero una linea `COUNT {"clase": n, ...}` con el recuento de instancias por categoria y, a continuacion, las cajas delimitadoras en coordenadas de la imagen de entrada escalada. El autor reporta que este esquema supera a la misma receta sin salida COUNT en las tres metricas evaluadas. No se detalla la composicion del dataset de entrenamiento ni si se emplearon tecnicas de RLHF o DPO; la informacion disponible solo indica SFT.
+El entrenamiento es un SFT de una sola etapa de 4.000 pasos con batch efectivo de 32, en bf16. El autor publica dos variantes en el mismo repositorio: la raiz contiene el modelo que genera la linea `COUNT` antes de las cajas, y `boxes-only/` es el control entrenado con identicos datos y receta pero sin la linea de conteo en el objetivo. El prompt de inferencia debe incluir el bloque `COUNT_THINK` definido en `infer.py` para que el modelo emita el conteo; el control requiere `--plain`. El autor indica que la evaluacion a gran escala se ejecuto con vLLM, con reescalado 2x2 y fusion de resultados en `code/infer_vllm.py` y `code/bench.py` del repositorio GitHub.
 
 ## Capacidades
 
-- Deteccion de objetos guiada por categorias en texto: el usuario pasa una lista de clases separadas por comas en el prompt y el modelo devuelve cajas delimitadoras por instancia.
-- Conteo explicito por clase previo a la deteccion (linea COUNT), lo que actua como paso intermedio de razonamiento.
-- Generacion de coordenadas en pixeles de la imagen de entrada escalada, con conversion a pixeles de la imagen original realizada por el script `infer.py`.
-- Capacidades heredadas del modelo base Qwen2.5-VL-3B-Instruct: comprension image-text-to-text, segun el pipeline declarado.
-- Soporte de tool calling / function calling: no disponible (no declarado).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no declarado).
-- Capacidades multilingues: no disponibles (no declaradas).
-- Capacidades especiales adicionales (thinking mode, audio, etc.): no disponibles; la unica capacidad especial documentada es el esquema count-first.
+- Deteccion de objetos abierta guiada por texto: recibe una imagen y una lista de clases separadas por comas y devuelve cajas delimitadoras por clase.
+- Conteo explicito por clase como paso previo a la localizacion (linea `COUNT {"clase": n}`).
+- Salida estructurada y parseable: conteo mas lineas de cajas en coordenadas de pixel de la imagen original (el script `infer.py` revierte el reescalado).
+- Capacidades vision-language heredadas del base Qwen2.5-VL-3B-Instruct (descripcion de imagen, VQA generico), aunque no son el objetivo del adaptador.
+- Decodificacion greedy con `max_new_tokens` 10.000 en la configuracion de evaluacion del autor.
+- No se documenta soporte de tool calling, agentes, modo thinking, audio ni capacidades multilingues especificas del adaptador.
 
 ## Casos de uso
 
-- Deteccion de objetos en imagenes de dominio general: dado un prompt con las clases de interes, el modelo devuelve el conteo y las cajas; adecuado para prototipos de anotacion asistida sobre COCO o LVIS, donde el autor reporta F1@IoU 0.5 de 65,9 y 59,7 respectivamente.
-- Conteo de instancias en imagenes aereas o de dron: con la estrategia de ampliacion 2x2 descrita en el repositorio, el autor reporta F1 de 54,3 en VisDrone, lo que lo hace util para tareas de recuento en escenas densas.
-- Preetiquetado para pipelines de anotacion: el modelo puede generar cajas iniciales que un revisor humano corrige, reduciendo el coste de etiquetado en datasets nuevos.
-- Verificacion de inventario visual: el conteo explicito por clase permite contrastar el numero de objetos detectados con un recuento esperado, util en inspeccion o control de stock sobre imagenes.
-- Investigacion en razonamiento visual: sirve como referencia reproducible para estudiar el efecto de pasos intermedios explicitos (count-first) en tareas de deteccion con modelos vision-language.
-- Evaluacion comparativa de adaptadores LoRA: al publicarse el checkpoint final y el codigo de evaluacion, puede emplearse como linea base en experimentos de ajuste eficiente de Qwen2.5-VL-3B.
+- Deteccion de objetos en imagenes aereas o de dron: el adaptador reporta 51,2 de F1@IoU 0.5 en VisDrone (54,3 con reescalado 2x2), un escenario de objetos pequenos y densos donde el conteo previo ayuda a no colapsar el numero de detecciones.
+- Inventario y conteo automatico en imagenes de escena: la linea `COUNT` proporciona directamente el numero de instancias por clase, util para tareas de auditoria o control de stock en imagenes fijas.
+- Prototipado de pipelines de deteccion abierta sin entrenamiento adicional: se puede evaluar el adaptador sobre un dataset propio en formato de prompts con clases separadas por comas.
+- Investigacion comparativa sobre objetivos de entrenamiento: el par raiz/`boxes-only/` permite reproducir el efecto de anadir el conteo explicito como tarea auxiliar.
+- Generacion de anotaciones preliminares: las cajas en coordenadas de pixel original pueden volcarse a un formato de anotacion para revision humana posterior.
+- Evaluacion en entornos con recursos limitados: el modelo base de 3B y el adaptador de 1,0 GB caben en una GPU de aproximadamente 10 GB de VRAM, lo que facilita replicar los experimentos en hardware de consumo.
 
 ## Benchmarks y rendimiento
 
 Resultados reportados por el autor (F1@IoU 0.5, media por clase):
 
-| Dataset | Con COUNT (este modelo) | Sin COUNT (control) | Diferencia |
-|---|---|---|---|
-| COCO | 65,9 | 60,1 | +5,8 |
-| LVIS | 59,7 | 58,4 | +1,3 |
-| VisDrone | 51,2 | 38,2 | +13,0 |
-| VisDrone (ampliacion 2x2) | 54,3 | No disponible | No disponible |
+| Dataset | Count-first (raiz) | Control boxes-only |
+|---|---|---|
+| COCO | 65,9 | 60,1 |
+| LVIS | 59,7 | 58,4 |
+| VisDrone | 51,2 | 38,2 |
+| VisDrone (2x2) | 54,3 | no disponible |
 
-No se han publicado en la informacion disponible resultados de benchmarks generales (MMLU, HumanEval, GSM8K) ni comparaciones con modelos de deteccion especializados.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 10 GB de VRAM, segun la model card, en bf16 con el modelo base de 3B y el adaptador.
-- GPU recomendadas: no se especifican modelos concretos; cualquier GPU con al menos 10 GB de VRAM. Encajan A100, H100, L40S, RTX 4090 (24 GB), RTX 4080 (16 GB) y RTX 3090 (24 GB).
-- Cabe en GPU de consumo: si, en tarjetas con 12-16 GB o mas (RTX 4080, RTX 4090, RTX 3090), siempre que se disponga de suficiente memoria para el modelo base mas el adaptador.
-- Opciones de despliegue: transformers + peft + accelerate para inferencia directa mediante `infer.py`; vLLM para evaluacion a gran escala (usado por el autor en `code/infer_vllm.py`). No se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. La decodificacion es greedy, sin muestreo, con `max_new_tokens` de 10.000, lo que implica generaciones largas y coste de inferencia elevado.
+- VRAM estimada: aproximadamente 10 GB en GPU segun el autor; el modelo base se carga en bf16 y el adaptador anade una fraccion pequena.
+- GPU recomendadas: no se especifican modelos concretos; cualquier GPU con 10 GB o mas de VRAM es suficiente (por ejemplo, RTX 3080/4080/4090, A10, L4, A100, H100).
+- Cabe en GPU de consumo: si, en tarjetas con al menos 10 GB de VRAM.
+- Opciones de despliegue: transformers + peft + accelerate para inferencia con `infer.py`; vLLM para evaluacion a gran escala (usado por el autor en `code/infer_vllm.py`). No se documentan soporte de llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El autor advierte que en CPU la inferencia es muy lenta.
+- Variables de entorno: `BASE_MODEL=/path/to/Qwen2.5-VL-3B-Instruct` para usar una copia local del base.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| cvpdl-count-lora (este) | Adaptador sobre 3B | No disponible | Deteccion count-first | No disponible | Hugging Face, 0 descargas |
-| Qwen2.5-VL-3B-Instruct (base) | 3B | No disponible en esta ficha | Vision-language general | Segun el modelo base | Ampliamente disponible |
-| Adaptadores de deteccion sobre modelos VLM de 3B | ~3B | Variable | Deteccion de objetos | Variable | No disponible comparativa concreta |
+| 47z/cvpdl-count-lora | 3B (base) + LoRA | no disponible | F1@0.5: COCO 65,9 / LVIS 59,7 / VisDrone 51,2 | no disponible | Hugging Face (24 descargas) |
+| 47z/cvpdl-count-lora (boxes-only) | 3B (base) + LoRA | no disponible | F1@0.5: COCO 60,1 / LVIS 58,4 / VisDrone 38,2 | no disponible | Hugging Face, carpeta `boxes-only/` |
+| Qwen/Qwen2.5-VL-3B-Instruct | 3B | no disponible | no disponible | no disponible en esta ficha | Hugging Face |
 
-No se dispone en la informacion proporcionada de comparaciones con modelos de deteccion especializados (por ejemplo, DETR, YOLO o Grounding DINO). La comparativa mas directa disponible es contra el propio modelo base sin el adaptador y contra la variante de entrenamiento sin salida COUNT, cuyos resultados se recogen en la seccion de benchmarks.
+No se dispone de datos de otros adaptadores comparables de deteccion abierta sobre Qwen2.5-VL-3B en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se especifican condiciones de uso, incluido el uso comercial; debe tratarse como no apto para produccion hasta que el autor aclare la licencia.
-- Artefacto de investigacion: cero descargas y cero likes en el momento de la consulta, sin mantenimiento ni soporte documentado.
-- Dependencia estricta del prompt: la model card indica que es obligatorio incluir el fragmento `COUNT_THINK` de `infer.py`; sin el, el modelo no emite la linea COUNT y el comportamiento esperado no se garantiza.
-- Coordenadas relativas a la imagen escalada: el modelo devuelve pixeles de la imagen de entrada escalada; es necesario reconvertirlas a la imagen original (lo hace `infer.py`), lo que introduce riesgo de error si se integra fuera de ese script.
-- Ambito limitado: solo deteccion de objetos por clases dadas en texto; no se documentan otras capacidades del modelo base que puedan haberse degradado con el ajuste.
-- Riesgo de alucinacion: no evaluado en la informacion disponible; el conteo explicito puede producir recuentos incorrectos en escenas densas u objetos ocluidos.
-- Idiomas no declarados: no se especifica el rendimiento en castellano ni en otras lenguas distintas de las usadas en el entrenamiento.
-- Sesgos: no documentados; al entrenarse sobre COCO, LVIS y VisDrone, es probable que herede los sesgos de esas distribuciones (clases frecuentes, sesgo geografico y de dominio de las imagenes aereas).
-- Coste de inferencia: decodificacion greedy con hasta 10.000 tokens nuevos, lo que puede implicar latencias altas en produccion.
-- Contexto: no se declara la longitud de contexto efectiva del adaptador; debe asumirse la del modelo base, sin garantias adicionales.
+- Es un adaptador de investigacion para un proyecto de curso, con 24 descargas y 0 likes; no hay evidencia de uso en produccion.
+- La licencia no esta declarada en el repositorio, lo que impide asumir permisos de uso comercial; conviene consultar la licencia del modelo base Qwen2.5-VL-3B-Instruct antes de cualquier despliegue.
+- El adaptador solo funciona correctamente si el prompt incluye el bloque `COUNT_THINK` de `infer.py`; sin el, no emite la linea de conteo.
+- La salida depende de que el modelo respete el formato de coordenadas y conteo; no se documenta tasa de fallo de parseo.
+- Los resultados se limitan a F1@IoU 0.5 en tres datasets; no hay datos de precision/recall, mAP, ni evaluacion en dominios distintos.
+- El entrenamiento congela el encoder visual, por lo que la calidad de deteccion en dominios muy alejados del dataset de entrenamiento puede degradarse.
+- El autor recomienda GPU; en CPU la inferencia es muy lenta.
+- No se documentan sesgos, idiomas soportados ni comportamiento multilingue del adaptador.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/47z/cvpdl-count-lora
-- Repositorio de codigo y datos del proyecto: https://github.com/47zzz/cvpdl-final
+- Hugging Face: https://huggingface.co/47z/cvpdl-count-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-VL-3B-Instruct
+- Repositorio GitHub del proyecto: https://github.com/47zzz/cvpdl-final

@@ -2,97 +2,102 @@
 
 ## Resumen
 
-Qwen3.6-27B-NVFP4 es una cuantizacion de precision mixta del modelo Qwen/Qwen3.6-27B, publicada por Xylolabs. El resultado es un checkpoint de 21,9 GB que combina capas en NVFP4 (W4A16, grupo de tamano 16) con capas en FP8 por canal y tensores que permanecen en BF16, todo empaquetado con el formato `compressed-tensors` para su uso directo en vLLM sobre hardware CUDA (arquitectura Blackwell o superior para FP4 nativo).
+Qwen3.6-27B-NVFP4 es una cuantizacion mixta en precision NVFP4 del modelo Qwen/Qwen3.6-27B, publicada por Xylolabs con la libreria `compressed-tensors` y orientada a inferencia en vLLM sobre GPU CUDA. El proceso aplica NVFP4 (W4A16, grupo de 16) a los MLP densos y a las capas de atencion completa, mantiene FP8 en la atencion lineal y en `lm_head`, y deja vision, MTP, normalizaciones y embeddings en BF16. El resultado ocupa 21.864 GB en disco y conserva una fidelidad alta respecto al modelo original en BF16, con una divergencia media (KL) de 0.024873 y un 94.90% de Top-1 en las pruebas del autor.
 
-El modelo base es multimodal (pipeline `image-text-to-text`) y emplea una arquitectura hibrida: atencion completa combinada con capas Gated DeltaNet (atencion lineal). La cuantizacion preserva el codificador de vision completo en BF16, asi como las proyecciones `in_proj_a`/`in_proj_b`, `conv1d`, las normalizaciones y los embeddings, lo que reduce el riesgo de degradacion en las partes mas sensibles del modelo.
+El modelo base es un transformer multimodal de 27B con etiquetas `qwen3_5` y pipeline `image-text-to-text`, lo que indica soporte de entrada de imagen y texto. Esta variante cuantizada resuelve el problema de servir un modelo de ese tamano con menos memoria y mayor rendimiento en hardware NVIDIA moderno, sin necesidad de reentrenar. Es relevante ahora porque permite desplegar un modelo multimodal de 27B en una sola GPU de 24-48 GB con vLLM, y porque el ecosistema de cuantizacion en FP4 nativo (Blackwell/Hopper) se esta consolidando como alternativa estandar a FP8.
 
-Es relevante porque demuestra una ruta practica para servir un modelo de ~27B (18.500 millones de parametros reales segun los safetensors) en un solo acelerador con un impacto medido de KL bajo (0,0249 de media) y una tasa de acierto del 94,90% en Top-1 frente a la referencia BF16. La licencia Apache 2.0 facilita su adopcion comercial.
+La licencia es Apache 2.0, heredada del modelo base, lo que facilita el uso comercial. El repositorio tiene un tamano de 21.9 GB y los metadatos del Hub registran 18.519.880.432 parametros en los pesos completos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido: atencion completa + 48 capas Gated DeltaNet (atencion lineal), con codificador de vision y modulo MTP |
-| Parametros totales | 18.519.880.432 (segun safetensors); el nombre comercial indica 27B |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer multimodal (etiqueta `qwen3_5`), con capas de atencion completa y atencion lineal |
+| Parametros totales | 27B (modelo base); 18.519.880.432 parametros registrados en los pesos del repositorio |
+| Parametros activos | no disponible (no es un modelo MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 W4A16 (grupo 16), FP8 por canal, BF16 para capas sensibles |
+| Tipos de cuantizacion | NVFP4 W4A16 grupo-16 en MLP densos y atencion completa; FP8 en atencion lineal y `lm_head`; BF16 en vision, MTP, normas y embeddings |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (compressed-tensors), GGUF y MLX disponibles en repositorios separados |
+| Formato de pesos | safetensors con `compressed-tensors` (NVFP4/FP8/BF16 mixto); existen variantes GGUF, MLX (8/6/4/3-bit) y Tenstorrent Tensix |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.6-27B emplea una arquitectura hibrida en la que conviven capas de atencion completa con 48 capas Gated DeltaNet, un mecanismo de atencion lineal que reduce el coste computacional en secuencias largas. Incluye ademas un codificador de vision (333 tensores en el checkpoint) y 15 tensores correspondientes a un modulo MTP (multi-token prediction), lo que sugiere decodificacion especulativa nativa. No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni las etapas de RLHF/DPO en la informacion proporcionada.
+El modelo base Qwen3.6-27B es un transformer multimodal de 27B parametros que combina capas de atencion completa con capas de atencion lineal, segun se deduce de la descripcion de la cuantizacion (que trata de forma distinta "full-attention layers" y "linear attention"). Incluye un modulo de vision, un modulo MTP (multi-token prediction) y embeddings, todos ellos mantenidos en BF16 en esta variante. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO en el modelo base.
 
-La aportacion de Xylolabs es la receta de cuantizacion: las proyecciones MLP de las capas 0 a 62 y las 16 proyecciones de atencion completa (253 lineales en total) se cuantizan en NVFP4 con grupo de 16; las 48 capas `linear_attn` de Gated DeltaNet, la MLP de la capa 63 y `lm_head` (148 lineales) se mantienen en FP8 por canal; y los 333 tensores del codificador de vision, los 15 tensores MTP, `in_proj_a`/`in_proj_b`, `conv1d`, las normas y `embed_tokens` permanecen en BF16. Esta asignacion selectiva de precision busca concentrar la compresion donde el impacto en calidad es menor.
+La innovacion tecnica principal de esta ficha es la cuantizacion mixta: NVFP4 con grupo de 16 para las matrices de los MLP densos y de la atencion completa, FP8 para la atencion lineal y la cabeza de salida, y BF16 para los modulos sensibles (vision, MTP, normas, embeddings). Esta asignacion busca reducir el peso del modelo a ~21.9 GB manteniendo la calidad del modelo original. La evaluacion de fidelidad se realizo en NVIDIA H200 contra la referencia en PyTorch BF16.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno (tag `conversational`).
-- Razonamiento y matematicas: capacidades heredadas del modelo base Qwen3.6-27B.
-- Generacion de codigo: no se detalla en la informacion disponible, pero es esperable en la familia Qwen3.
-- Vision: pipeline `image-text-to-text` con codificador de vision preservado en BF16.
-- Tool calling / function calling: no confirmado explicitamente en la informacion disponible.
-- Agentes y razonamiento multi-paso: no confirmado explicitamente; la presencia del modulo MTP es compatible con decodificacion especulativa.
-- Capacidades multilingues: no disponibles.
-- Modo thinking: no disponible en la informacion proporcionada.
+- Generacion de texto y razonamiento conversacional (pipeline `image-text-to-text`, tag `conversational`).
+- Procesamiento de imagen y texto combinados (vision-language), dado el pipeline multimodal.
+- Generacion de codigo y matematicas: no se detalla en la informacion disponible, pero es una capacidad esperada en la familia Qwen3.6; no confirmada explicitamente en la model card.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles (el campo de idiomas no esta cumplimentado).
+- Modo de razonamiento con etiquetas think: no disponible en la informacion proporcionada.
+- Inferencia optimizada para vLLM y CUDA con pesos NVFP4/FP8.
 
 ## Casos de uso
 
-- Despliegue de un modelo multimodal de ~27B en una unica GPU Blackwell: el checkpoint de 21,9 GB cabe en aceleradores de 24-32 GB de VRAM, lo que permite servir vision-lenguaje sin infraestructura multi-GPU.
-- Inferencia de alto rendimiento con vLLM: el formato `compressed-tensors` y el soporte NVFP4 nativo permiten aprovechar kernels FP4 para aumentar el throughput en produccion.
-- Analisis de documentos e imagenes: el codificador de vision en BF16 mantiene la fidelidad en tareas de OCR, descripcion de imagenes y respuesta a preguntas visuales.
-- Procesamiento de contextos largos: las 48 capas Gated DeltaNet reducen el coste cuadratico de la atencion, lo que resulta adecuado para resumen de documentos extensos y analisis de conversaciones largas.
-- Sustitucion de un despliegue BF16 por uno cuantizado: con un KL medio de 0,0249 y 94,90% de Top-1, es viable para entornos donde el ahorro de memoria y el throughput priman sobre la fidelidad absoluta.
-- Prototipado en estaciones de trabajo con GPU consumer de gama alta (RTX 4090/5090): aunque el soporte FP4 nativo depende de la generacion de GPU, el checkpoint puede servirse con kernels emulados o en FP8/BF16 segun configuracion de vLLM.
-- Investigacion en cuantizacion: sirve como referencia reproducible de una receta W4A16 con precision mixta sobre una arquitectura hibrida con atencion lineal.
+- Servicio de chat multimodal en produccion: el modelo acepta imagen y texto y puede desplegarse con `vllm serve Xylolabs/Qwen3.6-27B-NVFP4 --dtype bfloat16` en una GPU NVIDIA con suficiente VRAM, reduciendo el coste por token frente a la version BF16.
+- Asistentes con vision para soporte tecnico: analisis de capturas de pantalla, diagramas o fotos de producto en conversaciones multi-turno, aprovechando el modulo de vision en BF16 para preservar calidad.
+- Generacion de codigo asistida en IDE: el modelo de 27B puede integrarse en pipelines de autocompletado y revision de codigo; la cuantizacion NVFP4 reduce la latencia de decodificacion en GPU Hopper/Blackwell.
+- Procesamiento documental con imagenes: extraccion de informacion de documentos escaneados combinando entrada visual y texto, con el modelo servido via API compatible con OpenAI en vLLM.
+- Evaluacion comparativa de cuantizaciones: el repositorio incluye metricas KL frente a BF16, lo que permite usar esta variante como referencia para medir el impacto de NVFP4 en tareas propias.
+- Despliegue en entornos con VRAM limitada: al ocupar 21.864 GB en disco, puede caber en GPUs consumer de gama alta (24 GB) con cuantizacion adicional o en GPUs de datacenter de 48-80 GB sin problemas.
+- Investigacion en eficiencia de inferencia: util para estudiar el equilibrio entre precision NVFP4/FP8 y calidad en modelos multimodales de 27B.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor frente a la referencia BF16 en NVIDIA H200:
+Datos publicados por el autor en la model card (medidos en NVIDIA H200 contra referencia PyTorch BF16):
 
-| Modo | Tamano | Wiki KL | Chat KL | Held KL | KL medio | Top-1 | Respuestas (33+7) |
+| Modo | Tamano | Wiki KL | Chat KL | Held KL | Mean KL | Top-1 | Ans (33+7) |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Xylolabs NVFP4 (W4A16) | 21,864 GB | 0,021517 | 0,023610 | 0,029493 | 0,024873 | 94,90% | 33/33 + 7/7 |
+| Xylolabs NVFP4 (W4A16) | 21.864 GB | 0.021517 | 0.023610 | 0.029493 | 0.024873 | 94.90% | 33/33 + 7/7 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Las metricas anteriores son de divergencia KL y coincidencia Top-1 frente al modelo base, no de tareas de evaluacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~22 GB solo de pesos; con overhead de KV cache y activaciones, prever 24-32 GB para contextos moderados.
-- GPU recomendadas: NVIDIA Blackwell (B200, GB200, RTX 50) para aprovechar FP4 nativo; H200/H100 para servir con kernels compatibles; A100 con soporte limitado de FP4.
-- Cabe en GPU consumer: si, en modelos con 24 GB o mas (RTX 4090, RTX 5090) siempre que el backend soporte NVFP4; en caso contrario, usar la version GGUF o MLX.
-- Opciones de despliegue: vLLM (`vllm serve Xylolabs/Qwen3.6-27B-NVFP4 --dtype bfloat16`); para otros backends, usar GGUF (llama.cpp/Ollama) o MLX (Apple Silicon).
-- Latencia y throughput: no disponibles; el autor solo reporta metricas de calidad (KL y Top-1).
+- VRAM estimada para inferencia: aproximadamente 22-24 GB para los pesos en NVFP4 (21.864 GB en disco) mas la cache KV y activaciones; con contexto largo la VRAM total puede superar los 24 GB.
+- GPU recomendadas: NVIDIA H200 (usada por el autor para las mediciones), H100, B200/Blackwell (soporte nativo FP4); en Hopper se ejecuta NVFP4 via emulacion/software de vLLM.
+- Cabe en GPU consumer: si, en RTX 4090 (24 GB) para contextos cortos y con cuidado en la cache KV; en RTX 3090 (24 GB) de forma similar. No cabe en GPUs de 16 GB sin cuantizacion adicional.
+- Opciones de despliegue: vLLM (recomendado por el autor, `vllm serve ... --dtype bfloat16`); existen variantes GGUF para llama.cpp/Ollama y MLX para Apple Silicon, aunque esta ficha NVFP4 esta pensada para vLLM/CUDA.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Xylolabs/Qwen3.6-27B-NVFP4 | 18,52B | no disponible | NVFP4 + FP8 + BF16 | Apache 2.0 | HF (este repo) |
-| Xylolabs/Qwen3.6-27B-GGUF | no disponible | no disponible | GGUF | Apache 2.0 | HF |
-| Xylolabs/Qwen3.6-27B-MLX-8bit/6/4/3 | no disponible | no disponible | MLX | Apache 2.0 | HF |
-| Qwen/Qwen3.6-27B (base) | 27B nominales | no disponible | BF16 | Apache 2.0 | HF |
+| Xylolabs/Qwen3.6-27B-NVFP4 | 27B (18.52B en pesos) | no disponible | NVFP4/FP8/BF16 mixto (compressed-tensors) | Apache 2.0 | Variante cuantizada para vLLM/CUDA, 21.864 GB |
+| Qwen/Qwen3.6-27B (base) | 27B | no disponible | BF16 | Apache 2.0 | Modelo original multimodal, referencia de calidad |
+| Xylolabs/Qwen3.6-27B-GGUF | 27B | no disponible | GGUF | Apache 2.0 | Variante para llama.cpp/Ollama |
+| Xylolabs/Qwen3.6-27B-MLX-8bit/6bit/4bit/3bit | 27B | no disponible | MLX | Apache 2.0 | Variantes para Apple Silicon |
+| Xylolabs/Qwen3.6-27B-Tenstorrent-Tensix | 27B | no disponible | Tenstorrent | Apache 2.0 | Variante para hardware Tenstorrent |
+
+No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion NVFP4 requiere hardware con soporte FP4 nativo (Blackwell) para obtener ventajas reales; en GPUs anteriores el rendimiento puede degradarse o requerir rutas alternativas.
-- El KL medio de 0,0249 y el 94,90% de Top-1 implican una perdida pequena pero no nula respecto a BF16; en tareas de alta sensibilidad (codigo, matematicas exactas) conviene validar con evaluaciones propias.
-- No se dispone de informacion sobre sesgos, idiomas soportados ni riesgo de alucinacion especifico de esta cuantizacion.
-- La longitud de contexto no esta documentada en la informacion disponible; verificar en la model card del modelo base antes de disenar aplicaciones con contextos largos.
-- Aunque la licencia es Apache 2.0, conviene revisar `NOTICE` y `LICENSE` del repositorio por si hay atribuciones adicionales.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay validacion comunitaria independiente de los resultados reportados.
-- La fecha de creacion (2026-12-13) es posterior a la de muchos modelos de referencia; verificar compatibilidad con la version de vLLM instalada.
+- La cuantizacion NVFP4 introduce una divergencia medible frente al modelo BF16 (Mean KL 0.024873, Top-1 94.90%); en tareas sensibles a precision puede degradar la calidad respecto al original.
+- Riesgo de alucinacion: inherente a los modelos de 27B; no se han publicado evaluaciones especificas de fidelidad factual en la informacion disponible.
+- Idiomas soportados no disponibles: no se puede confirmar el rendimiento multilingue de esta variante.
+- Longitud de contexto no disponible: no se puede planificar el uso en conversaciones o documentos largos sin consultar la model card del modelo base.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero deben respetarse los terminos del modelo base Qwen/Qwen3.6-27B y los ficheros LICENSE/NOTICE del repositorio.
+- Dependencia de hardware: NVFP4 requiere GPU NVIDIA con soporte adecuado (Hopper/Blackwell) y versiones recientes de vLLM; en hardware sin soporte FP4 el rendimiento puede degradarse.
+- El modelo esta disenado para vLLM/CUDA; para otros entornos hay que usar las variantes GGUF, MLX o Tenstorrent publicadas por el mismo autor.
+- El repositorio tiene solo 49 descargas y 0 likes en el momento de la consulta, lo que indica un uso comunitario limitado y poca validacion externa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/Qwen3.6-27B-NVFP4
 - Modelo base: https://huggingface.co/Qwen/Qwen3.6-27B
-- GGUF: https://huggingface.co/Xylolabs/Qwen3.6-27B-GGUF
-- MLX 8-bit: https://huggingface.co/Xylolabs/Qwen3.6-27B-MLX-8bit
-- MLX 6-bit: https://huggingface.co/Xylolabs/Qwen3.6-27B-MLX-6bit
-- MLX 4-bit: https://huggingface.co/Xylolabs/Qwen3.6-27B-MLX-4bit
-- MLX 3-bit: https://huggingface.co/Xylolabs/Qwen3.6-27B-MLX-3bit
-- Tenstorrent Tensix: https://huggingface.co/Xylolabs/Qwen3.6-27B-Tenstorrent-Tensix
-- Repositorio de herramientas: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Variante GGUF: https://huggingface.co/Xylolabs/Qwen3.6-27B-GGUF
+- Variante MLX 8-bit: https://huggingface.co/Xylolabs/Qwen3.6-27B-MLX-8bit
+- Variante MLX 6-bit: https://huggingface.co/Xylolabs/Qwen3.6-27B-MLX-6bit
+- Variante MLX 4-bit: https://huggingface.co/Xylolabs/Qwen3.6-27B-MLX-4bit
+- Variante MLX 3-bit: https://huggingface.co/Xylolabs/Qwen3.6-27B-MLX-3bit
+- Variante Tenstorrent Tensix: https://huggingface.co/Xylolabs/Qwen3.6-27B-Tenstorrent-Tensix
+- Repositorio del autor (referenciado en la model card): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Metodologia de benchmarks (referenciada en la model card): BENCHMARKS.md dentro del repositorio de Hugging Face

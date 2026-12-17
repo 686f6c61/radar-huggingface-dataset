@@ -5,7 +5,7 @@
   "author": "ThalisAI",
   "url": "https://huggingface.co/ThalisAI/solstice-prism-140m-t5gemma2b-fp8",
   "created_at": "2026-12-15T03:02:55.000Z",
-  "updated_at": "2026-12-15T03:04:42.000Z",
+  "updated_at": "2026-12-16T17:49:01.000Z",
   "license": "gemma",
   "license_family": "oss",
   "pipeline_tag": "feature-extraction",
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 20,
+  "downloads_30d": 39,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

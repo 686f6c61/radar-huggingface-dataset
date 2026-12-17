@@ -2,49 +2,51 @@
 
 ## Resumen
 
-dsh-anime-pet es un paquete de recursos para DeepSeek Harness (DSH) que implementa una mascota de escritorio (桌宠) con la apariencia del personaje anime «Roxy» (洛琪希). No es un modelo de lenguaje: es una distribución de artefactos que combina un plugin de interfaz, un conjunto de frases de voz pregrabadas y, opcionalmente, un motor de síntesis de voz basado en GPT-SoVITS y Genie-TTS para generar locuciones nuevas en tiempo real. El autor es yuanwu2023 y el repositorio ocupa 8,0 GB.
+`yuanwu2023/dsh-anime-pet` no es un modelo de lenguaje en sentido estricto, sino un paquete de recursos (plugin, modelos de voz, modelo de reconocimiento de voz y assets gráficos) para el plugin "DeepSeek Harness" de escritorio, que añade una mascota anime con dos personajes ("Roxy" y "Eris") que conversan usando DeepSeek como cerebro. El repositorio agrupa cuatro ZIP: el plugin principal (138 MB), dos variantes del paquete de voz (CPU, 1,07 GB; GPU, 7,18 GB) basadas en GPT-SoVITS y Genie-TTS, y un modelo opcional de reconocimiento de voz (157 MB) basado en SenseVoiceSmall exportado a sherpa-onnx.
 
-El componente de mayor interés técnico es el paquete de voz, que integra un modelo de text-to-speech (TTS) de tipo few-shot con un modelo de voz clonada («Roxy3») y una referencia de audio. Existen dos variantes: una de CPU (802 MB, requiere unos 3 GB de RAM) y otra que incluye motor GPU y CPU (6,62 GB, requiere unos 2,7 GB de VRAM en tarjetas NVIDIA). El plugin base (63 MB) solo reproduce frases pregrabadas y descarga en el primer arranque unos 150 MB del programa de ventana.
+El interés técnico está en la integración: TTS local con dos motores (GPU y ONNX/CPU), ASR local para entrada de voz y visión mediante la API de DeepSeek (`deepseek-flash`). Todo el pipeline funciona en local salvo las llamadas al LLM y a la interfaz de visión, y solo es compatible con Windows. El repositorio ocupa 17,1 GB en total y la licencia se declara como `other`, con restricción explícita a uso personal y prohibición de uso comercial y de entrenamiento o clonación de voz de terceros.
 
-La relevancia de esta ficha es acotada: se trata de un proyecto de nicho, exclusivo para Windows, con licencia «other» y restricciones explícitas de uso personal no comercial. No publica benchmarks ni especificaciones de arquitectura del modelo TTS subyacente, por lo que la mayoría de los parámetros técnicos quedan como «no disponible».
+La relevancia ahora es limitada: es un proyecto de nicho con 0 descargas y 1 like, orientado a usuarios de DeepSeek Harness, no a desarrolladores que evalúen modelos base. No publica parámetros, contexto ni benchmarks de un modelo propio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (motor TTS basado en GPT-SoVITS y Genie-TTS) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | chino (zh), japones (ja) |
-| Licencia | other (uso personal, no comercial) |
-| Formato de pesos | no disponible (distribucion en archivos ZIP con instaladores `install.cmd`) |
+| Arquitectura | Pipeline multi-componente: TTS (GPT-SoVITS y Genie-TTS), ASR (SenseVoiceSmall exportado a sherpa-onnx), plugin de escritorio sobre DeepSeek Harness |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (se distribuyen motores ONNX para CPU y motores GPU, sin detalle de precision) |
+| Idiomas soportados | Chino (zh) y japones (ja); el ASR SenseVoiceSmall soporta ademas en, ko y yue segun su model card original |
+| Licencia | other (uso personal; prohibido uso comercial y entrenamiento/clonacion de voz) |
+| Formato de pesos | ZIP con motores y assets; el ASR se distribuye como exportacion sherpa-onnx (dos ficheros verificados con SHA-256) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no documenta la arquitectura interna del modelo de síntesis de voz. Por los enlaces declarados en la model card, el motor se apoya en GPT-SoVITS (licencia MIT) y Genie-TTS (licencia MIT), junto con sus dependencias. GPT-SoVITS es un sistema de TTS few-shot que combina un modelo autorregresivo tipo GPT con un vocoder SoVITS; Genie-TTS es un motor de síntesis complementario. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO.
+El paquete no entrena un modelo propio: ensambla componentes de terceros. Para la sintesis de voz usa GPT-SoVITS (MIT) y Genie-TTS (MIT) con modelos de voz derivados de audio original de anime y videojuegos, y ofrece dos backends: uno para GPU (requiere tarjeta NVIDIA, ~2,7 GB de VRAM) y otro para CPU basado en ONNX (~3 GB de RAM). Para el reconocimiento de voz usa SenseVoiceSmall (Apache-2.0) en su exportacion a sherpa-onnx (`csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17`), cuyos dos ficheros se copian byte a byte.
 
-El modelo de voz «Roxy3», la audio de referencia y las frases originales del personaje provienen de material de anime y videojuegos, y la imagen es una obra derivada de fan. El paquete se distribuye como tres ZIP con instaladores para Windows que copian archivos al directorio de datos de DSH (`<DSH 数据目录>/roxy/`). No hay información sobre innovaciones técnicas como decodificación especulativa o atención lineal.
+La logica conversacional y la generacion de texto las aporta DeepSeek Harness a traves de la API de DeepSeek (con `deepseek-flash` por defecto para la interfaz de vision). El plugin gestiona dos personajes con memoria y prompts separados por rol, cambio de personaje en caliente sin reiniciar, y un fichero `owner.json` que impide reutilizar un directorio de datos entre personajes distintos. No se documenta numero de tokens de entrenamiento, composicion de dataset ni procesos de RLHF/DPO, porque no hay modelos entrenados por el autor.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en chino y japonés mediante GPT-SoVITS y Genie-TTS.
-- Clonación de voz few-shot a partir de una referencia de audio («Roxy3»).
-- Reproducción de frases pregrabadas y locuciones explicativas en el plugin base.
-- Generación de voz en tiempo real para texto que el asistente escriba en el momento (requiere paquete de voz).
-- Integración como mascota de escritorio dentro de DeepSeek Harness, con ventana propia.
-- Ejecución en CPU (unos 3 GB de RAM) o en GPU NVIDIA (unos 2,7 GB de VRAM).
-- No dispone de tool calling, razonamiento multi-paso, visión ni modo thinking: no es un modelo de lenguaje.
+- Sintesis de voz local para dos personajes ("Roxy" y "Eris") con motores GPU y CPU (ONNX).
+- Reconocimiento de voz local (ASR) para entrada por microfono y para transcripcion de video en tiempo real; el audio no se sube a la nube.
+- Vision mediante API externa compatible: "ver la pantalla" y "comentar videos", con endpoint, modelo y clave configurables.
+- Gestion de conversaciones multi-turno con memoria y prompts aislados por personaje.
+- Cambio de personaje en caliente y cambio de version de voz dentro del mismo personaje.
+- Mascota de escritorio limitada a la ventana de DeepSeek Harness, con animaciones Q版 y paquetes de stickers (172 de Roxy, 45 de Eris).
+- Silencio real desde el menu contextual (deja de solicitar el servicio de voz).
+- No ofrece tool calling ni razonamiento multi-paso propio; esas capacidades dependen del LLM subyacente de DeepSeek Harness.
 
 ## Casos de uso
 
-- Mascota de escritorio personal: instalar el plugin base en DeepSeek Harness para tener un personaje animado que conversa y reproduce frases pregrabadas; adecuado por su bajo consumo (63 MB) y su integración nativa en la interfaz.
-- Síntesis de voz local sin GPU: usar el paquete `dsh-anime-pet-voice-cpu.zip` en equipos sin tarjeta gráfica para que el personaje lea en voz alta texto generado en el momento, con un requisito de unos 3 GB de RAM.
-- Síntesis de voz acelerada por GPU: emplear `dsh-anime-pet-voice-gpu.zip` en equipos con NVIDIA para reducir la latencia de generación de voz, con unos 2,7 GB de VRAM.
-- Prototipado de TTS few-shot en chino y japonés: aprovechar el motor GPT-SoVITS incluido como base para experimentar con clonación de voz en estos dos idiomas.
-- Demostraciones de asistentes con avatar: integrar el personaje en una demo de DSH para ilustrar interacciones conversacionales con salida de voz.
-- Pruebas de despliegue en Windows: validar el flujo de instalación (`install.cmd`, reinicio de DSH, descarga de 150 MB) en entornos de escritorio Windows antes de adoptar el plugin en un equipo de trabajo.
+- Mascota de escritorio interactiva en Windows: el plugin coloca un personaje anime sobre la ventana de DeepSeek Harness, con chat, voz y stickers, usando DeepSeek como cerebro; adecuado para usuarios que ya trabajan con esa aplicacion.
+- Asistente por voz en local: con el paquete de voz CPU (sin GPU, ~3 GB de RAM) y el ASR opcional, el usuario habla por microfono y recibe respuesta hablada sin enviar audio a la nube.
+- Transcripcion local de videos: el modelo ASR SenseVoiceSmall convierte audio a texto en el equipo para que el personaje "comente" un video, sin subir la grabacion.
+- Companion de juego o streaming: la interfaz de vision (endpoint compatible configurable) permite "mirar" la pantalla y generar comentarios; las funciones de pago estan desactivadas por defecto.
+- Demostracion de pipeline TTS+ASR en escritorio: util para quien quiera ver integrados GPT-SoVITS/Genie-TTS y sherpa-onnx en una aplicacion real, aunque con licencia restringida.
+- Personalizacion de personajes: el repositorio documenta como crear paquetes de personaje (`packages/dsh-anime-pet/characters/README.md`) con su modelo de mascota y su voz asociada.
+- Pruebas de cambio de motor TTS: comparar calidad y latencia entre el backend GPU y el backend ONNX/CPU con el mismo personaje.
 
 ## Benchmarks y rendimiento
 
@@ -52,40 +54,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Plugin base: 63 MB en disco; descarga adicional de unos 150 MB en el primer arranque; sin requisitos de GPU indicados.
-- Paquete de voz CPU: 802 MB en disco y aproximadamente 3 GB de RAM; no requiere tarjeta gráfica.
-- Paquete de voz GPU: 6,62 GB en disco (incluye motores GPU y CPU) y aproximadamente 2,7 GB de VRAM en GPU NVIDIA.
-- GPU recomendadas: no disponible (la model card solo indica «N 卡», es decir, tarjeta NVIDIA, sin modelos concretos).
-- Compatibilidad con GPU de consumo: no disponible; solo se confirma que requiere NVIDIA para la variante GPU.
-- Sistema operativo: exclusivamente Windows.
-- Opciones de despliegue: instalación mediante los ZIP e `install.cmd` sobre DeepSeek Harness; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada: ~2,7 GB para el paquete de voz GPU (tarjeta NVIDIA); el paquete CPU no requiere GPU y usa ~3 GB de RAM.
+- GPU recomendadas: cualquier NVIDIA con al menos ~2,7 GB de VRAM libres; no se especifican modelos concretos (A100, H100, RTX 4090, etc.).
+- Compatibilidad con GPU de consumo: si, el paquete GPU esta pensado para tarjetas NVIDIA de consumo con ~2,7 GB de VRAM; el paquete CPU permite prescindir de GPU.
+- Almacenamiento: el repositorio completo ocupa 17,1 GB; los paquetes individuales van de 138 MB (plugin) a 7,18 GB (voz GPU).
+- Opciones de despliegue: plugin de DeepSeek Harness en Windows con `install.cmd`; motores ONNX para CPU y motores GPU; el ASR usa sherpa-onnx. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| dsh-anime-pet | Paquete de plugin + TTS (GPT-SoVITS/Genie-TTS) | no disponible | no disponible | zh, ja | other (uso personal) | Hugging Face, solo Windows |
-| GPT-SoVITS | Motor TTS few-shot | no disponible | no disponible | multiidioma (segun proyecto) | MIT | GitHub |
-| Genie-TTS | Motor TTS | no disponible | no disponible | no disponible | MIT | GitHub |
-
-No se dispone de datos de rendimiento comparables entre estas opciones en la informacion proporcionada.
+No disponible. El repositorio no es un modelo base comparable con LLM o TTS de proposito general; sus componentes (GPT-SoVITS, Genie-TTS, SenseVoiceSmall) tienen sus propios repositorios y fichas, pero no se aportan datos comparativos en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Licencia «other» con restricción explícita: solo uso personal, prohibido el uso comercial, el entrenamiento y la síntesis de voz para suplantar a otras personas.
-- El autor advierte de que el repositorio se retirará si los titulares de derechos presentan objeciones; el material de voz e imagen es de anime y videojuegos, y la imagen es fan art.
-- Compatibilidad limitada a Windows; no hay soporte documentado para Linux ni macOS.
-- Solo cubre chino y japonés; no se declara soporte de castellano.
-- No es un modelo de lenguaje: no ofrece razonamiento, código, matemáticas, tool calling ni agentes.
-- Sin benchmarks publicados, por lo que no es posible evaluar calidad de síntesis, naturalidad ni latencia de forma objetiva.
-- Riesgo de alucinación no aplicable al ser TTS; el riesgo relevante es la calidad de la clonación de voz y el uso indebido de la identidad sonora.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; proyecto de nicho sin validación comunitaria.
-- La instalación requiere reiniciar DeepSeek Harness y mantener el plugin en una ruta fija; moverlo puede romper la integración.
+- Solo compatible con Windows; no hay soporte documentado para Linux ni macOS.
+- Licencia `other` con restriccion expresa a uso personal: prohibido uso comercial y prohibido entrenar o sintetizar voces para suplantar a terceros. El autor advierte de posible retirada del repositorio si los titulares de derechos se oponen.
+- Las voces, audios de referencia y frases originales provienen de anime y videojuegos; las imagenes son fan art, con riesgo de derechos de autor.
+- Las funciones de vision y "ver videos" llaman a una API de pago (DeepSeek) y estan desactivadas por defecto en instalaciones nuevas.
+- Depende de DeepSeek Harness como host; no es una libreria independiente ni una API de inferencia.
+- El ASR se descarga en tiempo de ejecucion (~228 MB) y puede fallar segun la red; existe paquete offline con verificacion SHA-256.
+- No se documentan sesgos, tasas de alucinacion ni limites de contexto propios, porque el texto lo genera el LLM de DeepSeek Harness.
+- Repositorio con 0 descargas y 1 like: sin comunidad ni soporte contrastado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/yuanwu2023/dsh-anime-pet
+- GPT-SoVITS: https://github.com/RVC-Boss/GPT-SoVITS
+- Genie-TTS: https://github.com/High-Logic/Genie-TTS
+- SenseVoice: https://github.com/FunAudioLLM/SenseVoice
+- Exportacion sherpa-onnx de SenseVoiceSmall: https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17
 - Espejo para China: https://hf-mirror.com/yuanwu2023/dsh-anime-pet
-- GPT-SoVITS (GitHub): https://github.com/RVC-Boss/GPT-SoVITS
-- Genie-TTS (GitHub): https://github.com/High-Logic/Genie-TTS

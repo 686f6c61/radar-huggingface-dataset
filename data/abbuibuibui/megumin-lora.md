@@ -2,84 +2,81 @@
 
 ## Resumen
 
-Megumin-Lora es un LoRA de personaje no oficial que reproduce a Megumin, la archimaga de la serie *KonoSuba: God's Blessing on This Wonderful World!*, para modelos de difusion de imagenes. Lo publica el usuario abbuibuibui y esta pensado como complemento de generacion de imagenes anime, no como modelo de lenguaje: no genera texto ni razona, sino que inyecta la identidad visual del personaje en un modelo base SDXL de la familia Illustrious.
+Megumin-Lora es una coleccion de LoRA de personaje para modelos de difusion de imagenes SDXL, centrada en la personaje Megumin de la serie KonoSuba. Lo publica el usuario abbuibuibui y se distribuye bajo licencia CreativeML OpenRAIL-M con fines de uso fan no comercial. El repositorio agrupa tres linajes independientes de pesos: el original entrenado sobre waiIllustriousSDXL v17 (archivos en la raiz), una variante para AutismMix Pony (carpeta `autism_pony/`) y una variante para MOSS-Image (carpeta `moss/`).
 
-El repositorio contiene en realidad dos linajes distintos. Los archivos de la raiz son un LoRA entrenado sobre waiIllustriousSDXL v17, con siete epocas formales publicadas (E1-E7) y la E6 como recomendacion por defecto a fuerza 0.8. Ademas, el subdirectorio `moss/` aloja un segundo LoRA entrenado sobre MOSS-Image Base (no SDXL), con nueve epocas mas un archivo sin numerar que corresponde a E10; en ese linaje se recomienda E9 a fuerza 1.0.
+El modelo resuelve un problema acotado: fijar la identidad visual de un personaje concreto (pelo corto castano, ojos rojos, parche en el ojo, sombrero de bruja) de forma consistente en generacion texto-a-imagen, sin necesidad de reentrenar el modelo base. Para el linaje principal se publican siete epocas formales (E1-E7), siendo E6 (`megumin-000006.safetensors`) la recomendada por defecto a fuerza 0.8.
 
-La relevancia es acotada pero clara para quien trabaja con pipelines de difusion: el dataset es publico (70 imagenes en 6 conjuntos de vestuario), las epocas estan evaluadas de forma comparativa con escenas y pesos documentados, y se publican hashes SHA-256 de los archivos recomendados. Es un ejemplo de ficha de personaje bien instrumentada, con recetas de prompt y limitaciones declaradas por el autor.
+Es relevante ahora porque ilustra el flujo de trabajo tipico de ajuste fino adversarial en la comunidad de difusion: dataset pequeno y curado (70 imagenes fijas en 6 carpetas de vestuario), LoRA de dimension 32 sobre UNet y text encoders, evaluacion horizontal publica con imagenes comparativas y tokens de activacion especificos por vestuario. El tamano del repositorio es de 6.3 GB y acumula 548 descargas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre UNet y text encoders de un modelo de difusion SDXL; segundo linaje sobre MOSS-Image Base |
-| Parametros totales | no disponible (dimension LoRA 32, alpha 16) |
+| Arquitectura | LoRA sobre SDXL (UNet + text encoders), familia Illustrious |
+| Parametros totales | no disponible (LoRA con dim 32 / alpha 16) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de imagen) |
-| Tipos de cuantizacion | no disponible; pesos en safetensors bf16 durante el entrenamiento |
+| Longitud de contexto | no aplica (modelo de difusion de imagenes) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | en, zh |
 | Licencia | creativeml-openrail-m |
-| Formato de pesos | safetensors (diffusers) |
+| Formato de pesos | safetensors (compatible con diffusers) |
 
 ## Arquitectura y entrenamiento
 
-El linaje principal es un LoRA de rango 32 con alpha 16 aplicado tanto al UNet como a los text encoders de waiIllustriousSDXL v17, un modelo base de la familia Illustrious derivada de SDXL. El entrenamiento uso 70 imagenes fijas repartidas en 6 carpetas de vestuario, con leyendas que empiezan por `megumin_konosuba, <outfit>, ...`, `keep_tokens=2` y repeticiones 2. Se empleo AdamW8bit, learning rate de 1e-4 para el UNet y 5e-5 para el text encoder, precision bf16 y buckets de 1024. Se completaron 7 epocas; la E7 proviene de una reanudacion etiquetada como `megumin_rE7S859`.
+El modelo es un adaptador LoRA de rango bajo aplicado sobre los bloques UNet y los text encoders de SDXL, con dimension 32 y alpha 16. El modelo base del linaje principal es waiIllustriousSDXL v17; el segundo linaje se entrena sobre AutismMix Pony y el tercero sobre MOSS-Image. No se trata de un modelo de lenguaje ni de un transformer autoregresivo, sino de un ajuste de pesos para generacion de imagenes por difusion.
 
-El segundo linaje, bajo `moss/`, se entrena sobre MOSS-Image Base y no es compatible con SDXL ni con la receta de prompt del primero. El autor advierte explicitamente de no mezclar modelos base ni prompts entre ambos. La evaluacion publicada incluye una ronda a fuerza 0.8 sobre las epocas formales y una matriz de 10 escenas por cuatro pesos (0.4, 0.6, 0.8 y 1.0) para E5, E6 y E7, de la que se concluye que E6 ofrece el mejor equilibrio general y E7 queda cerca.
+El entrenamiento del linaje principal uso 70 imagenes fijas repartidas en 6 carpetas de vestuario, con captions que comienzan por `megumin_konosuba, <outfit>, ...`, `keep_tokens=2` y repeticiones 2. Se empleo AdamW8bit, learning rate de `1e-4` para la UNet y `5e-5` para los text encoders, precision bf16 y buckets de 1024. Se entrenaron 7 epocas, con E7 obtenida mediante reanudacion (`megumin_rE7S859`). El dataset asociado esta publicado en abbuibuibui/Megumin-Dataset.
 
 ## Capacidades
 
-- Generacion de imagenes de personaje: reproduce la identidad de Megumin (pelo castano corto, ojos rojos, parche en el ojo, sombrero de bruja) mediante el token `megumin_konosuba`.
-- Control de vestuario por token: `megumin_konosuba_adventurer_outfit` (35 de 70 imagenes) y `megumin_konosuba_crimson_demon_school_outfit` (25 de 70), mas conjuntos menores de ropa casual, gimnasio, aguas termales y pijama.
-- Composicion de escena: funciona con planos de retrato, tres cuartos, perfil, cuerpo completo, fondo simple y fondos complejos, segun la evaluacion publicada.
-- Compatibilidad con el ecosistema diffusers y con flujos de Stable Diffusion WebUI mediante la sintaxis `<lora:nombre:peso>`.
-- Ajuste fino de intensidad: el peso del LoRA modula cuanto se impone el personaje sobre el prompt, con 0.8 como valor recomendado en el linaje WAI/Illustrious.
-- Soporte bilingue de documentacion (ingles y chino) y dataset publico reutilizable.
-- No soporta tool calling, agentes, razonamiento multi-paso ni generacion de texto: es exclusivamente un adaptador de imagen.
+- Generacion de imagenes de personaje con identidad consistente mediante tokens de activacion.
+- Token de identidad principal: `megumin_konosuba` (pelo corto castano, ojos rojos, parche en el ojo, sombrero de bruja).
+- Token de vestuario principal: `megumin_konosuba_adventurer_outfit` (35 de 70 imagenes).
+- Token de vestuario alternativo: `megumin_konosuba_crimson_demon_school_outfit` (25 de 70 imagenes).
+- Tokens secundarios de vestuario: casual, gym, hotspring y sleepwear, con recuentos pequenos.
+- Compatible con el ecosistema diffusers y con flujos de SDXL (Euler a, CFG 4.5, CLIP skip 2, resolucion 832x1216 en los ejemplos publicados).
+- No dispone de tool calling, razonamiento multi-paso, agentes ni capacidades de vision o audio: es un adaptador de generacion de imagenes.
 
 ## Casos de uso
 
-- Ilustracion de fan art consistente: un estudio pequeno puede generar variaciones del personaje manteniendo rasgos estables entre encargos usando el token de identidad y el peso 0.8, sin reentrenar cada vez.
-- Creacion de tiras comicas o doujinshi: la combinacion de tokens de vestuario permite escenas coherentes de la misma protagonista en distintos arcos narrativos, con el conjunto de aventurera como el mas fiable.
-- Prototipado de personajes para videojuego o novela visual: sirve para explorar disenos de expresion y poses antes de encargar arte definitivo, aprovechando los planos de cara, tres cuartos y perfil ya evaluados.
-- Generacion de material promocional para comunidades de fans: banners, avatares y fondos de pantalla a 832x1216 con receta fija (Euler a, 28 pasos, CFG 4.5, CLIP skip 2).
-- Investigacion sobre LoRA de personaje: el repositorio documenta epocas, pesos, hashes y una matriz de evaluacion, lo que lo hace util como caso de estudio reproducible de entrenamiento de adaptadores con datasets pequenos.
-- Pruebas de compatibilidad entre modelos base: el doble linaje (Illustrious y MOSS-Image) permite comparar como se transfiere una identidad de personaje entre familias de difusion distintas, siempre sin mezclar recetas.
-- Integracion en pipelines automatizados de generacion por lotes: al ser safetensors y diffusers, se puede cargar en scripts de inferencia para producir catalogos de imagenes con el token de vestuario como variable.
+- Ilustracion fan de personaje con identidad consistente: aplicar el LoRA a fuerza 0.8 sobre waiIllustriousSDXL v17 permite generar retratos y cuerpos completos de Megumin manteniendo rasgos faciales y vestuario reconocibles sin reentrenar el modelo base.
+- Generacion de escenas de vestuario especifico: los tokens `megumin_konosuba_adventurer_outfit` y `megumin_konosuba_crimson_demon_school_outfit` permiten alternar entre el atuendo de aventurera y el uniforme de la Escuela Demonio Carmesi dentro de una misma serie de imagenes.
+- Creacion de material para proyectos derivados no comerciales: fan art, ilustraciones para wikis, avatares o fichas de personaje, aprovechando la licencia OpenRAIL-M y el caracter fan del modelo.
+- Evaluacion comparativa de epocas de LoRA: el repositorio publica evaluaciones horizontales de E5, E6 y E7 a fuerzas 0.4, 0.6, 0.8 y 1.0 en 10 escenas, lo que sirve como caso de estudio metodologico para quien quiera replicar el proceso de seleccion de checkpoint.
+- Integracion en pipelines de diffusers: al estar en formato safetensors y libreria diffusers, el adaptador se puede cargar programaticamente en scripts de generacion por lotes para producir variaciones de una misma escena.
+- Experimentacion con linajes alternativos: las carpetas `autism_pony/` y `moss/` permiten comparar el mismo personaje sobre bases distintas (AutismMix Pony y MOSS-Image) sin mezclar prompts ni pesos, util para estudiar como cambia el estilo entre familias de modelos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La evaluacion del autor es cualitativa y comparativa entre epocas y pesos (rondas 1 y 3 con imagenes de muestra), sin metricas numericas como FID, CLIP score o similitud facial.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor aporta evaluaciones cualitativas con imagenes comparativas (rondas 1 y 3 de evaluacion horizontal) y notas en `evaluation/eval_notes_zh.md`, pero no metricas numericas como FID, CLIP score o similitud facial. La unica metrica objetiva publicada es el SHA-256 de los pesos de E6 y el tamano del archivo de AutismMix E6 (456.563.700 bytes).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; al ser un LoRA sobre SDXL, los requisitos son los del modelo base, tipicamente 8-12 GB en fp16 con optimizaciones y mas de 16 GB sin ellas.
-- GPU recomendadas: no disponible en la informacion; por el modelo base SDXL, cabria esperar RTX 3090, RTX 4090, A100 o H100 para lotes grandes.
-- Cabe en GPU de consumo: previsiblemente si en tarjetas con 8 GB o mas mediante cuantizacion del base y atencion eficiente, aunque el autor no lo documenta.
-- Opciones de despliegue: diffusers (libreria declarada), Stable Diffusion WebUI por la sintaxis de LoRA indicada; vLLM, llama.cpp, Ollama y TGI no aplican a un modelo de difusion.
-- Latencia y throughput: no disponibles.
-- Tamano del repositorio: 3.1 GB, que incluye pesos de ambos linajes y material de evaluacion.
+- VRAM estimada para inferencia: no disponible de forma explicita en la informacion; depende del modelo base SDXL sobre el que se aplique el LoRA, no del adaptador en si.
+- GPU recomendadas: no disponible. Al ser un LoRA sobre SDXL, los requisitos vienen determinados por la inferencia del modelo base.
+- Cabe en GPU de consumo: no disponible de forma explicita; el LoRA en si ocupa cientos de MB (el archivo de AutismMix E6 mide unos 456 MB), pero la generacion SDXL completa requiere el modelo base cargado.
+- Opciones de despliegue: diffusers (libreria declarada), y por extension los flujos habituales de SDXL compatibles con safetensors; no se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de difusion.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Modelo base | Epocas publicadas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Megumin-Lora (este) | LoRA de personaje | waiIllustriousSDXL v17 y MOSS-Image Base | 7 (WAI) y 9+1 (MOSS) | creativeml-openrail-m | Hugging Face y ModelScope |
-| LoRA de personaje SDXL genericos | LoRA de personaje | SDXL o Illustrious | variable | variable | no disponible |
-| Modelos base SDXL / Illustrious | modelo completo | no aplica | no aplica | creativeml-openrail-m | amplia |
+| Modelo | Tipo | Base | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Megumin-Lora (este) | LoRA de personaje SDXL | waiIllustriousSDXL v17 / AutismMix Pony / MOSS-Image | no aplica | Evaluacion cualitativa publicada; sin metricas numericas | creativeml-openrail-m | Hugging Face y ModelScope |
+| LoRA de personaje SDXL genericos | LoRA de personaje SDXL | SDXL / Illustrious / Pony | no aplica | no disponible | variable (habitualmente OpenRAIL-M) | Hugging Face, Civitai |
+| Modelos base SDXL (waiIllustriousSDXL, AutismMix Pony) | Checkpoint completo SDXL | SDXL | no aplica | no disponible | variable | Hugging Face, Civitai |
 
-No se dispone de datos de benchmarks ni de comparativas cuantitativas con otros LoRA de personaje en la informacion proporcionada.
+No se dispone de datos comparativos numericos en la informacion proporcionada para establecer una comparativa cuantitativa con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- El token de vestuario de la escuela de demonios carmesi suele inclinarse hacia el conjunto de aventurera cuando aparecen etiquetas de identidad como el sombrero; el autor recomienda reforzar el prompt de vestuario o eliminar las etiquetas del sombrero.
-- El conjunto de aventurera es el token mas fuerte y fiable; los conjuntos menores (casual, gimnasio, aguas termales, pijama) tienen pocas imagenes y menor consistencia.
-- Los dos linajes del repositorio no son intercambiables: cargar el LoRA de `moss/` sobre WAI Illustrious o reutilizar la receta de prompt del linaje SDXL produce resultados incorrectos.
-- El archivo `moss/megumin.safetensors` (E10) no es el recomendado; el autor indica E9 a fuerza 1.0 para ese linaje.
-- Riesgo de sobreajuste al dataset de 70 imagenes: poses, encuadres y fondos pueden repetirse si no se diversifica el prompt.
-- La licencia CreativeML OpenRAIL-M cubre los pesos, pero los derechos del personaje pertenecen a sus titulares; el autor declara uso no comercial de fan.
-- No hay metricas objetivas de calidad ni evaluacion independiente; toda la valoracion procede del propio autor.
-- El modelo no procesa texto ni razonamiento: cualquier expectativa de uso como LLM es erronea.
+- Sesgos conocidos: no se documentan sesgos especificos; al ser un LoRA de personaje fan, hereda los sesgos del modelo base SDXL sobre el que se aplique.
+- Riesgo de alucinacion: no aplica en el sentido de modelos de lenguaje, pero si existe riesgo de deriva de identidad o de mezcla de vestuarios cuando se combinan tokens.
+- Limitacion de tokens: el token de vestuario de la Escuela Demonio Carmesi necesita prompting explicito y, segun el autor, las etiquetas de identidad con sombrero pueden arrastrar el resultado hacia el atuendo de aventurera; conviene reforzar el prompt o eliminar las etiquetas de sombrero.
+- Compatibilidad: el linaje principal rinde mejor sobre la familia waiIllustriousSDXL / Illustrious; no se deben mezclar los tres linajes (raiz, `autism_pony/` y `moss/`) ni sus prompts o negativos.
+- Restricciones de licencia: CreativeML OpenRAIL-M para los pesos, con uso fan no comercial; los derechos del personaje pertenecen a sus titulares originales, por lo que el uso comercial del personaje no esta permitido.
+- Caveat de produccion: el repositorio contiene tres familias de modelos en un mismo espacio; cargar el archivo equivocado con el modelo base incorrecto produce resultados degradados. Verificar siempre la carpeta y el SHA-256 del checkpoint.
+- El archivo `megumin.safetensors` de primera ronda no esta publicado; en el linaje AutismMix, el archivo sin numerar `megumin.safetensors` corresponde a E7.
 
 ## Enlaces
 
@@ -87,5 +84,4 @@ No se dispone de datos de benchmarks ni de comparativas cuantitativas con otros 
 - Dataset en Hugging Face: https://huggingface.co/datasets/abbuibuibui/Megumin-Dataset
 - Modelo en ModelScope: https://www.modelscope.cn/models/abbuibuibui/Megumin-Lora
 - Dataset en ModelScope: https://www.modelscope.cn/datasets/abbuibuibui/Megumin-Dataset
-- Notas de evaluacion (en el repositorio): `evaluation/eval_notes_zh.md` y `evaluation/横向测评记录.md`
-- README en chino (en el repositorio): `README_zh.md`
+- Notas de evaluacion (referenciadas en la model card): `evaluation/eval_notes_zh.md` y `evaluation/横向测评记录.md` dentro del repositorio

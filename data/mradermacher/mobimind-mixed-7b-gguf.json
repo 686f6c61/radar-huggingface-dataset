@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "mradermacher/MobiMind-Mixed-7B-GGUF",
+  "slug": "mradermacher-mobimind-mixed-7b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/MobiMind-Mixed-7B-GGUF",
+  "created_at": "2025-09-29T15:48:19.000Z",
+  "updated_at": "2026-12-17T09:42:59.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "multimodal",
+    "gui",
+    "en",
+    "base_model:IPADS-SAI/MobiMind-Mixed-7B",
+    "base_model:quantized:IPADS-SAI/MobiMind-Mixed-7B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 303,
+  "trending_score": 0,
+  "parameters": 7615616512,
+  "parameters_human": "7.62B",
+  "storage_bytes": 70357166528,
+  "storage_human": "70.4 GB",
+  "context_length": 128000,
+  "base_model": "IPADS-SAI/MobiMind-Mixed-7B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

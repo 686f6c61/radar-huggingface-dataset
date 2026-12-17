@@ -2,113 +2,109 @@
 
 ## Resumen
 
-Whisper-small-cantonese-ct2 es un modelo de reconocimiento automático del habla (ASR) especializado en cantonés de Hong Kong, desarrollado por Ming224 como proyecto de curso para la asignatura IERG4320 / IEMS5726A de la CUHK. Se trata de un ajuste fino (fine-tuning) completo de openai/whisper-small (242 millones de parámetros) sobre 22,6 horas de audio en cantonés de Mozilla Common Voice 27.0, convertido posteriormente a formato CTranslate2 con cuantización int8 para su uso con faster-whisper.
+Whisper-small-cantonese-ct2 es un modelo de reconocimiento automático del habla (ASR) especializado en cantonés de Hong Kong, publicado por el usuario Ming224 como proyecto de curso de la asignatura IEMS5726A Data Science in Practice (CUHK, 2026–27 Term 1). Se trata de un ajuste fino de openai/whisper-small (242 millones de parámetros) sobre el subconjunto `zh-HK` de Mozilla Common Voice 27.0, convertido posteriormente a CTranslate2 en int8 para su uso con faster-whisper.
 
-El problema que resuelve es concreto: Whisper-small original tiende a transcribir el cantonés hablado convirtiéndolo a mandarín escrito, sustituyendo caracteres coloquiales cantoneses (喺、唔、嘅、佢、哋) por sus equivalentes mandarines (在、不、的、他、們). Este ajuste fino corrige ese comportamiento y produce texto en caracteres tradicionales de Hong Kong con las formas coloquiales correctas en aproximadamente el 93% de los casos.
+El problema que resuelve es concreto: Whisper original no dispone de token de idioma para el cantonés y, cuando se le fuerza con `language="zh"`, tiende a transcribir el habla cantonesa en mandarín estándar (por ejemplo, escribiendo 在、不、的 en lugar de 喺、唔、嘅). Este ajuste produce texto en caracteres tradicionales de Hong Kong y respeta las partículas y caracteres coloquiales del cantonés, reduciendo el CER del 37,0 % del modelo base en el split de test oficial al 10,2 %.
 
-El modelo es relevante por su eficiencia: el repositorio ocupa 0,2 GB, funciona a aproximadamente 0,4 veces el tiempo real en la CPU de un portátil y reduce el CER del 37,0% (whisper-small zero-shot) al 10,2% en el conjunto de test oficial de Common Voice. La licencia Apache 2.0 permite uso comercial sin restricciones adicionales.
+Su relevancia práctica radica en el tamaño reducido (237 MB en int8) y en el rendimiento en CPU: aproximadamente 0,4 veces el tiempo real en un portátil, lo que permite desplegar transcripción de cantonés sin GPU. La licencia Apache 2.0 y el formato CTranslate2 facilitan su integración en pipelines de faster-whisper.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper), convertido a CTranslate2 |
-| Parametros totales | 242 millones (todos ajustados) |
+| Arquitectura | Transformer encoder-decoder (Whisper-small de OpenAI) |
+| Parametros totales | 242 millones (todos ajustados en el fine-tuning) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Ventana de audio de 30 segundos por segmento (nativa de Whisper) |
-| Tipos de cuantizacion | int8 (unica version publicada en este repositorio) |
-| Idiomas soportados | Cantonés (yue) y chino (zh); se usa con `language="zh"` porque Whisper-small no tiene token de idioma dedicado para cantonés |
+| Longitud de contexto | No disponible (Whisper-small usa ventanas de audio de 30 s; la model card no explicita la longitud de contexto en tokens) |
+| Tipos de cuantizacion | int8 (convertido a CTranslate2); el checkpoint original en safetensors esta disponible en Ming224/whisper-small-cantonese |
+| Idiomas soportados | yue (cantonés), zh (chino); debe invocarse con `language="zh"` porque Whisper-small no tiene token dedicado de cantonés |
 | Licencia | Apache 2.0 |
-| Formato de pesos | CTranslate2 (modelo convertido para faster-whisper) |
+| Formato de pesos | CTranslate2 (model.bin y ficheros asociados); el modelo base ajustado sin convertir esta en formato Hugging Face/safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es el transformer encoder-decoder de Whisper-small, con 242 millones de parámetros, ajustado en su totalidad (no se congeló ninguna capa). El ajuste se realizó durante 4.000 pasos (aproximadamente 3,2 épocas) con un tamaño de lote efectivo de 16 (8 × 2 de acumulación de gradientes), tasa de aprendizaje de 1e-5 con 500 pasos de calentamiento y decaimiento lineal, en precisión fp16 sobre una única NVIDIA T4 en Google Colab durante unas 2 horas y 50 minutos. El mejor checkpoint se alcanzó en el paso 3.500.
+El modelo parte de openai/whisper-small, un transformer encoder-decoder de 242 millones de parámetros con entrada de audio de 30 segundos. El ajuste fino se realizó sobre 19.942 clips validados de Mozilla Common Voice 27.0, locale `zh-HK` (licencia CC0-1.0), que suman 22,6 horas y 303 hablantes. Para evitar fugas de datos, se excluyeron del entrenamiento los hablantes y las frases presentes en los splits oficiales `dev` y `test`. Además, se limitó a un máximo de 5 grabaciones por frase y 20 minutos por hablante para equilibrar el conjunto.
 
-Los datos de entrenamiento provienen de Mozilla Common Voice 27.0, locale zh-HK (licencia CC0-1.0): 19.942 clips validados, 22,6 horas, 303 hablantes. Se aplicó un filtrado cuidadoso para evitar contaminación: se excluyeron los hablantes y las frases presentes en las particiones oficiales dev y test, se limitó a un máximo de 5 grabaciones por frase y 20 minutos por hablante. El texto objetivo se normalizó sin puntuación y en caracteres tradicionales de Hong Kong. No se menciona uso de RLHF ni DPO; es un ajuste fino supervisado estándar sobre transcripciones.
+El entrenamiento consistió en 4.000 pasos (aproximadamente 3,2 épocas) con batch efectivo de 16 (8 × 2 de acumulación de gradiente), learning rate de 1e-5 con 500 pasos de warm-up y decaimiento lineal, en precisión fp16 sobre una única NVIDIA T4 (Google Colab) durante unas 2 horas y 50 minutos. El mejor checkpoint se obtuvo en el paso 3.500. El texto objetivo se normalizó sin puntuación y en caracteres tradicionales de Hong Kong. Posteriormente, el checkpoint se convirtió a CTranslate2 en int8 para su uso con faster-whisper, reduciendo el tamaño del repositorio a 0,2 GB.
 
 ## Capacidades
 
-- Transcripción de voz a texto en cantonés de Hong Kong, con salida en caracteres tradicionales y formas coloquiales correctas (喺、唔、嘅、佢、哋).
-- Reconocimiento de habla leída en cantonés con alta precisión (10,2% CER en test oficial de Common Voice).
-- Manejo de code-switching y habla espontánea con degradación controlada (21,8% CER en WSYue-ASR-eval, frente al 42,2% del modelo base).
-- Capacidad multilingüe limitada: el modelo base Whisper soporta múltiples idiomas, pero este ajuste está especializado en cantonés; el token de idioma debe fijarse en `zh`.
-- No dispone de soporte documentado de tool calling, function calling ni razonamiento multi-paso (es un modelo ASR, no un LLM generativo).
-- No dispone de modo thinking, visión ni audio más allá de la transcripción.
-- Inferencia eficiente en CPU mediante faster-whisper con cuantización int8.
+- Transcripción de voz a texto en cantonés de Hong Kong, con salida en caracteres tradicionales y respeto por los caracteres coloquiales (喺、唔、嘅、佢、哋), que el modelo base tiende a sustituir por equivalentes en mandarín.
+- Reconocimiento de habla cantonesa leída y, con menor precisión, habla espontánea con muletillas y cambio de código.
+- Funcionamiento en CPU con cuantización int8 mediante faster-whisper, con un rendimiento aproximado de 0,4× tiempo real en un portátil.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo puramente ASR.
+- No dispone de modo de pensamiento, visión ni audio de salida; la entrada es audio y la salida es texto.
+- Soporte multilingüe limitado a yue y zh; no se ha entrenado para otros idiomas.
 
 ## Casos de uso
 
-- Subtitulado automático de vídeos en cantonés: el modelo transcribe audio de vlogs o contenido de YouTube en cantonés a texto tradicional de Hong Kong, adecuado para generar subtítulos con bajo coste computacional en CPU.
-- Transcripción de reuniones y entrevistas en Hong Kong: para audio de habla leída o semipreparada, el modelo ofrece un CER del 10,2%, suficiente para actas y resúmenes posteriores, aunque requiere dividir grabaciones largas con VAD.
-- Archivado y búsqueda de contenido audiovisual: convertir archivos de audio en cantonés a texto indexable permite búsqueda por palabras clave en bibliotecas de medios, con la ventaja de que el modelo cabe en 237 MB y corre en portátiles.
-- Aplicaciones de accesibilidad: generación de subtítulos en tiempo casi real (0,4× tiempo real en CPU) para personas con discapacidad auditiva en contextos de habla cantonesa.
-- Procesamiento por lotes en servidores sin GPU: al ser un modelo CTranslate2 int8 de 237 MB, se puede desplegar en contenedores ligeros o entornos edge para transcribir grandes volúmenes de audio sin infraestructura GPU.
-- Investigación lingüística del cantonés: el modelo preserva caracteres coloquiales que otros sistemas normalizan a mandarín, lo que facilita análisis de corpus orales en su forma escrita auténtica.
-- Preprocesamiento para pipelines de NLP en cantonés: las transcripciones generadas pueden alimentar sistemas de análisis de sentimiento, resumen o traducción específicos para yue.
+- Transcripción de contenido audiovisual en cantonés: subtitulado de vídeos, pódcast o entrevistas en cantonés de Hong Kong. El modelo genera texto en caracteres tradicionales con partículas coloquiales, lo que evita la corrección manual necesaria cuando Whisper base transcribe en mandarín.
+- Atención al cliente en call centers de Hong Kong: transcripción de llamadas grabadas en CPU con faster-whisper, dado que el modelo funciona a 0,4× tiempo real en un portátil y no requiere GPU para volúmenes moderados.
+- Archivado y búsqueda de audio histórico: digitalización de grabaciones en cantonés para indexación y búsqueda textual. La ventana de audio de 30 s de Whisper permite procesar ficheros largos por fragmentos.
+- Evaluación lingüística y corpus de investigación: generación de transcripciones para estudios sociolingüísticos del cantonés, aprovechando que el modelo respeta los caracteres coloquiales con una tasa de acierto aproximada del 93 %.
+- Integración en aplicaciones de notas de voz: transcripción local en dispositivos sin GPU mediante faster-whisper con `compute_type="int8"`, adecuada para apps de escritorio o móviles que priorizan privacidad.
+- Prototipado de asistentes de voz para cantonés: pipeline ASR + LLM + TTS donde este modelo actúa como primera etapa, con la advertencia de que el texto de salida no lleva puntuación y debe normalizarse antes de pasarlo a etapas posteriores.
+- Evaluación comparativa de sistemas ASR: referencia para medir la mejora de modelos de cantonés frente a Whisper zero-shot en el split de test de Common Voice.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados en la model card son los siguientes.
+CER (character error rate, menor es mejor). Texto normalizado antes de puntuar: puntuación eliminada, simplificado → tradicional de Hong Kong (OpenCC `s2hk`), variantes unificadas.
 
-Conjunto de validación (500 enunciados de la partición oficial dev):
+Conjunto de validación (500 enunciados del split oficial `dev`): 10,71 % CER (mejor checkpoint, paso 3.500).
 
-| Metrica | Valor |
-|---|---|
-| CER (mejor checkpoint, paso 3500) | 10,71% |
-
-Conjunto de test oficial completo (5.604 enunciados, 1.241 hablantes; faster-whisper, int8, beam size 5):
+Split oficial completo de `test` (5.604 enunciados, 1.241 hablantes; faster-whisper, int8, beam size 5):
 
 | Modelo | CER |
 |---|---|
-| whisper-tiny (zero-shot) | 58,8% |
-| whisper-base (zero-shot) | 47,3% |
-| whisper-small (zero-shot) | 37,0% |
-| whisper-small-cantonese-ct2 (este modelo) | 10,2% |
+| whisper-tiny (zero-shot) | 58,8 % |
+| whisper-base (zero-shot) | 47,3 % |
+| whisper-small (zero-shot) | 37,0 % |
+| Este modelo | 10,2 % |
 
-Conjunto fuera de dominio WSYue-ASR-eval (habla real: vlogs, noticias, conversación con muletillas y code-switching; 500 enunciados aleatorios fijos):
+Fuera de dominio: habla cantonesa real (WSYue-ASR-eval, conjunto corto — vlogs, noticias, conversación con muletillas y cambio de código; 500 enunciados aleatorios fijos; ambos lados convertidos a simplificado antes de puntuar):
 
 | Modelo | CER |
 |---|---|
-| whisper-small (zero-shot) | 42,2% |
-| whisper-small-cantonese-ct2 (este modelo) | 21,8% |
+| whisper-small (zero-shot) | 42,2 % |
+| Este modelo | 21,8 % |
+
+El modelo base zero-shot escribe los caracteres coloquiales como equivalentes en mandarín; el ajustado los acierta aproximadamente el 93 % de las veces.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no requiere GPU; el modelo en int8 ocupa 237 MB y funciona en CPU.
-- GPU recomendadas: no es necesario, pero puede ejecutarse en cualquier GPU con al menos 1 GB de VRAM (T4, RTX 3060, RTX 4090, A100, H100) usando faster-whisper con compute_type int8 o float16.
-- Cabe en cualquier GPU de consumo e incluso en Raspberry Pi o portátiles modestos.
-- Opciones de despliegue: faster-whisper (recomendado, es el formato nativo), CTranslate2 directamente; no se distribuye en formato GGUF ni está pensado para llama.cpp u Ollama (es un modelo ASR, no un LLM).
-- Latencia y throughput: aproximadamente 0,4× tiempo real en la CPU de un portátil según la model card; en GPU la latencia sería considerablemente menor, aunque no se publican cifras concretas.
+- VRAM estimada: no requiere GPU; en int8 ocupa 237 MB de pesos y puede ejecutarse en CPU con unos pocos GB de RAM.
+- GPU recomendadas: no necesarias; el entrenamiento se hizo en una NVIDIA T4 (Colab). Para inferencia en GPU, cualquier tarjeta con soporte CUDA y al menos 1–2 GB de VRAM es suficiente.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer (RTX 3060, RTX 4090, etc.), aunque el caso de uso principal es CPU.
+- Opciones de despliegue: faster-whisper (librería de referencia, con `device="cpu"` y `compute_type="int8"`), CTranslate2 directamente; el checkpoint original en safetensors puede servirse con transformers o convertirse a otros formatos.
+- Latencia y throughput: aproximadamente 0,4× tiempo real en CPU de portátil con int8 según la model card. No se publican cifras de throughput en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto audio | CER test CV zh-HK | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / audio | CER test (Common Voice zh-HK) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| whisper-small-cantonese-ct2 | 242 M | 30 s por segmento | 10,2% | Apache 2.0 | Hugging Face (CTranslate2) |
-| whisper-small (zero-shot) | 242 M | 30 s por segmento | 37,0% | MIT | Hugging Face |
-| whisper-base (zero-shot) | 74 M | 30 s por segmento | 47,3% | MIT | Hugging Face |
-| whisper-tiny (zero-shot) | 39 M | 30 s por segmento | 58,8% | MIT | Hugging Face |
+| whisper-small (zero-shot) | 242 M | Ventana de 30 s | 37,0 % | Apache 2.0 | Hugging Face (openai/whisper-small) |
+| whisper-base (zero-shot) | 74 M | Ventana de 30 s | 47,3 % | Apache 2.0 | Hugging Face (openai/whisper-base) |
+| whisper-tiny (zero-shot) | 39 M | Ventana de 30 s | 58,8 % | Apache 2.0 | Hugging Face (openai/whisper-tiny) |
+| Este modelo (whisper-small-cantonese-ct2) | 242 M | Ventana de 30 s | 10,2 % | Apache 2.0 | Hugging Face (Ming224/whisper-small-cantonese-ct2) |
 
-No se dispone de datos comparativos con otros ajustes finos de cantonés en la información proporcionada.
+Frente a los modelos zero-shot de la misma familia, este ajuste reduce el CER de 37,0 % a 10,2 % en el test oficial y de 42,2 % a 21,8 % en habla cantonesa real fuera de dominio. No se dispone de datos comparativos con otros modelos ASR específicos de cantonés en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente con habla leída y clips cortos (mediana de 3,7 s); el habla espontánea, el ruido de fondo y las grabaciones largas no están cubiertos. Se recomienda dividir el audio largo con VAD antes de transcribir.
-- Los errores restantes son mayoritariamente homófonos, especialmente en nombres propios y topónimos.
-- La salida no incluye puntuación, porque los objetivos de entrenamiento se normalizaron sin puntuación.
-- Los hablantes de Common Voice no están equilibrados por género ni edad; el rendimiento en grupos subrepresentados puede ser inferior.
-- El modelo base Whisper tiene sesgos conocidos derivados de sus datos de entrenamiento originales, que este ajuste fino no elimina.
-- Riesgo de alucinación en segmentos de audio ambiguos o silenciosos, comportamiento heredado de Whisper.
-- Aunque la licencia es Apache 2.0 y permite uso comercial, el modelo base whisper-small tiene licencia MIT; conviene verificar la compatibilidad en despliegues comerciales.
-- El token de idioma debe fijarse en `zh`; usar otro token degradará el rendimiento.
-- No es un modelo de propósito general: no soporta generación de texto libre, código ni razonamiento.
+- Entrenado solo con habla leída y corta (mediana de 3,7 s); la conversación espontánea, el ruido de fondo y las grabaciones largas no están cubiertas. El audio largo debe dividirse (por ejemplo, con un VAD) antes de transcribir.
+- El rendimiento en habla espontánea es claramente inferior al de habla leída: las partículas finales de frase (啊、啦、呢…) se omiten o se escriben de forma distinta.
+- La salida no incluye puntuación porque los objetivos de entrenamiento se normalizaron sin ella.
+- Los errores restantes son mayoritariamente homófonos, especialmente en nombres de lugares y nombres propios.
+- Los hablantes de Common Voice no están equilibrados por género ni edad; el rendimiento en grupos infrarrepresentados puede ser menor.
+- Debe invocarse con `language="zh"`; Whisper-small no tiene token de idioma cantonés.
+- Licencia Apache 2.0: permite uso comercial, pero se recomienda revisar las condiciones de los datos de entrenamiento (Common Voice CC0-1.0) y del modelo base.
+- Es un modelo de curso académico con 326 descargas y 0 likes; no hay garantía de mantenimiento ni de soporte.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Ming224/whisper-small-cantonese-ct2
-- Modelo original sin convertir: https://huggingface.co/Ming224/whisper-small-cantonese
-- Modelo base: https://huggingface.co/openai/whisper-small
-- faster-whisper (repositorio): https://github.com/SYSTRAN/faster-whisper
-- Dataset de evaluación WSYue-ASR-eval: https://huggingface.co/datasets/ASLP-lab/WSYue-ASR-eval
+- Modelo base ajustado (sin convertir a CTranslate2): https://huggingface.co/Ming224/whisper-small-cantonese
+- Modelo base original: https://huggingface.co/openai/whisper-small
+- faster-whisper: https://github.com/SYSTRAN/faster-whisper
+- Dataset WSYue-ASR-eval: https://huggingface.co/datasets/ASLP-lab/WSYue-ASR-eval
 - Mozilla Common Voice: https://commonvoice.mozilla.org/

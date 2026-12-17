@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "hucarpent/tinystories-llm",
+  "slug": "hucarpent-tinystories-llm",
+  "author": "hucarpent",
+  "url": "https://huggingface.co/hucarpent/tinystories-llm",
+  "created_at": "2026-12-17T05:00:36.000Z",
+  "updated_at": "2026-12-17T05:27:06.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "tinystories",
+    "from-scratch",
+    "small-language-model",
+    "text-generation",
+    "en",
+    "dataset:roneneldan/TinyStories",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 34628096,
+  "parameters_human": "34.6M",
+  "storage_bytes": 138522256,
+  "storage_human": "139 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

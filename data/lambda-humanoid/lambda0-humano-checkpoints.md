@@ -2,79 +2,78 @@
 
 ## Resumen
 
-λ₀ HUMANO Checkpoints es una colección de puntos de control (checkpoints) de robótica para el benchmark HUMANO, desarrollada por el usuario lambda-humanoid y publicada bajo licencia Apache 2.0. Se trata del modelo λ₀ de 2B parámetros, inicializado desde el checkpoint de mid-training [`lambda0-midtrain-100k`](https://huggingface.co/lambda-humanoid/lambda0-midtrain-100k) y ajustado de forma independiente para cada suite del benchmark mediante aprendizaje por imitación (velocity prediction) sobre demostraciones in-distribution.
+λ₀ HUMANO Checkpoints es una colección de ocho checkpoints de inferencia publicados por lambda-humanoid para el benchmark HUMANO de robótica humanoide, centrados en tareas de loco-manipulación. Cada checkpoint corresponde a una suite independiente del benchmark (Basic, Advanced, Movement, Object, Goal, Condition, Spatial y Long) y se ha obtenido mediante post-entrenamiento a partir del checkpoint de mid-training Stage-II `lambda-humanoid/lambda0-midtrain-100k`.
 
-El modelo resuelve el problema de la loco-manipulación en robótica humanoide: dado un estado propioceptivo de 46 dimensiones y una instrucción, genera una acción de 78 dimensiones bajo el contrato `robot_sonic_dex3`. Es relevante ahora porque el benchmark HUMANO agrupa tareas de manipulación y locomoción con distintos niveles de dificultad, y esta colección ofrece checkpoints autocontenidos listos para inferencia por suite, lo que facilita la evaluación reproducible de políticas robóticas.
+El modelo base λ₀ tiene 2B parámetros y utiliza un backbone VLM Qwen3.5 que permanece congelado durante el ajuste fino por suite. El entrenamiento emplea 20.000 pasos de optimización con batch global de 128, predicción de velocidad y un contrato de acción y propiocepción `robot_sonic_dex3` de 46 dimensiones de propiocepción y 78 dimensiones de acción. El repositorio ocupa 76,5 GB y se distribuye bajo licencia Apache 2.0.
 
-Cada subdirectorio de suite incluye pesos en safetensors, configuración, tokenizador, plantilla de chat y un bundle de datos con estadísticas de normalización calculadas estrictamente sobre el split de entrenamiento de esa suite. El repositorio ocupa 14,4 GB y no registra descargas ni likes en el momento de la consulta.
+Su relevancia actual radica en que proporciona checkpoints autocontenidos listos para inferencia en un pipeline de robótica concreto, con estadísticas de normalización por suite (`q01/q99`) calculadas estrictamente sobre el split de entrenamiento de cada suite, lo que facilita la reproducibilidad y la evaluación comparativa en tareas de manipulación con humanoides.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de política robótica λ₀, 2B parámetros, predicción de velocidad) |
-| Parametros totales | 2B (según nomenclatura λ₀ (2B)) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Backbone VLM Qwen3.5 congelado con cabeza de predicción de velocidad para robótica |
+| Parametros totales | 2B (modelo λ₀) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura concreta no se detalla en la información disponible; la model card describe el modelo como λ₀ de 2B parámetros y especifica que los checkpoints se inicializan desde el checkpoint de mid-training de etapa II `lambda0-midtrain-100k` y se ajustan de forma independiente por suite con 20.000 pasos de optimización, batch global de 512 y predicción de velocidad. El contrato de entrada/salida es `robot_sonic_dex3`: 46 dimensiones de estado propioceptivo y 78 dimensiones de acción, con `id=5`.
+Los checkpoints parten del modelo λ₀ de 2B parámetros inicializado desde `lambda-humanoid/lambda0-midtrain-100k` (Stage-II mid-training). Sobre esa base se realiza un post-entrenamiento independiente por cada suite del benchmark HUMANO, manteniendo el backbone VLM Qwen3.5 congelado (`--freeze_vlm`). El objetivo de entrenamiento es predicción de velocidad, con 20.000 pasos de optimización y batch global de 128 en todas las suites.
 
-El ajuste se realiza sobre demostraciones in-distribution de cada suite. El bundle de datos incluye estadísticas de normalización `q01/q99` calculadas estrictamente sobre el split de entrenamiento de la suite correspondiente, con protección de escala (`scale=1.0`) en las dimensiones constantes del pulgar 64 y 71. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO.
+El contrato de observación y acción es `robot_sonic_dex3` (identificador 5), con 46 dimensiones de propiocepción y 78 dimensiones de acción. Cada subdirectorio de suite incluye `model.safetensors`, `config.json`, `processor_config.json`, `tokenizer.json`, `tokenizer_config.json`, `chat_template.jinja` y un `data_bundle` con `manifest.json` y estadísticas de normalización `q01/q99` calculadas solo sobre el split de entrenamiento de esa suite, con protección `scale=1.0` en las dimensiones constantes del pulgar (64 y 71).
 
 ## Capacidades
 
-- Generación de acciones de loco-manipulación para robots humanoides bajo el contrato `robot_sonic_dex3` (46D estado / 78D acción).
-- Políticas ajustadas por suite del benchmark HUMANO: Basic, Advanced y Movement disponibles; Object, Goal, Condition, Spatial y Long en progreso o en cola.
-- Inferencia autocontenida: cada subdirectorio incluye pesos, configuración, tokenizador, plantilla de chat y estadísticas de normalización.
-- Normalización por suite con cuantiles `q01/q99` calculados sobre el split de entrenamiento.
-- Soporte de instrucciones mediante plantilla de chat (`chat_template.jinja`).
-- Tool calling: no disponible.
-- Capacidades multilingües: no disponibles.
-- Capacidades especiales (visión, audio, thinking mode): no disponibles.
+- Generación de acciones de loco-manipulación para robots humanoides en el espacio de acción `robot_sonic_dex3` (78D) a partir de observaciones propioceptivas de 46D.
+- Ejecución de políticas especializadas por suite: Basic, Advanced, Movement, Object, Goal, Condition, Spatial y Long.
+- Procesamiento multimodal mediante el backbone VLM Qwen3.5 congelado (tokenizador y processor incluidos por checkpoint).
+- Inferencia autocontenida por suite, con normalización específica calculada sobre el split de entrenamiento correspondiente.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni soporte multilingüe en la información disponible.
 
 ## Casos de uso
 
-- Evaluación reproducible en el benchmark HUMANO: cargar el checkpoint de la suite `basic/` y ejecutar la política sobre las demostraciones de evaluación para obtener métricas comparables entre métodos.
-- Investigación en loco-manipulación humanoide: usar los checkpoints por suite para estudiar cómo el ajuste in-distribution afecta al rendimiento en tareas de locomoción frente a manipulación.
-- Desarrollo de pipelines de robótica con contrato estandarizado: integrar el modelo en un bucle de control que consuma el estado propioceptivo de 46D y emita acciones de 78D bajo `robot_sonic_dex3`.
-- Fine-tuning sobre datos propios: partir del checkpoint de mid-training `lambda0-midtrain-100k` o de los checkpoints por suite y ajustar con nuevas demostraciones manteniendo el contrato de estado/acción.
-- Reproducción de experimentos: descargar únicamente la suite necesaria con `hf download ... --include "basic/*"` para reducir el consumo de disco frente a los 14,4 GB del repositorio completo.
-- Análisis de normalización: reutilizar el `data_bundle/stats/*.json` de cada suite para auditar la distribución de estados y acciones y detectar dimensiones constantes (pulgar 64 y 71) con protección de escala.
+- Evaluación reproducible en el benchmark HUMANO: cargar cada checkpoint de suite y ejecutar la política sobre el split de test correspondiente, aprovechando las estadísticas `q01/q99` incluidas para normalizar observaciones de forma consistente.
+- Manipulación de objetos con humanoides: usar el checkpoint `object/` para políticas entrenadas específicamente en tareas de interacción con objetos dentro del contrato `robot_sonic_dex3`.
+- Navegación y desplazamiento: emplear el checkpoint `movement/` para tareas de locomoción del humanoide con observaciones propioceptivas de 46D.
+- Tareas de razonamiento espacial: aplicar el checkpoint `spatial/` en escenarios que requieren localización y relación espacial entre el robot y el entorno.
+- Tareas de larga duración: utilizar el checkpoint `long/` para episodios extendidos donde la política debe mantener coherencia a lo largo de múltiples pasos.
+- Investigación en post-entrenamiento robótico: partir de estos checkpoints como referencia para comparar estrategias de ajuste fino con backbone VLM congelado frente a ajuste completo.
+- Integración en pipelines de simulación: desplegar los checkpoints en entornos simulados compatibles con el contrato de acción `robot_sonic_dex3` para validar políticas antes de transferencia a hardware.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamaño del repositorio (14,4 GB) incluye varios checkpoints de 2B parámetros en safetensors; en precisión de 16 bits un checkpoint de 2B ocupa aproximadamente 4 GB, pero no se confirma el formato de precisión.
-- GPU recomendadas: no disponibles.
+- El repositorio completo ocupa 76,5 GB, repartido entre ocho checkpoints de suite; cada suite se puede descargar de forma independiente con `--include "<suite>/*"`.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; depende del tamaño efectivo del checkpoint por suite y del backbone VLM Qwen3.5.
+- GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponibles (no se mencionan vLLM, llama.cpp, Ollama ni TGI; el pipeline declarado es `robotics`).
-- Latencia y throughput: no disponibles.
+- Opciones de despliegue: no se documentan frameworks específicos (vLLM, llama.cpp, Ollama, TGI) en la información disponible; los checkpoints incluyen `config.json`, `processor_config.json` y tokenizador para carga estándar con bibliotecas de Hugging Face.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de loco-manipulación humanoide ni datos de rendimiento que permitan una comparación rigurosa.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (políticas de loco-manipulación para humanoides con backbone VLM).
 
 ## Limitaciones y advertencias
 
-- Cobertura incompleta del benchmark: solo las suites Basic, Advanced y Movement están entrenadas con 20.000 pasos; Object está en progreso y Goal, Condition, Spatial y Long están en cola.
-- Cada checkpoint está ajustado de forma independiente sobre su suite; no se garantiza generalización cruzada entre suites.
-- Las estadísticas de normalización están calculadas estrictamente sobre el split de entrenamiento de cada suite, por lo que su uso fuera de esa distribución puede degradar el rendimiento.
-- No se documentan sesgos, riesgo de alucinación ni limitaciones idiomáticas en la información disponible.
-- Licencia Apache 2.0: permite uso comercial, pero no se detallan restricciones adicionales ni condiciones de atribución específicas más allá de las de la licencia.
-- El repositorio no registra descargas ni likes, y los checkpoints se publicaron en diciembre de 2026; no hay evidencia de validación externa.
-- No se especifican requisitos de seguridad física para el despliegue en robots reales; el uso en hardware físico requiere validación propia.
+- Cada checkpoint está especializado en una única suite del benchmark HUMANO; no se debe esperar generalización entre suites sin evaluación previa.
+- El backbone VLM Qwen3.5 está congelado durante el post-entrenamiento, por lo que las capacidades lingüísticas y visuales del modelo no se han adaptado específicamente a las tareas robóticas.
+- Las estadísticas de normalización `q01/q99` están calculadas sobre el split de entrenamiento de cada suite; aplicarlas fuera de esa distribución puede degradar el rendimiento.
+- El contrato de acción y propiocepción está fijado a `robot_sonic_dex3` (46D/78D); no es directamente transferible a otras morfologías o espacios de acción sin reentrenamiento.
+- No se documentan sesgos, tasas de alucinación ni comportamiento fuera de distribución en la información disponible.
+- La licencia Apache 2.0 permite uso comercial, pero no se detallan restricciones adicionales específicas del proyecto.
+- No se proporcionan datos de latencia, throughput ni requisitos de hardware verificados para producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/lambda-humanoid/lambda0-humano-checkpoints
 - Checkpoint de mid-training: https://huggingface.co/lambda-humanoid/lambda0-midtrain-100k
-- Benchmark HUMANO: https://github.com/Symbiosis-Robotics/HUMANO
+- Benchmark HUMANO (repositorio): https://github.com/Symbiosis-Robotics/HUMANO

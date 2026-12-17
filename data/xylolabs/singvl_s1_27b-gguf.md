@@ -2,59 +2,61 @@
 
 ## Resumen
 
-SingVL S1 27B GGUF es la versión cuantizada del modelo multimodal SingVL S1 27B desarrollado por inclusionAI, publicada por Xylolabs. El modelo original se construye sobre Qwen3.5-27B y se presenta como un "modelo de decisión" multimodal: no genera texto libre, sino que responde preguntas con nombre sobre texto o JSON y hasta cuatro imágenes, puntuando etiquetas candidatas en la última posición de entrada. Esta ficha cubre la distribución GGUF, pensada para su uso con llama.cpp y con un proyector visual separado.
-
-La relevancia de esta versión radica en que permite ejecutar un modelo multimodal de 27B en hardware de consumo mediante cuantizaciones Q4_K_M, Q6_K y Q8_0, con un proyector de visión F16 o Q8_0 independiente. Xylolabs publica además una matriz de importancia (imatrix) y métricas de fidelidad frente al decodificador BF16 original, lo que facilita evaluar la pérdida de precisión antes de desplegar.
-
-El modelo soporta tres modos de decisión (Choice, Noul y Score), lo que lo orienta a tareas de clasificación, verificación de proposiciones y puntuación graduada sobre entradas multimodales. La licencia Apache 2.0 del modelo base se mantiene en esta distribución.
+SingVL S1 27B es un modelo multimodal de decision construido sobre Qwen3.5-27B por inclusionAI. A diferencia de un modelo generativo convencional, responde preguntas con nombre sobre texto o JSON y hasta cuatro imagenes, puntuando etiquetas candidatas en la ultima posicion de entrada. Ofrece tres modos de operacion: Choice (selecciona una opcion y devuelve probabilidad por candidato), Noul (probabilidad de que una proposicion si/no sea cierta) y Score (puntuacion en 2-10 niveles ordenados). La version aqui descrita es la cuantizacion GGUF publicada por Xylolabs, orientada a llama.cpp y con el proyector de vision en F16. Es relevante porque permite ejecutar un modelo multimodal de 27B en GPU de consumo (24 GB con Q4_K_M) manteniendo alta fidelidad respecto al BF16 original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (decodificador Qwen3.5-27B con atención bidireccional completa y Gated DeltaNet causal) + proyector visual |
+| Arquitectura | Transformer multimodal basado en Qwen3.5-27B, con atencion bidireccional completa y causal Gated DeltaNet (GDN) |
 | Parametros totales | 26.895.998.464 (~26,9B) |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | 32K en la mayoría de configuraciones de hardware; 16K en RTX 4090/3090 con Q4_K_M; 65.536 tokens de prompt máximo en evaluación de texto (modelo original) |
-| Tipos de cuantizacion | Q4_K_M, Q6_K, Q8_0 (decodificador); F16 y Q8_0 (proyector visual) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 16K con Q4_K_M en 24 GB; 32K con Q6_K en 32 GB y Q8_0 en 48 GB (segun tabla de hardware del autor); evaluacion publica con prompts de hasta 65.536 tokens en texto y 10.000 en vision |
+| Tipos de cuantizacion | Q4_K_M, Q6_K, Q8_0 (decoder); proyector de vision F16 y Q8_0; fichero imatrix |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
-| Tamano del repo | 69,1 GB |
-| Tamano de ficheros | Q4_K_M: 16,817 GB; Q6_K: 22,083 GB; Q8_0: 28,596 GB; mmproj F16: 0,928 GB; mmproj Q8_0: 0,626 GB; imatrix: 27,341 MB |
-| Version minima de llama.cpp | b7990 |
+| Formato de pesos | GGUF (llama.cpp), con sidecar mmproj para vision |
 
 ## Arquitectura y entrenamiento
 
-El modelo base SingVL S1 27B se construye sobre Qwen3.5-27B y combina atención bidireccional completa con Gated DeltaNet (GDN) causal. Cada pregunta se codifica como un prompt completo y el modelo puntúa las etiquetas candidatas en la última posición de entrada. El modo de decisión se articula en tres variantes: Choice (selecciona una opción y devuelve probabilidad por candidato), Noul (probabilidad de que una proposición sí/no sea verdadera) y Score (puntuación sobre 2-10 niveles ordenados de menor a mayor, devolviendo probabilidad por nivel y nivel esperado indexado desde cero).
+El modelo se construye sobre Qwen3.5-27B e incorpora un proyector de vision que permite procesar hasta cuatro imagenes junto con texto o JSON. Cada pregunta se codifica como un prompt completo y el modelo puntua las etiquetas candidatas en la ultima posicion de entrada, combinando atencion bidireccional completa con Gated DeltaNet causal. La evaluacion publica del indice de decision se realizo con adaptador Scheme1 v2, BF16 SDPA, una pasada forward por pregunta, orden de candidatos original y temperatura 1.
 
-La distribución GGUF cuantiza el decodificador y mantiene un proyector visual en F16 (o Q8_0), con el componente MTP omitido. El Decision Index requiere el checkpoint original y su código de inferencia. Xylolabs publica una imatrix generada para mejorar la cuantización y métricas de fidelidad frente al decodificador BF16. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron RLHF o DPO.
+La cuantizacion GGUF de Xylolabs omite el modulo MTP y no incluye el Decision Index, que requiere el checkpoint original y su codigo de inferencia. Se proporciona un fichero imatrix (27,341 MB) para mejorar la calibracion de las cuantizaciones. Los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF/DPO) no estan disponibles en la informacion proporcionada.
 
 ## Capacidades
 
-- Respuesta a preguntas con nombre sobre texto o JSON y hasta cuatro imágenes.
-- Modo Choice: selección de una opción entre candidatas con probabilidad por etiqueta.
-- Modo Noul: verificación de proposiciones sí/no con probabilidad de veracidad.
-- Modo Score: puntuación graduada en 2-10 niveles con nivel esperado.
-- Procesamiento multimodal imagen-texto (image-text-to-text) con proyector visual separado.
-- Inferencia sobre texto y JSON estructurado.
-- Evaluación con prompts de hasta 65.536 tokens en texto y hasta 10.000 en visión (modelo original).
-- Soporte de llama.cpp para entrada de texto e imagen (llama-mtmd-cli).
-- No se documentan capacidades de tool calling, agentes multi-paso, audio ni modo thinking en la información disponible.
+- Puntuacion de etiquetas candidatas en tres modos: Choice (seleccion con probabilidad por opcion), Noul (probabilidad de proposicion si/no) y Score (2-10 niveles ordenados con nivel esperado).
+- Procesamiento multimodal: texto, JSON y hasta cuatro imagenes por consulta.
+- Razonamiento sobre texto con benchmarks de conocimiento (MMLU 89,80; GPQA Diamond 64,29; ARC-Challenge 97,35).
+- Capacidades de tool calling y seleccion de herramientas (BFCL 97,40; ToolRet 73,01; API-Bank 86,81).
+- Comprension visual: CV-Bench 90,09; BLINK 89,18; RealWorldQA 88,62; CharXiv 88,91; InfographicVQA 99,18; Mind2Web 95,68; Winoground 95,50.
+- Extraccion de informacion de documentos (KIE CORD+FUNSD 96,47).
+- Moderacion de contenido (Hateful Memes 85,08).
+- Clasificacion de intenciones y enrutamiento (BANKING77 94,79; CLINC150+OOS 96,93; RouterBench 79,64).
+- Razonamiento multimodal avanzado limitado (MMMU-Pro vision 61,39; R-Bench-M 63,16).
+- No se documentan capacidades de generacion de texto libre, codigo generativo, audio ni thinking mode en la informacion disponible.
 
 ## Casos de uso
 
-- Clasificación de documentos con etiquetas candidatas: usar el modo Choice para asignar categorías a textos o JSON, aprovechando la devolución de probabilidad por candidato para umbralizar decisiones.
-- Verificación de afirmaciones en pipelines de control de calidad: el modo Noul devuelve la probabilidad de que una proposición sea verdadera, útil para filtrar contenido dudoso antes de publicarlo.
-- Puntuación graduada de reseñas o contenido: el modo Score permite ordenar entradas en 2-10 niveles y obtener el nivel esperado, adecuado para sistemas de ranking o moderación.
-- Análisis de imágenes con hasta cuatro entradas: el proyector visual F16 permite responder preguntas sobre imágenes en tareas de inspección, etiquetado o descripción guiada.
-- Despliegue en estación de trabajo con GPU de consumo: la cuantización Q4_K_M (16,817 GB) cabe en una RTX 4090 o RTX 3090 de 24 GB con contexto de 16K, lo que permite prototipar sin infraestructura de centro de datos.
-- Evaluación de modelos de decisión en investigación: la disponibilidad de imatrix y métricas de fidelidad (KL y top-1 frente a BF16) permite medir el impacto de la cuantización en experimentos reproducibles.
-- Procesamiento por lotes en servidores con H100 o B200: la Q8_0 (28,596 GB) con proyector F16 se ejecuta en una sola GPU de 80 GB o superior con contexto de 32K, adecuada para volúmenes altos de peticiones de decisión.
+- Enrutamiento de consultas en produccion: usar el modo Choice para clasificar cada peticion entre un conjunto de modelos o herramientas candidatas; RouterBench 79,64 y BFCL 97,40 respaldan su uso como clasificador de intencion y selector de funcion.
+- Atencion al cliente automatizada: clasificar intenciones con BANKING77 (94,79 macro-F1) y CLINC150+OOS (96,93) para dirigir conversaciones multi-turno al flujo adecuado.
+- Extraccion de datos de documentos: procesar facturas, formularios y recibos con KIE (96,47) y hasta cuatro imagenes por consulta, devolviendo etiquetas estructuradas con probabilidad.
+- Moderacion de contenido multimodal: detectar memes ofensivos con Hateful Memes (85,08) combinando texto e imagen en una sola pasada.
+- Evaluacion de calidad y scoring: usar el modo Score (2-10 niveles) para puntuar respuestas, articulos o productos con nivel esperado y distribucion de probabilidad.
+- Verificacion de afirmaciones: aplicar el modo Noul para comprobar proposiciones si/no sobre contratos (ContractNLI 86,67) o inferencia natural (ANLI 81,98).
+- Analisis de interfaces y paginas web: Mind2Web (95,68) permite evaluar capturas de interfaz para tareas de agentes web.
+- Comprension de infografias y graficos: InfographicVQA (99,18) y CharXiv (88,91) para extraer datos de visualizaciones complejas.
 
 ## Benchmarks y rendimiento
 
-Métricas de fidelidad de las cuantizaciones frente al decodificador BF16 (media de WikiText-2, chat y held-out, con llama.cpp estándar):
+Indice publico de decision (Decision Index 0.3):
+
+| Panel | Indice publico | Peticiones completadas | Errores de inferencia |
+|---|---:|---:|---:|
+| Texto | 74,50 | 140.178 | 0 |
+| Vision | 84,496 | 12.210 | 0 |
+
+Fidelidad de las cuantizaciones GGUF frente al decoder BF16 (media de WikiText-2, chat y held-out):
 
 | Cuantizacion | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 | Answer check |
 |---|---:|---:|---:|---:|---:|---:|---:|---|
@@ -62,54 +64,64 @@ Métricas de fidelidad de las cuantizaciones frente al decodificador BF16 (media
 | Q6_K | 22,083 GB | 0,011689 | 97,436% | 0,003349 | 97,775% | 0,002990 | 98,137% | 2/2 |
 | Q8_0 | 28,596 GB | 0,007702 | 98,490% | 0,001606 | 98,716% | 0,001278 | 98,843% | 2/2 |
 
-Public Decision Index 0.3 del modelo original (adaptador Scheme1 v2, BF16 SDPA, una pasada por pregunta, temperatura 1):
+Resultados destacados por benchmark (metrica original / skill):
 
-| Panel | Public Index | Peticiones completadas | Errores de inferencia |
-|---|---:|---:|---:|
-| Texto | 74,50 | 140.178 | 0 |
-| Visión | 84,496 | 12.210 | 0 |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Benchmark | Raw | Skill |
+|---|---:|---:|
+| BFCL | 97,40 | 96,49 |
+| API-Bank | 86,81 | 86,56 |
+| BANKING77 | 94,79 | 94,72 |
+| CLINC150+OOS | 96,93 | 96,91 |
+| ContractNLI | 86,67 | 80,72 |
+| MMLU | 89,80 | 86,40 |
+| GPQA Diamond | 64,29 | 52,38 |
+| ARC-Challenge | 97,35 | 96,47 |
+| HellaSwag | 98,48 | 97,97 |
+| WinoGrande | 95,74 | 91,48 |
+| MuSR | 95,08 | 92,18 |
+| CV-Bench | 90,09 | 83,65 |
+| BLINK | 89,18 | 83,25 |
+| RealWorldQA | 88,62 | 81,41 |
+| InfographicVQA | 99,18 | 98,91 |
+| Mind2Web | 95,68 | 94,24 |
+| MMMU-Pro vision | 61,39 | 55,71 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: Q4_K_M 16,817 GB + proyector F16 0,928 GB; Q6_K 22,083 GB + 0,928 GB; Q8_0 28,596 GB + 0,928 GB.
-- RTX 4090 / RTX 3090 (24 GB): Q4_K_M + mmproj F16, contexto 16K.
-- RTX 5090 (32 GB): Q6_K + mmproj F16, contexto 32K.
-- RTX 6000 Ada o 2 x 24 GB (48 GB): Q8_0 + mmproj F16, contexto 32K.
-- H100 (80 GB): Q8_0 + mmproj F16, contexto 32K.
-- RTX PRO 6000 Blackwell (96 GB), DGX Spark (128 GB unificada), Mac Studio M5 Max (128 GB unificada), GPU única de 141 GB, B200 (192 GB), Mac Studio M5 Ultra (256 GB y 512 GB unificadas), B300 (288 GB): Q8_0 + mmproj F16, contexto 32K.
-- Cabe en GPU de consumo: sí, con Q4_K_M en 24 GB y Q6_K en 32 GB.
-- Opciones de despliegue: llama.cpp (b7990 o superior) mediante llama-cli para texto y llama-mtmd-cli para imagen; endpoints compatibles según los tags del Hub.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: 24 GB para Q4_K_M (16,817 GB) + proyector F16 (0,928 GB) con contexto de 16K; 32 GB para Q6_K (22,083 GB) + proyector F16 con 32K; 48 GB para Q8_0 (28,596 GB) + proyector F16 con 32K.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX A6000 para Q8_0; RTX 4090 (24 GB) o RTX 3090 para Q4_K_M.
+- Cabe en GPU de consumo: si, con Q4_K_M en 24 GB (RTX 4090, RTX 3090, RTX 4080 Super con margen ajustado).
+- Despliegue: llama.cpp b7990 o superior (llama-cli para texto, llama-mtmd-cli con mmproj para imagen); compatible con endpoints GGUF.
+- Latencia y throughput: no disponible en la informacion proporcionada.
+- Sidecars: mmproj-SingVL_S1_27B-Q8_0.gguf (0,626 GB) e imatrix (27,341 MB).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SingVL S1 27B (GGUF) | ~26,9B | 32K (16K en Q4_K_M/24 GB) | Multimodal de decisión | Apache 2.0 | GGUF en Hugging Face |
-| Qwen3.5-27B (base) | 27B | no disponible | LLM de texto | no disponible | no disponible |
-| Alternativas multimodales de ~27B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| SingVL S1 27B (GGUF) | ~26,9B | 16K-32K segun cuantizacion | Decision multimodal (Choice/Noul/Score) | Apache 2.0 | GGUF en Hugging Face |
+| inclusionAI/SingVL_S1_27B | ~26,9B | hasta 65.536 tokens en texto | Decision multimodal, checkpoint BF16 original | Apache 2.0 | Hugging Face |
+| Modelos Qwen3.5-27B base | ~27B | no disponible | Generacion de texto | no disponible | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos con modelos de la misma categoría en la información proporcionada.
+No se dispone de datos de benchmarks de modelos comparables en la informacion proporcionada; la comparativa se limita a aspecto, contexto y licencia.
 
 ## Limitaciones y advertencias
 
-- El modelo no es un generador de texto libre: está diseñado para responder preguntas con nombre y puntuar etiquetas candidatas, lo que limita su uso en tareas generativas abiertas.
-- El Decision Index requiere el checkpoint original y su código de inferencia; la distribución GGUF no lo incluye de forma autónoma.
-- El componente MTP está omitido en esta cuantización.
-- La cuantización Q4_K_M reduce la fidelidad frente a BF16 (top-1 del 93,6-95,3% según conjunto), lo que puede afectar a decisiones sensibles.
-- El contexto se reduce a 16K en configuraciones de 24 GB con Q4_K_M.
-- No se documentan idiomas soportados; el rendimiento multilingüe es desconocido.
-- No se dispone de información sobre sesgos, tasas de alucinación ni limitaciones específicas de idioma.
-- Licencia Apache 2.0: permite uso comercial con atribución y conservación del NOTICE.
-- La fecha de creación del repositorio (2026-12-04) y la versión mínima de llama.cpp (b7990) deben verificarse antes de desplegar en producción.
+- El modelo es un clasificador/puntuador de etiquetas candidatas, no un generador de texto libre: no debe usarse como chatbot generativo.
+- La cuantizacion GGUF omite el modulo MTP y no incluye el Decision Index, que requiere el checkpoint original y su codigo de inferencia.
+- Requiere llama.cpp b7990 o superior; versiones anteriores no soportan la entrada de imagen.
+- La evaluacion publica uso temperatura 1 y una unica pasada forward por pregunta; el comportamiento puede variar con otras configuraciones.
+- El contexto maximo depende de la cuantizacion y la VRAM disponible (16K con Q4_K_M en 24 GB).
+- Sesgos conocidos: no documentados en la informacion disponible; los resultados en Hateful Memes (85,08) sugieren margen de mejora en moderacion.
+- Riesgo de alucinacion: no aplica de forma directa por ser un modelo de puntuacion, pero la calibracion de probabilidades puede degradarse en dominios fuera de distribucion.
+- Idiomas soportados no documentados; no se garantiza cobertura multilingue.
+- Licencia Apache 2.0 permite uso comercial con atribucion; las modificaciones deben documentarse en NOTICE.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/Xylolabs/SingVL_S1_27B-GGUF
+- Hugging Face (GGUF): https://huggingface.co/Xylolabs/SingVL_S1_27B-GGUF
 - Modelo base: https://huggingface.co/inclusionAI/SingVL_S1_27B
-- Model card del base (fijado): https://huggingface.co/inclusionAI/SingVL_S1_27B/blob/d8282123fdb9a345767477a676bd1e53faded594/README.md
-- Código de inferencia del base: https://huggingface.co/inclusionAI/SingVL_S1_27B/tree/d8282123fdb9a345767477a676bd1e53faded594/inference
-- Release de llama.cpp b7990: https://github.com/ggml-org/llama.cpp/releases/tag/b7990
-- Repositorio Xylolabs tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Model card original fijada: https://huggingface.co/inclusionAI/SingVL_S1_27B/blob/d8282123fdb9a345767477a676bd1e53faded594/README.md
+- Codigo de inferencia original: https://huggingface.co/inclusionAI/SingVL_S1_27B/tree/d8282123fdb9a345767477a676bd1e53faded594/inference
+- llama.cpp b7990: https://github.com/ggml-org/llama.cpp/releases/tag/b7990
+- Repositorio Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq

@@ -5,7 +5,7 @@
   "author": "Tileward-Inc",
   "url": "https://huggingface.co/Tileward-Inc/Tileward-Qwen4-35B-A3B-TWFP4",
   "created_at": "2026-12-11T17:32:02.000Z",
-  "updated_at": "2026-12-11T17:32:03.000Z",
+  "updated_at": "2026-12-17T04:34:27.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

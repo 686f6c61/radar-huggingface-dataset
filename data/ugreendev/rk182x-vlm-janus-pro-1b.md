@@ -2,54 +2,53 @@
 
 ## Resumen
 
-RK182X-VLM-Janus-Pro-1B es una conversión al formato RKNN del modelo multimodal Janus-Pro-1B de DeepSeek, publicada por UGREENDEV para su ejecución sobre el acelerador NPU Rockchip RK1828. No se trata de un modelo nuevo ni de un reentrenamiento: es un artefacto derivado y cuantizado (w4a16) pensado para desplegar visión-lenguaje en hardware embebido de bajo consumo, no en GPUs convencionales. El paquete incluye únicamente los componentes de comprensión de imagen y generación de texto; los módulos de generación de imágenes del Janus-Pro original no están presentes.
+UGREENDEV/RK182X-VLM-Janus-Pro-1B es una conversión a formato RKNN del modelo multimodal deepseek-ai/Janus-Pro-1B, publicada por UGREENDEV para su despliegue en el chip NPU RK1828 (familia RK182X). El modelo original Janus-Pro-1B es un transformer multimodal de aproximadamente 1.000 millones de parámetros que unifica comprensión de imagen y texto; esta versión cuantizada conserva las capacidades de entendimiento de imagen y generación de texto, pero elimina los componentes de generación de imágenes.
 
-El modelo hereda la arquitectura del Janus-Pro-1B de DeepSeek, un transformer multimodal de aproximadamente mil millones de parámetros que desacopla la codificación visual para comprensión y para generación mediante dos cabezas separadas. En esta conversión, la resolución de entrada de visión queda fijada en 384x384 y el contexto del LLM en 15 872 tokens, con KVCache en fp16 y cuantización w4a16 tanto en la torre de visión como en el LLM, ejecutándose sobre 8 núcleos NPU.
+La relevancia de esta ficha radica en que permite ejecutar un VLM de 1B en hardware de borde (edge) con NPU dedicada, usando cuantización w4a16 (pesos de 4 bits, activaciones de 16 bits) y una ventana de contexto de 15.872 tokens con KVCache en fp16. El repositorio ocupa 1,5 GB e incluye una única configuración: resolución de visión 384x384, 8 núcleos NPU para visión y 8 para el LLM, y runtime RKNN v1.1.0.
 
-Su relevancia es acotada pero específica: cubre el nicho de VLM desplegables en placas Rockchip RK1828 con el runtime RKNN v1.1.0, un escenario típico de dispositivos de borde, cámaras inteligentes o equipos industriales donde no hay GPU disponible. Para cualquier otro entorno de inferencia (vLLM, llama.cpp, GPU de datacenter) este repositorio no es la vía adecuada y conviene acudir a los pesos originales de Janus-Pro-1B.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (VLM), derivado de deepseek-ai/Janus-Pro-1B |
-| Parámetros totales | ~1B (heredados del modelo base Janus-Pro-1B) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 15 872 tokens (15.5k) para el LLM |
-| Tipos de cuantización | w4a16 (visión y LLM); KVCache en fp16 |
-| Idiomas soportados | no disponible |
-| Licencia | DeepSeek Model License (etiquetada como "other") |
-| Formato de pesos | RKNN (runtime v1.1.0); repositorio con GGUF y rknn entre las etiquetas |
-| Resolución de visión | 384x384 |
-| Núcleos NPU | 8 (visión) + 8 (LLM) |
-| Chip soportado | Rockchip RK1828 |
-| Versión de runtime | RKNN Runtime v1.1.0 |
-| Tamaño del repositorio | 1.5 GB |
+| Arquitectura | Transformer multimodal (base deepseek-ai/Janus-Pro-1B) convertido a RKNN |
+| Parametros totales | ~1B (modelo base Janus-Pro-1B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 15.872 tokens (LLM) |
+| Tipos de cuantizacion | w4a16 (visión y LLM); KVCache en fp16 |
+| Idiomas soportados | No disponible |
+| Licencia | DeepSeek Model License (etiquetada como "other" en Hugging Face) |
+| Formato de pesos | RKNN (runtime v1.1.0), con config.json y SHA256SUMS |
+| Resolucion de vision | 384x384 |
+| Chips soportados | RK1828 (familia RK182X) |
+| Nucleos NPU | 8 (visión) + 8 (LLM) |
+| Tamano del repositorio | 1,5 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Janus-Pro-1B es un transformer multimodal de DeepSeek que separa la ruta de comprensión visual de la de generación de imágenes mediante codificadores y cabezas independientes, evitando el conflicto de representación que aparece cuando un único espacio visual sirve para ambas tareas. Esta conversión conserva esa estructura para la parte de comprensión y generación de texto, pero elimina los componentes de síntesis de imagen, según declara el autor en la sección de compatibilidad y limitaciones.
+La arquitectura subyacente es la del modelo deepseek-ai/Janus-Pro-1B, un transformer multimodal que combina un codificador de visión con un modelo de lenguaje para tareas de imagen-a-texto. Esta publicación no entrena un modelo nuevo: es una conversión cuantizada (w4a16) del modelo base a formato RKNN para ejecución en NPU RK1828, con el runtime RKNN v1.1.0. La configuración incluida fija la resolución de entrada de visión en 384x384 y asigna 8 núcleos NPU a la parte de visión y 8 al LLM.
 
-No se dispone de información sobre el proceso de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO) en la documentación proporcionada. La contribución de este repositorio es exclusivamente de conversión y cuantización: pesos transformados a w4a16 para la NPU RK1828, con manifiesto de ficheros, sumas SHA-256 para verificación de integridad y configuración empaquetada en el directorio `Janus-Pro-1B-384x384-w4a16-8-15872`. No se documentan innovaciones de decodificación ni técnicas de atención específicas más allá de las heredadas del modelo original.
+No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni si el modelo base empleó RLHF o DPO. Tampoco se documentan innovaciones técnicas específicas de esta conversión más allá de la cuantización w4a16 y el uso de KVCache en fp16. Los componentes de generación de imágenes del modelo original no están incluidos en este paquete.
 
 ## Capacidades
 
-- Comprensión de imágenes y generación de texto (image-text-to-text) a resolución fija de 384x384.
-- Generación de texto condicionada por imagen dentro de una ventana de 15 872 tokens.
-- Conversión cuantizada w4a16 optimizada para inferencia en NPU Rockchip RK1828 con RKNN Runtime v1.1.0.
-- Verificación de integridad de pesos mediante SHA-256 incluida en el paquete.
-- Soporte de descarga selectiva por configuración desde Hugging Face y ModelScope.
-- No incluye generación de imágenes: los módulos de síntesis visual del Janus-Pro original están ausentes.
-- Soporte de tool calling, function calling, agentes multi-paso, audio o modo thinking: no disponible en la información proporcionada.
+- Comprensión de imagen y generación de texto (pipeline image-text-to-text).
+- Generación de texto condicionada por imagen de entrada.
+- Despliegue en hardware de borde con NPU RK1828 mediante runtime RKNN v1.1.0.
+- Ventana de contexto de 15.872 tokens para conversaciones o documentos extensos.
+- No incluye generación de imágenes (componentes eliminados en la conversión).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Visión artificial en dispositivos de borde: despliegue de descripción de imágenes y respuesta a preguntas visuales en placas con RK1828, donde el consumo y la ausencia de GPU hacen inviable un VLM convencional.
-- Inspección industrial embebida: el modelo puede procesar capturas de 384x384 de cámaras fijas y generar informes textuales de defectos directamente en el equipo, sin enviar imágenes a la nube.
-- Asistentes de accesibilidad en hardware dedicado: lectura y descripción de documentos o escenas capturadas por cámara, con contexto de hasta 15.5k tokens para mantener el hilo de una sesión.
-- Kioscos y terminales de autoservicio: interpretación de imágenes aportadas por el usuario y generación de respuestas en lenguaje natural sobre un SoC Rockchip, reduciendo costes de infraestructura.
-- Prototipado de producto con NPU Rockchip: validación temprana de la viabilidad de un caso de uso multimodal antes de invertir en un modelo mayor o en hardware con GPU.
-- Procesamiento por lotes en el dispositivo: clasificación y anotación de imágenes almacenadas localmente en equipos sin conectividad, usando el contexto largo para agrupar varias consultas en una sola sesión.
+- Inspección visual en dispositivos de borde: el modelo puede analizar imágenes capturadas por cámaras en equipos con NPU RK1828 y generar descripciones o respuestas en texto, aprovechando la cuantización w4a16 para reducir el consumo de memoria y energía.
+- Asistencia a personas con discapacidad visual: integrado en dispositivos portátiles, permite describir escenas o leer texto en imágenes con una ventana de contexto de 15.872 tokens para mantener el hilo de la conversación.
+- Control de calidad en línea de producción: el VLM puede clasificar y describir defectos en imágenes de cámaras industriales, ejecutándose localmente en el NPU sin depender de la nube.
+- Digitalización de documentos y formularios: extracción de información de imágenes de documentos escaneados y generación de texto estructurado, con despliegue en equipos embebidos.
+- Automatización de atención al cliente con soporte visual: el modelo puede procesar capturas o fotos enviadas por el usuario y responder en texto, manteniendo contexto multi-turno gracias a la ventana de 15.872 tokens.
+- Robótica y vehículos autónomos ligeros: percepción visual básica y generación de descripciones de escena en tiempo real sobre hardware RK1828, donde el bajo consumo y la inferencia local son requisitos críticos.
+- Análisis de imágenes médicas o de laboratorio en entornos con conectividad limitada: despliegue local en dispositivos con NPU para tareas de descripción y triaje preliminar.
 
 ## Benchmarks y rendimiento
 
@@ -57,42 +56,39 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- NPU Rockchip RK1828 exclusivamente; el modelo no está pensado para GPU ni CPU convencionales.
-- Runtime RKNN v1.1.0 y driver correspondiente; verificar la versión en el dispositivo con `rknn-smi -v` antes de ejecutar.
-- 8 núcleos NPU para la torre de visión y 8 para el LLM.
-- KVCache en fp16 para una ventana de 15 872 tokens.
-- Tamaño del repositorio de 1.5 GB, lo que da una idea del espacio de almacenamiento necesario para los pesos cuantizados.
-- No cabe en GPU de consumo (RTX 4090, etc.) porque el formato RKNN no es ejecutable en ellas.
-- Opciones de despliegue: RKNN Runtime v1.1.0 sobre RK1828; descarga vía `hf download` o `modelscope download`.
-- Latencia y throughput: no disponibles.
+- Hardware objetivo: chip NPU RK1828 (familia RK182X), con 8 núcleos NPU para visión y 8 para el LLM.
+- Runtime: RKNN Runtime v1.1.0 y driver compatible; verificar la versión en el dispositivo con `rknn-smi -v`.
+- Memoria: el repositorio ocupa 1,5 GB; la cuantización w4a16 reduce el peso de los pesos, y el KVCache se almacena en fp16.
+- GPU consumer: no aplica; este paquete está diseñado para NPU RK1828, no para GPU NVIDIA/AMD.
+- Opciones de despliegue: runtime RKNN v1.1.0 sobre RK1828; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Hardware | Licencia |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RK182X-VLM-Janus-Pro-1B | ~1B | 15 872 tokens | RKNN (w4a16) | NPU RK1828 | DeepSeek Model License |
-| deepseek-ai/Janus-Pro-1B | ~1B | no disponible en esta ficha | safetensors (original) | GPU convencional | DeepSeek Model License |
-| VLMs de ~1B para borde (p. ej. variantes Qwen2-VL-2B cuantizadas) | ~2B | no disponible en esta ficha | GGUF / RKNN según conversión | CPU, GPU o NPU según build | según modelo base |
+| UGREENDEV/RK182X-VLM-Janus-Pro-1B | ~1B | 15.872 tokens | RKNN (w4a16) | DeepSeek Model License | Hugging Face (112 descargas) |
+| deepseek-ai/Janus-Pro-1B | ~1B | No disponible | Pesos originales (safetensors) | DeepSeek Model License | Hugging Face |
+| Otros VLM de ~1B para borde | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparación directa solo es posible con el modelo base, del que este repositorio es una conversión. Frente a alternativas de tamaño similar, la diferencia clave no es de calidad sino de formato y destino de ejecución: este paquete solo corre en RK1828, mientras que los pesos originales y las conversiones GGUF requieren GPUs o CPUs. No se dispone de datos de rendimiento comparado.
+La comparación directa más relevante es con el modelo base deepseek-ai/Janus-Pro-1B: esta versión sacrifica la generación de imágenes y la portabilidad a GPU para ganar ejecución en NPU RK1828 con cuantización w4a16. No se dispone de datos de rendimiento comparativo en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo funciona en el chip RK1828 con RKNN Runtime v1.1.0; no es portable a GPU, CPU ni a otros aceleradores sin una nueva conversión.
-- No incluye generación de imágenes: es un subconjunto del Janus-Pro-1B original.
-- Resolución de visión fija en 384x384, lo que limita el detalle en imágenes de alta resolución o texto pequeño.
-- Contexto máximo de 15 872 tokens; sesiones más largas requieren truncado o resumen.
-- Los pesos son derivados convertidos y cuantizados, no los pesos upstream sin modificar; pueden existir diferencias de calidad respecto al original.
-- Sujeto a la DeepSeek Model License, con restricciones de uso que deben revisarse en `LICENSE` y `NOTICE` antes de un despliegue comercial.
-- Las licencias del RKNN Toolkit y del RKNN Runtime también aplican; las librerías de runtime no se incluyen en el paquete.
-- Idiomas soportados no documentados; no se puede asumir un rendimiento multilingüe equivalente al del modelo base.
-- Riesgo de alucinación y sesgos inherentes al modelo base, no evaluados en esta conversión.
-- Repositorio sin descargas ni valoraciones en el momento de la consulta; madurez y soporte de la comunidad no verificables.
+- Restricción de hardware: solo funciona en chips RK1828 con RKNN Runtime v1.1.0 y driver compatible; no es portable a GPU ni a otros aceleradores sin reconversión.
+- Licencia: DeepSeek Model License con restricciones de uso; los artefactos son derivados convertidos de los pesos originales y siguen sujetos a la licencia del modelo fuente. Revisar LICENSE y NOTICE antes de uso comercial.
+- Sin generación de imágenes: los componentes de generación de imágenes del modelo original no están incluidos.
+- Idiomas soportados: no disponible; no se puede garantizar cobertura multilingüe.
+- Riesgo de alucinación: inherente a los modelos de lenguaje de ~1B; no se documentan evaluaciones de fidelidad.
+- Sesgos conocidos: no disponible en la información proporcionada.
+- Integridad de archivos: verificar con `sha256sum -c SHA256SUMS` antes del despliegue; usar todos los archivos de la configuración seleccionada conjuntamente.
+- Runtime y librerías: las librerías del runtime RKNN no están incluidas en el paquete.
+- Contexto: la ventana de 15.872 tokens es la del LLM; el comportamiento con entradas de imagen muy grandes a 384x384 no está documentado.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/UGREENDEV/RK182X-VLM-Janus-Pro-1B
-- Modelo base Janus-Pro-1B: https://huggingface.co/deepseek-ai/Janus-Pro-1B
-- Descarga vía ModelScope: `modelscope download --model UGREENDEV/RK182X-VLM-Janus-Pro-1B --revision master --local_dir ./RK182X-VLM-Janus-Pro-1B`
-- Descarga vía Hugging Face: `hf download UGREENDEV/RK182X-VLM-Janus-Pro-1B --revision v1.1.0 --local-dir ./RK182X-VLM-Janus-Pro-1B`
-- Documentación de configuración incluida en el repositorio: `Janus-Pro-1B-384x384-w4a16-8-15872/README.md` (inglés) y `README_CN.md` (chino)
+- Hugging Face: https://huggingface.co/UGREENDEV/RK182X-VLM-Janus-Pro-1B
+- Modelo base: https://huggingface.co/deepseek-ai/Janus-Pro-1B
+- Descarga con CLI: `hf download UGREENDEV/VLM-Janus-Pro-1B-T20 --revision v1.1.0 --local-dir ./VLM-Janus-Pro-1B-T20`
+- Documentación de configuración: subdirectorio `Janus-Pro-1B-384x384-w4a16-8-15872/README.md` (inglés) y `README_CN.md` (chino)
+- Licencia y atribución: `LICENSE` y `NOTICE` en el repositorio

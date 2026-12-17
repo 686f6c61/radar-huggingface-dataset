@@ -2,105 +2,89 @@
 
 ## Resumen
 
-Qwen2.5-72B-Instruct es un modelo de lenguaje causal de gran escala desarrollado por el equipo Qwen de Alibaba Cloud, publicado en septiembre de 2024 como parte de la familia Qwen2.5. Esta ficha concreta corresponde a la variante alojada por el usuario UniversalMetricMismatch bajo el identificador `Qwen2.5-72B-Instruct-V-CORE-L1`, un fine-tuning derivado del checkpoint base `Qwen/Qwen2.5-72B` y del modelo instruct original. El modelo resuelve tareas de generacion de texto, razonamiento, codigo y matematicas, y destaca por su ventana de contexto nativa de 32.768 tokens extensible hasta 131.072 mediante YaRN.
+Qwen2.5-72B-Instruct-V-CORE-L1 es una version cuantizada del modelo Qwen2.5-72B-Instruct de Alibaba, publicada por el usuario UniversalMetricMismatch. El modelo aplica un esquema de compresion propietario denominado V-CORE (L1)-Certified, que combina un precondicionador llamado Optimus v6 Decade Resonant Micro-Clipping con cuantizacion L1-median por grupos de 32, y que el autor presenta como formalmente verificado en Lean 4 con 100 modulos y cero declaraciones `sorry`.
 
-La arquitectura es un transformer decoder-only con RoPE, SwiGLU, RMSNorm y sesgo en las proyecciones QKV, con 80 capas y 72.700 millones de parametros totales (70.000 millones sin contar embeddings). Emplea Grouped Query Attention con 64 cabezas de consulta y 8 de clave-valor, lo que reduce el coste de memoria en inferencia respecto a atencion multi-cabeza tradicional.
+El resultado es una reduccion del peso en disco de aproximadamente 145,4 GB en BF16 a unos 40,8 GB, lo que supone una compresion de 3,56x frente a BF16 y de 7,12x frente a FP32. El modelo conserva la arquitectura transformer decoder-only de Qwen2.5-72B-Instruct, con 72.700 millones de parametros nominales (38.626.175.176 parametros declarados en los metadatos del Hub tras la cuantizacion), y mantiene el pipeline de generacion de texto conversacional con soporte para `text-generation-inference` y endpoints compatibles.
 
-Su relevancia actual radica en que combina un rendimiento cercano al estado del arte en modelos abiertos de su epoca con una licencia Qwen permisiva para uso comercial y una integracion madura en el ecosistema transformers, vLLM y TGI. La variante V-CORE-L1 anade un ajuste fino posterior sobre el modelo instruct, aunque el autor no documenta en la model card los detalles del dataset ni del procedimiento de entrenamiento empleado en ese ajuste.
+Es relevante porque propone una via alternativa para ejecutar un modelo de 72B en hardware mas modesto sin recurrir a los formatos de cuantizacion habituales (GPTQ, AWQ, GGUF), aunque la ausencia de benchmarks publicados y la naturaleza experimental del proyecto exigen cautela antes de usarlo en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only causal con RoPE, SwiGLU, RMSNorm y sesgo QKV |
-| Parametros totales | 72,7 mil millones (70,0 mil millones sin embeddings) |
+| Arquitectura | Transformer decoder-only (Qwen2), cuantizado con V-CORE (L1)-Certified |
+| Parametros totales | 72.700 millones nominales (38.626.175.176 parametros en metadatos del Hub tras cuantizacion) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 131.072 tokens nativos; config.json por defecto a 32.768; generacion hasta 8.192 tokens |
-| Tipos de cuantizacion | no disponible en la model card; compatible con cuantizacion estandar via transformers y vLLM (FP16/BF16, INT8, INT4 segun herramientas externas) |
-| Idiomas soportados | Mas de 29 idiomas segun la model card (chino, ingles, frances, espanol, portugues, aleman, italiano, ruso, japones, coreano, vietnamita, tailandes, arabe y otros); el tag del repo declara solo `en` |
-| Licencia | Qwen (other), enlazada a la licencia de Qwen2.5-72B-Instruct |
-| Formato de pesos | safetensors |
-| Capas | 80 |
-| Cabezas de atencion | 64 Q / 8 KV (GQA) |
-| Tamano del repo | 14,4 GB |
-| Libreria | transformers |
-| Pipeline | text-generation |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen2.5-72B-Instruct soporta hasta 131.072 tokens, pero no se confirma en esta ficha) |
+| Tipos de cuantizacion | Int4 con L1-median por grupos de 32; etiquetado tambien como 8-bit en los tags del Hub |
+| Idiomas soportados | Ingles y ruso (segun la model card); el tag de idiomas del Hub solo lista ingles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (37 shards, ~40,9 GB en el repositorio) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura transformer decoder-only de Qwen2.5, con 80 capas, atencion de grupo de consultas (64 cabezas Q, 8 KV), normalizacion RMSNorm, activacion SwiGLU y embeddings rotatorios (RoPE). El sesgo en las proyecciones QKV es una peculiaridad heredada de Qwen2 que el equipo mantiene. La ventana de contexto nativa es de 32.768 tokens; para secuencias mas largas se aplica YaRN con factor 4.0, lo que permite alcanzar 131.072 tokens, aunque el propio equipo advierte que el escalado estatico de YaRN puede degradar el rendimiento en textos cortos, por lo que recomienda activarlo solo cuando sea necesario.
+El modelo parte de Qwen/Qwen2.5-72B-Instruct, un transformer decoder-only con atencion por ventanas deslizantes, RoPE, RMSNorm y SwiGLU, entrenado por Alibaba con datos multilingues y ajustado con instrucciones y preferencias. Sobre esa base, el autor aplica un proceso de cuantizacion post-entrenamiento denominado V-CORE (L1)-Certified, que emplea un precondicionador Optimus v6 Decade Resonant Micro-Clipping con un parametro `Le0 = 0.024` y cuantizacion L1-median en grupos de 32 elementos.
 
-El entrenamiento original de Qwen2.5-72B-Instruct combina una fase de preentrenamiento sobre un corpus multilingue de gran escala con una fase de post-entrenamiento que incluye ajuste supervisado y optimizacion por preferencias. La model card menciona mejoras especificas en conocimiento, codigo, matematicas, seguimiento de instrucciones, generacion de textos largos (mas de 8.000 tokens), comprension de datos estructurados como tablas y generacion de JSON, asi como mayor robustez frente a la diversidad de system prompts. No se detalla el numero exacto de tokens de entrenamiento ni la composicion del dataset en la informacion disponible.
-
-La variante V-CORE-L1 que nos ocupa es un fine-tuning sobre el modelo base/instruct, pero la model card no documenta el dataset, el procedimiento ni los hiperparametros de ese ajuste adicional. Los tags `arxiv:2309.00071` (paper de YaRN) y `arxiv:2407.10671` (Qwen2 Technical Report) referencian la base tecnica del modelo original, no el fine-tuning.
+El autor afirma que el procedimiento esta respaldado por 100 modulos verificados formalmente en Lean 4 sin declaraciones `sorry`, lo que constituiria una garantia formal sobre el esquema de compresion. No se proporcionan datos sobre el dataset de calibracion, el numero de tokens utilizados en el proceso, ni sobre si hubo ajuste adicional tras la cuantizacion. Tampoco se detalla la innovacion tecnica concreta del precondicionador mas alla de su nombre y del parametro `Le0`.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno con formato chat mediante `apply_chat_template`.
-- Razonamiento, matematicas y generacion de codigo, con mejoras especificas segun la model card.
-- Generacion de textos largos de mas de 8.000 tokens y comprension de datos estructurados (tablas, JSON).
-- Seguimiento de instrucciones robusto frente a system prompts diversos, util para role-play y condicionamiento de chatbots.
-- Soporte multilingue de mas de 29 idiomas, incluido espanol.
-- Capacidad de generacion de salidas estructuradas, especialmente JSON.
-- Compatibilidad con text-generation-inference y endpoints compatibles segun los tags del repo.
-- No se documenta en la model card soporte de tool calling, function calling, vision, audio ni modo thinking explicito para esta variante.
+- Generacion de texto conversacional multi-turno, heredada del modelo base Qwen2.5-72B-Instruct.
+- Razonamiento y resolucion de problemas en lenguaje natural, con capacidad de seguir instrucciones complejas.
+- Generacion de codigo y matematicas, segun las capacidades del modelo base.
+- Soporte de tool calling y function calling, heredado de Qwen2.5-72B-Instruct.
+- Capacidades de agente y razonamiento multi-paso, propias del modelo base.
+- Multilingue limitado: la model card declara ingles y ruso; el tag del Hub solo indica ingles.
+- No se declara soporte de vision, audio ni modo de razonamiento explicito en la informacion disponible.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto largo gracias a su ventana de hasta 131.072 tokens con YaRN, manteniendo el historial completo de la conversacion y documentos de referencia en el mismo contexto.
-- Generacion de codigo en produccion: su mejora en tareas de programacion permite integrarlo en pipelines de revision de codigo, generacion de tests o asistencia en IDE, con salidas estructuradas en JSON para consumo programatico.
-- Analisis de documentos extensos: con 32.768 tokens nativos y extension a 131.072, puede resumir contratos, informes o articulos cientificos largos sin truncar el contenido.
-- Extraccion de datos estructurados: su capacidad para generar JSON y comprender tablas lo hace adecuado para convertir documentos no estructurados en registros de base de datos o respuestas de API.
-- Asistente multilingue: con soporte de mas de 29 idiomas, sirve para traduccion, atencion al cliente internacional o generacion de contenido localizado, incluido espanol.
-- Chatbot con role-play: la robustez frente a system prompts diversos permite definir personajes y condiciones de comportamiento estables en aplicaciones de entretenimiento o formacion.
-- Generacion de contenido largo: redaccion de articulos, informes o documentacion tecnica de mas de 8.000 tokens en una sola pasada.
-- Despliegue en infraestructura propia: compatible con vLLM y TGI, lo que facilita servir el modelo en clusters con GPU de centro de datos.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno en ingles y ruso con la calidad del modelo base Qwen2.5-72B-Instruct, y su tamano comprimido (~40,8 GB) permite desplegarlo en una unica GPU de 48 GB o en dos GPU de 24 GB.
+- Generacion de codigo en produccion: al conservar el soporte de tool calling del modelo base, puede integrarse en pipelines de CI/CD para revision de codigo, generacion de tests o asistencia en refactorizaciones, siempre que se valide la fidelidad de la cuantizacion.
+- Asistentes de razonamiento en dominios tecnicos: el modelo base destaca en matematicas y razonamiento, por lo que la version cuantizada puede usarse en entornos con restricciones de memoria para tareas de analisis y explicacion.
+- Despliegue en infraestructura con VRAM limitada: la compresion de 3,56x frente a BF16 permite servir un 72B en GPUs consumer de gama alta (por ejemplo, RTX 4090 con 24 GB en configuracion de dos tarjetas) o en una A6000 de 48 GB, algo inviable con los pesos originales.
+- Evaluacion de esquemas de cuantizacion alternativa: investigadores interesados en comparar V-CORE (L1) frente a GPTQ, AWQ o GGUF pueden usar este modelo como caso de estudio, dado que el autor publica el esquema de compresion y las supuestas pruebas en Lean 4.
+- Traduccion y generacion bilingue ingles-ruso: la model card declara soporte para ambos idiomas, lo que permite tareas de traduccion o generacion en esos dos idiomas con un modelo de 72B comprimido.
+- Prototipado de agentes con contexto largo: si se confirma el contexto de 131.072 tokens del modelo base, podria emplearse en tareas de resumen de documentos extensos o agentes con memoria de conversacion larga.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible para esta variante V-CORE-L1. La model card remite al blog de Qwen2.5 para los resultados del modelo original, pero no incluye tablas numericas en el repositorio.
+No se han publicado resultados de benchmarks en la informacion disponible. El campo `model-index` de la model card contiene una entrada con la lista `results` vacia, por lo que no hay datos de MMLU, HumanEval, GSM8K ni de ninguna otra evaluacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en BF16/FP16 el modelo de 72,7 mil millones de parametros requiere aproximadamente 145 GB de VRAM solo para pesos, mas memoria para KV cache y activaciones. En cuantizacion INT8 se reduce a unos 73 GB y en INT4 a unos 37 GB, aunque estas cifras son estimaciones de calculo y no se confirman en la model card.
-- GPU recomendadas: para BF16 se necesitan multiples aceleradores, como 2x A100 80GB o 2x H100 80GB como minimo; para INT4 puede caber en una sola A100 80GB o H100 80GB.
-- GPU de consumo: no cabe en GPU consumer de 24 GB en precision completa ni en INT8. En INT4 podria intentarse en configuraciones de 48 GB o mas (RTX A6000, RTX 6000 Ada), pero no es un escenario recomendado por el tamano del modelo.
-- Opciones de despliegue: vLLM es la opcion recomendada por el equipo Qwen para produccion; tambien es compatible con text-generation-inference y transformers. No se confirma soporte de llama.cpp u Ollama en la informacion disponible.
-- Latencia y throughput: no disponible en la informacion proporcionada; la model card remite a la documentacion de benchmarks de velocidad de Qwen.
+- VRAM estimada para inferencia: aproximadamente 40,8 GB en el formato cuantizado publicado (los pesos ocupan ese tamano en disco). Con overhead de activaciones y KV cache, se recomienda al menos 48 GB de VRAM para contexto moderado.
+- GPU recomendadas: A6000 (48 GB), A100 80 GB, H100 80 GB, o configuraciones multi-GPU de 2x RTX 4090 (24 GB cada una) o 2x RTX A5000.
+- Cabe en GPU consumer: si, en configuraciones de dos RTX 4090 de 24 GB o una RTX 4090 con descarga parcial a CPU, aunque el rendimiento sera limitado. No cabe en una unica GPU consumer de 24 GB sin offloading.
+- Opciones de despliegue: transformers con `trust_remote_code=True` (requerido por el codigo personalizado del autor), text-generation-inference (el Hub lo etiqueta como `text-generation-inference` y `endpoints_compatible`). No se menciona soporte de llama.cpp, Ollama ni vLLM en la informacion disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen2.5-72B-Instruct (esta variante) | 72,7B | 131.072 tokens (32.768 nativos) | Qwen | Hugging Face, transformers, vLLM, TGI |
-| Qwen2.5-72B (base) | 72,7B | 131.072 tokens | Qwen | Hugging Face |
-| Qwen2.5-32B-Instruct | 32,5B | 131.072 tokens | Qwen | Hugging Face |
-| Llama 3.1 70B Instruct | 70B | 128.000 tokens | Llama 3.1 Community License | Hugging Face |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen2.5-72B-Instruct-V-CORE-L1 | 72,7B nominales (38,6B tras cuantizacion) | no disponible | Int4 L1-median (V-CORE) | Apache 2.0 | Hugging Face, 383 descargas |
+| Qwen/Qwen2.5-72B-Instruct (original) | 72,7B | 131.072 tokens | BF16 | Apache 2.0 (con terminos Qwen) | Hugging Face, ampliamente usado |
+| Qwen2.5-72B-Instruct-GPTQ-Int4 | 72,7B | 131.072 tokens | GPTQ Int4 | Apache 2.0 | Hugging Face, comunidad |
+| Qwen2.5-72B-Instruct-AWQ | 72,7B | 131.072 tokens | AWQ 4-bit | Apache 2.0 | Hugging Face, comunidad |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada para esta variante concreta, por lo que la comparativa se limita a parametros, contexto y licencia.
+La comparativa se limita a variantes del mismo modelo base porque no se dispone de datos de rendimiento del modelo V-CORE que permitan compararlo con alternativas de otros fabricantes. La diferencia principal frente a GPTQ-Int4 y AWQ es el esquema de compresion propietario y la supuesta verificacion formal en Lean 4; la diferencia frente al modelo original es el tamano en disco (40,8 GB frente a 145,4 GB en BF16).
 
 ## Limitaciones y advertencias
 
-- La variante V-CORE-L1 no documenta su proceso de fine-tuning, dataset ni hiperparametros, lo que dificulta evaluar su comportamiento diferencial frente al modelo instruct original.
-- Riesgo de alucinacion inherente a los modelos de lenguaje de gran escala; no se han publicado evaluaciones especificas de fidelidad para esta variante.
-- Sesgos conocidos: no documentados en la model card; el modelo hereda los sesgos del corpus de preentrenamiento multilingue de Qwen2.5.
-- El tag del repositorio declara solo `en` como idioma, aunque la model card del modelo original afirma soporte de mas de 29 idiomas; existe una discrepancia entre ambas fuentes.
-- El escalado YaRN estatico en vLLM puede degradar el rendimiento en textos cortos; se recomienda activarlo solo cuando se procesen contextos largos.
-- La licencia Qwen permite uso comercial bajo ciertas condiciones, pero es responsabilidad del usuario revisar los terminos exactos en el enlace de licencia antes de desplegar en produccion.
-- El repositorio tiene 0 descargas y 0 likes, y fue creado en diciembre de 2026; se trata de un fine-tuning de terceros sin validacion comunitaria conocida.
-- El tamano del repo (14,4 GB) es inferior al esperado para pesos BF16 de 72,7B parametros (unos 145 GB), lo que sugiere que los pesos pueden estar en un formato o cuantizacion distinta a la completa; conviene verificar antes de desplegar.
+- No hay benchmarks publicados: no es posible verificar si la cuantizacion V-CORE preserva la calidad del modelo base Qwen2.5-72B-Instruct. Cualquier uso en produccion deberia ir precedido de una evaluacion propia.
+- Esquema de cuantizacion propietario y poco documentado: el precondicionador Optimus v6 y la cuantizacion L1-median no tienen articulo ni documentacion tecnica detallada en la informacion disponible, lo que dificulta auditar el proceso.
+- Requiere `trust_remote_code=True`: el modelo incluye codigo personalizado que se ejecuta al cargarlo, lo que implica un riesgo de seguridad si no se revisa el codigo del repositorio.
+- Repositorio con pocas descargas (383) y un solo like: no hay evidencia de uso comunitario ni de validacion independiente.
+- Idiomas limitados: la model card declara solo ingles y ruso, frente al soporte multilingue amplio del modelo base Qwen2.5-72B-Instruct.
+- Posible confusion en los tags: el Hub etiqueta el modelo simultaneamente como `int4` y `8-bit`, lo que genera ambiguedad sobre la precision real de los pesos.
+- Riesgo de alucinacion: inherente al modelo base y potencialmente agravado por la cuantizacion, sin datos que permitan cuantificarlo.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen2.5-72B-Instruct tiene terminos propios de Qwen que conviene revisar antes de un despliegue comercial.
+- Fecha de creacion en el Hub (2026-12-14): el repositorio aparece con una fecha futura en los metadatos, lo que sugiere posible manipulacion o error en la publicacion y refuerza la necesidad de cautela.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/UniversalMetricMismatch/Qwen2.5-72B-Instruct-V-CORE-L1
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-72B
-- Modelo instruct original: https://huggingface.co/Qwen/Qwen2.5-72B-Instruct
-- Licencia Qwen: https://huggingface.co/Qwen/Qwen2.5-72B-Instruct/blob/main/LICENSE
-- Blog Qwen2.5: https://qwenlm.github.io/blog/qwen2.5/
-- GitHub Qwen2.5: https://github.com/QwenLM/Qwen2.5
-- Documentacion Qwen: https://qwen.readthedocs.io/en/latest/
-- Documentacion vLLM para Qwen: https://qwen.readthedocs.io/en/latest/deployment/vllm.html
-- Benchmarks de velocidad: https://qwen.readthedocs.io/en/latest/benchmark/speed_benchmark.html
-- Chat Qwen: https://chat.qwenlm.ai/
-- Paper YaRN: https://arxiv.org/abs/2309.00071
-- Paper Qwen2 Technical Report: https://arxiv.org/abs/2407.10671
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-72B-Instruct
+- Repositorio del esquema de verificacion (enlace generico incluido en la model card, sin URL completa): https://github.com
+- ORCID del autor: 0009-0005-2235-5464 (sin URL directa en la informacion proporcionada)

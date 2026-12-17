@@ -2,50 +2,48 @@
 
 ## Resumen
 
-OnoAI Basalt 2.6 Pro es un modelo de generacion de texto desarrollado por OnoCloud, distribuido en formato GGUF bajo una licencia propia denominada "onocloud-sovereign-license". El modelo se presenta como parte de la familia Basalt, orientada a despliegues soberanos (sovereign) y compatible con el ecosistema Ollama, segun los tags de la model card. La libreria declarada es "basalt", un runtime propio del autor, lo que sugiere un stack de inferencia especifico en lugar de los frameworks habituales (transformers, llama.cpp generico).
+OnoAI Basalt 2.6 Pro GGUF es la distribucion cuantizada en formato GGUF del modelo OnoAI Basalt 2.6 Pro, publicado por el usuario onocloud en Hugging Face. Se trata de un modelo de generacion de texto de aproximadamente 7.600 millones de parametros, disenado para conversacion y despliegue local mediante Ollama y otros runtimes compatibles con GGUF. Los metadatos del repositorio lo etiquetan con las categorias basalt, onoai, sovereign, onocloud, onospark, zatca y flowcode, lo que sugiere un enfoque hacia flujos conversacionales y casos de uso empresariales o regulados.
 
-La informacion publica disponible es muy limitada: el repositorio acumula 0 descargas y 0 likes en el momento de la consulta, y el acceso esta restringido (gated), requiriendo aceptar condiciones en Hugging Face antes de poder descargar los pesos. Los unicos idiomas declarados son arabe (ar) e ingles (en), sin soporte declarado de castellano.
+El modelo declara soporte para arabe e ingles y se distribuye bajo la licencia propietaria onocloud-sovereign-license, con acceso restringido (gated) en Hugging Face. El repositorio ocupa 4,7 GB, coherente con una cuantizacion de un modelo de ~7,6B parametros. La informacion publica disponible es muy limitada: no se detallan la arquitectura interna, la longitud de contexto, los datos de entrenamiento ni resultados de benchmarks, por lo que esta ficha recoge unicamente los datos verificables en los metadatos del Hub y marca explicitamente como no disponible todo lo demas.
 
-Por el momento no se han publicado detalles sobre arquitectura, numero de parametros, longitud de contexto ni datos de entrenamiento en la informacion disponible. Esta ficha recoge exclusivamente los metadatos verificables del repositorio y marca como "no disponible" cualquier dato no confirmado.
+La relevancia de esta ficha radica en documentar de forma rigurosa lo que se sabe y lo que no se sabe de un modelo con licencia propietaria y acceso restringido, para que desarrolladores e investigadores puedan decidir con informacion real si merece la pena solicitar acceso y evaluarlo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (variantes concretas no disponibles) |
-| Idiomas soportados | arabe (ar), ingles (en) |
-| Licencia | onocloud-sovereign-license (licencia propia, acceso gated) |
+| Arquitectura | No disponible (etiqueta de libreria: basalt) |
+| Parametros totales | 7.615.616.512 (~7,6B) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF (niveles concretos no disponibles) |
+| Idiomas soportados | Arabe (ar), ingles (en) |
+| Licencia | onocloud-sovereign-license (propietaria, acceso gated) |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo (transformer denso, MoE, hibrido u otra) en los metadatos disponibles. La libreria declarada, "basalt", apunta a un runtime propietario de OnoCloud, y el formato de distribucion es GGUF, lo que indica que los pesos estan preparados para inferencia cuantizada en CPU/GPU mediante herramientas compatibles con dicho formato.
+No se ha publicado informacion sobre la arquitectura interna del modelo en los metadatos disponibles. La etiqueta de libreria "basalt" y el nombre del modelo apuntan a una familia propia de OnoCloud, pero no se especifica si se trata de un transformer denso, un modelo MoE, una arquitectura hibrida o un modelo derivado de otra base. Tampoco se indica el numero de capas, dimensiones de atencion, tipo de atencion (estandar, GQA, MLA) ni mecanismo de tokenizacion.
 
-Tampoco hay datos sobre el volumen de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas especificas (atencion lineal, decodificacion especulativa, modo de razonamiento, etc.). Toda esta seccion queda pendiente de la documentacion que OnoCloud publique junto con el modelo.
+Respecto al entrenamiento, no hay datos sobre el numero de tokens, la composicion del dataset, el uso de RLHF, DPO u otras tecnicas de alineacion, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal. Cualquier afirmacion sobre estos puntos seria especulativa y no se incluye.
 
 ## Capacidades
 
-- Generacion de texto: el pipeline declarado es text-generation.
-- Idiomas: arabe e ingles segun los tags del repositorio; no se declara castellano.
-- Compatibilidad con Ollama: el tag "ollama" sugiere que el modelo puede desplegarse mediante dicho runtime.
-- Enfoque "sovereign": el tag sugiere un posicionamiento orientado a despliegues con control de datos y posible uso on-premise, aunque no se detalla en la informacion disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multimodales (vision, audio): no disponible.
-- Modo thinking o razonamiento explicito: no disponible.
+- Generacion de texto conversacional, segun la etiqueta "conversational" y la tarea declarada text-generation.
+- Soporte multilingue limitado a arabe e ingles, segun los metadatos del Hub.
+- Compatibilidad con endpoints (etiqueta "endpoints_compatible"), lo que sugiere integracion con la infraestructura de Inference Endpoints de Hugging Face.
+- Compatibilidad con Ollama, segun la etiqueta "ollama" y el formato GGUF.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento. No disponible.
+- No se documentan capacidades especificas de codigo o matematicas. No disponible.
 
 ## Casos de uso
 
-- Despliegue on-premise en entornos con requisitos de soberania del dato: el tag "sovereign" y el formato GGUF permiten ejecutar el modelo en infraestructura propia sin depender de APIs externas, siempre que se acepten las condiciones de la licencia.
-- Procesamiento de texto en arabe e ingles: adecuado para pipelines bilingues en esos dos idiomas, dado que son los unicos declarados.
-- Integracion con Ollama: el tag correspondiente facilita probar el modelo en flujos de desarrollo local mediante `ollama run` una vez obtenido el acceso.
-- Prototipado rapido en CPU/GPU consumer: al distribuirse en GGUF, puede ejecutarse en equipos sin GPUs de datacenter, aunque el rendimiento dependera del tamano real del modelo (no disponible).
-- Evaluacion interna antes de adopcion: al ser un modelo gated con licencia propia, encaja en procesos de revision legal y tecnica previos a su uso en produccion.
-- Experimentacion con el runtime "basalt": util para equipos que quieran evaluar el stack propietario de OnoCloud frente a alternativas basadas en llama.cpp o vLLM.
+- Asistente conversacional en arabe e ingles: el modelo declara soporte para ambos idiomas, por lo que puede emplearse en atencion al cliente o asistentes internos bilingues en mercados donde el arabe es idioma principal. La ausencia de datos de contexto impide garantizar conversaciones multi-turno largas.
+- Despliegue local con Ollama: al distribuirse en GGUF y etiquetarse para Ollama, es adecuado para entornos on-premise o air-gapped donde no se permite enviar datos a la nube, algo coherente con la etiqueta "sovereign" y la licencia propietaria.
+- Escenarios con requisitos regulatorios o de soberania de datos: las etiquetas "sovereign", "zatca" y "onocloud" sugieren orientacion a cumplimiento normativo en la region, por lo que encaja en despliegues empresariales con restricciones de residencia de datos.
+- Integracion via Inference Endpoints: la etiqueta "endpoints_compatible" permite servir el modelo a traves de la infraestructura gestionada de Hugging Face sin montar un cluster propio.
+- Procesamiento de flujos documentales o conversacionales en ingles y arabe: la etiqueta "flowcode" apunta a automatizacion de flujos, aunque no se detalla el mecanismo. Uso plausible como motor de generacion dentro de pipelines internos.
+- Evaluacion comparativa en investigacion: para equipos que estudian modelos propietarios de ~7,6B en formato GGUF, el modelo sirve como objeto de analisis de rendimiento y comportamiento en arabe e ingles, siempre que se obtenga acceso gated.
 
 ## Benchmarks y rendimiento
 
@@ -53,27 +51,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible, al desconocerse el numero de parametros y las variantes de cuantizacion publicadas.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU consumer: no confirmable sin conocer el tamano del modelo; el formato GGUF sugiere que existe al menos una variante ejecutable en CPU o GPU consumer.
-- Opciones de despliegue: Ollama (tag declarado), runtime "basalt" (libreria declarada) y, previsiblemente, herramientas compatibles con GGUF; no se confirma soporte de vLLM, TGI o llama.cpp generico.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: con ~7,6B parametros, una cuantizacion Q4 requiere aproximadamente 4,5-5 GB de VRAM; Q5 en torno a 5,5-6 GB; Q8 alrededor de 8-9 GB; FP16 completa unos 15-16 GB. Estas cifras son estimaciones derivadas del numero de parametros, no datos publicados por el autor.
+- GPU recomendadas: para cuantizaciones Q4-Q5 basta una GPU consumer de 8 GB (RTX 3060 Ti, RTX 4060) o superior (RTX 4070, RTX 4080, RTX 4090). Para FP16 se recomienda RTX 4090, A10, L4 o superiores. En entornos de servidor, A100 o H100 permiten mayor throughput y batching.
+- Cabe en GPU consumer: si, en cuantizaciones Q4 o Q5 en tarjetas de 8 GB o mas; en Q8 requiere 10-12 GB.
+- Opciones de despliegue: Ollama (etiqueta explicita), llama.cpp y derivados (llama-server, LM Studio) por el formato GGUF, y Hugging Face Inference Endpoints por la etiqueta "endpoints_compatible". No se confirma soporte de vLLM ni TGI.
+- Latencia y throughput estimados: no disponibles. No se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable sin conocer el tamano, la arquitectura y el rendimiento del modelo. Se indica "no disponible" para los tres ejes de comparacion habituales (parametros, contexto, benchmarks). Como referencia de categoria, el modelo se posiciona en el espacio de modelos GGUF bilingues arabe/ingles con licencia propia, pero no se dispone de datos para contrastarlo con alternativas concretas.
+No se dispone de datos de rendimiento del modelo, por lo que la comparativa se limita a parametros, contexto, licencia y disponibilidad frente a alternativas de tamano comparable en formato GGUF.
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| OnoAI Basalt 2.6 Pro GGUF | ~7,6B | No disponible | onocloud-sovereign-license (propietaria) | Gated en Hugging Face |
+| Mistral 7B Instruct GGUF | ~7,2B | 8K-32K segun version | Apache 2.0 | Abierta |
+| Llama 3.1 8B Instruct GGUF | ~8B | 128K | Llama 3.1 Community License | Abierta con registro |
+| Qwen2.5 7B Instruct GGUF | ~7,6B | 32K-128K | Apache 2.0 (segun variante) | Abierta |
+
+La principal diferencia frente a las alternativas abiertas es la licencia propietaria y el acceso restringido, que limitan la inspeccion, la redistribucion y el uso comercial sin aceptacion explicita de condiciones. El soporte nativo de arabe es un punto diferencial frente a Mistral 7B y Llama 3.1 8B, cuyo soporte de arabe es limitado.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar las condiciones de OnoCloud en Hugging Face antes de descargar los pesos.
-- Licencia propia: la "onocloud-sovereign-license" no es una licencia open source estandar; es imprescindible revisar sus terminos antes de cualquier uso comercial o redistribution.
-- Idiomas limitados: solo se declaran arabe e ingles; no hay soporte declarado de castellano ni de otros idiomas.
-- Falta de transparencia tecnica: no se publican parametros, contexto, datos de entrenamiento ni benchmarks, lo que dificulta evaluar su calidad y adecuacion.
-- Riesgo de alucinacion y sesgos: no evaluable sin documentacion ni resultados de evaluacion.
-- Madurez: 0 descargas y 0 likes en el momento de la consulta; se trata de un lanzamiento sin traccion publica verificable.
-- Dependencia de runtime propietario: la libreria "basalt" puede limitar la portabilidad frente a stacks abiertos.
+- Sesgos conocidos: no disponibles. No hay informacion sobre la composicion del dataset ni sobre evaluaciones de sesgo.
+- Riesgo de alucinacion: no cuantificado. Al no haber benchmarks publicados, no es posible estimar la fiabilidad factual del modelo.
+- Limitaciones de contexto e idioma: la longitud de contexto no esta documentada; el soporte multilingue se limita a arabe e ingles, sin datos sobre el rendimiento relativo entre ambos idiomas.
+- Restricciones de licencia: la licencia onocloud-sovereign-license es propietaria y el acceso esta restringido (gated). Es imprescindible revisar los terminos antes de cualquier uso comercial, redistribucion o despliegue en produccion. No se garantiza que el uso comercial este permitido sin autorizacion expresa.
+- Caveats para produccion: la ausencia de documentacion tecnica (arquitectura, contexto, cuantizaciones disponibles, benchmarks) impide validar el modelo para cargas criticas. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion comunitaria. La fecha de creacion indicada (2026-12-04) es posterior a la fecha habitual de publicacion de modelos, lo que conviene verificar antes de confiar en los metadatos.
+- No se documenta soporte de tool calling ni de agentes, lo que limita su uso en pipelines automatizados que requieran invocacion de funciones.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/onocloud/onoai-basalt-2.6-pro-GGUF
-- No se han encontrado en la busqueda web papers, blogs, repositorios ni demos adicionales sobre este modelo.
+- Repositorio Hugging Face: https://huggingface.co/onocloud/onoai-basalt-2.6-pro-GGUF
+- No se han encontrado en la informacion proporcionada otros enlaces a papers, blogs, repositorios de codigo ni demos.

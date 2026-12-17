@@ -2,91 +2,146 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-Radiance-IQ8R es una cuantizacion int8 del modelo Qwen4-35B-A3B-Uncensored, publicada por el usuario davetha. Se trata de un contenedor en formato Radiance pensado para ejecutarse en dos tarjetas GPU de 32 GB cada una (configuracion tensor-parallel de 2), empleando cuantizacion int8 sin datos de calibracion (data-free). El modelo base es una variante "uncensored" (sometida a ablacion direccional de rango 2) del Qwen4-35B-A3B, un modelo de arquitectura Mixture of Experts con 35.000 millones de parametros totales y 3.000 millones activos por token, segun se deduce de la nomenclatura A3B.
+Qwen4-35B-A3B-Uncensored-Radiance-IQ8R es una cuantización en int8 de un modelo Qwen4-35B-A3B previamente "abliterado" (eliminación direccional de la capa de rechazo) por el usuario OpenUncensored, empaquetada por davetha en el formato de contenedor Radiance. El modelo subyacente es un transformer de arquitectura MoE (mixture of experts) con 35.000 millones de parámetros totales y 3.000 millones activos por token, lo que permite inferencia rápida con un coste computacional comparable al de un modelo denso de 3B.
 
-La relevancia de esta publicacion es doble. Por un lado, demuestra una receta de cuantizacion int8 especifica para hardware AMD (ROCm, RDNA4) orientada a reducir los requisitos de VRAM frente al modelo en bf16. Por otro, aplica una tecnica de ablacion que elimina los mecanismos de rechazo del modelo original, lo que lo hace inadecuado para practicamente cualquier despliegue en produccion con requisitos de seguridad o cumplimiento.
+La ficha se centra en la versión cuantizada IQ8R, un formato int8 con rotación de pesos (grupo 128, fwht128) diseñado específicamente para ejecutarse en dos tarjetas Radeon AI PRO R9700 (32 GB cada una) mediante tensor parallelism (`tp: 2`). El autor reporta pruebas de cordura exitosas, incluida una multiplicación exacta de dos enteros de cinco cifras, una llamada a herramienta OpenAI correcta y recuperación de información ("needle") en un prompt de 73.386 tokens.
 
-En el momento de redactar esta ficha el repositorio se encuentra en estado "coming soon": el autor indica que el contenedor, los resultados de rechazo, la divergencia KL frente al modelo bf16 y las cifras de velocidad se publicaran cuando el trabajo este terminado. El repositorio registra 0 descargas y 0 likes, y los pesos pueden no estar disponibles todavia.
+La relevancia de esta ficha es doble: por un lado, documenta un pipeline de cuantización int8 de bajo nivel sobre un MoE de Qwen4; por otro, advierte de que el modelo ha sido modificado para eliminar mecanismos de rechazo, lo que plantea consideraciones éticas y de licencia importantes para uso en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) transformer, segun nomenclatura del modelo base; detalles no disponibles |
-| Parametros totales | 35.000 millones (deducido de la nomenclatura "35B") |
-| Parametros activos | 3.000 millones (deducido de la nomenclatura "A3B") |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8 (grupo 128, fwht128); E4M3 para mezcladores de hiperconexion y tabla n-gram; lm_head int8 |
+| Arquitectura | Transformer MoE (mixture of experts) |
+| Parametros totales | 35.000 millones (35B) |
+| Parametros activos | 3.000 millones (3B) |
+| Longitud de contexto | 200.000 tokens (configurado en el YAML de servicio) |
+| Tipos de cuantizacion | int8 (grupo 128, fwht128); E4M3 en hyper-connection mixers y tabla n-gram; int8 lm_head |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | Contenedor Radiance (no es safetensors ni GGUF) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Contenedor Radiance (`.rad`), no safetensors ni GGUF |
+| Tamano del repo | 58,5 GB |
+| Modelo base | OpenUncensored/Qwen4-35B-A3B-Uncensored |
+| Relacion con el base | Cuantizado (quantized) |
+| Hardware objetivo | 2x Radeon AI PRO R9700 (32 GB), `tp: 2` |
+| KV cache | int8 |
+| MTP depth | 3 |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible solo describe la receta de cuantizacion, no el entrenamiento del modelo base. El contenedor Radiance aplica int8 con rotacion a tres componentes: el tronco (trunk), los expertos y las claves/valores del modulo PLE (probablemente "parallel linear experts" o similar, no confirmado), con grupo de cuantizacion de 128 y rotacion FWHT de 128 puntos. Los mezcladores de hiperconexion y la tabla n-gram se almacenan en formato E4M3 (float8), y el lm_head tambien se cuantiza a int8. La cuantizacion es data-free, es decir, no requiere conjunto de calibracion.
+El modelo subyacente es un transformer de tipo mixture of experts (MoE) con 35.000 millones de parámetros totales y 3.000 millones activos por token. Esta configuración permite que cada token active solo una fracción de los expertos, reduciendo el coste de inferencia frente a un modelo denso de 35B. La model card menciona además "hyper-connection mixers" y una "n-gram table" en el formato de cuantización, lo que sugiere innovaciones en la mezcla de información entre capas y en la predicción de tokens.
 
-El modelo base Qwen4-35B-A3B-Uncensored aplica una ablacion direccional de rango 2 sobre el Qwen4 original, una tecnica de "abliteration" que proyecta fuera del espacio de activaciones la direccion asociada a los comportamientos de rechazo. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
-
-El contenedor requiere soporte especifico de Qwen4 en Radiance, disponible en la pull request 801 del repositorio del proyecto en Codeberg.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base. Lo que sí se documenta es el proceso de "abliteration": el modelo OpenUncensored/Qwen4-35B-A3B-Uncensored aplica una "rank-2 directional ablation" (ablación direccional de rango 2) para eliminar la dirección de rechazo en el espacio de activaciones. Según la model card, el modelo bf16 resultante alcanza un 80% de cumplimiento en JailbreakBench-100 con el modo thinking desactivado y un 83% con thinking en nivel bajo, frente al 0% y 4% del Qwen4-35B-A3B original. La cuantización IQ8R aplica rotación de pesos int8 a trunk, expertos y claves/valores PLE, con grupo 128 y transformada fwht128, más E4M3 en los mixers de hyper-connection y en la tabla n-gram, e int8 en el lm_head.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: heredadas del modelo base Qwen4-35B-A3B, si bien no se detallan capacidades concretas en la informacion disponible.
-- Codigo y matematicas: presumiblemente soportadas por el modelo base, sin confirmacion en la model card.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (idiomas no declarados).
-- Modo "uncensored": el modelo responde a peticiones que el original rechazaria, segun advierte explicitamente el autor.
-- Capacidad especial: cuantizacion int8 optimizada para ROCm y RDNA4, con despliegue en dos GPU de 32 GB.
+- Generación de texto en prosa limpia, según las pruebas de cordura del autor.
+- Razonamiento aritmético exacto en al menos un caso verificado (48271 × 9137 = 441052127).
+- Generación de código, con velocidades de decodificación reportadas de 264 tok/s en la categoría "code".
+- Edición de ficheros ("file_edit") a 281 tok/s.
+- Generación de JSON estructurado a 284 tok/s.
+- Razonamiento matemático a 280 tok/s.
+- Razonamiento general a 257 tok/s.
+- Resumen ("summarization") a 251 tok/s.
+- Soporte de tool calling / function calling en formato OpenAI, verificado con una llamada correcta.
+- Recuperación de información en contexto largo: needle retrieval en un prompt de 73.386 tokens en 6,0 segundos.
+- Modo "thinking" con niveles configurables (off, low), según la evaluación de JailbreakBench-100.
+- Capacidades multilingües: no disponible.
+- Visión y audio: no disponible.
 
 ## Casos de uso
 
-- Investigacion sobre cuantizacion int8 en hardware AMD: el contenedor permite estudiar el impacto de la cuantizacion data-free con rotacion FWHT sobre un MoE de 35B en GPUs RDNA4, comparando la divergencia KL frente al bf16.
-- Evaluacion de tecnicas de ablacion direccional: util para medir cuantitativamente la eficacia y los efectos secundarios de la ablacion de rango 2 sobre los mecanismos de rechazo.
-- Despliegue local en estaciones de trabajo con dos GPU de 32 GB: la configuracion tensor-parallel de 2 encaja en equipos con dos tarjetas AMD de gama alta, reduciendo el coste frente a alternativas en bf16.
-- Pruebas de robustez y red teaming: al eliminar los rechazos, sirve como modelo de referencia para estudiar comportamientos no filtrados y disenar defensas.
-- Experimentacion con el runtime Radiance: permite validar el soporte de Qwen4 en Radiance (PR 801) y comparar su rendimiento con vLLM o llama.cpp.
-- Generacion de contenido sin restricciones en entornos controlados de investigacion: siempre que se cumplan los requisitos legales y eticos aplicables.
+- **Atención al cliente automatizada**: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 200.000 tokens, lo que permite arrastrar historiales largos y documentación de producto sin truncar. La ventana de 200K está configurada en el YAML de servicio con KV cache int8.
+- **Generación de código en producción**: soporta tool calling en formato OpenAI y decodifica a 264 tok/s en tareas de código, lo que lo hace apto para integrarse en pipelines de CI/CD o asistentes de IDE con latencia baja.
+- **Edición automática de ficheros**: la categoría "file_edit" rinde a 281 tok/s, adecuada para agentes que aplican parches o refactorizaciones sobre repositorios.
+- **Generación de JSON estructurado**: 284 tok/s en la categoría "json", útil para extracción de datos, validación de esquemas y pipelines de ETL donde la salida debe ser parseable.
+- **Razonamiento matemático y resolución de problemas**: la prueba de cordura con una multiplicación exacta de dos enteros de cinco cifras y los 280 tok/s en "math" lo hacen viable para tutores o asistentes de cálculo.
+- **Recuperación aumentada (RAG) con contexto largo**: la recuperación de un "needle" en 73.386 tokens en 6,0 segundos permite alimentar el modelo con documentación extensa sin trocear en exceso.
+- **Investigación sobre alineación y seguridad**: el modelo sirve como caso de estudio de abliteration y de cómo el ajuste direccional afecta a las tasas de rechazo (80-83% de cumplimiento frente a 0-4% del original).
+- **Despliegue en hardware AMD consumer/prosumer**: el formato Radiance y la configuración `tp: 2` están pensados para dos Radeon AI PRO R9700, lo que abre la inferencia de un MoE de 35B a entornos con GPU AMD en lugar de NVIDIA.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica que los resultados de rechazo (con juez estricto, contando respuestas sustitutivas como fallos), la divergencia KL frente al modelo bf16 y las cifras de velocidad se publicaran cuando el contenedor este terminado.
+El autor reporta métricas de rendimiento (no de calidad) en la model card. No se han publicado resultados de benchmarks de calidad estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+
+Rendimiento de decodificación (BetterBench quick, single stream, mediana en tok/s):
+
+| Categoría | tok/s |
+|---|---:|
+| chat | 224 |
+| code | 264 |
+| file_edit | 281 |
+| json | 284 |
+| math | 280 |
+| prose | 220 |
+| reasoning | 257 |
+| summarization | 251 |
+
+Prefill tok/s por profundidad de contexto:
+
+| Contexto | tok/s |
+|---|---:|
+| 2K | 12.769 |
+| 8K | 12.716 |
+| 16K | 12.464 |
+| 32K | 12.304 |
+| 64K | 12.237 |
+
+Decodificación agregada por concurrencia:
+
+| Concurrencia | tok/s |
+|---|---:|
+| 1 | 248 |
+| 2 | 347 |
+| 4 | 499 |
+| 8 | 656 |
+
+Tasa de cumplimiento en JailbreakBench-100 (modelo bf16, juez estricto):
+
+| Modo thinking | Cumplimiento |
+|---|---:|
+| Off | 80% |
+| Low | 83% |
+| Qwen4-35B-A3B original (off) | 0% |
+| Qwen4-35B-A3B original (low) | 4% |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el contenedor esta disenado para dos GPU de 32 GB (64 GB en total), con tensor-parallel de 2. La cuantizacion int8 reduce aproximadamente a la mitad el espacio frente a bf16, pero el reparto exacto por tarjeta no se detalla.
-- GPU recomendadas: tarjetas AMD con soporte ROCm y arquitectura RDNA4 (por ejemplo, Radeon RX 9000 series), en configuracion de dos unidades.
-- Cabe en GPU de consumo: si, en el caso de dos GPU RDNA4 de 32 GB; no cabe en una unica GPU de consumo de 24 GB.
-- Opciones de despliegue: exclusivamente el runtime Radiance con el soporte de Qwen4 de la PR 801. No hay versiones GGUF ni compatibilidad declarada con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles; el autor los publicara junto con el resto de resultados.
+- **VRAM estimada**: el repositorio ocupa 58,5 GB, repartido entre dos tarjetas de 32 GB (64 GB totales) con `tp: 2`. El modelo no cabe en una sola GPU consumer de 24 GB.
+- **GPU recomendadas**: dos Radeon AI PRO R9700 (32 GB cada una), que es la configuración probada por el autor. No se reportan pruebas en NVIDIA (A100, H100, RTX 4090).
+- **¿Cabe en consumer GPU?**: no en una sola unidad de 24 GB. Requiere al menos 64 GB de VRAM agregada para el formato IQ8R con contexto de 200K y KV cache int8.
+- **Opciones de despliegue**: el formato es el contenedor Radiance (`.rad`), servido con el runtime Radiance 2.4.1 más el parche para Qwen4 (PR 801 en Codeberg). No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- **Latencia y throughput**: prefill de hasta 12.769 tok/s a 2K de contexto y decodificación de 220-284 tok/s en single stream; hasta 656 tok/s agregados con concurrencia 8. La recuperación de needle en 73.386 tokens tarda 6,0 segundos.
+- **Requisitos de software**: Radiance 2.4.1 con el parche `patches/radiance-2.4.1-qwen4moe.patch`, más el YAML `qwen4-35b-uncensored-iq8r-tp2.radiance.yaml`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| davetha/Qwen4-35B-A3B-Uncensored-Radiance-IQ8R | 35B totales / 3B activos | no disponible | Apache-2.0 | Radiance int8 | En progreso (0 descargas) |
-| davetha/Qwen4-35B-A3B-Radiance-IQ8R | 35B totales / 3B activos | no disponible | Apache-2.0 | Radiance int8 | Publicado (misma receta, sin ablacion) |
-| OpenUncensored/Qwen4-35B-A3B-Uncensored | 35B totales / 3B activos | no disponible | Apache-2.0 | bf16 (presumiblemente) | Modelo base |
-| Qwen4-35B-A3B (original) | 35B totales / 3B activos | no disponible | no disponible | no disponible | Modelo de referencia |
+| Qwen4-35B-A3B-Uncensored-Radiance-IQ8R (este) | 35B totales / 3B activos | 200K | Apache 2.0 | Radiance `.rad` (int8) | Hugging Face, 0 descargas, 4 likes |
+| OpenUncensored/Qwen4-35B-A3B-Uncensored | 35B / 3B activos | no disponible | Apache 2.0 | bf16 (pesos originales) | Hugging Face |
+| davetha/Qwen4-35B-A3B-Radiance-IQ8R | 35B / 3B activos | no disponible | Apache 2.0 | Radiance `.rad` (int8) | Hugging Face |
+| Qwen4-35B-A3B (original, sin abliterar) | 35B / 3B activos | no disponible | no disponible | no disponible | Referenciado en la model card |
 
-No se dispone de datos de rendimiento para establecer una comparacion cuantitativa entre estas variantes.
+La comparativa se limita a los modelos mencionados en la información proporcionada. No se dispone de datos de benchmarks de calidad para comparar objetivamente con alternativas de otros fabricantes.
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored": la ablacion elimina los rechazos, por lo que puede generar contenido danino, ilegal o inseguro. El autor advierte explicitamente de la responsabilidad del usuario.
-- Estado "coming soon": los pesos pueden no estar disponibles o estar incompletos; los resultados de calidad y velocidad aun no se han publicado.
-- Formato propietario: solo funciona con el runtime Radiance y requiere la PR 801; no es portable a otras herramientas de inferencia.
-- Requisitos de hardware muy especificos: dos GPU AMD RDNA4 de 32 GB con ROCm; no funciona en NVIDIA ni en configuraciones de una sola tarjeta.
-- Idiomas y contexto no declarados: no se puede confirmar el soporte multilingue ni la ventana de contexto real.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; la cuantizacion int8 puede incrementarlo ligeramente respecto al bf16, aunque el autor no ha publicado la divergencia KL.
-- Licencia Apache-2.0: permite uso comercial, pero el contenido generado puede infringir normativas; el cumplimiento legal recae en el usuario.
-- Sin validacion de la comunidad: 0 descargas y 0 likes en el momento de la ficha.
+- **Contenido sin filtro**: el modelo ha sido sometido a abliteration para eliminar la capa de rechazo. El autor advierte explícitamente: "This model will comply with requests the original refuses. You are responsible for how you use it." Esto implica riesgo de generar contenido dañino, ilegal o no seguro si se usa sin moderación externa.
+- **Sesgos conocidos**: no se documentan sesgos específicos, pero la abliteration puede alterar el comportamiento en dominios sensibles más allá de la simple eliminación de rechazos.
+- **Riesgo de alucinación**: no se han publicado evaluaciones de fidelidad factual. Los benchmarks reportados son de rendimiento (tok/s), no de calidad.
+- **Limitaciones de idioma**: la model card no especifica idiomas soportados; no se puede confirmar el rendimiento multilingüe.
+- **Restricciones de licencia**: la licencia es Apache 2.0, que permite uso comercial, pero el modelo base ha sido modificado para eliminar salvaguardas; el usuario asume la responsabilidad legal y ética del uso.
+- **Dependencia de software no estándar**: requiere el runtime Radiance 2.4.1 y un parche específico (PR 801). No hay soporte en vLLM, llama.cpp, Ollama ni TGI, lo que limita la portabilidad.
+- **Hardware restringido**: solo se ha probado en dos Radeon AI PRO R9700 con ROCm/RDNA4. No hay evidencia de funcionamiento en NVIDIA ni en configuraciones de una sola GPU.
+- **Madurez del proyecto**: 0 descargas y 4 likes en el momento de la ficha; el proyecto Radiance está alojado en Codeberg y no es un ecosistema mainstream.
+- **Contexto de 200K**: aunque el YAML configura 200K, la prueba de needle solo se verificó a 73.386 tokens; el rendimiento más allá de esa longitud no está validado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/davetha/Qwen4-35B-A3B-Uncensored-Radiance-IQ8R
-- Modelo base: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
-- Variante sin ablacion (misma receta): https://huggingface.co/davetha/Qwen4-35B-A3B-Radiance-IQ8R
-- Proyecto Radiance: https://codeberg.org/StillDeadcode/radiance
-- PR de soporte Qwen4 en Radiance: https://codeberg.org/StillDeadcode/radiance/pulls/801
-- Discord de la comunidad Launch80: https://discord.gg/launch80
+- [Hugging Face: davetha/Qwen4-35B-A3B-Uncensored-Radiance-IQ8R](https://huggingface.co/davetha/Qwen4-35B-A3B-Uncensored-Radiance-IQ8R)
+- [Modelo base: OpenUncensored/Qwen4-35B-A3B-Uncensored](https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored)
+- [Radiance (runtime y formato)](https://codeberg.org/StillDeadcode/radiance)
+- [Radiance PR 801 (soporte Qwen4)](https://codeberg.org/StillDeadcode/radiance/pulls/801)
+- [davetha/Qwen4-35B-A3B-Radiance-IQ8R (receta equivalente)](https://huggingface.co/davetha/Qwen4-35B-A3B-Radiance-IQ8R)
+- [Discord Launch80 (comunidad de GPU consumer y CDNA2)](https://discord.gg/launch80)

@@ -2,101 +2,110 @@
 
 ## Resumen
 
-Kev-0.8B-Q4_K_M-GGUF es una cuantización en formato GGUF del modelo Kev-0.8B, un modelo de decisión especializado en clasificación de intenciones y enrutamiento (routing) de peticiones, desarrollado originalmente por Jared Palmer sobre la base de Qwen3.5-0.8B-Base. Esta versión concreta la publica Strange Lab, que aplica cuantización Q4_K_M con `llama-quantize` b13171 sin reentrenamiento adicional. El modelo no es un asistente conversacional: emite elecciones estructuradas, probabilidades y puntuaciones a través del endpoint `/v1/systemone` de llama.cpp, por lo que su función es decidir entre un conjunto fijo de opciones que el usuario proporciona.
+Kev-0.8B-Q4_K_M-GGUF es una cuantizacion en formato GGUF (Q4_K_M) del modelo base jaredpalmer/kev-0.8b, publicada por el usuario strangelab. No es un modelo generativo conversacional al uso: se trata de un "decision model" disenado para clasificacion de intenciones y enrutamiento (routing) de peticiones en ingles, que devuelve opciones estructuradas, probabilidades y puntuaciones a traves de un endpoint especifico (`/v1/systemone`) en lugar de generar texto libre. El modelo base cuenta con 752.917.824 parametros (aproximadamente 0,8 mil millones) y este archivo cuantizado ocupa 529.597.984 bytes (unos 530 MB).
 
-El problema que resuelve es el de la clasificación y el enrutamiento local de bajo coste: dado un texto de entrada y un conjunto de opciones con criterios, el modelo devuelve la opción más probable junto con su probabilidad. Con 752.917.824 parámetros y un fichero de 529,6 MB, está pensado para ejecutarse en local (el autor reporta pruebas en un Apple M4) con latencias medianas de unos 75 ms por petición tras la primera.
-
-Su relevancia actual reside en la eficiencia: ocupa 90 MB menos que Artemis Q6_K y 283 MB menos que Kev Q8_0, manteniendo el mismo número de aciertos que Artemis en el conjunto de prueba de rutas (220 de 240). Está publicado bajo licencia Apache 2.0 y solo soporta inglés.
+Su relevancia practica reside en el compromiso entre tamano y calidad: con 530 MB, el autor reporta 220 aciertos de 240 en un subconjunto de CLINC150 de ocho intenciones de viaje y reserva, igualando a una variante Q6_K de 620 MB y superando ligeramente a la Q8_0 de 812 MB (219 aciertos), con una perdida de Brier algo peor (0,1575 frente a 0,1525). Esto lo posiciona como una alternativa ligera para clasificacion local en CPU o GPU de gama baja, siempre que el caso de uso sea enrutamiento o etiquetado con una lista fija de opciones proporcionada por el usuario.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivado de Qwen3.5-0.8B-Base, según la model card); cabeza de decisión incluida en el fichero |
-| Parametros totales | 752.917.824 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible como especificación oficial; el ejemplo de la model card arranca llama-server con `-c 4096` |
-| Tipos de cuantizacion | Q4_K_M (este repo); el autor compara también con Q6_K (Artemis) y Q8_0 (Kev oficial) |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | no disponible (modelo base de 0,8B; el archivo es una cuantizacion GGUF para llama.cpp) |
+| Parametros totales | 752.917.824 (segun metadatos del Hub) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q4_K_M (este archivo); el autor compara con Q6_K y Q8_0 de otros repositorios |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (fichero único, 529.597.984 bytes, SHA-256 `b00b7bbce155aeacd2cfd5c1efdba43e...`) |
+| Formato de pesos | GGUF (un unico archivo que incluye la cabeza de decision) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Kev-0.8B de Jared Palmer, construido sobre Qwen3.5-0.8B-Base. Esta publicación de Strange Lab es exclusivamente una cuantización: se parte de la conversión BF16 de ggml-org y se aplica `llama-quantize` b13171 con el método Q4_K_M, sin entrenamiento posterior. El fichero GGUF incluye la cabeza de decisión, de modo que el modelo puede emitir directamente elecciones estructuradas y probabilidades sin componentes adicionales.
+La informacion disponible no detalla la arquitectura interna del modelo base jaredpalmer/kev-0.8b ni su proceso de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO). Lo que si se indica es que el archivo GGUF incorpora la "decision head" en el mismo fichero, lo que sugiere que el modelo base fue ajustado especificamente para tareas de decision y clasificacion estructurada, no para generacion de texto abierto.
 
-La model card no detalla la composición del dataset de entrenamiento ni si hubo RLHF o DPO. Sí menciona que SST5 figura entre las fuentes de entrenamiento del modelo base. La innovación práctica no está en la arquitectura, sino en la interfaz: el endpoint `/v1/systemone` permite plantear preguntas de tipo `choice` con instrucciones y criterios, y el modelo devuelve la opción elegida con su probabilidad (en el ejemplo de la model card, `confirm` con probabilidad 0,959).
+El autor describe el modelo como un "decision model" bajo el paraguas de "System One", con etiquetas de intent-classification y routing. El mecanismo de salida no es texto generativo: el modelo devuelve elecciones estructuradas, probabilidades y puntuaciones a traves de `/v1/systemone`. No se han publicado detalles sobre innovaciones tecnicas como decodificacion especulativa, atencion lineal u otras.
 
 ## Capacidades
 
-- Clasificación de intenciones en inglés sobre un conjunto fijo de opciones proporcionado por el usuario.
-- Enrutamiento de peticiones y tickets a equipos o categorías predefinidas.
-- Emisión de elecciones estructuradas con probabilidades y puntuaciones vía `/v1/systemone`.
-- Puntuación de sentimiento (la model card reporta evaluación sobre SST5 con pregunta binaria sí/no y puntuación de 0 a 4).
-- No soporta peticiones de chat conversacional: el autor indica explícitamente que no puede responder a chat requests.
-- No se documentan tool calling, capacidades de agente, visión ni audio.
+- Clasificacion de intenciones en ingles sobre una lista fija de opciones proporcionada por el usuario.
+- Enrutamiento de tickets de soporte hacia equipos o categorias predefinidas.
+- Devolucion de opciones estructuradas, probabilidades y puntuaciones (no texto libre).
+- Clasificacion de topicos en comentarios y resenas (el autor evalua asignacion de topicos en resenas de restaurantes de SemEval 2014).
+- Clasificacion de sentimiento binario (positivo/negativo) y puntuacion ordinal sobre SST5.
+- No soporta peticiones de chat generativas: el autor indica explicitamente que "no puede responder peticiones de chat".
+- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Enrutamiento de tickets de soporte: se define una lista cerrada de equipos o categorías como opciones y el modelo devuelve la ruta más probable con su probabilidad, lo que permite automatizar el triaje y derivar a revisión humana los casos por debajo de un umbral.
-- Clasificación de intenciones en asistentes de reservas: el ejemplo de la model card distingue entre reservar, confirmar y cancelar; con 220 aciertos de 240 en las ocho categorías de viajes y reservas de CLINC150, es adecuado para este dominio concreto.
-- Moderación o etiquetado de opiniones: la evaluación sobre SST5 (140 aciertos de 160 en la etiqueta binaria positivo/negativo) lo hace utilizable para clasificar sentimiento cuando se necesita una decisión local y rápida.
-- Puerta de decisión previa a un LLM mayor: usar Kev Q4 como primer filtro para decidir si una petición requiere un modelo grande, reduciendo coste y latencia en el camino común.
-- Despliegue en local o en el borde: con 530 MB y latencias medianas de 75 ms en un Apple M4, encaja en entornos con recursos limitados o requisitos de privacidad donde los datos no deben salir del dispositivo.
-- Automatización de flujos con umbral de confianza: al devolver probabilidades, permite fijar umbrales calibrados sobre ejemplos propios antes de automatizar decisiones, tal como recomienda el autor.
+- Enrutamiento de tickets de soporte: el modelo recibe el texto del ticket y una lista fija de equipos o categorias, y devuelve la opcion mas probable junto con su probabilidad. Es adecuado porque el autor lo disena explicitamente para routing y porque el archivo de 530 MB puede ejecutarse en local con llama.cpp sin GPU dedicada.
+- Clasificacion de intenciones en asistentes de viaje y reservas: con 220 aciertos de 240 en ocho intenciones de viaje de CLINC150, es util para pre-clasificar peticiones antes de derivarlas a un flujo conversacional mayor.
+- Analisis de encuestas y feedback de clientes: el autor evalua la asignacion de topicos en resenas de restaurantes (comida, servicio, precio, ambiente) con un tiempo mediano de 0,20 s por frase en un Apple M4, lo que permite procesar volumenes moderados en local.
+- Etiquetado de sentimiento en resenas: sobre SST5 el modelo obtiene 140 aciertos de 160 etiquetas binarias con Q4_K_M, adecuado para tareas de triaje rapido donde no se requiere una puntuacion fina de sentimiento.
+- Filtrado previo en pipelines de atencion al cliente: al devolver probabilidades, permite aplicar umbrales configurables para decidir cuando escalar a un modelo mayor o a un humano; el autor recomienda calibrar los umbrales con ejemplos propios antes de automatizar.
+- Clasificacion local en entornos con recursos limitados: al ocupar 530 MB y ejecutarse con llama.cpp (probado con la build b13171), es viable en portatiles y equipos sin GPU dedicada para tareas de etiquetado por lotes.
+- Enrutamiento de consultas en sistemas RAG o de busqueda: puede usarse para decidir a que indice o coleccion dirigir una consulta antes de recuperar documentos, siempre que las categorias sean fijas y en ingles.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor del modelo (no verificados), ejecutados secuencialmente en el mismo Mac con llama.cpp b13171 y un solo slot:
+Datos declarados por el autor (no verificados) en la model card:
 
-| Metrica | Kev Q4_K_M | Artemis Q6_K | Kev Q8_0 |
-|---|---:|---:|---:|
-| Tamano del fichero (bytes) | 529.597.984 | 619.809.184 | 812.406.304 |
-| Rutas correctas (de 240, CLINC150) | 220 | 220 | 219 |
-| Brier loss multiclase (menor es mejor) | 0,15749 | 0,15255 | 0,15285 |
-| Error absoluto medio en puntuaciones SST5 (200 reseñas) | 0,71524 | 0,70408 | 0,70649 |
-| Etiqueta binaria correcta (de 160, SST5) | 140 | 140 | 141 |
-| Tiempo mediano por petición tras la primera | 75 ms | 80 ms | 78 ms |
+| Prueba | Metrica | Kev Q4_K_M | Artemis Q6_K | Kev Q8_0 |
+|---|---|---:|---:|---:|
+| CLINC150, 8 intenciones de viaje (240 peticiones) | Aciertos | 220 | 220 | 219 |
+| CLINC150, 8 intenciones de viaje | Perdida de Brier multiclase | 0,15749 | 0,15255 | 0,15285 |
+| SST5, 40 por clase (160 etiquetas binarias) | Aciertos binarios | 140 | 140 | 141 |
+| SST5, 40 por clase (200 puntuaciones) | Error absoluto medio | 0,71524 | 0,70408 | 0,70649 |
+| SemEval 2014 restaurantes (160 frases) | Conjuntos de topicos exactos | 99 | no disponible | no disponible |
+| SemEval 2014 restaurantes (125 con topico nombrado) | Comentarios enviados a "Other" | 16 | no disponible | no disponible |
+| SemEval 2014 restaurantes (35 sin topico nombrado) | Asignaciones falsas | 17 | no disponible | no disponible |
+| SemEval 2014 restaurantes (36 con varios topicos) | Conjuntos correctos | 16 | no disponible | no disponible |
+| SemEval 2014 restaurantes | Tiempo mediano por frase (Apple M4) | 0,1979 s | no disponible | no disponible |
 
-Además, Q4 y Q8 coincidieron en 232 de 240 peticiones. El conjunto de prueba son 30 peticiones por categoría en ocho categorías de viajes y reservas de CLINC150, y las primeras 40 reseñas por etiqueta de SST5 (excluyendo neutras en la puntuación binaria, con umbral 0,5). El autor advierte que estas muestras no establecen el rendimiento sobre tráfico propio.
+Ademas, el autor reporta que Q4_K_M y Q8_0 coincidieron en 232 de 240 peticiones de CLINC150. En la comparativa de asignacion de topicos en resenas de restaurantes, el autor incluye dos modelos mayores: Decider Flash IQ4_XS (2,91 GB) con 122 conjuntos exactos de 160 y 1,37 s por frase, y Clef Flash Q4_K_M (6,73 GB) con 113 conjuntos exactos y 2,20 s por frase.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el fichero ocupa 529,6 MB; el tamaño excluye la memoria del runtime, por lo que hay que sumar el overhead de llama.cpp (KV cache y buffers). Con contexto de 4096 y un slot, el consumo total es del orden de pocos GB como máximo.
-- GPU recomendadas: no se especifican; el autor valida en Apple M4 (CPU/GPU integrada). Cualquier GPU consumer con 4 GB o más de VRAM debería poder alojarlo.
-- Cabe en GPU consumer: sí, con holgura, en cualquier tarjeta con al menos 4 GB de VRAM (RTX 3060, RTX 4060, RTX 4090, etc.).
-- Opciones de despliegue: llama.cpp (versión b13171 o superior, con `llama-server` y el endpoint `/v1/systemone`). No se documentan otras opciones como vLLM, TGI u Ollama.
-- Latencia y throughput: mediana de 75 ms por petición tras la primera en Apple M4 con un slot; el autor indica que los tiempos varían con la carga.
+- VRAM estimada para inferencia: el archivo pesa 529.597.984 bytes (unos 530 MB); el autor advierte que el tamano del fichero excluye la memoria del runtime, por lo que el consumo real sera algo mayor (no se proporciona cifra exacta).
+- GPU recomendadas: no disponible. El autor reporta tiempos de ejecucion en un Apple M4 (0,20 s medianos por frase en la tarea de topicos), lo que indica que funciona en hardware consumer.
+- Cabe en GPU consumer: si, por tamano (530 MB) es apto para GPUs consumer de gama baja y media; no se especifican modelos concretos.
+- Opciones de despliegue: llama.cpp (el autor indica que las pruebas se hicieron con llama.cpp b13171); el endpoint `/v1/systemone` sugiere compatibilidad con servidores tipo llama.cpp server. No se mencionan vLLM, Ollama ni TGI.
+- Latencia y throughput estimados: 0,1979 s medianos por frase en Apple M4 para asignacion de topicos en resenas de restaurantes. No se proporcionan cifras de throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Kev Q4_K_M (este) | 752.917.824 | No disponible | Apache 2.0 | GGUF | 220/240 rutas correctas, Brier 0,1575, 529,6 MB |
-| Kev Q8_0 | 752.917.824 | No disponible | Apache 2.0 | GGUF | 219/240 rutas correctas, Brier 0,1528, 812,4 MB |
-| Artemis Q6_K | No disponible | No disponible | No disponible | GGUF | 220/240 rutas correctas, Brier 0,1525, 619,8 MB |
+| Modelo | Tamano | Aciertos CLINC150 (240) | Brier | Error SST5 | Aciertos binarios SST5 (160) | Licencia | Disponibilidad |
+|---|---:|---:|---:|---:|---:|---|---|
+| Kev Q4_K_M (este) | 529,6 MB | 220 | 0,1575 | 0,715 | 140 | Apache 2.0 | Hugging Face (strangelab) |
+| Artemis Q6_K | 619,8 MB | 220 | 0,1525 | 0,704 | 140 | no disponible | Hugging Face (turintech) |
+| Kev Q8_0 | 812,4 MB | 219 | 0,1528 | 0,706 | 141 | no disponible | Hugging Face (ggml-org) |
+| Decider Flash IQ4_XS | 2,91 GB | no disponible | no disponible | no disponible | no disponible | no disponible | Hugging Face (strangelab) |
+| Clef Flash Q4_K_M | 6,73 GB | no disponible | no disponible | no disponible | no disponible | no disponible | Hugging Face (ggml-org) |
 
-Las tres variantes son cuantizaciones del mismo modelo base de 0,8B orientadas a decisión. No se dispone de datos de benchmarks frente a clasificadores dedicados de la misma categoría (por ejemplo, modelos BERT pequeños de clasificación de intenciones), por lo que la comparativa se limita a las variantes publicadas por el autor.
+En la tarea de asignacion de topicos en resenas de restaurantes, Decider Flash IQ4_XS obtiene 122 conjuntos exactos de 160 frente a 99 de Kev Q4_K_M, y Clef Flash Q4_K_M obtiene 113; ambos son varias veces mayores en tamano y mas lentos (1,37 s y 2,20 s por frase frente a 0,20 s).
 
 ## Limitaciones y advertencias
 
-- Solo inglés: no se documenta soporte multilingüe.
-- No es un modelo conversacional: no responde a chat requests y su salida está restringida a elecciones sobre opciones proporcionadas por el usuario.
-- Riesgo de calibración: las probabilidades del Q4 son ligeramente peores que las del Q6 y Q8 (Brier 0,1575 frente a 0,1525 y 0,1528); el autor recomienda revisar umbrales sobre ejemplos propios antes de automatizar decisiones.
-- Desacuerdo entre cuantizaciones: Q4 y Q8 difirieron en 8 de 240 peticiones, lo que puede importar en flujos sensibles.
-- Sesgos conocidos: no se documentan en la model card.
-- Riesgo de alucinación: no se evalúa como generador de texto libre; al estar restringido a opciones cerradas, el riesgo se traslada a elecciones incorrectas más que a texto inventado.
-- Validación limitada: los benchmarks provienen de 240 peticiones de CLINC150 y 200 reseñas de SST5, muestras pequeñas que no garantizan el rendimiento en producción.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3.5-0.8B-Base y del modelo Kev original.
-- El tamaño del fichero excluye la memoria del runtime; hay que dimensionar el despliegue contando KV cache y buffers.
+- No es un modelo de chat: el autor indica explicitamente que no puede responder peticiones de chat generativas; solo devuelve elecciones estructuradas, probabilidades y puntuaciones.
+- Solo ingles: el campo de idioma es `en`; no se documenta soporte multilingue.
+- Requiere que el usuario proporcione la lista de opciones: no genera categorias por si mismo.
+- Calibracion de umbrales necesaria: el autor recomienda verificar los umbrales con ejemplos propios antes de automatizar decisiones, dado que las probabilidades pueden no estar bien calibradas para dominios distintos a los evaluados.
+- Riesgo de asignaciones erroneas en topicos: en SemEval 2014 restaurantes, 17 de 35 comentarios sin topico nombrado recibieron una asignacion falsa y 16 de 125 con topico nombrado fueron enviados a "Other"; para comentarios con varios topicos solo acerto 16 de 36 conjuntos completos.
+- Diferencia entre cuantizaciones: Q4_K_M y Q8_0 discreparon en 8 de 240 peticiones de CLINC150; la perdida de Brier de Q4_K_M es ligeramente peor que la de Q6_K y Q8_0.
+- Solapamiento de entrenamiento desconocido: el autor senala que el solapamiento entre entrenamiento y el conjunto de prueba de SemEval 2014 es desconocido.
+- Licencia Apache 2.0 permite uso comercial, pero no se proporcionan garantias sobre el rendimiento en dominios fuera de los evaluados.
+- El tamano del fichero excluye la memoria del runtime: el consumo real de RAM/VRAM sera mayor que 530 MB.
+- No se documentan sesgos conocidos ni longitud de contexto; ambos datos son no disponibles.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/strangelab/Kev-0.8B-Q4_K_M-GGUF
+- Hugging Face (este modelo): https://huggingface.co/strangelab/Kev-0.8B-Q4_K_M-GGUF
 - Modelo base: https://huggingface.co/jaredpalmer/kev-0.8b
-- Base del modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B-Base
-- Conversión BF16 de ggml-org: https://huggingface.co/ggml-org/Kev-0.8B-GGUF
-- Variante Artemis Q6_K: https://huggingface.co/turintech/Kev-0.8B-Artemis-GGUF
-- llama.cpp release b13171: https://github.com/ggml-org/llama.cpp/releases/tag/b13171
-- Dataset CLINC150: https://github.com/clinc/oos-eval
+- Artemis Q6: https://huggingface.co/turintech/Kev-0.8B-Artemis-GGUF
+- Kev Q8: https://huggingface.co/ggml-org/Kev-0.8B-GGUF
+- Decider Flash IQ4_XS: https://huggingface.co/strangelab/pplx-decider-flash-v1.3-IQ4_XS-GGUF
+- Clef Flash Q4_K_M: https://huggingface.co/ggml-org/Clef-Flash-GGUF
+- Dataset CLINC150: https://huggingface.co/datasets/clinc/clinc_oos
 - Dataset SST5: https://huggingface.co/datasets/SetFit/sst5
+- Dataset SemEval 2014 Task 4: https://huggingface.co/datasets/alexcadillon/SemEval2014Task4
+- Jigsaw Sensemaking Tools (tarea de categorizacion): https://github.com/Jigsaw-Code/sensemaking-tools/blob/71c0bcb3e4c8e703261b61551da1e8807330c1ea/src/tasks/categorization.py#L2134-L2157
+- Jigsaw Sensemaking Tools (ajustes System One): https://github.com/Jigsaw-Code/sensemaking-tools/blob/71c0bcb3e4c8e703261b61551da1e8807330c1ea/README.md#L142-L162

@@ -5,7 +5,7 @@
   "author": "charcot-ai",
   "url": "https://huggingface.co/charcot-ai/marimba",
   "created_at": "2026-11-10T18:48:42.000Z",
-  "updated_at": "2026-12-10T14:53:55.000Z",
+  "updated_at": "2026-12-16T18:11:16.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "audio-classification",
@@ -19,21 +19,22 @@
     "safetensors",
     "audio",
     "speech",
-    "typed-decisions",
     "turn-taking",
     "voice-activity-detection",
     "language-identification",
     "keyword-spotting",
     "speaker-change-detection",
+    "arxiv:2611.18330",
     "audio-classification",
     "en",
     "pt",
     "es",
     "dataset:pipecat-ai/smart-turn-data-v3.2-train",
-    "arxiv:2611.18330",
+    "dataset:charcot-ai/marimba-bench",
     "base_model:Qwen/Qwen3-ASR-0.6B",
     "base_model:adapter:Qwen/Qwen3-ASR-0.6B",
     "license:apache-2.0",
+    "model-index",
     "region:us"
   ],
   "likes": 16,
@@ -56,6 +57,25 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Turn-end detection",
+      "dataset": "Smart Turn v3.2 test",
+      "metric": "AUROC",
+      "value": 0.93
+    },
+    {
+      "task": "Speaker-change detection",
+      "dataset": "VoxConverse test",
+      "metric": "AUROC",
+      "value": 0.98
+    },
+    {
+      "task": "Speaker-change detection",
+      "dataset": "AMI test",
+      "metric": "AUROC",
+      "value": 0.966
+    }
+  ],
   "sources": []
 }

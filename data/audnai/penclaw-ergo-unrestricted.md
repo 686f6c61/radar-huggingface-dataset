@@ -2,49 +2,46 @@
 
 ## Resumen
 
-penclaw-Ergo-unrestricted es una variante afinada y sin censura del modelo base Amazon-FMR/Ergo, publicada por el usuario audnai en Hugging Face. Se trata de un modelo de mezcla de expertos (MoE) con 1,1 billones de parametros totales, distribuido en formato safetensors cuantizado a 8 bits con mxfp4, lo que reduce el repositorio a 626 GB. El modelo esta etiquetado como conversacional y "uncensored", orientado a generacion de texto sin los filtros de alineamiento del modelo original.
+`audnai/penclaw-Ergo-unrestricted` es una variante cuantizada y sin restricciones de contenido ("uncensored") del modelo base `Amazon-FMR/Ergo`, publicada por el usuario `audnai` en Hugging Face. Se distribuye en formato safetensors con cuantización de 8 bits en formato MXFP4, y esta etiquetada como un modelo MoE (Mixture of Experts) orientado a generacion de texto conversacional. El autor no ha publicado informacion tecnica adicional en los metadatos disponibles: no consta arquitectura detallada, numero de parametros, longitud de contexto ni idiomas soportados.
 
-La relevancia de esta ficha es doble: por un lado, documenta una de las variantes comunitarias de un modelo de escala frontera (Ergo, de Amazon); por otro, advierte de que se distribuye bajo una licencia especifica de pesos abiertos de Amazon y con acceso restringido (gated), lo que condiciona su uso comercial y su reproducibilidad. La informacion publica disponible es muy limitada: no hay model card detallada, ni datos de entrenamiento, ni benchmarks, ni idiomas declarados.
-
-Por tanto, esta ficha recoge exclusivamente los datos verificables del repositorio (parametros, formato, licencia, acceso) y marca explicitamente como "no disponible" todo aquello que no se ha publicado, evitando cualquier inferencia no contrastada sobre capacidades o rendimiento.
+La relevancia de esta ficha es limitada y debe leerse con cautela: se trata de un derivado de terceros con muy poca traccion (76 descargas, 4 likes en el momento de la consulta), sin model card tecnica, con acceso restringido (gated) y bajo una licencia personalizada (`amazon-ergo-open-weight-license`) cuyos terminos no se detallan en la informacion proporcionada. El repositorio ocupa 626 GB, lo que sugiere pesos de gran tamano, pero el propio Hugging Face advierte que el recuento de parametros no esta verificado y no debe inferirse tamano de pesos ni VRAM a partir de el.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) de tipo transformer, segun etiquetas del repositorio |
-| Parametros totales | 1.105.550.933.760 (aprox. 1,1 billones) |
+| Arquitectura | MoE (segun tags; detalle no disponible) |
+| Parametros totales | no disponible (recuento sin verificar) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8-bit (mxfp4); pesos en safetensors |
+| Tipos de cuantizacion | 8-bit, MXFP4 |
 | Idiomas soportados | no disponible |
-| Licencia | amazon-ergo-open-weight-license (license:other) |
-| Formato de pesos | safetensors (cuantizacion 8-bit mxfp4) |
+| Licencia | amazon-ergo-open-weight-license |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El repositorio identifica el modelo como una mezcla de expertos (MoE) y lo vincula al modelo base Amazon-FMR/Ergo mediante las etiquetas `base_model:Amazon-FMR/Ergo` y `base_model:quantized:Amazon-FMR/Ergo`. El recuento real de parametros en safetensors asciende a 1.105.550.933.760, lo que situa al modelo en la escala del billon de parametros. La variante publicada por audnai esta cuantizada a 8 bits en formato mxfp4, lo que explica que el repositorio ocupe 626 GB pese al tamano del modelo.
+Los metadatos indican que el modelo es un MoE (Mixture of Experts) derivado de `Amazon-FMR/Ergo`, con cuantizacion de 8 bits en formato MXFP4. No se dispone de informacion sobre el numero de expertos, la dimension del modelo, el mecanismo de enrutamiento, la longitud de contexto nativa ni la composicion del dataset de entrenamiento del modelo base.
 
-No se ha publicado informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas especificas del afinamiento "unrestricted". Tampoco se detalla el proceso de cuantizacion mas alla de la etiqueta 8-bit mxfp4. Cualquier afirmacion sobre el entrenamiento del modelo base Ergo o sobre el metodo de eliminacion de censura seria especulativa y, por tanto, se omite.
+Tampoco consta si el ajuste "unrestricted" se realizo mediante fine-tuning, ablacion de capas de rechazo, DPO u otra tecnica, ni que volumen de datos se empleo. Cualquier afirmacion sobre el proceso de entrenamiento seria especulativa y no se incluye.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, segun la etiqueta `conversational` del repositorio.
-- Orientacion a respuestas sin filtros de alineamiento (etiqueta `uncensored`), lo que implica menor rechazo a peticiones que el modelo base podria declinar.
-- Arquitectura MoE con 1,1 billones de parametros totales, lo que en principio habilita razonamiento complejo, aunque no hay evaluaciones publicadas que lo confirmen.
+- Generacion de texto conversacional (pipeline declarado: text-generation).
+- Etiquetado como "uncensored", lo que implica que el autor declara haber reducido o eliminado filtros de rechazo, aunque no se documenta el metodo.
 - Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se declaran idiomas).
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Capacidades multilingues: no disponible (no se listan idiomas).
+- Capacidades especiales (vision, audio, thinking mode): no disponible.
 
 ## Casos de uso
 
-- Investigacion sobre alineamiento y censura: el modelo permite estudiar como varia el comportamiento de un modelo de escala frontera al eliminar los filtros de seguridad, comparando respuestas con el modelo base Ergo en el mismo conjunto de prompts.
-- Generacion de texto creativo sin restricciones editoriales: util para experimentar con narrativa, guiones o dialogos donde el modelo base podria rechazar tematicas sensibles, siempre dentro de un marco legal y etico.
-- Evaluacion de robustez de filtros: serviria como contrapunto "sin censura" en pruebas de red teaming para medir la eficacia de clasificadores de contenido en pipelines propios.
-- Analisis de cuantizacion a gran escala: al estar distribuido en 8-bit mxfp4, es un caso de estudio para medir la degradacion de calidad de un MoE de 1,1 billones de parametros frente a su version sin cuantizar.
-- Despliegue conversacional de altas prestaciones en infraestructura propia: para equipos con acceso a clusters multi-GPU que quieran servir un modelo conversacional de gran escala sin depender de APIs externas, sujeto a los terminos de la licencia.
-- Reproduccion de experimentos academicos: permite replicar estudios que requieran un modelo de gran escala sin alineamiento, documentando la version y el acceso restringido para garantizar trazabilidad.
+- Prototipado de chat conversacional sin filtros: el modelo puede emplearse en entornos de investigacion controlados para estudiar el comportamiento de modelos sin capas de rechazo, siempre que se cumplan los terminos de la licencia y las politicas de acceso restringido.
+- Evaluacion comparativa de cuantizacion MXFP4: al ser una variante cuantizada de un modelo base, permite medir el impacto de la cuantizacion de 8 bits en calidad de generacion frente al modelo original.
+- Experimentos de seguridad y red-teaming: util para investigadores que necesitan un modelo que no rechace peticiones sensibles con el fin de estudiar riesgos, sesgos y vectores de abuso en entornos aislados.
+- Generacion de texto creativo en dominios con restricciones editoriales estrictas: el caracter "unrestricted" puede resultar util en ficcion o guiones donde los filtros estandar bloquean contenido legitimo, sujeto a revision humana.
+- Investigacion sobre alineacion y comportamiento de modelos derivados: permite comparar respuestas del modelo base frente a la variante sin restricciones para analizar el efecto de las tecnicas de ajuste.
+- Despliegue interno en infraestructura con GPU de gran memoria: dado el tamano del repositorio (626 GB), solo es viable en entornos con hardware de datacenter y acceso autorizado, por lo que su uso practico queda acotado a laboratorios y equipos de investigacion.
 
 ## Benchmarks y rendimiento
 
@@ -52,37 +49,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 626 GB en cuantizacion 8-bit mxfp4; se necesita un conjunto de GPUs cuya memoria agregada supere esa cifra con margen para el contexto y el estado de inferencia.
-- GPU recomendadas: no hay datos oficiales; por el tamano, se requiere un cluster multi-GPU de clase H100 (80 GB) o A100 (80 GB), con al menos 8 unidades en el caso de H100 para cubrir los pesos cuantizados.
-- Cabe en GPU consumer: no. Ni siquiera en configuraciones multi-GPU de consumo (por ejemplo, 4x RTX 4090 con 24 GB) se alcanza la memoria necesaria para los pesos.
-- Opciones de despliegue: no disponible. Dado el formato safetensors en 8-bit mxfp4, el despliegue requeriria frameworks con soporte para cuantizacion mxfp4 (por ejemplo, variantes recientes de vLLM o SGLang), pero no hay confirmacion en la informacion proporcionada.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 626 GB, pero Hugging Face advierte explicitamente que no debe inferirse VRAM a partir del recuento de parametros sin verificar.
+- GPU recomendadas: no disponible; por el tamano del repositorio, es previsible que requiera hardware de datacenter (A100/H100 con memoria agregada), pero no hay datos confirmados.
+- Compatibilidad con GPU de consumo: no disponible; improbable dado el tamano del repositorio.
+- Opciones de despliegue: no disponible. El formato safetensors con cuantizacion MXFP4 sugiere compatibilidad con stacks que soporten ese formato, pero no se documenta ningun runtime concreto (vLLM, llama.cpp, Ollama, TGI).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Licencia | Acceso | Benchmarks publicos |
+| Modelo | Parametros | Contexto | Licencia | Acceso | Notas |
 |---|---|---|---|---|---|
-| penclaw-Ergo-unrestricted | 1,1 billones (MoE) | no disponible | amazon-ergo-open-weight-license | Restringido (gated) | no disponible |
-| Amazon-FMR/Ergo (base) | no disponible en esta ficha | no disponible | amazon-ergo-open-weight-license | no disponible | no disponible |
-| Alternativas de escala similar (p. ej. familias MoE de billon de parametros) | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos suficientes para establecer una comparativa cuantitativa con alternativas concretas; la informacion proporcionada no incluye benchmarks ni especificaciones del modelo base mas alla de su identificador.
+| audnai/penclaw-Ergo-unrestricted | no disponible | no disponible | amazon-ergo-open-weight-license | Restringido (gated) | Derivado cuantizado MXFP4 de Amazon-FMR/Ergo |
+| Amazon-FMR/Ergo (modelo base) | no disponible | no disponible | amazon-ergo-open-weight-license | no disponible | Modelo original del que deriva esta variante |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de modelos comparables en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card detallada: no hay informacion sobre datos de entrenamiento, sesgos, idiomas ni evaluaciones, lo que impide auditar el modelo.
-- Riesgo de alucinacion: sin benchmarks ni evaluaciones, no puede caracterizarse la fiabilidad factual; en un modelo "uncensored" el riesgo de respuestas erroneas sin advertencia es mayor.
-- La etiqueta "unrestricted" implica ausencia de filtros de seguridad, con el consiguiente riesgo de generar contenido danino, ilegal o sesgado; su uso en produccion requiere capas de moderacion externas.
-- Licencia amazon-ergo-open-weight-license: es una licencia especifica de pesos abiertos de Amazon, no una licencia OSI; deben revisarse los terminos exactos antes de cualquier uso comercial, ya que puede imponer restricciones de redistribucion o de uso.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que limita la reproducibilidad y la automatizacion de descargas.
-- Idiomas no declarados: no puede garantizarse un rendimiento adecuado en castellano ni en otros idiomas distintos del que se haya usado en el afinamiento.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso comunitario ni de validacion independiente de la calidad del afinamiento.
-- Cuantizacion 8-bit mxfp4: puede introducir degradacion de calidad respecto al modelo base sin cuantizar, no medida en la informacion disponible.
-- Fecha de creacion futura (2026-12-01) en los metadatos: conviene verificar la integridad y procedencia del repositorio antes de confiar en el.
+- Ausencia total de model card tecnica: no hay datos verificables de arquitectura, parametros, contexto ni entrenamiento.
+- El etiquetado "uncensored" implica un mayor riesgo de generar contenido danino, sesgado o ilegal; requiere filtros y supervision en cualquier uso real.
+- Riesgo de alucinacion: no evaluado ni documentado.
+- Idiomas soportados: no disponibles; no se garantiza un rendimiento adecuado en castellano.
+- Licencia `amazon-ergo-open-weight-license`: es una licencia personalizada de terceros cuyos terminos no se detallan en la informacion proporcionada; es imprescindible revisarla antes de cualquier uso comercial.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede limitar su distribucion y reproducibilidad.
+- Recuento de parametros sin verificar: Hugging Face advierte de no inferir tamano de pesos ni VRAM a partir de el.
+- Traccion muy baja (76 descargas, 4 likes): no hay evidencia de validacion por parte de la comunidad.
+- Tamano del repositorio (626 GB): coste de almacenamiento y despliegue muy elevado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/audnai/penclaw-Ergo-unrestricted
-- Modelo base: https://huggingface.co/Amazon-FMR/Ergo
-- Licencia amazon-ergo-open-weight-license: no disponible (no se proporciona URL en la informacion)
-- Paper, blog o repositorio adicional: no disponible
+- Modelo base: https://huggingface.co/Amazon-FMR/Ergo (referenciado en los metadatos; no verificado)

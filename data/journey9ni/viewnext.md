@@ -2,51 +2,51 @@
 
 ## Resumen
 
-ViewNeXt es un adaptador LoRA para síntesis de vistas novedosas (novel view synthesis) construido sobre el modelo de difusión de vídeo MiniMax-H3. Dado un conjunto de una o varias imágenes de una escena con poses de cámara conocidas, el modelo genera la misma escena desde nuevos puntos de vista, bien como imágenes en poses objetivo concretas (modo sparse), bien como un vídeo que sigue una trayectoria de cámara fotograma a fotograma. Lo desarrolla un equipo académico liderado por PHAI Lab (Texas A&M), con colaboración de 2077AI, UW-Madison, Google DeepMind, Amazon, Adobe y Stanford.
+ViewNeXt es un modelo de síntesis de vistas novedosas (novel view synthesis) desarrollado por PHAI Lab (Texas A&M University) en colaboración con 2077AI, UW-Madison, Google DeepMind, Amazon, Adobe y Stanford. A partir de una o varias imágenes con pose conocida de una escena, genera la escena desde nuevos puntos de vista de cámara: un único modelo produce tanto imágenes en poses objetivo (vistas dispersas) como un vídeo que sigue una trayectoria de cámara fotograma a fotograma.
 
-El modelo no entrena desde cero: se distribuye como adapter sobre MiniMaxAI/MiniMax-H3, que debe descargarse por separado. El repositorio incluye dos pesos: uno de 50 pasos que reproduce los resultados del paper y otro destilado de 6 pasos mediante PDMD para el modo vídeo rápido. La relevancia actual reside en que unifica en un solo modelo la generación de vistas dispersas y la síntesis de trayectorias de cámara continuas, una tarea que tradicionalmente requería pipelines separados (NeRF, Gaussian Splatting o difusión condicionada por pose).
+Técnicamente, ViewNeXt se distribuye como un adaptador LoRA sobre el modelo base MiniMaxAI/MiniMax-H3, un modelo de difusión de vídeo de gran escala. El adaptador se publica en dos variantes: `viewnext.safetensors` (50 pasos, la versión del artículo con todos los resultados reportados) y `viewnext-6step.safetensors` (6 pasos, destilada con PDMD para el modo vídeo rápido). El repositorio ocupa 5,5 GB y el adaptador se libera bajo licencia Apache 2.0, aunque el modelo base queda sujeto a la MiniMax-H3 Community License.
 
-El tamaño del repositorio es de 5,5 GB, correspondiente a los adaptadores; el modelo base MiniMax-H3 no está incluido. La información pública disponible es limitada: no se detallan parámetros, arquitectura interna ni resultados numéricos de benchmarks más allá de lo indicado en la model card.
+Su relevancia radica en unificar en un solo modelo la generación de vistas dispersas y la generación de vídeo con control de cámara, algo que habitualmente requiere pipelines separados (NeRF, Gaussian Splatting o modelos de difusión específicos). La publicación del artículo (arXiv:2612.06207), página de proyecto, código en GitHub y demo en Hugging Face Spaces facilitan la reproducción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre modelo de difusión de vídeo MiniMax-H3 (image-to-video) |
-| Parametros totales | no disponible (adaptadores LoRA; el modelo base no está incluido) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en |
-| Licencia | to-be-announced (adaptador); el modelo base se rige por MiniMax-H3 Community License |
-| Formato de pesos | safetensors (viewnext.safetensors, viewnext-6step.safetensors) |
+| Arquitectura | Adaptador LoRA sobre modelo de difusión de vídeo (MiniMax-H3); el adaptador no incluye el modelo base |
+| Parámetros totales | No disponible (el adaptador LoRA no declara su número de parámetros; el modelo base se descarga aparte) |
+| Parámetros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | Apache 2.0 para los adaptadores; MiniMax-H3 Community License para el modelo base |
+| Formato de pesos | safetensors (`viewnext.safetensors`, `viewnext-6step.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-ViewNeXt se apoya en MiniMax-H3, un modelo de difusión para generación de vídeo condicionada por imagen (pipeline image-to-video). Sobre él se aplica un adaptador LoRA que introduce el condicionamiento por pose de cámara y la capacidad de síntesis de vistas. El modelo base se invoca en dos variantes según el flujo: FL2VA (transformer y VAE de vídeo) y Ref2VA (text encoder y processor), tal como reflejan los comandos de descarga de la model card.
+ViewNeXt es un adaptador LoRA entrenado sobre MiniMax-H3, un modelo de difusión de vídeo. El adaptador modifica el transformer del modelo base (`FL2VA/transformer`) y se usa junto con el VAE de vídeo (`FL2VA/video_vae`) y el codificador de texto (`Ref2VA/text_encoder`) del modelo base. La inferencia se realiza mediante el paquete de código del repositorio GitHub (`python -m inference generate`), que recibe una especificación de escena (`scene.json`), un fichero de caption y la ruta al adaptador.
 
-El entrenamiento se realizó sobre el modelo base congelado, ajustando únicamente los adaptadores. El checkpoint principal corresponde a 50 pasos de muestreo y es el que produce todos los resultados reportados en el paper. El segundo checkpoint (viewnext-6step.safetensors) se obtuvo por destilación del primero mediante PDMD (Progressive Distillation of Diffusion Models, según la abreviatura indicada por el autor) para habilitar el modo vídeo rápido con 6 pasos. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF o DPO. La innovación destacable es la unificación de dos tareas (vistas dispersas y trayectorias de cámara) en un único modelo con control explícito de pose.
+El modelo se entrena para dos modos de operación: modo imagen (vistas dispersas en poses de cámara objetivo) y modo vídeo (trayectoria de cámara fotograma a fotograma). La variante de 6 pasos se obtiene por destilación con PDMD (probablemente Progressive Diffusion Model Distillation, aunque el artículo no se detalla en la información disponible) para acelerar el muestreo en modo vídeo. No se dispone en la información proporcionada de datos sobre el número de tokens de entrenamiento, composición del dataset ni si se empleó RLHF o DPO.
 
 ## Capacidades
 
 - Síntesis de vistas novedosas a partir de una o varias imágenes con pose conocida.
-- Modo imagen: generación de vistas en poses de cámara objetivo (sparse views).
-- Modo vídeo: generación de una secuencia que sigue una trayectoria de cámara fotograma a fotograma.
-- Control de cámara explícito mediante especificación de escena (scene.json) y caption de texto.
-- Muestreo rápido: 6 pasos en modo imagen con el checkpoint principal, y 6 pasos en modo vídeo con el checkpoint destilado.
-- Condicionamiento por texto a través del text encoder de MiniMax-H3 (Ref2VA).
-- Idioma de los prompts: inglés.
-- No se documentan capacidades de tool calling, agentes, audio ni razonamiento multi-paso.
+- Generación de imágenes en poses de cámara objetivo (modo imagen, vistas dispersas).
+- Generación de vídeo siguiendo una trayectoria de cámara fotograma a fotograma (modo vídeo).
+- Control de cámara explícito mediante especificación de escena (`scene.json`).
+- Muestreo rápido en 6 pasos (modo imagen con `viewnext.safetensors` y `--steps 6`; modo vídeo con `viewnext-6step.safetensors` y `--steps 6`).
+- Condicionamiento por texto (caption) a través del codificador de texto del modelo base.
+- Capacidades multilingües: no disponibles; el modelo declara únicamente inglés.
+- Tool calling, agentes y razonamiento multi-paso: no aplicables (no es un modelo de lenguaje).
 
 ## Casos de uso
 
-- Reconstrucción de escenas para visualización 3D: a partir de unas pocas fotos de un objeto o habitación, generar vistas intermedias para inspección o montaje de un visor interactivo.
-- Generación de trayectorias de cámara para cine y previsualización: usar el modo vídeo para producir un travelling sintético entre dos poses conocidas, útil en storyboards y previz.
-- Aumento de datos para pipelines de visión por computador: sintetizar vistas adicionales de un objeto para entrenar detectores o modelos de reconstrucción con mayor cobertura angular.
-- E-commerce y catálogo de producto: generar ángulos adicionales de un artículo a partir de una foto principal, reduciendo la necesidad de sesiones fotográficas múltiples.
-- Realidad aumentada y virtual: crear vistas coherentes desde posiciones de cámara arbitrarias para insertar objetos o explorar entornos capturados con pocas imágenes.
-- Investigación en síntesis de vistas: servir como baseline reproducible sobre MiniMax-H3 para comparar métodos de difusión frente a NeRF o Gaussian Splatting en tareas de interpolación y extrapolación de vistas.
-- Prototipado de recorridos virtuales inmobiliarios: generar un vídeo de recorrido por una estancia a partir de fotos fijas con poses estimadas.
+- Reconstrucción de escenas para robótica y conducción autónoma: a partir de unas pocas imágenes con pose, generar vistas desde ángulos no observados para aumentar datos de entrenamiento o validar percepción.
+- Producción de vídeo con cámara virtual: generar un plano continuo que sigue una trayectoria de cámara definida a partir de una fotografía fija, útil para previsualización de planos en cine y publicidad.
+- E-commerce y visualización de producto: sintetizar vistas de un objeto desde ángulos arbitrarios a partir de una o pocas fotos, para fichas de producto o configuradores 3D sin necesidad de escaneo.
+- Realidad aumentada y virtual: generar fondos o vistas de escena coherentes con la pose de la cámara del dispositivo para composición en tiempo real (con la variante de 6 pasos para reducir latencia).
+- Aumento de datos para visión por computador: producir pares imagen-pose adicionales para entrenar modelos de profundidad, detección o segmentación en dominios con pocos datos.
+- Previsualización arquitectónica e inmobiliaria: recorridos virtuales por interiores a partir de fotografías existentes, con control de la trayectoria de cámara.
+- Investigación en síntesis de vistas: línea base reproducible (código, pesos y artículo) para comparar métodos de difusión frente a NeRF o Gaussian Splatting.
 
 ## Benchmarks y rendimiento
 
@@ -54,35 +54,38 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- El adaptador ocupa 5,5 GB, pero requiere además el modelo base MiniMax-H3 (transformer FL2VA, VAE de vídeo y text encoder Ref2VA), cuyos requisitos de VRAM no se detallan en la información disponible.
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no disponible; por el tipo de modelo (difusión de vídeo sobre un transformer de gran tamaño) se espera necesidad de GPUs de centro de datos (A100, H100) o, como mínimo, GPUs consumer de gama alta con suficiente VRAM, aunque el autor no lo confirma.
-- ¿Cabe en GPU consumer?: no disponible.
-- Opciones de despliegue: el repositorio oficial (github.com/phai-lab/ViewNext) proporciona un módulo de inferencia (`python -m inference generate`) que invoca el modelo base y el adaptador; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; el checkpoint de 6 pasos está pensado para reducir el coste de muestreo en modo vídeo.
+- El repositorio del adaptador ocupa 5,5 GB, pero el modelo base MiniMax-H3 (transformer, VAE y codificador de texto) se descarga por separado y no se indica su tamaño en la información disponible.
+- VRAM estimada para inferencia: no disponible; depende del modelo base y de la resolución y duración del vídeo generado.
+- GPU recomendadas: no disponibles en la información proporcionada. Por el tipo de modelo (difusión de vídeo de gran escala) se requiere previsiblemente una GPU de datacenter (A100, H100) o, como mínimo, una GPU consumer de gama alta con suficiente VRAM; no se confirma en la documentación.
+- Opciones de despliegue: el autor proporciona un script de inferencia propio (`python -m inference generate`) en el repositorio GitHub; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un adaptador de difusión de vídeo).
+- Latencia y throughput: no disponibles. El modo de 6 pasos está diseñado para reducir el número de pasos de muestreo y acelerar la generación.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye comparaciones con otros modelos de síntesis de vistas (NeRF, Gaussian Splatting u otros modelos de difusión condicionados por pose), ni datos de rendimiento que permitan una comparación rigurosa. El único punto de referencia explícito es el modelo base MiniMax-H3, del que ViewNeXt es un adaptador.
+No se dispone de datos de benchmarks ni de comparativas publicadas en la información proporcionada. Como alternativas de la misma categoría (síntesis de vistas novedosas) se pueden citar métodos como NeRF, 3D Gaussian Splatting o modelos de difusión de vistas, pero no se incluyen cifras comparativas verificables en la documentación disponible.
+
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ViewNeXt | Adaptador LoRA sobre difusión de vídeo | No disponible | No disponible | Apache 2.0 (adaptador) / MiniMax-H3 Community License (base) | Hugging Face, GitHub, demo |
+| NeRF | Representación implícita | No aplica | No aplica | Varía | Múltiples implementaciones |
+| 3D Gaussian Splatting | Representación explícita | No aplica | No aplica | Varía | Múltiples implementaciones |
 
 ## Limitaciones y advertencias
 
-- Licencia del adaptador pendiente de anuncio ("to-be-announced"); no se puede garantizar uso comercial hasta que se publique.
-- El uso de los adaptadores queda sujeto a la MiniMax-H3 Community License, que puede imponer restricciones adicionales al uso comercial.
-- Solo se declara soporte de inglés en los prompts; el comportamiento en otros idiomas no está documentado.
-- No se detallan sesgos conocidos, tasa de alucinación visual ni límites de contexto; al ser un modelo de síntesis de vistas, el riesgo principal es la generación de geometría o texturas inconsistentes en zonas poco observadas.
-- El modelo requiere poses de cámara conocidas como entrada; no se documenta estimación de pose integrada.
-- Dependencia obligatoria del modelo base MiniMax-H3, que debe descargarse aparte y cuya disponibilidad y términos pueden cambiar.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema y validación por la comunidad aún inexistentes.
-- No hay información sobre cuantizaciones, por lo que el despliegue en hardware limitado no está soportado de forma documentada.
+- El adaptador no incluye el modelo base: es obligatorio descargar MiniMax-H3 por separado y aceptar su licencia.
+- La licencia del modelo base (MiniMax-H3 Community License) se aplica a cualquier uso de los adaptadores junto con él; revisar sus términos antes de uso comercial.
+- El modelo declara únicamente inglés como idioma soportado; los captions en otros idiomas pueden degradar el condicionamiento.
+- Riesgo de artefactos y alucinación visual en vistas muy alejadas de las poses de entrada o en escenas con oclusiones complejas; no se reportan métricas en la información disponible.
+- Requiere imágenes de entrada con pose de cámara conocida y un formato de escena específico (`scene.json`), lo que limita su uso directo sin preprocesado.
+- No es un modelo de lenguaje: no soporta tool calling, agentes ni razonamiento textual.
+- El repositorio tiene 0 descargas y 6 likes en el momento de la consulta; es un modelo reciente con poca validación comunitaria.
+- El modo de 6 pasos es una destilación y puede ofrecer menor calidad que la versión de 50 pasos; el autor recomienda usar `viewnext.safetensors` con `--steps 6` en modo imagen y `viewnext-6step.safetensors` con `--steps 6` en modo vídeo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Journey9ni/ViewNeXt
-- Paper (arXiv): https://arxiv.org/abs/2612.06207
-- Página del proyecto: https://phai-lab.github.io/ViewNext/
+- Artículo (arXiv): https://arxiv.org/abs/2612.06207
+- Página de proyecto: https://phai-lab.github.io/ViewNext/
 - Repositorio GitHub: https://github.com/phai-lab/ViewNext
-- Demo en Hugging Face Spaces: https://huggingface.co/spaces/Journey9ni/ViewNeXt
+- Demo (Hugging Face Spaces): https://huggingface.co/spaces/Journey9ni/ViewNeXt
 - Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3
-- Pesos del adaptador: https://huggingface.co/Journey9ni/ViewNeXt/blob/main/viewnext.safetensors
-- Pesos destilados de 6 pasos: https://huggingface.co/Journey9ni/ViewNeXt/blob/main/viewnext-6step.safetensors

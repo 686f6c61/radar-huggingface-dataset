@@ -2,92 +2,96 @@
 
 ## Resumen
 
-KV1-1.2B-Tenstorrent-Tensix es una distribucion de pesos cuantizados del modelo KV1-1.2B (a su vez derivado de LiquidAI/LFM2.5-1.2B-Instruct) preparada por Xylolabs para su ejecucion nativa en aceleradores Tenstorrent Tensix mediante la pila TT-NN (tt-metal). El modelo conserva la arquitectura LFM2 del original, un transformer hibrido de aproximadamente 1.200 millones de parametros, pero sus matrices lineales se han cuantizado a formatos de coma flotante por bloques (block-floating-point) bfloat4_b y bfloat8_b, de modo que el hardware Tensix las empaqueta sin perdida adicional.
+KV1-1.2B-Tenstorrent-Tensix es una publicacion de pesos cuantizados del modelo klein-ml/KV1-1.2B (a su vez derivado de LiquidAI/LFM2.5-1.2B-Instruct) preparados por Xylolabs para ejecutarse en aceleradores Tenstorrent Tensix mediante la pila tt-metal/ttnn. El modelo base pertenece a la familia LFM2, una arquitectura hibrida orientada a eficiencia en inferencia con 1.200 millones de parametros, y aqui se distribuye en dos variantes de punto flotante por bloques: BFP4 (matrices MLP en `bfloat4_b`, atencion y convolucion en `bfloat8_b`) y BFP8 (capas lineales del decoder en `bfloat8_b`).
 
-El problema que resuelve es concreto: los aceleradores Tenstorrent no ejecutan de forma eficiente los pesos BF16 convencionales, y una cuantizacion generica introduce divergencia respecto al modelo de referencia. Xylolabs publica dos variantes (bfp4 y bfp8) cuyos tensores caen de forma bit-exacta en la rejilla numerica de TT-NN, con calibracion basada en Hessian OBS y descenso por coordenadas. La variante bfp8 ocupa 1,369 GB empaquetada y mantiene una divergencia KL media de 0,000833 frente a BF16, mientras que bfp4 baja a 0,967 GB con KL de 0,030509.
+El objetivo no es mejorar la calidad del modelo original, sino ofrecer pesos que caen de forma bit-exacta sobre la rejilla numerica nativa de los tensores `ttnn.bfloat4_b` y `ttnn.bfloat8_b`, de modo que el hardware Tensix pueda ejecutar la inferencia sin conversiones adicionales. La cuantizacion se realizo con tecnicas OBS/GPTQ y se reportan metricas de fidelidad frente a la referencia BF16 (divergencia KL y acuerdo top-1 sobre WikiText-2).
 
-Es relevante ahora porque amplia el ecosistema de modelos ejecutables en hardware alternativo a GPU (Tenstorrent), un nicho en crecimiento para inferencia de bajo consumo. El repositorio tiene 4,7 GB y cero descargas en el momento de la consulta, lo que indica un lanzamiento muy reciente (diciembre de 2026) y escasa validacion externa todavia.
+Su relevancia es acotada pero concreta: es una de las pocas publicaciones que empaquetan un modelo LFM2 pequeno en formatos BFP nativos de Tenstorrent, lo que permite desplegar generacion de texto en Wormhole o Blackhole con un consumo de memoria reducido (0,967 GB empaquetados en BFP4 y 1,369 GB en BFP8).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido LFM2 (familia LFM2, base LFM2.5-1.2B-Instruct) |
-| Parametros totales | 1.200 millones (aproximado, segun nombre del modelo) |
-| Parametros activos | no disponible (no consta como MoE) |
+| Arquitectura | LFM2 (transformer hibrido con capas de atencion y convolucion), segun los tags de la model card |
+| Parametros totales | 1,2 mil millones (1.2B, segun el nombre del modelo) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bfloat4_b (BFP4) y bfloat8_b (BFP8) por bloques; normas, embeddings y conv1d en bf16 |
+| Tipos de cuantizacion | BFP4 (`bfloat4_b` en MLP, `bfloat8_b` en atencion/convolucion) y BFP8 (`bfloat8_b` en lineales del decoder); normas, embeddings y conv1d en BF16 |
 | Idiomas soportados | no disponible |
-| Licencia | LFM Open License v1.0 (licenciante: Liquid AI, Inc.; uso comercial solo con ingresos anuales inferiores a 10 M USD) |
-| Formato de pesos | safetensors (BF16 con matrices lineales en rejilla bfloat4_b / bfloat8_b); carpetas bfp4/ y bfp8/ |
+| Licencia | LFM Open License v1.0 (`lfm1.0`), permisos comerciales solo con ingresos anuales inferiores a 10 millones de USD |
+| Formato de pesos | safetensors con matrices cuantizadas en rejilla BFP nativa de TT-NN; carpetas `bfp4/` y `bfp8/` |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura LFM2 de Liquid AI, descrita en la model card como familia LFM2 y en los tags como lfm2. Se trata de un transformer hibrido de 1.200 millones de parametros con capas de atencion y convolucionales (la model card menciona explicitamente capas conv lineales y conv1d en BF16), aunque el detalle exacto de la mezcla de capas no se especifica en la informacion disponible. El modelo base inmediato es klein-ml/KV1-1.2B (commit 56695c43), que a su vez deriva de LiquidAI/LFM2.5-1.2B-Instruct.
+El modelo base es klein-ml/KV1-1.2B, derivado de LiquidAI/LFM2.5-1.2B-Instruct. LFM2 es una familia de transformers hibridos que combina bloques de atencion con capas convolucionales (conv1d), disenada para reducir coste de inferencia en dispositivos. La model card no detalla el numero de capas, dimensiones ocultas ni el corpus de entrenamiento del modelo original; tampoco indica si hubo RLHF, DPO o una fase de instruction tuning especifica mas alla de la herencia de LFM2.5-1.2B-Instruct.
 
-El trabajo de Xylolabs no es un reentrenamiento sino una cuantizacion post-entrenamiento orientada a hardware. Emplea calibracion Hessian OBS combinada con descenso por coordenadas para ajustar los pesos a la rejilla numerica de ttNN (bfloat4_b y bfloat8_b). La variante bfp4 mantiene MLP en bfloat4_b y atencion/convolucion lineal en bfloat8_b, mientras que bfp8 deja todas las capas lineales del decoder en bfloat8_b. Las normas, embeddings y conv1d permanecen en BF16 en ambas. No se dispone de informacion sobre volumen de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO en el modelo original.
+La innovacion tecnica de esta publicacion es la cuantizacion bit-exacta a los formatos de bloque de Tenstorrent. Xylolabs aplica OBS/GPTQ para ajustar los pesos lineales de modo que, tras el redondeo, coincidan exactamente con valores representables en `ttnn.bfloat4_b` o `ttnn.bfloat8_b`. La carpeta BFP4 cuantiza las matrices MLP a 4 bits por bloque y mantiene atencion y convolucion en 8 bits; la carpeta BFP8 mantiene todas las lineales del decoder en 8 bits. Normas, embeddings y conv1d permanecen en BF16. La verificacion se hizo midiendo divergencia KL media y acuerdo top-1 frente a la referencia BF16 en fragmentos de 512 tokens de WikiText-2 con cache KV en BF16.
 
 ## Capacidades
 
-- Generacion de texto en ingles y otros idiomas (no se detalla la lista; el modelo original LFM2.5-Instruct es multilingue, pero no se confirma en esta ficha).
-- Razonamiento y respuesta a instrucciones, heredado de LFM2.5-1.2B-Instruct.
-- Ejecucion en aceleradores Tenstorrent Tensix mediante TT-NN, con empaquetado nativo de pesos bfloat4_b y bfloat8_b.
-- Carga directa con transformers (trust_remote_code=True) ademas de la ruta TT-NN.
-- Inferencia con KV cache estandar en BF16 (set_kv_quant(False)), lo que preserva la precision de la cache.
-- No se documentan en la informacion disponible capacidades de tool calling, agentes, vision, audio ni modo thinking.
+- Generacion de texto autoregresiva en el idioma o idiomas cubiertos por el modelo base (no especificados en la model card).
+- Razonamiento y generacion de codigo y matematicas: capacidades heredadas de LFM2.5-1.2B-Instruct, no documentadas de forma explicita en esta publicacion.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
+- Modo de razonamiento (etiquetas think): no disponible.
+- Vision o audio: no disponible; el pipeline declarado es unicamente `text-generation`.
+- Ejecucion nativa en hardware Tenstorrent Tensix mediante TT-NN (`ttnn.bfloat4_b` / `ttnn.bfloat8_b`) y carga alternativa con `transformers` usando `trust_remote_code=True`.
 
 ## Casos de uso
 
-- Despliegue en hardware Tenstorrent: cargar la carpeta bfp8/ en una tarjeta Tensix mediante tensix-runner para servir generacion de texto sin depender de GPU NVIDIA, aprovechando el empaquetado bit-exacto de los pesos.
-- Inferencia de bajo consumo en el borde: la variante bfp4 (0,967 GB empaquetada) permite ejecutar un modelo de 1.200 millones de parametros en dispositivos con memoria limitada y acelerador Tensix.
-- Prototipado de pipelines TT-NN: usar ambas carpetas para comparar el impacto de BFP4 frente a BFP8 en calidad (KL 0,0305 frente a 0,00083) antes de fijar una configuracion de produccion.
-- Generacion de texto asistida en entornos con requisitos de privacidad: al ejecutarse en hardware local, los datos no salen del dispositivo, adecuado para resumen o redaccion interna.
-- Evaluacion de cuantizacion por bloques: servir como referencia reproducible para medir divergencia KL y acuerdo top-1 frente a BF16 en tareas de WikiText-2.
-- Integracion en flujos de transformers: cargar el modelo con trust_remote_code=True para tareas de generacion en CPU/GPU cuando no se dispone de hardware Tensix, aceptando el coste de descomprimir la rejilla BFP.
+- Inferencia en aceleradores Tenstorrent: el caso principal. Cargar la carpeta `bfp4/` o `bfp8/` en Wormhole o Blackhole con tensix-bfp-gptq y tensix-runner permite ejecutar generacion de texto sin reconvertir pesos, aprovechando la rejilla BFP nativa del hardware.
+- Despliegue en entornos con memoria limitada: la variante BFP4 ocupa 0,967 GB empaquetados, lo que facilita alojar el modelo en tarjetas o modulos con poca memoria dedicada, a cambio de un acuerdo top-1 del 89,74 % frente a BF16.
+- Aplicaciones que exigen alta fidelidad al modelo original: la variante BFP8 (1,369 GB, KL media 0,000833, acuerdo top-1 del 98,18 %) es adecuada cuando la degradacion de calidad debe ser minima, por ejemplo en tareas de resumen o generacion asistida donde pequenos cambios de distribucion afectan al resultado.
+- Prototipado de pipelines de generacion de texto en `transformers`: ambas carpetas se pueden cargar con `trust_remote_code=True` en GPU o CPU convencionales para validar prompts y comportamiento antes de portar la inferencia a Tenstorrent.
+- Evaluacion comparativa de cuantizacion: el par BFP4/BFP8 con metricas KL y top-1 publicadas sirve como referencia para estudiar el impacto de la cuantizacion por bloques en modelos de 1,2B.
+- Chat y asistencia conversacional ligera: al heredar de un modelo instruct (LFM2.5-1.2B-Instruct), puede emplearse en asistentes de bajo coste en hardware Tenstorrent, siempre que el caso de uso tolere la perdida de fidelidad de la variante elegida.
+- Investigacion en formatos BFP: util como banco de pruebas para desarrollar o validar kernels TT-NN que operen con `bfloat4_b` y `bfloat8_b`.
 
 ## Benchmarks y rendimiento
 
-La model card solo publica metricas de fidelidad de cuantizacion frente a BF16 sobre fragmentos de 512 tokens de WikiText-2, con KV cache BF16. No se aportan resultados de MMLU, HumanEval, GSM8K ni similares.
+La model card publica metricas de fidelidad de la cuantizacion frente a la referencia BF16 (no benchmarks de tareas como MMLU o HumanEval).
 
-| Variante | Tamano empaquetado (GB) | KL media a BF16 | Acuerdo top-1 |
-|---|---:|---:|---:|
-| bfp4/ | 0,967 | 0,030509 | 89,74 % |
-| bfp8/ | 1,369 | 0,000833 | 98,18 % |
+| Variante | Formatos | Tamano empaquetado (GB) | KL media a BF16 | Acuerdo top-1 |
+|---|---|---:|---:|---:|
+| Xylolabs BFP4 (`bfp4/`) | MLP `bfloat4_b`, atencion/conv lineal `bfloat8_b`, normas/embeddings/conv1d `bf16` | 0,967 | 0,030509 | 89,74 % |
+| Xylolabs BFP8 (`bfp8/`) | Lineales del decoder `bfloat8_b`, normas/embeddings/conv1d `bf16` | 1,369 | 0,000833 | 98,18 % |
+
+Medicion realizada sobre fragmentos de 512 tokens de WikiText-2 con cache KV en BF16. No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: la variante bfp4 requiere al menos 0,967 GB empaquetada; bfp8, 1,369 GB. El repositorio completo ocupa 4,7 GB.
-- Hardware objetivo: aceleradores Tenstorrent Tensix con la pila tt-metal y TT-NN; el empaquetado bfloat4_b/bfloat8_b es nativo de este hardware.
-- GPU consumer: no se documenta soporte optimizado para GPU; la carga via transformers con trust_remote_code=True es posible pero no se detalla rendimiento ni huella de memoria en ese caso.
-- Despliegue: tensix-bfp-gptq y tensix-runner (repositorios de Xylolabs) para la ruta Tenstorrent; transformers para la ruta generica. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/memoria estimada para inferencia: aproximadamente 1 GB para la variante BFP4 y 1,4 GB para BFP8 en pesos empaquetados, mas la cache KV y overhead de runtime (no cuantificados en la model card).
+- GPU recomendadas: no aplica como objetivo principal; el modelo esta pensado para aceleradores Tenstorrent Tensix (Wormhole, Blackhole). Para carga con `transformers` en GPU convencional, cualquier GPU con al menos 4-6 GB de VRAM deberia ser suficiente, aunque no se publican requisitos oficiales.
+- Compatibilidad con GPU de consumo: si, en principio cabe en GPUs de consumo actuales (RTX 3060 12 GB, RTX 4060 8 GB, RTX 4090) al cargarse con `transformers`, siempre que el runtime soporte los formatos BFP o los desempaquete; no confirmado en la documentacion.
+- Opciones de despliegue: TT-NN con tensix-bfp-gptq y tensix-runner (ruta nativa Tenstorrent); `transformers` con `trust_remote_code=True`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato/cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| KV1-1.2B-Tenstorrent-Tensix | 1.200 M | no disponible | BFP4 / BFP8 bit-exacto para Tensix | LFM Open v1.0 (<10 M USD ingresos) | Hugging Face (0 descargas) |
-| klein-ml/KV1-1.2B | 1.200 M | no disponible | BF16 original | no disponible | Hugging Face (modelo base) |
-| LiquidAI/LFM2.5-1.2B-Instruct | 1.200 M | no disponible | BF16, GGUF, MLX (segun model card) | LFM Open v1.0 | Hugging Face (modelo de referencia) |
+| Xylolabs/KV1-1.2B-Tenstorrent-Tensix (este) | 1,2B | no disponible | BFP4 / BFP8 nativos TT-NN | LFM Open License v1.0 | Hugging Face, 0 descargas |
+| klein-ml/KV1-1.2B | 1,2B | no disponible | BF16 (modelo base) | LFM Open License v1.0 (heredada) | Hugging Face |
+| LiquidAI/LFM2.5-1.2B-Instruct | ~1,2B | no disponible | BF16 y cuantizaciones estandar | LFM Open License v1.0 | Hugging Face |
 
-La comparativa se limita a la cadena de derivacion del propio modelo; no se dispone de datos de rendimiento de tareas que permitan contrastarlo con alternativas de otros fabricantes.
+Los tres comparten linaje y licencia; la diferencia de esta publicacion es el empaquetado para Tenstorrent. No se dispone de datos de rendimiento en tareas para comparar calidad entre ellos.
 
 ## Limitaciones y advertencias
 
-- La variante bfp4 pierde aproximadamente un 10 % de acuerdo top-1 frente a BF16 (89,74 %), lo que puede degradar tareas sensibles a la precision.
-- Solo se han publicado metricas de fidelidad sobre WikiText-2; no hay evaluacion en tareas de razonamiento, codigo o matematicas.
-- Licencia LFM Open v1.0: el uso comercial exige ingresos anuales inferiores a 10 M USD; por encima es necesario acuerdo con Liquid AI.
-- El modelo esta optimizado para hardware Tenstorrent; fuera de esa plataforma el beneficio del formato BFP se pierde y el rendimiento no esta documentado.
-- Cero descargas y validacion externa practicamente nula; tratar como lanzamiento experimental.
-- Riesgo de alucinacion y sesgos del modelo original no cuantificados en esta distribucion.
-- Idiomas soportados no confirmados en la informacion disponible; verificar antes de desplegar en produccion multilingue.
+- La variante BFP4 pierde aproximadamente un 10 % de acuerdo top-1 frente a BF16 (89,74 %), lo que puede degradar tareas sensibles a la precision; BFP8 es la opcion conservadora (98,18 %).
+- La licencia LFM Open License v1.0 restringe el uso comercial a empresas con ingresos anuales inferiores a 10 millones de USD; por encima se requiere licencia aparte de Liquid AI.
+- El modelo base es de 1,2B parametros: su capacidad de razonamiento, codigo y conocimiento factual es limitada en comparacion con modelos de mayor tamano, y el riesgo de alucinacion es inherente a esa escala.
+- No se documentan idiomas soportados, longitud de contexto ni capacidades de tool calling o agentes; no deben asumirse.
+- La publicacion no esta afiliada ni respaldada por Tenstorrent Inc.; las marcas Tenstorrent, Tensix, Blackhole y Wormhole pertenecen a Tenstorrent Inc.
+- El modelo tiene 0 descargas y 0 likes en Hugging Face, lo que indica ausencia de validacion comunitaria.
+- El soporte de los formatos BFP fuera de la pila TT-NN depende de que `transformers` y el codigo remoto los interpreten correctamente; no hay garantia documentada de compatibilidad con otros runtimes.
+- No se han publicado benchmarks de tareas; cualquier estimacion de calidad en produccion debe validarse con evaluaciones propias.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/KV1-1.2B-Tenstorrent-Tensix
+- Hugging Face: https://huggingface.co/Xylolabs/KV1-1.2B-Tenstorrent-Tensix
 - Modelo base: https://huggingface.co/klein-ml/KV1-1.2B
-- Modelo de referencia original: https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct
+- Modelo original: https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct
 - Repositorio de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Runner para Tensix: https://github.com/XylolabsInc/tensix-runner
-- Licencia LFM Open v1.0: https://huggingface.co/Xylolabs/KV1-1.2B-Tenstorrent-Tensix/blob/main/LICENSE
-- Aviso legal: https://huggingface.co/Xylolabs/KV1-1.2B-Tenstorrent-Tensix/blob/main/NOTICE
+- Runner de inferencia: https://github.com/XylolabsInc/tensix-runner

@@ -2,106 +2,118 @@
 
 ## Resumen
 
-Inkling-2-Mini-Unbound-v3-Fast-pi-final-oQ4e es un checkpoint cuantizado en formato MLX (oQ4e, 4 bits) publicado por fritskarl, que combina en un solo modelo tres modificaciones sobre el modelo base Inkling-2-Mini de Thinking Machines: la eliminación de rechazos de Unbound v3 (nokeepai), la reducción de tokens de razonamiento de Fast (Lucebox) y el adaptador LoRA final de harness-hub entrenado por RL para el agente de programación pi. El resultado es un modelo de 26.388.646.400 parámetros (arquitectura MoE, según las etiquetas) orientado a su uso como agente de código local en Apple Silicon.
+Inkling-2-Mini-Unbound-v3-Fast-pi-final-oQ4e es un checkpoint cuantizado en formato MLX (oQ4e, 4 bits) publicado por el usuario fritskarl, que apila tres modificaciones sobre el modelo base Inkling-2-Mini de Thinking Machines: el ajuste Unbound v3 de nokeepai (elimina rechazos y añade el complemento Prime para pasar a la accion), el ajuste Fast de Lucebox (razonamiento conciso, aproximadamente la mitad de tokens de pensamiento) y el adaptador pi final de harness-hub (entrenado con RL para el agente de programacion pi en esfuerzo de razonamiento alto, con una mezcla de datos UltraTerminals).
 
-El modelo está pensado para ejecutarse en Macs con memoria unificada mediante el stack oMLX + Splash, con capacidades de visión (pipeline image-text-to-text) y una ventana de contexto que el autor opera a 128K tokens en sus pruebas. Su principal atractivo es que integra en un único checkpoint de 16 GB una receta completa de agente de programación: razonamiento conciso, ausencia de rechazos y un adaptador específico para el harness pi con esfuerzo de razonamiento alto.
+Se trata de un modelo MoE con arquitectura de bucle (inkling2_loop), multimodal (pipeline image-text-to-text, con vision), cuantizado a 4 bits y empaquetado en un repositorio de 16,9 GB. El autor lo orienta a su uso como agente de programacion local sobre Apple Silicon mediante oMLX y Splash, y reporta mejoras de +12,7 puntos en Terminal-Bench 2.1 (limite de 1 hora) y 38-40 % menos tokens de salida por tarea resuelta segun las mediciones de harness-hub.
 
-Es relevante ahora porque demuestra un flujo de trabajo de "apilado" de mejoras publicadas de terceros sobre un modelo base y su cuantización para hardware de consumo (Apple Silicon y GPUs de 16 GB), con mediciones de velocidad por turno de agente y de reducción de tokens de salida. La licencia es Apache 2.0, pero el modelo es explícitamente "uncensored" y el autor advierte de que las pruebas son limitadas.
+Su relevancia actual radica en que combina en un unico checkpoint un modelo de razonamiento con adaptaciones especificas para agentes de codigo, cuantizacion optimizada para memoria unificada de Apple y un harness de compactacion de contexto (pi-warm-compact) que elimina la pausa de compactacion. No obstante, es un modelo sin censura (uncensored) y con pruebas limitadas a un solo Mac, por lo que debe tratarse como un artefacto experimental.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (según etiquetas); transformer con bucle (inkling2_loop) |
-| Parametros totales | 26.388.646.400 |
+| Arquitectura | MoE con bucle (inkling2_loop), multimodal image-text-to-text |
+| Parametros totales | no disponible (recuento de parametros sin verificar; no se infiere del tamano de pesos) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 128K (contexto operativo usado en las pruebas del autor) |
-| Tipos de cuantizacion | oQ4e (4 bits, oMLX); existe variante IQ3_M GGUF y una GGUF de 16 GB / 128K |
+| Longitud de contexto | 128K (segun el benchmark del autor con pi a 128K de contexto) |
+| Tipos de cuantizacion | oQ4e (4 bits, oMLX); existe tambien una variante IQ3_M GGUF y una variante 16GB/128K GGUF del mismo checkpoint |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (MLX); GGUF en repos derivados |
+| Formato de pesos | safetensors (MLX); variantes GGUF disponibles |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Inkling-2-Mini de Thinking Machines, descrito en la model card como un MoE de 26B con arquitectura de bucle (looped MoE). Sobre esa base se apilan tres componentes: Unbound v3 de nokeepai, que elimina los rechazos y cuyo complemento Prime hace que el modelo deje de deliberar y actúe, actuando sobre atención y expertos; Fast de Lucebox, que reduce aproximadamente a la mitad los tokens de pensamiento y actúa solo sobre `attn.wo_ud`; y el adaptador pi final de harness-hub, entrenado por RL para el agente pi con esfuerzo de razonamiento `high` sobre una mezcla de datos nueva (UltraTerminals), que actúa sobre las proyecciones q/k/v/o de atención.
+El modelo parte de Inkling-2-Mini de Thinking Machines, un MoE de 26B con arquitectura de bucle (loop). Sobre ese base se apilan tres ajustes: Unbound v3 de nokeepai, que actua sobre atencion y expertos para eliminar rechazos y añadir el complemento Prime (que hace que el modelo deje de deliberar y actue); Fast de Lucebox, que actua unicamente sobre `attn.wo_ud` para reducir el razonamiento a aproximadamente la mitad de tokens de pensamiento; y el adaptador pi final de harness-hub, aplicado sobre las proyecciones q/k/v/o de atencion, entrenado con RL para el agente pi en esfuerzo de razonamiento alto sobre una nueva mezcla de datos (UltraTerminals).
 
-El adaptador pi reporta, según el autor, +12,7 puntos en Terminal-Bench 2.1 bajo un límite de una hora y entre un 38 y un 40 % menos de tokens de salida por tarea resuelta. La cuantización final se realiza con oQ4e de oMLX. No se detallan en la información disponible el número de tokens de entrenamiento del modelo base, la composición completa del dataset ni los detalles del proceso de RLHF/DPO original.
+El checkpoint se cuantiza despues con oMLX en formato oQ4e (4 bits). El autor indica que mantiene la misma arquitectura y cuantizacion que la build v3 previa, por lo que la velocidad es identica. No se dispone de datos sobre el numero de tokens de entrenamiento del modelo base, la composicion del dataset original ni si hubo RLHF/DPO en el base; solo se documenta el entrenamiento RL del adaptador pi y las modificaciones de los ajustes apilados.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo de pensamiento configurable (esfuerzo `low` y `high` documentados).
-- Generación de código y uso como agente de programación autónomo (harness pi, integración con Orca).
-- Capacidades de visión: pipeline image-text-to-text.
-- Soporte de tool calling y ejecución de herramientas dentro de bucles de agente multi-paso.
-- Manejo de contexto largo con compactación de conversación (probado a 128K con pi-warm-compact).
-- Modelo sin rechazos (uncensored): sigue instrucciones que un modelo alineado rechazaría.
-- Capacidades multilingües: no disponible.
+- Generacion de texto y razonamiento con modo de pensamiento configurable (esfuerzo `low` y `high`; el autor mide 194 caracteres de razonamiento en `low` y 449 en `high` en una prueba de API).
+- Programacion y tareas de agente de codigo: el adaptador pi esta entrenado especificamente para el agente pi en esfuerzo alto.
+- Capacidades multimodales: el pipeline es image-text-to-text y el autor confirma que el modelo tiene vision.
+- Uso como agente multi-paso: ejecuta bucles de llamadas a herramientas (el benchmark del autor registra 38 y 40 llamadas a herramientas por ejecucion).
+- Compactacion de contexto: funciona con el harness pi-warm-compact, que precalcula el resumen de compactacion para evitar la pausa.
+- Modelo sin censura (uncensored): Unbound elimina los rechazos y sigue instrucciones dañinas.
+- Soporte de tool calling / function calling: implicito en su uso como agente de codigo con pi, aunque no se documenta un formato especifico.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Agente de programación local: ejecutar el agente pi sobre este checkpoint para tareas de escritura de docstrings, tests y refactorización de módulos Python, aprovechando el adaptador RL entrenado específicamente para ese harness y el contexto de 128K.
-- Automatización de tareas de terminal: el adaptador pi y la mezcla UltraTerminals lo hacen adecuado para agentes que operan en entornos de línea de comandos con múltiples pasos y llamadas a herramientas.
-- Desarrollo en Apple Silicon sin conexión: al caber en memoria unificada de un Mac (probado en M3 Max de 128 GB) con 128K de contexto, permite trabajar con un agente de código completamente local y privado.
-- Despliegue en GPU de consumo: la variante GGUF de 16 GB / 128K permite ejecutarlo en una RTX 5060 Ti de 16 GB con latencias de 2,26–2,48 s por turno según el autor.
-- Prototipado de agentes con compactación de contexto: útil para evaluar estrategias de resumen y caché (pi-warm-compact) en flujos de agente largos.
-- Investigación sobre alineación y rechazos: al ser una variante uncensored, sirve para estudiar el comportamiento de modelos sin filtros de seguridad en entornos controlados.
-- Tareas con entrada de imagen y texto: clasificación o descripción de capturas en pipelines de agentes que necesitan inspeccionar resultados visuales (por ejemplo, verificar una web en el navegador, como en la prueba del autor).
+- Agente de programacion local en Apple Silicon: ejecutar pi sobre oMLX + Splash con este checkpoint permite completar tareas de escritura de docstrings y tests sobre decenas de modulos Python a ~2,5-3,0 s por turno en un M3 Max de 40 nucleos GPU y 128 GB, con contexto de 128K y compactacion sin pausa mediante pi-warm-compact.
+- Automatizacion de tareas de terminal: el adaptador pi fue entrenado con RL sobre UltraTerminals y el autor reporta +12,7 puntos en Terminal-Bench 2.1 bajo limite de 1 hora, por lo que es adecuado para agentes que operan en entornos de terminal.
+- Pipelines de CI/CD con agentes de codigo: al soportar bucles de llamadas a herramientas y esfuerzo de razonamiento configurable, puede integrarse en flujos que generan, prueban y corrigen codigo de forma autonoma.
+- Asistentes de desarrollo con contexto largo: la ventana de 128K y la compactacion con cache caliente permiten mantener conversaciones largas sobre repositorios completos sin reiniciar el contexto.
+- Analisis de imagenes en flujos de desarrollo: al ser image-text-to-text, puede procesar capturas de pantalla, diagramas o imagenes de interfaz dentro de tareas de agente (el autor documenta un caso en el que el modelo sustituye una foto inexistente por una con licencia libre y lo indica en `albums.json`).
+- Despliegue en GPU de consumo: existe una variante 16GB/128K GGUF del mismo checkpoint que corre en una RTX 5060 Ti de 16 GB con PolyStrata a 2,26-2,48 s por turno, adecuada para estaciones de trabajo con GPU de gama media.
+- Investigacion sobre modelos sin censura: util para estudiar el comportamiento de modelos con rechazos eliminados y evaluar mecanismos de filtrado en la capa de aplicacion.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados por el autor no son benchmarks estándar de conocimiento, sino mediciones de agente y velocidad. Se recogen a continuación.
+El autor publica mediciones propias en un Apple M3 Max (40 nucleos GPU, 128 GB) con el agente pi, tarea de docstrings y tests para 80 modulos Python, pensamiento `high` y contexto de 128K:
 
-| Prueba | Resultado |
-|---|---|
-| Terminal-Bench 2.1 (adaptador pi, según harness-hub) | +12,7 puntos frente a la base, con 38–40 % menos tokens de salida por tarea |
-| Prueba de agente photo-gallery (2 ejecuciones) | 10/10 tests en ambas; sin bucles; 38 y 40 llamadas a herramientas; 2,7 y 2,4 min |
-| Velocidad por turno (M3 Max, oMLX + Splash, con pi-warm-compact) | 2,98 / 2,45 s por turno |
-| Velocidad por turno (misma máquina, sin pi-warm-compact) | 2,78 / 2,86 s por turno; pausa de compactación de 86–89 s |
-| Velocidad por turno (IQ3_M GGUF en PolyStrata Metal beta, con pi-warm-compact) | 5,83 / 6,07 s por turno |
-| Velocidad por turno (GGUF 16 GB / 128K en RTX 5060 Ti, PolyStrata) | 2,26–2,48 s por turno |
-| API check (6 preguntas cortas de código, temp. 0,6) | esfuerzo low: 215 tokens de salida, 194 caracteres de razonamiento, 3,0 s; esfuerzo high: 272 tokens, 449 caracteres, tiempo no disponible en el extracto |
+| Configuracion | s/turno | Pausa en compactacion | Primer turno tras compactar | Ejecucion completa (turnos) |
+|---|---:|---:|---:|---|
+| Esta build en oMLX + Splash, con pi-warm-compact | 2,98 / 2,45 | 0 s | 17 / 17 s | 730 s (245) / 601 s (245) |
+| Esta build en oMLX + Splash, sin pi-warm-compact | 2,78 / 2,86 | 89 / 86 s | 42 / 37 s | 682 s (245) / 475 s (166) |
+| Mismo checkpoint en IQ3_M GGUF sobre PolyStrata Metal beta, con pi-warm-compact | 5,83 / 6,07 | 0 s | 39 / 38 s | 972 s (167) / 1.005 s (166) |
+| Mismo checkpoint en IQ3_M GGUF sobre PolyStrata, sin pi-warm-compact | 5,55 | 143 s | 64 s | 914 s (165) |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Comparacion con la build v3 previa (adaptador pi preview) en la prueba de bucle de la galeria de fotos con pi dentro de Orca:
+
+| Build | Ejecuciones | Tests | Bucles | Llamadas a herramientas | Tiempo |
+|---|---:|---|---|---|---|
+| v3 + Fast + pi final (esta build) | 2 | 10/10, 10/10 | ninguno | 38, 40 | 2,7, 2,4 min |
+| v3 + Fast + pi preview (build anterior) | 2 | 10/10, 10/10 | ninguno | 33, 44 | 3,3, 3,7 min |
+
+Prueba de API (6 preguntas cortas de codigo, temperatura 0,6, mediana por pregunta):
+
+| Build | Esfuerzo | Tokens de salida | Razonamiento (caracteres) | Tiempo |
+|---|---|---:|---:|---:|
+| Esta build | low | 215 | 194 | 3,0 s |
+| Esta build | high | 272 | 449 | 3,0 s (dato parcial en la model card) |
+
+El autor advierte que con dos ejecuciones por build la diferencia de tiempo es una indicacion, no un resultado. No se publican resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: el repo ocupa 16,9 GB; el autor indica que el modelo más 128K de contexto cabe en memoria unificada de un Mac (probado con 128 GB). Para la variante GGUF de 16 GB / 128K se necesita una GPU con al menos 16 GB.
-- GPU recomendadas: Apple Silicon con memoria unificada (M3 Max, 40 núcleos de GPU, 128 GB en las pruebas); RTX 5060 Ti de 16 GB para la variante GGUF; el autor menciona que en tarjetas NVIDIA PolyStrata es el setup más rápido que ha medido.
-- Cabe en GPU de consumo: sí, en GPUs de 16 GB con la variante GGUF; en Apple Silicon con suficiente memoria unificada.
-- Opciones de despliegue: oMLX + Splash (stack principal en Mac), PolyStrata (Metal beta en Mac y motor para NVIDIA), llama.cpp/GGUF mediante las variantes publicadas.
-- Latencia y throughput: 2,45–2,98 s por turno de agente en M3 Max con oMLX + Splash; 2,26–2,48 s por turno en RTX 5060 Ti con GGUF; el autor señala que oMLX + Splash es aproximadamente el doble de rápido por turno que PolyStrata en su Mac.
+- VRAM / memoria: el checkpoint ocupa 16,9 GB en el repositorio; el autor confirma que modelo + contexto de 128K cabe en memoria unificada de 128 GB en un M3 Max. Existe una variante 16GB/128K GGUF pensada para GPUs de 16 GB.
+- GPU recomendadas: Apple Silicon (M3 Max de 40 nucleos GPU medido por el autor); NVIDIA RTX 5060 Ti de 16 GB con PolyStrata (2,26-2,48 s/turno); el autor indica que en tarjeta NVIDIA PolyStrata es la configuracion mas rapida que ha medido.
+- Cabe en GPU de consumo: si, en GPUs de 16 GB o mas con la variante GGUF 16GB/128K.
+- Opciones de despliegue: oMLX 0.8.5.dev1 con Splash 1.7.3 (Apple Silicon); PolyStrata 0.2.20-poly.9 (Metal beta en Mac, y motor NVIDIA); llama.cpp/vLLM/TGI/Ollama no se mencionan en la informacion disponible.
+- Latencia y throughput: ~2,5-3,0 s por turno en M3 Max con oMLX + Splash; ~5,5-6,1 s por turno con IQ3_M GGUF en PolyStrata Metal beta; 2,26-2,48 s por turno en RTX 5060 Ti 16 GB con PolyStrata y pi-warm-compact.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este checkpoint (oQ4e MLX) | 26,4B (MoE) | 128K operativo | safetensors MLX | Apache 2.0 | Uncensored, adaptador pi final, visión |
-| Inkling-2-Mini-Unbound-v3-Fast-pi-oQ4e (versión previa) | 26,4B (MoE) | 128K operativo | safetensors MLX | Apache 2.0 | Mismo stack con adaptador pi preview; 3,3–3,7 min en la prueba de agente frente a 2,4–2,7 min de esta versión |
-| Inkling-2-Mini-Unbound-v3-Fast-pi-final-IQ3_M-GGUF | 26,4B (MoE) | 128K operativo | GGUF IQ3_M | Apache 2.0 | Misma receta en GGUF; 5,83–6,07 s por turno en PolyStrata Metal beta |
-| Inkling-2-Mini-Unbound-v3-Fast-pi-final-16GB-128K-GGUF | 26,4B (MoE) | 128K | GGUF | Apache 2.0 | Variante para GPU de 16 GB; 2,26–2,48 s por turno en RTX 5060 Ti |
+| Inkling-2-Mini-Unbound-v3-Fast-pi-final-oQ4e (esta build) | no disponible (base 26B reportado por el autor) | 128K | 2,5-3,0 s/turno en M3 Max; +12,7 pts en Terminal-Bench 2.1 segun harness-hub | apache-2.0 | MLX (safetensors) y GGUF |
+| Inkling-2-Mini-Unbound-v3-Fast-pi-oQ4e (build v3 previa) | misma arquitectura | 128K | 3,3-3,7 min frente a 2,4-2,7 min de esta build en la prueba de bucle | apache-2.0 | MLX |
+| Inkling-2-Mini-Unbound-v3-Fast-pi-final-IQ3_M-GGUF | misma arquitectura | 128K | 5,5-6,1 s/turno en M3 Max con PolyStrata | apache-2.0 | GGUF |
+| Inkling-2-Mini-Unbound-v3-Fast-pi-final-16GB-128K-GGUF | misma arquitectura | 128K | 2,26-2,48 s/turno en RTX 5060 Ti 16 GB | apache-2.0 | GGUF |
 
-No se dispone de comparaciones con modelos de otros autores en la información proporcionada.
+No se dispone de comparativas con modelos de otras familias en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo uncensored: Unbound elimina los rechazos y sigue instrucciones dañinas; el usuario es responsable del uso y del filtrado necesario en su aplicación.
-- Pruebas limitadas: el autor solo probó seis ejecuciones de agente y dos comprobaciones cortas de API en un único Mac; es una actualización directa de la versión v3, no una evaluación nueva.
-- Riesgo de alucinación: no cuantificado en la información disponible; como modelo de agente que ejecuta herramientas, los errores pueden propagarse a acciones reales.
-- Idiomas soportados no disponibles: no se documenta cobertura multilingüe.
-- El adaptador pi está entrenado específicamente para el harness pi; su rendimiento fuera de ese entorno no está caracterizado.
-- La compactación de contexto sin pi-warm-compact introduce pausas de 86–89 s en el hardware probado.
-- Licencia Apache 2.0 permite uso comercial, pero la ausencia de filtros de seguridad traslada al integrador la responsabilidad legal y ética del despliegue.
-- El rendimiento medido depende del stack (oMLX + Splash frente a PolyStrata) y de la versión concreta de las herramientas; los números no son directamente trasladables a otros entornos.
+- Modelo sin censura: Unbound elimina los rechazos y sigue instrucciones dañinas; el usuario es responsable del uso y del filtrado que aplique en su aplicacion.
+- Pruebas muy limitadas: un solo Mac, seis ejecuciones de agente (dos cortas y cuatro de benchmark de 80 modulos) y dos comprobaciones cortas de API; es una actualizacion directa de la build v3, no una evaluacion nueva.
+- Riesgo de alucinacion: no se documenta evaluacion de fidelidad; en la prueba de bucle el modelo sustituyo una foto inexistente por una con licencia libre y lo indico, pero no hay datos sistematicos.
+- Limitaciones de contexto: el contexto de 128K requiere compactacion en tareas largas; sin pi-warm-compact la compactacion introduce pausas de 86-89 s en el M3 Max medido.
+- Restricciones de licencia: apache-2.0 permite uso comercial, pero los ajustes apilados (Unbound, Fast, pi) pueden tener condiciones propias no detalladas en la informacion disponible; conviene revisar cada modelo base.
+- Caveats de produccion: el motor Metal de PolyStrata en Mac es una beta y el autor reporta que tarda 3,1 s en leer un resultado de herramienta tipico a 48K de contexto; oMLX + Splash es el doble de rapido por turno en ese Mac.
+- Idiomas soportados no disponibles: no se puede asumir cobertura multilingue.
+- Parametros totales y activos no disponibles: el recuento de parametros no esta verificado y no debe inferirse del tamano de pesos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/fritskarl/Inkling-2-Mini-Unbound-v3-Fast-pi-final-oQ4e
-- Versión previa (pi preview): https://huggingface.co/fritskarl/Inkling-2-Mini-Unbound-v3-Fast-pi-oQ4e
-- Variante GGUF IQ3_M: https://huggingface.co/fritskarl/Inkling-2-Mini-Unbound-v3-Fast-pi-final-IQ3_M-GGUF
-- Variante GGUF 16 GB / 128K: https://huggingface.co/fritskarl/Inkling-2-Mini-Unbound-v3-Fast-pi-final-16GB-128K-GGUF
-- Unbound v3 (nokeepai): https://huggingface.co/nokeepai/Inkling-2-Mini-Unbound
-- Fast (Lucebox): https://huggingface.co/Lucebox/LuceLoop-26B-Fast-GGUF
+- Build v3 previa: https://huggingface.co/fritskarl/Inkling-2-Mini-Unbound-v3-Fast-pi-oQ4e
+- Variante IQ3_M GGUF: https://huggingface.co/fritskarl/Inkling-2-Mini-Unbound-v3-Fast-pi-final-IQ3_M-GGUF
+- Variante 16GB/128K GGUF: https://huggingface.co/fritskarl/Inkling-2-Mini-Unbound-v3-Fast-pi-final-16GB-128K-GGUF
+- Modelo base Unbound v3 (nokeepai): https://huggingface.co/nokeepai/Inkling-2-Mini-Unbound
+- Modelo base Fast (Lucebox): https://huggingface.co/Lucebox/LuceLoop-26B-Fast-GGUF
 - Adaptador pi (harness-hub): https://huggingface.co/harness-hub/Inkling-2-Mini-pi-adapted
-- Modelo base (Thinking Machines): https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Modelo base original: https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - Repositorio del agente pi: https://github.com/earendil-works/pi
-- Benchmark pi-warm-compact: https://github.com/fritskarl/pi-warm-compact
+- Repositorio de benchmarks pi-warm-compact: https://github.com/fritskarl/pi-warm-compact

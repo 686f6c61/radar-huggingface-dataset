@@ -2,50 +2,50 @@
 
 ## Resumen
 
-ZAYA1.5-8B-Diffusion es un modelo de lenguaje de 8.840.069.624 parámetros (etiquetado como 9,51B en la model card) desarrollado por Zyphra. La ficha que nos ocupa es la cuantización GGUF Q8_0 publicada por ggufvault, que permite ejecutar el modelo en local mediante llama.cpp, Ollama, LM Studio o Jan sin necesidad de infraestructura de GPU profesional. La arquitectura declarada es ZayaForCausalLM, con una ventana de contexto máxima de 131.072 tokens y licencia Apache 2.0.
+ZAYA1.5-8B-Diffusion-GGUF es la version cuantizada en formato GGUF del modelo Zyphra/ZAYA1.5-8B-Diffusion, publicada por el usuario ggufvault. Se trata de una conversion estatica mediante llama.cpp en cuatro niveles de cuantizacion K-Quant (Q8_0, Q6_K, Q5_K_M y Q4_K_M), pensada para ejecucion local en entornos como Ollama, llama.cpp, LM Studio, Jan y Open WebUI.
 
-El modelo se presenta como un transformer con soporte de tool calling, modo conversacional y capacidades de razonamiento multi-paso. Los tags de la model card mencionan "diffusion" y "speculative-decoding", lo que sugiere la incorporación de técnicas de decodificación especulativa o variantes de generación no autorregresiva, aunque la documentación proporcionada no detalla el mecanismo concreto. También aparece el tag "mixture-of-experts", pero no se confirma en los metadatos de parámetros ni en la arquitectura declarada.
+El modelo base es un transformer causal (arquitectura ZayaForCausalLM) de aproximadamente 9.51B parametros segun la model card (8.84B segun los metadatos del Hub), con una ventana de contexto de 131.072 tokens y soporte declarado de tool calling, modo conversacional y decodificacion especulativa. La model card lo etiqueta tambien como diffusion y mixture-of-experts, si bien no se detalla la configuracion concreta de expertos ni el mecanismo de difusion.
 
-La relevancia de esta ficha radica en que ofrece una vía práctica para desplegar un modelo de ~9B con contexto de 128K en hardware de consumo, algo poco habitual en esa franja de tamaño. El repositorio tiene 23,7 GB y el archivo Q8_0 ocupa 9,53 GB, con un requisito estimado de ~11,6 GB de VRAM/RAM.
+Su relevancia radica en que permite desplegar un modelo de casi 10.000 millones de parametros con contexto de 128K en hardware de consumo mediante cuantizacion GGUF, con licencia Apache 2.0 y plantilla de chat ChatML compatible con el ecosistema Qwen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ZayaForCausalLM (transformer causal; tags adicionales mencionan diffusion y mixture-of-experts, no confirmados en detalle) |
-| Parametros totales | 8.840.069.624 (metadatos Hub); 9,51B segun model card |
+| Arquitectura | ZayaForCausalLM (transformer causal; etiquetado como diffusion y mixture-of-experts en los tags) |
+| Parametros totales | 9.51B segun la model card; 8.840.069.624 segun metadatos del Hub |
 | Parametros activos | no disponible |
 | Longitud de contexto | 131.072 tokens (128K) |
-| Tipos de cuantizacion | Q8_0 (este repo); Q6_K, Q5_K_M, Q4_K_M mencionados en la model card; IQ4_NL, IQ4_XS, IQ3_M en repo i1-GGUF separado |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base Zyphra/ZAYA1.5-8B-Diffusion) |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quant estaticas); variantes iMatrix IQ4_NL, IQ4_XS, IQ3_M en repositorio separado |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada es ZayaForCausalLM, un transformer causal con ventana de contexto de 131.072 tokens. Los tags de la model card incluyen "diffusion", "speculative-decoding" y "mixture-of-experts", lo que apunta a posibles innovaciones en el proceso de generación (decodificación especulativa o generación tipo diffusion) y a una posible estructura MoE, aunque los metadatos de parámetros del Hub no permiten confirmar un recuento de parámetros activos ni la proporción de expertos. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF, DPO o similar.
+La model card identifica la arquitectura como ZayaForCausalLM, un transformer causal con ventana de contexto de 131.072 tokens. Los tags del repositorio incluyen las etiquetas `diffusion`, `speculative-decoding` y `mixture-of-experts`, pero no se proporciona informacion sobre el numero de expertos, la tasa de activacion, el mecanismo de difusion ni el proceso de decodificacion especulativa. Tampoco se detalla el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-La model card del repositorio GGUF no incluye detalles sobre el proceso de entrenamiento del modelo base; se limita a describir la conversión a GGUF mediante llama.cpp con cuantización estática K-Quant. Tampoco se documentan innovaciones técnicas concretas más allá de las etiquetas mencionadas. Cualquier afirmación sobre datos de entrenamiento o metodología de alineación sería especulativa y no se incluye aquí.
+La informacion disponible sobre entrenamiento corresponde unicamente al proceso de cuantizacion: se empleo el corpus de calibracion `bartowski_v6` (GGUFVault v6 Hybrid, combinando chat, tool calling, codigo y chain-of-thought), compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, con `--chunks 40` y `--chunk 512` (aproximadamente 20.480 tokens de calibracion).
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés con formato ChatML (`<|im_start|>` / `<|im_end|>`).
-- Soporte de tool calling / function calling mediante bloque `<tools>` en el system prompt y respuestas en `<tool_call>` con JSON.
-- Modo conversacional multi-turno con contexto largo de hasta 128K tokens.
-- Razonamiento multi-paso y uso como agente (los tags mencionan tool-calling y conversational; no se detalla el soporte de agentes más allá del function calling).
-- Capacidades multilingües: limitadas al inglés según el campo `language: en`.
-- Posible decodificación especulativa o generación tipo diffusion (según tags, sin documentación técnica en la información disponible).
-- No se confirman capacidades de visión, audio ni modo thinking explícito.
+- Generacion de texto conversacional con plantilla ChatML (compatible con Qwen y "thinking-ready").
+- Soporte de tool calling / function calling mediante bloques `<tool_call>` con argumentos en JSON.
+- Modo de razonamiento configurable mediante el parametro `enable_thinking` de la plantilla Jinja (valores `hybrid` por defecto) y `preserve_thinking`.
+- Capacidad de contexto largo: hasta 131.072 tokens.
+- Etiquetado como modelo de difusion y con decodificacion especulativa, aunque sin detalles tecnicos publicados.
+- Capacidades multilingues limitadas al ingles.
+- No se documentan capacidades de vision, audio ni generacion de imagenes.
 
 ## Casos de uso
 
-- Asistente conversacional local en inglés: el modelo puede gestionar diálogos multi-turno con contexto de hasta 128K tokens, adecuado para sesiones largas de soporte o tutoría en un equipo de sobremesa con ~12 GB de VRAM.
-- Automatización de tool calling en flujos internos: gracias al formato nativo de function calling, se puede integrar en pipelines que consulten APIs, bases de datos o servicios internos mediante llama-server con `--jinja`.
-- Procesamiento de documentos largos: la ventana de 131.072 tokens permite resumir o extraer información de contratos, informes o transcripciones extensas en una sola pasada, sin fragmentación.
-- Prototipado de agentes en local: combinado con Ollama o LM Studio, sirve para validar lógicas de agente y razonamiento multi-paso antes de migrar a modelos mayores en producción.
-- Generación de código asistida en entornos sin conexión: el modelo puede integrarse en editores o CLIs que consuman una API compatible con OpenAI servida por llama-server, manteniendo el código dentro de la infraestructura local.
-- Investigación y evaluación de técnicas de decodificación: al incluir tags de diffusion y speculative-decoding, es un candidato para estudiar el impacto de estas técnicas en calidad y latencia frente a decodificación autorregresiva estándar.
-- Despliegue en estaciones de trabajo con GPU de consumo: el archivo Q8_0 de 9,53 GB cabe en GPUs de 12-16 GB (RTX 3060 12 GB, RTX 4070 Ti, RTX 4080) con offload completo.
+- Asistente conversacional local: el modelo gestiona dialogos multi-turno con hasta 128K tokens de contexto, adecuado para mantener historiales largos en aplicaciones de escritorio con Ollama o LM Studio.
+- Agentes con tool calling: la plantilla ChatML incluye bloques `<tools>` y `<tool_call>`, lo que permite integrar el modelo en flujos de agentes que invocan funciones externas (APIs, busquedas, calculadoras) en local.
+- Generacion de codigo asistida: la calibracion incluye `python_code_instructions_18k_alpaca`, y el soporte de tool calling facilita su uso en asistentes de programacion integrados en editores.
+- Razonamiento matematico paso a paso: el corpus de calibracion incorpora GSM8K y el modo thinking permite cadenas de razonamiento explicitas para problemas aritmeticos.
+- Procesamiento de documentos largos: con 131.072 tokens de contexto puede resumir o responder preguntas sobre contratos, informes o bases de codigo extensas sin fragmentacion.
+- Despliegue en entornos sin conexion: al ser GGUF y Apache 2.0, es apto para instalaciones air-gapped en estaciones de trabajo con GPU de consumo.
+- Prototipado de pipelines de IA en investigacion: permite evaluar un modelo de ~9.5B con contexto de 128K en una sola GPU antes de escalar a infraestructura mayor.
 
 ## Benchmarks y rendimiento
 
@@ -53,37 +53,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para Q8_0: ~11,6 GB (9,53 GB de pesos + 1-2 GB de KV-cache según la guía del autor).
-- GPU recomendadas: RTX 3060 12 GB, RTX 4070 Ti, RTX 4080, RTX 4090, A100, H100 para despliegues de mayor concurrencia.
-- Cabe en GPU de consumo: sí, en modelos con 12 GB o más de VRAM para Q8_0; cuantizaciones menores (Q4_K_M, Q5_K_M) reducen el requisito y permiten GPUs de 8 GB.
-- Opciones de despliegue: llama.cpp (CLI y llama-server), Ollama, LM Studio, Jan, KoboldCpp, Open WebUI mediante API compatible con OpenAI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia (aproximada, segun cuantizacion y overhead de contexto):
+  - Q8_0: en torno a 10-11 GB de pesos; ~12-14 GB con contexto moderado.
+  - Q6_K: en torno a 8-9 GB de pesos; ~10-12 GB con contexto moderado.
+  - Q5_K_M: en torno a 7-8 GB de pesos; ~9-10 GB con contexto moderado.
+  - Q4_K_M: en torno a 5,5-6,5 GB de pesos; ~7-8 GB con contexto moderado.
+  - Con contexto completo de 128K, la KV cache incrementa sustancialmente el consumo, especialmente en Q8_0.
+- GPU recomendadas: A100 40/80 GB o H100 para contexto completo y alto throughput; RTX 4090 (24 GB) para Q8_0 con contexto amplio; RTX 4080/4070 Ti (12-16 GB) para Q5_K_M/Q6_K con contexto medio.
+- Cabe en GPU de consumo: si, en tarjetas de 8 GB o superiores con Q4_K_M y contexto reducido; 12 GB o mas para Q5_K_M/Q6_K.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI; el repositorio tambien indica compatibilidad con endpoints y transformers.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| ZAYA1.5-8B-Diffusion (este) | ~8,8-9,5B | 131.072 | Apache 2.0 | GGUF Q8_0 y otras quants | Tool calling, tags de diffusion/speculative decoding |
-| Modelos comparables de ~8-9B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de benchmarks ni de alternativas concretas en la informacion proporcionada |
-
-No se dispone de información suficiente para establecer una comparativa cuantitativa con alternativas de la misma categoría. Se recomienda evaluar el modelo frente a otros de ~8-9B con contexto largo y licencia permisiva (por ejemplo, familias Llama 3.1 8B o Qwen2.5 7B) mediante pruebas propias, dado que no hay benchmarks publicados en la documentación disponible.
+| ZAYA1.5-8B-Diffusion-GGUF (este) | ~9.51B (card) / 8.84B (Hub) | 131.072 | Apache 2.0 | GGUF en HF; base en safetensors | Tool calling, ChatML, etiquetas diffusion/MoE |
+| Zyphra/ZAYA1.5-8B-Diffusion (base) | ~9.51B | 131.072 | Apache 2.0 | Safetensors en HF | Modelo original sin cuantizar |
+| ggufvault/ZAYA1.5-8B-Diffusion-i1-GGUF | ~9.51B | 131.072 | Apache 2.0 | GGUF iMatrix | Variantes IQ4_NL, IQ4_XS, IQ3_M |
+| Alternativas de ~8-9B con contexto largo | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Idioma: el modelo solo declara soporte de inglés (`language: en`); el rendimiento en castellano no está garantizado.
-- Riesgo de alucinación: no se documentan evaluaciones de fidelidad ni de tasas de alucinación; en producción conviene añadir verificación externa.
-- Sesgos: no se proporciona información sobre sesgos conocidos ni sobre el proceso de alineación del modelo base.
-- Licencia Apache 2.0: permite uso comercial, pero se recomienda revisar la model card del modelo base Zyphra/ZAYA1.5-8B-Diffusion por si hubiera condiciones adicionales no reflejadas en esta cuantización.
-- Arquitectura no confirmada: los tags mencionan mixture-of-experts y diffusion, pero no se detalla el mecanismo; no asumir comportamientos específicos sin validación empírica.
-- Contexto largo: aunque se declaran 128K tokens, el rendimiento efectivo en contextos muy largos no está documentado y puede degradarse.
-- Cuantización Q8_0: prácticamente equivalente a BF16 según el autor, pero las cuantizaciones menores (Q4_K_M, etc.) pueden introducir pérdida de calidad no cuantificada en la información disponible.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia comunitaria de validación.
+- Solo soporta ingles; el rendimiento en castellano no esta garantizado ni documentado.
+- No se han publicado benchmarks, por lo que no hay evidencia cuantitativa de calidad frente a modelos comparables.
+- La model card mezcla etiquetas de diffusion, mixture-of-experts y decodificacion especulativa sin detallar la implementacion, lo que dificulta evaluar el comportamiento real en produccion.
+- Riesgo de alucinacion no cuantificado; como todo modelo generativo, requiere validacion en tareas factuales.
+- La cuantizacion K-Quant introduce perdida de precision respecto al modelo base, especialmente en Q4_K_M; para tareas sensibles conviene Q6_K o Q8_0.
+- El contexto de 128K exige memoria significativa; en hardware limitado habra que truncar o usar tecnicas de compresion de KV cache.
+- Licencia Apache 2.0 permite uso comercial, pero conviene revisar la model card del modelo base por si existen condiciones adicionales no reflejadas en este repositorio.
+- El repositorio ocupa 46,5 GB, por lo que la descarga completa requiere espacio en disco considerable.
+- No se documentan sesgos conocidos ni evaluaciones de seguridad.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/ggufvault/ZAYA1.5-8B-Diffusion-GGUF
 - Modelo base: https://huggingface.co/Zyphra/ZAYA1.5-8B-Diffusion
-- Repositorio i1-GGUF (iQuants): https://huggingface.co/ggufvault/ZAYA1.5-8B-Diffusion-i1-GGUF
+- Variantes iMatrix: https://huggingface.co/ggufvault/ZAYA1.5-8B-Diffusion-i1-GGUF
 - Perfil del cuantizador: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Descarga directa Q8_0: https://huggingface.co/ggufvault/ZAYA1.5-8B-Diffusion-GGUF/resolve/main/ZAYA1.5-8B-Diffusion-Q8_0.gguf

@@ -2,97 +2,96 @@
 
 ## Resumen
 
-RISTA-Gemma-4-26B-A4B es un ajuste fino de google/gemma-4-26B-A4B-it desarrollado por RISys-Lab (Khalifa University, EAU) para inteligencia de amenazas ciberneticas (CTI, cyber threat intelligence). El modelo parte de la arquitectura multimodal de Gemma 4 y se entrena en cuatro etapas exclusivamente sobre texto: mid-training en dominio CTI con replay general, dos fases de supervised fine-tuning (respuestas directas y trazas de razonamiento) y una fase final de RL con GRPO y recompensas verificables de 200 pasos.
+RISTA-Gemma-4-26B-A4B es un ajuste fino de google/gemma-4-26B-A4B-it desarrollado por RISys-Lab (Khalifa University, EAU) para inteligencia de amenazas ciberneticas (CTI). El modelo parte de la arquitectura Gemma 4 de Google, con 25.805.936.206 parametros totales y una configuracion MoE (la nomenclatura A4B indica aproximadamente 4.000 millones de parametros activos), y se distribuye en safetensors en bfloat16 bajo licencia Apache 2.0.
 
-El objetivo es cubrir tareas CTI estructuradas: mapeo de CVE a tecnicas, tacticas y mitigaciones de MITRE ATT&CK, mapeo CVE a CWE y CAPEC, prediccion de vectores CVSS v3.1 y v4.0, atribucion y perfilado de actores de amenaza, escritura de reglas Sigma y extraccion de entidades CTI. El modelo conserva la arquitectura, el tokenizador y la longitud de contexto del modelo base, con pesos en bfloat16 y un total de 25.805.936.206 parametros.
+El entrenamiento se realizo en cuatro fases de ajuste completo sobre texto: mid-training con texto de dominio CTI y replay general, SFT sobre respuestas CTI cortas con el modo de razonamiento desactivado, SFT sobre trazas de razonamiento CTI y generales con el modo de razonamiento activado, y 200 pasos de RL con GRPO y recompensas verificables. Las tareas cubiertas incluyen mapeo de CVE, reglas de deteccion y descripciones de procedimientos a tecnicas, tacticas y mitigaciones de MITRE ATT&CK, mapeo CVE a CWE, prediccion de vectores CVSS v3.1 y v4.0, mapeo CAPEC, atribucion y perfiles de actores de amenaza, escritura de reglas Sigma y extraccion de entidades CTI.
 
-Es relevante porque aplica un pipeline de post-entrenamiento completo (mid-training, SFT y RL con recompensas verificables) a un dominio muy tecnico, y porque publica los checkpoints intermedios para investigacion. La model card advierte que el modo thinking debe permanecer activo: con thinking desactivado y prompts JSON estrictos el rendimiento en razonamiento cae de forma severa.
+Es relevante porque ofrece un modelo especializado en CTI con modo de razonamiento activado por defecto y resultados medidos frente al modelo base, publicado junto a checkpoints intermedios de investigacion. Aunque la pipeline declarada es image-text-to-text, el autor indica explicitamente que el entrenamiento y la evaluacion fueron solo de texto y que la entrada de imagen no se entreno ni se evaluo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Gemma 4 (hereda la del modelo base google/gemma-4-26B-A4B-it); detalles de capas y atencion no disponibles en la informacion proporcionada |
+| Arquitectura | Transformer MoE (heredada de google/gemma-4-26B-A4B-it; detalles internos no disponibles) |
 | Parametros totales | 25.805.936.206 |
-| Parametros activos | no disponible (el nombre A4B sugiere un diseno MoE con aproximadamente 4B activos, pero no se confirma en la informacion disponible) |
-| Longitud de contexto | no disponible de forma explicita; los ejemplos de despliegue usan max-model-len 32768 |
-| Tipos de cuantizacion | pesos publicados en bfloat16; no se detallan otras cuantizaciones oficiales |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 (con enlace a la licencia de Gemma 4 de Google) |
-| Formato de pesos | safetensors (libreria transformers) |
+| Parametros activos | Aproximadamente 4.000 millones (segun la nomenclatura A4B; cifra exacta no disponible) |
+| Longitud de contexto | No disponible en la informacion proporcionada (la configuracion de ejemplo de vLLM usa max-model-len 32768) |
+| Tipos de cuantizacion | No disponible (pesos publicados en bfloat16) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 (enlace a la licencia de Gemma 4 en ai.google.dev) |
+| Formato de pesos | safetensors (bfloat16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura, el tokenizador y la longitud de contexto de google/gemma-4-26B-A4B-it. El ajuste fino es completo (full fine-tuning) sobre texto en cuatro fases: (1) mid-training sobre texto de dominio CTI combinado con replay general para preservar capacidades; (2) SFT1 sobre respuestas CTI cortas y directas con thinking desactivado; (3) SFT2 sobre trazas de razonamiento CTI y generales con thinking activado; y (4) RL con GRPO y recompensas verificables durante 200 pasos. El conjunto de datos de entrenamiento es RISys-Lab/RISTA-Datasets.
+El modelo hereda la arquitectura, el tokenizador y la longitud de contexto del modelo base google/gemma-4-26B-A4B-it, una arquitectura de mezcla de expertos (MoE) con 25.805.936.206 parametros totales. El ajuste fino fue completo (full fine-tuning) y exclusivamente sobre texto, en cuatro etapas: mid-training con texto del dominio CTI mas replay general; SFT1 sobre respuestas CTI cortas y directas con el modo de razonamiento desactivado; SFT2 sobre trazas de razonamiento CTI y generales con el modo de razonamiento activado; y RL con GRPO y recompensas verificables durante 200 pasos. El entrenamiento se realizo con Halo 1.3.0 en el marco de la competicion White Circle Halo, track ft-gemma.
 
-Las tareas de entrenamiento incluyen mapeo de CVE a ATT&CK, CVE a CWE, CVE a CAPEC, prediccion de vectores CVSS v3.1 y v4.0, atribucion de actores, escritura de reglas Sigma y extraccion de entidades CTI. El entrenamiento y la evaluacion se hicieron solo con texto: la entrada de imagen no fue entrenada ni evaluada, pese a que el pipeline declarado sea image-text-to-text. El modelo se entreno con Halo 1.3.0 en el marco de la competicion White Circle Halo, track ft-gemma.
+Las tareas de entrenamiento abarcan mapeo de CVE, reglas de deteccion y descripciones de procedimientos a tecnicas, tacticas y mitigaciones de MITRE ATT&CK; mapeo de CVE a CWE; prediccion de vectores CVSS v3.1 y v4.0; mapeo CAPEC; atribucion y perfiles de actores de amenaza; escritura de reglas Sigma; y extraccion de entidades CTI. La plantilla de chat del repositorio activa el modo de razonamiento por defecto (enable_thinking vale true), de modo que no requiere argumentos adicionales. Los ajustes de muestreo recomendados son temperature 1.0, top_p 0.95 y top_k 64, con hasta 16.384 tokens nuevos en las evaluaciones.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento paso a paso en modo thinking, que viene activado por defecto en la plantilla de chat del repositorio (enable_thinking por defecto a true).
-- Mapeo de CVE a tecnicas, tacticas y mitigaciones de MITRE ATT&CK.
-- Mapeo de CVE a CWE y a CAPEC.
-- Prediccion de vectores CVSS v3.1 y v4.0.
-- Atribucion y perfilado de actores de amenaza.
-- Escritura de reglas de deteccion Sigma.
-- Extraccion de entidades CTI.
-- Respuestas conversacionales multi-turno con rol de sistema.
-- No hay evidencia de soporte de tool calling ni de capacidades de agente en la informacion disponible.
-- Capacidades multilingues limitadas al ingles.
-- Capacidad de vision no entrenada ni evaluada, aunque la arquitectura base sea multimodal.
+- Generacion de texto y razonamiento paso a paso con modo de razonamiento activado por defecto (etiquetas think gestionadas por la plantilla de chat).
+- Razonamiento cibernetico especializado: mapeo a MITRE ATT&CK (tecnicas, tacticas, mitigaciones), mapeo CVE a CWE, prediccion de vectores CVSS v3.1 y v4.0, mapeo CAPEC.
+- Escritura de reglas de deteccion Sigma y extraccion de entidades CTI.
+- Atribucion y generacion de perfiles de actores de amenaza.
+- Capacidades generales heredadas del modelo base: MMLU-Pro y MATH-500 evaluados en la model card (con modo de razonamiento desactivado, 79,87 frente a 81,96 en MMLU-Pro 5-shot CoT y 89,4 frente a 94,2 en MATH-500).
+- Conversacion multiturno mediante plantilla de chat compatible con transformers y con el servidor OpenAI-compatible de vLLM.
+- Salida en JSON cuando el prompt lo solicita, aunque con perdida de precision en tareas de razonamiento si se fuerza JSON estricto con el modo de razonamiento desactivado.
+- Capacidad multimodal de imagen: la pipeline declarada es image-text-to-text, pero el autor indica que la imagen no se entreno ni se evaluo.
+- No se documenta soporte explicito de tool calling, function calling ni agentes multi-paso en la informacion proporcionada.
 
 ## Casos de uso
 
-- Triaje de vulnerabilidades: dado un CVE, el modelo devuelve la tecnica ATT&CK, la debilidad CWE y el vector CVSS estimado, lo que permite clasificar y priorizar parches en un SOC con una sola llamada y salida JSON verificable.
-- Enriquecimiento de alertas SIEM: integrado en un pipeline que recibe descripciones de procedimientos y devuelve la tecnica ATT&CK correspondiente, el modelo aporta contexto estructurado a alertas que de otro modo requeririan analisis manual.
-- Generacion de reglas Sigma: a partir de una descripcion de comportamiento malicioso, el modelo redacta reglas de deteccion listas para revisar, lo que acelera la creacion de detecciones en equipos de threat detection engineering.
-- Perfilado de actores de amenaza: el modelo sintetiza atribuciones y perfiles a partir de texto CTI, util para informes de inteligencia y para alimentar bases de conocimiento de actores.
-- Extraccion de entidades CTI: procesamiento por lotes de informes y articulos para poblar un grafo de conocimiento con IOC, actores, campanas y tecnicas, aprovechando el modo thinking para tareas de razonamiento sobre texto largo.
-- Asistente de analisis en mesa de ayuda de ciberseguridad: con la plantilla de chat y un rol de sistema de analista CTI, el modelo mantiene conversaciones multi-turno para resolver dudas sobre mapeos y vectores, siempre que se mantenga el thinking activado.
-- Investigacion academica en post-entrenamiento de dominio: los checkpoints intermedios (MT, SFT1, SFT2) permiten estudiar el efecto de cada etapa sobre el rendimiento, aunque para produccion se recomienda este modelo final.
+- Triaje de alertas SOC: el modelo mapea descripciones de procedimientos y reglas de deteccion a tecnicas y tacticas de MITRE ATT&CK, lo que permite clasificar alertas de forma automatica y consistente en pipelines de seguridad.
+- Enriquecimiento de vulnerabilidades: a partir de un identificador CVE, el modelo predice el mapeo a CWE y el vector CVSS v3.1 o v4.0, util para priorizar parches en gestion de vulnerabilidades.
+- Generacion de reglas Sigma: el modelo redacta reglas de deteccion Sigma a partir de descripciones de comportamiento malicioso, integrable en flujos de ingenieria de deteccion.
+- Extraccion de entidades CTI: procesamiento de informes de amenazas para extraer indicadores, actores, campanas y tecnicas, alimentando bases de conocimiento de inteligencia.
+- Perfilado y atribucion de actores: generacion de perfiles de grupos de amenaza y atribucion de campanas a partir de descripciones de TTP, con modo de razonamiento activado para tareas de analisis.
+- Asistente de analisis CTI conversacional: despliegue via vLLM con el parser de razonamiento gemma4 para separar el razonamiento de la respuesta final en un asistente multi-turno para analistas.
+- Evaluacion de tareas generales de razonamiento: el modelo mantiene un rendimiento cercano al base en MMLU-Pro y MATH-500 con prompts estandar, por lo que puede usarse como modelo general con especializacion CTI.
 
 ## Benchmarks y rendimiento
 
-La model card incluye resultados parciales medidos con thinking activado, semillas 42, 43 y 44, y el mismo harness y scorer para ambos modelos. Los datos disponibles son:
+La model card presenta resultados medidos con el modo de razonamiento activado, semillas 42, 43 y 44 (una respuesta por item y semilla, puntuaciones promediadas por semilla), con el mismo harness y scorer para ambos modelos. Las diferencias se calculan por pares sobre items con 2 errores estandar entre parentesis. La seccion de resultados publicos CTI-15 aparece truncada en la informacion proporcionada, por lo que no se pueden reproducir las cifras de CTI-15.
 
-| Benchmark | RISTA | Gemma base | Notas |
+| Benchmark | RISTA-Gemma-4-26B-A4B | Gemma 4 26B-A4B base | Condiciones |
 |---|---|---|---|
-| MMLU-Pro (test completo, prompt JSON-only, thinking off) | 59,29 | 83,24 | Caida severa al forzar JSON sin thinking |
-| MMLU-Pro (test completo, 5-shot chain-of-thought, thinking off) | 79,87 | 81,96 | Una semilla |
-| MATH-500 (prompt estandar "reason step by step" con respuesta boxed, thinking off) | 89,4 | 94,2 | Una semilla |
-
-La model card menciona una seccion de resultados sobre CTI-15 (15 conjuntos de test publicos de CTI) y habilidades generales, pero los valores numericos de esa tabla no estan incluidos en la informacion proporcionada. No se han publicado en la informacion disponible los resultados completos de CTI-15.
+| MMLU-Pro (test completo, 5-shot CoT oficial) | 79,87 | 81,96 | Razonamiento desactivado, una semilla |
+| MATH-500 (prompt estandar "reason step by step" con respuesta en caja) | 89,4 | 94,2 | Razonamiento desactivado, una semilla |
+| MMLU-Pro (test completo, prompt JSON-only) | 59,29 | 83,24 | Razonamiento desactivado, una semilla |
+| CTI-15 (15 conjuntos de test publicos de CTI) | No disponible (seccion truncada) | No disponible | Razonamiento activado |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 52 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica requiere GPUs de 80 GB o configuraciones multi-GPU.
-- GPU recomendadas: A100 80 GB, H100 80 GB o varias GPUs de 48 GB en paralelo; el repo ocupa 51,6 GB.
-- No cabe en GPUs de consumo como RTX 4090 (24 GB) en bfloat16 sin cuantizacion; no se han publicado cuantizaciones oficiales GGUF ni AWQ/GPTQ en la informacion disponible.
-- Opciones de despliegue documentadas: vLLM con `--reasoning-parser gemma4 --max-model-len 32768 --language-model-only`, y Transformers con `AutoModelForMultimodalLM` y `AutoProcessor`.
-- Ajustes de muestreo recomendados: temperature 1.0, top_p 0.95, top_k 64; hasta 16.384 tokens nuevos, ya que las respuestas con thinking suelen ocupar varios miles de tokens.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: con 25.805.936.206 parametros en bfloat16, los pesos ocupan aproximadamente 51,6 GB (tamano del repo), por lo que se necesita al menos una GPU de 80 GB para cargar los pesos completos en bfloat16, mas margen para KV cache y activaciones.
+- GPU recomendadas: A100 80 GB, H100 80 GB o H200 para despliegue en bfloat16 sin cuantizar. No se dispone de datos de cuantizacion publicados para estimar requisitos en GPUs consumer.
+- GPU consumer: no cabe en GPUs consumer de 24 GB en bfloat16 sin cuantizacion, y no se publican pesos GGUF ni cuantizaciones alternativas.
+- Opciones de despliegue: vLLM con el parser de razonamiento gemma4 (comando documentado con max-model-len 32768 y language-model-only) y transformers con AutoProcessor y AutoModelForMultimodalLM. No se documenta soporte de llama.cpp, Ollama ni TGI en la informacion proporcionada.
+- Latencia y throughput: no disponibles en la informacion proporcionada. Las evaluaciones permitian hasta 16.384 tokens nuevos y las respuestas con razonamiento suelen ocupar varios miles de tokens, lo que implica costes de generacion elevados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros totales | Contexto | Licencia | Especializacion | Disponibilidad |
 |---|---|---|---|---|---|
-| RISTA-Gemma-4-26B-A4B | 25,8B | no disponible (ejemplos con 32.768) | Ajuste CTI sobre Gemma 4 | apache-2.0 | Hugging Face, checkpoints intermedios publicados |
-| google/gemma-4-26B-A4B-it | 25,8B (aprox.) | el del base | Modelo general multimodal | licencia Gemma 4 | Hugging Face |
-| RISTA-Gemma-4-26B-A4B-SFT2 | mismo que el base | el del base | Checkpoint intermedio de investigacion | apache-2.0 | Hugging Face |
+| RISTA-Gemma-4-26B-A4B | 25.805.936.206 (MoE, ~4B activos) | No disponible (ejemplo con 32768) | Apache 2.0 | CTI (MITRE ATT&CK, CVE/CWE, CVSS, Sigma) | Hugging Face, 60 descargas, 0 likes |
+| google/gemma-4-26B-A4B-it | No disponible | No disponible | Licencia Gemma 4 | General multimodal | Modelo base en Hugging Face |
+| RISTA-Gemma-4-26B-A4B-MT | No disponible | No disponible | Apache 2.0 | Checkpoint intermedio de investigacion (mid-training) | Hugging Face |
+| RISTA-Gemma-4-26B-A4B-SFT1 | No disponible | No disponible | Apache 2.0 | Checkpoint intermedio (SFT con razonamiento desactivado) | Hugging Face |
+| RISTA-Gemma-4-26B-A4B-SFT2 | No disponible | No disponible | Apache 2.0 | Checkpoint intermedio (SFT con razonamiento activado) | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos frente a otros modelos especializados en CTI en la informacion proporcionada.
+No se dispone de datos de benchmarks de modelos CTI alternativos en la informacion proporcionada para una comparativa de rendimiento.
 
 ## Limitaciones y advertencias
 
-- El modelo esta entrenado y evaluado solo con texto; la entrada de imagen no fue entrenada ni evaluada, por lo que no debe usarse como modelo de vision en produccion.
-- Solo soporta ingles; no hay evidencia de capacidades multilingues.
-- Con thinking desactivado y prompts que exigen JSON estricto, el rendimiento en razonamiento cae drasticamente (59,29 frente a 83,24 en MMLU-Pro completo). La recomendacion del autor es mantener el thinking activado o evitar prompts JSON-only en tareas de razonamiento.
-- Las respuestas con thinking pueden ocupar varios miles de tokens; hay que dimensionar max_tokens y la latencia en consecuencia.
-- Riesgo de alucinacion en mapeos CTI: las salidas deben validarse contra fuentes oficiales (MITRE ATT&CK, NVD, FIRST) antes de usarse en produccion.
-- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; al derivar de un modelo general, puede heredar sesgos del base.
-- La licencia apache-2.0 se acompania de un enlace a la licencia de Gemma 4 de Google; conviene revisar las condiciones de uso comercial del modelo base antes de desplegar.
-- El modelo es un ajuste fino de investigacion (0 descargas, 0 likes en el momento de la ficha); no hay evidencia de uso en produccion ni de mantenimiento a largo plazo.
-- El uso de la plantilla con contenido en formato de lista de partes de texto es importante: con cadenas planas la plantilla genera un espacio menos tras el system prompt y los prompts difieren de los evaluados.
+- El modelo esta entrenado y evaluado solo en ingles; no hay soporte multilingue documentado.
+- Aunque la pipeline declarada es image-text-to-text, la entrada de imagen no se entreno ni se evaluo; no debe asumirse capacidad visual fiable.
+- Con el modo de razonamiento desactivado y prompts que exigen JSON estricto, la precision cae notablemente en tareas de razonamiento (59,29 frente a 83,24 en MMLU-Pro). El autor recomienda no usar JSON-only en tareas de razonamiento con razonamiento desactivado.
+- El modo de razonamiento activado genera respuestas de varios miles de tokens, con el consiguiente coste de latencia y tokens; las evaluaciones permitian hasta 16.384 tokens nuevos.
+- Riesgo de alucinacion en tareas CTI: no se documentan tasas de alucinacion ni verificacion de salidas; las predicciones de mapeo a ATT&CK, CWE o vectores CVSS deberian validarse antes de uso en produccion.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Licencia Apache 2.0 con enlace a la licencia de Gemma 4; deben revisarse las condiciones de la licencia del modelo base para uso comercial.
+- El modelo tiene 60 descargas y 0 likes en el Hub, con fecha de creacion en diciembre de 2026; el ecosistema de herramientas y validacion independiente es limitado.
+- Los resultados publicados usan un harness que solicita un unico objeto JSON por tarea, lo que puede no reflejar el rendimiento en prompts libres.
+- El despliegue en transformers requiere pasar el contenido de los mensajes como lista de partes de texto para replicar la plantilla usada en las evaluaciones; con cadenas simples la plantilla difiere ligeramente.
 
 ## Enlaces
 
@@ -102,6 +101,6 @@ No se dispone de datos de benchmarks comparativos frente a otros modelos especia
 - Checkpoint SFT1: https://huggingface.co/RISys-Lab/RISTA-Gemma-4-26B-A4B-SFT1
 - Checkpoint SFT2: https://huggingface.co/RISys-Lab/RISTA-Gemma-4-26B-A4B-SFT2
 - Dataset: https://huggingface.co/datasets/RISys-Lab/RISTA-Datasets
-- Competicion White Circle Halo: https://whitecircle.com/halo/competition
 - Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
+- Competicion White Circle Halo: https://whitecircle.com/halo/competition
 - Perfil del autor: https://github.com/naufalso

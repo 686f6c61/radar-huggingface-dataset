@@ -2,47 +2,48 @@
 
 ## Resumen
 
-DuoEdit-Dev es un modelo publicado en Hugging Face por el usuario JiayiWuLeo bajo licencia Apache 2.0. La información pública disponible en el repositorio es mínima: no se especifica pipeline, idiomas soportados ni detalles de arquitectura, y el acceso está restringido (gated), por lo que es necesario aceptar condiciones en la plataforma antes de poder descargar los pesos. El nombre sugiere un modelo orientado a edición (posiblemente edición de imágenes o de texto), pero no hay documentación que lo confirme.
+DuoEdit-Dev es un adaptador (adapter) publicado en Hugging Face por el usuario JiayiWuLeo, distribuido en formato diffusers y safetensors, que se monta sobre el modelo base alibaba-pai/Wan2.2-Fun-A14B-Control. Por la nomenclatura del modelo base y la librería empleada (diffusers), se trata de un modelo orientado a generación o edición de vídeo/imagen condicionada por control, aunque la model card disponible no detalla la tarea exacta ni el pipeline asociado.
 
-El repositorio se creó y actualizó el 4 de diciembre de 2026, sin descargas ni interacciones registradas en el momento de redactar esta ficha. Al no existir model card pública con especificaciones, esta ficha se limita a reflejar los metadatos disponibles y marca explícitamente como "no disponible" cualquier dato técnico que no pueda verificarse.
+El repositorio ocupa 3,1 GB, lo que es coherente con un conjunto de pesos adaptadores (por ejemplo, LoRA o un módulo de control) sobre un modelo base de gran tamaño, y no con un modelo completo. La licencia declarada es Apache 2.0, y el acceso está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargarlo.
 
-Dada la ausencia de información verificable, la evaluación práctica del modelo requiere solicitar acceso al repositorio y consultar la documentación interna que el autor haya podido incluir junto a los pesos.
+Su relevancia es limitada por el momento: el repositorio registra 0 descargas y 0 likes, no incluye información de pipeline ni de idiomas, y no se han publicado resultados de benchmarks. Debe evaluarse como un adaptador experimental sobre Wan2.2-Fun-A14B-Control más que como un modelo autónomo listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Adaptador sobre el modelo base alibaba-pai/Wan2.2-Fun-A14B-Control (arquitectura del base no detallada en la información disponible) |
+| Parametros totales | No disponible (el repo pesa 3,1 GB en safetensors; corresponde a pesos de adaptador, no al modelo completo) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors (librería diffusers) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo (transformer, MoE, SSM u otra), el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO. Tampoco hay datos sobre innovaciones técnicas asociadas.
+La información disponible no describe la arquitectura interna del adaptador ni del modelo base. Los metadatos indican que se trata de un adaptador asociado a alibaba-pai/Wan2.2-Fun-A14B-Control, cargado mediante la librería diffusers y almacenado en safetensors, lo que sugiere un módulo de ajuste fino o de control que se aplica sobre los pesos del modelo base en lugar de un modelo entrenado desde cero.
 
-El identificador "DuoEdit" podría sugerir una arquitectura de doble rama o un enfoque de edición por pares, pero se trata de una inferencia a partir del nombre y no de información confirmada por el autor.
+No se han publicado datos sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni sobre innovaciones técnicas como decodificación especulativa o atención lineal. Tampoco se detalla el método de adaptación (LoRA, control adapter u otro). Cualquier afirmación sobre el proceso de entrenamiento sería especulativa y no se incluye.
 
 ## Capacidades
 
-- No se han documentado capacidades específicas en la información disponible.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni razonamiento multi-paso.
-- No consta información sobre capacidades multilingües.
-- No consta información sobre modos especiales (thinking, visión, audio).
+- Generación o edición condicionada por control, inferida del nombre del modelo base (Wan2.2-Fun-A14B-Control) y de la librería diffusers; la model card no confirma la tarea exacta.
+- Integración con el ecosistema diffusers, lo que permite cargarlo junto al modelo base en pipelines de difusión.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni de razonamiento multi-paso.
+- Capacidades multilingües: no disponibles (no se declaran idiomas).
+- No se documentan capacidades especiales como modo de razonamiento, visión o audio.
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y realistas sin conocer la modalidad, el tamaño y las capacidades del modelo. Cualquier aplicación práctica requeriría primero:
-
-- Solicitar acceso al repositorio gated en Hugging Face y revisar la documentación interna.
-- Verificar la modalidad de entrada y salida (texto, imagen u otra).
-- Confirmar requisitos de hardware a partir del tamaño real de los pesos.
-- Validar el rendimiento en una tarea piloto antes de considerar un despliegue en producción.
+- Edición de vídeo o imagen condicionada por control: el adaptador se aplicaría sobre Wan2.2-Fun-A14B-Control en un pipeline diffusers para modificar contenido existente siguiendo una señal de control; es adecuado porque el modelo base está etiquetado como "Control".
+- Investigación en adaptadores de control: útil para estudiar cómo se comporta un adaptador de 3,1 GB sobre un modelo base de gran tamaño sin necesidad de reentrenar el base.
+- Experimentación académica con modelos de difusión: el acceso gated y la licencia Apache 2.0 permiten su uso en entornos de investigación una vez aceptadas las condiciones.
+- Prototipado de pipelines diffusers: al estar en formato diffusers y safetensors, se integra directamente en scripts de inferencia existentes.
+- Evaluación comparativa de adaptadores: sirve como punto de partida para comparar variantes de edición sobre el mismo modelo base.
+- Generación de material visual de bajo volumen en entornos controlados: solo si se dispone de la infraestructura GPU necesaria para el modelo base, que no se detalla.
 
 ## Benchmarks y rendimiento
 
@@ -50,26 +51,34 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende del tamaño de los pesos, que no se ha publicado).
+- VRAM estimada para inferencia: no disponible. El adaptador pesa 3,1 GB, pero el modelo base alibaba-pai/Wan2.2-Fun-A14B-Control no tiene requisitos documentados en la información proporcionada; por su tamaño nominal (A14B) se espera que exija GPU de gama alta, aunque no se confirma.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
+- Compatibilidad con GPU de consumo: no disponible; no se puede confirmar sin conocer los requisitos del modelo base.
+- Opciones de despliegue: diffusers (librería declarada). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, que además no son herramientas típicas para modelos de difusión.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. Sin conocer la modalidad, el tamaño y el propósito del modelo, no es posible establecer una comparación fundamentada con alternativas de la misma categoría.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| DuoEdit-Dev | No disponible (adaptador de 3,1 GB) | No disponible | Sin benchmarks publicados | Apache 2.0 | Gated en Hugging Face |
+| alibaba-pai/Wan2.2-Fun-A14B-Control | No disponible en la información | No disponible | No disponible | No disponible en la información | Modelo base referenciado |
+| Alternativas de la misma categoría | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de información suficiente para identificar alternativas comparables con datos verificables.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card pública: no hay documentación sobre entrenamiento, datos ni evaluación.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar los pesos.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso por parte de la comunidad.
-- Riesgo elevado de comportamiento impredecible en producción al no existir evaluaciones publicadas.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar que las condiciones del acceso gated no añadan restricciones adicionales.
-- No se puede descartar que el repositorio contenga únicamente artefactos parciales o en desarrollo ("Dev" en el nombre sugiere una versión no final).
+- Acceso restringido (gated): es obligatorio aceptar las condiciones en Hugging Face antes de la descarga.
+- Sin model card detallada: no se especifican tarea, idiomas, pipeline ni método de adaptación, lo que dificulta su uso en producción.
+- Sin benchmarks ni métricas de calidad publicadas.
+- Repositorio sin tracción (0 descargas, 0 likes), lo que reduce la probabilidad de soporte o mantenimiento.
+- Dependencia total del modelo base alibaba-pai/Wan2.2-Fun-A14B-Control: sus limitaciones, sesgos y requisitos de hardware se heredan y no están documentados aquí.
+- Riesgo de alucinación y sesgos: no evaluables con la información disponible.
+- Licencia Apache 2.0 permite uso comercial, pero debe verificarse que el modelo base y los datos de entrenamiento del adaptador sean compatibles con dicha licencia.
+- No se documentan restricciones de contexto ni de idioma.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/JiayiWuLeo/DuoEdit-Dev
-- No se han encontrado papers, blogs, repositorios de código ni demos asociados en la información disponible.
+- Hugging Face: https://huggingface.co/JiayiWuLeo/DuoEdit-Dev
+- Modelo base: https://huggingface.co/alibaba-pai/Wan2.2-Fun-A14B-Control

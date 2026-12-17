@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "jekunz/smollm-135m-cpt-fineweb-swedish-smol-smoltalk",
+  "slug": "jekunz-smollm-135m-cpt-fineweb-swedish-smol-smoltalk",
+  "author": "jekunz",
+  "url": "https://huggingface.co/jekunz/smollm-135m-cpt-fineweb-swedish-smol-smoltalk",
+  "created_at": "2025-06-12T09:40:27.000Z",
+  "updated_at": "2026-12-17T07:39:23.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "sv"
+  ],
+  "tags": [
+    "safetensors",
+    "llama",
+    "text-generation",
+    "conversational",
+    "sv",
+    "dataset:HuggingFaceTB/smol-smoltalk",
+    "arxiv:2602.03484",
+    "base_model:jekunz/smollm-135m-cpt-fineweb-swedish",
+    "base_model:finetune:jekunz/smollm-135m-cpt-fineweb-swedish",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 50,
+  "trending_score": 0,
+  "parameters": 134515008,
+  "parameters_human": "134.5M",
+  "storage_bytes": 61880402608,
+  "storage_human": "61.9 GB",
+  "context_length": null,
+  "base_model": "jekunz/smollm-135m-cpt-fineweb-swedish",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

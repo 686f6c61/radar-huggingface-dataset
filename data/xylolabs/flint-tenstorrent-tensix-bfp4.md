@@ -2,87 +2,92 @@
 
 ## Resumen
 
-flint-Tenstorrent-Tensix-BFP4 es una versión cuantizada del modelo base RecursiveSI/flint, publicada por Xylolabs para su ejecución sobre aceleradores Tenstorrent Tensix (arquitecturas Wormhole y Blackhole). No se trata de un modelo nuevo, sino de una distribución de pesos optimizada para hardware NPU de Tenstorrent, cuantizados en formato block floating point de 4 bits (bfloat4_b) para las capas de atención, MLP y expertos enrutados/compartidos, manteniendo el resto en bf16. El repositorio ocupa 79,6 GB, aunque el conjunto empaquetado en `bfp4/` son 23,299 GB.
+Xylolabs/flint-Tenstorrent-Tensix-BFP4 es una cuantización de los pesos del modelo base RecursiveSI/flint, publicada por Xylolabs para su ejecución en aceleradores Tenstorrent Tensix (Wormhole y Blackhole) mediante el stack tt-metal/ttnn/tt-forge. El modelo se distribuye en el directorio `bfp4-packed/`, donde las capas de atención, MLP y los expertos enrutados y compartidos se almacenan en formato block floating point bfloat4_b, mientras que el resto de pesos permanece en bf16. El artefacto empaquetado ocupa 23,330 GB.
 
-La motivación es clara: permitir desplegar el modelo base en hardware Tenstorrent con una degradación de calidad controlada. La model card reporta una KL media de 0,374 frente a la referencia BF16, medida sobre 16.320 posiciones de texto en inglés y coreano (WikiText-2 test y Wikipedia coreana), tanto en texto plano como con la plantilla de chat, con un límite de KL media de 1,5 veces la referencia Q4_K_M.
+La relevancia de esta ficha radica en que se trata de una cuantización específica de hardware, no de un modelo nuevo: reproduce el comportamiento del modelo base con una divergencia media de 0,374 en KL respecto a BF16 sobre 16.320 posiciones de texto en inglés y coreano (WikiText-2 test y Wikipedia en coreano, en plantilla de chat y texto plano). El límite de calidad declarado por el autor es 1,5 veces la referencia Q4_K_M.
 
-La relevancia actual está en la creciente diversidad de aceleradores de inferencia más allá de NVIDIA, y en la necesidad de formatos de cuantización específicos para cada uno. Este repositorio incluye scripts de empaquetado y verificación (`pack_tensix.py`, `verify_grid.py`) y utilidades para cargar tensores directamente en `ttnn`, lo que facilita la integración en pipelines de despliegue sobre Tenstorrent.
+El modelo se publica bajo licencia Apache 2.0, heredada del modelo base, y está pensado para despliegue en NPU Tenstorrent; para ejecutarlo en GPUs convencionales es necesario desempaquetar los tiles a una rejilla de safetensors en BF16 mediante la herramienta `tensix_bfp.packed unpack`.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base RecursiveSI/flint; presumiblemente transformer, no confirmado) |
-| Parámetros totales | no disponible (el recuento del repo no está verificado) |
-| Parámetros activos | no disponible |
+| Arquitectura | Transformer (modelo base RecursiveSI/flint); pesos cuantizados en block floating point bfloat4_b para Tensix |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (el modelo base referencia expertos enrutados y compartidos, pero no se publica el desglose) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | bfloat4_b (block floating point 4 bits) en atención, MLP y expertos enrutados/compartidos; bf16 en el resto |
+| Tipos de cuantizacion | BFP4 (bfloat4_b) en atención, MLP y expertos enrutados/compartidos; resto en bf16 |
 | Idiomas soportados | no disponible (la evaluación KL cubre inglés y coreano) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (con metadatos `quant4.json` y `model.safetensors.index.json`) |
+| Formato de pesos | safetensors empaquetados en tiles Tensix (`bfp4-packed/`); desempaquetables a rejilla BF16 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base RecursiveSI/flint en la información proporcionada. La referencia a "expertos enrutados/compartidos" en la model card sugiere que el modelo base emplea una arquitectura de mezcla de expertos (MoE), pero este extremo no se confirma explícitamente ni se detallan el número de parámetros, el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO.
+La ficha corresponde a una cuantización post-entrenamiento (el campo `base_model_relation` es `quantized`) del modelo RecursiveSI/flint. El proceso aplica block floating point bfloat4_b a las capas de atención, a las MLP y a los expertos enrutados y compartidos, dejando el resto de tensores en bf16. El empaquetado se realiza en tiles adaptados al formato de datos que consumen los núcleos Tensix de Tenstorrent, de modo que los pesos pueden cargarse directamente en Wormhole o Blackhole a través de tt-metal, ttnn y tt-forge.
 
-La innovación técnica de esta distribución es el proceso de cuantización a bfloat4_b para Tensix. El formato block floating point agrupa valores en bloques con un exponente compartido, lo que reduce el error frente a la cuantización escalar uniforme a 4 bits. Los pesos se empaquetan para su carga directa en `ttnn` con layout TILE y memoria DRAM, y el repositorio incluye scripts para empaquetar matrices (`pack_tensix.py`) y verificar la rejilla de cuantización (`verify_grid.py`), con opción `--device` para validar el round-trip de los valores empaquetados.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base empleó RLHF o DPO. Tampoco se detalla la arquitectura interna del modelo base más allá de la presencia de expertos enrutados y compartidos, lo que sugiere un diseño de mezcla de expertos (MoE), aunque el número de parámetros totales y activos no está publicado en la información disponible. La innovación técnica principal de esta publicación es el formato de cuantización BFP4 orientado a Tensix y la herramienta de desempaquetado que permite volver a una rejilla BF16 compatible con Transformers.
 
 ## Capacidades
 
-- Generación de texto: el pipeline declarado es `text-generation`, con soporte de plantilla de chat (`apply_chat_template`).
-- Conversación multi-turno: la model card valida la calidad KL tanto en texto plano como con la plantilla de chat aplicada.
-- Multilingüismo parcial: la evaluación de calidad cubre inglés y coreano; no se especifica la lista completa de idiomas soportados.
-- Inferencia sobre hardware Tenstorrent: carga de tensores directamente en `ttnn` con `bfloat4_b` y verificación de empaquetado.
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio en la información disponible.
+- Generación de texto en modo base y en plantilla de chat (la evaluación KL incluye ambos formatos).
+- Razonamiento y generación de código: no disponible como capacidad verificada en la información proporcionada.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: la evaluación de calidad cubre inglés y coreano; no se declara la lista completa de idiomas.
+- Capacidad especial: cuantización BFP4 optimizada para NPU Tenstorrent Tensix, con desempaquetado a BF16 para ejecución en Transformers 5.22.2 o superior.
 
 ## Casos de uso
 
-- Despliegue en aceleradores Tenstorrent Wormhole y Blackhole: el modelo está empaquetado específicamente para estas NPU, permitiendo ejecutar inferencia de texto en hardware distinto de GPU NVIDIA con pesos ya optimizados.
-- Sustitución de GPU en entornos con restricciones de suministro: organizaciones que ya operan hardware Tenstorrent pueden servir este modelo sin necesidad de reconvertir pesos ni reentrenar.
-- Evaluación comparativa de cuantización: el repositorio incluye `BENCHMARKS.md` y scripts de verificación que permiten medir la degradación KL frente a BF16 y Q4_K_M en cargas propias.
-- Prototipado de asistentes conversacionales: el soporte de plantilla de chat y la validación de KL en modo chat lo hacen apto para experimentar con diálogo multi-turno en inglés y coreano.
-- Investigación en formatos block floating point: sirve como referencia práctica de cuantización bfloat4_b aplicada a atención, MLP y expertos, útil para estudiar el impacto del formato en la calidad.
-- Integración en pipelines de Transformers: la carga vía `AutoModelForCausalLM` con `dtype="bfloat16"` y Transformers 5.22.2 o superior permite incorporarlo a flujos existentes de Hugging Face antes de portarlo a Tensix.
+- Despliegue en NPU Tenstorrent Wormhole o Blackhole: el formato `bfp4-packed/` está diseñado para cargarse directamente en los núcleos Tensix mediante tt-metal/ttnn, reduciendo el espacio de pesos a 23,330 GB empaquetados frente a una rejilla BF16 completa.
+- Evaluación de calidad de cuantización: el autor publica la divergencia KL media (0,374) frente a BF16 sobre 16.320 posiciones de inglés y coreano, lo que permite usar el artefacto como referencia para validar pipelines de cuantización BFP4 en nuevos modelos.
+- Investigación en block floating point: el formato bfloat4_b y las herramientas `pack_tensix.py` y `verify_grid.py` sirven para estudiar el impacto de la cuantización BFP4 en atención, MLP y expertos de forma aislada.
+- Ejecución en GPUs convencionales tras desempaquetado: el comando `tensix_bfp.packed unpack` convierte los tiles a una rejilla BF16 de safetensors que puede cargarse en Transformers 5.22.2 o superior para pruebas de generación de texto.
+- Integración en pipelines de inferencia con tt-forge: el modelo puede formar parte de flujos compilados con tt-forge para despliegue en hardware Tenstorrent en entornos de desarrollo.
+- Comparación de formatos de cuantización: al publicarse junto a `BENCHMARKS.md` con rivales, permite contrastar BFP4 frente a Q4_K_M y otras alternativas en términos de KL y tamaño empaquetado.
 
 ## Benchmarks y rendimiento
 
-La única métrica publicada en la información disponible es la divergencia KL frente a BF16:
-
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
-| KL media a BF16 (bfp4) | 0,374 |
-| Posiciones evaluadas | 16.320 |
-| Corpus de evaluación | WikiText-2 test (inglés) y Wikipedia coreana |
-| Modos evaluados | Texto plano y plantilla de chat |
-| Límite de KL media | 1,5 veces la referencia Q4_K_M |
+| Tamano empaquetado | 23,330 GB |
+| KL media frente a BF16 | 0,374 |
+| Conjunto de evaluacion | 16.320 posiciones de WikiText-2 test e Wikipedia en coreano, en texto plano y plantilla de chat |
+| Limite de calidad declarado | 1,5 veces la referencia Q4_K_M |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El resto de comparativas se remite a `BENCHMARKS.md`, no incluido en la información proporcionada.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor remite a `BENCHMARKS.md` para el detalle completo y los modelos rivales.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible como cifra de VRAM; el modelo está pensado para memoria DRAM de NPU Tenstorrent. El conjunto empaquetado `bfp4/` ocupa 23,299 GB, mientras que el repositorio completo son 79,6 GB.
-- Hardware objetivo: NPU Tenstorrent Tensix, arquitecturas Wormhole y Blackhole.
-- GPU consumer: no aplica como objetivo principal; la carga vía Transformers con `device_map="auto"` sugiere que puede ejecutarse en GPU, pero no se especifican requisitos de VRAM para ese modo.
-- Opciones de despliegue: Transformers 5.22.2 o superior para el quickstart; `ttnn` (tt-metal) para ejecución nativa en Tensix; scripts `pack_tensix.py` y `verify_grid.py` para empaquetado y verificación.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; el tamaño del repo es de 23,3 GB en formato empaquetado BFP4 y el modelo base no publica su número de parámetros.
+- GPU recomendadas: el artefacto está orientado a NPU Tenstorrent Wormhole y Blackhole; para GPUs convencionales es necesario desempaquetar a BF16, lo que incrementa el requisito de memoria respecto al tamaño empaquetado.
+- Cabe en consumer GPU: no disponible; depende del tamaño real del modelo base tras desempaquetar, que no se publica.
+- Opciones de despliegue: tt-metal, ttnn y tt-forge para Tensix; Transformers 5.22.2 o superior tras desempaquetar con `tensix_bfp.packed unpack`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la información proporcionada. La model card menciona una referencia Q4_K_M como límite de calidad, pero no detalla qué modelo o implementación corresponde a esa referencia ni ofrece una tabla comparativa completa (remite a `BENCHMARKS.md`, no incluido).
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Xylolabs/flint-Tenstorrent-Tensix-BFP4 | no disponible | no disponible | BFP4 empaquetado Tensix (23,330 GB) | Apache 2.0 | Hugging Face, 165 descargas |
+| RecursiveSI/flint (modelo base) | no disponible | no disponible | safetensors BF16 | Apache 2.0 | Hugging Face |
+| Referencia Q4_K_M citada por el autor | no disponible | no disponible | GGUF Q4_K_M | no disponible | no disponible |
+
+No se dispone de datos suficientes para comparar parámetros, contexto o rendimiento con alternativas concretas; la única referencia cuantitativa es la KL media de 0,374 frente a BF16 y el límite de 1,5 veces la referencia Q4_K_M.
 
 ## Limitaciones y advertencias
 
-- La cuantización bfloat4_b introduce degradación medible: KL media de 0,374 frente a BF16, con un límite aceptado de 1,5 veces la referencia Q4_K_M.
-- El recuento de parámetros del repositorio no está verificado; no debe inferirse el tamaño del modelo ni los requisitos de VRAM a partir de él.
-- No se documentan sesgos conocidos, riesgo de alucinación ni limitaciones idiomáticas específicas más allá de la cobertura de evaluación (inglés y coreano).
-- El modelo está optimizado para hardware Tenstorrent; su ejecución en GPU u otros aceleradores no es el objetivo declarado y puede no aprovechar el formato bfloat4_b.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar `NOTICE` para conocer los cambios respecto al modelo base.
-- El repositorio fue renombrado el 2026-11-27 desde `flint-Tenstorrent-Tensix-BFP4`; los archivos ahora residen en `bfp4/`, lo que puede afectar a rutas en scripts existentes.
-- Requiere Transformers 5.22.2 o superior para el quickstart; versiones anteriores pueden no cargar correctamente los metadatos de cuantización.
+- Sesgos conocidos: no disponible; no se documentan sesgos del modelo base ni de la cuantización.
+- Riesgo de alucinación: no evaluado en la información proporcionada; la métrica publicada es divergencia KL, no exactitud factual.
+- Limitaciones de contexto o idioma: la longitud de contexto no está publicada; la evaluación de calidad solo cubre inglés y coreano.
+- Restricciones de licencia: Apache 2.0, igual que el modelo base; los cambios se listan en `NOTICE` y las herramientas `pack_tensix.py` y `verify_grid.py` son de Xylolabs bajo la misma licencia.
+- Caveat de producción: el formato `bfp4-packed/` está acoplado a Tenstorrent Tensix (Wormhole, Blackhole); fuera de ese hardware requiere desempaquetado a BF16, lo que cambia el tamaño y el rendimiento.
+- Requiere Transformers 5.22.2 o superior para el quickstart.
+- Proyecto comunitario independiente: no está afiliado, respaldado ni patrocinado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
+- El recuento de parámetros de Hugging Face no está verificado y no debe usarse para inferir tamaño de pesos ni VRAM.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Xylolabs/flint-Tenstorrent-Tensix-BFP4
 - Modelo base: https://huggingface.co/RecursiveSI/flint
-- Repositorio de la herramienta de cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Benchmarks (referenciado en la model card, no incluido): `BENCHMARKS.md` en el repositorio del modelo
+- Repositorio de herramientas: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Benchmarks: https://huggingface.co/Xylolabs/flint-Tenstorrent-Tensix-BFP4/blob/main/BENCHMARKS.md

@@ -1,0 +1,90 @@
+{
+  "schema": 2,
+  "id": "georgeis55/Qwen4-35B-A3B-Concise-Hermes-NVFP4",
+  "slug": "georgeis55-qwen4-35b-a3b-concise-hermes-nvfp4",
+  "author": "georgeis55",
+  "url": "https://huggingface.co/georgeis55/Qwen4-35B-A3B-Concise-Hermes-NVFP4",
+  "created_at": "2026-12-17T07:26:45.000Z",
+  "updated_at": "2026-12-17T07:28:53.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen4_moe",
+    "image-text-to-text",
+    "nvfp4",
+    "qwen4",
+    "hermes-agent",
+    "tool-calling",
+    "concise-thinking",
+    "lora-merged",
+    "dgx-spark",
+    "gb10",
+    "blackwell",
+    "evalplus",
+    "text-generation",
+    "en",
+    "dataset:georgeis55/hermes-sft-mix-curated",
+    "base_model:georgeis55/Qwen4-35B-A3B-Concise-Hermes-LoRA",
+    "base_model:finetune:georgeis55/Qwen4-35B-A3B-Concise-Hermes-LoRA",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "8-bit",
+    "modelopt",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 56823261843,
+  "parameters_human": "56.82B",
+  "storage_bytes": 46910232023,
+  "storage_human": "46.9 GB",
+  "context_length": null,
+  "base_model": "nvidia/Qwen4-35B-A3B-NVFP4, georgeis55/Qwen4-35B-A3B-Concise-Hermes-LoRA",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Code Generation",
+      "dataset": "HumanEval+",
+      "metric": "HumanEval pass@1",
+      "value": 97
+    },
+    {
+      "task": "Code Generation",
+      "dataset": "HumanEval+",
+      "metric": "HumanEval+ pass@1",
+      "value": 92.7
+    },
+    {
+      "task": "Code Generation",
+      "dataset": "MBPP+",
+      "metric": "MBPP pass@1",
+      "value": 89.2
+    },
+    {
+      "task": "Code Generation",
+      "dataset": "MBPP+",
+      "metric": "MBPP+ pass@1",
+      "value": 72.8
+    }
+  ],
+  "sources": []
+}

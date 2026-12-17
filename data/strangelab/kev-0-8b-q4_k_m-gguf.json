@@ -152,6 +152,42 @@
       "dataset": "SST5 test, first 40 per class, binary excludes neutral, llama.cpp b13171",
       "metric": "Kev Q8_0 correct out of 160 binary labels",
       "value": 141
+    },
+    {
+      "task": null,
+      "dataset": "SemEval 2014 restaurants. First 160 test IDs by SHA-256. Jigsaw topic assignment at 0.5, llama.cpp b13171. Training overlap unknown.",
+      "metric": "Kev Q4_K_M / Review sentences",
+      "value": 160
+    },
+    {
+      "task": null,
+      "dataset": "SemEval 2014 restaurants. First 160 test IDs by SHA-256. Jigsaw topic assignment at 0.5, llama.cpp b13171. Training overlap unknown.",
+      "metric": "Kev Q4_K_M / Correct topic sets out of 160",
+      "value": 99
+    },
+    {
+      "task": null,
+      "dataset": "SemEval 2014 restaurants. First 160 test IDs by SHA-256. Jigsaw topic assignment at 0.5, llama.cpp b13171. Training overlap unknown.",
+      "metric": "Kev Q4_K_M / Comments sent to Other out of 125 with named topics",
+      "value": 16
+    },
+    {
+      "task": null,
+      "dataset": "SemEval 2014 restaurants. First 160 test IDs by SHA-256. Jigsaw topic assignment at 0.5, llama.cpp b13171. Training overlap unknown.",
+      "metric": "Kev Q4_K_M / False assignments out of 35 with no named topic",
+      "value": 17
+    },
+    {
+      "task": null,
+      "dataset": "SemEval 2014 restaurants. First 160 test IDs by SHA-256. Jigsaw topic assignment at 0.5, llama.cpp b13171. Training overlap unknown.",
+      "metric": "Kev Q4_K_M / Correct sets on 36 comments with several named topics",
+      "value": 16
+    },
+    {
+      "task": null,
+      "dataset": "SemEval 2014 restaurants. First 160 test IDs by SHA-256. Jigsaw topic assignment at 0.5, llama.cpp b13171. Training overlap unknown.",
+      "metric": "Kev Q4_K_M / Median assignment time in seconds on Apple M4",
+      "value": 0.1979
     }
   ],
   "sources": []

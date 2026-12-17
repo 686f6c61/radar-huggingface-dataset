@@ -2,83 +2,80 @@
 
 ## Resumen
 
-`kehindeadewusi/telco-churn` es un modelo de clasificacion tabular binaria publicado en Hugging Face por el usuario kehindeadewusi. Su tarea es predecir la fuga de clientes (churn) en operadoras de telecomunicaciones a partir de atributos de cuenta, servicios contratados, facturacion y datos demograficos, devolviendo una etiqueta `Yes`/`No` sobre la columna `Churn Label`. No es un modelo de lenguaje ni una red neuronal profunda: se trata de un pipeline de scikit-learn serializado con la libreria skops, cuyo estimador final es un `gradient_boosting` seleccionado mediante validacion cruzada.
+`kehindeadewusi/telco-churn` es un modelo de clasificación tabular publicado en Hugging Face que predice la baja de clientes (churn) en el sector de telecomunicaciones. Lo desarrolla el usuario kehindeadewusi como proyecto de bootcamp, y se distribuye como pipeline de scikit-learn serializado con la librería `skops`, no como un modelo de lenguaje ni una red neuronal profunda. La tarea concreta es binaria: a partir de atributos de cuenta, servicios contratados, facturación y demografía, estima si un cliente etiquetado como `Churn Label` será `Yes` o `No`.
 
-El modelo esta pensado para uso educativo y para priorizar campanas de retencion en el contexto de un proyecto de bootcamp. Se entreno sobre un unico dataset estatico de Telco con aproximadamente 7.000 clientes, con un split estratificado 80/20 y un umbral de decision ajustado a 0,373 para maximizar F1. Su relevancia es limitada fuera de ese ambito: sirve como ejemplo reproducible de un pipeline completo de machine learning tabular (feature engineering, `ColumnTransformer`, busqueda de hiperparametros y umbral optimizado), pero no como solucion lista para produccion en una operadora real.
+El modelo se entrenó sobre un conjunto estático de unos 7.000 clientes de una única operadora, con una partición estratificada 80/20 y `random_state=42`. El algoritmo seleccionado es `gradient_boosting`, elegido tras validación cruzada estratificada de 5 pliegues y búsqueda aleatoria optimizando PR-AUC, con un umbral de decisión ajustado a 0,373 para maximizar F1 en la clase positiva. El repositorio ocupa 0,3 GB y se publica bajo licencia MIT.
 
-El repositorio ocupa 0,1 GB y no registra descargas ni likes en el momento de la consulta. La licencia es MIT, lo que permite reutilizacion y modificacion con atribucion, aunque las limitaciones tecnicas documentadas por el autor desaconsejan decisiones automatizadas con impacto material sobre clientes.
+Su relevancia es limitada pero clara: sirve como referencia reproducible de un flujo completo de machine learning tabular (ingeniería de características, `ColumnTransformer`, selección de modelo y ajuste de umbral) y como ejemplo de empaquetado de pipelines sklearn con `skops`. No es un modelo de propósito general ni compite con modelos fundacionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de scikit-learn con `ColumnTransformer` y estimador `gradient_boosting` |
-| Parametros totales | no disponible (modelo de arboles, no aplica el concepto de parametros de red neuronal) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (clasificacion tabular, una fila por inferencia) |
-| Tipos de cuantizacion | no disponible (no aplica; serializacion skops) |
-| Idiomas soportados | no disponible (no procesa texto libre; las etiquetas del dataset estan en ingles) |
+| Arquitectura | Gradient boosting sobre características tabulares (pipeline de scikit-learn) |
+| Parametros totales | No disponible (modelo de árboles; no se reporta número de parámetros) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (entrada tabular, no secuencial) |
+| Tipos de cuantizacion | No aplica (serialización `skops`, no cuantización de pesos) |
+| Idiomas soportados | No disponible (no procesa texto libre; etiquetas en inglés) |
 | Licencia | MIT |
-| Formato de pesos | skops (serializacion de scikit-learn) |
+| Formato de pesos | Pipeline `skops` (serialización de scikit-learn) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un pipeline clasico de aprendizaje supervisado para datos tabulares. La entrada pasa por un `ColumnTransformer` que aplica imputacion y escalado a las columnas numericas, one-hot encoding a las nominales y ordinal encoding a las ordinales y a las columnas si/no; el resto de columnas se descarta. Sobre esa representacion se entrena un `gradient_boosting` de scikit-learn, elegido tras una criba con validacion cruzada estratificada de 5 folds y ajuste por busqueda aleatoria optimizando PR-AUC. El PR-AUC de validacion cruzada reportado para el modelo seleccionado es 0,8824, y se comparo con un ensemble de soft-voting que no resulto elegido.
+El modelo es un clasificador de gradient boosting integrado en un pipeline de scikit-learn. El preprocesado se implementa con un `ColumnTransformer` que aplica imputación y escalado a las columnas numéricas, codificación one-hot a las nominales, codificación ordinal a las ordinales y a las variables sí/no, y descarta el resto de columnas. Todo el pipeline se ajusta de forma conjunta, de modo que la transformación aprendida viaja con el modelo serializado.
 
-Los datos provienen de un unico dataset Telco Customer de aproximadamente 7.000 clientes, con un split estratificado 80/20 sobre la variable objetivo y `random_state=42`. El umbral de decision se fijo en 0,373, optimizado para F1 mediante validacion cruzada sobre el conjunto de entrenamiento. No se documenta uso de RLHF, DPO ni tecnicas de calibracion de probabilidades; de hecho, el autor advierte explicitamente que las probabilidades no estan calibradas. No hay innovaciones arquitectonicas destacables: el valor del artefacto esta en la reproducibilidad del pipeline, no en el estimador.
+El entrenamiento parte de un conjunto fusionado de clientes de telecomunicaciones con la variable objetivo `Churn Label`. La partición es estratificada 80/20 sobre el objetivo con `random_state=42`. Los candidatos se preseleccionaron con validación cruzada estratificada de 5 pliegues y los mejores se ajustaron mediante búsqueda aleatoria optimizando PR-AUC, comparándose además con un ensamblado de votación suave. El ganador fue `gradient_boosting`, con PR-AUC de validación cruzada de 0,8824. El umbral de decisión se fijó en 0,373, optimizado para F1 mediante validación cruzada sobre el conjunto de entrenamiento. No se documenta uso de RLHF, DPO ni técnicas de ajuste por preferencias, algo esperable en un modelo tabular.
 
 ## Capacidades
 
-- Clasificacion binaria tabular: predice churn (`Yes`/`No`) a partir de atributos de cuenta, servicios, facturacion y demografia.
-- Ingenieria de caracteristicas integrada en el pipeline: imputacion, escalado, one-hot y ordinal encoding aplicados de forma consistente en entrenamiento e inferencia.
-- Salida de probabilidad de churn, aunque sin calibracion, por lo que debe interpretarse como puntuacion de ranking y no como probabilidad exacta.
-- Umbral de decision preajustado (0,373) orientado a F1 sobre la clase minoritaria.
-- Integracion directa con el ecosistema scikit-learn y skops para cargar el modelo y encadenarlo en pipelines propios.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni generacion de texto.
-- No tiene capacidades multilingues en el sentido de procesamiento de lenguaje; opera sobre columnas estructuradas.
+- Clasificación binaria tabular: predice `Churn Label` (`Yes`/`No`) a partir de atributos de cuenta, servicios, facturación y demografía.
+- Salida de probabilidad asociada a la clase positiva, aunque el autor advierte que no está calibrada de forma independiente.
+- Preprocesado integrado: imputación, escalado, one-hot, ordinal y codificación de variables sí/no dentro del propio pipeline.
+- Umbral de decisión preajustado (0,373) orientado a F1 en la clase minoritaria.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingües ni de generación de texto: no es un modelo de lenguaje.
+- No dispone de modo de razonamiento ni de capacidades de visión o audio.
 
 ## Casos de uso
 
-- Priorizacion de campanas de retencion: el modelo puntua cada cliente con una probabilidad de churn y permite ordenar la lista de contactos para que el equipo de retencion llame primero a los de mayor riesgo, usando el umbral 0,373 para decidir quien entra en la campana.
-- Segmentacion analitica de cartera: aplicar el pipeline a una exportacion del CRM para agrupar clientes por riesgo y cruzar el resultado con variables de servicio o facturacion, identificando segmentos con mayor propension a irse.
-- Docencia y practicas de ML tabular: sirve como ejemplo completo y reproducible de un flujo con `ColumnTransformer`, validacion cruzada estratificada, busqueda aleatoria de hiperparametros y ajuste de umbral, adecuado para un bootcamp.
-- Baseline para comparaciones internas: cualquier equipo que aborde un problema de churn en telecomunicaciones puede usar este modelo como referencia minima antes de probar aproximaciones mas complejas (XGBoost, LightGBM, redes tabulares).
-- Pruebas de integracion de skops: util para validar el proceso de serializacion, versionado y carga de pipelines de scikit-learn en un entorno de despliegue antes de migrar modelos propios.
-- Analisis de sensibilidad de umbral: dado que el umbral esta documentado y es ajustable, permite simular el coste de falsos positivos frente a falsos negativos en una campana de retencion y elegir el punto de corte segun el presupuesto disponible.
-- Prototipado de cuadros de mando: alimentar un panel interno con la puntuacion de riesgo por cliente para que los gestores de cuenta prioricen sus carteras.
+- Priorización de retención en una operadora: el modelo puntúa cada cliente con una probabilidad de baja y permite ordenar la cartera para que el equipo de retención contacte primero a los casos de mayor riesgo, usando el umbral de 0,373 como corte operativo.
+- Análisis exploratorio en formación: sirve como ejemplo completo y reproducible de pipeline tabular con `ColumnTransformer`, búsqueda de hiperparámetros y ajuste de umbral, adecuado para bootcamps y cursos de machine learning aplicado.
+- Segmentación de campañas de fidelización: combinando la probabilidad con variables de facturación y servicios contratados se pueden definir segmentos de riesgo alto, medio y bajo para diseñar ofertas diferenciadas.
+- Monitorización de cohortes: al ser un modelo estático entrenado sobre un único conjunto, puede emplearse como línea base para comparar el rendimiento de modelos posteriores entrenados con datos más recientes de la misma operadora.
+- Pruebas de integración de `skops`: el repositorio sirve para validar flujos de carga y ejecución de pipelines serializados con `skops` en entornos de producción o notebooks.
+- Evaluación de sesgo y fairness: al incluir atributos demográficos (edad, género, ubicación), el modelo es un caso práctico para auditar disparidades por subgrupo antes de cualquier despliegue real.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento documentado es el PR-AUC de validacion cruzada del modelo seleccionado (0,8824) y el umbral de decision ajustado (0,373); no se aportan valores de exactitud, precision, recall ni F1 sobre el conjunto de test en la informacion proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta métricas internas del proceso de selección: PR-AUC de validación cruzada de 0,8824 para el `gradient_boosting` seleccionado y un umbral de decisión de 0,373 optimizado para F1. No se detallan valores finales de precisión, recall, F1 ni AUC sobre el conjunto de test, ni comparaciones con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; el modelo es un pipeline de arboles de scikit-learn que se ejecuta en CPU y ocupa del orden de decenas de megabytes en memoria.
-- GPU recomendadas: no aplica; no requiere GPU. Cualquier CPU moderna es suficiente para inferencia por lotes sobre miles de filas.
-- Cabe en cualquier consumer GPU y en cualquier equipo de sobremesa o portatil convencional, ya que no usa aceleracion por hardware.
-- Opciones de despliegue: carga directa con `skops` o `joblib` en Python, servicio HTTP con FastAPI o Flask, o empaquetado en un contenedor Docker. No es compatible con vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos de lenguaje.
-- Latencia y throughput estimados: no disponibles de forma oficial; por la naturaleza del estimador, la inferencia por lotes sobre miles de filas es del orden de milisegundos a pocos segundos en CPU, pero no se aportan cifras medidas.
+- VRAM estimada para inferencia: no aplica en el sentido habitual; el modelo es un pipeline de árboles y funciona en CPU. El repositorio ocupa 0,3 GB en disco, principalmente por el pipeline serializado y artefactos asociados.
+- GPU recomendadas: no se requiere GPU. Cualquier CPU moderna es suficiente para inferencia sobre lotes de miles de clientes.
+- Cabe en GPU consumer: sí, aunque no es necesario; el modelo se ejecuta en CPU sin penalización relevante.
+- Opciones de despliegue: carga directa con `skops` y `scikit-learn` en Python; exposición mediante FastAPI, Flask o un job batch; integración en pipelines de datos con pandas. No aplica vLLM, llama.cpp, Ollama ni TGI, que son servidores para modelos de lenguaje.
+- Latencia y throughput estimados: no disponibles en la información proporcionada. Por la naturaleza del modelo (gradient boosting sobre características tabulares), la inferencia por fila es del orden de milisegundos en CPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria ni datos de rendimiento de alternativas. Como referencia generica de categoria, cabria comparar con otros pipelines de churn basados en gradient boosting (XGBoost, LightGBM, CatBoost) o con el propio `HistGradientBoostingClassifier` de scikit-learn, pero no se dispone de sus metricas en este contexto para establecer una comparacion rigurosa.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (clasificación tabular de churn en telecomunicaciones) ni resultados de benchmarks que permitan una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Entrenado sobre un unico dataset estatico de Telco con aproximadamente 7.000 clientes; puede no generalizar a otras operadoras, regiones o periodos temporales.
-- Las metricas provienen de un unico split de test retenido, por lo que arrastran incertidumbre de muestreo.
-- Las probabilidades no estan calibradas; no deben leerse como probabilidades exactas de churn.
-- Clases desbalanceadas (aproximadamente 73% No / 27% Yes), de modo que la exactitud por si sola enmascara el rendimiento sobre la clase minoritaria; deben mirarse precision, recall y F1 de la clase churn.
-- Usa atributos demograficos (edad, genero, ubicacion) que pueden codificar sesgos; es necesario revisar la equidad antes de cualquier uso real.
-- Algunas caracteristicas, como los cargos o ingresos totales, se acumulan durante la vida del cliente y pueden derivarse en parte de la antiguedad, lo que introduce dependencias entre variables.
-- El autor desaconseja explicitamente su uso para decisiones automatizadas que afecten materialmente a los clientes (denegar servicio o cambiar precios) sin revision humana.
-- No es un modelo de lenguaje: no procesa texto libre, no soporta conversacion, tool calling ni agentes, y no tiene capacidades multilingues.
-- La licencia MIT permite uso comercial y modificacion con atribucion, pero no exime de las advertencias tecnicas y de equidad anteriores.
+- Entrenado sobre un único conjunto estático de unos 7.000 clientes de una sola operadora; puede no generalizar a otras operadoras, regiones o periodos temporales.
+- Las métricas provienen de una única partición de test retenida, por lo que arrastran incertidumbre de muestreo.
+- Las probabilidades no están calibradas de forma independiente; no deben interpretarse como probabilidades exactas de baja.
+- Desbalance de clases (aproximadamente 73 % `No` y 27 % `Yes`): la exactitud por sí sola resulta engañosa y deben revisarse precisión, recall y F1 de la clase positiva.
+- Uso de atributos demográficos (edad, género, ubicación) que pueden codificar sesgos; se recomienda auditar fairness antes de cualquier uso real.
+- Algunas características (cargos totales o ingresos) se acumulan a lo largo de la vida del cliente y pueden derivarse parcialmente de la antigüedad, lo que introduce colinealidad.
+- El autor declara que no está destinado a decisiones automatizadas que afecten materialmente a clientes (denegar servicio o cambiar precios) sin revisión humana.
+- Licencia MIT: permite uso comercial y modificación con atribución, sin restricciones adicionales más allá del aviso de copyright.
+- Orientado a uso educativo y a proyectos de bootcamp; no hay evidencia de validación en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kehindeadewusi/telco-churn
-- Libreria skops: https://skops.readthedocs.io/
-- Documentacion de scikit-learn sobre `ColumnTransformer`: https://scikit-learn.org/stable/modules/generated/sklearn.compose.ColumnTransformer.html
-- Documentacion de scikit-learn sobre `GradientBoostingClassifier`: https://scikit-learn.org/stable/modules/generated/sklearn.ensemble.GradientBoostingClassifier.html
-- Dataset Telco Customer Churn (referencia habitual del problema): https://www.kaggle.com/datasets/blastchar/telco-customer-churn
+- Librería `skops`: https://skops.readthedocs.io/
+- Documentación de scikit-learn: https://scikit-learn.org/stable/

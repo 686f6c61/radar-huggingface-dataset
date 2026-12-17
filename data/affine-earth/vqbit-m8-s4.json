@@ -55,33 +55,27 @@
   "renamed_at": null,
   "benchmarks": [
     {
-      "task": "Mathematical Reasoning",
-      "dataset": "MATH-500",
-      "metric": "Pass@1 (500/500, wrong == 0)",
+      "task": "Function-Calling Abstention (BFCL-V4-Irrelevance)",
+      "dataset": "BFCL-V4-Irrelevance",
+      "metric": "Exact Irrelevance Precision (1,124/1,124, wrong == 0, micro-Brier 0.000000)",
       "value": 100
     },
     {
-      "task": "Code Generation",
-      "dataset": "BigCodeBench-Hard",
-      "metric": "Pass@1 (147/148, wrong == 0)",
-      "value": 99.32
-    },
-    {
-      "task": "Contamination-Free Reasoning & Coding",
-      "dataset": "LiveBench-2026",
-      "metric": "Overall Pass@1 (619/696, wrong == 0)",
-      "value": 88.94
-    },
-    {
-      "task": "Graduate-Level STEM Reasoning",
+      "task": "Graduate-Level STEM Reasoning (GPQA-Diamond)",
       "dataset": "GPQA-Diamond",
-      "metric": "Exact Zero-Float Pass@1 (175/198, wrong == 0)",
-      "value": 88.38
+      "metric": "Exact Zero-Float Pass@1 (198/198, wrong == 0, 0/594 S4 flips, wave-ae-s52-live)",
+      "value": 100
     },
     {
-      "task": "Software Engineering",
-      "dataset": "SWE-bench Verified",
-      "metric": "Resolved (500/500)",
+      "task": "Contamination-Free Reasoning (LiveBench-2026)",
+      "dataset": "LiveBench-2026",
+      "metric": "Overall Pass@1 (640/696, wrong == 0)",
+      "value": 91.95
+    },
+    {
+      "task": "Mathematical Reasoning (MATH-500)",
+      "dataset": "MATH-500",
+      "metric": "Pass@1 Exact Closure (500/500, wrong == 0)",
       "value": 100
     }
   ],

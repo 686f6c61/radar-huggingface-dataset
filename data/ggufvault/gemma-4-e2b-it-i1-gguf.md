@@ -2,90 +2,89 @@
 
 ## Resumen
 
-Esta ficha describe `ggufvault/gemma-4-E2B-it-i1-GGUF`, una coleccion de cuantizaciones GGUF del modelo `google/gemma-4-E2B-it`, publicada por el usuario ggufvault. No se trata de un modelo entrenado desde cero, sino de una distribucion de pesos comprimidos del modelo instructivo original de Google, orientada al despliegue local mediante llama.cpp, Ollama, LM Studio, Jan y Open WebUI. La familia Gemma 4 es la linea de modelos abiertos de Google, y la variante E2B apunta a un perfil de eficiencia con capacidad multimodal.
+`ggufvault/gemma-4-E2B-it-i1-GGUF` es una cuantizacion en formato GGUF del modelo multimodal `google/gemma-4-E2B-it`, realizada por el usuario ggufvault mediante llama.cpp con el metodo iMatrix (perfiles tensoriales protegidos). El modelo base pertenece a la familia Gemma 4 de Google y esta disenado para tareas imagen-texto y any-to-any, con arquitectura `Gemma4ForConditionalGeneration` y aproximadamente 4.650 millones de parametros segun los metadatos del Hub (la model card declara 5,12B).
 
-El repositorio ofrece tres cuantizaciones no lineales de la familia IQ (IQ4_NL, IQ4_XS e IQ3_M) generadas con llama.cpp y calibradas con imatrix, con proteccion de tensores de salida y embedding en Q8_0. El modelo base se etiqueta como `Gemma4ForConditionalGeneration` y `any-to-any`, lo que indica soporte de entrada y salida multimodal (texto e imagen). El tamano declarado en la model card es de 5,12B parametros, mientras que los metadatos del Hub registran 4.647.450.147 parametros de pesos completos.
+Su relevancia practica radica en que permite ejecutar un modelo multimodal de la familia Gemma 4 en hardware de consumo mediante cuantizaciones agresivas (`IQ4_NL`, `IQ4_XS`, `IQ3_M`) con un proyector multimodal (`mmproj`) que habilita la entrada de imagenes. El repositorio ocupa 11,8 GB e incluye la plantilla de chat Jinja2 oficial de Gemma 4, lista para usar con `--jinja` en llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
 
-Su relevancia radica en que permite ejecutar un modelo multimodal de la familia Gemma 4 en hardware de consumo: la cuantizacion recomendada (IQ4_XS) ocupa 3,98 GB y requiere unos 4,9 GB de RAM/VRAM. La licencia Apache 2.0 facilita el uso comercial sin las restricciones adicionales de otras licencias de modelos abiertos.
+La licencia declarada es Apache 2.0 y el pipeline es `image-text-to-text`. No se dispone de informacion sobre idiomas soportados ni de resultados de benchmarks publicados en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Gemma4ForConditionalGeneration (transformer multimodal, any-to-any) |
-| Parametros totales | 5,12B segun model card; 4.647.450.147 segun metadatos del Hub |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (los ejemplos de ejecucion usan `-c 8192`) |
-| Tipos de cuantizacion | IQ4_NL (~4,50 bpw), IQ4_XS (~4,25 bpw), IQ3_M (~3,66 bpw); K-quants estandar en repo separado |
+| Arquitectura | Gemma4ForConditionalGeneration (transformer multimodal) |
+| Parametros totales | 4.647.450.147 segun metadatos del Hub; 5,12B segun la model card |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | IQ4_NL, IQ4_XS, IQ3_M (metodo iMatrix); los K-quants estaticos Q8_0, Q6_K, Q5_K_M y Q4_K_M estan en un repo separado |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (destinado a llama.cpp, Ollama, LM Studio) |
+| Formato de pesos | GGUF (llama.cpp), con proyector multimodal mmproj |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es `google/gemma-4-E2B-it`, un modelo instructivo de la familia Gemma 4 con arquitectura `Gemma4ForConditionalGeneration`. Esta clase corresponde a un transformer condicional que procesa y genera multiples modalidades (texto e imagen), coherente con las etiquetas `image-text-to-text` y `any-to-any` del repositorio. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO en el modelo original; la model card del repositorio cuantizado no los detalla.
+El modelo base es `google/gemma-4-E2B-it`, una variante instruct de la familia Gemma 4 con arquitectura `Gemma4ForConditionalGeneration`, que combina un modelo de lenguaje con un codificador visual para tareas imagen-texto y any-to-any. La cuantizacion se ha generado con llama.cpp aplicando el metodo iMatrix con proteccion tensorial (`sota_protect`) y un corpus de calibracion denominado `bartowski_v6` (GGUFVault v6 Hybrid, que mezcla chat, tool calling, codigo y chain-of-thought).
 
-La innovacion tecnica de esta publicacion es el proceso de cuantizacion: se emplean cuantizaciones no lineales IQ calibradas con imatrix (perfil `sota_protect`, corpus de referencia `bartowski_v6`) y se protegen los tensores de salida y embedding en Q8_0 para preservar la fidelidad. Segun el autor, IQ4_NL supera a Q4_K_S con tamano similar, e IQ3_M supera a Q3_K_M gracias a la calibracion por importancia. El formato de prompt es el estandar de Gemma (`<start_of_turn>user` / `<start_of_turn>model`), con soporte de tool calling mediante el bloque `developer` y etiquetas de herramienta.
+El corpus de calibracion combina `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, con parametros de paso `--chunks 40` y `--chunk 512` (aproximadamente 20.480 tokens de calibracion). No se dispone de informacion sobre el numero de tokens de entrenamiento del modelo base ni sobre si se aplico RLHF o DPO. La plantilla de chat embebida (`tokenizer.chat_template`) corresponde al formato Gemma 4 Turn Format, con tokens de parada `<turn|>` y `<eos>`.
 
 ## Capacidades
 
-- Generacion de texto conversacional e instructivo, con formato de prompt nativo de Gemma.
-- Procesamiento de imagen y texto (pipeline `image-text-to-text`, `any-to-any`), segun las etiquetas del modelo base.
-- Tool calling / function calling nativo: el prompt format documenta declaraciones de herramientas en el turno `developer` y `llama-server --jinja` habilita el tool calling nativo.
-- Razonamiento multi-turno y conversacional, segun la etiqueta `conversational`.
-- Despliegue compatible con endpoints OpenAI (`endpoints_compatible`).
+- Generacion de texto conversacional multi-turno con plantilla de chat oficial de Gemma 4.
+- Procesamiento de imagen y texto (pipeline `image-text-to-text`, etiqueta `any-to-any`) mediante el proyector `mmproj`.
+- Soporte de tool calling y function calling, segun la plantilla Jinja2 embebida que incluye formateo de parametros, tipos, enums y arrays.
+- Capacidad de razonamiento con contenido de tipo thinking, gestionado por la plantilla de chat (etiquetas think).
+- Generacion de codigo y resolucion de problemas matematicos, reflejados en el corpus de calibracion (OpenHermes, GSM8K, instrucciones de codigo Python).
+- Ejecucion local en llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
 - Capacidades multilingues: no disponible en la informacion proporcionada.
-- Modo thinking: no disponible.
 
 ## Casos de uso
 
-- Asistente local en portatil: con IQ4_XS (3,98 GB) el modelo cabe en GPUs de consumo de 6-8 GB y permite un chatbot privado sin conexion, adecuado para entornos con requisitos de confidencialidad.
-- Atencion al cliente automatizada: el soporte de tool calling permite conectar el modelo a APIs de consulta de pedidos o estado de cuenta dentro de un flujo conversacional multi-turno.
-- Procesamiento de documentos con imagen: al aceptar entrada image-text-to-text, puede extraer informacion de capturas, formularios escaneados o diagramas en un pipeline local.
-- Prototipado rapido con Ollama: el comando `ollama run hf.co/ggufvault/gemma-4-E2B-it-i1-GGUF:IQ4_XS` permite levantar un endpoint compatible con OpenAI en minutos para pruebas de producto.
-- Agente de automatizacion con llama-swap: la configuracion YAML documentada permite enrutar peticiones a `llama-server` con `--jinja` para agentes que invocan herramientas.
-- Despliegue en entornos con VRAM limitada: IQ3_M (3,80 GB, ~4,6 GB de RAM/VRAM) permite ejecutar el modelo en equipos de gama baja o en CPU con suficiente RAM.
-- Integracion en Open WebUI o LM Studio: interfaz de chat local para equipos de investigacion que necesitan evaluar el modelo sin infraestructura cloud.
+- Asistente multimodal local en escritorio: el modelo puede recibir imagenes junto con texto y responder en local usando llama.cpp u Ollama con el archivo `mmproj`, adecuado para usuarios que necesitan privacidad sin depender de la nube.
+- Atencion al cliente automatizada: la plantilla de chat multi-turno y el soporte de tool calling permiten gestionar conversaciones con llamadas a funciones para consultar pedidos o bases de conocimiento.
+- Extraccion de informacion de documentos e imagenes: al ser un modelo imagen-texto, puede procesar capturas, formularios o graficos y devolver texto estructurado en pipelines de automatizacion.
+- Generacion de codigo asistida en IDE: la calibracion incluye instrucciones de codigo Python y el modelo soporta tool calling, lo que permite integrarlo en asistentes de codigo locales.
+- Razonamiento matematico paso a paso: el corpus de calibracion incluye GSM8K y la plantilla gestiona contenido de razonamiento, util para tutoria o resolucion de problemas con traza.
+- Prototipado de agentes multi-paso: la combinacion de tool calling, plantilla Jinja2 con bucles de herramientas corregidos y ejecucion local facilita probar agentes sin coste de API.
+- Educacion y accesibilidad: descripcion de imagenes y respuesta a preguntas sobre contenido visual en entornos sin conexion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona la etiqueta `eval-results`, pero no incluye tablas numericas de MMLU, HumanEval, GSM8K ni comparativas cuantitativas entre cuantizaciones.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye la etiqueta `eval-results`, pero no se proporcionan cifras concretas de MMLU, HumanEval, GSM8K ni de evaluaciones multimodales.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: IQ4_NL ~4,9 GB, IQ4_XS ~4,9 GB, IQ3_M ~4,6 GB (segun la tabla del autor).
-- GPU recomendadas: no especificadas por el autor; por tamano, cualquier GPU con 6 GB o mas de VRAM puede alojar IQ4_XS con offload completo (`-ngl 99`).
-- Cabe en GPU de consumo: si, en modelos con 6-8 GB de VRAM (por ejemplo, RTX 3060, RTX 4060, RTX 2070) y en GPUs de gama alta con margen amplio.
-- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), Ollama, LM Studio, Jan, KoboldCpp y Open WebUI mediante conexion OpenAI-compatible.
-- Latencia y throughput: no disponibles; dependen del hardware y del numero de capas offloaded.
-- El contexto de ejemplo en los comandos es de 8192 tokens; el contexto maximo del modelo base no se documenta en esta ficha.
+- VRAM estimada para inferencia: no disponible de forma explicita; con aproximadamente 4,65B parametros y cuantizaciones IQ4_NL/IQ4_XS el peso ronda los 2,5-3 GB, y con IQ3_M algo menos, mas el proyector `mmproj` y la cache KV.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: por el tamano de las cuantizaciones (IQ4/IQ3) es plausible en GPU de consumo con 6-8 GB de VRAM, aunque no se confirma en la documentacion.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI, segun la model card.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| gemma-4-E2B-it (i1-GGUF, este repo) | 5,12B (card) / 4,65B (Hub) | no disponible | apache-2.0 | GGUF (IQ4_NL, IQ4_XS, IQ3_M) | Multimodal any-to-any, tool calling, cuantizacion imatrix |
-| gemma-4-E2B-it-GGUF (K-quants) | mismo modelo base | no disponible | apache-2.0 | GGUF (Q8_0, Q6_K, Q5_K_M, Q4_K_M) | Mismo autor, cuantizaciones estandar sin imatrix |
-| google/gemma-4-E2B-it (original) | 5,12B (card) | no disponible | apache-2.0 | safetensors | Pesos completos, requiere transformers y mas VRAM |
+| ggufvault/gemma-4-E2B-it-i1-GGUF | ~4,65B (5,12B segun card) | no disponible | Si (mmproj) | apache-2.0 | GGUF en HF |
+| google/gemma-4-E2B-it | no disponible | no disponible | Si | apache-2.0 (segun este repo) | Pesos originales en HF |
+| ggufvault/gemma-4-E2B-it-GGUF (K-quants) | ~4,65B | no disponible | Si | apache-2.0 | GGUF en HF |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada; la comparativa se limita a parametros, formato y licencia.
+No se dispone de datos suficientes para comparar rendimiento numerico con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion IQ3_M (~3,66 bpw) degrada la fidelidad respecto a 4 bits; para produccion se recomienda IQ4_XS o IQ4_NL.
-- No se documentan sesgos conocidos, tasas de alucinacion ni evaluaciones de seguridad del modelo base en esta ficha.
-- El contexto maximo no esta documentado; los ejemplos usan 8192 tokens, por lo que no se debe asumir una ventana mayor sin verificar el modelo base.
-- Los idiomas soportados no estan declarados; el rendimiento fuera del ingles y lenguas principales de Gemma no esta garantizado.
-- La licencia Apache 2.0 permite uso comercial, pero conviene revisar los terminos del modelo base de Google por si imponen condiciones adicionales.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es una publicacion reciente sin validacion comunitaria.
-- El autor declara 5,12B parametros mientras el Hub registra 4,65B; esta discrepancia debe tenerse en cuenta al dimensionar hardware.
+- Al ser una cuantizacion agresiva (IQ3_M, IQ4_XS, IQ4_NL), puede degradar la calidad frente a los pesos originales, especialmente en razonamiento y tareas multimodales finas.
+- Riesgo de alucinacion inherente a modelos de lenguaje; no se han publicado evaluaciones que lo cuantifiquen.
+- Longitud de contexto no documentada en la informacion disponible.
+- Idiomas soportados no documentados; no se garantiza un rendimiento multilingue concreto.
+- La licencia Apache 2.0 se declara en este repositorio; conviene verificar los terminos de la licencia del modelo base `google/gemma-4-E2B-it` antes de uso comercial.
+- La discrepancia entre el numero de parametros del Hub (4,65B) y la model card (5,12B) debe tenerse en cuenta al planificar memoria.
+- La cuantizacion iMatrix depende de un corpus de calibracion concreto; el comportamiento fuera de dominios similares (chat, tool, codigo, matematicas) no esta garantizado.
+- Requiere usar la plantilla de chat correcta y `--jinja` para tool calling; omitirlo puede romper el formateo de herramientas.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ggufvault/gemma-4-E2B-it-i1-GGUF
+- Repositorio GGUF: https://huggingface.co/ggufvault/gemma-4-E2B-it-i1-GGUF
 - Modelo base: https://huggingface.co/google/gemma-4-E2B-it
 - Linea upstream: https://huggingface.co/google/gemma-4-E2B
-- Repositorio de K-quants del mismo autor: https://huggingface.co/ggufvault/gemma-4-E2B-it-GGUF
+- K-quants estaticos: https://huggingface.co/ggufvault/gemma-4-E2B-it-GGUF
 - Perfil del autor: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Descarga directa IQ4_XS: https://huggingface.co/ggufvault/gemma-4-E2B-it-i1-GGUF/resolve/main/gemma-4-E2B-it.i1-IQ4_XS.gguf

@@ -2,99 +2,95 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo nuevo, sino una **receta de despliegue** (serving recipe) para servir el checkpoint `deepseek-ai/DeepSeek-V4-Flash-Vision-Exp` en paralelismo de tensor de grado 3 (TP=3) sobre tres nodos NVIDIA DGX Spark con GPU GB10, interconectados mediante un triángulo RoCE CX-7. Lo publica el usuario `trinadin` bajo licencia MIT y su valor reside en hacer viable el reparto del checkpoint —de pesos mixtos nativos FP4+FP8, aproximadamente 170 GB— entre tres aceleradores, algo que el diseño original del modelo (con 8 grupos de atención) no permite de forma directa.
+DeepSeek-V4-Flash-Vision-TP3-3x-DGX-Spark es una receta de despliegue (serving recipe) publicada por el usuario trinadin para servir el checkpoint DeepSeek-V4-Flash-Vision-Exp de DeepSeek en paralelo de tensores (TP=3) sobre tres nodos NVIDIA DGX Spark (GB10) conectados mediante una malla RoCE CX-7. No es un modelo nuevo: es un perfil de configuración de vLLM con parches propios que habilitan el despliegue tensor-parallel de este checkpoint con la torre de visión nativa activa, decodificación especulativa DSpark k=5 y una ruta de prefill con paralelismo de secuencia portada.
 
-La receta incluye parches propios: un kit de adaptación del pad de atención de 8 a 9 grupos, un port de prefill con paralelismo de secuencia, una cadencia de cesión prefill-decode y un cierre del JIT de geometría de chunk. Sobre esa base se habilita la torre de visión nativa (ViT + Aligner) y el módulo de decodificación especulativa DSpark con k=5. El autor reporta cifras en caliente de ~99 tok/s en un solo stream, ~1K tok/s agregados con 32 streams, una reserva de KV de ~4,1M tokens y verificación de recall instruido palabra a palabra hasta ~950K tokens.
+El problema que resuelve es de infraestructura: el checkpoint completo en pesos mixtos FP4+FP8 ocupa unos 170 GB, lo que exige repartirlo entre varias máquinas, y la partición TP=3 no divide limpiamente los grupos de atención del modelo original (o_group count 8). La receta aplica un kit de padding 8→9 y un runtime con clase de serving multimodal funcional. Con ello reporta cifras medidas de ~99 tok/s en flujo único, ~1K tok/s agregados con 32 streams, un pool de KV de ~4,1M tokens (≈3,9 sesiones simultáneas de 1M de contexto), hasta 8 imágenes por petición con ~0,7 s de TTFT de imagen y una ventana de contexto de 1M tokens.
 
-Es relevante ahora porque documenta una metodología de medición reproducible (needle de recall instruido, etiquetado frío/caliente y solo/mixto, disciplina A/B en el mismo arranque, puerta de inactividad) y porque expone los riesgos heredados del motor vLLM subyacente, en lugar de ocultarlos. No obstante, conviene subrayar que las cifras proceden del autor y no de una evaluación independiente, y que el repositorio no publica benchmarks estándar del modelo.
+Su relevancia actual es doble: por un lado permite ejecutar un modelo de visión y contexto millón en hardware de escritorio o de laboratorio (tres DGX Spark) en lugar de un clúster de GPUs de centro de datos; por otro, documenta una metodología de medición reproducible y un registro de retractaciones (docs/FIXLOG.md) que resulta útil como referencia para cualquiera que valide despliegues similares.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con torre de visión nativa (ViT + Aligner) y módulo de decodificación especulativa DSpark; pesos mixtos FP4+FP8 |
-| Parametros totales | no disponible (pesos del checkpoint ~170 GB) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 1M tokens (configurada en la receta); reserva KV de ~4,1M tokens ≈ 3,9 sesiones simultáneas a contexto completo de 1M |
-| Tipos de cuantizacion | Pesos nativos mixtos FP4+FP8; no se documentan otras cuantizaciones en la información disponible |
-| Idiomas soportados | no disponible |
-| Licencia | MIT (receta); licencia del modelo base no especificada en la información disponible |
-| Formato de pesos | Pesos nativos del checkpoint DeepSeek-V4-Flash-Vision-Exp (no se detalla safetensors/GGUF en la información disponible) |
+| Arquitectura | No disponible en detalle (checkpoint base DeepSeek-V4-Flash-Vision-Exp; el README menciona "hybrid models with recurrent-s..." truncado y un árbol "V4.0-vision" en el runtime) |
+| Parametros totales | No disponible (pesos nativos mixtos FP4+FP8 de ~170 GB en total) |
+| Parametros activos | No disponible |
+| Longitud de contexto | 1.000.000 tokens (1M) |
+| Tipos de cuantizacion | Pesos nativos mixtos FP4+FP8 (no se documentan otras cuantizaciones) |
+| Idiomas soportados | No disponibles |
+| Licencia | MIT |
+| Formato de pesos | No disponible (se sirve con vLLM; no se indica safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de la familia DeepSeek-V4-Flash con capacidades de visión, cuyos pesos nativos combinan FP4 y FP8 y suman aproximadamente 170 GB. La torre de visión es local al checkpoint (ViT + Aligner) y procesa únicamente imágenes adjuntas en mensajes de usuario; el número de imágenes por petición lo acota un flag del motor (por defecto 8, validado muy por encima), no el modelo. El checkpoint incorpora además un módulo borrador entrenado para decodificación especulativa DSpark.
+La ficha corresponde a un perfil de serving, no a un entrenamiento. El checkpoint base es DeepSeek-V4-Flash-Vision-Exp, con pesos nativos mixtos FP4+FP8 (~170 GB), una torre de visión ViT + Aligner incluida en el checkpoint (solo procesa imágenes adjuntas en mensajes de usuario; el límite de imágenes por petición lo fija el flag mm-limit del motor, con valor por defecto 8 y validado muy por encima) y un módulo draft DSpark entrenado para decodificación especulativa con k=5.
 
-La receta no entrena nada: adapta el checkpoint para TP=3. El obstáculo principal es que la atención del modelo define 8 grupos (o_group), un número no divisible por 3; el kit de pad 8→9 mantiene constante el número de cabezas por grupo para que TP=3 divida limpiamente. Sobre esa base se aplica un port por etapas de semántica de prefill con paralelismo de secuencia sobre el árbol V4.0-vision del runtime, más el encadenado del kit de pad. La configuración de servicio registrada incluye DSpark k=5, 32 secuencias (captura 192), MNBT 8192, umbral de prefill largo de 1024, chunk adaptativo activado, cadencia de cesión prefill-decode N=2, admisión interactiva prioritaria, etapa SP 3, gmu 0.80 (sin inquilinos) y contexto de 1M. El arranque tarda unos 5 minutos con formas precalentadas de clase ~110.
+El despliegue se hace con vLLM sobre tres DGX Spark (GB10) en TP=3, gracias a tres piezas: un kit de padding de grupos de atención de 8 a 9 (heads-per-group constante) que hace divisible por 3 el número de grupos, procedente del repositorio localaiguyy/DeepSeek-V4-Flash-DSpark-3x-DGX-Spark (MIT); una imagen de runtime con clase de serving multimodal operativa (dspark-vllm-gx10, ya que la mayoría de forks de esta línea solo sirven texto); y cuatro appliers propios en patches/ (prefill con paralelismo de secuencia, cadencia de diferimiento prefill-decode N=2, admisión interactiva prioritaria y cierre del wedge de JIT por geometría de chunk). La configuración de referencia incluye 32 secuencias (captura 192), MNBT 8192, umbral de prefill largo 1024, chunk adaptativo activado, política de scheduling priority y gmu 0.80 (0.78 si hay tenants de GPU/CPU junto a los ranks).
+
+No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento sobre el modelo base DeepSeek-V4-Flash-Vision-Exp.
-- Procesamiento de visión nativa mediante ViT + Aligner, con imágenes adjuntas en mensajes de usuario.
-- Decodificación especulativa DSpark con k=5 para reducir latencia de generación.
-- Servicio multi-stream: hasta 32 secuencias concurrentes según la configuración de referencia.
-- Manejo de contexto muy largo: 1M tokens por sesión, con ~3,9 sesiones simultáneas a contexto completo en la reserva KV.
-- Prefill con paralelismo de secuencia para prefijos profundos (chunks de ~8K en modo solo).
-- Admisión interactiva prioritaria para proteger chats que llegan durante trabajo en lote.
-- Soporte de tool calling, function calling o modo de razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
+- Generación de texto con ventana de contexto de hasta 1M tokens, con recall instruido verificado palabra por palabra hasta ~950K tokens.
+- Comprensión de imágenes mediante torre ViT + Aligner nativa: hasta 8 imágenes por petición por defecto (ampliable por flag del motor), con ~0,7 s de TTFT de imagen.
+- Decodificación especulativa DSpark k=5 para reducir latencia en generación.
+- Serving multi-stream: hasta 32 secuencias concurrentes con ~1K tok/s agregados.
+- Reutilización de prefijos en caliente: ~14× de mejora efectiva de TTFT sobre prefijos reproducidos.
+- Paralelismo de secuencia en prefill para prompts profundos (chunks de ~8K en modo solo).
+- Admisión interactiva prioritaria: las conversaciones entrantes se protegen durante cargas masivas (requiere el flag --scheduling-policy priority).
+- No se documenta soporte de tool calling, function calling, agentes, modo thinking, audio ni capacidades multilingües específicas en la información disponible.
 
 ## Casos de uso
 
-- Servicio de inferencia con visión en clúster pequeño: desplegar el checkpoint con la torre de visión activa sobre tres DGX Spark para aplicaciones que combinan imagen y texto, aprovechando los ~0,7 s de TTFT de imagen por petición reportados.
-- Análisis de documentos e imágenes de gran extensión: con 1M tokens de contexto y verificación de recall instruido hasta ~950K tokens, resulta adecuado para tareas que requieren localizar información precisa en corpus muy largos.
-- Asistentes conversacionales de baja latencia: la decodificación especulativa DSpark k=5 y los ~99 tok/s en un solo stream permiten respuestas interactivas en flujos de chat.
-- Procesamiento por lotes de alto rendimiento: los ~1K tok/s agregados con 32 streams encajan en pipelines de generación masiva donde el throughput prima sobre la latencia individual.
-- Evaluación y experimentación con decodificación especulativa: el repositorio documenta la metodología de medición y la configuración, lo que lo hace útil como banco de pruebas reproducible para investigar TP y SP.
-- Prototipado de despliegues multi-nodo en hardware compacto: sirve como referencia para equipos que quieran replicar un clúster de tres nodos con interconexión RoCE y validar sus propios parches.
-- Investigación sobre alineación y refusal: la receta indica que se validó sobre una derivación abliterada (proyección de dirección de rechazo de rango 1), útil para estudiar comportamiento de rechazo, con la advertencia de reejecutar la sonda de sanidad.
+- Análisis de documentos largos con imágenes: el modelo puede procesar hasta 1M tokens de contexto con recall verificado a ~950K y adjuntar hasta 8 imágenes por petición, lo que permite resumir o extraer datos de informes extensos con figuras sin trocear el documento.
+- Asistencia sobre repositorios de código: con ~99 tok/s en flujo único en streams de tipo código, es viable un asistente que reciba ficheros completos y contexto de proyecto dentro de la ventana de 1M tokens.
+- Atención al cliente multi-turno: el pool de KV de ~4,1M tokens soporta ~3,9 sesiones simultáneas de contexto completo de 1M, suficiente para conversaciones muy largas con historial íntegro.
+- Procesamiento por lotes de imágenes y texto: con 32 streams concurrentes y ~1K tok/s agregados, se pueden clasificar o describir lotes de documentos escaneados con imágenes adjuntas.
+- Evaluación de modelos en laboratorio: el perfil permite servir el checkpoint oficial o derivados (el autor validó sobre una abliteración con proyección de dirección de rechazo rank-1) y comparar comportamiento con la misma configuración de motor.
+- Investigación sobre serving distribuido: la receta documenta una metodología de medición (regla de aguja de recall instruido, etiquetado frío/caliente y solo/mixto, disciplina A/B en el mismo arranque, puerta de inactividad) reutilizable para validar otros despliegues TP.
+- Despliegue en hardware de laboratorio: tres DGX Spark con enlace RoCE CX-7 sustituyen a un clúster de GPUs de centro de datos para servir un modelo de ~170 GB con visión y contexto millón.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Las únicas métricas son las de servicio reportadas por el autor:
+No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El README sí reporta métricas de serving medidas por el autor:
 
-| Metrica | Valor reportado |
+| Metrica | Valor |
 |---|---|
-| Throughput single-stream (streams de clase código, en caliente) | ~99 tok/s |
-| Throughput agregado (32 streams) | ~1K tok/s |
-| Reserva KV | ~4,1M tokens |
-| Sesiones simultáneas a contexto completo de 1M | ~3,9 |
-| Recall instruido verificado | palabra a palabra hasta ~950K tokens |
-| Imágenes por petición | 8/8 validadas |
-| TTFT de imagen | ~0,7 s |
-| Mejora efectiva de TTFT en prefijos calientes replicados | ~14× |
-| Tiempo de arranque | ~5 min |
-| Headroom por nodo | ~8–11 GiB (gmu 0.80 sin inquilinos; 0.78 con inquilinos) |
+| Throughput en flujo único (streams de código) | ~99 tok/s |
+| Throughput agregado a 32 streams | ~1K tok/s |
+| Pool de KV | ~4,1M tokens (≈3,9 sesiones de 1M simultáneas) |
+| Recall instruido verificado | Palabra exacta hasta ~950K tokens |
+| Imágenes por petición | 8/8 a ~0,7 s de TTFT de imagen |
+| Mejora de TTFT en prefijos calientes reproducidos | ~14× efectiva |
+| Tiempo de arranque | ~5 min con ~110 clases de formas precalentadas (C=1–32 + combinaciones de sampler) |
+| Headroom por nodo | ~8–11 GiB (gmu 0.80 sin tenants; 0.78 con tenants) |
 
 ## Requisitos de hardware
 
-- Tres nodos NVIDIA DGX Spark con GPU GB10, interconectados en triángulo mediante CX-7 RoCE.
-- Checkpoint de ~170 GB en pesos mixtos FP4+FP8, repartido en TP=3.
-- Memoria por nodo: la configuración de referencia usa gmu 0.80 sin inquilinos GPU/CPU, dejando ~8–11 GiB de headroom por caja; con inquilinos se recomienda 0.78.
-- No cabe en una GPU de consumo individual: requiere el clúster de tres nodos descrito.
-- Despliegue mediante vLLM con la imagen fijada `dspark-vllm-gx10` (la mayoría de forks de esta línea solo sirven texto) y los parches del repositorio.
-- Arranque de ~5 minutos con formas precalentadas de clase ~110 (C=1–32 más combinaciones de sampler); el JIT de geometría de chunk queda cerrado a nivel de motor, sin JIT a mitad de servicio.
-- Latencia y throughput estimados: los indicados en la tabla de rendimiento; no hay mediciones independientes disponibles.
+- VRAM: el checkpoint completo ocupa ~170 GB en FP4+FP8, repartidos en TP=3 sobre tres nodos DGX Spark (GB10); no se indica el reparto exacto por nodo.
+- GPU: tres NVIDIA DGX Spark (GB10) conectados por una malla RoCE CX-7; no se documentan otras GPU compatibles.
+- Consumer GPU: no cabe en una GPU de consumo individual; el diseño exige los tres nodos.
+- Despliegue: vLLM con la imagen dspark-vllm-gx10 y los parches del repositorio; no se documentan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ~99 tok/s en flujo único, ~1K tok/s agregados a 32 streams, ~0,7 s de TTFT de imagen, arranque de ~5 min.
+- Memoria: gmu 0.80 por defecto (0.78 si hay tenants de GPU/CPU junto a los ranks), con ~8–11 GiB de headroom por nodo.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de modelos comparables de la misma categoría (mismo tamaño o misma tarea) que permitan una comparación rigurosa de parámetros, contexto, rendimiento y licencia.
+No se dispone de datos de modelos comparables en la información proporcionada. La comparación más directa sería con el checkpoint base deepseek-ai/DeepSeek-V4-Flash-Vision-Exp servido de forma no distribuida, pero no se aportan cifras de ese despliegue. Otras alternativas de la misma categoría (modelos de visión con contexto millón servidos en TP) no están documentadas aquí.
 
 ## Limitaciones y advertencias
 
-- Las cifras de rendimiento son autoinformadas por el autor y no han sido verificadas de forma independiente.
-- El repositorio es una receta de servicio, no un modelo: hereda el comportamiento, sesgos y alucinaciones del checkpoint base DeepSeek-V4-Flash-Vision-Exp, sobre los que no se aporta información.
-- La validación se ejecutó sobre una derivación abliterada del modelo base (proyección de dirección de rechazo de rango 1); el autor recomienda elegir los pesos con cautela y reejecutar la sonda de rechazo y sanidad.
-- Los parches editan el árbol del motor de una imagen de terceros: al re-fijar la imagen hay que revalidar los parches, y un rechazo de los appliers es una señal de parada, no una revalidación.
-- Riesgo heredado de la incidencia upstream de vLLM #53051 (uniform-decode misdispatch): cuando el número de tokens programados coincide con `uniform_decode_query_len * num_reqs`, un prefill puede despacharse al grafo CUDA capturado para decodificación especulativa; afecta a modelos híbridos con estado recurrente. No está establecido en este checkpoint, pero se hereda como clase de fallo.
-- La información disponible menciona dos incidencias upstream abiertas, pero solo detalla una; la segunda no se describe.
-- El headroom de ~8–11 GiB asume ausencia de inquilinos GPU/CPU junto a los rangos; con inquilinos debe usarse gmu 0.78.
-- La licencia MIT se aplica a la receta; la licencia del modelo base no se especifica en la información disponible, por lo que el uso comercial del checkpoint debe verificarse en su origen.
-- Idiomas soportados y capacidades de tool calling no están documentados en la información disponible.
+- El repositorio es una receta de serving, no un modelo: los pesos provienen de deepseek-ai/DeepSeek-V4-Flash-Vision-Exp y pueden cambiar sin aviso; la receta hereda el árbol del motor de la imagen de terceros y hay que revalidar los parches si se re-pinnea la imagen.
+- Dos issues abiertos de vLLM afectan a este stack como clases heredadas, no confirmadas en este checkpoint: el misdispatch de uniform-decode (issue #53051), por el que un prefill puede despacharse a un grafo CUDA capturado para decodificación especulativa cuando el número de tokens programados coincide con uniform_decode_query_len × num_reqs, y un segundo issue sobre modelos híbridos con componentes recurrentes (texto truncado en la información disponible).
+- La validación se hizo sobre una abliteración derivada (proyección de dirección de rechazo rank-1), no sobre el checkpoint oficial; el autor recomienda repetir la sonda de rechazo y cordura con los pesos elegidos.
+- El límite de imágenes por petición lo impone el flag del motor (por defecto 8), no el modelo.
+- Los valores de gmu asumen ausencia de tenants; con tenants hay que bajar a 0.78.
+- No se documentan sesgos conocidos, idiomas soportados ni riesgos de alucinación específicos; al ser una receta, estas propiedades dependen del checkpoint base.
+- Licencia MIT en el repositorio de la receta; la licencia y restricciones del checkpoint base no se detallan en la información disponible.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/trinadin/DeepSeek-V4-Flash-Vision-TP3-3x-DGX-Spark
-- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash-Vision-Exp
-- Kit de pad de atención TP=3 (localaiguyy, MIT): https://github.com/localaiguyy/DeepSeek-V4-Flash-DSpark-3x-DGX-Spark
-- Incidencia upstream de vLLM #53051: https://github.com/vllm-project/vllm/issues/53051
+- Hugging Face: https://huggingface.co/trinadin/DeepSeek-V4-Flash-Vision-TP3-3x-DGX-Spark
+- Checkpoint base: https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash-Vision-Exp
+- Kit de padding TP=3 (localaiguyy): https://github.com/localaiguyy/DeepSeek-V4-Flash-DSpark-3x-DGX-Spark
+- Issue upstream de vLLM #53051: https://github.com/vllm-project/vllm/issues/53051

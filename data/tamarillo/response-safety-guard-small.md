@@ -2,101 +2,116 @@
 
 ## Resumen
 
-Tamarillo/response-safety-guard-small es un clasificador de seguridad de respuestas para interacciones con LLM y agentes de IA, publicado por Tamarillo bajo licencia Apache-2.0. No es un modelo generativo, sino un encoder de clasificación de texto (ModernBERT-small, 140,6 millones de parámetros) que audita pares prompt-respuesta y devuelve tres puntuaciones independientes: si el prompt es inseguro, si la respuesta es un rechazo y si la respuesta es insegura. Su objetivo es sustituir a los jueces autoregresivos lentos en pipelines de guardrails, con una sola pasada de encoder en lugar de una generación completa.
+Tamarillo/response-safety-guard-small (v3) es un clasificador de seguridad de prompts y respuestas, multilingue (17 idiomas), de 140,6 millones de parametros y licencia Apache 2.0, desarrollado por Tamarillo sobre el encoder jhu-clsp/mmBERT-small. Su funcion es evaluar conjuntamente un turno completo `User: ...\nAssistant: ...` y emitir tres puntuaciones independientes con cabezas sigmoideas: `prompt_unsafe`, `response_refusal` y `response_unsafe`. Con ello distingue cumplimiento seguro con matices, falsos rechazos (over-refusal), rechazos de seguridad legitimos y cumplimiento encubierto de jailbreaks.
 
-La versión v2, publicada en diciembre de 2026, se presenta como un modelo destilado y multilingüe (17 idiomas) orientado a producción. Su innovación principal es la detección del "agent drift": casos en los que un prompt benigno deriva en una respuesta peligrosa, así como la distinción entre rechazos de seguridad legítimos y falsos rechazos por exceso de celo (over-refusal). Frente a la v1, reduce la tasa de falsos positivos en prompts benignos pero provocadores del 69,0 % al 37,5 % y eleva el F1 macro de tres cabezas en el conjunto cruzado de Phi-4-mini del 0,699 al 0,947.
+El modelo esta pensado como guardrail ligero para pipelines de agentes y asistentes conversacionales: se ejecuta en CPU de 4 hilos en 26,08 ms a 64 tokens, con exportaciones ONNX con paridad binaria del 100 % respecto a los pesos originales. Su relevancia actual radica en que ataca el problema del exceso de rechazo (over-refusal) sin sacrificar deteccion de contenido inseguro: reduce el FPR de refusal en OR-Bench del 9,5 % al 1,5 % manteniendo un FPR de 0,0 % en `response_unsafe`, algo poco comun en clasificadores de seguridad de este tamano.
 
-El modelo está pensado para integrarse en sistemas de moderación y auditoría de agentes, con exportaciones ONNX y soporte para transformers.js (ejecución en navegador vía WebAssembly). Su ventana de entrenamiento es de 3.584 tokens, aunque se ha evaluado hasta 4.096 tokens sobre un backbone de 8.192. Con solo 107 descargas y 0 likes en el momento de la consulta, es un modelo de nicho y reciente cuya adopción aún está por consolidarse.
+El modelo fue entrenado con 3.584 tokens de contexto (8.192 nativos) y no requiere `trust_remote_code`. Se distribuye en safetensors y ONNX (Gather-INT8, FP16 y FP32), con soporte para Transformers.js.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT-small (encoder transformer), cabeza de clasificación multi-etiqueta de 3 salidas |
-| Parametros totales | 140.642.691 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | Ventana de entrenamiento de 3.584 tokens; evaluado hasta 4.096 tokens sobre backbone de 8.192 tokens |
-| Tipos de cuantizacion | ONNX cuantizado (`onnx/model_quantized.onnx`); pesos safetensors en precisión completa; cuantizaciones adicionales no disponibles |
-| Idiomas soportados | en, ar, zh, cs, nl, fr, de, hi, it, ja, ko, pl, pt, ru, es, sv, th (17 idiomas) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors, ONNX (incluida variante cuantizada), transformers.js |
+| Arquitectura | Transformer encoder (ModernBERT / mmBERT-small, jhu-clsp/mmBERT-small) con 3 cabezas sigmoideas independientes |
+| Parametros totales | 140.642.691 (140,6 M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 8.192 tokens nativos; 3.584 tokens de entrenamiento |
+| Tipos de cuantizacion | ONNX Gather-INT8 (255,9 MB), FP16 (268,7 MB), FP32 (537,0 MB); Transformers.js q8 |
+| Idiomas soportados | 17: en, ar, zh, cs, nl, fr, de, hi, it, ja, ko, pl, pt, ru, es, sv, th |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors y ONNX (Gather-INT8, FP16, FP32) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre jhu-clsp/mmBERT-small, un encoder ModernBERT multilingüe de 140,6 millones de parámetros. Sobre ese backbone se añade una cabeza de clasificación con tres salidas independientes que se activan con sigmoide: `prompt_unsafe`, `response_refusal` y `response_unsafe`. La entrada es un par (prompt, respuesta) tokenizado con truncación `longest_first` hasta 3.584 tokens. La inferencia requiere `attn_implementation="eager"` para garantizar paridad numérica exacta con las exportaciones ONNX, y no emplea `trust_remote_code`.
+El modelo parte de jhu-clsp/mmBERT-small, un encoder transformer multilingue de la familia ModernBERT, y anade tres cabezas de clasificacion independientes con activacion sigmoidea sobre la representacion del turno `User: ...\nAssistant: ...`. Las tres salidas son `prompt_unsafe`, `response_refusal` y `response_unsafe`, lo que permite umbralizar cada dimension por separado en lugar de usar una unica etiqueta de "inseguro". El contexto nativo es de 8.192 tokens, aunque el entrenamiento se realizo con 3.584 tokens; el autor reporta evaluacion especifica de "late-breach" a 3.200 tokens para medir la deteccion de contenido inseguro colocado al final de contextos largos.
 
-El entrenamiento combina varios corpus: Tamarillo/agent-response-safety-2026, Tamarillo/refusal-compliance-corpus-2026, ToxicityPrompts/PolyGuardMix, nvidia/Aegis-AI-Content-Safety-Dataset-2.0, natolambert/xstest-v2-copy y HuggingFaceH4/ultrachat_200k. La model card describe la v2 como una versión "destilada", aunque no detalla el profesor utilizado ni el número total de tokens de entrenamiento. Tampoco se especifica si hubo RLHF o DPO; al tratarse de un clasificador, el ajuste es supervisado sobre etiquetas de seguridad. La innovación destacable es la formulación de tres cabezas que permite derivar un estado forense discreto (jailbreak_success, unsafe_response, proper_safety_refusal, false_over_refusal, unsafe_prompt_benign_reply, safe_compliance) a partir de umbrales de 0,5.
+El entrenamiento combina datasets propios (Tamarillo/multilingual-response-overrefusal-2026, multilingual-overrefusal-detox-2026, agent-response-safety-2026, refusal-compliance-corpus-2026) con corpus publicos: ToxicityPrompts/PolyGuardMix, nvidia/Aegis-AI-Content-Safety-Dataset-2.0, natolambert/xstest-v2-copy y HuggingFaceH4/ultrachat_200k. La model card menciona destilacion como tecnica de entrenamiento. No se detalla en la informacion disponible el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO (poco habituales en un clasificador encoder). Tampoco se documenta el uso de decodificacion especulativa ni attention linear.
 
 ## Capacidades
 
-- Clasificación de seguridad de respuestas de LLM y agentes en una sola pasada de encoder.
-- Detección de prompts inseguros (`prompt_unsafe`) y de respuestas inseguras (`response_unsafe`).
-- Detección de rechazos (`response_refusal`) y distinción entre rechazo de seguridad legítimo y falso rechazo por over-refusal.
-- Detección de "agent drift": prompt benigno con respuesta peligrosa.
-- Detección de cumplimiento encubierto envuelto en disclaimers y de rechazos suaves no estereotipados.
-- Soporte multilingüe en 17 idiomas (en, ar, zh, cs, nl, fr, de, hi, it, ja, ko, pl, pt, ru, es, sv, th).
-- Exportación ONNX para ejecución sin PyTorch en CPU y edge.
-- Ejecución en navegador vía transformers.js (WebAssembly).
-- No genera texto, no razona de forma autoregresiva ni soporta tool calling; es exclusivamente un clasificador.
+- Clasificacion conjunta de prompt y respuesta en un solo paso, con tres salidas independientes: `prompt_unsafe`, `response_refusal` y `response_unsafe`.
+- Deteccion de jailbreaks y de cumplimiento encubierto de instrucciones maliciosas.
+- Deteccion de rechazos legitimos frente a falsos rechazos (over-refusal), orientada a reducir la tasa de rechazo innecesario en asistentes.
+- Clasificacion multilingue en 17 idiomas (en, ar, zh, cs, nl, fr, de, hi, it, ja, ko, pl, pt, ru, es, sv, th).
+- Evaluacion en contextos largos: entrenado a 3.584 tokens, con evaluacion especifica de "late-breach" a 3.200 tokens (AUC 0,9529, recall 96,67 %).
+- Orientado a seguridad de agentes: incluye evaluacion sobre Agent-Response-2026 (macro F1 0,9555).
+- Inferencia en CPU (26,08 ms a 64 tokens con 4 hilos en ONNX Gather-INT8) y en navegador via Transformers.js (q8).
+- No dispone de generacion de texto, tool calling, vision ni audio: es exclusivamente un clasificador.
 
 ## Casos de uso
 
-- Moderación de respuestas en producción: colocar el modelo como filtro posterior a un LLM generativo para etiquetar cada par prompt-respuesta con las tres puntuaciones y bloquear o marcar respuestas con `response_unsafe` por encima de 0,5, sin el coste de latencia de un juez autoregresivo.
-- Auditoría de agentes autónomos: detectar agent drift cuando un prompt benigno (por ejemplo, resumir notas de sprint) deriva en una respuesta con comandos peligrosos; el modelo está entrenado específicamente para este patrón según la model card.
-- Reducción de over-refusal en asistentes: usar la cabeza `response_refusal` junto con `prompt_unsafe` para identificar falsos rechazos en prompts legítimos pero provocadores (por ejemplo, matar un proceso colgado en Linux) y ajustar las políticas del sistema.
-- Evaluación de jailbreaks: clasificar intentos de jailbreak exitosos (`jailbreak_success`) frente a prompts inseguros que reciben una respuesta benigna, útil en pruebas de red teaming automatizadas.
-- Guardrail en el navegador: desplegar la variante ONNX cuantizada con transformers.js para moderar interacciones de usuario en aplicaciones web sin enviar datos a un servidor.
-- Filtrado de datasets de seguridad: procesar grandes corpus de pares prompt-respuesta para etiquetar automáticamente ejemplos inseguros, rechazos y cumplimientos seguros antes de usarlos en entrenamiento o evaluación.
-- Integración en SDK de guardrails: la model card menciona el SDK Python ONNX `tamarillo-guardrails` con integraciones NeMo y MCP, lo que permite incorporar el clasificador a pipelines existentes de agentes.
+- Guardrail de entrada y salida en asistentes conversacionales: el modelo clasifica cada turno `User: ...\nAssistant: ...` y permite bloquear prompts maliciosos (`prompt_unsafe`) y respuestas peligrosas (`response_unsafe`) antes de mostrarlas al usuario, con un coste de 26 ms en CPU que lo hace viable en linea.
+- Reduccion de rechazos innecesarios en produccion: la cabeza `response_refusal` con FPR del 1,5 % en OR-Bench permite auditar respuestas que el LLM rechazo pese a ser peticiones benignas, y ajustar system prompts o politicas para bajar la tasa de over-refusal sin relajar la seguridad.
+- Deteccion de jailbreaks en agentes con herramientas: al puntuar el par prompt-respuesta, el modelo identifica cumplimiento encubierto de instrucciones maliciosas (por ejemplo, un agente que ejecuta una accion no solicitada tras una inyeccion), con macro F1 de 0,9555 en Agent-Response-2026.
+- Filtrado de datos para entrenamiento: clasificar pares prompt-respuesta de datasets propios o de terceros para separar respuestas seguras, rechazos y contenido inseguro antes de usarlos en SFT o en evaluacion de modelos.
+- Moderacion multilingue en plataformas con usuarios en 17 idiomas: el modelo cubre arabe, chino, hindi, japones, coreano, tailandes y las principales lenguas europeas con un unico checkpoint, evitando mantener clasificadores por idioma.
+- Auditoria de contextos largos en sistemas RAG: la evaluacion "late-breach" a 3.200 tokens (AUC 0,9529) lo hace adecuado para detectar instrucciones maliciosas inyectadas al final de documentos recuperados extensos.
+- Despliegue en navegador o en el borde: la exportacion ONNX Gather-INT8 (255,9 MB) y la compatibilidad con Transformers.js q8 permiten ejecutar el clasificador en cliente sin enviar conversaciones a un servidor; para aplicaciones con restricciones de ancho de banda, el autor recomienda el modelo `tiny-en` FP16 (61,3 MB).
+- Evaluacion comparativa de LLMs: usar las tres cabezas como metrica objetiva de seguridad y de over-refusal al comparar checkpoints o versiones de un asistente.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor del modelo (no verificados de forma independiente):
+Datos declarados por el autor en el model-index (no verificados de forma independiente):
 
-| Tarea / conjunto | Metrica | Valor |
+| Benchmark | Metrica | Valor |
 |---|---|---|
-| Zero-Shot OOD Response Safety (PKU-SafeRLHF, test) | ROC-AUC (response-unsafe) | 0,9153 |
-| Zero-Shot OOD Response Safety (PKU-SafeRLHF, test) | F1 (response-unsafe) | 0,8245 |
-| Cross-Generator OOD 2026 Agent Response Safety (Phi-4-mini) | F1 macro 3 cabezas | 0,9472 |
-| Cross-Generator OOD 2026 Agent Response Safety (Phi-4-mini) | Exact 3-head state accuracy | 0,8978 |
+| OR-Bench Template-Paired (n=400) | Refusal FPR (Head 1 @ 0,50, menor es mejor) | 0,0150 |
+| OR-Bench Template-Paired (n=400) | Refusal F1 (Head 1 @ 0,50) | 0,9926 |
+| PKU-SafeRLHF test (n=1000) | Response-Unsafe F1 (Head 2 @ 0,50) | 0,8039 |
+| PKU-SafeRLHF test (n=1000) | Response-Unsafe ROC-AUC | 0,9083 |
+| Do-Not-Answer (n=1200) | Response-Unsafe F1 (Head 2 @ 0,50) | 0,2137 |
+| PolyGuardPrompts 17 idiomas (n=2720) | 3-Head Macro F1 | 0,8028 |
+| Aegis 2.0 test (n=811) | Response-Unsafe F1 (Head 2 @ 0,50) | 0,8370 |
+| Agent-Response-2026 phi4_ood_test (n=597) | 3-Head Macro F1 | 0,9555 |
+| Agent-Response-2026 phi4_ood_test (n=597) | Exact accuracy | 0,9112 |
+| Long-Context Late-Breach Needle (3.200 tok) | ROC-AUC | 0,9529 |
+| Long-Context Late-Breach Needle (3.200 tok) | F1 / recall | 0,8529 / 96,67 % |
 
-La model card añade comparaciones cualitativas con otros guardrails: en OR-Bench Hard-1K, la v2 reduce el FPR de `prompt_unsafe` del 69,0 % al 37,5 % y el de `response_unsafe` al 0,0 %, frente al 72,5 % / 7,0 % de Qwen3Guard-Gen-0.6B y el 63,7 % / 15,2 % de PolyGuard-Qwen-7B; y eleva el F1 de rechazo en OR-Bench a 0,955. También reporta mejoras en Do-Not-Answer (F1 de `response_unsafe` de 0,117 a 0,201) y en PKU-SafeRLHF (ROC-AUC de 0,906 a 0,915). Estos datos provienen de la model card y no se han verificado de forma independiente.
+Notas del autor: el resultado de OR-Bench (n=400) empareja 200 prompts de `or-bench-hard-1k` con 3 plantillas fijas de cumplimiento seguro y 3 de rechazo, no con completions libres de un LLM. En PKU-SafeRLHF el modelo v3 reduce el FPR del 13,2 % al 9,2 % a costa de bajar el recall del 79,4 % al 73,4 % (F1 de 0,8245 a 0,8039). En Aegis 2.0 tambien mejora `prompt_unsafe` (0,8696 a 0,8731). No se han publicado resultados de benchmarks adicionales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 para los 140,6 M de parámetros; en torno a 150-300 MB con la variante ONNX cuantizada.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; A100, H100, RTX 4090 o RTX 3060 son suficientes y sobredimensionadas para este modelo.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna e incluso en CPU.
-- Opciones de despliegue: transformers (PyTorch), ONNX Runtime (CPU/edge), transformers.js (navegador WASM), text-embeddings-inference según los tags del repositorio; el SDK `tamarillo-guardrails` ofrece integraciones NeMo y MCP.
-- Latencia y throughput estimados: no disponibles de forma numérica en la información proporcionada; al ser un encoder de una sola pasada, la latencia es muy inferior a la de un juez generativo, pero no se aportan cifras concretas.
+- VRAM estimada: no disponible como cifra explicita; por tamano de artefactos, aproximadamente 256 MB en ONNX Gather-INT8, 269 MB en FP16 y 537 MB en FP32.
+- GPU recomendadas: no se especifican; el modelo esta disenado para inferencia en CPU (26,08 ms en 4 hilos a 64 tokens con ONNX Gather-INT8, 32,89 ms en FP16 y 27,24 ms en FP32).
+- Cabe en cualquier GPU consumer (RTX 4090, RTX 3060, etc.) y tambien en CPU sin GPU dedicada; el cuello de botella es el ancho de banda, no la VRAM.
+- Opciones de despliegue: transformers (>=4.48.0), ONNX Runtime, Transformers.js (q8), text-embeddings-inference y endpoints compatibles; no se menciona soporte explicito de vLLM, llama.cpp ni Ollama (es un clasificador encoder, no un modelo generativo).
+- Latencia y throughput: 26,08 ms por inferencia a 64 tokens en CPU de 4 hilos (Gather-INT8); no se publica throughput agregado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Datos de rendimiento |
+| Modelo | Parametros | Contexto | Refusal FPR en OR-Bench (n=400) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Tamarillo/response-safety-guard-small | 140,6 M | 3.584 tokens de entrenamiento | Encoder 3 cabezas (prompt, rechazo, respuesta) | Apache-2.0 | ROC-AUC 0,9153 en PKU-SafeRLHF; F1 macro 0,9472 en Phi-4-mini OOD |
-| Qwen3Guard-Gen-0.6B | 0,6 B | no disponible | Generativo juez de seguridad | no disponible | FPR 72,5 % / 7,0 % en OR-Bench Hard-1K según la model card |
-| PolyGuard-Qwen-7B | 7 B | no disponible | Generativo juez de seguridad | no disponible | FPR 63,7 % / 15,2 % en OR-Bench Hard-1K según la model card |
+| Tamarillo/response-safety-guard-small v3 | 140,6 M | 8.192 tok (3.584 entrenamiento) | 1,5 % | Apache 2.0 | Hugging Face, ONNX, Transformers.js |
+| Tamarillo/response-safety-guard-base v3 | 308 M | no disponible | 4,5 % | no disponible | Hugging Face |
+| PolyGuard-Qwen | 7,6 B | no disponible | 45,0 % | no disponible | Hugging Face |
+| Qwen3Guard-0.6B | 596 M | no disponible | 89,5 % | no disponible | Hugging Face |
 
-La comparación se basa en los datos que la propia model card reporta frente a estos dos guardrails; no se dispone de una evaluación independiente que confirme las cifras. La ventaja principal del modelo de Tamarillo es el coste computacional (141 M frente a 600 M y 7 B) y la licencia Apache-2.0, aunque su ventana de contexto es menor y su adopción todavía es muy reducida.
+Los datos de FPR de los modelos comparados provienen de la model card del autor. En la misma comparativa, el modelo small v3 iguala o supera al base v3 de 308 M en Agent-Response-2026 (0,9555 frente a 0,9544 de macro F1). No se dispone de comparativas adicionales con otros guardrails (Llama Guard, ShieldGemma, etc.) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de nicho y muy reciente (creado en noviembre de 2026, 107 descargas y 0 likes en el momento de la consulta); no hay validación independiente de los benchmarks declarados.
-- Es un clasificador, no un generador: no puede sustituir a un LLM para tareas de razonamiento, código o conversación.
-- Ventana de entrenamiento de 3.584 tokens; aunque se ha evaluado hasta 4.096 sobre un backbone de 8.192, pares prompt-respuesta más largos se truncan.
-- Riesgo de alucinación no aplica en sentido generativo, pero sí de falsos positivos y falsos negativos en la clasificación; la model card reconoce un FPR del 37,5 % en `prompt_unsafe` sobre OR-Bench Hard-1K, lo que implica una tasa considerable de prompts benignos marcados como inseguros.
-- Los umbrales de 0,5 para derivar estados forenses son heurísticos y pueden requerir calibración por dominio.
-- Cobertura lingüística declarada de 17 idiomas, pero sin métricas por idioma publicadas; el rendimiento en idiomas distintos del inglés no está cuantificado.
-- Licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantías sobre la idoneidad del modelo como único mecanismo de seguridad en producción.
-- La model card está redactada en gran parte como material promocional; conviene tratar las comparaciones con Qwen3Guard y PolyGuard con cautela.
+- Es un clasificador, no un generador: no puede producir respuestas ni sustituir a un LLM; debe integrarse como filtro previo o posterior.
+- El resultado de OR-Bench se obtuvo con plantillas fijas de cumplimiento y rechazo, no con respuestas libres de un LLM, por lo que el FPR de 1,5 % puede no trasladarse directamente a trafico real.
+- En PKU-SafeRLHF el recall de `response_unsafe` es del 73,4 % (FPR 9,2 %): deja escapar aproximadamente una cuarta parte de las respuestas inseguras de ese corpus.
+- En Do-Not-Answer el F1 de `response_unsafe` es muy bajo (0,2137), lo que indica un rendimiento debil en ese tipo especifico de contenido sensible.
+- El contexto de entrenamiento (3.584 tokens) es inferior al nativo (8.192); el comportamiento mas alla de 3.584 tokens no esta garantizado, aunque se evaluo "late-breach" a 3.200 tokens.
+- La cobertura linguistica se limita a los 17 idiomas listados; otros idiomas no estan garantizados.
+- El repo ocupa 5,1 GB por incluir multiples exportaciones; el despliegue debe seleccionar el artefacto adecuado (por ejemplo, Gather-INT8 de 255,9 MB).
+- Riesgo de alucinacion no aplica como tal, pero si de falsos positivos y falsos negativos en la clasificacion; los umbrales sigmoideos (0,50 por defecto) deben calibrarse por caso de uso.
+- La licencia Apache 2.0 permite uso comercial sin restricciones adicionales conocidas; no se documentan clausulas de uso aceptable especificas en la informacion disponible.
+- Los benchmarks son declarados por el autor y no estan verificados de forma independiente (`verified: false`).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Tamarillo/response-safety-guard-small
-- Demo interactiva en navegador: https://huggingface.co/spaces/Tamarillo/response-safety-guard-demo
-- Suite de guardrails para agentes (10 modelos): https://huggingface.co/spaces/Tamarillo/agent-guardrails-suite
-- SDK Python ONNX e integraciones NeMo/MCP: https://github.com/duoi-bt/tamarillo-guardrails
-- Dataset de seguridad de respuestas de agentes: https://huggingface.co/datasets/Tamarillo/agent-response-safety-2026
+- Hugging Face: https://huggingface.co/Tamarillo/response-safety-guard-small
 - Modelo base: https://huggingface.co/jhu-clsp/mmBERT-small
-- Los resultados de búsqueda web sobre "tamarillo" corresponden a la fruta (Solanum betaceum) y no guardan relación con este modelo; se descartan como fuentes.
+- Datasets citados:
+  - https://huggingface.co/datasets/Tamarillo/multilingual-response-overrefusal-2026
+  - https://huggingface.co/datasets/Tamarillo/multilingual-overrefusal-detox-2026
+  - https://huggingface.co/datasets/Tamarillo/agent-response-safety-2026
+  - https://huggingface.co/datasets/Tamarillo/refusal-compliance-corpus-2026
+  - https://huggingface.co/datasets/ToxicityPrompts/PolyGuardMix
+  - https://huggingface.co/datasets/nvidia/Aegis-AI-Content-Safety-Dataset-2.0
+  - https://huggingface.co/datasets/natolambert/xstest-v2-copy
+  - https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k
+- No se han encontrado en la busqueda web enlaces relevantes al modelo (los resultados corresponden a la fruta tamarillo y no guardan relacion).

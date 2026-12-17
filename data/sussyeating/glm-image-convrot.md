@@ -2,99 +2,104 @@
 
 ## Resumen
 
-GLM-Image ConvRot es una familia de checkpoints cuantizados del modelo generativo de imagen zai-org/GLM-Image, publicada por el usuario SUSSYEATING. GLM-Image combina una arquitectura hibrida poco habitual: un modelo de lenguaje y vision autoregresivo (VLM) de 9B parametros que genera tokens visuales discretos, seguido de un decodificador de difusion basado en transformer (DiT) de 7B parametros que convierte esos tokens en pixeles. Esta publicacion ofrece tres niveles de cuantizacion (INT8, INT6 e INT4) aplicados con la tecnica ConvRot a las capas lineales de ambos componentes, pensados para ejecucion en ComfyUI mediante el runtime comfy-kitchen.
+GLM-Image ConvRot es un conjunto de checkpoints cuantizados en un solo archivo del modelo zai-org/GLM-Image, una arquitectura hibrida que combina un VLM autorregresivo de 9B parametros con un decodificador de difusion DiT de 7B parametros. El modelo original genera imagenes a partir de texto y permite edicion de imagenes, transferencia de estilo y consistencia multi-sujeto. Esta version, publicada por el usuario SUSSYEATING, aplica cuantizacion ConvRot a las capas lineales de ambos componentes (DiT y VLM/ViT) para su ejecucion en ComfyUI mediante el paquete comfy-kitchen.
 
-El objetivo es claro: reducir el peso del modelo desde los 34,08 GB en BF16 hasta 12,91 GB en su variante INT4, manteniendo una fidelidad visual razonable y acelerando la inferencia. Segun las metricas del autor, la variante INT8 alcanza 47,21 dB de PSNR en reconstruccion aislada del DiT con un 89,71 % de coincidencia top-1 en el VLM, mientras que INT4 cae a 30,44 dB y un 79,62 %, lo que marca una degradacion notable pero potencialmente util en entornos con VRAM limitada.
-
-La relevancia actual radica en que permite ejecutar un modelo de generacion de imagen de 16B parametros en GPU de consumo y en flujos de trabajo ComfyUI, algo impensable en BF16, a costa de una perdida de fidelidad que el autor documenta de forma transparente con comparativas visuales y metricas por nivel.
+La relevancia de esta ficha radica en que ofrece tres niveles de cuantizacion (INT8, INT6 y INT4) que reducen el peso combinado de los checkpoints desde 34,08 GB en BF16 hasta 11,10 GB en INT4, manteniendo metricas de fidelidad de reconstruccion y coherencia del VLM medidas contra la linea base sin cuantizar. El modelo se distribuye bajo licencia MIT, soporta los idiomas chino e ingles y esta pensado para despliegue en GPUs de consumo y profesionales con 8 a 96 GB de VRAM mediante streaming dinamico de pesos en ComfyUI.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida: VLM autoregresivo (9B) + decodificador de difusion DiT (7B) |
+| Arquitectura | Hibrida: VLM autorregresivo (9B) + decodificador de difusion DiT (7B) |
 | Parametros totales | 16B (9B VLM + 7B DiT) |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | INT8 (`int8_tensorwise`), INT6 (`w6a8_int8`), INT4 (`asym_w4a8_int8`) |
 | Idiomas soportados | zh, en |
 | Licencia | MIT |
-| Formato de pesos | safetensors (single-file para `diffusion-single-file` / ComfyUI) |
+| Formato de pesos | safetensors (single-file, para ComfyUI y diffusers) |
 
 ## Arquitectura y entrenamiento
 
-GLM-Image emplea un diseno en dos etapas. Primero, un VLM de 9B parametros (que incluye un codificador ViT) genera de forma autoregresiva 4.096 tokens visuales discretos a partir del prompt. Despues, un DiT de 7B parametros decodifica esos tokens en la imagen final. El checkpoint cuantizado conserva sin cuantizar los embeddings, las cabezas de salida, el codificador tipografico ByT5 y el VAE, que se descargan aparte desde el repositorio base (unos 1,68 GB de archivos de soporte).
+El modelo base zai-org/GLM-Image emplea una arquitectura hibrida compuesta por un VLM autorregresivo de 9B parametros que actua como prior de generacion y un decodificador de difusion DiT de 7B parametros que sintetiza la imagen final. La cuantizacion ConvRot se aplica a las capas lineales de ambos componentes, mientras que los embeddings, las cabezas de salida, el codificador de tipografia ByT5 y el VAE se mantienen sin cuantizar (aproximadamente 1,68 GB de archivos de soporte que se descargan de zai-org/GLM-Image en la primera ejecucion).
 
-La cuantizacion ConvRot se aplica a las capas lineales de ambos bloques (DiT y VLM/ViT) y esta disenada para el runtime comfy-kitchen, que permite streaming dinamico de pesos en ComfyUI. No se dispone de informacion sobre el dataset de entrenamiento original, el numero de tokens, ni si hubo RLHF o DPO, ya que la model card del derivado no los detalla.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo original. La innovacion tecnica principal de esta publicacion es el esquema de cuantizacion ConvRot, que permite reducir el tamano de los pesos entre un 46,9 % (INT8) y un 67,4 % (INT4) respecto a BF16, con soporte de ejecucion en comfy-kitchen y streaming dinamico de pesos en ComfyUI.
 
 ## Capacidades
 
-- Generacion de imagen texto-a-imagen a 1024x1024 con 50 pasos de DiT y `guidance_scale=1.5`.
-- Edicion de imagen imagen-a-imagen (I2I).
-- Transferencia de estilo y composicion multi-sujeto mediante nodos dedicados.
-- Generacion tipografica controlada gracias al codificador ByT5 (util para posters y texto en imagen).
-- Modo "AR Prior Only": permite extraer solo los tokens visuales del VLM para inspeccion o reutilizacion.
-- Soporte de prompt en chino e ingles.
-- Integracion nativa con ComfyUI mediante el nodo `ComfyUI-GLM-Image` y streaming de pesos DynamicVRAM.
-- Uso standalone con `diffusers` a traves de `glm_image_convrot.py`.
-- No se documenta soporte de tool calling, agentes ni audio.
+- Generacion de texto a imagen (text-to-image) a resoluciones como 1024x1024 y 1280x768.
+- Edicion de imagen a imagen (image-to-image), incluyendo cambios de escena y condiciones de iluminacion.
+- Transferencia de estilo entre imagenes (por ejemplo, ilustracion a tinta y acuarela).
+- Preservacion de identidad de sujetos de referencia en escenas nuevas.
+- Consistencia multi-imagen y multi-sujeto.
+- Generacion de tipografia y carteles con texto integrado (gracias al codificador ByT5).
+- Generacion de infografias densas con multiples elementos textuales.
+- Soporte bilingue chino e ingles.
+- Modo de generacion solo con el prior autorregresivo (VLM) sin decodificador DiT.
+- Integracion con ComfyUI mediante nodos dedicados para cada modalidad.
+- Uso independiente con diffusers y comfy-kitchen mediante el script `glm_image_convrot.py`.
 
 ## Casos de uso
 
-- Generacion de imagenes en GPU de consumo: la variante INT4 (12,91 GB) permite ejecutar el pipeline completo en tarjetas de 16-24 GB, algo inviable en BF16 (34,08 GB).
-- Flujos de trabajo ComfyUI para artistas digitales: los nodos nativos permiten encadenar texto-a-imagen, edicion y transferencia de estilo sin salir del grafo.
-- Creacion de posters y material tipografico: el codificador ByT5 mantiene texto legible en imagenes, adecuado para carteles y mockups.
-- Prototipado rapido de conceptos visuales: la variante INT8 ofrece una fidelidad cercana a BF16 (47,21 dB PSNR) con un 46,9 % menos de peso, ideal para iteracion creativa.
-- Edicion de imagenes existentes en pipelines de marketing: el nodo I2I permite transformar fotos de producto manteniendo la composicion.
-- Investigacion en cuantizacion de modelos generativos: las metricas PSNR/SSIM y la coincidencia top-1 del VLM por nivel sirven como referencia para estudiar el impacto de INT8/INT6/INT4 en arquitecturas hibridas AR+DiT.
-- Despliegue en servidores con VRAM ajustada: INT6 (15,88 GB) reduce el pico de VRAM a 22,31 GB frente a 40,55 GB en BF16, con un 89,19 % de coincidencia top-1.
+- Generacion de ilustraciones para publicaciones: el modelo produce imagenes de 1024x1024 con 50 pasos de DiT y guidance_scale de 1,5, adecuado para portadas, banners y contenido editorial que requiera coherencia entre texto e imagen.
+- Creacion de carteles con tipografia integrada: el codificador ByT5 permite renderizar texto legible dentro de la imagen, util para carteles publicitarios y promocionales en chino o ingles.
+- Edicion de imagenes en flujos de produccion: la modalidad image-to-image permite transformar una fotografia existente (por ejemplo, una cabana en hora dorada a un paisaje invernal) sin regenerar la composicion desde cero.
+- Transferencia de estilo automatizada: el nodo de multi-sujeto y transferencia de estilo permite aplicar un estilo artistico de referencia a imagenes nuevas, util en pipelines de diseno grafico.
+- Preservacion de identidad en retratos: el modelo mantiene los rasgos de un sujeto de referencia al insertarlo en escenas nuevas, aplicable a marketing personalizado y prototipado de productos.
+- Generacion de infografias tecnicas: la capacidad de renderizar texto denso y estructurado permite crear infografias con multiples etiquetas y datos, aunque con las limitaciones propias de la cuantizacion INT4.
+- Despliegue en GPUs de consumo: las variantes INT4 (11,10 GB combinados) e INT6 (15,10 GB) permiten ejecutar el modelo en GPUs con 8 a 24 GB de VRAM mediante el streaming dinamico de pesos de ComfyUI, facilitando prototipado local sin acceso a clusters.
+- Investigacion en cuantizacion de modelos de difusion: los checkpoints y las metricas publicadas (PSNR, SSIM, top-1 del VLM) sirven como referencia reproducible para evaluar tecnicas de cuantizacion en arquitecturas hibridas VLM+DiT.
 
 ## Benchmarks y rendimiento
 
-Metricas medidas en RTX PRO 6000 Blackwell 96 GB, 1024x1024, 50 pasos de DiT, frente a BF16:
+Evaluacion realizada en RTX PRO 6000 Blackwell de 96 GB, a 1024x1024 y 50 pasos de DiT, comparada contra la linea base BF16 de zai-org/GLM-Image:
 
-| Nivel | VRAM pico | Tiempo DiT en caliente | PSNR DiT aislado (cabin / poster / watch) | SSIM | Top-1 / KL VLM |
+| Tier | VRAM pico | Tiempo DiT | PSNR DiT-only (cabin / poster / watch) | SSIM DiT-only | VLM top-1 / KL |
 |---|---|---|---|---|---|
-| BF16 baseline | 40,55 GB | 21,60 s | referencia | 1,0000 | 100,0 % / 0,000 |
-| INT8 ConvRot | 24,59 GB | 17,21 s (1,26x) | 47,21 / 42,83 / 38,65 dB | 0,9982 / 0,9965 / 0,9957 | 89,71 % / 0,081 |
-| INT6 ConvRot | 22,31 GB | 17,95 s (1,20x) | 41,74 / 39,73 / 36,68 dB | 0,9966 / 0,9941 / 0,9933 | 89,19 % / 0,082 |
-| INT4 ConvRot | 19,40 GB | 17,80 s (1,21x) | 30,44 / 30,55 / 26,37 dB | 0,9723 / 0,9650 / 0,9608 | 79,62 % / 0,316 |
+| BF16 Baseline | 40,56 GB | 22,05 s | referencia | 1,0000 | 100,0 % / 0,0000 |
+| INT8 ConvRot | 24,60 GB | 17,70 s | 45,92 / 43,44 / 40,26 dB | 0,9981 / 0,9970 / 0,9968 | 92,40 % / 0,0902 |
+| INT6 ConvRot | 21,98 GB | 18,41 s | 40,76 / 38,25 / 35,98 dB | 0,9967 / 0,9927 / 0,9934 | 91,55 % / 0,0941 |
+| INT4 ConvRot | 18,54 GB | 17,74 s | 32,41 / 28,56 / 29,46 dB | 0,9836 / 0,9607 / 0,9761 | 89,85 % / 0,1017 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible; las metricas anteriores son especificas de reconstruccion y fidelidad de tokens.
+Los datos muestran que INT8 conserva una fidelidad de reconstruccion muy alta (PSNR superior a 40 dB en los tres casos) con una reduccion de VRAM pico del 39,3 % respecto a BF16. INT6 mantiene PSNR entre 35,98 y 40,76 dB, mientras que INT4 cae a 28,56-32,41 dB, con una degradacion perceptible en fidelidad aunque el VLM conserva un 89,85 % de top-1.
 
 ## Requisitos de hardware
 
-- VRAM estimada: INT8 24,59 GB de pico, INT6 22,31 GB, INT4 19,40 GB (medidos en RTX PRO 6000).
-- GPU recomendadas: RTX PRO 6000 Blackwell 96 GB para las mediciones oficiales; A100/H100 para despliegue en servidor.
-- GPU de consumo: INT4 (12,91 GB de pesos) es viable en RTX 4090 (24 GB) y potencialmente en tarjetas de 16 GB; INT8 e INT6 requieren 24 GB o mas.
-- Despliegue: ComfyUI >= v0.45.0 con `comfy-kitchen` y GPU CUDA; tambien standalone con `diffusers` + `comfy-kitchen>=0.2.41`.
-- Streaming DynamicVRAM: ComfyUI distribuye pesos automaticamente entre GPUs de 8 a 96 GB.
-- Latencia: tiempo de DiT en caliente de 17-18 s por imagen a 1024x1024 con 50 pasos, independientemente del nivel de cuantizacion.
-- No se documenta soporte para llama.cpp, vLLM ni TGI (no son aplicables a este pipeline de difusion).
+- VRAM estimada para inferencia (medida en RTX PRO 6000 Blackwell 96 GB, 1024x1024, 50 pasos): BF16 40,56 GB; INT8 24,60 GB; INT6 21,98 GB; INT4 18,54 GB.
+- Tamano combinado de checkpoints en disco: INT8 18,10 GB; INT6 15,10 GB; INT4 11,10 GB (mas ~1,68 GB de archivos de soporte).
+- GPU recomendadas: RTX PRO 6000 Blackwell (96 GB) para las metricas publicadas; GPUs con 24 GB o mas (RTX 4090, RTX 3090, A5000) para INT8; GPUs con 16-24 GB para INT6; GPUs con 12-16 GB para INT4.
+- ComfyUI soporta streaming dinamico de pesos en GPUs de 8 a 96 GB, por lo que las variantes cuantizadas pueden ejecutarse en GPUs de consumo con menos VRAM que el pico medido, a costa de mayor latencia por transferencia de pesos.
+- Opciones de despliegue: ComfyUI (>= v0.45.0) con el paquete de nodos ComfyUI-GLM-Image y comfy-kitchen; uso independiente con diffusers + comfy-kitchen mediante `glm_image_convrot.py`.
+- Requisito de GPU CUDA con comfy-kitchen instalado.
+- Latencia y throughput: tiempo de DiT medido de 17,70 s (INT8), 18,41 s (INT6) y 17,74 s (INT4) frente a 22,05 s en BF16, a 1024x1024 y 50 pasos. No se dispone de datos de throughput para otras resoluciones o GPUs.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GLM-Image ConvRot (este) | 16B (9B + 7B) | no disponible | MIT | safetensors cuantizado | Variante cuantizada para ComfyUI |
-| zai-org/GLM-Image (base) | 16B (9B + 7B) | no disponible | MIT | safetensors BF16 | Referencia sin cuantizar, 34,08 GB |
-| Alternativas de difusion de imagen | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
+| GLM-Image ConvRot (esta ficha) | 16B (9B VLM + 7B DiT) | no disponible | PSNR 28,56-45,92 dB segun tier; VLM top-1 89,85-92,40 % | MIT | Hugging Face, ComfyUI, diffusers |
+| zai-org/GLM-Image (BF16) | 16B (9B VLM + 7B DiT) | no disponible | Referencia BF16 (PSNR ref, SSIM 1,0000, top-1 100 %) | MIT | Hugging Face |
+| Otros modelos texto-a-imagen de difusion | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La comparativa se limita al modelo base sin cuantizar, ya que la informacion proporcionada no incluye datos de otros modelos de la misma categoria. La ventaja de esta version es la reduccion de tamano (hasta un 67,4 % en INT4) con perdida controlada de fidelidad, y la desventaja es la degradacion de PSNR en INT4 y la dependencia de comfy-kitchen para la ejecucion.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion INT4 degrada notablemente la fidelidad: PSNR de 30,44 dB y solo 79,62 % de coincidencia top-1 en el VLM frente a BF16.
-- El VLM autoregresivo muestrea 4096 tokens discretos, por lo que pequenos cambios en los logits producen composiciones diferentes pero validas; la comparacion directa pixel a pixel no siempre es significativa.
-- Idiomas limitados a chino e ingles; no se documenta soporte de espanol.
-- No se dispone de informacion sobre sesgos, riesgo de alucinacion visual o limitaciones de contexto del modelo base.
-- Requiere archivos de soporte adicionales (~1,68 GB) descargados desde el repositorio base en el primer uso.
-- Dependencia de `comfy-kitchen` y ComfyUI >= v0.45.0; no hay soporte documentado para otros runtimes.
-- Licencia MIT permite uso comercial, pero se recomienda verificar las condiciones del modelo base zai-org/GLM-Image.
-- El repositorio es de un autor individual (SUSSYEATING), no del equipo oficial de zai-org; la trazabilidad y mantenimiento no estan garantizados.
+- La cuantizacion INT4 reduce el PSNR DiT-only a 28,56-32,41 dB, lo que puede producir artefactos visibles en detalles finos, tipografia pequena y texturas complejas.
+- El VLM cuantizado pierde entre un 7,6 % (INT8) y un 10,15 % (INT4) de top-1 respecto a BF16, lo que puede afectar a la fidelidad del prompt en generaciones complejas.
+- El modelo solo soporta chino e ingles; no hay soporte declarado para castellano ni otros idiomas.
+- No se dispone de informacion sobre sesgos del modelo base ni sobre tasas de alucinacion en la generacion de texto dentro de imagenes.
+- La licencia MIT permite uso comercial, pero el modelo base zai-org/GLM-Image debe verificarse por separado para confirmar compatibilidad de licencias en produccion.
+- Requiere GPU CUDA y el paquete comfy-kitchen; no hay soporte declarado para CPU ni para GPUs sin CUDA.
+- Los archivos de soporte (~1,68 GB) se descargan de zai-org/GLM-Image en la primera ejecucion, lo que requiere conectividad y espacio adicional en disco.
+- El streaming dinamico de pesos en GPUs de 8-16 GB reduce la VRAM pico pero incrementa la latencia; no se han publicado metricas de latencia para esos escenarios.
+- No se han publicado datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni el proceso de alineacion del modelo base.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/SUSSYEATING/GLM-Image-ConvRot
+- Hugging Face: https://huggingface.co/SUSSYEATING/GLM-Image-ConvRot
 - Modelo base: https://huggingface.co/zai-org/GLM-Image
-- Nodo ComfyUI incluido: `ComfyUI-GLM-Image/` dentro del repositorio
-- Script standalone: `glm_image_convrot.py` dentro del repositorio
-- Metricas completas: `metrics/glm_vlm_teacher_forced.json` dentro del repositorio
+- Repositorio del paquete de nodos ComfyUI: incluido en el repo como `ComfyUI-GLM-Image/`
+- Script de uso independiente: `glm_image_convrot.py` en el repo
+- Metricas de evaluacion: carpeta `metrics/` del repo (`glm_bf16.json`, `glm_int8.json`, `glm_int6.json`, `glm_int4.json`)
+- Comparativas visuales: carpeta `comparisons/` del repo

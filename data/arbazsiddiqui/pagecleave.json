@@ -1,0 +1,258 @@
+{
+  "schema": 2,
+  "id": "arbazsiddiqui/pagecleave",
+  "slug": "arbazsiddiqui-pagecleave",
+  "author": "arbazsiddiqui",
+  "url": "https://huggingface.co/arbazsiddiqui/pagecleave",
+  "created_at": "2026-12-16T15:44:38.000Z",
+  "updated_at": "2026-12-17T08:21:04.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "tabular-classification",
+  "library": "pagecleave",
+  "languages": [
+    "en",
+    "de",
+    "fr",
+    "es",
+    "it",
+    "pt",
+    "pl",
+    "nl",
+    "ja",
+    "ko",
+    "zh",
+    "hi",
+    "th",
+    "vi",
+    "id"
+  ],
+  "tags": [
+    "pagecleave",
+    "page-stream-segmentation",
+    "document-splitting",
+    "document-separation",
+    "document-boundary-detection",
+    "document-ai",
+    "scanning",
+    "ocr",
+    "tesseract",
+    "pdf",
+    "paperless-ngx",
+    "gradient-boosting",
+    "decision-trees",
+    "scikit-learn",
+    "cpu",
+    "multilingual",
+    "tabular-classification",
+    "en",
+    "de",
+    "fr",
+    "es",
+    "it",
+    "pt",
+    "pl",
+    "nl",
+    "ja",
+    "ko",
+    "zh",
+    "hi",
+    "th",
+    "vi",
+    "id",
+    "dataset:nutrientdocs/openpss-mirror",
+    "dataset:bevaya/TABMEpp",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 18465325,
+  "storage_human": "18 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Page stream segmentation",
+      "dataset": "PageCleave-Bench",
+      "metric": "Boundary F1 (13-language mean)",
+      "value": 0.9555
+    },
+    {
+      "task": "Page stream segmentation",
+      "dataset": "PageCleave-Bench",
+      "metric": "Cohen's kappa (13-language mean)",
+      "value": 0.9449
+    },
+    {
+      "task": "Page stream segmentation",
+      "dataset": "PageCleave-Bench",
+      "metric": "Boundary F1",
+      "value": 0.9892
+    },
+    {
+      "task": "Page stream segmentation",
+      "dataset": "PageCleave-Bench",
+      "metric": "Cohen's kappa",
+      "value": 0.987
+    },
+    {
+      "task": "Page stream segmentation",
+      "dataset": "PageCleave-Bench",
+      "metric": "Boundary F1",
+      "value": 0.8361
+    },
+    {
+      "task": "Page stream segmentation",
+      "dataset": "PageCleave-Bench",
+      "metric": "Cohen's kappa",
+      "value": 0.7863
+    },
+    {
+      "task": "Page stream segmentation",
+      "dataset": "PageCleave-Bench",
+      "metric": "Boundary F1",
+      "value": 0.9615
+    },
+    {
+      "task": "Page stream segmentation",
+      "dataset": "PageCleave-Bench",
+      "metric": "Cohen's kappa",
+      "value": 0.95
+    },
+    {
+      "task": "Page stream segmentation",
+      "dataset": "PageCleave-Bench",
+      "metric": "Boundary F1",
+      "value": 1
+    },
+    {
+      "task": "Page stream segmentation",
+      "dataset": "PageCleave-Bench",
+      "metric": "Cohen's kappa",
+      "value": 1
+    },
+    {
+      "task": "Page stream segmentation",
+      "dataset": "PageCleave-Bench",
+      "metric": "Boundary F1",
+      "value": 0.9322
+    },
+    {
+      "task": "Page stream segmentation",
+      "dataset": "PageCleave-Bench",
+      "metric": "Cohen's kappa",
+      "value": 0.8962
+    },
+    {
+      "task": "Page stream segmentation",
+      "dataset": "PageCleave-Bench",
+      "metric": "Boundary F1",
+      "value": 0.9683
+    },
+    {
+      "task": "Page stream segmentation",
+      "dataset": "PageCleave-Bench",
+      "metric": "Cohen's kappa",
+      "value": 0.9641
+    },
+    {
+      "task": "Page stream segmentation",
+      "dataset": "PageCleave-Bench",
+      "metric": "Boundary F1",
+      "value": 0.913
+    },
+    {
+      "task": "Page stream segmentation",
+      "dataset": "PageCleave-Bench",
+      "metric": "Cohen's kappa",
+      "value": 0.9051
+    },
+    {
+      "task": "Page stream segmentation",
+      "dataset": "PageCleave-Bench",
+      "metric": "Boundary F1",
+      "value": 0.9735
+    },
+    {
+      "task": "Page stream segmentation",
+      "dataset": "PageCleave-Bench",
+      "metric": "Cohen's kappa",
+      "value": 0.9691
+    },
+    {
+      "task": "Page stream segmentation",
+      "dataset": "PageCleave-Bench",
+      "metric": "Boundary F1",
+      "value": 0.9759
+    },
+    {
+      "task": "Page stream segmentation",
+      "dataset": "PageCleave-Bench",
+      "metric": "Cohen's kappa",
+      "value": 0.972
+    },
+    {
+      "task": "Page stream segmentation",
+      "dataset": "PageCleave-Bench",
+      "metric": "Boundary F1",
+      "value": 0.9775
+    },
+    {
+      "task": "Page stream segmentation",
+      "dataset": "PageCleave-Bench",
+      "metric": "Cohen's kappa",
+      "value": 0.9744
+    },
+    {
+      "task": "Page stream segmentation",
+      "dataset": "PageCleave-Bench",
+      "metric": "Boundary F1",
+      "value": 0.9775
+    },
+    {
+      "task": "Page stream segmentation",
+      "dataset": "PageCleave-Bench",
+      "metric": "Cohen's kappa",
+      "value": 0.9744
+    },
+    {
+      "task": "Page stream segmentation",
+      "dataset": "PageCleave-Bench",
+      "metric": "Boundary F1",
+      "value": 0.9536
+    },
+    {
+      "task": "Page stream segmentation",
+      "dataset": "PageCleave-Bench",
+      "metric": "Cohen's kappa",
+      "value": 0.9469
+    },
+    {
+      "task": "Page stream segmentation",
+      "dataset": "PageCleave-Bench",
+      "metric": "Boundary F1",
+      "value": 0.9634
+    },
+    {
+      "task": "Page stream segmentation",
+      "dataset": "PageCleave-Bench",
+      "metric": "Cohen's kappa",
+      "value": 0.9579
+    }
+  ],
+  "sources": []
+}

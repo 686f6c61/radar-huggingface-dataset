@@ -5,7 +5,7 @@
   "author": "alphaedge-ai",
   "url": "https://huggingface.co/alphaedge-ai/embeddinggemma-war-32768",
   "created_at": "2026-03-18T11:37:39.000Z",
-  "updated_at": "2026-12-14T20:17:09.000Z",
+  "updated_at": "2026-12-16T14:36:38.000Z",
   "license": "gemma",
   "license_family": "oss",
   "pipeline_tag": "sentence-similarity",
@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 10,
+  "downloads_30d": 24,
   "trending_score": 0,
   "parameters": 111449088,
   "parameters_human": "111.4M",

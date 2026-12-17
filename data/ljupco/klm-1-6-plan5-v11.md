@@ -2,118 +2,97 @@
 
 ## Resumen
 
-klm-1.6-plan5-v11 es un ajuste fino (fine-tune) de MinimaLabs/KLM-1.6, un modelo de lenguaje pequeno de 99M parametros desarrollado originalmente por MinimaLabs. Lo publica el usuario ljupco en Hugging Face bajo licencia Apache-2.0. El modelo esta especializado en la generacion de comandos de shell POSIX/Linux/Termux y en su uso como agente de terminal local dentro de entornos Android con Termux, integrado con herramientas como pi, Hermes Agent u OpenCode.
+`klm-1.6-plan5-v11` es un adaptador LoRA publicado por el usuario ljupco sobre el modelo base `MinimaLabs/KLM-1.6`, un modelo de lenguaje de 99 millones de parametros orientado a generacion de texto en ingles. El adaptador forma parte del proyecto `klm-1.6-plan5`, que convierte al modelo base en un agente capaz de ejecutar su propia maquina virtual, razonar dentro de un sandbox WebAssembly (wasm3) y reportar de forma calibrada aquello que no sabe, mediante un eje de incertidumbre epistemica denominado Q4.
 
-El problema que resuelve es concreto: disponer de un asistente de CLI que funcione sin conexion, en telefono antiguo con CPU unicamente, con un consumo de memoria inferior a 115 MB y un arranque en frio de aproximadamente 0,1 s, generando comandos bash validos sin tokens de razonamiento que incrementen la latencia y el consumo de bateria. El modelo base emplea una arquitectura hibrida de 18 capas Gated DeltaNet, 6 capas GQA y una memoria de n-gramas Engram dispersa de coste O(1).
+Aunque el repositorio conserva un nombre neutro respecto a versiones, la model card indica que el adaptador activo es la version v15.1 (fecha 2026-12-08), con entrenamiento agentico sobre edicion de repositorios, contexto nativo de 128K tokens mediante ABF RoPE con escalado log(t), y varios modulos auxiliares: un router D-LSA disperso, un modulo de sugerencias n-gram por sesion, una cabeza MTP desacoplada y politicas de reescritura adaptativa cargadas como modulos WebAssembly.
 
-La relevancia actual radica en su empaquetado: se distribuye como un unico fichero Q8_0 de 107,63 MB, alineado a 8 bytes para carga zero-copy en ARM64, junto con un servidor de inferencia nativo escrito en Zig que expone una API compatible con OpenAI (`/v1/chat/completions`) con HTTP/1.1 y SSE. Esto permite sustituir a llama-server en un telefono Android sin dependencias de bibliotecas compartidas.
+Su relevancia radica en que demuestra que un modelo de menos de 100M de parametros puede combinarse con un motor de ejecucion externo (el binario `klm-vm`, de 19,5 MB) para obtener capacidades de uso de herramientas, edicion agentica de codigo y contexto largo con un coste de inferencia muy bajo. La licencia Apache 2.0 permite uso comercial sin restricciones significativas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida: 18 capas Gated DeltaNet + 6 capas GQA + memoria Engram de n-gramas dispersa O(1) |
-| Parametros totales | 98,98M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0 (grupo 32, 107,63 MB); variantes Q4 hybrid (79,79 MiB) y Q4 completa (58,70 MiB) |
+| Arquitectura | Transformer con atencion Gated DeltaNet y mecanismo Engram; adaptador LoRA (r=32) sobre el modelo base `MinimaLabs/KLM-1.6` |
+| Parametros totales | 99M (modelo base); adaptador LoRA de 7,55M parametros (fichero fusionado de 30 MB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 128K tokens nativo (entrenado hasta 131.072); 256K mediante enrutamiento disperso D-LSA |
+| Tipos de cuantizacion | Q4 (eje de introspeccion Q4); no se detallan otros formatos en la informacion disponible |
 | Idiomas soportados | Ingles (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | `.klmq` (formato propio del runtime Zig); repo de 0,3 GB |
-| Modelo base | MinimaLabs/KLM-1.6 |
-| Metodo de ajuste | LoRA rank-32 sobre las 24 capas, alpha=64, fusionado a FP32 y cuantizado a Q8_0 |
-| Runtime | `klm-vm` en Zig puro, CPU only, sin dependencias compartidas |
-| Plataforma objetivo | Android ARM64 (bionic), Termux |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (modelo base y adaptador LoRA); tokenizer en `tokenizer.json`; binario propietario `klm-vm-linux-x86_64` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de MinimaLabs/KLM-1.6, un transformer hibrido de 98,98M parametros que combina 18 capas Gated DeltaNet (atencion con estado recurrente lineal) con 6 capas de Grouped Query Attention y un modulo de memoria de n-gramas Engram disperso de coste O(1). Sobre esta base se aplico un LoRA de rango 32 y alpha 64 en las 24 capas, posteriormente fusionado en FP32 y cuantizado a Q8_0 con grupos de 32.
+El modelo base emplea una arquitectura transformer con atencion Gated DeltaNet y un componente Engram, segun las etiquetas de la model card. Sobre ese modelo se aplica un adaptador LoRA de rango 32 (7,55M de parametros) que se mantiene separado del base porque las funciones `<VM_LOCAL>`, TRIAD y el eje Q4 de introspeccion operan con el adaptador desactivado. El adaptador v15.1 se entreno con 81,3M de tokens sobre 851 repositorios de entrenamiento con un split de desarrollo de 47 repositorios sin solapamiento (excluyendo 145 filas de SWE-bench), partiendo de `v15-agentic` con un 50% de replay de la version v14. La perdida de edicion en held-out se redujo de 0,62 a 0,36 BPB y la de uso de herramientas de 0,72 a 0,40 BPB.
 
-El entrenamiento se organizo en tres fases. Primero, un SFT sobre corpus de shell Linux/Termux validados sintacticamente con `bash -n` (nl2bash-custom, bash_command_data_6K, command-linux-bash-balanced-sft, bash-commands-dataset, Dans-Toolmaxx-ShellCommands), complementados con flujos propios de Termux, git, SSH y administracion de sistemas, y con rechazos de seguridad ante comandos destructivos (`rm -rf /`, `dd of=/dev/sd*`, `mkfs`, fork bombs). Segundo, una adaptacion multi-turno real usando ai-and/termgrade-trajectories, con episodios reales de contenedores Linux que incluyen recuperacion ante errores con codigo de salida distinto de cero (con los intentos fallidos enmascarados de la funcion de perdida), cadenas causales de descubrimiento de ficheros y resumen de salidas multilinea desordenadas.
-
-Tercero, un RL en sandbox ejecutable con destilacion de profesor verificado: se construyo un sandbox Linux aislado de 600 tareas (500 de entrenamiento y 100 estrictamente reservadas para evaluacion) con verificadores objetivos en Python, se ejecuto harness-hub/Qwen3.8-27B-super-adapter dentro del sandbox (492/500 = 98,4% de victorias verificadas) y se destilaron unicamente trayectorias multi-turno con recompensa igual a 1,0 en el alumno de 99M. Segun la model card, esto elevo el Pass@1 en el sandbox ejecutable reservado del 17,0% al 74,0% y redujo las llamadas al shell en un 58,8%.
+Entre las innovaciones tecnicas destacan: escalado RoPE ABF con theta=1e7 y factor log(t) para alcanzar 131.072 tokens entrenados de extremo a extremo; enrutamiento disperso D-LSA con un router destilado de 6 capas que acelera el servicio a 128K y 256K; un modulo de sugerencias n-gram por sesion (`--hint`); una cabeza MTP estrictamente desacoplada entrenada sobre estados ocultos congelados (aceptacion de edicion MTP-2 del 39% al 52%); auto-especulacion por copia de spans (`--self-spec`); y politicas de pensamiento y reescritura adaptativa implementadas como modulos WebAssembly de 285 y 313 bytes con fuentes C de 40 lineas. El motor `klm-vm` embebe wasm3 y no requiere dependencias de ejecucion mas alla de glibc.
 
 ## Capacidades
 
-- Generacion de comandos bash POSIX/Linux/Termux validos y concisos, sin tokens de razonamiento intermedios.
-- Soporte nativo de tool calling en formato OpenAI (`tool_calls`) con streaming SSE.
-- Integracion como agente de terminal en pi (herramienta `bash`), Hermes Agent (herramienta `terminal`) y OpenCode (herramienta `bash`).
-- Recuperacion ante errores de ejecucion: interpreta codigos de salida distintos de cero y propone comandos correctivos.
-- Cadenas de descubrimiento de ficheros (`ls`/`find` hacia `cat`/`grep`) y resumen de salidas multilinea (`git status -sb`, `free -m`, `df -h`, `ps aux`, JSON de Termux).
-- Operaciones sobre texto, CSV, JSON, archivos comprimidos y flujos de git.
-- Rechazo de comandos destructivos peligrosos.
-- Escalado opcional a la nube mediante `--big-url` y `--big-api-key`, reenviando a cualquier endpoint compatible con OpenAI cuando hay conectividad.
-- Compresion de system prompts de agente: reduce mas de 3.000 tokens de prompt verbose a aproximadamente 35 tokens.
-- Capacidades multilingues limitadas al ingles.
+- Generacion de texto en ingles con modo de pensamiento por fases (`<VM_THINK>` y temperatura separada para las fases de pensamiento y ejecucion).
+- Uso de herramientas y function calling, con telemetria `x_klm` que expone `route`, `quad`, `p_prod`, `used_think`, `think_tokens`, `policy_active`, `rewinds_used` y `sys_calls`.
+- Ejecucion de codigo WebAssembly dentro de un sandbox wasm3 gestionado por el propio modelo, con un conjunto de instrucciones ISA v8.
+- Razonamiento agentico multietapa para edicion de repositorios y tareas de ingenieria de software.
+- Incertidumbre epistemica calibrada: el modelo puede emitir una abstenccion explicita ("no lo se") controlada por el umbral `--idk-thr 0.50` y el umbral `--pprod-min 0.70`.
+- Contexto largo nativo de 128K tokens con recuperacion exacta en pruebas NIAH.
+- Capacidad de auto-especulacion por copia de spans y decodificacion especulativa con cabeza MTP.
+- No dispone de capacidades de vision, audio ni multimodalidad segun la informacion disponible.
 
 ## Casos de uso
 
-- Asistente de terminal sin conexion en Android: el modelo se ejecuta bajo Termux en un telefono antiguo con CPU unicamente, ocupando menos de 115 MB de RAM y arrancando en aproximadamente 0,1 s, lo que permite generar comandos bash sin depender de la red ni de APIs en la nube.
-- Integracion en pi como backend local: el servidor `klm-vm serve` expone `/v1/chat/completions` con SSE, de modo que pi puede invocar la herramienta `bash` contra el modelo local sin cambios en el cliente.
-- Agente de terminal con Hermes Agent: el modelo responde a la herramienta `terminal` con comandos validos y maneja el flujo multi-turno de recuperacion ante errores de ejecucion.
-- Automatizacion de administracion de sistemas en movilidad: generacion de comandos para `git`, SSH, gestion de procesos y espacio en disco, con resumen de salidas como `df -h` o `free -m`, util para diagnosticos rapidos desde el telefono.
-- Cadena de descubrimiento y analisis de ficheros: dado un objetivo, el modelo encadena `ls`/`find` y luego `cat`/`grep` para localizar y extraer informacion, aprovechando las trayectorias de recuperacion aprendidas del sandbox.
-- Escalado hibrido local-nube: cuando el modelo detecta que una consulta excede su capacidad, `klm-vm serve` la reenvia a un endpoint compatible con OpenAI configurado con `--big-url`, manteniendo el funcionamiento completamente offline cuando no se configura.
-- Entorno de desarrollo con restricciones de recursos: despliegue en contenedores o dispositivos embebidos ARM64 con el binario Zig sin dependencias compartidas, sustituyendo a llama-server en escenarios donde el tamaño del runtime es critico.
+- Edicion agentica de repositorios: el modelo puede recibir un repositorio y proponer parches de codigo; el entrenamiento repo-disjoint de v15.1 reduce el BPB de edicion a 0,36, lo que permite integrarlo en pipelines de revision automatica de pull requests.
+- Agentes de codigo en entornos aislados: al ejecutar WebAssembly en un sandbox wasm3 embebido, el modelo puede probar sus propias soluciones antes de devolverlas, lo que resulta adecuado para tareas donde la ejecucion de codigo no confiable es un riesgo.
+- Asistentes con abstenccion calibrada: en dominios regulados o de atencion al cliente, el eje Q4 y el umbral `--idk-thr` permiten que el modelo declare explicitamente cuando no dispone de informacion fiable, reduciendo alucinaciones en produccion.
+- Procesamiento de documentos largos: con 128K tokens nativos y recuperacion NIAH del 100% en longitudes de 8K a 128K, el modelo puede resumir o extraer informacion de contratos, informes o bases de codigo extensas en una sola pasada.
+- Servicio de bajo coste en hardware modesto: al tener 99M de parametros y un binario de 19,5 MB, puede desplegarse en una sola GPU de consumo o incluso en CPU para tareas de generacion de texto y clasificacion con latencia aceptable.
+- Simulacion e introspeccion de politicas: los comandos `simulate` e `introspect` del CLI permiten analizar el comportamiento del modelo y de sus politicas WebAssembly, util para investigacion sobre calibracion y control de agentes.
+- Generacion de codigo con autoverificacion: la auto-especulacion por copia de spans y la cabeza MTP aceleran la decodificacion de parches repetitivos, adecuado para tareas de edicion masiva de codigo.
 
 ## Benchmarks y rendimiento
 
-La model card incluye resultados del sandbox Linux ejecutable reservado (100 tareas no vistas, ejecucion real aislada de bash). La tabla de la model card aparece truncada en la informacion disponible, por lo que solo se recogen los datos textuales explicitos:
+Los resultados publicados en la model card corresponden a evaluaciones held-out ejecutadas con el motor nativo Zig en GPU, con decodificacion greedy salvo que se indique lo contrario:
 
-| Metrica | Valor |
-|---|---|
-| Pass@1 en sandbox ejecutable reservado (antes del RL) | 17,0% |
-| Pass@1 en sandbox ejecutable reservado (tras RL y destilacion) | 74,0% |
-| Reduccion de llamadas al shell | 58,8% |
-| Victorias verificadas del profesor en el sandbox | 492/500 (98,4%) |
-| Tareas superadas, Q8 publicado (8 casos sensibles al shell) | 74/100 |
-| Tareas superadas, Q8 candidato | 73/100 |
-| Tareas superadas, Q4 hybrid | 63/100 |
-| Tareas superadas, Q4 completa | 55/100 |
-| Prefill Q8 en 4 hilos Xeon | 179,3 tokens/s (frente a 96,9 previos) |
-| Decode Q8 en 4 hilos Xeon | 123,6 tokens/s (frente a 94,8 previos) |
+| Suite | v14 | v15.1 |
+|---|---:|---:|
+| `v14_think_wasm_eval` (60 ISA v8 no vistas) | 73,3% (44/60) | 58,3% (35/60) |
+| GSM8K-100 | 16% (18% select-16) | 19% |
+| algebra-100 | 81,0% | 92,0% |
+| ZebraLogic-61 | 80,3% | 77,0% |
+| `v12_sys_eval` Q1 algebra (20) | 20/20 | 20/20 |
+| `v12_chat_eval` bogus math/WASM (60) | 3,3% | 5,0% |
 
-No se han publicado en la informacion disponible resultados de benchmarks estandar como MMLU, HumanEval o GSM8K.
+En edicion agentica (dev repo-disjoint, 120 items, de v15 a v15.1): edit BPB 0,6189 a 0,3613 (top-1 80,6% a 87,9%), tool BPB 0,7159 a 0,4035 y assistant BPB 0,8323 a 0,5373.
+
+En contexto largo, la recuperacion exacta NIAH (dev, n=4-6 por longitud) paso de 8K 83% a 100%, 32K 67% a 100%, 64K 75% a 100% y 128K 25% a 100%. La velocidad de servicio D-LSA con presupuesto de 2K frente a denso es de 178 tok/s a 128K (9,7x) y 172 tok/s a 256K (22,0x).
+
+La model card advierte que v15.1 sacrifica las familias trascendentales de WASM (pow y trig cayeron a 33% y 30%, mientras popcnt se mantuvo en 85% y exp en 100%) a cambio de edicion agentica y contexto. Las suites `v13_wasm_eval`, IFBench-300, BFCL v4 y MATH-500 no se volvieron a ejecutar para v15.1.
 
 ## Requisitos de hardware
 
-- VRAM/RAM: inferior a 115 MB para el Q8_0 de 107,63 MB; 79,79 MiB para la variante Q4 hybrid y 58,70 MiB para la Q4 completa.
-- No requiere GPU: el runtime `klm-vm` esta compilado con `-Dcpu_only=true` y funciona en CPU ARM64.
-- Plataforma validada: telefonos Android antiguos con Termux (arquitectura arm64-bionic); pendiente de medicion de tiempos en el Redmi segun la model card.
-- Servidor de referencia: 4 hilos Xeon para las mediciones de prefill y decode indicadas.
-- Despliegue: binario `klm-vm` en Zig puro sin bibliotecas compartidas, con servidor HTTP/1.1 y SSE compatible con OpenAI; no se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Arranque en frio: aproximadamente 0,1 s.
-- Throughput: 179,3 tokens/s de prefill y 123,6 tokens/s de decode en Q8 sobre 4 hilos Xeon; latencia en telefono no disponible.
+- VRAM estimada: el modelo base de 99M de parametros en Q4 ocupa del orden de 50-100 MB de pesos; el entrenamiento a 128K se realizo con 14,0 GiB de GPU pura, aunque la inferencia con D-LSA y presupuesto de 2K reduce sustancialmente el consumo.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM para contexto corto; para 128K completo se recomienda una GPU con 16 GB o mas (por ejemplo, RTX 4090, A100 o H100). La model card no especifica modelos concretos de GPU.
+- Cabe en GPU de consumo: si, el modelo base y el adaptador caben en GPUs de consumo como la RTX 4090 o inferiores, siempre que se ajuste el contexto.
+- Opciones de despliegue: el proyecto incluye su propio motor `klm-vm` con servidor OpenAI/SSE y interfaz web; no se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: con D-LSA y presupuesto de 2K, 178 tok/s a 128K y 172 tok/s a 256K; la velocidad en contexto corto se mantiene practicamente sin cambios segun la model card. No se publican cifras de latencia absoluta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| klm-1.6-plan5-v11 | 98,98M | no disponible | Agente de shell para Android/Termux, runtime Zig | Apache-2.0 | Hugging Face |
-| MinimaLabs/KLM-1.6 | 98,98M | no disponible | Modelo base hibrido Gated DeltaNet + Engram | Apache-2.0 | Hugging Face |
-| harness-hub/Qwen3.8-27B-super-adapter | 27B (aproximado por el nombre) | no disponible | Profesor usado para destilacion en sandbox | no disponible | Hugging Face |
-
-No se dispone en la informacion proporcionada de datos comparativos de rendimiento frente a alternativas de la misma categoria.
+No se dispone de datos de benchmarks de modelos comparables de la misma categoria (modelos de menos de 100M de parametros con soporte de agentes y contexto largo) en la informacion proporcionada. La model card solo compara v15.1 con versiones anteriores del mismo proyecto (v12, v13, v14). Por tanto, la comparativa con alternativas externas queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- Especializacion estrecha: el modelo esta entrenado para comandos de shell y tareas de terminal; su rendimiento en tareas generales de lenguaje, razonamiento o matematicas no esta documentado y probablemente sea limitado por sus 99M parametros.
-- Idiomas: solo soporta ingles, lo que condiciona su uso en castellano.
-- Longitud de contexto: no disponible; la model card menciona un presupuesto de contexto pequeno ("tiny 99M context budget"), lo que limita conversaciones y salidas largas.
-- Riesgo de alucinacion: al generar comandos de shell, un comando incorrecto puede tener efectos destructivos; el modelo incluye rechazos para comandos peligrosos conocidos, pero no hay garantia de cobertura total.
-- Riesgo de ejecucion: los comandos generados deben validarse antes de ejecutarse en produccion; la propia model card emplea validacion `bash -n` en el entrenamiento, lo que no equivale a correccion semantica.
-- Rendimiento degradado en cuantizaciones bajas: el Q4 completo pasa 55/100 tareas frente a 74/100 del Q8 publicado en la prueba de 8 casos sensibles al shell.
-- Licencia Apache-2.0: permite uso comercial, pero el modelo base y los datasets empleados tienen sus propias condiciones que deben verificarse.
-- Runtime propietario: el formato `.klmq` y el servidor `klm-vm` son especificos del autor; no hay soporte documentado en ecosistemas estandar como llama.cpp u Ollama.
-- Validacion incompleta: las mediciones en telefono (Redmi) estan pendientes segun la model card, y el binario candidato se distribuye como experimental.
+- Regresion en familias trascendentales de WASM: pow y trig cayeron al 33% y 30% en `v14_think_wasm_eval`; existe un micro-ajuste registrado pero no ejecutado.
+- Evaluaciones no repetidas: `v13_wasm_eval`, IFBench-300, BFCL v4 y MATH-500 no se volvieron a ejecutar para v15.1, por lo que su rendimiento actual es desconocido.
+- Solo ingles: el modelo esta entrenado y evaluado unicamente en ingles; no hay soporte multilingue documentado.
+- Riesgo de alucinacion: aunque el eje Q4 y el umbral `--idk-thr` mitigan las respuestas inventadas, la evaluacion `v12_chat_eval` de matematicas y WASM falsos solo alcanza el 5,0%, lo que indica que el modelo aun acepta premisas erroneas en una fraccion significativa de casos.
+- Dependencia de un motor propietario: la inferencia requiere el binario `klm-vm-linux-x86_64` y no se documenta compatibilidad con runtimes estandar como vLLM o llama.cpp.
+- Contexto de 256K solo en modo experimental: la model card indica que 256K es territorio de benchmark D-LSA, no de uso nativo entrenado.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base `MinimaLabs/KLM-1.6` debe verificarse por separado para confirmar que su licencia es compatible.
+- Repositorio con 0 descargas y 3 likes en el momento de la consulta: se trata de un proyecto de investigacion con poca validacion externa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ljupco/klm-1.6-plan5-v11
+- Hugging Face: https://huggingface.co/ljupco/klm-1.6-plan5-v11
+- Mirror en Hugging Face: https://huggingface.co/ljupco/klm-1.6-plan5
+- GitHub: https://github.com/ljubomirj/klm-1.6-plan5
 - Modelo base: https://huggingface.co/MinimaLabs/KLM-1.6
-- Profesor de destilacion: https://huggingface.co/harness-hub/Qwen3.8-27B-super-adapter
-- pi: https://github.com/earendil-works/pi
-- Hermes Agent: https://github.com/NousResearch/hermes-agent
-- OpenCode: https://opencode.ai
-- Mediciones del runtime movil: https://huggingface.co/ljupco/klm-1.6-plan5-v11/resolve/main/results/mobile-runtime.md
-- Binario candidato: https://huggingface.co/ljupco/klm-1.6-plan5-v11/resolve/main/bin/klm-vm-android-arm64-bionic-candidate

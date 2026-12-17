@@ -2,91 +2,86 @@
 
 ## Resumen
 
-RK1828-LLM-Qwen3.5-9B es una conversión del modelo Qwen3.5-9B, desarrollado originalmente por el equipo Qwen, al formato RKNN para su ejecución sobre el acelerador NPU Rockchip RK1828. El repositorio lo publica el usuario UGREENDEV y su propósito no es ofrecer un modelo nuevo, sino un artefacto de despliegue: pesos cuantizados (w4a16) y grafos compilados para el runtime RKNN v1.1.0, pensados para inferencia de texto en hardware embebido con NPU.
+RK1828-LLM-Qwen3.5-9B es una cuantizacion del modelo Qwen3.5-9B de Alibaba (Qwen team) preparada por UGREENDEV para ejecutarse en el chip NPU RK1828 de Rockchip. El repositorio no contiene pesos en formato estandar de PyTorch o GGUF, sino un paquete de despliegue en formato RKNN (runtime v1.1.0) con pesos cuantizados a w4a16 y cache KV en int4, dividido en dos segmentos de 8 nucleos NPU cada uno.
 
-El modelo fuente es un transformer de 9B parámetros con licencia Apache 2.0, y esta conversión mantiene únicamente la componente de lenguaje (text-only), descartando cualquier capacidad multimodal del original. La configuración publicada distribuye el modelo en dos segmentos (`llm_seg0` y `llm_seg1`), cada uno asociado a 8 núcleos NPU, con cuantización de pesos w4a16 y caché KV en int4, y una longitud de contexto declarada de 112.640 tokens por segmento.
+El modelo resuelve el problema de ejecutar un LLM de 9B parametros en hardware embebido de bajo consumo (el SoC RK1828) con una ventana de contexto muy larga: 112.640 tokens por segmento (aproximadamente 110k). Es relevante porque demuestra que es posible llevar modelos de la familia Qwen 3.5 a dispositivos edge con cuantizacion agresiva (4 bits en pesos y en KV cache) sin salir del ecosistema Rockchip.
 
-Su relevancia es acotada pero específica: permite ejecutar un LLM de 9B en un SoC Rockchip RK1828 con un contexto muy largo, algo que no es viable con los formatos estándar (GGUF, safetensors) sobre esa plataforma. Para el resto de escenarios (GPU, CPU, servidores), esta conversión no aporta ventajas frente al modelo original.
+La ficha se centra en el artefacto publicado (configuracion `Qwen3.5-9B-w4a16-8-112640-normal-kv-int4-2cards`), ya que el modelo base Qwen3.5-9B no esta documentado en la informacion proporcionada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3.5-9B; detalles internos no disponibles en la información proporcionada) |
-| Parámetros totales | 9B (según el nombre del modelo base) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 112.640 tokens por segmento (110k), según la configuración publicada |
-| Tipos de cuantización | Pesos w4a16 (int4 con activaciones fp16); caché KV en int4 |
+| Arquitectura | Transformer (heredada de Qwen3.5-9B; detalles no disponibles) |
+| Parametros totales | 9B (segun nombre del modelo base) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 112.640 tokens por segmento (llm_seg0 y llm_seg1) |
+| Tipos de cuantizacion | Pesos w4a16; KV cache int4 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | RKNN (runtime v1.1.0); el repo incluye también GGUF como tag, pero los artefactos descritos son RKNN |
-| Chips soportados | Rockchip RK1828 |
-| Núcleos NPU | 8 por segmento (`llm_seg0`: 8, `llm_seg1`: 8) |
-| Tamaño del repositorio | 7,1 GB |
+| Formato de pesos | RKNN (runtime v1.1.0), no safetensors ni GGUF estandar |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del modelo Qwen3.5-9B, un transformer decoder-only de 9B parámetros. Esta ficha no dispone de información sobre la composición del dataset de entrenamiento, el número de tokens, ni si se aplicaron técnicas de alineación como RLHF o DPO; esos datos corresponden a la model card del modelo original y no se incluyen en la información proporcionada.
+El artefacto es una cuantizacion del modelo Qwen3.5-9B de Qwen, adaptada al runtime RKNN v1.1.0 para el chip RK1828. La configuracion publicada divide el modelo en dos segmentos (`llm_seg0` y `llm_seg1`), cada uno con 8 nucleos NPU y pesos w4a16 (4 bits de peso, 16 bits de activacion). La cache KV se almacena en int4, lo que permite sostener una ventana de 112.640 tokens por segmento con un consumo de memoria reducido.
 
-La innovación técnica de este repositorio no está en el entrenamiento, sino en el proceso de conversión y despliegue: el modelo se ha segmentado en dos particiones (`llm_seg0` y `llm_seg1`) que se ejecutan sobre dos bloques de 8 núcleos NPU cada uno, con pesos cuantizados a w4a16 y caché KV en int4 para reducir la huella de memoria. El runtime objetivo es RKNN v1.1.0, y el repositorio incluye sumas de verificación SHA-256 para validar la integridad de los ficheros antes del despliegue. No se documentan técnicas como decodificación especulativa ni atención lineal.
+No se dispone de informacion sobre el proceso de entrenamiento del modelo base (numero de tokens, composicion del dataset, tecnicas de alineacion como RLHF o DPO) ni sobre innovaciones tecnicas especificas mas alla de la cuantizacion w4a16 y la gestion de KV cache en int4. Tampoco se documenta si el modelo base emplea arquitectura MoE o densa, ni si incorpora modos de razonamiento extendido.
 
 ## Capacidades
 
-- Generación de texto y comprensión de lenguaje natural, en la componente text-only del modelo Qwen3.5-9B.
-- Conversación multi-turno (el repositorio está etiquetado como `conversational`).
-- Manejo de contextos muy largos: hasta 112.640 tokens por segmento según la configuración publicada.
-- Inferencia sobre NPU Rockchip RK1828 con runtime RKNN v1.1.0.
-- Compatibilidad declarada con endpoints (tag `endpoints_compatible`).
-- No se documentan en la información disponible capacidades de tool calling, function calling, razonamiento multi-paso, agentes, visión, audio ni modo thinking. Al ser una conversión text-only, se descarta expresamente la componente multimodal del modelo fuente.
+- Generacion de texto y comprension de lenguaje natural (el repositorio se describe como "text-only language model component").
+- Conversacion multi-turno (tag `conversational`).
+- Ventana de contexto muy larga: hasta 112.640 tokens por segmento, adecuada para documentos extensos.
+- Ejecucion en NPU RK1828 con dos segmentos en paralelo (16 nucleos NPU en total).
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- No se documentan capacidades de vision, audio, tool calling, agentes ni modo thinking en la informacion disponible.
 
 ## Casos de uso
 
-- Procesamiento de documentos largos en dispositivo: con 110k tokens de contexto por segmento, el modelo puede resumir o extraer información de contratos, informes o expedientes completos sin fragmentación, ejecutándose localmente sobre el RK1828.
-- Asistentes conversacionales embebidos: el tag `conversational` y la caché KV en int4 permiten mantener diálogos multi-turno en dispositivos con NPU RK1828, con un consumo de memoria contenido.
-- Análisis de logs o trazas extensas en el borde: la ventana de contexto permite ingerir volúmenes grandes de texto técnico y generar resúmenes o detección de anomalías sin enviar datos a la nube.
-- Despliegue en entornos con requisitos de privacidad: al ejecutarse íntegramente en hardware local, es adecuado para procesar datos sensibles que no pueden salir del dispositivo.
-- Prototipado en hardware Rockchip: sirve como referencia para validar pipelines de inferencia LLM sobre RK1828 antes de escalar a producción.
-- Integración en productos de electrónica de consumo con NPU: el formato RKNN y la segmentación en dos tarjetas facilitan empaquetar el modelo en firmware de dispositivos finales.
+- Asistente conversacional en dispositivo edge: el modelo puede gestionar conversaciones multi-turno con contexto muy largo (110k tokens) ejecutandose localmente en un SoC RK1828, sin depender de la nube.
+- Analisis de documentos extensos en local: gracias a la ventana de 112.640 tokens, es viable resumir o consultar manuales, contratos o informes largos directamente en el dispositivo.
+- Procesamiento de lenguaje en kioscos o terminales industriales: el bajo consumo del NPU RK1828 permite integrar generacion de texto en equipos con restricciones termicas y de energia.
+- Privacidad de datos en aplicaciones sensibles: al ejecutarse en hardware local, los textos no salen del dispositivo, lo que resulta adecuado para entornos sanitarios, legales o corporativos.
+- Prototipado de aplicaciones de IA generativa en hardware Rockchip: el paquete RKNN con checksums SHA-256 y configuracion versionada facilita la integracion en pipelines de despliegue embebido.
+- Evaluacion comparativa de cuantizacion w4a16/int4-KV: util para investigadores que quieran medir el impacto de la cuantizacion agresiva en tareas de generacion de texto sobre NPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni de latencia o throughput sobre RK1828.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Hardware obligatorio: SoC Rockchip RK1828 con NPU. No es ejecutable en GPU convencional ni en CPU mediante los artefactos RKNN incluidos.
-- Runtime: RKNN Runtime v1.1.0 y driver compatible; verificar la versión en el dispositivo con `rknn-smi -v` antes de ejecutar.
-- Memoria: el repositorio ocupa 7,1 GB; la configuración usa pesos w4a16 y caché KV int4, lo que reduce la huella frente a fp16, pero no se especifica la VRAM/RAM exacta necesaria.
-- Núcleos NPU: 8 por segmento, dos segmentos (`llm_seg0` y `llm_seg1`).
-- Opciones de despliegue: descarga vía `hf download` o `modelscope download`, verificación con `sha256sum -c SHA256SUMS` y ejecución sobre el runtime RKNN. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Hardware objetivo: chip NPU RK1828 de Rockchip, con 2 segmentos de 8 nucleos NPU cada uno (16 nucleos en total).
+- Runtime: RKNN Runtime v1.1.0 y driver correspondiente; verificar con `rknn-smi -v` antes de ejecutar.
+- VRAM/RAM estimada: no disponible en la informacion proporcionada; el repo ocupa 7,1 GB, lo que da una referencia del espacio en disco necesario.
+- No es ejecutable en GPU consumer (RTX 4090, etc.) en el formato publicado: los pesos estan en RKNN, no en safetensors ni GGUF.
+- Opciones de despliegue: exclusivamente el runtime RKNN sobre RK1828; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Plataforma |
+| Modelo | Parametros | Contexto | Formato | Licencia | Hardware objetivo |
 |---|---|---|---|---|---|
-| RK1828-LLM-Qwen3.5-9B (esta ficha) | 9B | 112.640 tokens/segmento | RKNN (w4a16, KV int4) | Apache 2.0 | NPU Rockchip RK1828 |
-| Qwen/Qwen3.5-9B (modelo fuente) | 9B | no disponible en la información proporcionada | safetensors | Apache 2.0 | GPU/CPU genéricos |
-| Otras conversiones RKNN de la familia Qwen | no disponible | no disponible | RKNN | según modelo base | NPU Rockchip |
+| RK1828-LLM-Qwen3.5-9B (este) | 9B | 112.640 tokens/segmento | RKNN w4a16, KV int4 | Apache 2.0 | NPU RK1828 |
+| Qwen/Qwen3.5-9B (base) | 9B | no disponible | safetensors (estandar) | Apache 2.0 | GPU/CPU generica |
+| Alternativas edge de 7-9B en GGUF | ~7-9B | variable | GGUF | variable | CPU/GPU consumer |
 
-La comparación relevante es con el modelo fuente: esta conversión sacrifica portabilidad y potencialmente precisión (por la cuantización w4a16 e int4 en KV) a cambio de ejecución en NPU embebida con contexto largo. Para despliegues en GPU, el modelo original es la opción adecuada. No se dispone de datos de benchmarks que permitan comparar rendimiento entre ambos.
+El modelo base Qwen3.5-9B es la referencia directa; la diferencia principal es el formato RKNN y la cuantizacion w4a16 con KV int4 para NPU. No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dependencia estricta de hardware: solo funciona en RK1828 con RKNN Runtime v1.1.0 y driver compatible; no es portable a otras plataformas.
-- La cuantización w4a16 y la caché KV en int4 pueden degradar la calidad respecto al modelo en fp16; no se documenta la magnitud de esa degradación.
-- Es una conversión text-only: no conserva capacidades multimodales del modelo fuente.
-- Idiomas soportados no especificados; no se garantiza cobertura multilingüe más allá de la del modelo original.
-- Riesgo de alucinación inherente al modelo base; no se documentan evaluaciones de fidelidad en esta conversión.
-- Sesgos: no disponibles en la información proporcionada.
-- Licencia Apache 2.0 permite uso comercial, pero debe respetarse la atribución y los términos del modelo fuente Qwen3.5-9B.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta; se trata de una publicación reciente y sin validación comunitaria.
-- Es obligatorio verificar las sumas SHA-256 antes del despliegue; el autor indica desplegar solo si todas las entradas muestran `OK`.
+- El artefacto solo funciona en el chip RK1828 con RKNN Runtime v1.1.0 y el driver correspondiente; no es portable a otras plataformas sin reconversion.
+- Es obligatorio usar conjuntamente todos los ficheros de la configuracion seleccionada y verificar los checksums SHA-256 antes del despliegue.
+- La cuantizacion w4a16 y la KV cache en int4 pueden degradar la calidad respecto al modelo base en tareas de razonamiento o generacion larga; no se han publicado evaluaciones al respecto.
+- No hay informacion sobre sesgos, riesgo de alucinacion ni limitaciones idiomaticas especificas del modelo base en la documentacion proporcionada.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar el fichero LICENSE incluido en el repositorio.
+- El modelo se describe como "text-only"; no se documentan capacidades multimodales.
+- El numero de descargas (274) y likes (0) sugiere un artefacto poco validado por la comunidad.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/UGREENDEV/RK1828-LLM-Qwen3.5-9B
-- Modelo fuente: https://huggingface.co/Qwen/Qwen3.5-9B
-- Documentación de la configuración (inglés): Qwen3.5-9B-w4a16-8-112640-normal-kv-int4-2cards/README.md (dentro del repositorio)
-- Documentación de la configuración (chino): Qwen3.5-9B-w4a16-8-112640-normal-kv-int4-2cards/README_CN.md (dentro del repositorio)
-- Descarga vía ModelScope: `modelscope download --model UGREENDEV/RK1828-LLM-Qwen3.5-9B --revision master`
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- Documentacion de configuracion (ingles): `Qwen3.5-9B-w4a16-8-112640-normal-kv-int4-2cards/README.md` dentro del repositorio
+- Documentacion de configuracion (chino): `Qwen3.5-9B-w4a16-8-112640-normal-kv-int4-2cards/README_CN.md` dentro del repositorio
+- Licencia: `LICENSE` dentro del repositorio

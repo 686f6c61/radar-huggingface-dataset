@@ -1,0 +1,54 @@
+{
+  "schema": 2,
+  "id": "XformAI-india/SmolVLM2-256M-Video-Instruct-xrt",
+  "slug": "xformai-india-smolvlm2-256m-video-instruct-xrt",
+  "author": "XformAI-india",
+  "url": "https://huggingface.co/XformAI-india/SmolVLM2-256M-Video-Instruct-xrt",
+  "created_at": "2026-12-16T18:30:42.000Z",
+  "updated_at": "2026-12-16T19:18:08.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "xrt",
+    "on-device",
+    "quantized",
+    "base_model:HuggingFaceTB/SmolVLM2-256M-Video-Instruct",
+    "base_model:finetune:HuggingFaceTB/SmolVLM2-256M-Video-Instruct",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1618652336,
+  "storage_human": "1.6 GB",
+  "context_length": null,
+  "base_model": "HuggingFaceTB/SmolVLM2-256M-Video-Instruct",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Free AI Image to Video Generator - Funy AI",
+      "url": "https://funy.ai/image-to-video-generator/",
+      "snippet": "Simply upload your image, and watch as our video AI brings it to life. This image to video capability is perfect for social media, …Read more"
+    },
+    {
+      "title": "Free AI Image to Video Generator - JoyPix AI",
+      "url": "https://www.joypix.ai/image-to-video/",
+      "snippet": "Choose from 40+ trending video effects to instantly create viral content. Try popular templates like AI Twerk Generator, AI Swap Hair …Read more"
+    }
+  ]
+}

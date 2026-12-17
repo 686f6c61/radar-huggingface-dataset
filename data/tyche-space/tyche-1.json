@@ -1,0 +1,93 @@
+{
+  "schema": 2,
+  "id": "tyche-space/tyche-1",
+  "slug": "tyche-space-tyche-1",
+  "author": "tyche-space",
+  "url": "https://huggingface.co/tyche-space/tyche-1",
+  "created_at": "2026-12-16T23:51:24.000Z",
+  "updated_at": "2026-12-17T01:53:25.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "inkling2_loop",
+    "image-text-to-text",
+    "astronomy",
+    "astrophysics",
+    "scientific-computing",
+    "planet-nine",
+    "trans-neptunian-objects",
+    "multiwavelength",
+    "nvfp4",
+    "sglang",
+    "retool",
+    "project-tyche",
+    "tyche-1",
+    "science",
+    "exoplanets",
+    "astropy",
+    "solar-system",
+    "tess",
+    "open-science",
+    "text-generation",
+    "conversational",
+    "en",
+    "base_model:thinkingmachines/Inkling-2-Mini",
+    "base_model:finetune:thinkingmachines/Inkling-2-Mini",
+    "doi:10.57967/hf/12508",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "8-bit",
+    "modelopt",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 26388646440,
+  "parameters_human": "26.39B",
+  "storage_bytes": 20191385756,
+  "storage_human": "20.2 GB",
+  "context_length": null,
+  "base_model": "thinkingmachines/Inkling-2-Mini",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Tyché — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Tych%C3%A9",
+      "snippet": "Fragment de fresque représentant la déesse grecque Tyche, découverte dans le péristyle d'une maison byzantine dans la ville de …Read more"
+    },
+    {
+      "title": "Tyche - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Tyche",
+      "snippet": "Tyche was still a figure in Constantinople, depicted on coins well into early Christian Rome. Matheson argues that the Tyche of …Read more"
+    },
+    {
+      "title": "Tyché de Constantinople — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Tych%C3%A9_de_Constantinople",
+      "snippet": "Notes et références (en) Cet article est partiellement ou en totalité issu de l’article de Wikipédia en anglais intitulé « Tyche of …Read more"
+    },
+    {
+      "title": "Tyché - Encyclopédie de l'Histoire du Monde",
+      "url": "https://www.worldhistory.org/trans/fr/1-15274/tyche/",
+      "snippet": "Nov 27, 2022 · Dans le théâtre grec antique, Tyche était souvent à l'origine de résultats inattendus - un désastre soudain ou un répit …Read more"
+    }
+  ]
+}

@@ -2,83 +2,81 @@
 
 ## Resumen
 
-Yunyun-Lora es un LoRA de personaje no oficial para Yunyun, el personaje de *KonoSuba: God's Blessing on This Wonderful World!*, desarrollado por el usuario abbuibuibui. El repositorio contiene en realidad dos linajes de modelos distintos: en la raíz se encuentran los pesos para la familia SDXL (entrenados sobre waiIllustriousSDXL v17) y en el subdirectorio `moss/` una variante entrenada sobre MOSS-Image Base. Ambos linajes no son intercambiables y requieren modelos base y recetas de prompt diferentes.
+Yunyun-Lora es un conjunto de adaptadores LoRA de personaje para modelos de difusion SDXL, entrenados por el usuario abbuibuibui para representar a Yunyun, personaje de la serie KonoSuba. El repositorio no contiene un modelo generativo completo, sino pesos LoRA que se aplican sobre bases concretas: la linea principal usa waiIllustriousSDXL v17, y el mismo repositorio incluye dos lineajes adicionales en subcarpetas, uno para AutismMix Pony y otro para MOSS-Image. El proposito es fijar la identidad visual del personaje (cabello castano largo, ojos castanos o rojos segun el lineaje, mechones laterales y cinta roja) y varios conjuntos de ropa mediante tokens de activacion.
 
-El modelo resuelve un problema acotado: la generación fiable y consistente de un personaje concreto en pipelines de difusión texto-a-imagen, incluyendo variantes de vestuario (traje de aventurera, uniforme de la Escuela Demoníaca Carmesí, ropa de gimnasio y ropa de estar por casa). Para el linaje SDXL se publican siete épocas formales (E1–E7), con E6 (`yunyun_rE6S1008-000006.safetensors`) como opción recomendada a fuerza 0.8. Para el linaje MOSS se publican diez épocas (E1–E10), con E9 (`moss/yunyun-000009.safetensors`) recomendada a fuerza 1.0.
+El entrenamiento se realizo sobre 60 imagenes fijas repartidas en cuatro carpetas de vestuario, con LoRA de dimension 32 y alpha 16 aplicado a UNet y text encoders, AdamW8bit, learning rate de 1e-4 en UNet y 5e-5 en text encoders, precision bf16 y buckets de 1024. Se publican siete epocas formales (E1-E7) para la linea WAI/Illustrious, con E6 como valor por defecto recomendado a fuerza 0.8.
 
-Es relevante ahora por dos motivos: la consolidación de la familia Illustrious como base estándar de anime en SDXL, y la aparición de MOSS-Image como una tercera línea de modelos de difusión con receta propia. El repositorio documenta ambos linajes por separado, con hashes SHA-256, evaluación horizontal pública y notas de entrenamiento, lo que facilita la reproducibilidad. El tamaño del repositorio es de 3.1 GB y acumula 122 descargas.
+Su relevancia es acotada: es un adaptador de personaje de nicho, con 310 descargas y sin likes en el momento de la consulta, orientado a generacion de imagenes anime con prompts especificos. No es un modelo de lenguaje ni un sistema multimodal de proposito general, y su uso esta sujeto a la licencia CreativeML OpenRAIL-M y a los derechos del personaje original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre modelos de difusión latente (SDXL/Illustrious en raíz; MOSS-Image en `moss/`) |
-| Parametros totales | no disponible (LoRA de rango 32, alpha 16, sobre UNet y text encoders) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de imagen texto-a-imagen) |
-| Tipos de cuantizacion | no disponible; pesos en bf16 durante el entrenamiento |
-| Idiomas soportados | en, zh |
-| Licencia | creativeml-openrail-m (pesos); personaje con derechos de sus titulares; uso fan no comercial |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre SDXL / Illustrious; dimension 32, alpha 16, aplicado a UNet y text encoders |
+| Parametros totales | No disponible (adaptador LoRA; el archivo E6 de AutismMix Pony pesa 456.582.692 bytes) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de difusion de imagenes) |
+| Tipos de cuantizacion | No disponible; pesos en safetensors, entrenados en bf16 |
+| Idiomas soportados | Ingles y chino (prompts y documentacion) |
+| Licencia | CreativeML OpenRAIL-M |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El linaje principal es un LoRA de personaje para SDXL, entrenado sobre waiIllustriousSDXL v17. La configuración declarada es dim 32 / alpha 16, aplicada tanto a la UNet como a los text encoders, con optimizador AdamW8bit, learning rate de 1e-4 en la UNet y 5e-5 en el text encoder, precisión bf16 y buckets de 1024. El dataset consta de 60 imágenes fijas repartidas en cuatro carpetas de vestuario; las captions comienzan con `yunyun_konosuba, <outfit>, …`, con `keep_tokens=2` y repeats=3. Se entrenaron siete épocas, con E6 y E7 derivadas de la reanudación `yunyun_rE6S1008`.
+El adaptador es un LoRA de rango 32 con alpha 16 insertado en las capas de atencion del UNet y de los text encoders de SDXL. La linea principal se entrena sobre waiIllustriousSDXL v17, un checkpoint de la familia Illustrious orientado a anime. Existen dos lineajes adicionales en subcarpetas: `autism_pony/`, entrenado sobre AutismMix Pony y renderizado con AutismMix Confetti, y `moss/`, para MOSS-Image. La model card advierte explicitamente de no mezclar bases, prompts ni negativos entre los tres lineajes.
 
-El segundo linaje, bajo `moss/`, se entrenó sobre MOSS-Image Base y sus imágenes de muestra se renderizaron sobre MOSS Cat Tower v2. No es SDXL: no debe cargarse sobre WAI Illustrious ni reutilizar la receta de prompt del linaje principal. Se publican diez épocas (`yunyun-000001` a `yunyun-000009`, más `moss/yunyun.safetensors` como E10, no recomendada). La receta de inferencia documentada para E9 es Euler, 50 pasos, CFG 3, shift 5, SLG skip 22/24/26 y lienzo de 1088×1456.
+El dataset consta de 60 imagenes fijas en cuatro carpetas de vestuario, con leyendas que comienzan por `yunyun_konosuba, <outfit>, ...`, `keep_tokens=2` y repeticiones 3. Se entrenaron 7 epocas; E6 y E7 provienen de una reanudacion desde `yunyun_rE6S1008`. La evaluacion se hizo con 10 escenas por peso (0.4, 0.6, 0.8 y 1.0) para E5, E6 y E7, concluyendo que E6 ofrece el mejor equilibrio a 0.8. Los tokens de activacion son `yunyun_konosuba` para identidad, `yunyun_konosuba_adventurer_outfit` (28 de 60 imagenes), `yunyun_konosuba_crimson_demon_school_outfit` (24 de 60) y tokens menores de gym y loungewear (5 y 3 imagenes).
 
 ## Capacidades
 
-- Generación de imágenes de un personaje concreto (Yunyun) con identidad consistente: pelo castaño largo, ojos marrones, mechones laterales y cinta roja en el pelo.
-- Control de vestuario mediante tokens específicos: `yunyun_konosuba_adventurer_outfit` (28/60 imágenes), `yunyun_konosuba_crimson_demon_school_outfit` (24/60), gimnasio (5/60) y ropa de estar por casa (3/60).
-- Composición de escenas variadas: retrato frontal, tres cuartos, perfil, cuerpo completo, fondo simple y fondo complejo, según la evaluación publicada.
-- Compatibilidad con prompts de estilo anime en la familia Illustrious (etiquetas tipo `masterpiece`, `best quality`, `absurdres`, `anime screencap`).
-- En el linaje MOSS, generación guiada por una frase descriptiva precedida del token `yunyun_konosuba.`, sin etiquetas de calidad al estilo WAI.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni modalidades de texto, audio o vídeo: es exclusivamente un adaptador de difusión texto-a-imagen.
+- Generacion de imagenes de personaje anime mediante difusion SDXL con el LoRA aplicado.
+- Fijacion de identidad visual de Yunyun: cabello castano largo, ojos castanos (o rojos en el lineaje Pony), mechones laterales y cinta roja.
+- Control de vestuario mediante tokens especificos: traje de aventurera, uniforme de la escuela de demonios carmesi, gym y ropa de estar por casa.
+- Compatibilidad con prompts en ingles y chino.
+- Soporte de pesos por fuerza de LoRA (0.4 a 1.0), con 0.8 recomendado en la linea WAI y 1.0 en la linea Pony.
+- No soporta tool calling, agentes, razonamiento multi-paso, vision de entrada ni audio: es un adaptador de difusion de imagenes.
 
 ## Casos de uso
 
-- Ilustración de fan art de personaje: cargar el LoRA E6 a fuerza 0.8 sobre waiIllustriousSDXL v17 y generar retratos o cuerpo completo con el token de identidad y el de vestuario de aventurera, que es el token más fuerte según la model card.
-- Series de ilustraciones consistentes para un proyecto narrativo: mantener el mismo LoRA, fuerza y semilla base para producir un conjunto de imágenes del personaje en distintas poses y escenarios, aprovechando la evaluación de escenas (retrato, tres cuartos, perfil, sentada) ya documentada.
-- Variantes de vestuario en un mismo lote: alternar entre el token de traje de aventurera y el de uniforme de la Escuela Demoníaca Carmesí para cubrir dos arcos visuales del personaje; el segundo requiere obligatoriamente su token alternativo.
-- Pruebas comparativas de épocas: usar la matriz de evaluación publicada (E5/E6/E7 a pesos 0.4, 0.6, 0.8 y 1.0 sobre 10 escenas) como punto de partida para seleccionar la época según el estilo deseado, en lugar de reentrenar.
-- Integración en un pipeline de generación por lotes con `diffusers`: al ser pesos safetensors compatibles con la librería, se pueden cargar como adaptadores LoRA y encadenar con el modelo base en scripts automatizados de renderizado.
-- Exploración del linaje MOSS: para usuarios que ya trabajan con MOSS-Image Base o MOSS Cat Tower v2, cargar `moss/yunyun-000009.safetensors` a fuerza 1.0 y usar la receta Euler/50 pasos/CFG 3/shift 5 para obtener el resultado recomendado por el autor.
-- Documentación y catalogación de adaptadores: el repositorio incluye hashes SHA-256 por época y notas de entrenamiento, lo que permite verificar integridad de pesos en un registro interno de adaptadores.
+- Ilustracion de fan art de KonoSuba: aplicar el LoRA a 0.8 sobre waiIllustriousSDXL v17 con el token `yunyun_konosuba` para obtener retratos consistentes del personaje en distintos encuadres.
+- Generacion de variantes de vestuario: combinar `yunyun_konosuba_adventurer_outfit` o `yunyun_konosuba_crimson_demon_school_outfit` para producir escenas con la indumentaria canonica, util en proyectos de fan comic o fichas de personaje.
+- Creacion de material para comunidades de rol o fan fiction: generar retratos y escenas de fondo nocturno con CFG 4.5, 28 pasos y CLIP skip 2, ajustando la fuerza del LoRA para equilibrar fidelidad y estilo.
+- Prototipado de personajes derivados: usar el LoRA como base para mezclas o para entrenar variantes con poses y expresiones adicionales, aprovechando los tokens de identidad ya establecidos.
+- Comparacion de lineajes artisticos: renderizar el mismo prompt sobre WAI/Illustrious, AutismMix Pony y MOSS-Image para evaluar diferencias de estilo, siempre sin mezclar prompts ni negativos entre lineajes.
+- Generacion de imagenes de referencia para datasets: producir un conjunto controlado de vistas (frontal, tres cuartos, perfil, cuerpo completo) que sirva como material de partida para anotacion o entrenamiento posterior.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks cuantitativos (FID, CLIP score, similitud de personaje) en la información disponible. La evaluación publicada es cualitativa y visual: siete épocas formales cribadas a fuerza 0.8 sobre rostro, traje de aventurera y token de escuela; E5–E7 entraron en una matriz de pesos con 10 escenas a 0.4/0.6/0.8/1.0. El autor concluye que E6 ofrece el mejor equilibrio general a 0.8 y que E7 queda cerca. Para el linaje MOSS, la recomendación de E9 a 1.0 se basa en muestras renderizadas sin retoque sobre Cat Tower v2 bf16.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica evaluacion es cualitativa: una comparativa horizontal de 10 escenas por peso (0.4, 0.6, 0.8 y 1.0) para E5, E6 y E7 en la linea WAI, con conclusion de que E6 a 0.8 ofrece el mejor equilibrio general y E7 queda cerca. No hay metricas numericas como FID, CLIP score ni similitud de identidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. Como referencia de la familia, un LoRA SDXL se suma al modelo base; el repositorio ocupa 3.1 GB en total y el archivo E9 del linaje MOSS pesa 148.785.304 bytes.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Ajuste en GPU de consumo: no confirmado en la documentación; depende del modelo base SDXL/Illustrious o MOSS-Image que se cargue, no del LoRA en sí.
-- Opciones de despliegue: la librería declarada es `diffusers`, por lo que la carga como adaptador LoRA es la vía documentada. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de difusión.
-- Latencia y throughput: no disponibles. La receta de inferencia documentada para el linaje MOSS es de 50 pasos con CFG 3 y SLG skip, y para el linaje SDXL de 28 pasos con CFG 4.5 y CLIP skip 2.
+- VRAM estimada para inferencia: no disponible de forma explicita. Al ser un LoRA sobre SDXL, la inferencia requiere cargar el checkpoint base SDXL completo (tipicamente 6-8 GB en fp16) mas el adaptador, que es de tamano reducido (el E6 de la linea Pony pesa unos 456 MB).
+- GPU recomendadas: no disponible en la informacion proporcionada. Por la naturaleza de SDXL, se espera que funcione en GPUs con al menos 8-12 GB de VRAM, pero el autor no publica requisitos.
+- Cabe en GPU consumer: no confirmado por el autor; no hay datos de pruebas en RTX 4090, 3090 u otras.
+- Opciones de despliegue: la libreria declarada es diffusers; tambien puede usarse en interfaces compatibles con SDXL y LoRA (por ejemplo, Automatic1111 o ComfyUI), aunque no se mencionan explicitamente en la model card.
+- Latencia y throughput: no disponibles. Los parametros de muestreo de ejemplo son Euler a, 28 pasos, CFG 4.5, CLIP skip 2, resolucion 832x1216 en la linea WAI, y Euler a, 24 pasos, CFG 6, CLIP skip 2 en la linea Pony.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada, por lo que la comparación cuantitativa no está disponible. Cualitativamente, el adaptador se posiciona frente a otros LoRA de personaje de la familia Illustrious por su documentación de épocas y evaluación pública, pero no se aportan cifras que permitan una comparación objetiva.
+| Modelo | Tipo | Base | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Yunyun-Lora (este) | LoRA de personaje | waiIllustriousSDXL v17, AutismMix Pony, MOSS-Image | No disponible (LoRA dim 32) | No aplica | CreativeML OpenRAIL-M | Hugging Face y ModelScope |
+| LoRA de personaje SDXL generico | LoRA de personaje | SDXL / Illustrious | No disponible | No aplica | Variable segun autor | Hugging Face, Civitai |
+| Checkpoint SDXL base | Modelo completo | SDXL | No disponible en la informacion | No aplica | CreativeML OpenRAIL-M | Hugging Face |
 
-| Modelo | Base | Épocas publicadas | Fuerza recomendada | Licencia | Datos de rendimiento |
-|---|---|---|---|---|---|
-| Yunyun-Lora (este) | waiIllustriousSDXL v17 / MOSS-Image Base | 7 (SDXL) + 10 (MOSS) | 0.8 (SDXL) / 1.0 (MOSS) | creativeml-openrail-m | Evaluación visual, sin métricas |
-| LoRA de personaje Illustrious genérico | Illustrious | no disponible | no disponible | variable | no disponible |
-| LoRA de personaje SDXL genérico | SDXL | no disponible | no disponible | variable | no disponible |
+No se dispone de datos comparativos de rendimiento ni de modelos alternativos concretos en la informacion proporcionada. La comparativa se limita a categoria y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Dos linajes incompatibles en el mismo repositorio: los archivos de la raíz son SDXL/Illustrious y los de `moss/` son MOSS-Image. Cargar unos sobre el modelo base del otro, o mezclar recetas de prompt, produce resultados incorrectos.
-- El token de uniforme de la Escuela Demoníaca Carmesí exige su token alternativo; el de gimnasio y el de ropa de estar por casa se entrenaron con muy pocas imágenes (5 y 3 de 60), por lo que su fiabilidad es menor.
-- El traje de aventurera es el token más fuerte; el resto de vestuarios puede requerir ajuste de fuerza o de prompt.
-- Riesgo de sobreajuste al estilo de la base: el LoRA está pensado para waiIllustriousSDXL / familia Illustrious y puede degradarse sobre otras bases SDXL.
-- En el linaje MOSS no deben usarse etiquetas tipo `score_9`, `masterpiece` ni la cadena de tags de WAI, ni apilar un LoRA de estilo.
-- Sesgos: no documentados por el autor; al ser un personaje de anime, puede heredar sesgos de representación del dataset base y del dataset de 60 imágenes.
-- Alucinación visual: no aplica el concepto de alucinación textual, pero sí existe riesgo de deriva de identidad del personaje fuera de la fuerza recomendada.
-- Licencia: CreativeML OpenRAIL-M para los pesos, con uso fan no comercial. Los derechos del personaje pertenecen a sus titulares; es una obra derivada no oficial.
-- Idioma: la model card está en inglés y chino; los prompts funcionan mejor en esos idiomas según los tags declarados.
+- Es un derivado no oficial de un personaje con derechos de autor; los derechos de Yunyun pertenecen a sus titulares y la model card indica uso fan no comercial.
+- La licencia CreativeML OpenRAIL-M impone restricciones de uso; conviene revisar sus clausulas antes de cualquier despliegue comercial.
+- El repositorio contiene tres lineajes con bases distintas (WAI/Illustrious, AutismMix Pony y MOSS-Image); mezclar bases, prompts o negativos entre ellos produce resultados incorrectos.
+- El token de traje de aventurera es el mas robusto; el uniforme de la escuela de demonios carmesi requiere el token alternativo y los conjuntos de gym y loungewear tienen muy pocas imagenes (5 y 3), por lo que su fidelidad sera menor.
+- El lineaje Pony se valido con cabello castano y ojos rojos, distinto del lineaje WAI (ojos castanos); hay que ajustar el prompt segun la base.
+- Riesgo de sobreajuste y de deriva de identidad fuera de las fuerzas recomendadas (0.8 en WAI, 1.0 en Pony).
+- No hay datos de sesgos, alucinacion ni evaluacion cuantitativa; la evaluacion es puramente visual y subjetiva.
+- El archivo `yunyun.safetensors` de la primera ronda no se publica; en la linea Pony, el archivo sin numero `yunyun.safetensors` corresponde a E7.
 
 ## Enlaces
 
@@ -86,5 +84,5 @@ No se dispone de datos de benchmarks ni de especificaciones de modelos comparabl
 - Dataset en Hugging Face: https://huggingface.co/datasets/abbuibuibui/Yunyun-Dataset
 - Modelo en ModelScope: https://www.modelscope.cn/models/abbuibuibui/Yunyun-Lora
 - Dataset en ModelScope: https://www.modelscope.cn/datasets/abbuibuibui/Yunyun-Dataset
-- Notas de evaluación horizontal: `evaluation/横向测评记录.md` (incluido en el repositorio)
-- README en chino: `README_zh.md` (incluido en el repositorio)
+- Notas de evaluacion: `evaluation/横向测评记录.md` (dentro del repositorio)
+- README en chino: `README_zh.md` (dentro del repositorio)

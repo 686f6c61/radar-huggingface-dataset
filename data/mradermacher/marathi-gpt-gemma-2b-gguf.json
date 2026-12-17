@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "mradermacher/marathi-gpt-gemma-2b-GGUF",
+  "slug": "mradermacher-marathi-gpt-gemma-2b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/marathi-gpt-gemma-2b-GGUF",
+  "created_at": "2024-12-30T13:48:54.000Z",
+  "updated_at": "2026-12-17T06:16:32.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "mr"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "mr",
+    "base_model:l3cube-pune/marathi-gpt-gemma-2b",
+    "base_model:quantized:l3cube-pune/marathi-gpt-gemma-2b",
+    "license:cc-by-4.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 63,
+  "trending_score": 0,
+  "parameters": 2506172416,
+  "parameters_human": "2.51B",
+  "storage_bytes": 23374920960,
+  "storage_human": "23.4 GB",
+  "context_length": 8192,
+  "base_model": "l3cube-pune/marathi-gpt-gemma-2b",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

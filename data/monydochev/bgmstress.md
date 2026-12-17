@@ -2,108 +2,107 @@
 
 ## Resumen
 
-bgmstress es un modelo neuronal de colocacion de acentos (stress marks) para bulgaro, desarrollado por monydochev y publicado en Hugging Face bajo licencia MIT. A diferencia de los enfoques clasicos basados en diccionario, este modelo decide la vocal acentuada de cada palabra a partir del contexto completo de la frase, lo que le permite resolver homografos que solo el contexto desambigua (por ejemplo, *ча̀са* frente a *часа̀*, o *Бо̀рис* frente a *Борѝс*) y palabras que no ha visto durante el entrenamiento. El modelo se distribuye en formato ONNX y esta disenado para ejecutarse en CPU convencional con onnxruntime, con una latencia declarada de aproximadamente 2 ms por frase en la variante pequena sobre un portatil.
+bgmstress es un modelo neuronal de etiquetado de tokens (token classification) especializado en marcar el acento prosódico de cada palabra en búlgaro a partir de la oración completa. Lo desarrolla monydochev como parte del proyecto Glas BG, una iniciativa de BRAIN++ y colaboradores para construir modelos abiertos y gratuitos de lengua búlgara orientados a lectura, escucha y habla.
 
-La tarea se formula como token-classification sobre las vocales de cada palabra: para cada palabra de dos o mas silabas el modelo asigna una probabilidad a cada vocal y marca la mas probable. Antes de la inferencia, un normalizador convierte numeros, fechas, horas, unidades y abreviaturas a palabras escritas (con acento fijo en las palabras que genera el propio normalizador), de modo que la salida es texto listo para lectura con acentos. La model card declara una precision del 99,2 % (modelo `small`) y del 99,3 % (modelo `large`) sobre un conjunto de frases bulgaras leidas no visto durante el entrenamiento.
+Su propuesta técnica es prescindir de diccionario: en lugar de consultar una base léxica, el modelo lee la oración entera y asigna a cada vocal de cada palabra una probabilidad de ser la tónica, resolviendo homógrafos que solo el contexto desambigua (ча̀са frente a часа̀). Se distribuye como un único archivo ONNX de 18 MB (`stress_small.onnx`) ejecutable con onnxruntime sobre CPU convencional, con un coste aproximado de 2 ms por oración en un portátil.
 
-El modelo es relevante para pipelines de sintesis de voz (TTS) en bulgaro, normalizacion de texto y herramientas linguisticas donde la colocacion manual de acentos es costosa. Se ofrece en tres tamanos (`small` de 18 MB, `base` de 100 MB y `large` de 240 MB), con un espacio de demostracion en el navegador y una integracion declarada en el proyecto bgmtts del mismo autor.
+La relevancia actual reside en que cubre una tarea de normalización de texto poco atendida en búlgaro y encaja como pieza previa en pipelines de síntesis de voz (TTS) y lectura automática, donde una marca de acento incorrecta degrada directamente la naturalidad del audio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo neuronal de token-classification; la model card no detalla la topologia interna) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (se distribuyen pesos ONNX por tamano: `small` 18 MB, `base` 100 MB, `large` 240 MB) |
-| Idiomas soportados | bulgaro (bg) |
+| Arquitectura | no disponible (modelo neuronal de etiquetado de tokens, exportado a ONNX) |
+| Parametros totales | no disponible (archivo `stress_small.onnx` de 18 MB) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (procesa la oración completa) |
+| Tipos de cuantizacion | no disponible (formato ONNX ya optimizado para CPU) |
+| Idiomas soportados | búlgaro (bg) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (`stress_small.onnx`, `stress_base.onnx`, `stress_large.onnx`) |
-| Tarea (pipeline) | token-classification |
-| Entrada | texto en bulgaro (frase completa) |
-| Salida | texto con marcas de acento; JSON por palabra con indice de vocal acentuada y probabilidades |
-| Estilos de marca | acento grave (U+0300, por defecto), acento agudo (U+0301), prefijo `+` |
-| Ejecucion | onnxruntime en CPU; tambien en navegador (demo en Hugging Face Spaces) |
-| Tamano del repositorio | 0,4 GB |
-| Descargas / likes | 0 descargas, 2 likes |
+| Formato de pesos | ONNX (`stress_small.onnx`) |
+| Libreria | onnx / onnxruntime |
+| Pipeline | token-classification |
+| Tamano del repositorio | 0.0 GB (según metadatos de Hugging Face) |
+| Descargas | 0 |
+| Likes | 3 |
+| Fecha de creacion | 2026-11-30 |
+| Ultima actualizacion | 2026-12-05 |
 
 ## Arquitectura y entrenamiento
 
-La model card no especifica la topologia concreta del modelo (tipo de transformer, numero de capas, dimensiones ocultas ni numero de parametros). Lo que si describe es el planteamiento funcional: el modelo recibe la frase completa y, ademas, procesa cada palabra letra a letra, de modo que la representacion combina informacion local (las letras de la palabra) con informacion contextual (las palabras vecinas). Sobre esa representacion se realiza una clasificacion a nivel de vocal: para cada palabra de dos o mas silabas se emite una distribucion de probabilidad sobre sus vocales y se selecciona la de mayor probabilidad. El metodo `analyze()` expone esas probabilidades por vocal, lo que permite auditar la decision del modelo.
+La model card no detalla la arquitectura interna, el número de capas, la dimensión de los embeddings ni el volumen o composición del corpus de entrenamiento. Lo que sí documenta es el comportamiento funcional: el modelo recibe la oración completa y procesa además cada palabra carácter a carácter, de modo que el contexto vecino participa en la decisión entre formas homógrafas con distinto acento. Para cada palabra de dos o más sílabas emite una distribución de probabilidad sobre sus vocales, y la vocal más probable recibe la marca.
 
-El pipeline incluye una etapa de normalizacion de texto previa a la inferencia que convierte numeros, fechas, horas, unidades y abreviaturas a su forma hablada en palabras; las palabras generadas por el normalizador llevan acento fijo y se marcan con `source: fixed`. Las marcas introducidas por el usuario (mediante `+` antes de la vocal o un acento tras ella) tienen prioridad y no se modifican (`source: yours`). No se detallan en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. El autor indica que el entrenamiento se realizo en BRAIN++, la fabrica de IA bulgara integrada en la red de fabricas de IA de EuroHPC.
+El pipeline incluye una etapa de normalización previa que convierte números, fechas, horas, unidades y abreviaturas a su forma hablada (por ejemplo, «15 март 2027 г.» se expande a «петна̀йсти март две хѝляди два̀йсет и сѐдма годѝна»), con acentos fijos para las palabras generadas por el normalizador. La versión 0.2.2, publicada el 2026-12-05, eliminó los modelos de tamaño medio y grande y conservó únicamente el pequeño (18 MB), porque según el autor el pequeño generaliza mejor sobre texto nuevo. No se menciona en la información disponible el uso de RLHF, DPO ni técnicas de decodificación especulativa.
 
 ## Capacidades
 
-- Colocacion automatica de acento en palabras bulgaras a partir del contexto de la frase completa, sin diccionario.
-- Resolucion de homografos dependientes de contexto (por ejemplo, *ча̀са* / *часа̀*, *Бо̀рис* / *Борѝс*).
-- Acentuacion de palabras no vistas durante el entrenamiento.
-- Normalizacion de texto: expansion de numeros, fechas, horas, unidades y abreviaturas a palabras (incluye telefonos por grupos, simbolos como `= # @`, y tratamiento de `+` como signo de acento ante vocal o como "plus" en otro caso).
-- Tres estilos de salida: acento grave (por defecto), acento agudo y prefijo `+`.
-- Salida analitica por palabra: indice de la vocal acentuada, origen de la marca (`model`, `yours`, `fixed`) y probabilidades por vocal.
-- Respeto de las marcas manuales del usuario.
-- Ejecucion en CPU con onnxruntime y en navegador; soporte offline mediante `model_dir`.
-- Interfaz de linea de comandos (`bgmstress`) y API de Python (`from bgmstress import Stress`).
-- No se mencionan capacidades de generacion de texto, razonamiento general, codigo, matematicas, vision, audio, tool calling ni comportamiento agentico.
+- Asignación de acento prosódico a cada palabra de dos o más sílabas en búlgaro, considerando la oración completa.
+- Desambiguación de homógrafos dependientes de contexto (ча̀са / часа̀, Бо̀рис / Борѝс).
+- Normalización de texto previa: números, fechas, horas, unidades, abreviaturas de direcciones, importes con céntimos, números de teléfono por grupos y símbolos (`=`, `#`, `@`).
+- Tres estilos de marca de acento: acento grave (U+0300, por defecto), acento agudo (U+0301) y signo `+` delante de la vocal tónica.
+- Respeto de marcas introducidas por el usuario: una palabra ya marcada con `+` o con acento no se modifica.
+- Salida estructurada por palabra mediante `analyze()`, con índice de la vocal tónica, origen de la marca (`model`, `yours`, `fixed`) y probabilidades por vocal.
+- Ejecución íntegra en CPU con onnxruntime, sin GPU ni diccionario externo.
+- Funcionamiento offline una vez descargado el repositorio, indicando la ruta local del modelo.
+- Interfaz de línea de comandos (`bgmstress`) y API de Python (`from bgmstress import Stress`).
+- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling ni agentes.
 
 ## Casos de uso
 
-- Sintesis de voz en bulgaro (TTS): el modelo inserta las marcas de acento antes de pasar el texto al sintetizador, lo que permite una pronunciacion correcta de homografos y palabras poco frecuentes; el autor lo integra en su proyecto bgmtts.
-- Normalizacion de texto para lectura automatica: conversion de fechas, horas, importes, telefonos y unidades a palabras acentuadas, adecuada para sistemas de lectura de documentos o locucion automatica.
-- Herramientas de apoyo a la edicion y correccion en bulgaro: generacion de texto acentuado para materiales didacticos, libros de texto o subtitulos, con la posibilidad de que el editor sobrescriba marcas concretas.
-- Procesamiento por lotes en servidores sin GPU: al ejecutarse en CPU con onnxruntime y una latencia declarada de unos 2 ms por frase en la variante `small`, encaja en pipelines de alto volumen donde no se dispone de aceleradores.
-- Aplicaciones web en el navegador: el modelo ONNX `small` (18 MB) puede ejecutarse en el cliente, como demuestra el Space del autor, lo que permite acentuar texto sin enviar datos a un servidor.
-- Preprocesado para otros sistemas de PLN en bulgaro: la salida por palabra con probabilidades por vocal puede usarse como caracteristica en correctores ortograficos, sistemas de transliteracion o analisis morfologico.
-- Investigacion linguistica sobre el acento en bulgaro: el desglose de probabilidades por vocal y el origen de cada marca facilitan el analisis de casos ambiguos y la comparacion entre los tres tamanos del modelo.
+- Síntesis de voz en búlgaro (TTS): el modelo actúa como etapa de preprocesado antes del sintetizador para colocar la marca de acento en cada palabra; el propio autor lo integra en bgmtts. Es adecuado porque resuelve el acento léxico y contextual con 99,2 % de acierto por palabra en su conjunto de evaluación.
+- Lectura automática de documentos: al normalizar números, fechas, horas y abreviaturas a su forma hablada y añadir el acento, permite generar guiones de locución para noticias, informes o avisos.
+- Accesibilidad y lectores de pantalla: la salida acentuada puede alimentar un motor de voz para usuarios con discapacidad visual que consumen texto búlgaro en pantalla.
+- Corrección y enriquecimiento de corpus: `analyze()` devuelve las probabilidades por vocal, lo que permite filtrar palabras de baja confianza y priorizar su revisión manual en la construcción de diccionarios o datasets anotados.
+- Transcripción y subtitulado: en la fase de postprocesado de ASR, aplicar el acento a la transcripción mejora la legibilidad y prepara el texto para una relectura sintética.
+- Integración en herramientas de edición de texto búlgaro: un corrector o editor puede marcar automáticamente las palabras ambiguas y dejar que el usuario fije el acento con `+`, respetando siempre la marca manual.
+- Procesado por lotes en servidores sin GPU: con 2 ms por oración en CPU, es viable acentuar grandes volúmenes de texto en infraestructura convencional sin coste de acelerador.
 
 ## Benchmarks y rendimiento
 
-| Metrica | `small` | `base` | `large` |
-|---|---|---|---|
-| Precision de vocal acentuada correcta (conjunto de frases leidas no visto) | 99,2 % | no disponible | 99,3 % |
-| Tamano del fichero ONNX | 18 MB | 100 MB | 240 MB |
-| Latencia declarada | ~2 ms por frase (portatil) | no disponible | no disponible |
+| Metrica | Valor | Conjunto |
+|---|---|---|
+| Precision por palabra (solo modelo) | 99,2 % | Conjunto retenido de oraciones búlgaras leídas |
+| Latencia | ~2 ms por oración | Modelo pequeño, CPU de portátil con onnxruntime |
 
-No se han publicado en la informacion disponible resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros); el unico dato de evaluacion es la precision de acentuacion sobre el conjunto retenido indicado por el autor.
+No se han publicado resultados de benchmarks comparativos (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: el modelo esta disenado para onnxruntime sobre CPU convencional; la variante `small` ocupa 18 MB en disco y se declara en torno a 2 ms por frase en un portatil.
-- VRAM: no aplica para ejecucion en CPU; no se proporcionan estimaciones de VRAM para GPU.
-- GPU recomendadas: no disponibles; el autor no documenta despliegue en GPU.
-- GPU de consumo: no se indica soporte ni requisitos; el enfasis esta en CPU y navegador.
-- Despliegue: paquete Python instalable desde la wheel del repositorio, CLI `bgmstress`, API `Stress` con seleccion de tamano (`small`, `base`, `large`) y modo offline con `model_dir`; ejecucion en navegador mediante ONNX.
-- No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Throughput y latencia: solo se documenta la latencia aproximada de la variante `small` (~2 ms por frase); no hay datos de throughput ni de latencia para `base` y `large`.
+- VRAM: no aplica; el modelo está pensado para ejecutarse en CPU mediante onnxruntime.
+- Tamaño en disco: 18 MB para `stress_small.onnx`.
+- GPU recomendadas: no se requiere GPU; no se documentan requisitos para aceleración.
+- Cabe en cualquier equipo convencional, incluidos portátiles y entornos sin acelerador.
+- Opciones de despliegue: onnxruntime (CPU), paquete Python `bgmstress` instalable desde el wheel publicado en el repositorio, uso por línea de comandos y demo en navegador en Hugging Face Spaces.
+- Latencia estimada: aproximadamente 2 ms por oración con el modelo pequeño en un portátil.
+- Throughput: no disponible de forma explícita; a partir de la latencia indicada, del orden de varios cientos de oraciones por segundo en CPU en condiciones ideales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idioma | Enfoque | Licencia | Disponibilidad |
+| Modelo | Tarea | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| bgmstress (monydochev) | token-classification neuronal en ONNX | bulgaro | Acento por contexto, sin diccionario; tres tamanos (18/100/240 MB) | MIT | Hugging Face, wheel de Python, demo en Spaces |
-| Acentuadores basados en diccionario | reglas + lexico | bulgaro y otras lenguas eslavas | Consulta de lexico; falla en homografos y palabras desconocidas | variable | variable |
-| bgmtts (monydochev) | sistema TTS | bulgaro | Sintesis de voz que integra el acentuador `small` | no disponible en la informacion proporcionada | Hugging Face |
+| bgmstress (small) | Acento léxico en búlgaro | no disponible (ONNX de 18 MB) | no disponible | MIT | Hugging Face, wheel Python, demo web |
+| bgmtts | Síntesis de voz en búlgaro | no disponible | no disponible | no disponible | Hugging Face |
+| Diccionarios de acento búlgaro (aproximaciones basadas en léxico) | Acento léxico | no aplica | no aplica | variable | fuentes diversas |
 
-No se dispone en la informacion proporcionada de datos de rendimiento ni de especificaciones de modelos alternativos comparables de la misma categoria, por lo que la comparacion cuantitativa no esta disponible.
+No se dispone en la información proporcionada de modelos comparables de la misma categoría con datos de parámetros, contexto o rendimiento que permitan una comparación cuantitativa. La ventaja diferencial documentada frente a enfoques de diccionario es la resolución de homógrafos por contexto y la cobertura de palabras no vistas.
 
 ## Limitaciones y advertencias
 
-- Nombres propios raros y palabras cuyo acento depende de informacion externa a la frase pueden acentuarse de forma incorrecta; el autor recomienda marcarlas manualmente con `+`.
+- Nombres propios raros y palabras cuyo acento depende de información externa a la oración pueden marcarse de forma incorrecta; el autor recomienda fijarlos manualmente con `+`.
 - Las palabras en alfabeto latino se dejan sin marca de acento.
-- Las palabras de una sola silaba no reciben marca.
-- El modelo solo cubre el bulgaro; no hay soporte multilingue declarado.
-- No se detallan sesgos conocidos, tasas de alucinacion (la tarea es de clasificacion, no generativa) ni evaluaciones de robustez fuera del conjunto retenido.
-- La licencia MIT permite uso comercial, pero el usuario debe verificar las dependencias del paquete y el normalizador incluido.
-- El repositorio registra 0 descargas y 2 likes en el momento de la consulta, lo que indica una adopcion muy limitada y poca validacion externa.
-- No se documentan la arquitectura interna, el volumen de entrenamiento ni el proceso de evaluacion, lo que dificulta la reproducibilidad.
-- La fecha de creacion del repositorio indicada en los metadatos (2026-11-30) debe tomarse con cautela.
+- Las palabras monosílabas no reciben marca.
+- El estilo `plus` omite la marca en palabras de una sola sílaba.
+- Solo se soporta búlgaro; no hay capacidades multilingües documentadas.
+- El modelo se limita a la tarea de acentuación y normalización: no genera texto ni responde preguntas.
+- La licencia MIT permite uso comercial, pero no se documentan garantías de precisión en dominios especializados (terminología técnica, nombres extranjeros).
+- Los modelos de tamaño medio y grande fueron retirados en la versión 0.2.2; no hay alternativa de mayor capacidad en el repositorio.
+- El repositorio registra 0 descargas y 3 likes en el momento de la consulta, lo que indica una adopción todavía muy limitada y poca validación externa.
+- No se han publicado detalles de sesgos, composición del dataset de entrenamiento ni evaluaciones por subconjunto (dominio, longitud de oración, palabras desconocidas).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/monydochev/bgmstress
-- Demo en el navegador: https://huggingface.co/spaces/monydochev/bgmstress-demo
-- Proyecto bgmtts (TTS en bulgaro que integra el modelo): https://huggingface.co/monydochev/bgmtts
-- BRAIN++ (fabrica de IA bulgara, infraestructura de entrenamiento): https://brainplusplus.bg/
-- EuroHPC AI Factories: https://eurohpc-ju.europa.eu/ai-factories_en
-- Instalacion de la wheel: https://huggingface.co/monydochev/bgmstress/resolve/main/bgmstress-0.2.0-py3-none-any.whl
+- Demo en navegador: https://huggingface.co/spaces/monydochev/bgmstress-demo
+- Proyecto Glas BG: https://brainplusplus.bg/bg/glas-bg/
+- Modelo relacionado bgmtts: https://huggingface.co/monydochev/bgmtts
+- Wheel de instalación: https://huggingface.co/monydochev/bgmstress/resolve/main/bgmstress-0.2.2-py3-none-any.whl

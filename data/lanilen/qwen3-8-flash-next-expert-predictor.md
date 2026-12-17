@@ -2,89 +2,82 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-Expert-Predictor no es un modelo de lenguaje, sino un componente auxiliar de inferencia desarrollado por el usuario Lanilen para el modelo Qwen/Qwen3.8-Flash-Next. Se trata de un predictor de enrutamiento de expertos diseñado específicamente para el fork de llama.cpp denominado Polaris, que implementa una caché de expertos en VRAM con respaldo en RAM del sistema. Su función es anticipar qué expertos de la mezcla (MoE) serán seleccionados por los próximos tokens, de modo que el motor pueda precargar en la GPU los expertos más probables y reducir los accesos a CPU.
+Qwen3.8-Flash-Next-Expert-Predictor no es un modelo de lenguaje, sino un fichero auxiliar de 47,5 MiB (float32) desarrollado por Lanilen para el motor de inferencia llama.cpp en su fork Polaris. Su funcion es predecir, a partir del estado oculto y de mapas de conteo de selecciones previas, que expertos de la arquitectura MoE de Qwen3.8-Flash-Next se van a activar en los proximos 128 y 512 tokens, de modo que la cache "hot spare" pueda precargar en VRAM los expertos mas probables.
 
-El archivo pesa 36 MB (predictor principal) y está almacenado en formato GGUF con extensión `.moepred` para evitar que herramientas genéricas intenten ejecutarlo como modelo. El modelo objetivo, Qwen3.8-Flash-Next, emplea una arquitectura con 48 capas y 512 expertos enrutados, de los cuales se activan 10 por token. El predictor se ejecuta cada 16 tokens generados y al inicio de cada respuesta, y produce estimaciones de frecuencia de uso por capa y experto para horizontes de 128 y 512 tokens.
+El modelo objetivo, Qwen3.8-Flash-Next (arquitectura `qwen4exp`), tiene 48 capas y 512 expertos enrutados con 10 activos por token. Cuando la GPU no puede alojar todos los expertos, el fork los mantiene en RAM del sistema y calcula en CPU los que faltan en VRAM; cada fallo de cache cuesta tiempo de CPU. El predictor reduce esos fallos ordenando los expertos por frecuencia esperada de uso en lugar de por frecuencia reciente.
 
-La relevancia de esta pieza radica en que permite ejecutar modelos MoE de gran tamaño en hardware con VRAM limitada, como una AMD Radeon AI PRO R9700 de 32 GB, manteniendo parte de los expertos en RAM y cacheando dinámicamente los más probables en GPU. Sin este predictor, la caché solo puede ordenar expertos por frecuencia histórica reciente, lo que resulta menos eficiente.
+Es relevante porque permite ejecutar modelos MoE de gran tamano en GPUs de gama profesional (por ejemplo, una Radeon AI PRO R9700 de 32 GB) con una fraccion de los expertos en VRAM, a cambio de una latencia de prediccion de 3,2 ms en GPU. La version 4 (2026-12-03) usa la arquitectura `moe_predictor.version 2` y solo funciona con builds del fork Polaris posteriores a esa fecha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MLP de 2 capas (5133 → 512 → 128, GELU) con cabezas de bajo rango por horizonte |
-| Parametros totales | no disponible (peso del archivo: 36 MB en float32 para el predictor principal; 31 MB para el predictor de inicio) |
-| Parametros activos | no aplica (no es un modelo MoE, es un predictor auxiliar) |
-| Longitud de contexto | no aplica (opera sobre estados ocultos y mapas de conteo, no sobre texto) |
-| Tipos de cuantizacion | no disponible (los archivos se distribuyen en float32) |
-| Idiomas soportados | no disponible (no procesa lenguaje natural directamente) |
+| Arquitectura | MLP de 2 capas (768 → 128, GELU) con una cabeza por horizonte; `moe_predictor.version 2` |
+| Parametros totales | no disponible (47,5 MiB en float32 para el predictor principal; 36,4 MiB para el predictor de inicio opcional) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (depende del modelo objetivo; el ejemplo de uso emplea `-c 65536`) |
+| Tipos de cuantizacion | no disponible (los ficheros se distribuyen en float32) |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF con extensión `.moepred` (arquitectura `moe-predictor`, versión 1) |
+| Formato de pesos | GGUF con `general.architecture = moe-predictor` (version 2), extension `.moepred` |
 
 ## Arquitectura y entrenamiento
 
-El predictor es una red MLP de dos capas con activación GELU que transforma una entrada de 5133 dimensiones en una representación de 128 dimensiones, seguida de una cabeza de bajo rango por cada horizonte de predicción. La entrada combina el estado oculto del modelo objetivo en el token más reciente (media de los flujos de hiperconexión que entran en las capas 16 y 32, 2 × 2560 floats), nueve mapas de conteo de selecciones previas con distintos decaimientos (vidas medias de 64 y 512 tokens, conversación completa, prompt del turno actual, respuesta anterior, respuesta en curso con vidas medias de 32 y 8, y un prior fijo) y la posición dentro de la respuesta (13 buckets de 0 a 1024 tokens). La salida es un softmax sobre los 512 expertos de cada capa, produciendo una predicción de frecuencia de selección para los próximos 128 y 512 tokens.
+El predictor lee tres grupos de entradas: el estado oculto del modelo en el token mas reciente (media de los flujos de hyper-connection que entran en las capas 16 y 32, 2 × 2560 floats); nueve mapas de conteo de selecciones acumuladas (decaimiento con semividas 64 y 512, conversacion, prompt del turno actual, respuesta anterior, respuesta en curso completa y con semividas 32 y 8, y un prior fijo), representados en base dual (`log(p + 1e-4)` y `sqrt(p)`); y estadisticas resumen de esos mapas (masa logaritmica de tokens, flags de no vacio, entropia normalizada por mapa y 8 solapamientos de Bhattacharyya por pares), ademas de una proyeccion compartida de rango 64 sobre `[live64, turn, prev_answer, answer8]` y 13 cubos de posicion (0 a 1024 tokens).
 
-El entrenamiento se realizó sobre el enrutamiento real del modelo Qwen3.8-Flash-Next en su cuantización `UD-Q4_K_XL` de Unsloth, con verificación sobre `UD-Q6_K_XL`. Los scripts de entrenamiento están disponibles en el repositorio del fork (`tools/moe-predictor`), lo que permite reentrenar el predictor para otros modelos o cuantizaciones. Una predicción tarda aproximadamente 2 ms en un núcleo de CPU. El predictor se ejecuta por defecto con 4 hilos en CPU, configurable mediante `LLAMA_MOE_PREDICTOR_THREADS` o `--moe-cache-predictor-device`.
+La salida son logits por capa y experto: un sesgo, pesos dinamicos condicionados por la entrada `(w[b] + dw(z))` sobre los 18 canales de conteo en base dual y una proyeccion de rango 128 de la salida del MLP. Un softmax sobre los 512 expertos de cada capa produce la prediccion. El predictor se ejecuta cada 16 tokens generados y al inicio de cada respuesta. Se entreno sobre el enrutamiento de la cuantizacion `UD-Q4_K_XL` de `unsloth/Qwen3.8-Flash-Next-GGUF` y se verifico sobre `UD-Q6_K_XL`. El predictor de inicio opcional alcanza un 85,2 % offline frente al 84,5 % de la version 3.
 
 ## Capacidades
 
-- Predicción de enrutamiento de expertos: estima qué expertos de las 48 capas serán seleccionados por los próximos 128 y 512 tokens, con una latencia de aproximadamente 2 ms por predicción en un núcleo de CPU.
-- Integración con caché de expertos en VRAM: permite al fork Polaris de llama.cpp priorizar la carga de expertos en la GPU según la predicción, reduciendo los accesos a CPU.
-- Ejecución periódica: se activa cada 16 tokens generados y al inicio de cada respuesta, con un límite configurable de tokens de respuesta (`--moe-cache-predictor-answer-cap`).
-- Predictor de inicio opcional: `flashnext-start-v3.moepred` predice a partir del texto del turno antes de ejecutar el prompt, permitiendo solapar cargas con el procesamiento del prompt (aunque el autor reporta que resultó más lento en la R9700).
-- Verificación de integridad: incluye vectores de prueba (`checks/pred-v3.vec`, `checks/start-v3.vec`) para validar que el archivo carga y computa correctamente mediante `llama-moe-predictor-check`.
-- No genera texto, no soporta tool calling, no razona, no procesa visión ni audio, y no puede ser ajustado ni fusionado con otros modelos.
+- Prediccion de enrutamiento de expertos por capa para horizontes de 128 y 512 tokens.
+- Estimacion de frecuencia esperada de seleccion de cada uno de los 512 expertos en cada una de las 48 capas.
+- Funcionamiento en GPU (3,2 ms por prediccion) o en CPU (3,8 ms en un 14600KF, 5,2 ms en un Threadripper 1920X).
+- Predictor de inicio opcional que predice a partir del texto del turno y los conteos previos antes de ejecutar el prompt.
+- Integracion con el modo `hot-spare` del fork Polaris de llama.cpp mediante `--moe-cache-predictor`.
+- No genera texto, no admite chat, no se puede fusionar ni afinar, y no funciona con llama.cpp upstream, Ollama, LM Studio ni con otros modelos Qwen MoE.
 
 ## Casos de uso
 
-- Ejecución de Qwen3.8-Flash-Next en GPU con VRAM limitada: el predictor permite mantener los expertos menos usados en RAM y cachear dinámicamente en VRAM los más probables, haciendo viable el modelo en tarjetas de 32 GB como la AMD Radeon AI PRO R9700.
-- Reducción de latencia en inferencia MoE con offloading: al anticipar qué expertos se necesitarán, la caché puede precargarlos antes de que el token los requiera, disminuyendo las penalizaciones por acceso a CPU.
-- Despliegue en estaciones de trabajo con un solo usuario: el setup documentado asume una conversación a la vez (`-np 1`), adecuado para entornos de desarrollo o investigación individual.
-- Investigación sobre enrutamiento en modelos MoE: los scripts de entrenamiento y las métricas publicadas permiten estudiar patrones de selección de expertos y entrenar predictores para otras arquitecturas.
-- Optimización de pipelines de generación larga: con horizontes de predicción de 512 tokens y un cap de respuesta configurable, el predictor es útil en tareas de generación extensa donde la caché puede amortizar sus actualizaciones.
-- Validación de integración en el fork Polaris: los vectores de prueba permiten verificar que el entorno de ejecución carga y computa el predictor correctamente antes de desplegarlo en producción.
-- Reentrenamiento para otras cuantizaciones: el mismo archivo funciona con `UD-Q6_K_XL` ajustando `--moe-cache-budget 20 --moe-cache-predictor-answer-cap 125`, y los scripts permiten generar predictores para otros modelos.
+- Inferencia de Qwen3.8-Flash-Next en GPU con VRAM limitada: el predictor permite que la cache hot spare precargue los expertos mas probables para los proximos 128 y 512 tokens, reduciendo los fallos de cache que se calculan en CPU.
+- Despliegue en estaciones de trabajo con GPU profesional de 32 GB (por ejemplo, Radeon AI PRO R9700) y CPU multinucleo: el ejemplo de la model card usa `--moe-cache-mib 20900` y `--moe-cache-budget 10` con `UD-Q4_K_XL`, y `--moe-cache-budget 20` con `UD-Q6_K_XL`.
+- Servicio de un unico usuario o conversacion (`-np 1`) con contexto de 65 536 tokens: el predictor se ejecuta cada 16 tokens y al inicio de cada respuesta, por lo que el coste de prediccion es despreciable frente a la generacion.
+- Ajuste de presupuesto de VRAM en produccion: variando `--moe-cache-budget` y `--moe-cache-mib` se tradea memoria de GPU por tasa de acierto de cache, y el predictor mejora la ordenacion frente a la frecuencia reciente.
+- Evaluacion comparativa de estrategias de offloading: los vectores de prueba `checks/pred-v4.vec` y `checks/start-v4.vec` permiten validar que la implementacion en C++ reproduce las salidas de los modelos PyTorch originales.
+- Experimentacion con decodificacion especulativa: el ejemplo de la model card combina el predictor con `--spec-type draft-mtp` y un modelo borrador `mtp-Qwen3.8-Flash-Next-Q8_0.gguf` en la misma GPU.
 
 ## Benchmarks y rendimiento
 
-La model card menciona resultados offline sobre conversaciones retenidas (cada quinta conversación de cada fuente, 6.828 respuestas) y una métrica de hit rate, pero el texto proporcionado se interrumpe antes de incluir los valores numéricos. No se han publicado resultados completos de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. Los unicos datos de rendimiento son los tiempos de prediccion (3,2 ms en GPU, 3,8 ms en CPU 14600KF, 5,2 ms en CPU Threadripper 1920X) y la tasa de acierto offline del predictor de inicio (85,2 % en la version 4 frente a 84,5 % en la version 3).
 
 ## Requisitos de hardware
 
-- VRAM estimada para el predictor: despreciable (36 MB en float32 para el predictor principal; 31 MB para el de inicio).
-- VRAM estimada para el modelo objetivo: el setup documentado usa `--moe-cache-mib 20900` (aproximadamente 20,4 GB de caché de expertos en VRAM) sobre una GPU de 32 GB.
-- GPU recomendadas: AMD Radeon AI PRO R9700 (32 GB) es la plataforma de referencia documentada; no se proporcionan datos para A100, H100 o RTX 4090.
-- Cabe en GPU de consumo: no disponible (el setup de referencia emplea una GPU profesional de 32 GB; no se documentan configuraciones con GPUs de consumo).
-- Opciones de despliegue: exclusivamente el fork Polaris de llama.cpp (rama `polaris`), mediante `llama-server` con las flags `--moe-cache-mode hot-spare`, `--moe-cache-predictor`, entre otras. No funciona con llama.cpp upstream, Ollama, LM Studio ni otros motores.
-- Latencia del predictor: aproximadamente 2 ms por predicción en un núcleo de CPU, con 4 hilos por defecto.
-- Throughput del modelo objetivo: no disponible.
-- Almacenamiento: el modelo objetivo se distribuye en 4 archivos GGUF (`-00001-of-00004.gguf`), y se recomienda `--load-mode mmap+mlock`.
+- VRAM del predictor: 47,5 MiB para el predictor principal y 36,4 MiB para el de inicio, ambos en float32; se puede ejecutar en GPU (`--moe-cache-predictor-device`) o en CPU (4 hilos por defecto, configurable con `LLAMA_MOE_PREDICTOR_THREADS`).
+- VRAM del modelo objetivo: depende de la cuantizacion y del presupuesto de cache; el ejemplo de la model card reserva 20 900 MiB (`--moe-cache-mib 20900`) en una GPU de 32 GB.
+- GPU recomendadas: el ejemplo validado usa una AMD Radeon AI PRO R9700 (32 GB) con backend Vulkan; no se han publicado pruebas en A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: no disponible; el modelo objetivo con 512 expertos y 48 capas no cabe completo en GPUs de consumo, y el predictor solo ocupa decenas de MiB.
+- Opciones de despliegue: exclusivamente el fork Polaris de llama.cpp (rama `polaris`, build del 2026-12-03 o posterior) mediante `llama-server` con `--moe-cache-mode hot-spare`, `--moe-cache-predictor` y, opcionalmente, `--moe-cache-predictor-start`. No funciona con llama.cpp upstream, Ollama, LM Studio ni TGI.
+- Latencia y throughput: la prediccion cuesta 3,2 ms en GPU; no se han publicado cifras de throughput de generacion.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada predictores de enrutamiento de expertos comparables para arquitecturas MoE en llama.cpp.
+No disponible. No se conocen predictores de enrutamiento de expertos comparables en la informacion proporcionada. Como referencia, la version 3 del mismo predictor queda en el historial del repositorio y el predictor de inicio de la version 4 mejora su tasa de acierto offline (85,2 % frente a 84,5 %).
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no puede ejecutarse de forma autónoma, no admite chat, no puede fusionarse ni ajustarse.
-- Compatibilidad restringida: solo funciona con el fork Polaris de llama.cpp (rama `polaris`) en modo hot spare; no funciona con llama.cpp upstream, Ollama, LM Studio ni otros motores.
-- Especificidad total al modelo: solo funciona con Qwen3.8-Flash-Next; no es compatible con otros modelos, incluidos otros MoE de Qwen.
-- Dependencia de cuantización: entrenado sobre `UD-Q4_K_XL` y verificado sobre `UD-Q6_K_XL`; otras cuantizaciones requieren reentrenamiento o ajuste de parámetros.
-- Asunción de una sola conversación: el setup documentado usa `-np 1`, por lo que no está validado para cargas concurrentes.
-- Predictor de inicio más lento: el autor reporta que `flashnext-start-v3.moepred` midió más lento en la R9700, por lo que recomienda omitirlo salvo que se mida una ganancia.
-- Licencia MIT: permite uso comercial, pero el modelo objetivo Qwen3.8-Flash-Next tiene su propia licencia que debe verificarse por separado.
-- Sin datos de sesgos ni alucinación: al no generar texto, no aplican sesgos lingüísticos, pero la precisión de la predicción afecta al rendimiento del sistema y no se han publicado métricas completas de hit rate en la información disponible.
-- Repositorio sin descargas ni likes: 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación comunitaria independiente.
+- No es un modelo de lenguaje: no genera texto, no se puede ejecutar por si solo, ni chatear, fusionar o afinar con el.
+- Solo funciona con el fork Polaris de llama.cpp (rama `polaris`, build del 2026-12-03 o posterior) y con el modelo Qwen3.8-Flash-Next; no funciona con otros modelos Qwen MoE.
+- Los ficheros de version 2 son rechazados por builds anteriores del fork; la version 3 permanece en el historial del repositorio.
+- Asume una conversacion a la vez (`-np 1`); el comportamiento con peticiones concurrentes no esta documentado.
+- El predictor de inicio opcional midio tiempos peores en la R9700 segun la documentacion del fork, por lo que se recomienda omitirlo salvo que se mida una ganancia.
+- La licencia MIT cubre el predictor, pero el uso del modelo objetivo Qwen3.8-Flash-Next depende de su propia licencia, no disponible en la informacion proporcionada.
+- No hay datos publicados de sesgos, alucinacion ni idiomas, al no ser un modelo generativo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Lanilen/Qwen3.8-Flash-Next-Expert-Predictor
 - Modelo objetivo: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Cuantización GGUF de referencia: https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF
-- Fork Polaris de llama.cpp: https://github.com/Lanilen/llama.cpp
-- Documentación de la caché hot spare: https://github.com/Lanilen/llama.cpp/blob/polaris/docs/moe-hot-spare.md
-- Documentación del predictor (entrenamiento y resultados): https://github.com/Lanilen/llama.cpp/blob/polaris/docs/moe-predictor.md
-- Scripts de entrenamiento: https://github.com/Lanilen/llama.cpp/tree/polaris/tools/moe-predictor
-- Implementación del formato: https://github.com/Lanilen/llama.cpp/blob/polaris/src/llama-moe-predictor.cpp
-- Configuraciones de referencia: https://github.com/Lanilen/llama.cpp/blob/polaris/FORK.md#setups
+- Cuantizaciones GGUF del modelo objetivo: https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF
+- Fork Polaris de llama.cpp: https://github.com/Lanilen/llama.cpp (rama `polaris`)
+- Documentacion del predictor en el fork: https://github.com/Lanilen/llama.cpp/blob/polaris/docs/moe-predictor.md
+- Implementacion del formato y contrato: https://github.com/Lanilen/llama.cpp/blob/polaris/src/llama-moe-predictor.cpp
+- Configuracion de entornos de prueba: https://github.com/Lanilen/llama.cpp/blob/polaris/FORK.md#setups

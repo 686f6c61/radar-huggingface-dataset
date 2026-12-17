@@ -2,115 +2,124 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-FLARE es un paquete de inferencia optimizado, no un modelo entrenado desde cero. Lo publica JMNI-Labs sobre el modelo base Qwen/Qwen4-35B-A3B (una arquitectura MoE híbrida de 35B parámetros totales con 3B activos, según la nomenclatura del ID) y sobre su variante cuantizada local-inference-lab/Qwen4-35B-A3B-NVFP4. El paquete empaqueta pesos, kernels y un drafter de decodificación especulativa para servir el modelo en GPUs Blackwell de consumo y de borde: una RTX 5090 (GB202, SM120, 32 GiB) y una DGX Spark (GB10, SM121, 121 GiB unificados).
+Qwen4-35B-A3B-FLARE es un paquete de inferencia cuantizado y firmado, publicado por JMNI-Labs, que empaqueta el checkpoint QAD `local-inference-lab/Qwen4-35B-A3B` (destilado de `Qwen/Qwen4-35B-A3B`, licencia Apache-2.0) junto con el drafter causal de 7 cabezas `RadixArk/Qwen4-35B-A3B-Dflash2`. No es un modelo entrenado desde cero: es una distribucion optimizada para el runtime NVIDIA Flare (HyperFlare) v0.7.0, con kernels especificos para RTX 5090 (SM120) y DGX Spark (SM121).
 
-La propuesta central es servir un modelo multimodal de 35B con contexto de 1M de tokens en hardware de una sola GPU. Para lograrlo, FLARE aplica cuantización NVFP4 a los expertos enrutados del MoE (W4A16 en decode, W4A4 en prefill), mantiene una tabla PLE (probablemente un embedding o tabla de expertos latentes) en FP8 E4M3 sin pérdida alojada en RAM del host (19,1 GiB), usa MXFP8 para las capas GDN/QSA, KV cache calibrada en FP8 y conserva en BF16 las partes sensibles (expertos compartidos, HyperConnections, lm_head y visión).
+El paquete emplea cuantizacion NVFP4 para la tabla de embeddings PLE (10,73 GiB en RAM, frente a 19,1 GiB en FP8 en la version anterior), un `lm_head` en MXFP8 compartido con el drafter DFlash2, compresion de escalas CSF sin perdida y MXFP8 en linea. La arquitectura subyacente es un transformer MoE con 35B parametros totales y aproximadamente 3B activos (segun la nomenclatura A3B), con soporte multimodal image-text-to-text.
 
-El resultado es un paquete de despliegue con contrato de precisión bit-exacto entre ambas ramas, arranque en frío de 8,8 s (RTX 5090) y 21,3 s (DGX Spark), y un drafter paralelo de 7 tokens por ronda (RadixArk DFlash2). Es relevante ahora porque demuestra que un MoE multimodal de 35B con ventana de 1M puede caber y rendir en una GPU de 32 GiB, un umbral que hasta hace poco requería múltiples aceleradores.
+Su relevancia practica es que permite servir un MoE de 35B en una unica GPU de consumo (RTX 5090, 32 GiB) con 786.432 tokens de KV cache viva y 40 GB de cache de prefijo en host, o en un DGX Spark con 7.041.024 tokens de KV. El repositorio ocupa 146,3 GB e incluye todas las variantes por hardware.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE híbrido: 40 capas híbridas (30 GDN + 10 QSA), 4-stream HyperConnections, 256 expertos enrutados top-8 + experto compartido |
-| Parametros totales | 35B (según nomenclatura del ID; el paquete no desglosa el recuento exacto) |
-| Parametros activos | 3B (según nomenclatura A3B del ID) |
-| Longitud de contexto | 1.000.000 tokens (1M) |
-| Tipos de cuantizacion | NVFP4 (expertos enrutados, W4A16 decode / W4A4 prefill), MXFP8 (GDN/QSA), FP8 E4M3 (tabla PLE, en RAM), FP8 KV calibrada, BF16 (expertos compartidos, HyperConnections, lm_head, visión), NVFP4 en cabeza del drafter |
+| Arquitectura | Transformer MoE (Qwen4) con decodificacion especulativa DFlash2 (7 cabezas draft) |
+| Parametros totales | 35B (segun nomenclatura del modelo base) |
+| Parametros activos | ~3B (MoE, segun nomenclatura A3B) |
+| Longitud de contexto | 1M tokens (configuracion de runtime); needles validados hasta 345K en RTX 5090 y 128K en DGX Spark |
+| Tipos de cuantizacion | NVFP4 (PLE), MXFP8 (`lm_head`), W4A16 CSF inline MoE (W4A4 prefill), QAD |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Pesos empaquetados en formato propietario de Flare (repo de 45,5 GB); no se indica safetensors ni GGUF |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Paquetes firmados Flare (cores sellados); no safetensors/GGUF estandar |
+| Tamano del repo | 146,3 GB |
+| Pipeline | image-text-to-text |
+| Runtime requerido | Flare >= v0.7.0 (build `a2606642`) |
+| Firma | JMNI-Labs (`db3c7645da6e0e04b4ca6dcc031286f476827d15d58b461d6db522f966f2d44d`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE híbrido con 40 capas que combinan dos tipos de atención/secuencia: 30 capas GDN y 10 capas QSA, con HyperConnections de 4 flujos. El MoE tiene 256 expertos enrutados con top-8 más un experto compartido. La variante NVFP4 de la que parte el paquete aplica cuantización de 4 bits a los expertos enrutados; FLARE la sirve con W4A16 en decode (activaciones de 16 bits) y W4A4 en prefill. No se dispone de información sobre el dataset de entrenamiento, el número de tokens vistos ni si hubo RLHF o DPO; estos datos no aparecen en la model card.
+El modelo base es un transformer de mezcla de expertos (MoE) de la familia Qwen4, con 35B parametros totales y aproximadamente 3B activos por token. El checkpoint incluido es un QAD (quantization-aware distillation) de `local-inference-lab/Qwen4-35B-A3B`, en el paso `3,375/3,391`, destilado desde `Qwen/Qwen4-35B-A3B`. No se dispone de datos sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO.
 
-La innovación técnica del paquete está en el sistema de serving, no en el entrenamiento. FLARE mantiene la tabla PLE en FP8 E4M3 sin pérdida en RAM del host (19,1 GiB, con gather de 5,25 µs y coste cero de VRAM), lo que libera memoria de GPU. Usa KV cache calibrada en FP8 con escalas k_scale/v_scale de ModelOpt y compresión KV sin pérdida en CPU (opción `--lossless-kv-compression cpu` en la rama RTX 5090). La decodificación especulativa la aporta el drafter RadixArk DFlash2, de 5 capas y atención de bloque no causal, que genera 7 tokens borrador por ronda con cuantización NVFP4 en su cabeza. Toda la pila se compila con torch.compile y autotuning (9.872 kernels afinados en SM121).
+Sobre esa base, JMNI-Labs aplica varias innovaciones de inferencia: la tabla de embeddings PLE se cuantiza a NVFP4 (10,73 GiB, ahorrando 8,4 GiB de RAM host frente a FP8), el `lm_head` se almacena en MXFP8 y se comparte con el drafter DFlash2 para eliminar VRAM duplicada (-1,07 GiB cargados en RTX 5090), y se anaden compresion de escalas CSF sin perdida y MXFP8 en linea. Los kernels estan ajustados por arquitectura: en `gb202-tp1` (SM120) se usa decodificacion MoE inline W4A16 CSF con prefill W4A4, hyperconexiones PDL para M<=64 y parches de `flashinfer` (#246, #255, #266); en `gb10-tp1` (SM121) se aplica `--force-moe-decode-a16` y hyperconexiones PDL para M<=32. La decodificacion especulativa DFlash2 de 7 cabezas draft acelera la generacion.
 
 ## Capacidades
 
-- Generación de texto y razonamiento de propósito general, con modo de matemáticas verificado en las pruebas de calidad del autor.
-- Comprensión de imágenes (pipeline image-text-to-text): la model card reporta PASS en la prueba de visión con concurrencia de 4 imágenes.
-- Generación de código: los benchmarks incluyen tareas de coding y generación completa de juegos HTML5.
-- Contexto largo real: needles recuperados al 100% hasta 344.633 tokens en las pruebas del autor.
-- Decodificación especulativa integrada con 7 tokens por ronda mediante DFlash2.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponibles explícitamente en la información proporcionada.
-- Capacidades multilingües: no disponibles; la model card solo menciona ausencia de salidas CJK en las pruebas, no un listado de idiomas.
+- Generacion de texto y razonamiento multimodal (pipeline image-text-to-text, hasta 4 imagenes por peticion segun configuracion).
+- Razonamiento matematico: 20/20 en MATH20 y 10/10 en problemas `hard` en las pruebas de sanity.
+- Razonamiento de contexto largo: needles 15/15 (100%) entre 10K y 345K tokens en RTX 5090; 3/3 entre 10K y 128K en DGX Spark.
+- Generacion de codigo: prueba de Quicksort en CJK a 551,7 tok/s sin regresiones.
+- Decodificacion especulativa integrada (DFlash2, 7 cabezas draft) para reducir latencia.
+- Soporte multilingue: no disponible (la model card solo reporta pruebas CJK sin regresiones).
+- Tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible explicitamente, aunque la ventana de 1M y la KV cache de 786K tokens lo hacen viable.
+- Aislamiento entre peticiones concurrentes: xtalk C=8 = 8/8 sin fugas.
 
 ## Casos de uso
 
-- Asistente de código en local para una sola RTX 5090: el paquete rinde 368,8 tok/s a C1 en coding (realwork, T=1.0) y 980,1 tok/s a C4, suficiente para autocompletado y generación de funciones en un IDE sin depender de la nube.
-- Análisis de documentos largos con imágenes: con 1M de contexto y visión, se puede ingerir un informe de cientos de páginas con figuras y hacer preguntas sobre tablas y gráficos; la prueba de needles al 100% hasta 344K respalda la recuperación en contextos extensos.
-- Servicio de atención al cliente multi-turno: la rama gb202 sirve C16 con 6,18 GiB de KV viva (495.616 tokens) y caché de prefijos de 28 GiB en CPU, lo que permite mantener muchas conversaciones concurrentes con TTFT cálido de 0,00 s.
-- Generación de juegos HTML5 y prototipos web: la prueba realwork reporta 376,9–402,4 tok/s (pico de 496) generando juegos completos, útil para herramientas de prototipado rápido.
-- Despliegue en borde con DGX Spark: la rama gb10-tp1 mantiene 5.976.064 tokens de KV viva en 61,7 GiB y rinde 73,4 tok/s a C1, adecuado para un servidor de inferencia de oficina o laboratorio con 121 GiB unificados.
-- Razonamiento matemático por lotes: con 501,4 tok/s en matemáticas a C1 (abbench) y 98,5% en GSM8K-200, sirve para evaluar o resolver problemas aritméticos y algebraicos en pipelines de datos.
-- Prellenado de contextos grandes: 24.182 tok/s de prefill a 8k y 26.732 tok/s a 64k en la RTX 5090 permiten indexar o resumir corpus extensos con latencias de 0,34 s a 2,41 s.
+- Servicio de un MoE de 35B en una RTX 5090: el paquete `gb202-tp1` carga 22,17 GiB en GPU y 10,7 GiB en RAM, dejando 786.432 tokens de KV viva, lo que permite atender un modelo de 35B en hardware de consumo sin degradar a cuantizaciones extremas.
+- Procesamiento de documentos largos y RAG: con 1M de contexto configurado y needles validados hasta 345K, es adecuado para resumir contratos, analizar repositorios completos o hacer preguntas sobre corpus extensos en una sola pasada.
+- Atencion al cliente multi-turno de alta concurrencia: con C=8 sostenido a 1.473-1.628 tok/s en contextos de 0-32K, puede gestionar varias conversaciones simultaneas con cache de prefijo de 40 GB en host.
+- Analisis de imagenes con texto: el pipeline image-text-to-text admite hasta 4 imagenes por peticion, util para extraccion de informacion de capturas, documentos escaneados o diagramas.
+- Despliegue en DGX Spark para cargas de trabajo de larga duracion: la variante `gb10-tp1` ofrece 7.041.024 tokens de KV viva con el PLE NVFP4 fijado en RAM unificada (0 lecturas de disco, 3,90 us/lectura), adecuada para agentes que mantienen sesiones muy largas.
+- Generacion de codigo asistida en IDE o CI/CD: el rendimiento de prefill (28,6K-30,8K tok/s entre 8K y 128K) y la decodificacion especulativa permiten autocompletado y revision de codigo con baja latencia.
+- Evaluacion de tecnicas de cuantizacion (QAD, NVFP4, MXFP8, CSF): el paquete sirve como referencia reproducible para investigadores que comparan precisiones y kernels en SM120 y SM121.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor para la rama gb202-tp1 (RTX 5090 32 GiB):
+Calidad:
 
-| Prueba | Resultado |
-|---|---|
-| GSM8K-200 (greedy, T=0) | 197/200 (98,5%), 1.968,4 tok/s agregados |
-| Sanity / Math / Hard / Xtalk | 30/30 (math 20/20, hard 10/10), 8/8 C8 sin fugas |
-| Visión (multimodal) | PASS con C=4 |
-| Needles de contexto largo (10/50/90%) | 15/15 (100%) hasta 344.633 tokens |
-| LIL Bench decode C=1 / C=16, contexto 0 | 220,2 / 1.607,7 tok/s |
-| LIL Bench decode C=16, contexto 8k | 1.612,8 tok/s |
-| LIL Coding pico (C=1) | 399,8 mediana / 433,4 máximo tok/s |
-| Prefill 8k / 32k / 64k | 24.182 / 26.240 / 26.732 tok/s |
-| abbench C1 / C4 / C16 | 320,8 / 643,8 / 1.608,6 tok/s |
+| Evaluacion | Resultado | Notas |
+|---|---|---|
+| GSM8K-1319 Expected Accuracy (`gb202-tp1`, v3) | 97,72% (1.288,9/1.319) | Empate exacto con v2 en 53 problemas limite (183/424 vs 183/424, p=1,0000); single-shot 1.274/1.319 (96,59%) a 1.936 tok/s, 0 truncamientos, 0 CJK |
+| Long-Context Needles (10%/50%/90%) | 15/15 (100%) | 10K-345K tokens en `gb202-tp1`; 3/3 (10K-128K) en `gb10-tp1` |
+| Sanity / Isolation / CJK (`gb202-tp1`) | PASS | MATH20 20/20, hard 10/10, xtalk C=8 8/8 (0 fugas), CJK Quicksort 551,7 tok/s |
+| Sanity / CJK (`gb10-tp1`) | PASS | 3/3 needles (10K-128K), 20/20 matematicas, 120,1 tok/s CJK |
 
-Resultados para la rama gb10-tp1 (DGX Spark GB10, 121 GiB unificados):
+Decodificacion sostenida en RTX 5090 (`gb202-tp1` v3, 786.432 KV / 108 slots, 5.083 kernels, 9,59 s de arranque, LIL 30 s/celda, 8K max tok):
 
-| Prueba | Resultado |
-|---|---|
-| KV cache viva | 5.976.064 tokens (61,7 GiB, 825 slots) |
-| abbench C1 (math / json / code2 / code) | 73,4 (91,0 / 83,6 / 78,4 / 77,6) tok/s |
-| abbench C4 | 144,4 tok/s |
+| Contexto \ Concurrencia | C=1 | C=2 | C=4 | C=8 |
+|---|---:|---:|---:|---:|
+| 0k | 435,5 | 711,6 | 1.070,5 | 1.583,1 |
+| 8k | 429,6 | 690,7 | 1.085,6 | 1.628,7 |
+| 32k | 416,4 | 680,3 | 1.100,0 | 1.605,9 |
+| 128k | 390,2 | 638,4 | 1.011,4 | 1.473,2 |
 
-No se han publicado comparaciones directas con otros modelos en la información disponible; las referencias del autor son frente a BF16 (99,0% en GSM8K-200) y a RadixArk NVFP4 (98,5%).
+Prefill: 8k = 28,6K-30,0K; 32k = 30,0K; 64k = 30,8K; 128k = 29,3K-29,5K tok/s. No se proporcionan datos de MMLU, HumanEval ni otros benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia en RTX 5090: 22,9 GiB de pesos en GPU (24,54 GiB cargados) más 6,18 GiB de KV viva a C16; la tabla PLE (19,1 GiB) reside en RAM del host, no en VRAM.
-- VRAM para inferencia en DGX Spark: 46,05 GiB cargados (22,9 GiB de pesos + 19,1 GiB de PLE en RAM) sobre 121 GiB unificados.
-- GPU soportadas: RTX 5090 (GB202, SM120, 32 GiB) y DGX Spark (GB10, SM121, 121 GiB). No se mencionan A100, H100 ni otras generaciones.
-- Cabe en GPU de consumo: sí, en RTX 5090 de 32 GiB, con la salvedad de que exige una compilación de Flare con soporte `FP8_E4M3_GLOBAL` para la tabla PLE.
-- Opciones de despliegue: exclusivamente el runtime Flare (`flare run`), con ramas `gb202-tp1` y `gb10-tp1`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: arranque en frío de 8,8 s (RTX 5090) y 21,3 s (DGX Spark); prefill de 0,34 s a 8k y 2,41 s a 64k en RTX 5090; decode de 220,2 tok/s a C1 y 1.607,7 tok/s a C16 en RTX 5090; 73,4 tok/s a C1 en DGX Spark.
+- RTX 5090 (SM120, 32 GiB): variante `gb202-tp1`, 20,7 GiB de pesos en GPU (22,17 GiB cargados) mas 10,7 GiB de PLE en RAM host; KV viva de 786.432 tokens; cache de prefijo de 40 GB en host; arranque en 9,59 s.
+- DGX Spark (SM121, 121 GiB): variante `gb10-tp1`, 20,7 GiB en GPU (35,6 GiB cargados con 10,73 GiB de PLE NVFP4 en RAM), 0 lecturas de disco, 3,90 us por lectura, KV viva de 7.041.024 tokens, arranque en 16,2 s.
+- GPU de datacenter (A100, H100): no disponible en la informacion proporcionada; los paquetes solo cubren SM120 y SM121.
+- Despliegue: exclusivamente mediante Flare >= v0.7.0 (`git checkout v0.7.0`, `cargo build --release --manifest-path flare-cli/Cargo.toml`, `flare run JMNI-Labs/Qwen4-35B-A3B-FLARE`). No se mencionan soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ver tabla de benchmarks; el throughput de prefill se mantiene en 28,6K-30,8K tok/s entre 8K y 128K, y la decodificacion escala hasta 1.628,7 tok/s con C=8 en 8K.
+- Opcion adicional: variante WARMIND DUO en `JMNI-Labs/Qwen4-35B-A3B-WARMIND-DUO-FLARE` (revision `gb10-tp1`) para DGX Spark.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-FLARE (este paquete) | 35B totales / 3B activos | 1M | Apache 2.0 | Paquete Flare para RTX 5090 y DGX Spark |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | Apache 2.0 (según el paquete) | Pesos originales en Hugging Face |
-| local-inference-lab/Qwen4-35B-A3B-NVFP4 | 35B totales / 3B activos | no disponible | no disponible | Variante NVFP4 en Hugging Face |
-| RadixArk/Qwen4-35B-A3B-Dflash2 | drafter de 5 capas | no aplica | no disponible | Drafter de decodificación especulativa |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-FLARE (este) | 35B totales / ~3B activos (MoE) | 1M configurado; needles hasta 345K | GSM8K 97,72%; 1.583-1.628 tok/s C=8 en RTX 5090 | Apache-2.0 | Paquete Flare firmado, solo SM120/SM121 |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / ~3B activos | no disponible | no disponible en la informacion | Apache-2.0 | Hugging Face, pesos estandar |
+| local-inference-lab/Qwen4-35B-A3B (QAD) | 35B totales / ~3B activos | no disponible | paso QAD 3.375/3.391; sin metricas publicadas aqui | Apache-2.0 | Hugging Face |
+| RadixArk/Qwen4-35B-A3B-Dflash2 | drafter de 7 cabezas | no disponible | no disponible | no disponible | Hugging Face |
 
-La comparación se limita a las variantes del mismo modelo base citadas en la información; no se dispone de datos de modelos competidores de otros autores para contrastar parámetros, contexto o rendimiento.
+La comparativa con modelos de otros autores (por ejemplo, otros MoE de ~30-40B) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El paquete no es un modelo entrenado: reproduce el comportamiento de Qwen4-35B-A3B bajo cuantización; cualquier sesgo del modelo base se hereda sin mitigación documentada.
-- Riesgo de alucinación: no se documenta ninguna evaluación específica de factualidad; las pruebas del autor se centran en matemáticas, needles y visión.
-- La tabla PLE se conserva en FP8 E4M3 sin recuantizar a NVFP4, lo que obliga a usar una compilación de Flare con soporte `FP8_E4M3_GLOBAL`; un runtime estándar no servirá estos pesos.
-- Dependencia total del runtime Flare: no hay pesos en safetensors ni GGUF, ni soporte para vLLM, llama.cpp u Ollama, lo que limita la portabilidad y la integración en pilas existentes.
-- Hardware restringido a Blackwell (SM120/SM121); no hay datos de funcionamiento en A100, H100 ni GPUs anteriores.
-- Idiomas soportados no documentados; la model card solo verifica ausencia de salidas CJK en las pruebas, no una lista de idiomas.
-- Las cifras de rendimiento son del autor y no han sido replicadas de forma independiente; el repo tiene 0 descargas y 0 likes en el momento de la consulta.
-- La firma de producción exige aceptar la clave del publicador JMNI-Labs (`--dangerously-accept-publisher`) en scripts headless, un paso que conviene auditar antes de automatizar.
-- Licencia Apache 2.0 permite uso comercial, pero el paquete depende de componentes de terceros (ModelOpt, RadixArk DFlash2) cuyas licencias no se detallan en la información disponible.
+- Dependencia estricta del runtime: los paquetes v3 requieren Flare >= v0.7.0; versiones anteriores (<= 0.6.x) no pueden cargar los cores v3. No hay soporte documentado para vLLM, llama.cpp, Ollama o TGI.
+- Cobertura de hardware limitada: solo se ofrecen kernels para SM120 (RTX 5090) y SM121 (DGX Spark); no hay variantes para A100, H100 u otras GPU.
+- El checkpoint QAD estaba en el paso 3.375/3.391 en el momento de la publicacion, es decir, entrenamiento de destilacion no finalizado.
+- Riesgo de alucinacion: no se han publicado evaluaciones de factualidad ni de calibracion; las pruebas reportadas son de matematicas, needles, aislamiento y CJK.
+- Idiomas: no se declara la lista de idiomas soportados; solo hay evidencia de pruebas en CJK sin regresiones.
+- La cuantizacion NVFP4 del PLE y el `lm_head` en MXFP8 pueden introducir perdida de precision no cuantificada en la model card (solo se reporta empate con v2 en GSM8K).
+- El repositorio ocupa 146,3 GB, lo que exige espacio en disco considerable aunque la inferencia use 20,7 GiB en GPU.
+- Tool calling, function calling y modo agente no estan documentados; no deben asumirse en produccion sin validacion previa.
+- La licencia Apache-2.0 permite uso comercial, pero el software de inferencia (HyperFlare/Flare) tiene su propia licencia en el repositorio NVIDIA/hyperflare-inference, que debe revisarse por separado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/JMNI-Labs/Qwen4-35B-A3B-FLARE
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Variante NVFP4: https://huggingface.co/local-inference-lab/Qwen4-35B-A3B-NVFP4
+- Checkpoint QAD: https://huggingface.co/local-inference-lab/Qwen4-35B-A3B
 - Drafter DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Variante WARMIND DUO: https://huggingface.co/JMNI-Labs/Qwen4-35B-A3B-WARMIND-DUO-FLARE
 - Runtime Flare: https://github.com/NVIDIA/hyperflare-inference
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Recetas HyperFlare: https://github.com/local-inference-lab/hyperflare-recipes
+- PR #216: https://github.com/local-inference-lab/hyperflare-recipes/pull/216
+- PR #240: https://github.com/local-inference-lab/hyperflare-recipes/pull/240
+- PR #211: https://github.com/local-inference-lab/hyperflare-recipes/pull/211
+- FlashInfer PR #246: https://github.com/flashinfer-ai/flashinfer/pull/246
+- FlashInfer PR #255: https://github.com/flashinfer-ai/flashinfer/pull/255
+- FlashInfer PR #266: https://github.com/flashinfer-ai/flashinfer/pull/266
+- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0

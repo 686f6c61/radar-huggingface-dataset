@@ -1,85 +1,89 @@
 # johnlockejrr/unsloth-Qwen3.8-Flash-Next-HGN
 
 ## Resumen
-Qwen3.8-Flash-Next (HGN v2) es una conversion comunitaria del modelo Qwen3.8-Flash-Next de Alibaba Qwen al formato de pesos HGN v2, empleado por el servidor halogen-flash-server para hardware AMD Strix Halo (gfx1151). El autor, johnlockejrr, parte del GGUF UD-IQ4_XS publicado por Unsloth y lo reencoda mediante la herramienta bf16-to-hgn, generando un checkpoint de aproximadamente 62,1 GiB que incluye la cabeza MTP de decodificacion especulativa.
 
-El modelo base es un transformer de tipo mezcla de expertos (MoE) con capacidades multimodales (torre de vision incluida como sidecar opcional) y un motor de n-gramas de 51B parametros en FP8 que acelera la decodificacion. La relevancia de esta ficha es acotada: no se trata de un modelo nuevo, sino de un artefacto de despliegue para una pila de inferencia concreta (halogen), y no es cargable en transformers, vLLM ni llama.cpp.
+`johnlockejrr/unsloth-Qwen3.8-Flash-Next-HGN` es una cuantizacion de 4 bits en formato Halogen del modelo base `Qwen/Qwen3.8-Flash-Next`, publicada por el usuario johnlockejrr. El modelo base es un transformer de arquitectura MoE (mixture of experts) de la familia Qwen, orientado a generacion de texto en ingles y chino, segun las etiquetas del repositorio. La ficha tecnica disponible es muy escasa: no se detallan parametros totales, parametros activos, longitud de contexto ni composicion del dataset de entrenamiento.
 
-El estado del artefacto es experimental: la conversion se completo y publico, pero la verificacion de hashes, la carga real en el servidor y los benchmarks de velocidad y calidad no se han registrado. El propio autor recomienda usar el checkpoint oficial de peonist-ai, convertido desde BF16, para ejecutar el modelo stock en halogen.
+La relevancia de esta publicacion radica en su enfoque de despliegue: la etiqueta `strix-halo` y `gfx1151` apuntan a una cuantizacion optimizada para GPUs integradas AMD Strix Halo (arquitectura RDNA 3.5, gfx1151), lo que permite ejecutar un modelo MoE grande en hardware de consumo con memoria unificada. El repositorio ocupa 118,8 GB y utiliza la libreria `halogen` en lugar de los formatos habituales (GGUF, safetensors), lo que limita su portabilidad a ecosistemas de inferencia estandar.
+
+El acceso esta restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos. La licencia es `qwen-community-1.0`, que impone obligaciones adicionales respecto a licencias permisivas como Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (base Qwen3.8-Flash-Next), pesos en formato HGN v2 |
-| Parametros totales | no disponible (el modelo base no declara cifra en la informacion proporcionada) |
+| Arquitectura | MoE (mixture of experts), segun etiquetas del repositorio; detalles no disponibles |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | HGN v2 clase 4-bit: I4R para expertos enrutados, HT4 trellis para matrices densas y LM head, Q6G64 para mezcladores hyper-connection, Q8G para el resto; tabla n-gram en FP8; torre de vision en BF16 |
-| Idiomas soportados | en, zh |
-| Licencia | qwen-community-1.0 (Qwen Community License 1.0) |
-| Formato de pesos | .hgn (model.hgn, sidecars .hgn para MTP, n-gram y vision); no compatible con safetensors, GGUF ni transformers |
+| Tipos de cuantizacion | 4-bit (formato Halogen) |
+| Idiomas soportados | Ingles (en), chino (zh) segun etiquetas; lista completa no disponible |
+| Licencia | qwen-community-1.0 |
+| Formato de pesos | Halogen (libreria `halogen`); no se indica GGUF ni safetensors |
+| Modelo base | Qwen/Qwen3.8-Flash-Next |
+| Tamano del repositorio | 118,8 GB |
+| Acceso | Restringido (gated) |
+| Libreria | halogen |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
-El modelo base Qwen3.8-Flash-Next es un transformer de mezcla de expertos con cabeza MTP (multi-token prediction) para decodificacion especulativa, torre de vision y un motor de busqueda n-gramas de 51B parametros. Esta ficha no cubre el entrenamiento del modelo base: no se dispone de datos sobre numero de tokens, composicion del dataset ni fases de RLHF/DPO en la informacion proporcionada.
 
-El proceso de conversion si esta documentado. Se partio del GGUF Unsloth Dynamic UD-IQ4_XS en cuatro shards, que se fusionaron con `llama-gguf-split --merge` (1.224 tensores). Dado que la receta UD-IQ4_XS mezcla tipos por tensor e incluye formatos no legibles por el conversor (IQ3_XXS y Q2_0), el script `fix_gguf_types.py` dequantiza esos tensores a F16 y conserva el resto sin cambios. La conversion se ejecuto con bf16-to-hgn, perfil v2, politica `bf16-hgn-v2-rtn-nf4-signed-rms-trellis-v1`, `--ht-beam 128`, semilla 0 y especificacion hgn-spec 1.1.0, sobre una RTX 3090 (sm_86); proceso 1.658 tensores de origen a 2.349 de salida en 37 minutos 48 segundos para 231,2G valores. La cabeza MTP (31 tensores `mtp.*`) y la torre de vision se tomaron del checkpoint stock de peonist-ai como sidecars nativos; el conversor reencodo tres tensores Q4C-P de la cabeza, con un error energetico estimado de 0,8–0,9 % respecto a la cabeza stock.
+La informacion disponible indica que el modelo base `Qwen/Qwen3.8-Flash-Next` emplea una arquitectura MoE, tal como reflejan las etiquetas `moe` y `qwen4_exp`. No se proporcionan datos sobre el numero de expertos, la dimension de las capas, el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF, DPO o post-entrenamiento adicional.
+
+La cuantizacion a 4 bits en formato Halogen es la innovacion tecnica principal de esta publicacion. Halogen es una libreria de cuantizacion orientada a GPUs AMD, y las etiquetas `strix-halo` y `gfx1151` indican que los kernels estan optimizados para el acelerador grafico integrado de los procesadores AMD Strix Halo. No se dispone de informacion sobre el metodo exacto de cuantizacion (por ejemplo, GPTQ, AWQ o cuantizacion dinamica) ni sobre la perdida de precision respecto al modelo base.
 
 ## Capacidades
-- Generacion de texto en ingles y chino.
-- Razonamiento y decodificacion especulativa mediante la cabeza MTP incluida en el checkpoint.
-- Aceleracion por tabla de busqueda n-gramas de 51B parametros (FP8), obligatoria junto a `model.hgn`.
-- Procesamiento de imagenes si se monta el sidecar de vision (`qwen38-flash-next-vision.hgn`, BF16); sin el, el motor opera solo texto.
-- Soporte de tool calling y function calling: no confirmado en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion proporcionada.
-- Capacidades multilingues limitadas a ingles y chino segun los metadatos del modelo base.
+
+- Generacion de texto en ingles y chino, segun las etiquetas del repositorio.
+- Razonamiento y generacion de codigo: capacidades inferidas por la familia Qwen, pero no confirmadas en la informacion disponible.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: limitadas a en y zh segun las etiquetas; no se confirma soporte de otros idiomas.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
-- Despliegue en estaciones AMD Strix Halo: el checkpoint esta pensado para montarse en el contenedor halogen-flash-server sobre gfx1151, aprovechando el formato HGN v2 y la tabla n-gram mapeada en memoria para servir generacion de texto en local.
-- Evaluacion de la pila halogen: sirve como referencia para comparar el rendimiento del motor con un checkpoint convertido desde GGUF frente al checkpoint oficial de peonist-ai convertido desde BF16.
-- Prototipado de asistentes bilingues ingles-chino en entornos sin GPU NVIDIA, usando el backend ROCm del servidor halogen.
-- Pruebas de decodificacion especulativa: la cabeza MTP incluida permite medir la ganancia de throughput del motor con multi-token prediction en hardware de consumo.
-- Experimentos multimodales ligeros: montando el sidecar de vision de 0,84 GiB se pueden probar tareas de descripcion de imagenes sin cargar un modelo visual independiente.
-- Reproducibilidad de conversiones: el manifiesto, el script `fix_gguf_types.py` y los comandos documentados permiten replicar el pipeline GGUF a HGN para auditoria o para otros modelos con recetas de cuantizacion mixta.
-- Validacion de integridad de pesos: util para equipos que quieran ejercitar las rutinas de verificacion (`bf16-to-hgn verify`) sobre un artefacto de 2.349 tensores.
+
+- Inferencia local en equipos con AMD Strix Halo: el modelo esta cuantizado a 4 bits y compilado para gfx1151, por lo que puede ejecutarse en portatiles o mini-PCs con memoria unificada sin necesidad de GPU dedicada. Es el caso de uso principal de esta publicacion.
+- Generacion de texto en ingles y chino en entornos de desarrollo: util para prototipado de asistentes conversacionales o generacion de documentacion en ambos idiomas.
+- Experimentacion con arquitecturas MoE cuantizadas: investigadores que quieran estudiar el comportamiento de un MoE de Qwen tras cuantizacion a 4 bits en formato Halogen.
+- Despliegue en entornos con restricciones de memoria: el formato de 4 bits reduce el espacio de pesos respecto a precision completa, aunque el repositorio de 118,8 GB sigue requiriendo hardware con memoria unificada amplia.
+- Evaluacion comparativa de formatos de cuantizacion: como referencia frente a GGUF o safetensors para medir latencia y calidad en hardware AMD.
+- Integracion en pipelines de generacion de texto mediante la libreria `halogen`: para equipos que ya utilicen este ecosistema en produccion o investigacion.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que las pruebas de velocidad y calidad figuran como "not yet recorded", y que no se ha comparado la salida CUDA con el backend CPU byte a byte.
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM/residencia: aproximadamente 62 GiB residentes para `model.hgn`, mas la tabla n-gram de 47,7 GiB mapeada en memoria; el total del repositorio es de unos 111 GiB.
-- Sidecar de vision opcional: 0,84 GiB adicionales en BF16.
-- GPU objetivo: AMD Strix Halo con gfx1151 (memoria unificada), que es el unico backend declarado por el servidor halogen-flash-server.
-- GPU de conversion: RTX 3090 (sm_86) con backends CUDA; el conversor documenta CUDA como cualificado en sm_89, no en sm_86.
-- GPU de consumo: cabe en un sistema Strix Halo con memoria unificada suficiente; no es viable en GPUs discretas de 24 GB por el tamano del checkpoint y de la tabla n-gram.
-- Opciones de despliegue: exclusivamente halogen-flash-server. No es compatible con vLLM, llama.cpp, Ollama, TGI ni transformers.
-- Latencia y throughput: no disponibles; no se han registrado mediciones.
+
+- VRAM estimada: no disponible. El repositorio ocupa 118,8 GB, lo que sugiere que los pesos en 4 bits requieren del orden de 100 GB o mas de memoria, aunque no se confirma el tamano exacto de los tensores.
+- GPU recomendadas: AMD Strix Halo (gfx1151) segun las etiquetas; no se indica compatibilidad con NVIDIA (A100, H100, RTX 4090).
+- GPU de consumo: el modelo esta orientado a GPUs integradas AMD Strix Halo con memoria unificada; no se confirma que quepa en GPUs de consumo con VRAM dedicada.
+- Opciones de despliegue: libreria `halogen`; no se indica soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| johnlockejrr/unsloth-Qwen3.8-Flash-Next-HGN (esta ficha) | no disponible | no disponible | .hgn (HGN v2) | qwen-community-1.0 | Hugging Face, 319 descargas |
-| peonist-ai/halogen-qwen3.8-flash-next | no disponible | no disponible | .hgn (HGN v2) | qwen-community-1.0 | Hugging Face; conversion desde BF16, recomendada por el autor |
-| unsloth/Qwen3.8-Flash-Next-GGUF | no disponible | no disponible | GGUF UD-IQ4_XS | qwen-community-1.0 | Hugging Face; compatible con llama.cpp |
-| Qwen/Qwen3.8-Flash-Next | no disponible | no disponible | safetensors (BF16) | qwen-community-1.0 | Hugging Face; modelo base oficial |
+| johnlockejrr/unsloth-Qwen3.8-Flash-Next-HGN | no disponible | no disponible | Halogen 4-bit | qwen-community-1.0 | Gated |
+| Qwen/Qwen3.8-Flash-Next (base) | no disponible | no disponible | no disponible | qwen-community-1.0 | no disponible |
+| Alternativas GGUF de modelos Qwen MoE | no disponible | no disponible | GGUF | variable | publica |
+
+No se dispone de datos suficientes para una comparativa cuantitativa con modelos similares.
 
 ## Limitaciones y advertencias
-- Artefacto no verificado: la comprobacion de hashes y layout (`bf16-to-hgn verify`), la carga en halogen-flash-server y los benchmarks figuran como no registrados.
-- Precision degradada por doble cuantizacion: se parte de un GGUF ya cuantizado (con tensores de 2 y 3 bits) y se reencoda a 4 bits, acumulando error de redondeo; no equivale a una cuantizacion directa desde BF16.
-- Error en la cabeza MTP: los tres tensores Q4C-P reencodados introducen un 0,8–0,9 % de energia de error respecto a la cabeza stock.
-- Incompatibilidad total con el ecosistema estandar: los pesos .hgn no cargan en transformers, vLLM, llama.cpp ni el widget del Hub; el flag `inference: false` lo confirma.
-- Dependencia obligatoria del sidecar n-gram: sin `qwen38-flash-next-ngram.hgn` junto a `model.hgn` el modelo no funciona.
-- Cobertura idiomatica reducida: solo ingles y chino; no hay soporte declarado de castellano.
-- Licencia Qwen Community License 1.0: impone condiciones especificas para uso comercial y exige acompanar las copias de los pesos con el archivo LICENSE; revisar antes de desplegar en produccion.
-- Sesgos y alucinaciones: no hay informacion proporcionada sobre evaluaciones de sesgo o tasas de alucinacion para este artefacto ni para el modelo base.
-- Soporte de tool calling y agentes no confirmado en la documentacion disponible.
+
+- La informacion tecnica es muy limitada: no se confirman parametros, contexto, dataset ni benchmarks, lo que dificulta evaluar el modelo para produccion.
+- La cuantizacion a 4 bits puede degradar la calidad respecto al modelo base; no se han publicado metricas de perdida de precision.
+- El formato Halogen no es compatible con los ecosistemas de inferencia mas extendidos (llama.cpp, vLLM, Ollama), lo que restringe su portabilidad.
+- El acceso esta restringido (gated): es necesario aceptar condiciones en Hugging Face, lo que puede complicar la automatizacion de descargas.
+- La licencia `qwen-community-1.0` impone obligaciones adicionales para uso comercial; es necesario revisar sus terminos antes de desplegar en produccion.
+- El soporte de idiomas se limita, segun las etiquetas, a ingles y chino; no se confirma el rendimiento en castellano.
+- No se dispone de informacion sobre sesgos, riesgo de alucinacion ni comportamiento en contextos largos.
+- El autor es un usuario individual (johnlockejrr) y no el equipo oficial de Qwen; la publicacion no tiene el respaldo de una organizacion reconocida.
 
 ## Enlaces
-- Repositorio Hugging Face: https://huggingface.co/johnlockejrr/unsloth-Qwen3.8-Flash-Next-HGN
+
+- Hugging Face: https://huggingface.co/johnlockejrr/unsloth-Qwen3.8-Flash-Next-HGN
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- GGUF de origen (Unsloth): https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF
-- Checkpoint oficial HGN de peonist-ai: https://huggingface.co/peonist-ai/halogen-qwen3.8-flash-next
-- Servidor halogen-flash: https://github.com/peonist-ai/halogen-flash-server
-- Conversor bf16-to-hgn: https://github.com/Quat3rnion/bf16-to-hgn
-- Especificacion HGN: https://github.com/jtsylve/hgn-spec

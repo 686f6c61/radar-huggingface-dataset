@@ -2,96 +2,100 @@
 
 ## Resumen
 
-RAIW Text Rewriter 9B es un modelo de reescritura de texto orientado a transformar prosa generada por IA en texto con cadencia humana, preservando la fidelidad factual. Lo desarrolla wiltodelta y se distribuye bajo licencia Apache-2.0. Deriva del modelo base `Qwen/Qwen3.5-9B` y se ha afinado específicamente para una tarea de estilo factual: reescribir sin alterar cifras ni hechos verificables. Esta ficha cubre la variante cuantizada a 4 bits en formato MLX (`q_bits=4`, `q_group_size=64`), pensada para ejecución local en Apple Silicon mediante `mlx-lm`.
+RAIW Text Rewriter 9B es un modelo especializado en reescritura de texto generado por IA para conferirle un estilo mas humano, preservando la fidelidad factual. Lo desarrolla el autor independiente wiltodelta y se distribuye como cuantizacion MLX de 4 bits (`q_bits=4`, `q_group_size=64`) del modelo base `wiltodelta/raiw-text-rewriter-9b`, a su vez derivado de `Qwen/Qwen3.5-9B` (licencia Apache-2.0).
 
-El modelo trabaja en una sola pasada (1 shot) sobre nueve idiomas (EN, RU, DE, FR, ES, PT, ZH, JA, KO) y 35 dominios, y se integra en la herramienta `remove-ai-watermarks` como backend de reescritura. Su propuesta de valor es doble: por un lado, mejora la naturalidad estilística del texto; por otro, declara una tasa de aprobación del 93,9% en un juez factual estricto y un 98,3% de fidelidad numérica exacta sobre su benchmark interno de 115 muestras.
+El modelo resuelve un problema concreto: transformar prosa con marcas estilisticas de IA (cadencia uniforme, estructuras repetitivas, vocabulario generico) en texto con ritmo humano, en una sola pasada (1-shot) y sin alterar cifras ni hechos. Segun el autor, cubre 9 idiomas (en, ru, de, fr, es, pt, zh, ja, ko) y 35 dominios, con una tasa de exito del 93,9 % en fidelidad factual estricta y del 98,3 % en fidelidad numerica exacta.
 
-Es relevante ahora porque la detección de texto generado por IA (herramientas como GPTZero) se ha vuelto un cuello de botella en flujos editoriales y de publicación, y este modelo ataca ese problema con un enfoque de transferencia de estilo preservando hechos, en lugar de una simple paráfrasis libre. La variante cuantizada ocupa 4,69 GiB, lo que la hace desplegable en equipos de consumo con chip de Apple.
+Su relevancia radica en el enfoque "factual style transfer": no es un parafraseador generico, sino un reescritor orientado a eliminar marcas de deteccion de IA (el autor cita GPTZero) manteniendo la informacion verificable. La model card indica que esta version ha sido superada por variantes mas recientes basadas en Gemma-4 MLX 4-bit (12B y 4B).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivado de Qwen3.5-9B; familia `qwen3_5`) |
-| Parametros totales | 9B (según nombre del modelo; recuento no verificado) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit MLX (`q_bits=4`, `q_group_size=64`); existe GGUF en repositorios hermanos |
+| Arquitectura | Transformer (derivada de Qwen3.5-9B; detalles de atencion no disponibles) |
+| Parametros totales | 9B (segun nombre del modelo y modelo base; recuento sin verificar) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | MLX 4-bit (`q_bits=4`, `q_group_size=64`); existe version GGUF en otro repo |
 | Idiomas soportados | en, ru, de, fr, es, pt, zh, ja, ko |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (MLX), 4,69 GiB |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (MLX); tamano de repo 20,2 GB, pesos cuantizados 4,69 GiB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer derivado de Qwen3.5-9B. El autor indica que el checkpoint procede de un proceso de ajuste fino con DPO (la etiqueta interna es `qwen35-9b-v7-dpo`), orientado a la tarea de reescritura factual con preservación de estilo. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni detalles de la mezcla multilingüe más allá de los nueve idiomas y 35 dominios declarados.
+La arquitectura subyacente es la de `Qwen/Qwen3.5-9B`, un transformer de 9.000 millones de parametros bajo licencia Apache-2.0. Esta publicacion es una cuantizacion MLX de 4 bits generada con `mlx-lm` a partir del modelo `wiltodelta/raiw-text-rewriter-9b` en `bf16`. El identificador interno de la variante es `qwen35-9b-v9-dpo`, lo que sugiere un ajuste fino con DPO (Direct Preference Optimization) sobre el modelo base, aunque la model card no detalla el dataset, el numero de tokens de entrenamiento ni la composicion de los datos.
 
-La innovación técnica principal no está en la arquitectura, sino en el objetivo de entrenamiento: transferencia de estilo factual (factual style transfer), es decir, reescribir manteniendo invariantes numéricos y factuales. El modelo se integra como backend de reescritura en la CLI `remove-ai-watermarks` y se distribuye también en variantes GGUF (para Ollama y llama.cpp) y bf16 completa. No se documentan técnicas como decodificación especulativa o atención lineal.
+La innovacion tecnica declarada es la capacidad de realizar "style transfer" factual en una sola pasada: el modelo reescribe el texto manteniendo cifras exactas (98,3 % de fidelidad numerica) y hechos verificables (93,9 % de aprobacion en un juez LLM estricto). No se documentan tecnicas como decodificacion especulativa, atencion lineal ni modos de razonamiento extendido.
 
 ## Capacidades
 
-- Reescritura de texto generado por IA hacia una cadencia más natural, en una sola pasada.
-- Preservación de fidelidad factual y de cifras exactas durante la reescritura.
-- Soporte multilingüe en nueve idiomas: inglés, ruso, alemán, francés, español, portugués, chino, japonés y coreano.
-- Cobertura de 35 dominios según el benchmark del autor.
-- Generación de texto conversacional (pipeline `text-generation`).
-- Integración con la herramienta `remove-ai-watermarks` como backend MLX.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito.
+- Reescritura de texto generado por IA hacia estilo humano (humanizacion) en una sola pasada.
+- Transferencia de estilo preservando hechos: mantiene cifras exactas y contenido factual verificable.
+- Soporte multilingue en 9 idiomas: ingles, ruso, aleman, frances, espanol, portugues, chino, japones y coreano.
+- Cobertura declarada de 35 dominios tematicos.
+- Generacion de texto conversacional (pipeline `text-generation`).
+- Orientado a eliminar marcas estilisticas detectables por clasificadores de IA (el autor cita GPTZero 5.0b).
+- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Limpieza editorial de borradores asistidos por IA: reescribir secciones redactadas con modelos generativos para que suenen naturales antes de publicar, conservando cifras y datos citados.
-- Reducción de marcas de agua de IA en documentación técnica: usar el modelo como paso de reescritura para que textos internos no disparen detectores automáticos en plataformas que los penalizan.
-- Adaptación de contenido multilingüe: reescribir en paralelo textos en español, francés o alemán manteniendo el mismo mensaje, útil para equipos de localización.
-- Preprocesado en pipelines de publicación: integrar el backend MLX en un flujo de CI que normalice estilo de artículos generados antes del commit.
-- Reescritura de resúmenes y notas de prensa: transformar borradores generados por IA en prosa con cadencia humana preservando nombres propios y fechas.
-- Procesamiento local en Apple Silicon: ejecutar la reescritura en un Mac sin enviar contenido sensible a la nube, gracias a la cuantización 4-bit de 4,69 GiB.
-- Normalización de estilo en bases de conocimiento: homogeneizar la voz de entradas generadas por distintos modelos antes de indexarlas.
+- Edicion editorial de borradores asistidos por IA: el modelo reescribe articulos o informes manteniendo cifras y datos verificables, adecuado porque su fidelidad numerica declarada es del 98,3 %.
+- Normalizacion de estilo en contenidos multilingues: equipos que publican en varios idiomas pueden pasar textos por el modelo para homogeneizar la cadencia humana en los 9 idiomas soportados.
+- Reescritura de documentacion tecnica: transforma descripciones generadas automaticamente en prosa mas natural sin alterar parametros, versiones ni valores numericos.
+- Preparacion de textos para publicacion en blogs y newsletters: reduce estructuras repetitivas tipicas de salidas de LLM, mejorando la legibilidad percibida.
+- Limpieza de contenido en pipelines de CMS: integrable como paso de postprocesado sobre textos generados antes de su publicacion, ejecutandose localmente en Apple Silicon via MLX.
+- Evaluacion y pruebas de detectores de IA: util para investigadores que necesitan generar corpus con estilo humano controlado para medir la robustez de clasificadores como GPTZero.
+- Localizacion de contenidos: adaptar registros y expresiones en espanol, portugues, frances, etc., manteniendo la estructura factual del original.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados de forma independiente):
+Datos declarados por el autor en el `model-index` de la model card (no verificados de forma independiente):
 
 | Metrica | Dataset | Valor |
 |---|---|---|
-| Strict LLM Fact Judge Pass Rate (9 idiomas, N=115) | Held-Out 35-Domain 9-Language Benchmark (v6) | 93,9% |
-| Exact Numeric Fidelity (9 idiomas, N=115) | Held-Out 35-Domain 9-Language Benchmark (v6) | 98,3% |
-| Live GPTZero 5.0b Human Rate (12 dominios EN, N=22) | Benchmark interno del autor | 95,5% |
+| Strict LLM Fact Judge Pass Rate (9 idiomas, N=115) | Held-Out 35-Domain 9-Language Benchmark (v6) | 93,9 % |
+| Exact Numeric Fidelity (9 idiomas, N=115) | Held-Out 35-Domain 9-Language Benchmark (v6) | 98,3 % |
+| Live GPTZero 5.0b Human Rate (12 dominios EN, N=22) | Held-Out 35-Domain 9-Language Benchmark (v6) | 95,5 % |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/peso en disco: la cuantización MLX 4-bit ocupa 4,69 GiB, por lo que cabe en memoria unificada de equipos Apple Silicon con al menos 8 GB.
-- GPU recomendadas: chips de Apple (series M1/M2/M3/M4) por el backend `mlx-lm`; para la variante GGUF, GPU NVIDIA consumer como RTX 3060/4060 en adelante.
-- Cabe en GPU de consumo: sí, en configuraciones de 8 GB o más para la variante 4-bit.
-- Opciones de despliegue: `mlx-lm` (nativo), `llama.cpp` y Ollama mediante el repositorio GGUF hermano, y la CLI `remove-ai-watermarks` con backend `mlx`.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Pesos cuantizados MLX 4-bit: 4,69 GiB, segun la model card.
+- Tamano del repositorio en Hugging Face: 20,2 GB (incluye artefactos adicionales, como la tarjeta de benchmark).
+- Entorno objetivo: Apple Silicon (MLX); no se documenta soporte CUDA en esta variante.
+- Cabe en equipos Apple Silicon con memoria unificada de 16 GB o superior; no se especifican modelos concretos de chip.
+- Despliegue: libreria `mlx-lm` y CLI `remove-ai-watermarks` con backend `mlx`; para Ollama/`llama.cpp` existe la variante GGUF en `wiltodelta/raiw-text-rewriter-9b-GGUF`.
+- No se documentan latencias ni throughput medidos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Cuantizacion | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| RAIW Text Rewriter 9B (MLX 4-bit) | 9B | no disponible | Reescritura factual multilingüe | Apache-2.0 | Hugging Face (MLX, GGUF, bf16) |
-| RAIW Text Rewriter 4B (MLX 4-bit) | 4B | no disponible | Misma tarea, versión compacta (2,22 GiB) | Apache-2.0 | Hugging Face |
-| Qwen3.5-9B (base) | 9B | no disponible | Modelo generalista | Apache-2.0 | Hugging Face |
+| wiltodelta/raiw-text-rewriter-9b-mlx-4bit | 9B | MLX 4-bit (4,69 GiB) | 9 | Apache-2.0 | Version evaluada; marcada como superada |
+| wiltodelta/raiw-text-rewriter-12b-mlx-4bit | 12B (base Gemma-4) | MLX 4-bit (6,27 GiB) | No disponible | No disponible | Variante v11 recomendada por el autor |
+| wiltodelta/raiw-text-rewriter-4b-mlx-4bit | 4B | MLX 4-bit (3,91 GiB) | No disponible | No disponible | Variante compacta |
+| wiltodelta/raiw-text-rewriter-9b | 9B | bf16 | 9 | Apache-2.0 | Pesos completos y benchmarks de referencia |
 
-No se dispone de datos comparativos de rendimiento frente a alternativas de la misma categoría en la información proporcionada.
+No se dispone de datos de benchmarks de los modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los resultados de benchmarks son declarados por el autor y no están verificados de forma independiente.
-- El uso declarado de eliminación de marcas de agua de IA puede entrar en conflicto con políticas de plataformas, términos de servicio o normativas de transparencia sobre contenido generado; conviene revisar el contexto de uso.
-- Riesgo de alucinación inherente a los modelos generativos; aunque el modelo declara alta fidelidad numérica, no hay garantía formal de preservación factual.
-- No se documentan sesgos específicos, pero al derivar de un modelo generalista puede heredar sesgos del modelo base.
-- Longitud de contexto no especificada; textos largos pueden requerir troceado.
-- La variante MLX está optimizada para Apple Silicon; en otras plataformas debe usarse la variante GGUF o bf16.
-- Aunque la licencia es Apache-2.0, el uso comercial de la funcionalidad de eliminación de marcas de agua debe evaluarse legalmente caso por caso.
+- La model card indica que esta version esta superada por variantes basadas en Gemma-4 MLX 4-bit (`v11`), por lo que se recomienda evaluar las alternativas 12B o 4B.
+- Todos los resultados de benchmarks son declarados por el autor y no estan verificados de forma independiente.
+- No se documenta la longitud de contexto soportada, lo que limita la planificacion de usos con textos largos.
+- El proposito declarado de eliminar marcas de deteccion de IA puede entrar en conflicto con politicas editoriales, academicas o legales en determinados contextos; el usuario debe verificar la normativa aplicable.
+- La cuantizacion a 4 bits puede degradar la calidad respecto a los pesos `bf16` del modelo base; no se aportan metricas comparativas entre cuantizaciones.
+- No se documentan sesgos conocidos ni tasas de alucinacion especificas.
+- La licencia Apache-2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen3.5-9B.
+- Esta variante esta orientada a Apple Silicon (MLX); para otros entornos es necesario usar la version GGUF o los pesos `bf16`.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/wiltodelta/raiw-text-rewriter-9b-mlx-4bit
+- Repositorio Hugging Face: https://huggingface.co/wiltodelta/raiw-text-rewriter-9b-mlx-4bit
 - Modelo base (bf16): https://huggingface.co/wiltodelta/raiw-text-rewriter-9b
-- Variante GGUF: https://huggingface.co/wiltodelta/raiw-text-rewriter-9b-GGUF
-- Variante GGUF alternativa: https://huggingface.co/wiltodelta/ai-text-humanizer
+- Version GGUF: https://huggingface.co/wiltodelta/raiw-text-rewriter-9b-GGUF
+- Repositorio GGUF alternativo: https://huggingface.co/wiltodelta/ai-text-humanizer
+- Variante 12B MLX 4-bit: https://huggingface.co/wiltodelta/raiw-text-rewriter-12b-mlx-4bit
 - Variante 4B MLX 4-bit: https://huggingface.co/wiltodelta/raiw-text-rewriter-4b-mlx-4bit
 - Repositorio GitHub (CLI y ejemplos): https://github.com/wiltodelta/ai-text-humanizer

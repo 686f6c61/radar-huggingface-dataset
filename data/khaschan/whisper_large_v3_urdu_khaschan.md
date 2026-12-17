@@ -2,88 +2,93 @@
 
 ## Resumen
 
-El modelo `whisper_large_v3_urdu_khaschan` es un adaptador LoRA para `openai/whisper-large-v3`, desarrollado por el usuario khaschan, especializado en la transcripción de partes meteorológicos hablados en urdu. Se trata de un ajuste fino sobre el modelo base de reconocimiento automático del habla de OpenAI, orientado a un dominio muy concreto: boletines meteorológicos diarios, agrícolas y turísticos emitidos por la autoridad meteorológica de Pakistán (PMD). El adaptador pesa aproximadamente 0,1 GB, lo que confirma que se distribuyen únicamente los pesos del adaptador y no el modelo completo.
+`khaschan/whisper_large_v3_urdu_khaschan` es un adaptador LoRA (PEFT) sobre `openai/whisper-large-v3` especializado en la transcripción de partes meteorológicos hablados en urdu, con el estilo de los boletines de la Pakistan Meteorological Department (PMD). Lo desarrolla Ali Abbas (cuenta de Hugging Face `khaschan`) y resuelve un problema muy concreto: el reconocimiento de voz en urdu de dominio meteorológico, donde el modelo base comete errores frecuentes en nombres de ciudades, cifras y temperaturas.
 
-El modelo resuelve un problema de nicho: el reconocimiento preciso de nombres de ciudades, términos meteorológicos y cifras de temperatura en un registro locutivo muy específico, donde el Whisper base comete más errores. La model card advierte explícitamente que no está pensado para habla general en urdu, audio con ruido ni traducción, y recomienda verificar nombres de ciudades y números antes de usar el resultado en contextos críticos.
+El adaptador se entrenó sobre el dataset `khaschan/pmd_news_voice_text`, compuesto por 351 clips (234 de entrenamiento y 117 de test) extraídos de grabaciones de boletines de PMD weatherTV, segmentados a 25 segundos máximo, convertidos a WAV mono de 16 kHz y con transcripciones corregidas manualmente. La mejora reportada es notable en ese dominio: el WER baja del 25,8 % del Whisper Large-v3 sin ajustar al 15,7 %, y el CER del 12,0 % al 9,3 %.
 
-Es relevante para equipos que necesiten digitalizar y estructurar emisiones meteorológicas en urdu de forma automatizada, aunque su utilidad queda acotada al dominio de entrenamiento y a la calidad del audio de entrada. No se dispone de información sobre el tamaño del conjunto de entrenamiento ni sobre métricas de evaluación publicadas.
+Es relevante porque demuestra un patrón de bajo coste (LoRA r=32 entrenado en una única NVIDIA T4 de Google Colab) para adaptar un modelo ASR grande a una lengua de bajos recursos y a un dominio técnico específico, con un repositorio de solo 0,1 GB que se carga sobre los pesos originales de Whisper.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre Whisper large-v3 (transformer encoder-decoder para ASR) |
-| Parametros totales | No disponible (adaptador LoRA; el modelo base Whisper large-v3 tiene 1550 M) |
+| Arquitectura | Whisper Large-v3 (transformer encoder-decoder) con adaptador LoRA (PEFT) |
+| Parametros totales | No disponible (el adaptador LoRA es de rango 32; el modelo base Whisper Large-v3 tiene 1.550 M) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Ventanas de audio de hasta 30 segundos; audio más largo procesado por fragmentos |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Urdu (ur) |
+| Longitud de contexto | Ventana de audio de 30 segundos por chunk (procesamiento en chunks para audio más largo) |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; el base admite fp16/bf16 e int8 según el runtime) |
+| Idiomas soportados | Urdu (`ur`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible (repositorio de 0,1 GB; previsiblemente safetensors del adaptador LoRA, no confirmado) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere cargar sobre `openai/whisper-large-v3` |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Whisper large-v3, un transformer encoder-decoder con atención estándar diseñado para reconocimiento automático del habla multilingüe y traducción. Whisper procesa audio en ventanas de 30 segundos convertidas a espectrogramas log-Mel, y en este caso el ajuste LoRA modifica los pesos del modelo base para especializarlo en el subdominio de partes meteorológicos en urdu.
+El modelo base es Whisper Large-v3, un transformer encoder-decoder para reconocimiento automático de voz con 1.550 millones de parámetros, entrenado por OpenAI sobre 5 millones de horas de audio etiquetado. Sobre él se aplica un adaptador LoRA con rango 32, alpha 64 y dropout 0,05, dirigido únicamente a las proyecciones `q_proj` y `v_proj` de la atención. El entrenamiento usó learning rate 5e-4, batch efectivo de 16 (2 por paso con 8 pasos de acumulación), precisión fp16 con gradient checkpointing y una sola GPU NVIDIA T4 en Google Colab.
 
-El entrenamiento se realizó sobre grabaciones de estilo boletín meteorológico (partes nacionales diarios, agrícolas y turísticos) con transcripciones corregidas manualmente. La model card no especifica el número de horas de audio, la composición exacta del dataset, el rango LoRA, la tasa de aprendizaje ni si se aplicaron técnicas de regularización adicionales. Tampoco se documenta si hubo evaluación cuantitativa sobre un conjunto de test independiente. Los términos de activación declarados por el autor son "urdu voice", "weather forecast like voice" y "pmd", aunque en un adaptador de ASR estos términos tienen una función más descriptiva que de condicionamiento real del prompt.
+Los datos proceden de grabaciones de boletines de la PMD (Daily National Weather Forecast, Farmer's Weather Forecast y Weather Update for Tourists) publicadas en el canal de YouTube PMD weatherTV, playlist "PMD Shorts", fechadas en noviembre de 2026. Los audios largos se segmentaron por silencios en clips de hasta 25 segundos, se convirtieron a WAV mono de 16 kHz y las transcripciones se generaron primero con `openai/whisper-large-v3` y después se corrigieron a mano. No se aplicó normalización automática de texto, por lo que la ortografía de un mismo nombre puede variar ligeramente entre clips. El adaptador se entrenó solo para la tarea `transcribe`, no para `translate`.
 
 ## Capacidades
 
-- Transcripción de voz a texto (ASR) de partes meteorológicos en urdu.
-- Reconocimiento mejorado de nombres de ciudades, términos meteorológicos y cifras de temperatura dentro del dominio de entrenamiento.
-- Procesamiento de audio de hasta 30 segundos por ventana, con posibilidad de encadenar fragmentos para audio más largo.
-- Especialización en registros locutivos de boletín (nacional, agrícola, turístico).
-- No soporta tool calling ni function calling.
-- No está diseñado para razonamiento multi-paso ni para uso como agente.
-- No soporta visión, audio generativo ni otras modalidades más allá de la transcripción.
-- Capacidad multilingüe limitada al urdu; no se documenta soporte para otros idiomas.
+- Transcripción de voz a texto en urdu, restringida a discurso de tipo boletín meteorológico (ciudades, términos meteorológicos, temperaturas).
+- Procesamiento de audio de más de 30 segundos mediante fragmentación en chunks (`chunk_length_s=30` en el pipeline de Transformers).
+- Integración con la librería `peft` y `transformers` mediante `PeftModel.from_pretrained(...).merge_and_unload()`.
+- No soporta traducción a inglés de forma fiable (entrenado solo para `transcribe`).
+- No dispone de tool calling, function calling, modo agente ni capacidades multimodales más allá del audio de entrada.
+- Capacidad multilingüe limitada al urdu; el resto de idiomas del base no se han evaluado tras el ajuste.
 
 ## Casos de uso
 
-- Digitalización de archivos de boletines meteorológicos: el adaptador permite convertir grabaciones históricas de la PMD en texto indexable, aprovechando su ajuste específico al vocabulario y estilo de estos espacios.
-- Monitorización automatizada de emisiones diarias: un pipeline que descargue el audio del boletín, lo fragmente en ventanas de 30 segundos y lo transcriba con este adaptador puede generar resúmenes estructurados de temperatura y condiciones por ciudad.
-- Extracción de datos para agricultura: los boletines agrícolas contienen previsiones relevantes para cultivos; el modelo facilita su conversión a texto para alimentar sistemas de alerta temprana, siempre con verificación manual de cifras.
-- Investigación lingüística sobre urdu oral: permite obtener transcripciones de un registro formal y acotado para estudios de fonética o de vocabulario meteorológico.
-- Accesibilidad y archivo para medios: emisoras que retransmiten partes meteorológicos pueden generar subtítulos o transcripciones de archivo con este adaptador, reduciendo el trabajo manual en un dominio repetitivo.
-- Prototipado de asistentes de información meteorológica: sirve como componente ASR en un sistema que consulte datos de la PMD y responda a usuarios, aunque requiere validación de nombres y números antes de publicar respuestas.
+- Transcripción de boletines meteorológicos de la PMD: el adaptador convierte grabaciones de pronósticos diarios, agrícolas o turísticos en texto con un WER del 15,7 % en el conjunto de test, frente al 25,8 % del base, lo que lo hace adecuado para digitalizar archivos de audio de este tipo de emisiones.
+- Generación de subtítulos para vídeos de pronóstico del tiempo: el pipeline de Transformers con `chunk_length_s=30` permite procesar vídeos completos y emitir subtítulos en urdu, siempre con revisión humana de cifras y nombres de ciudades.
+- Alimentación de sistemas de alerta meteorológica con verificación humana: el texto transcrito puede servir como entrada a un sistema de extracción de temperaturas y avisos, pero el propio autor advierte que no debe usarse en decisiones críticas sin revisión.
+- Archivado y búsqueda de emisiones históricas: al convertir horas de grabaciones en texto indexable, se habilita la búsqueda por ciudad o fecha en archivos de la PMD.
+- Punto de partida para otros dominios en urdu: el adaptador sirve como ejemplo reproducible de ajuste LoRA de bajo coste (una T4, 234 clips) que puede reentrenarse con datos de otros dominios (noticias, agricultura, tráfico).
+- Evaluación comparativa de ASR en lenguas de bajos recursos: el par base/adaptador con métricas WER y CER publicadas permite medir el efecto de un ajuste LoRA pequeño sobre un modelo grande en urdu.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Evaluación sobre 117 clips no usados en entrenamiento (último tercio en orden de grabación), ignorando puntuación al contar errores:
+
+| Modelo | WER % | CER % |
+|---|---|---|
+| `openai/whisper-large-v3` (sin ajuste) | 25,8 | 12,0 |
+| Este adaptador LoRA | 15,7 | 9,3 |
 
 ## Requisitos de hardware
 
-- El adaptador LoRA ocupa aproximadamente 0,1 GB; el modelo base Whisper large-v3 (1550 M de parámetros) debe cargarse por separado y requiere alrededor de 6 GB de VRAM en fp16 para inferencia.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para fp16 (RTX 3070/4060 Ti o superiores); A100 o H100 para procesamiento por lotes a gran escala.
-- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más de VRAM en fp16; con cuantización a int8 puede reducirse el requisito, aunque no se documentan cuantizaciones específicas para este adaptador.
-- Opciones de despliegue: transformers con PEFT para cargar el adaptador, vLLM no aplica directamente a ASR, llama.cpp no soporta Whisper de forma nativa en todas sus variantes, faster-whisper y WhisperX pueden servir si se exporta el adaptador al formato esperado; TGI no está orientado a este caso.
-- Latencia y throughput: no disponibles; dependerán del hardware y de la longitud del audio, con el límite inherente de 30 segundos por ventana de Whisper.
+- VRAM estimada para inferencia: alrededor de 3-4 GB en fp16 para el modelo base Whisper Large-v3 (1.550 M de parámetros) más el adaptador LoRA, que es despreciable en tamaño (repo de 0,1 GB).
+- GPU recomendadas: NVIDIA T4 (la usada en entrenamiento), RTX 3090/4090, A100 o H100 para mayor throughput.
+- Cabe en GPU de consumo: sí, en tarjetas con 6 GB o más de VRAM en fp16; en cuantización int8 el requisito baja a unos 2 GB.
+- Opciones de despliegue: pipeline `automatic-speech-recognition` de Transformers con `peft`; también es posible convertir el modelo fusionado a otros runtimes de Whisper (por ejemplo, implementaciones C++ o servidores de inferencia compatibles con Whisper), aunque el autor solo documenta el flujo con Transformers.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto de audio | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto audio | WER urdu (dominio PMD) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| whisper_large_v3_urdu_khaschan | Adaptador LoRA sobre 1550 M | 30 s por ventana | Urdu | Apache 2.0 | Hugging Face |
-| openai/whisper-large-v3 | 1550 M | 30 s por ventana | Multilingüe (incluye urdu) | Apache 2.0 | Hugging Face |
-| whisper-large-v3-turbo | 809 M | 30 s por ventana | Multilingüe | Apache 2.0 | Hugging Face |
-| Modelos ASR específicos para urdu | No disponible | No disponible | Urdu | No disponible | No disponible |
+| Este adaptador (Whisper Large-v3 + LoRA) | 1.550 M (base) + LoRA r=32 | 30 s por chunk | 15,7 % | Apache 2.0 | Hugging Face (repo 0,1 GB) |
+| `openai/whisper-large-v3` sin ajustar | 1.550 M | 30 s por chunk | 25,8 % | Apache 2.0 | Hugging Face |
+| `openai/whisper-large-v2` | 1.550 M | 30 s por chunk | No disponible | Apache 2.0 | Hugging Face |
 
-La comparación directa con el modelo base es la más informativa: el adaptador debería mejorar la precisión en el dominio meteorológico respecto a Whisper large-v3 sin ajustar, a costa de degradar el rendimiento en habla general en urdu. No se dispone de métricas que cuantifiquen esa diferencia.
+No se dispone de datos comparativos frente a otros modelos ASR especializados en urdu en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado exclusivamente para partes meteorológicos en urdu; su rendimiento en habla general, conversacional o de otros dominios será previsiblemente peor que el del modelo base.
-- No está diseñado para audio con ruido; la calidad de la transcripción depende de una señal limpia.
-- No realiza traducción: solo transcribe en urdu.
-- Los nombres de ciudades y las cifras (temperaturas, porcentajes) deben verificarse manualmente antes de usarlos en contextos críticos, según advierte el propio autor.
-- Riesgo de alucinación en pasajes ambiguos o con audio deficiente, inherente a los modelos ASR de este tipo.
-- No se documentan sesgos específicos, pero al entrenarse sobre un único registro locutivo y una única fuente (PMD), puede generalizar mal a otras variedades de urdu o a otros acentos.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base Whisper large-v3 también es Apache 2.0, por lo que no hay restricciones adicionales conocidas.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y no se han publicado evaluaciones independientes; conviene tratar el adaptador como un experimento preliminar y validarlo con datos propios antes de producción.
+- Entrenado con un dataset muy pequeño (234 clips de entrenamiento), por lo que la precisión fuera del estilo de los boletines puede no mejorar e incluso empeorar respecto al modelo base.
+- Los nombres de ciudades, números y temperaturas pueden seguir siendo incorrectos; el autor recomienda verificarlos siempre antes de usar el texto en contextos importantes.
+- Riesgo de alucinación típico de Whisper: puede generar texto no pronunciado, especialmente ante silencios, música o audio muy ruidoso.
+- Sesgo hacia los hablantes, acentos y formulaciones presentes en los datos de entrenamiento.
+- No apto para conversación general en urdu, grabaciones callejeras ruidosas ni otros dominios; el modelo base puede funcionar mejor en esos casos.
+- No entrenado para la tarea `translate`; la traducción a inglés puede dar resultados pobres.
+- Uso en sistemas de seguridad o alertas (avisos, emergencias) solo con revisión humana del texto.
+- Los resultados de test provienen de la misma fuente y estilo que el entrenamiento, por lo que el rendimiento en otros hablantes, canales o grabaciones más ruidosas puede ser peor.
+- La licencia Apache 2.0 del adaptador hereda las condiciones del modelo base; el autor remite a la nota de datos y licencia de la model card para el uso del dataset.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/khaschan/whisper_large_v3_urdu_khaschan
 - Modelo base: https://huggingface.co/openai/whisper-large-v3
-- Repositorio de Whisper en GitHub: https://github.com/openai/whisper
-- Paper de Whisper (Radford et al., 2022): https://arxiv.org/abs/2212.04356
+- Dataset de entrenamiento: https://huggingface.co/datasets/khaschan/pmd_news_voice_text
+- Metadatos del dataset: https://huggingface.co/datasets/khaschan/pmd_news_voice_text/blob/main/urdu_data/metadata.parquet
+- Paper de Whisper (arXiv:2212.04356): https://arxiv.org/abs/2212.04356
+- Perfil del autor: https://huggingface.co/khaschan

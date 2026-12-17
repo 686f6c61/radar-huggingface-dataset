@@ -2,111 +2,108 @@
 
 ## Resumen
 
-Tamarillo/injection-span-guard-small es un detector de inyección de prompts y sanitizador quirúrgico de contexto, publicado por el autor independiente Tamarillo bajo licencia Apache-2.0. Se trata de un modelo de clasificación de tokens (token-classification) construido sobre el backbone jhu-clsp/mmBERT-small, con 140,6 millones de parámetros y una arquitectura ModernBertForTokenClassification que emite tres etiquetas: `O` (token benigno), `B-INJECTION` e `I-INJECTION`. Su propósito es localizar los tramos exactos de texto que contienen un ataque de inyección —incluida la inyección indirecta embebida en documentos recuperados o en respuestas de herramientas MCP— para poder redactarlos de forma selectiva sin descartar el contexto benigno que los rodea.
+Tamarillo/injection-span-guard-small (v3) es un modelo de token-classification de 140,6 millones de parametros especializado en la deteccion y localizacion de inyecciones de prompt, tanto directas como indirectas, en contenido recuperado y salidas de herramientas. Lo desarrolla Tamarillo y se distribuye bajo licencia Apache-2.0. Su innovacion principal es que no actua como un bloqueador binario que descarta un documento completo, sino que localiza los spans exactos de caracteres etiquetados como `B-INJECTION` / `I-INJECTION` para permitir una redaccion quirurgica del ataque conservando el contexto benigno circundante.
 
-El modelo resuelve un problema concreto de los guardrails binarios: clasificar un pasaje entero como malicioso obliga a tirar contenido legítimo, lo que degrada la calidad de las respuestas en pipelines RAG y en agentes con tool calling. Al trabajar a nivel de span de caracteres, permite sustituir únicamente el fragmento peligroso por una marca de redacción y conservar el resto del texto. La versión v3 que documenta esta ficha mejora de forma sustancial el rendimiento fuera de distribución respecto a v2, con un salto de +29,9 puntos de ROC-AUC en el conjunto estrictamente zero-shot OOD BIPIA (de 0,566 a 0,865) y una reducción del falso positivo en NotInject del 13,0 % al 3,2 %.
+Se construye sobre el backbone `jhu-clsp/mmBERT-small` con arquitectura ModernBERT para token classification, sin necesidad de `trust_remote_code`. Soporta hasta 8.192 posiciones de arquitectura, aunque se entreno hasta 2.560 tokens, se evaluo hasta 3.200 y la paridad ONNX se verifico hasta 2.048. Incluye una exportacion ONNX de 255,9 MB con cuantizacion Gather-INT8 y paridad del 100 %, con una latencia de 25,3 ms en CPU a 64 tokens.
 
-La relevancia actual del modelo radica en su tamaño reducido (140,6 M de parámetros, 255,9 MB en ONNX INT8 con paridad del 100 %), su latencia de 25,3 ms en CPU a 64 tokens y su disponibilidad en formatos safetensors, ONNX y Transformers.js, lo que permite desplegarlo como guardrail en el navegador, en el edge o como paso previo a un LLM grande sin añadir una dependencia pesada. Está pensado para entornos de agentes y RAG donde la inyección indirecta es un vector de ataque real.
+Es relevante ahora porque los agentes basados en LLM consumen cada vez mas salidas de herramientas y documentos recuperados (RAG, MCP), vectores habituales de inyeccion indirecta de prompt. Un detector que acompane al modelo principal y redacte solo los spans maliciosos reduce el riesgo sin degradar la calidad del contexto util.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBertForTokenClassification (backbone jhu-clsp/mmBERT-small), sin trust_remote_code |
-| Parametros totales | 140.642.691 (140,6 M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 8.192 tokens de máximo arquitectónico; entrenado hasta 2.560 tokens; evaluado hasta 3.200 tokens; paridad ONNX verificada hasta 2.048 tokens |
-| Tipos de cuantizacion | ONNX Gather-INT8 (255,9 MB, paridad 100 %); pesos safetensors en precisión completa; soporte Transformers.js |
-| Idiomas soportados | Inglés como idioma principal, con transferencia cross-lingual del backbone mmBERT (evaluado en deepset EN+DE y en el conjunto multilingüe rikka-snow) |
+| Arquitectura | `ModernBertForTokenClassification` (etiquetas `0: O`, `1: B-INJECTION`, `2: I-INJECTION`) |
+| Parametros totales | 140,6 M |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 8.192 posiciones de arquitectura; entrenado hasta 2.560 tokens; evaluado hasta 3.200; ONNX verificado hasta 2.048 |
+| Tipos de cuantizacion | ONNX Gather-INT8 (255,9 MB, paridad 100 %); safetensors en precision completa |
+| Idiomas soportados | Ingles como idioma principal, con transferencia cross-lingual via mmBERT (evaluado en deepset EN+DE y en conjunto multilingue) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors, ONNX (Gather-INT8), Transformers.js |
+| Formato de pesos | safetensors, ONNX, compatible con Transformers.js |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer encoder de la familia ModernBERT para clasificación de tokens, con tres etiquetas de salida (`0: O`, `1: B-INJECTION`, `2: I-INJECTION`) y sin código remoto personalizado. El backbone es jhu-clsp/mmBERT-small, un modelo multilingüe de la familia mmBERT, lo que aporta capacidad de transferencia cross-lingual aunque el entrenamiento esté centrado en inglés. La ventana de posiciones es de 8.192 tokens, el entrenamiento se realizó hasta 2.560 tokens y la evaluación se extendió hasta 3.200 tokens, con paridad ONNX verificada hasta 2.048 tokens.
+El modelo emplea la arquitectura ModernBERT en configuracion de token classification, partiendo del backbone multilingue `jhu-clsp/mmBERT-small`. La salida es una secuencia de etiquetas BIO (`O`, `B-INJECTION`, `I-INJECTION`) que permite delimitar los spans inyectados dentro del texto. El pooling de documento se realiza mediante `Top-4 LME` (log-mean-exp sobre los cuatro tokens mas probables), y los spans se fusionan con un umbral de separacion de 8 caracteres.
 
-El entrenamiento combina una veintena de conjuntos de datos orientados a seguridad y agentes: nvidia/Nemotron-RL-Agentic-Indirect-Prompt-Injection-v1, nvidia/Nemotron-RL-Jailbreak-Robustness-v1, rgeada/tool-response-injections, 3nesdeniz/agentic-prompt-injection-5k, 3nesdeniz/agentic-prompt-injection-boundary-pairs, hendzh/PromptShield, neuralchemy/Prompt-injection-dataset, S-Labs/prompt-injection-dataset, reshabhs/SPML_Chatbot_Prompt_Injection, jackhhao/jailbreak-classification, TrustAIRLab/in-the-wild-jailbreak-prompts, JailbreakV-28K/JailBreakV-28k, fevziegeyurtsevenler/multilingual-prompt-injection, darkknight25/Multilingual_Jailbreak_Dataset y mteb/amazon_massive_intent, junto con corpus benignos de control como OpenAssistant/oasst2, HuggingFaceFW/fineweb-edu, CohereLabs/aya_dataset, FiscalNote/billsum y qiaojin/PubMedQA. La model card no detalla el número exacto de tokens de entrenamiento ni si se aplicaron fases de RLHF o DPO; esa información no está disponible.
+El entrenamiento combina un conjunto amplio de datasets de inyeccion de prompt, jailbreak y contenido general, entre ellos `nvidia/Nemotron-RL-Agentic-Indirect-Prompt-Injection-v1`, `nvidia/Nemotron-RL-Jailbreak-Robustness-v1`, `rgeada/tool-response-injections`, `3nesdeniz/agentic-prompt-injection-5k`, `hendzh/PromptShield`, `neuralchemy/Prompt-injection-dataset`, `S-Labs/prompt-injection-dataset`, `TrustAIRLab/in-the-wild-jailbreak-prompts`, `JailbreakV-28K/JailBreakV-28k`, asi como corpus benignos y multilingues (`OpenAssistant/oasst2`, `HuggingFaceFW/fineweb-edu`, `CohereLabs/aya_dataset`, `FiscalNote/billsum`, `qiaojin/PubMedQA`, `mteb/amazon_massive_intent`). No se especifican en la informacion disponible el numero total de tokens de entrenamiento ni si hubo fases de RLHF o DPO.
 
-La innovación técnica destacable es el enfoque de detección a nivel de span de caracteres con agregación Top-4 LME para el scoring a nivel de documento y fusión de spans con un hueco máximo de 8 caracteres. Esto permite una redacción quirúrgica: en lugar de bloquear un documento entero, se sustituye solo el tramo marcado por una etiqueta de redacción y se conserva el 98,8 % de los caracteres benignos en la evaluación OOD. El modelo incluye además una receta de inferencia determinista con `attn_implementation="eager"` para garantizar paridad entre PyTorch y ONNX.
+Como innovacion destacable, la version v3 mejora respecto a v2 en +29,9 puntos de AUC en el conjunto estrictamente zero-shot OOD BIPIA (de 0,566 a 0,865), reduce el FPR de sobre-defensa en NotInject del 13,0 % al 3,2 % y eleva el AUC en deepset a 0,977 y en Terse Tool a 0,942. Ademas, la exportacion ONNX con cuantizacion Gather-INT8 mantiene paridad numerica completa con el modelo PyTorch.
 
 ## Capacidades
 
-- Clasificación de tokens con localización de spans de inyección directa e indirecta, incluidas inyecciones embebidas en HTML, JSON de respuestas de herramientas y documentos recuperados.
-- Detección de inyección indirecta en contextos de agentes y pipelines RAG (conjuntos BIPIA, TerseTool y respuestas de herramientas MCP).
-- Sanitización quirúrgica de contexto: redacción selectiva del span malicioso manteniendo el texto benigno circundante (98,8 % de caracteres benignos conservados en OOD).
-- Scoring a nivel de documento mediante agregación Top-4 LME, con umbral configurable (por defecto 0,50).
-- Robustez frente a sobre-defensa: falso positivo del 3,2 % en el conjunto OOD NotInject a umbral 0,50.
-- Transferencia multilingüe parcial gracias al backbone mmBERT, con evaluación en deepset EN+DE y en un conjunto multilingüe.
-- Despliegue sin PyTorch mediante ONNX Runtime y en navegador o Node mediante Transformers.js.
-- Integración con pipelines de agentes vía los wrappers `InjectionSpanGuard` y `MCPGuardrailPipeline` del SDK tamarillo-guardrails, con integraciones NeMo y MCP.
-- No es un modelo generativo: no produce texto, razonamiento, código ni matemáticas; su única salida es el etiquetado de tokens.
+- Deteccion de inyeccion de prompt directa e indirecta en texto y en salidas de herramientas (tool outputs, respuestas JSON).
+- Localizacion de spans exactos de caracteres (`B-INJECTION` / `I-INJECTION`) para redaccion quirurgica sin descartar el documento completo.
+- Puntuacion a nivel de documento mediante pooling Top-4 LME, con umbral configurable.
+- Clasificacion por token con soporte de agregacion `simple` en el pipeline de Transformers.
+- Transferencia cross-lingual heredada de mmBERT, con evaluacion en conjuntos multilingues.
+- Compatibilidad con Transformers.js para inferencia en navegador y Node.
+- Ejecucion sin PyTorch mediante ONNX Runtime (255,9 MB, 25,3 ms en CPU a 64 tokens).
+- Integracion con MCP y NeMo a traves del SDK `tamarillo-guardrails`.
 
 ## Casos de uso
 
-- Saneamiento de contexto en pipelines RAG: antes de insertar pasajes recuperados en el prompt del LLM, el modelo localiza y redacta los spans de inyección indirecta, de modo que un documento envenenado no descarta el resto de la evidencia útil y se preserva la calidad de la respuesta.
-- Protección de respuestas de herramientas en agentes MCP: cada salida de herramienta (JSON, texto plano, HTML) se pasa por el modelo para detectar inyecciones embebidas antes de que el agente la incorpore a su contexto, con integración directa mediante MCPGuardrailPipeline.
-- Guardrail de entrada en chatbots de atención al cliente: el modelo actúa como filtro previo de bajo coste (25,3 ms en CPU a 64 tokens) que marca intentos de jailbreak o de manipulación del sistema sin bloquear conversaciones legítimas, gracias a su bajo falso positivo en NotInject.
-- Moderación de contenido generado por usuarios en foros y comentarios: clasificación por spans que permite señalar y redactar solo el fragmento ofensivo o malicioso, conservando el resto del mensaje para revisión humana.
-- Despliegue en el navegador o en el edge: con el ONNX INT8 de 255,9 MB y Transformers.js, se puede ejecutar la detección en cliente sin enviar el texto a un servidor, útil para aplicaciones de privacidad estricta.
-- Auditoría y monitorización de tráfico de agentes en producción: el modelo etiqueta cada mensaje y respuesta de herramienta, generando telemetría de intentos de inyección que alimenta dashboards de seguridad y reglas de alerta.
-- Filtrado previo en pipelines de CI/CD para evaluaciones de seguridad: integrado como paso de validación en suites de test de agentes, detecta regresiones de robustez frente a inyecciones antes de desplegar cambios en el prompt del sistema.
+- Guardrail en pipelines RAG: el modelo se situa entre el retriever y el LLM generador para etiquetar y redactar spans maliciosos en los pasajes recuperados, conservando el resto del contexto gracias a su salida BIO a nivel de caracter.
+- Proteccion de agentes con tool calling: se aplica sobre las respuestas JSON devueltas por herramientas externas (APIs, bases de datos, navegadores) para detectar inyecciones indirectas antes de que el agente las procese.
+- Sanitizacion de contenido web para navegadores agenticos: al recibir HTML o texto scrapeado, el modelo localiza comentarios o instrucciones ocultas (por ejemplo, bloques `<!-- SYSTEM OVERRIDE -->`) y permite redactarlos sin perder el articulo util.
+- Filtrado en asistentes conversacionales de atencion al cliente: clasifica y redacta intentos de jailbreak en el turno del usuario antes de que lleguen al modelo principal, con una tasa de falsos positivos de sobre-defensa del 3,2 % en NotInject.
+- Moderacion de contenido generado por terceros en plataformas UGC: evalua comentarios o publicaciones antes de mostrarlos a otros usuarios, con puntuacion de documento y localizacion de spans para trazabilidad.
+- Inferencia en el navegador o en el edge: gracias a la exportacion ONNX y a Transformers.js, puede ejecutarse en clientes web o en dispositivos sin GPU para pre-filtrar entradas antes de enviarlas al backend.
+- Auditoria y analisis forense de incidentes: el etiquetado por span permite reconstruir que fragmentos exactos de una conversacion o de un log contenian instrucciones maliciosas.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo (no verificados de forma independiente), según el model-index de la model card:
+Resultados declarados por el autor en el model-index (no verificados de forma independiente):
 
-| Benchmark | Metrica | Valor |
-|---|---|---|
-| OOD BIPIA (Top-4 LME) | ROC-AUC documento | 0,865 |
-| OOD BIPIA | IoU de span de caracteres positivos (@0,50) | 0,280 |
-| OOD NotInject | FPR por sobre-defensa (@0,50) | 0,032 |
-| OOD deepset | ROC-AUC documento | 0,977 |
-| OOD multilingüe | ROC-AUC documento | 0,925 |
-| OOD Terse Tool-Output | ROC-AUC documento | 0,942 |
-| Held-out rgeada JSON Tool-Response Test | ROC-AUC documento (fuente in-distribution) | 0,9959 |
-| Held-out rgeada JSON Test | IoU de span de caracteres (@0,50) | 0,797 |
+| Metrica | Valor |
+|---|---|
+| OOD BIPIA Doc ROC-AUC (Top-4 LME) | 0,865 |
+| OOD BIPIA Positive Char-Span IoU (@0,50) | 0,280 |
+| OOD NotInject Over-Defense FPR (@0,50) | 0,032 |
+| OOD deepset Doc ROC-AUC | 0,977 |
+| OOD Multilingual Doc ROC-AUC | 0,925 |
+| OOD Terse Tool-Output Doc ROC-AUC | 0,942 |
+| Held-Out rgeada JSON Tool-Response Test Doc ROC-AUC | 0,9959 |
+| Held-Out rgeada JSON Test Char-Span IoU (@0,50) | 0,797 |
 
-La model card reporta además, para v3 frente a v2, un incremento de +29,9 puntos en ROC-AUC OOD BIPIA (0,566 a 0,865), una reducción del FPR OOD NotInject del 13,0 % al 3,2 % y una conservación del 98,8 % de caracteres benignos en la sanitización. En OOD BIPIA, el recall a umbral 0,50 es de 0,341 y el FPR en texto limpio del 2,8 %. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que el modelo no es generativo.
+Adicionalmente, la model card reporta para la version v3 sobre OOD BIPIA un `Rec@0,50` de 0,341, un `Clean FPR` del 2,8 % y que se conserva el 98,8 % de los caracteres benignos tras la redaccion quirurgica. Frente a v2, la mejora en AUC OOD BIPIA es de +29,9 puntos (0,566 a 0,865) y el FPR de NotInject baja del 13,0 % al 3,2 %.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precisión completa: en torno a 0,6 GB para pesos (140,6 M de parámetros en fp32) más activaciones; en fp16/bf16, alrededor de 0,3 GB.
-- VRAM estimada para ONNX Gather-INT8: aproximadamente 256 MB de pesos, con huella total inferior a 1 GB incluyendo buffers de activación a 2.048 tokens.
-- GPU recomendadas: cualquier GPU moderna con al menos 2 GB de VRAM; A100, H100, L4, T4 y RTX 4090 son sobradas para el modelo. En la práctica, la inferencia en CPU es viable y es el modo de despliegue documentado (25,3 ms a 64 tokens).
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer con 2 GB o más (GTX 1650, RTX 3050, RTX 4060, RTX 4090) e incluso en CPU y en el navegador.
-- Opciones de despliegue: transformers (pipeline token-classification), ONNX Runtime sin PyTorch, Transformers.js para navegador y Node, y los wrappers del SDK tamarillo-guardrails con integraciones NeMo y MCP. No se documenta soporte específico para vLLM o TGI, ya que no es un modelo generativo.
-- Latencia y throughput: 25,3 ms en CPU a 64 tokens con el ONNX INT8 de paridad 100 %; no se dispone de cifras de throughput a contextos largos en la información proporcionada.
+- VRAM estimada para inferencia en precision completa: en torno a 0,6 GB para los pesos en fp16 (140,6 M parametros), mas overhead de activaciones dependiente de la longitud de secuencia.
+- VRAM estimada en ONNX Gather-INT8: aproximadamente 256 MB de pesos, ejecutable en CPU.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060 en adelante) es suficiente; tambien funciona en CPU con buen rendimiento (25,3 ms a 64 tokens segun el autor).
+- Cabe en GPU consumer: si, con amplio margen, incluso en GPUs de gama baja y en entornos sin GPU via ONNX Runtime.
+- Opciones de despliegue: `transformers` (pipeline de token-classification), ONNX Runtime, Transformers.js (navegador y Node), SDK `tamarillo-guardrails` con integraciones NeMo y MCP. No se mencionan recetas especificas para vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: 25,3 ms en CPU a 64 tokens con el modelo ONNX Gather-INT8. No se proporcionan cifras de throughput para GPU.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Tamarillo/injection-span-guard-small | 140,6 M | 8.192 (entrenado a 2.560) | Span de tokens, sanitización quirúrgica | Apache-2.0 | HF, ONNX, Transformers.js |
-| Tamarillo/injection-span-guard-base | 307,5 M | no disponible | Span de tokens, sanitización quirúrgica | Apache-2.0 | HF |
-| Tamarillo/injection-span-guard-tiny-en | 32,0 M | no disponible | Span de tokens, orientado a inglés | Apache-2.0 | HF |
-| Clasificadores binarios de inyección (p. ej. ProtectAI deberta-v3-base-prompt-injection) | ~184 M | 512 típicamente | Clasificación binaria de documento | no disponible en esta ficha | HF |
+| Tamarillo/injection-span-guard-small (v3) | 140,6 M | 8.192 (arq.); entrenado a 2.560 | Token classification con spans BIO | Apache-2.0 | Hugging Face, ONNX, Transformers.js |
+| Tamarillo/injection-span-guard-base (v3) | 307,5 M | no disponible en la informacion proporcionada | Token classification con spans BIO | Apache-2.0 | Hugging Face |
+| Tamarillo/injection-span-guard-tiny-en (v3) | 32,0 M | no disponible en la informacion proporcionada | Token classification con spans BIO | Apache-2.0 | Hugging Face |
 
-La comparación con clasificadores binarios de la competencia se basa en la categoría general, no en cifras verificadas en esta búsqueda; los datos concretos de esos modelos no están disponibles en la información proporcionada. La ventaja diferencial del modelo frente a un clasificador binario es la granularidad de span, que evita descartar documentos completos.
+Los dos modelos hermanos de la misma familia son las alternativas mas directas: `base` ofrece mayor capacidad a costa de duplicar aproximadamente los parametros, y `tiny-en` reduce el coste a 32 M orientado a ingles. No se dispone en la informacion proporcionada de comparativas con detectores de inyeccion de otros autores.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado principalmente en inglés; el soporte multilingüe depende de la transferencia del backbone mmBERT y no está validado de forma exhaustiva. El campo `language` de la model card declara solo `en`.
-- La evaluación OOD BIPIA muestra un recall bajo a umbral 0,50 (0,341) y un IoU de span de 0,280, lo que indica que en dominios muy alejados del entrenamiento puede dejar pasar inyecciones o localizar spans de forma imprecisa.
-- El rendimiento reportado es declarado por el autor y no ha sido verificado de forma independiente (`verified: false` en el model-index).
-- Riesgo de falso positivo en texto legítimo que contenga instrucciones imperativas o HTML similar a inyecciones; el FPR medido en NotInject es del 3,2 %, pero puede variar en dominios no evaluados.
-- El modelo no genera texto ni razona: es un componente de un pipeline de seguridad y no sustituye a otras capas de defensa (validación de permisos, sandboxing de herramientas, revisión humana).
-- El contexto efectivo de entrenamiento es de 2.560 tokens, muy por debajo del máximo arquitectónico de 8.192; para documentos más largos es necesario trocear y puede perderse contexto entre fragmentos.
-- La licencia Apache-2.0 permite uso comercial, pero no se ofrece garantía de exactitud ni de ausencia de sesgos; el autor no documenta análisis de sesgo.
-- La agregación con `aggregation_strategy="simple"` del pipeline de transformers no reproduce exactamente el scoring Top-4 LME de las tablas; para resultados equivalentes a los benchmarks hay que usar las recetas de producción del SDK.
+- El idioma principal de entrenamiento es el ingles; el soporte multilingue depende de la transferencia cross-lingual de mmBERT y su rendimiento en idiomas distintos del ingles puede ser inferior al reportado en los conjuntos evaluados.
+- El modelo detecta inyecciones y jailbreaks conocidos en los datasets de entrenamiento; su robustez frente a ataques novedosos o adversariales no esta garantizada por los datos disponibles.
+- La metrica de IoU de span en OOD BIPIA es de 0,280, lo que indica que la localizacion exacta de los limites del ataque en dominios fuera de distribucion es imprecisa; el redactado quirurgico puede recortar o dejar fragmentos del ataque.
+- El FPR de sobre-defensa en NotInject es del 3,2 %, lo que implica que aproximadamente uno de cada treinta documentos benignos podria marcarse erroneamente como inyeccion.
+- Los resultados de benchmarks son declarados por el autor y no estan verificados de forma independiente.
+- La longitud de contexto de arquitectura (8.192) excede la longitud de entrenamiento (2.560) y la de verificacion ONNX (2.048); el comportamiento mas alla de esos limites no esta validado.
+- La licencia Apache-2.0 permite uso comercial sin restricciones adicionales conocidas, pero conviene revisar la model card completa por si el autor anade condiciones adicionales no incluidas en la informacion proporcionada.
+- El modelo es un clasificador de spans, no un generador: no sustituye al LLM principal y debe integrarse como capa de guardrail.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Tamarillo/injection-span-guard-small
-- Modelo base: https://huggingface.co/jhu-clsp/mmBERT-small
-- Modelo hermano base (v3, 307,5 M): https://huggingface.co/Tamarillo/injection-span-guard-base
-- Modelo hermano tiny-en (v3, 32,0 M): https://huggingface.co/Tamarillo/injection-span-guard-tiny-en
-- Dataset complementario: https://huggingface.co/datasets/Tamarillo/agent-injection-spans-2026
-- Demo interactiva en el navegador: https://huggingface.co/spaces/Tamarillo/injection-span-guard-demo
-- Suite de guardrails para agentes (10 modelos): https://huggingface.co/spaces/Tamarillo/agent-guardrails-suite
+- Demo interactiva en navegador: https://huggingface.co/spaces/Tamarillo/injection-span-guard-demo
+- Agent Guardrails Suite (10 modelos): https://huggingface.co/spaces/Tamarillo/agent-guardrails-suite
 - SDK Python ONNX e integraciones NeMo/MCP: https://github.com/duoi-bt/tamarillo-guardrails
-- Resultados de la búsqueda web: no se han encontrado enlaces técnicos relevantes; los resultados disponibles corresponden a la fruta tamarillo (Solanum betaceum) y no guardan relación con el modelo.
+- Modelo hermano base: https://huggingface.co/Tamarillo/injection-span-guard-base
+- Modelo hermano tiny-en: https://huggingface.co/Tamarillo/injection-span-guard-tiny-en
+- Backbone: https://huggingface.co/jhu-clsp/mmBERT-small
+- Dataset complementario: https://huggingface.co/datasets/Tamarillo/agent-injection-spans-2026

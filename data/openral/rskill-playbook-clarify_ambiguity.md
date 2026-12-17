@@ -2,104 +2,84 @@
 
 ## Resumen
 
-`rskill-playbook-clarify_ambiguity` es un artefacto publicado en Hugging Face por OpenRAL dentro de su catálogo de rSkills para robótica. No es un modelo neuronal ni contiene pesos: es un *playbook* simbólico, es decir, un procedimiento de decisión escrito en Markdown (`PLAYBOOK.md`) que el razonador del sistema OpenRAL inyecta en su system prompt y ejecuta como SOP (standard operating procedure). Su función es resolver, antes de actuar, metas ambiguas o infraespecificadas en entornos robóticos, desambiguando primero desde memoria espacial, después desde la escena y, solo como último recurso, preguntando al operador.
+`rskill-playbook-clarify_ambiguity` es un artefacto del proyecto OpenRAL, publicado en Hugging Face con el identificador `OpenRAL/rskill-playbook-clarify_ambiguity`. No es un modelo neuronal: es un *playbook* simbólico de tipo `rskill-kind:playbook` y rol `s2` que el Reasoner de OpenRAL inyecta en su prompt de sistema para seguir un procedimiento operativo estándar (SOP). Su función es resolver objetivos ambiguos o poco especificados antes de actuar: primero consulta la memoria espacial y la escena, y solo pregunta al operador cuando la ambigüedad persiste y la acción es irreversible (colocar, verter, abrir).
 
-El problema que aborda es concreto: en robótica de manipulación, una orden como «coge el cuenco» resulta ambigua si hay dos cuencos candidatos, y adivinar en una acción irreversible (colocar, verter, abrir) puede provocar fallos físicos. El playbook impone una secuencia de comprobaciones acotada a un máximo de 5 pasos y compone herramientas que el razonador ya posee (`query_scene`, `memory_search`, `recall_object`, `emit_prompt`), sin autoridad de actuación propia.
+El repositorio no contiene pesos ni código de inferencia (`inference: false`, tamaño 0.0 GB); el contenido operativo es el fichero `PLAYBOOK.md`, que define el procedimiento de decisión. El playbook compone herramientas que el Reasoner ya posee (`query_scene`, `memory_search`, `recall_object`, `emit_prompt`) y no tiene autoridad de actuación: no emite chunks de acción ni requiere actuadores (`actuators_required: []`, `chunk_size: 1`). Es agnóstico al embodiment (`embodiment_tags: ["any"]`), por lo que puede aplicarse a cualquier robot.
 
-Es relevante ahora porque ejemplifica un patrón creciente en robótica open source: separar la política neuronal de los procedimientos de decisión simbólicos y versionables, de modo que el comportamiento se modifique editando contenido y subiendo la versión, sin reentrenar. Es agnóstico al embodiment (declara el comodín `embodiment_tags: ["any"]`) y se distribuye con licencia Apache-2.0.
+Su relevancia radica en que formaliza una salvaguarda de seguridad en robótica: evitar que el sistema adivine en acciones irreversibles cuando la instrucción es ambigua, forzando una desambiguación verificable antes de invocar la cadena `execute_rskill` → Action chunk → kernel de seguridad en C++.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Playbook simbólico (procedimiento de decisión en Markdown); no es una red neuronal |
-| Parametros totales | Ninguno; no tiene pesos |
+| Arquitectura | Playbook simbólico (procedimiento de decisión S2); no es una red neuronal, no tiene pesos |
+| Parametros totales | No disponible (sin pesos; el runtime es `PLAYBOOK.md`) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (lo determina el razonador que inyecta el playbook en su system prompt) |
-| Tipos de cuantizacion | No aplica; `dtype: fp32` declarado en metadatos, sin tensores que cuantizar |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No aplica (sin pesos) |
 | Idiomas soportados | Inglés (`en`) |
-| Licencia | Apache-2.0 (contenido y código); sin pesos |
-| Formato de pesos | No aplica; el runtime es `PLAYBOOK.md` y el manifiesto `rskill.yaml` |
-| Pipeline | `robotics` |
-| Tipo y rol | `kind: playbook`, `role: s2`, `actions: [plan]`, `chunk_size: 1` |
-| Trigger | La meta está infraespecificada o es ambigua |
-| Done predicate | La meta tiene una única interpretación inequívoca, confirmada por memoria/escena o por el operador |
-| Max steps | 5 |
-| Runtime declarado | `pytorch` (heredado del ecosistema; el playbook no ejecuta cómputo propio) |
-| Latencia declarada | 5000 ms |
-| VRAM mínima | No disponible (`min_vram_gb: null`) |
-| Actuadores requeridos | Ninguno (`actuators_required: []`) |
-| Capacidades requeridas | Ninguna (`capabilities_required: {}`) |
-| Embodiment | Agnóstico (`embodiment_tags: ["any"]`) |
-| Inferencia | `inference: false` |
+| Licencia | Apache-2.0 (código/contenido); sin pesos |
+| Formato de pesos | No disponible (no hay pesos; manifiesto YAML `rskill.yaml` + `PLAYBOOK.md`) |
+
+Otros metadatos del manifiesto: `kind: playbook`, `role: s2`, `actions: [plan]`, `chunk_size: 1`, `runtime: pytorch`, `dtype: fp32`, `latency_ms: 5000.0`, `min_vram_gb: null`, `embodiment_tags: ["any"]`, `capabilities_required: {}`.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura no es un transformer ni un modelo híbrido: es un documento de procedimiento. Cuando se instala, el razonador de OpenRAL inyecta `PLAYBOOK.md` en su system prompt y sigue el SOP componiendo herramientas ya presentes en el sistema (`query_scene`, `memory_search`, `recall_object`, `emit_prompt`). La salida del playbook no es una distribución de tokens ni un chunk de acciones, sino la secuencia de llamadas a herramientas que el razonador realiza mientras lo sigue, acotada por `playbook.max_steps = 5`.
+No hay arquitectura neuronal ni entrenamiento: el artefacto es *hand-authored*, no entrenado, sin modelo upstream ni pesos. El comportamiento se define íntegramente en `PLAYBOOK.md`, que el Reasoner inyecta en su prompt de sistema bajo la sección `## PLAYBOOKS` y ejecuta como SOP componiendo herramientas existentes. Cambiar el comportamiento implica editar `PLAYBOOK.md` e incrementar la versión.
 
-No hubo entrenamiento: el artefacto está escrito a mano, sin modelo upstream ni pesos. Su procedencia es el registro de decisión de autoría enlazado mediante `paper_url`. Para cambiar el comportamiento se edita `PLAYBOOK.md` y se incrementa `version`. El playbook es `role: s2` y nunca se despacha mediante `ExecuteRskill`; su cometido es filtrar la cadena downstream `execute_rskill` → Action chunk → kernel de seguridad en C++ con una única meta inequívoca, sin retener autoridad de actuación (según la sección §1.1 de `CLAUDE.md` del proyecto).
+El procedimiento tiene un disparador (`playbook.trigger`: el objetivo es poco especificado o ambiguo), un predicado de finalización (`playbook.done_predicate`: el objetivo tiene una única interpretación inequívoca, confirmada desde memoria/escena o por el operador) y un límite de pasos (`playbook.max_steps: 5`). La secuencia lógica es: detectar la ambigüedad, resolverla desde memoria espacial, después desde la escena, y solo entonces emitir una pregunta concisa al operador si sigue ambigua antes de una acción irreversible. El playbook nunca se despacha mediante `ExecuteRskill` y no emite chunks de acción.
 
 ## Capacidades
 
-- Desambiguación de metas: detecta peticiones con más de una interpretación (dos cuencos candidatos, destino ausente, elección insegura de adivinar) y las resuelve antes de actuar.
-- Resolución en cascada: primero consulta memoria espacial (`memory_search`, `recall_object`), después la escena (`query_scene`) y solo entonces pregunta al operador (`emit_prompt`).
-- Salvaguarda ante acciones irreversibles: nunca adivina en operaciones de colocar, verter o abrir.
-- Formulación de preguntas concisas al operador cuando la desambiguación automática no basta.
-- Composición de herramientas existentes del razonador, sin requerir capacidades ni sensores propios.
-- Agnóstico al robot: funciona sobre cualquier embodiment declarado como `any`.
-- Procedimiento versionable y auditable como contenido, no como código.
-- No produce chunks de acción ni requiere actuadores; no tiene autoridad de actuación.
+- Desambiguación de objetivos poco especificados o con múltiples interpretaciones (por ejemplo, dos cuencos candidatos, un destino ausente o una elección insegura de adivinar).
+- Resolución jerárquica de ambigüedad: primero memoria espacial (`memory_search`, `recall_object`), después escena (`query_scene`), y por último pregunta al operador (`emit_prompt`).
+- Salvaguarda ante acciones irreversibles: no adivina en colocación, vertido o apertura.
+- Composición de herramientas de solo lectura y de interacción con el operador; no ejecuta actuación.
+- Agnóstico al embodiment: aplicable a cualquier robot (`embodiment_tags: ["any"]`).
+- Sin capacidades de generación de texto libre, código, matemáticas, visión, audio ni tool calling genérico más allá de las herramientas compuestas declaradas.
+- Sin modo de razonamiento extendido ni etiquetas think.
 
 ## Casos de uso
 
-- Manipulación con referencias ambiguas en escenarios domésticos: ante «coge el cuenco» con dos cuencos sobre la mesa, el playbook fuerza consultar memoria y escena para identificar el referente antes de que el razonador emita la orden de agarre.
-- Verter o servir alimentos: al ser una acción irreversible, el playbook impide adivinar el recipiente destino y pregunta al operador si la memoria y la escena no resuelven la ambigüedad.
-- Recogida y colocación en almacén: cuando la orden indica «déjalo en la estantería» sin especificar nivel ni posición, se consulta el mapa espacial memorizado antes de planificar el movimiento.
-- Operación asistida en entornos compartidos con humanos: si la instrucción puede referirse a objetos de distintas personas, el playbook prioriza la confirmación explícita del operador frente a una suposición.
-- Integración en pipelines de automatización con kernel de seguridad: el playbook actúa como puerta de calidad de la meta antes de despachar `execute_rskill`, reduciendo ejecuciones fallidas por interpretación errónea.
-- Robots de servicio en entornos cambiantes: cuando la escena difiere de la memoria (objetos movidos), la cascada memoria → escena → operador permite reajustar la interpretación sin reentrenar nada.
-- Desarrollo y depuración de habilidades: al ser contenido editable, un equipo puede adaptar el SOP de desambiguación a su dominio (logística, laboratorio, cocina) modificando `PLAYBOOK.md` y subiendo la versión.
-- Despliegue multirobot: gracias a `embodiment_tags: ["any"]` y `capabilities_required: {}`, el mismo playbook se instala en flotas heterogéneas sin cambios por plataforma.
+- Desambiguación de referencias en manipulación doméstica: ante la instrucción "coge el cuenco" con dos cuencos en la escena, el playbook consulta memoria y escena para identificar el candidato correcto y, si persiste la duda, pregunta al operador antes de mover el brazo.
+- Protección de acciones irreversibles en cocina robótica: antes de verter o colocar un objeto, el playbook verifica que el destino es inequívoco; si no lo es, emite una pregunta concisa en lugar de arriesgar un vertido en el lugar equivocado.
+- Integración como capa de pre-gating en pipelines de agentes robóticos: el playbook se sitúa antes de `execute_rskill` para garantizar que el chunk de acción posterior parte de un objetivo único y confirmado.
+- Robots de servicio en entornos compartidos: cuando un operador da una orden incompleta ("llévalo allí"), el playbook resuelve el referente desde memoria espacial o pregunta, reduciendo errores en presencia de personas.
+- Evaluación y auditoría de SOPs: al ser contenido versionado en `PLAYBOOK.md`, permite revisar y auditar el procedimiento de desambiguación sin tocar código ni pesos.
+- Reutilización entre plataformas: al declarar `embodiment_tags: ["any"]` y `capabilities_required: {}`, el mismo playbook puede desplegarse en distintos robots siempre que el Reasoner exponga las herramientas compuestas.
+- Formación y depuración de reasoners: sirve como ejemplo reproducible de inyección de playbooks en el prompt de sistema (`tests/unit/test_reasoner_playbooks.py`).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que un playbook no produce salida de política evaluable (`N/A — no eval/*.json`) y que no hay cifras de benchmark que reproducir. La validación existente es de empaquetado y de inyección en el system prompt del razonador, cubierta por `tests/unit/test_playbook_rskill_manifest.py` y `tests/unit/test_reasoner_playbooks.py`.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente `Evaluation: N/A — no eval/*.json; a playbook produces no benchmarkable policy output`. El único dato de rendimiento declarado es `latency_ms: 5000.0` en el manifiesto, sin metodología de medida asociada.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica al playbook en sí; no contiene pesos ni tensores. El consumo depende del razonador que lo aloja, cuyo tamaño no se especifica en la información disponible.
-- GPU recomendadas: no disponibles para este artefacto; vendrán determinadas por el modelo del razonador.
-- GPU de consumo: el playbook cabe en cualquier entorno capaz de ejecutar el razonador de OpenRAL, ya que solo añade texto al system prompt; el límite real es la ventana de contexto de dicho razonador.
-- Despliegue: instalación como rSkill en el ecosistema OpenRAL (`openral_core.schemas.RSkillManifest`); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que corresponden a modelos neuronales y no a este tipo de artefacto.
-- Latencia: `latency_ms: 5000.0` declarada en los metadatos del manifiesto, correspondiente al ciclo de decisión del playbook, no a inferencia de red.
-- Throughput: no disponible.
+- VRAM estimada para inferencia: no aplica; el playbook no tiene pesos (`min_vram_gb: null`). El consumo real depende del Reasoner que lo ejecuta.
+- GPU recomendadas: no disponibles para el playbook; dependen del modelo del Reasoner anfitrión.
+- Cabe en GPU consumer: sí en la medida en que el Reasoner anfitrión quepa; el playbook en sí no añade carga de GPU.
+- Opciones de despliegue: se instala como rSkill en OpenRAL y se carga mediante `RSkillManifest.from_yaml("rskills/clarify-ambiguity/rskill.yaml")`; el runtime declarado es `pytorch` con `dtype: fp32`, aunque el artefacto no contiene código de inferencia.
+- Latencia y throughput estimados: `latency_ms: 5000.0` declarado en el manifiesto; sin datos de throughput.
 
 ## Comparativa con modelos similares
 
-| Artefacto | Tipo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| rskill-playbook-clarify_ambiguity (OpenRAL) | Playbook simbólico, rol s2 | Ninguno | No disponible | Sin benchmarks (N/A por diseño) | Apache-2.0 | Hugging Face y GitHub de OpenRAL |
-| Políticas neuronales de manipulación (p. ej. modelos tipo VLA) | Red neuronal | Del orden de millones a miles de millones | Depende del modelo | Benchmarks de éxito de tarea | Variable | Repositorios públicos |
-| Planificadores LLM genéricos usados como razonador | Transformer | Miles de millones | Depende del modelo | Benchmarks de razonamiento | Variable | Hugging Face |
-
-La comparación directa no es homogénea: este artefacto no compite en la categoría de modelos neuronales, sino que se acopla a un razonador y a un kernel de seguridad dentro de OpenRAL. Para alternativas estrictamente equivalentes (otros playbooks del mismo catálogo), la información disponible no permite establecer una comparativa de rendimiento.
+No disponible. No se han identificado en la información proporcionada otros playbooks o rSkills comparables de OpenRAL ni alternativas de la misma categoría (procedimientos simbólicos S2 de desambiguación) con datos de parámetros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no genera texto, no razona por sí mismo ni produce acciones; su comportamiento depende por completo del razonador que lo inyecta.
-- Solo en inglés: el SOP y las preguntas al operador están redactados en `en`, lo que limita su uso en despliegues hispanohablantes sin traducción del contenido.
-- Sin evaluación empírica: no hay métricas de tasa de desambiguación correcta ni de reducción de fallos en producción; la validación es únicamente de manifiesto y de inyección en prompt.
-- Dependencia de herramientas externas: `query_scene`, `memory_search`, `recall_object` y `emit_prompt` deben existir y funcionar en el razonador; el playbook no declara requisitos de sensores, pero las herramientas que compone sí tienen sus propias dependencias.
-- Cota de 5 pasos: `max_steps: 5` puede resultar insuficiente en escenas muy pobladas o con memorias incompletas, forzando la consulta al operador más de lo deseable.
-- Riesgo de fricción operativa: la política de no adivinar en acciones irreversibles incrementa las interrupciones al operador en entornos con alta ambigüedad.
-- Sin autoridad de actuación: no sustituye al kernel de seguridad en C++; un fallo del razonador o del kernel no queda cubierto por este playbook.
-- Licencia Apache-2.0: permite uso comercial y modificación con atribución y conservación del aviso; al no haber pesos, no existen restricciones adicionales de modelo.
-- Mantenimiento manual: cualquier cambio de comportamiento exige editar `PLAYBOOK.md` y subir `version`, sin aprendizaje automático que corrija errores de forma autónoma.
+- No es un modelo neuronal: no genera texto ni acciones por sí mismo; su eficacia depende por completo de que el Reasoner anfitrión inyecte `PLAYBOOK.md` y siga el SOP.
+- Solo soporta inglés (`en`); no hay soporte multilingüe declarado.
+- Depende de las herramientas compuestas (`query_scene`, `memory_search`, `recall_object`, `emit_prompt`); si el Reasoner no las expone, el procedimiento no puede ejecutarse.
+- `max_steps: 5` limita la profundidad de la desambiguación; casos con más de cinco pasos necesarios quedarían fuera del procedimiento.
+- No tiene autoridad de actuación ni emite chunks de acción; no debe despacharse mediante `ExecuteRskill`.
+- Sin pesos ni evaluación: no hay métricas que respalden su eficacia en producción más allá de las pruebas unitarias de manifiesto e inyección en prompt.
+- Licencia Apache-2.0 para código y contenido; al no haber pesos, no hay restricciones adicionales de pesos, pero conviene verificar los términos del proyecto OpenRAL y de las herramientas compuestas.
+- Riesgo de alucinación: no aplica al playbook en sí, pero la desambiguación depende de la calidad de las consultas de memoria/escena y de la interpretación del Reasoner.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/OpenRAL/rskill-playbook-clarify_ambiguity
-- Repositorio GitHub del rSkill: https://github.com/OpenRAL/openral/tree/master/rskills/clarify-ambiguity/
-- Playbook (`PLAYBOOK.md`): https://huggingface.co/OpenRAL/rskill-playbook-clarify_ambiguity/blob/main/PLAYBOOK.md
-- Repositorio principal de OpenRAL: https://github.com/OpenRAL/openral
-- Registro de decisión de autoría: enlazado como `paper_url` en el manifiesto (no disponible la URL directa en la información proporcionada)
+- Hugging Face: https://huggingface.co/OpenRAL/rskill-playbook-clarify_ambiguity
+- `PLAYBOOK.md` (referenciado en la model card): https://huggingface.co/OpenRAL/rskill-playbook-clarify_ambiguity/blob/main/PLAYBOOK.md
+- `rskill.yaml` (referenciado en el quick start): https://huggingface.co/OpenRAL/rskill-playbook-clarify_ambiguity/blob/main/rskill.yaml
+- Imagen de vista previa (referenciada): https://huggingface.co/OpenRAL/rskill-playbook-clarify_ambiguity/blob/main/media/preview.png
+- Registro de decisión de autoría (`paper_url` citado en la model card): no disponible como URL concreta en la información proporcionada.

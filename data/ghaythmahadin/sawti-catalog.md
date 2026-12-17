@@ -2,48 +2,52 @@
 
 ## Resumen
 
-`sawti-catalog` no es un modelo de aprendizaje automatico, sino un repositorio de datos que aloja el archivo `catalog.json` consumido por la aplicacion "Sawti" (صوتي) a partir de su version 1.17.0. El autor, GhaythMahadin, publica aqui la lista de modelos de transcripcion, modelos de IA local (formato Ollama) y voces TTS que la aplicacion muestra en su interfaz. La aplicacion descarga este catalogo una vez al dia y guarda una copia local; sin conexion usa la ultima version disponible y, si nunca se ha descargado, mantiene las listas embebidas en el binario.
+`sawti-catalog` no es un modelo de inteligencia artificial, sino un repositorio de datos que actúa como catálogo remoto para la aplicación de escritorio «صوتي» (Sawti), una herramienta de transcripción de voz y síntesis de voz local desarrollada por GhaythMahadin. El repositorio contiene un único artefacto relevante, el fichero `catalog.json`, que la aplicación descarga una vez al día y cachea en el dispositivo para mantener actualizada la lista de modelos de transcripción, voces sintéticas y modelos locales de IA disponibles.
 
-El contenido es un JSON con un esquema fijo (`schema: 1`) y tres bloques principales: `hide` (identificadores que deben ocultarse en la interfaz), `ai` (entradas de modelos locales con metadatos como familia, version, tamano en disco, RAM recomendada, repositorio de Hugging Face y descripciones en arabe e ingles) y la lista de voces. Por tanto, no hay pesos, tokenizador ni configuracion de inferencia que evaluar: la relevancia tecnica esta en el formato del catalogo y en las restricciones de seguridad que impone el cliente.
+El propósito del catálogo es desacoplar la lista de modelos que ofrece la aplicación del propio binario de la aplicación: permite añadir, ocultar o deshabilitar voces y modelos sin publicar una nueva versión del programa, y ofrece a los usuarios la posibilidad de modificar la lista manualmente o desde una página de administración (disponible desde la versión 1.19.0). El esquema del catálogo (`schema: 1`) define entradas para modelos de transcripción en formato GGUF/GGML, voces en formato ONNX (VITS, MMS, Piper, Kokoro), F5-TTS y voca, y modelos locales gestionados mediante Ollama.
 
-Es relevante ahora unicamente para quien mantenga o audite la aplicacion Sawti, o para quien quiera entender como se distribuye la curacion de modelos de un cliente de escritorio. No aporta ninguna capacidad de generacion de texto, vision ni audio por si mismo.
+La relevancia de este repositorio es operativa, no de modelado: sirve como fuente de verdad curada y firmada por el autor para una aplicación de IA local en árabe, con controles de seguridad que restringen las descargas al propio espacio de nombres del autor (`GhaythMahadin/…`) o a la biblioteca oficial de Ollama, y con verificación de integridad mediante huellas para los modelos de transcripción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (repositorio de datos, no modelo neuronal) |
+| Arquitectura | no disponible (repositorio de datos, no modelo) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el catalogo referencia modelos GGUF externos, p. ej. `Q4_K_M`) |
-| Idiomas soportados | no disponible (las descripciones del catalogo estan en arabe e ingles) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (el catalogo referencia modelos con campo `lang`, p. ej. `ar`) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (el artefacto es un archivo `catalog.json`) |
+| Formato de pesos | JSON (`catalog.json`); los artefactos referenciados son ONNX, GGUF, GGML y modelos de Ollama |
 
 ## Arquitectura y entrenamiento
 
-No aplica: el repositorio no contiene un modelo entrenado. El artefacto es un documento JSON con un esquema versionado (`schema: 1`) que describe entradas de catalogo. Cada entrada del bloque `ai` incluye los campos `value` (identificador de modelo en formato `hf.co/usuario/repo:etiqueta` o nombre simple de la libreria Ollama), `family`, `version`, `size` (tamano en disco, p. ej. `2.7 GB`), `ram` (requisito de memoria en GB), `hf` (repositorio de Hugging Face), `about_ar`, `about_en` y `tested` (booleano).
+No aplica: `sawti-catalog` es un repositorio de datos versionado que expone un fichero JSON con un esquema definido (`schema: 1`). El fichero se estructura en secciones: `hide` (lista de identificadores de modelos de transcripción, modelos de Ollama y voces que se ocultan en la aplicación salvo que estén descargados o seleccionados), `ai` (modelos locales de IA mostrados en la página de Ollama), `voices` (voces reproducibles por el motor `player`, con soporte para `sherpa` —VITS, MMS, Piper y Kokoro en ONNX—, `f5` —F5-TTS, como Habibi— y `voca`), `transcription` (modelos de transcripción GGUF/GGML descargados desde una URL), `pending` (modelos copiados sin reproductor todavía, ocultos al usuario) y `player_requests` (solicitudes de reproductor para versiones futuras).
 
-La logica de actualizacion descrita en la model card es una descarga diaria con cache local y fallback a la copia embebida. No hay datos de entrenamiento, RLHF ni innovaciones de inferencia que comentar.
+Cada entrada comparte los campos `name_ar`, `name_en`, `family`, `version`, `size_mb`, `lang`, `source` (repositorio original), `added`, `license`, `nc` (marcador booleano de licencia no comercial, que muestra un aviso único antes de la descarga) y `enabled` (`false` oculta la voz sin eliminarla). El mecanismo de seguridad de la aplicación acepta únicamente entradas bajo la cuenta del autor (`GhaythMahadin/…` o `hf.co/GhaythMahadin/…` para modelos de Ollama) o nombres simples de la biblioteca de Ollama (p. ej. `qwen3:8b`), y descarta cualquier otra procedencia; los modelos de transcripción incluidos de fábrica se validan con huellas embebidas en el binario.
 
 ## Capacidades
 
-- Distribucion de un catalogo de modelos para la aplicacion Sawti: lista de modelos de transcripcion (por ejemplo, identificadores tipo `whisper-medium`), modelos de IA local en Ollama (por ejemplo, `qwen2.5:3b`) y voces TTS (por ejemplo, `voca:pm2` o `piper:ar_JO-kareem-medium`).
-- Mecanismo de ocultacion selectiva mediante el campo `hide`: permite retirar entradas de la interfaz salvo que el modelo este descargado o seleccionado por el usuario.
-- Metadatos por entrada de IA local: familia, version, tamano, RAM recomendada, repositorio de origen y descripcion bilingue (arabe e ingles).
-- Restriccion de seguridad en el cliente: solo se aceptan entradas del bloque `ai` que apunten a la cuenta del autor (`hf.co/GhaythMahadin/...`) o a nombres simples de la libreria Ollama; el resto se ignora.
-- Verificacion por huella de los modelos de transcripcion: la model card indica que los archivos de esos modelos se siguen comprobando con las huellas embebidas en el programa.
-- No ofrece generacion de texto, razonamiento, codigo, matematicas, vision, tool calling ni modo thinking.
+- Distribución remota de un catálogo JSON consumido por la aplicación «صوتي» desde la versión 1.17.0, con refresco diario y caché local.
+- Funcionamiento sin conexión: en ausencia de red se usa la última copia descargada; si no existe ninguna, se mantienen las listas embebidas en el programa.
+- Edición del catálogo desde la página de administración de la aplicación (cinco pulsaciones rápidas sobre el número de versión en Ajustes › Acerca de, desde la versión 1.19.0) o manualmente en el repositorio.
+- Descripción de voces sintéticas para motores `sherpa` (VITS, MMS, Piper, Kokoro en ONNX), `f5` (F5-TTS) y `voca`.
+- Descripción de modelos de transcripción en GGUF/GGML con URL de descarga.
+- Descripción de modelos locales de IA gestionados por Ollama.
+- Marcado de licencias no comerciales (`nc: true`) con aviso al usuario antes de la descarga.
+- Ocultación selectiva de entradas (`hide`, `enabled: false`) y gestión de modelos pendientes de reproductor (`pending`, `player_requests`).
+- No implementa generación de texto, razonamiento, código, visión, tool calling ni agentes: esas capacidades, si existen, residen en los modelos referenciados en el catálogo, no en este repositorio.
 
 ## Casos de uso
 
-- Actualizacion remota del catalogo de Sawti: la aplicacion consulta este repositorio una vez al dia para incorporar nuevos modelos locales o voces sin publicar una nueva version del binario.
-- Curacion de la lista de voces TTS: el campo `hide` permite retirar voces problematicas o descontinuadas de la interfaz de forma inmediata y reversible.
-- Publicacion de modelos GGUF propios: el bloque `ai` enlaza variantes cuantizadas alojadas en la cuenta del autor (por ejemplo, `hf.co/GhaythMahadin/Qwen3.5-4B-GGUF:Q4_K_M`) con su requisito de RAM, de modo que el cliente puede advertir al usuario antes de la descarga.
-- Operacion sin conectividad: el cliente conserva la ultima copia descargada y, si nunca hubo descarga, recurre a las listas embebidas, lo que garantiza que la aplicacion siga siendo funcional en entornos aislados.
-- Auditoria de la cadena de suministro de modelos: un revisor puede inspeccionar que repositorios y etiquetas se ofrecen a los usuarios y verificar que todos pertenecen al autor o a la libreria Ollama.
-- Pruebas de integracion del cliente: el campo `tested` permite marcar entradas verificadas y no verificadas, util para pipelines de QA que comprueben la descarga e inferencia de cada modelo listado.
+- Gestión centralizada del catálogo de voces de la aplicación: el autor publica nuevas voces (por ejemplo, `vits-mms-ara`, MMS árabe, 110 MB, licencia `cc-by-nc-4.0`) editando `catalog.json` sin necesidad de compilar y distribuir una nueva versión del binario.
+- Retirada temporal de un modelo problemático: añadir su identificador a la lista `hide` permite ocultarlo de la interfaz de todos los usuarios en el siguiente refresco diario, sin romper las instalaciones que ya lo tengan descargado o seleccionado.
+- Control de licencias en el cliente: el campo `nc: true` permite que la aplicación muestre un aviso único antes de descargar modelos con licencia no comercial, evitando usos inadvertidos fuera de los términos.
+- Catálogo de modelos locales de IA para Ollama: la sección `ai` expone en la página de Ollama los modelos que la aplicación considera compatibles y recomendados, con su tamaño y familia.
+- Planificación de soporte futuro: `pending` y `player_requests` permiten registrar modelos ya copiados al repositorio pero sin reproductor implementado, y recoger solicitudes de reproductor para versiones venideras, sin exponerlos al usuario final.
+- Despliegue en entornos sin conectividad: la caché local del último `catalog.json` garantiza que la aplicación mantenga una lista actualizada en equipos aislados, con degradación controlada a las listas embebidas si nunca hubo descarga.
+- Auditoría de procedencia: los campos `source`, `license` y `repo` documentan el origen de cada modelo y voz, facilitando revisiones de licencias y trazabilidad en despliegues institucionales.
 
 ## Benchmarks y rendimiento
 
@@ -51,31 +55,28 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- No aplica al repositorio en si: es un archivo JSON de tamano reducido que no requiere GPU.
-- El catalogo referencia modelos externos con requisitos propios; a modo de ejemplo, la entrada de muestra del README declara `2.7 GB` en disco y `8` GB de RAM para `hf.co/GhaythMahadin/Qwen3.5-4B-GGUF:Q4_K_M`.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: depende de cada modelo referenciado, no de este repositorio.
-- Opciones de despliegue del catalogo: servirlo por HTTP estatico (GitHub Pages, CDN, servidor propio) o consumirlo desde el cliente Sawti; no se contemplan vLLM, llama.cpp, Ollama ni TGI para este artefacto.
-- Latencia y throughput: no disponibles.
+- No aplica al repositorio en sí: `catalog.json` es un fichero de texto de tamaño reducido (kilobytes) que no requiere GPU ni aceleración.
+- Los requisitos de hardware dependen de los modelos y voces referenciados en el catálogo. Como referencia de los datos incluidos, la entrada de ejemplo `vits-mms-ara` ocupa 110 MB en disco y se ejecuta mediante el motor `sherpa` en ONNX, por lo que es viable en CPU.
+- Los modelos de transcripción en GGUF/GGML y los modelos locales de Ollama referenciados pueden requerir GPU según su tamaño; el catálogo no publica requisitos de VRAM por entrada.
+- Opciones de despliegue: la aplicación «صوتي» actúa como cliente del catálogo; los modelos referenciados se ejecutan con los motores `sherpa`, `f5`, `voca` y Ollama.
+- Latencia y throughput: no disponibles (dependen del modelo y del hardware, no del catálogo).
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen repositorios comparables de catalogo para clientes de escritorio con esquema y reglas de validacion equivalentes en la informacion proporcionada.
+No disponible. No se conocen repositorios comparables de catálogos remotos para aplicaciones de voz local con los datos proporcionados.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no puede usarse para inferencia, generacion ni ninguna tarea de IA. Cualquier expectativa en ese sentido es un error de interpretacion.
-- La model card esta redactada en arabe; no se declaran idiomas soportados en los metadatos de Hugging Face.
-- Dependencia de un unico mantenedor y de un esquema fijo (`schema: 1`): cambios incompatibles requeririan coordinacion con las versiones del cliente.
-- El campo `hide` puede ocultar entradas de la interfaz; conviene revisar su contenido en cada actualizacion para evitar retiradas no deseadas.
-- La restriccion de seguridad del cliente (solo modelos del autor o de la libreria Ollama) limita la incorporacion de modelos de terceros y puede quedar desactualizada si cambian las politicas de nombres.
-- Licencia MIT: permite uso comercial y modificacion, pero sin garantias; el autor no asume responsabilidad sobre los modelos de terceros referenciados en el catalogo.
-- Riesgo de alucinacion: no aplica al repositorio; si aplica a los modelos que referencia, fuera del alcance de esta ficha.
-- No hay datos de benchmarks, adopcion (0 descargas, 0 likes) ni historial de versiones que permitan evaluar su madurez.
+- No es un modelo de IA: no debe evaluarse como tal ni esperarse capacidades de generación, razonamiento o inferencia.
+- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, y no declara idiomas soportados a nivel de repositorio (el idioma se especifica por entrada mediante el campo `lang`).
+- La aplicación solo acepta entradas bajo la cuenta `GhaythMahadin` o nombres simples de la biblioteca de Ollama; cualquier otra fuente se ignora, lo que limita la extensibilidad por parte de terceros.
+- Los modelos referenciados pueden tener licencias no comerciales (`nc: true`), como `cc-by-nc-4.0` en el ejemplo de MMS árabe; es responsabilidad del usuario verificar la licencia de cada entrada antes de un uso comercial.
+- El catálogo se refresca una vez al día; los cambios no son instantáneos en los clientes y, sin conexión, se depende de la última copia cacheada o de las listas embebidas.
+- La edición manual del repositorio puede desincronizar el esquema (`schema: 1`) respecto a versiones futuras de la aplicación; el autor recomienda usar la página de administración.
+- No se publica información sobre sesgos, alucinación o limitaciones de contexto porque el repositorio no contiene modelos con esas características propias.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/GhaythMahadin/sawti-catalog
-- Repositorio de ejemplo referenciado en el catalogo: https://huggingface.co/GhaythMahadin/Qwen3.5-4B-GGUF
-- Libreria Ollama (origen permitido de nombres simples): https://ollama.com/library
-- No se han encontrado papers, blogs, demos ni repositorios de codigo adicionales en la informacion disponible.
+- Repositorio de ejemplo referenciado en la model card: https://huggingface.co/GhaythMahadin/vits-mms-ara
+- No se han encontrado otros enlaces (papers, blogs, repositorios de código o demos) en la información disponible.

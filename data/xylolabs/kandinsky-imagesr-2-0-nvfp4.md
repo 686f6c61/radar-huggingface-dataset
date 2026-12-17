@@ -2,112 +2,109 @@
 
 ## Resumen
 
-Kandinsky-ImageSR-2.0-NVFP4 es una versión cuantizada en formato NVFP4 (4 bits) del modelo de superresolución de imágenes Kandinsky-ImageSR-2.0, desarrollado originalmente por KandinskyLab y empaquetado por Xylolabs. El modelo base resuelve la mejora de resolución nativa (x1) y el reescalado x2/x4 de imágenes mediante un transformer de difusión (DiT) con acondicionamiento de texto cero precalculado y modulación visual para 26 pasos de tiempo. Esta variante reduce el peso en disco desde los 7,39 GiB del transformer BF16 hasta aproximadamente 2,28 GB, manteniendo las tres escalas (x1, x2, x4) horneadas en el checkpoint.
+Kandinsky-ImageSR-2.0-NVFP4 es una version cuantizada en NVFP4 (4 bits en pesos) del modelo de superresolucion de imagen Kandinsky-ImageSR-2.0, desarrollado originalmente por KandinskyLab y empaquetado por Xylolabs. El modelo resuelve tareas de mejora de resolucion nativa (x1) y escalado x2 y x4 sobre imagenes de entrada, empleando un transformer DiT (Diffusion Transformer) con 26 pasos de tiempo precalculados y un VAE FLUX.1 incluido en el paquete. El repositorio ocupa 2,4 GB y los metadatos del Hub indican 2.238.631.576 parametros de pesos completos.
 
-La relevancia de esta build radica en que permite ejecutar un modelo de superresolución de 2.238 millones de parámetros en hardware con VRAM limitada, empleando el formato `nvfp4-pack-quantized` de `compressed-tensors` (pesos empaquetados en `uint8`, escalas en `float8_e4m3fn` con grupo de tamaño 16). Es una opción orientada a despliegue en GPUs de consumo y a pipelines de mejora de imagen donde el ahorro de memoria y el throughput importan más que la fidelidad absoluta.
-
-No obstante, la cuantización a 4 bits introduce una degradación medible: el build NVFP4-W4A16 obtiene un PSNR de 32,41 dB frente a los 45,41 dB del Q8_0, y la variante W4A4 cae hasta 28,18 dB. Por tanto, es adecuada para casos donde se tolera una pérdida moderada de calidad a cambio de reducir a la mitad el footprint respecto a las builds de 8 bits.
+La relevancia de esta variante radica en la reduccion de huella de memoria y almacenamiento frente al transformer BF16 original (7,39 GiB en disco), manteniendo metricas de reconstruccion competitivas: PSNR de 32,41 dB y SSIM de 0,96370 en la configuracion NVFP4-W4A16, y 28,18 dB y 0,91985 en NVFP4-W4A4. Esta pensada para despliegues con GPUs NVIDIA que soporten el formato NVFP4, y se distribuye como pipeline de Diffusers con la etiqueta `image-to-image`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusion (DiT) para superresolucion, con acondicionamiento de texto cero y modulacion visual precalculados para 26 timesteps |
+| Arquitectura | Diffusion Transformer (DiT) con VAE FLUX.1 incluido; 26 pasos de tiempo precalculados |
 | Parametros totales | 2.238.631.576 |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de imagen, no de texto) |
-| Tipos de cuantizacion | NVFP4 (W4A16 y W4A4), formato `nvfp4-pack-quantized` de `compressed-tensors`, grupo de tamano 16 |
-| Idiomas soportados | No disponible (modelo de imagen; el acondicionamiento de texto es cero) |
+| Longitud de contexto | No disponible (modelo de imagen, no de texto) |
+| Tipos de cuantizacion | NVFP4 (W4A16 y W4A4); el modelo base ofrece BF16, GGUF Q8_0, INT8 ConvRot y W4A8 ConvRot |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (pesos empaquetados `uint8`, escalas `float8_e4m3fn`, escalas globales `float32`) |
+| Formato de pesos | safetensors (compressed-tensors), libreria diffusers |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de difusión (DiT) para superresolución de imágenes que incorpora en el propio checkpoint el acondicionamiento de texto cero y la modulación visual para los 26 pasos de tiempo, de modo que no requiere un codificador de texto externo en inferencia. Soporta tres modos de escala: x1 (mejora a resolución nativa), x2 y x4. El transformer original en BF16 ocupa 7,39 GiB en disco.
+El modelo es una variante cuantizada del transformer de difusion Kandinsky-ImageSR-2.0, que opera como pipeline de imagen a imagen para superresolucion. El transformer incorpora 26 pasos de tiempo precalculados con condicionamiento de texto cero y modulacion visual, lo que permite ejecutar x1, x2 y x4 sin necesidad de un codificador de texto en tiempo de inferencia. El paquete incluye el VAE de FLUX.1 para codificar y decodificar imagenes.
 
-Esta build concreta aplica cuantización post-entrenamiento de tipo OBS/GPTQ al checkpoint base, empaquetando los pesos en NVFP4 con grupo de tamaño 16. El proceso conserva las tres escalas horneadas (x1, x2, x4) y se distribuye en el formato estándar `compressed-tensors` `nvfp4-pack-quantized`. No se dispone de información sobre el número de tokens, la composición del dataset de entrenamiento original ni sobre si hubo RLHF/DPO, ya que la model card no detalla el pipeline de entrenamiento del modelo base.
+La cuantizacion NVFP4 se aplica sobre los pesos del transformer mediante el formato compressed-tensors de ModelOpt. Se publican dos configuraciones: W4A16 (pesos en 4 bits, activaciones en 16 bits) y W4A4 (pesos y activaciones en 4 bits). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO, ya que la model card no detalla el proceso de entrenamiento del modelo base.
 
 ## Capacidades
 
-- Superresolución de imágenes con escalas x1 (resolución nativa), x2 y x4.
-- Mejora de detalle y reducción de artefactos en imágenes de baja resolución.
-- Procesamiento image-to-image mediante el pipeline `KandinskyImageSRPipeline` de diffusers.
-- Ejecución con acondicionamiento de texto cero precalculado, sin necesidad de prompt textual.
-- Inferencia cuantizada a 4 bits compatible con el ecosistema `compressed-tensors`.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (es un modelo puramente visual).
+- Superresolucion de imagen con factores x1 (mejora a resolucion nativa), x2 y x4.
+- Control de "creatividad" mediante el parametro `creativity` (rango 0 a 8, valor por defecto 4) y el parametro `t` por escala.
+- Procesamiento por tiles con solapamiento configurable (por ejemplo, 25% de overlap) para imagenes de gran tamano.
+- Integracion con ComfyUI mediante el nodo oficial `kandinsky-imagesr`.
+- Ejecucion en pipeline de Diffusers (`KandinskyImageSRPipeline`).
+- No soporta generacion de texto, tool calling, agentes ni capacidades multilingues, al ser un modelo exclusivamente de imagen.
 
 ## Casos de uso
 
-- Restauración de fotografías antiguas o de baja resolución: el modelo aplica x2 o x4 para recuperar detalle en imágenes escaneadas, con un footprint de 2,28 GB que permite ejecutarlo en GPUs de consumo.
-- Mejora de miniaturas y assets web: integrado en un pipeline de preprocesado, reescala imágenes pequeñas a resoluciones de visualización antes de publicarlas, reduciendo el coste de almacenamiento de originales.
-- Preparación de datasets de visión por computador: se puede usar para aumentar la resolución de imágenes de entrenamiento de forma batch, aprovechando el bajo uso de VRAM para procesar lotes grandes.
-- Postprocesado en pipelines de generación de imagen: tras un modelo texto-a-imagen, se aplica la superresolución x2/x4 para obtener salidas de mayor resolución sin reentrenar el generador.
-- Mejora de capturas y documentos escaneados: el modo x1 a resolución nativa permite limpiar y afinar detalle sin cambiar dimensiones, útil en digitalización de documentos.
-- Despliegue en entornos con VRAM limitada: al ocupar aproximadamente 2,28 GB, cabe en GPUs de 8 GB o menos, lo que habilita superresolución en estaciones de trabajo modestas o en el borde.
-- Prototipado rápido en demos y notebooks: el formato `compressed-tensors` y la integración con diffusers facilitan pruebas en entornos de investigación sin infraestructura dedicada.
+- Restauracion de fotografias antiguas o de baja resolucion: el modelo permite escalar x2 o x4 con control de creatividad para equilibrar fidelidad y detalle sintetizado, util en digitalizacion de archivos.
+- Mejora de imagenes para impresion: con x4 sobre entradas de 1024x1024 se obtienen salidas de 4096x4096, adecuadas para artes graficas o carteleria.
+- Preprocesado en pipelines de vision por computador: aumentar la resolucion de imagenes antes de pasarlas a detectores o clasificadores que rinden mejor con mas pixeles.
+- Integracion en flujos de trabajo de ComfyUI: el nodo oficial permite encadenar la superresolucion con otros nodos de generacion o edicion de imagen sin salir del entorno.
+- Procesamiento por tiles de imagenes muy grandes: el soporte de tiles con solapamiento permite tratar imagenes de alta resolucion sin exceder la VRAM disponible.
+- Despliegue en entornos con VRAM limitada: la version NVFP4 reduce el peso en disco a 2,4 GB frente a los 7,39 GiB del BF16, facilitando su ejecucion en GPUs de gama media con soporte NVFP4.
+- Mejora de fotogramas en pipelines de video: aunque existe un modelo especifico de video super-resolution (Kandinsky 6.0 VSR), esta variante puede aplicarse fotograma a fotograma en flujos sencillos.
 
 ## Benchmarks y rendimiento
 
-La model card incluye métricas de reconstrucción comparando las distintas builds de la familia Xylolabs sobre el mismo conjunto de evaluación. Se reproduce la comparativa relevante:
+| Build | Formato | Tamano (GB) | x1/x2/x4 | DiT MSE | Cosine | PSNR (dB) | SSIM | LPIPS |
+|---|---|---:|---|---:|---:|---:|---:|---:|
+| Xylolabs NVFP4-W4A16 | NVFP4 | 2,278 | si | 0,027288 | 0,995242 | 32,41 | 0,96370 | 0,01202 |
+| Xylolabs NVFP4-W4A4 | NVFP4 | 2,278 | si | 0,089959 | 0,983936 | 28,18 | 0,91985 | 0,02588 |
 
-| Build | Formato | Tamano (GB) | DiT MSE | Cosine | PSNR (dB) | SSIM | LPIPS |
-|---|---|---:|---:|---:|---:|---:|---:|
-| Tensix-bfp8 | Tenstorrent-Tensix | 4,260 | 0,001086 | 0,999790 | 45,19 | 0,99772 | 0,00077 |
-| Q8_0 | GGUF | 4,244 | 0,001071 | 0,999790 | 45,41 | 0,99787 | 0,00072 |
-| MLX-8bit | MLX | 4,244 | 0,001108 | 0,999783 | 45,35 | 0,99780 | 0,00075 |
-| Q6_K | GGUF | 3,296 | 0,002609 | 0,999520 | 41,43 | 0,99460 | 0,00184 |
-| Q5_K_M | GGUF | 2,774 | 0,006372 | 0,998858 | 37,66 | 0,98777 | 0,00419 |
-| Q4_K_M | GGUF | 2,283 | 0,020458 | 0,996404 | 33,41 | 0,97082 | 0,00973 |
-| NVFP4-W4A16 (esta build) | NVFP4 | 2,278 | 0,027288 | 0,995242 | 32,41 | 0,96370 | 0,01202 |
-| MLX-4bit | MLX | 2,278 | 0,029251 | 0,994928 | 32,01 | 0,96225 | 0,01246 |
-| NVFP4-W4A4 | NVFP4 | 2,278 | 0,089959 | 0,983936 | 28,18 | 0,91985 | 0,02588 |
-| Q3_K_M | GGUF | 2,042 | 0,029930 | 0,994782 | 31,89 | 0,96122 | 0,01256 |
-| Q2_K | GGUF | 1,362 | 0,178715 | 0,967963 | 25,57 | 0,86944 | 0,04541 |
+Tiempos de inferencia en H100 80 GB con entrada de 1024x1024, 25% de solapamiento y un tile por llamada (t = 0,025 en x1, creatividad 4 en x2 y x4):
 
-La build NVFP4-W4A16 se sitúa en la banda de calidad de las cuantizaciones de 4 bits (PSNR 32,41 dB, SSIM 0,96370), ligeramente por encima de MLX-4bit y Q3_K_M, y claramente por debajo de las builds de 8 bits (45 dB). La variante W4A4 es notablemente peor y no se recomienda para producción. No se han publicado resultados de benchmarks adicionales (por ejemplo, frente a otros modelos de superresolución) en la información disponible.
+| Escala | Eager | Compilado |
+|---|---:|---:|
+| x1 | 0,327 s | 0,172 s |
+| x2 | 2,86 s | 1,46 s |
+| x4 | 7,96 s | 4,04 s |
+
+La columna compilada usa bloques DiT compilados, decodificador VAE compilado y FlashAttention-3. Los tiempos excluyen la exportacion a PNG.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2,3 GB solo para pesos, más overhead de activaciones y buffers del pipeline; se recomienda al menos 4-6 GB de VRAM en total.
-- GPU recomendadas: cualquier GPU con soporte para operaciones de 4 bits y `compressed-tensors`; en la práctica, GPUs NVIDIA Ampere o superiores (RTX 3060, RTX 4090, A100, H100) para aprovechar NVFP4.
-- Cabe en GPU de consumo: sí, en tarjetas de 8 GB o incluso menos, dado el reducido tamaño de pesos.
-- Opciones de despliegue: diffusers con `KandinskyImageSRPipeline` y el compresor NVFP4 de `compressed-tensors`; el modelo base cuenta con builds GGUF (llama.cpp) y MLX para otras plataformas, pero esta build concreta está pensada para el ecosistema `compressed-tensors`.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: el repositorio ocupa 2,4 GB en disco; con activaciones y buffers de inferencia se estima un uso de VRAM superior, aunque no se publica una cifra exacta.
+- GPU recomendadas: NVIDIA H100 (se publican tiempos medidos en H100 80 GB); se requiere una GPU con soporte de NVFP4 para aprovechar la cuantizacion.
+- Cabe en GPU de consumo: no disponible; la compatibilidad con GPUs consumer depende del soporte de NVFP4 en la generacion de GPU empleada.
+- Opciones de despliegue: pipeline de Diffusers (`KandinskyImageSRPipeline`), nodo de ComfyUI (`kandinsky-imagesr`), y variantes alternativas del modelo base en GGUF, MLX (8/6/4 bits) y Tenstorrent-Tensix.
+- Latencia y throughput: en H100, 0,172 s (x1), 1,46 s (x2) y 4,04 s (x4) en modo compilado para una imagen de 1024x1024.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato | Tamano | PSNR (dB) | Licencia |
-|---|---|---:|---:|---:|---|
-| Kandinsky-ImageSR-2.0-NVFP4 (esta build) | 2.238 M | NVFP4 W4A16 | 2,278 GB | 32,41 | MIT |
-| Kandinsky-ImageSR-2.0 Q8_0 (Xylolabs) | 2.238 M | GGUF | 4,244 GB | 45,41 | MIT |
-| Kandinsky-ImageSR-2.0 Q4_K_M (Xylolabs) | 2.238 M | GGUF | 2,283 GB | 33,41 | MIT |
-| Kandinsky-ImageSR-2.0 MLX-4bit (Xylolabs) | 2.238 M | MLX | 2,278 GB | 32,01 | MIT |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Kandinsky-ImageSR-2.0-NVFP4 (W4A16) | 2.238.631.576 | No aplica | PSNR 32,41 dB, SSIM 0,96370 | MIT | Hugging Face, 2,4 GB |
+| Kandinsky-ImageSR-2.0 (BF16 base) | 2.238.631.576 | No aplica | No disponible en la informacion | MIT | Hugging Face, 7,39 GiB |
+| Kandinsky-ImageSR-2.0-GGUF Q8_0 | No disponible | No aplica | No disponible | MIT | Hugging Face |
+| Kandinsky-ImageSR-2.0-INT8-ConvRot | No disponible | No aplica | No disponible | MIT | Hugging Face |
+| Kandinsky-ImageSR-2.0-W4A8-ConvRot | No disponible | No aplica | No disponible | MIT | Hugging Face |
 
-La comparativa se limita a las builds de la misma familia, ya que no se dispone de datos de otros modelos de superresolución en la información proporcionada. Frente a Q4_K_M, esta build NVFP4 ofrece un tamaño idéntico con un PSNR ligeramente inferior (32,41 frente a 33,41 dB); frente a Q8_0, sacrifica unos 13 dB de PSNR a cambio de la mitad de footprint.
+No se dispone de datos de benchmarks de los modelos comparables en la informacion proporcionada, salvo las metricas de las dos variantes NVFP4 de Xylolabs.
 
 ## Limitaciones y advertencias
 
-- La cuantización a 4 bits degrada la calidad de reconstrucción de forma apreciable: PSNR de 32,41 dB frente a 45,41 dB del Q8_0, con aumento de LPIPS de 0,00072 a 0,01202.
-- La variante W4A4 del mismo formato es sustancialmente peor (PSNR 28,18 dB) y no debería usarse en producción.
-- Riesgo de artefactos y pérdida de detalle fino en imágenes con texturas complejas o texto, típico de cuantizaciones agresivas.
-- No es un modelo de texto: no soporta tool calling, agentes ni capacidades multilingües.
-- Al ser un modelo de imagen, no hay datos de sesgos lingüísticos; sin embargo, puede heredar sesgos del dataset de entrenamiento del modelo base, no documentados en la información disponible.
-- Licencia MIT, lo que permite uso comercial, pero conviene verificar las condiciones del modelo base `kandinskylab/Kandinsky-ImageSR-2.0`.
-- Requiere el stack `compressed-tensors` para cargar los pesos NVFP4; no es directamente compatible con llama.cpp ni con MLX.
-- No se dispone de información sobre el dataset de entrenamiento ni sobre evaluaciones fuera del conjunto reportado, lo que limita la generalización de las métricas.
+- El modelo esta orientado exclusivamente a imagen; no procesa texto ni ofrece capacidades de razonamiento o generacion textual.
+- La cuantizacion NVFP4 introduce perdida de calidad medible: W4A4 degrada el PSNR de 32,41 a 28,18 dB y el SSIM de 0,96370 a 0,91985 respecto a W4A16.
+- La inferencia con NVFP4 requiere hardware NVIDIA compatible con este formato; no se garantiza su funcionamiento en GPUs sin soporte.
+- El parametro `creativity` puede introducir detalle sintetizado no presente en la imagen original; en aplicaciones forenses o de documentacion conviene usar valores bajos.
+- No se dispone de informacion sobre sesgos, composicion del dataset de entrenamiento ni evaluacion en dominios especificos (medico, satelital, etc.).
+- La licencia MIT permite uso comercial, pero el VAE FLUX.1 incluido puede tener condiciones adicionales que no se detallan en la model card.
+- El modelo tiene 53 descargas y 0 likes en el momento de la consulta, lo que indica una validacion comunitaria muy limitada.
 
 ## Enlaces
 
-- Hugging Face (esta build): https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-NVFP4
+- Hugging Face: https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-NVFP4
 - Modelo base: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0
-- Demo en HF Spaces: https://huggingface.co/spaces/kandinskylab/Kandinsky-ImageSR-2.0-Demo
+- Variante GGUF: https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-GGUF
+- Variante MLX 8-bit: https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-MLX-8bit
+- Variante MLX 6-bit: https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-MLX-6bit
+- Variante MLX 4-bit: https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-MLX-4bit
+- Variante Tenstorrent-Tensix: https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-Tenstorrent-Tensix
+- Demo oficial: https://huggingface.co/spaces/kandinskylab/Kandinsky-ImageSR-2.0-Demo
 - Repositorio GitHub: https://github.com/kandinskylab/kandinsky-image-sr
-- Sitio de KandinskyLab: https://kandinskylab.ai/
-- Build GGUF Q8_0 del modelo base: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-GGUF
-- Build INT8 ConvRot del modelo base: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-INT8-ConvRot
-- Build W4A8 ConvRot del modelo base: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-W4A8-ConvRot
-- Build Tensix-bfp8 de Xylolabs: https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-Tenstorrent-Tensix
-- Build GGUF de Xylolabs: https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-GGUF
-- Build MLX-8bit de Xylolabs: https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-MLX-8bit
-- Build MLX-4bit de Xylolabs: https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-MLX-4bit
-- Repositorio de herramientas Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Guia de ComfyUI: https://github.com/kandinskylab/kandinsky-image-sr/tree/main/comfyui
+- Nodo de ComfyUI: https://registry.comfy.org/nodes/kandinsky-imagesr
+- Web de KandinskyLab: https://kandinskylab.ai/
+- Modelo de video super-resolution relacionado: https://huggingface.co/kandinskylab/Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers
+- Demo de video super-resolution: https://huggingface.co/spaces/kandinskylab/Kandinsky-6.0-VSR-Demo
+- GitHub de video super-resolution: https://github.com/kandinskylab/kandinsky-video-sr

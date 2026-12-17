@@ -2,94 +2,106 @@
 
 ## Resumen
 
-ESM-Sim es un artefacto de investigación que extrae funciones de energía de distograma a partir de checkpoints congelados de ESMFold2.1 de Biohub, sin reentrenamiento ni ajuste fino. Cada potencial se define como una energía por pares E(x) = Σ_ij −log p_ij(d_ij(x)) sobre coordenadas Cα, leída directamente de la cabeza de distograma del modelo. Un estructura es un mínimo de E y una mutación es una perturbación de E cuya respuesta es el desplazamiento del mínimo.
+ESM-Sim es un artefacto de investigación publicado por el usuario TimeLordRaps que extrae "paisajes de energía" ejecutables a partir de checkpoints congelados de ESMFold2.1 de Biohub, sin entrenamiento ni ajuste fino adicional. Cada potencial es una energía de pares `E(x) = Σ_ij −log p_ij(d_ij(x))` sobre coordenadas Cα `x`, extraída de la cabeza de distograma del modelo base. Una estructura proteica se interpreta como un mínimo de `E`, y una mutación como una perturbación de `E` cuya respuesta es el desplazamiento del mínimo.
 
-El repositorio no contiene pesos de red neuronal en el sentido convencional, sino ficheros `.npz` con logits de distograma (76×76×64) para la ubiquitina (secuencia 1UBQ) en tres configuraciones: ESMFold2.1-Fast con secuencia única, ESMFold2.1 large con secuencia única y ESMFold2.1 large condicionado por MSA (profundidad 16). Incluye además un delta intra-modelo large (MSA menos single) y centros de bins calibrados afínmente.
+El repositorio no contiene pesos de un modelo de lenguaje ni de un plegador en el sentido habitual: contiene ficheros `.npz` con logits de distograma (76×76×64 para ubiquitina 1UBQ), centros de bin calibrados, valores pLDDT por residuo y un `config.json` con procedencia y resumen de puntuaciones. El tamaño del repositorio es de 0,0 GB, coherente con artefactos numéricos pequeños en lugar de checkpoints completos.
 
-La relevancia actual reside en que permite ejecutar paisajes de energía en CPU mediante el paquete `esmfold2-simulator`, sin necesidad de GPU para la extracción de potenciales ya publicados. Es un artefacto independiente, no afiliado ni respaldado por Biohub, orientado a simulación y análisis de estabilidad y mutaciones sobre geometría de proteínas.
+Su relevancia radica en que propone un enfoque de "simulación en pesos" (in-weights simulation) para proteínas: en lugar de ejecutar el modelo completo en cada consulta, se precomputan potenciales de pares que pueden minimizarse en CPU con el paquete `esmfold2-simulator`, habilitando análisis de mutaciones y exploración de paisajes energéticos sin GPU. La versión v2 añade un modo "sampler-as-simulator" que usa el muestreador de difusión del checkpoint como núcleo de simulación, con certificación de cota inferior SDP de tipo fail-closed.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (artefacto de potenciales extraídos de ESMFold2.1; el modelo base es un modelo de estructura de proteínas) |
-| Parámetros totales | No disponible |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible |
+| Arquitectura | No es un modelo neuronal propio; artefacto de potenciales de pares extraídos de la cabeza de distograma de ESMFold2.1 (modelo base de plegamiento de proteínas) |
+| Parametros totales | No disponible (el repositorio no contiene pesos del modelo base) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (no es un modelo de contexto textual; los potenciales son matrices de distograma por residuo) |
+| Tipos de cuantizacion | No disponible |
 | Idiomas soportados | No disponible (dominio biológico, no lingüístico) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `.npz` (logits de distograma 76×76×64, bins, pLDDT); no hay safetensors ni GGUF |
+| Licencia | apache-2.0 |
+| Formato de pesos | `.npz` (NumPy), `config.json`, PDF técnico |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no entrena ningún modelo: extrae la cabeza de distograma de checkpoints congelados de ESMFold2.1-Fast-Cutoff2025 y ESMFold2.1-Cutoff2025 (cutoff PDB 30 de junio de 2025). El potencial es una suma de energías por pares derivada de los logits del distograma, con 64 bins cuyos centros se calibran de forma afín a partir de geometría secuencial (rango aproximado 1,1–22,8 Å según identificación empírica contra 1UBQ).
+ESM-Sim no entrena ningún modelo. Extrae, mediante el script `extract_delta.py`, los logits de distograma de los checkpoints `biohub/ESMFold2.1-Fast-Cutoff2025` y `biohub/ESMFold2.1-Cutoff2025` (con corte de PDB a 30 de junio de 2025). El artefacto principal, `ubiquitin_potentials.npz`, contiene matrices de 76×76×64 para tres configuraciones: `logits_fast` (ESMFold2.1-Fast, secuencia única), `logits_large_single` (modelo grande, secuencia única) y `logits_large_msa` (modelo grande condicionado por MSA, profundidad 16). También incluye un delta `msa_delta` que permite aplicar la corrección MSA sobre los logits de Fast, 64 centros de bin calibrados afínmente (2,0–22,0 Å, con identificación empírica frente a 1UBQ de ≈[1,1, 22,8] Å) y valores pLDDT por residuo para cada brazo.
 
-La extracción se realiza con `scripts/extract_delta.py`. El delta MSA se calcula como la diferencia intra-modelo large entre la condición MSA (profundidad 16) y secuencia única, y se aplica a los logits Fast para obtener la corrección Fast+Δ. La minimización se efectúa con `minimize_fast` sobre una inicialización MDS clásica con corrección de quiralidad (`fix_handedness`), con un peso de cadena (`chain_weight`) configurable.
+La innovación técnica principal es la formulación del potencial como energía de pares derivada del distograma, de modo que el plegamiento se convierte en minimización de energía y las mutaciones en perturbaciones del potencial. La versión v2 introduce un enfoque "sampler-as-simulator": el muestreador de difusión del checkpoint (`fold()`) actúa como núcleo de simulación con 12–16 pasos, y se acompaña de un certificado de cota inferior SDP de tipo fail-closed que clasifica cada resultado como `CERTIFIED` o `INDETERMINATE`. Los potenciales v2 adicionales incluyen `1CRN_potentials.npz` (46 aa), `10FS_potentials.npz` (172 aa) y `1BRS_complex_potential.npz` (complejo Barnase 110 aa + Barstar 89 aa, con `chain_breaks=[110]`).
 
 ## Capacidades
 
-- Lectura de potenciales de energía por pares sobre coordenadas Cα a partir de logits de distograma.
-- Minimización de energía para plegamiento y refinamiento estructural en CPU.
-- Simulación de mutaciones como perturbaciones del paisaje de energía y análisis del desplazamiento del mínimo.
-- Corrección Fast+Δ mediante delta MSA aplicado a logits Fast.
-- Cálculo de pLDDT por residuo para cada brazo (Fast, large single, large MSA).
-- Calibración de bins y geometría secuencial.
-- No soporta tool calling, agentes, multimodalidad ni capacidades lingüísticas.
+- Extracción y uso de potenciales de energía de pares sobre coordenadas Cα a partir de logits de distograma de ESMFold2.1.
+- Minimización de energía en CPU mediante `PairwiseEnergy` y `minimize_fast` del paquete `esmfold2-simulator`, sin necesidad de GPU para los potenciales ya publicados.
+- Simulación de mutaciones puntuales como perturbaciones del potencial (por ejemplo, `I44A` y `K48A` sobre ubiquitina con semilla emparejada).
+- Modo v2 "sampler-as-simulator" que emplea el muestreador de difusión del checkpoint con 12–16 pasos y certificación fail-closed (`CERTIFIED` / `INDETERMINATE`).
+- Soporte de cadenas múltiples en complejos (caso `1BRS`, Barnase + Barstar, con `chain_breaks`).
+- Condicionamiento por MSA (profundidad 16) y corrección delta MSA sobre los logits de la variante Fast.
+- No es un modelo de generación de texto, código, visión ni tool calling; sus capacidades son exclusivamente de modelado de estructura proteica y paisajes energéticos.
 
 ## Casos de uso
 
-- Análisis de estabilidad de ubiquitina: minimizar el potencial extraído sobre la secuencia 1UBQ para obtener una estructura de mínima energía y comparar con la estructura cristalográfica (RMSD 1,82 Å con Fast+Δ, α=1,0).
-- Simulación de mutaciones puntuales: perturbar el potencial y medir el desplazamiento del mínimo para estimar el efecto estructural de una sustitución en un residuo concreto.
-- Evaluación de corrección MSA-Δ: aplicar el delta MSA a logits Fast para rescatar defectos de potencial en secuencia única (panel de crambin, TM 0,15 → 0,65).
-- Benchmark post-cutoff: evaluar recuperación de pliegues en un conjunto no contaminado (n=30) a TM ≥ 0,5 para estudiar la dependencia topológica de la recuperación.
-- Refinamiento estructural en CPU: usar `minimize_fast` sobre inicializaciones MDS para refinar geometría sin GPU.
-- Docencia e investigación reproducible: ejecutar paisajes de energía en portátiles o clústeres sin GPU, dado que los potenciales ya están extraídos y publicados.
+- Análisis de estabilidad de mutaciones puntuales: usando los potenciales publicados de ubiquitina y el minimizador en CPU, se puede evaluar el desplazamiento del mínimo energético y el RMSD local tras una mutación (por ejemplo, `I44A` con RMSD de 0,658 Å y desplazamiento en el sitio de 0,472 Å), útil en cribados de mutagenesis in silico sin GPU.
+- Predicción de estructura de proteínas de cadena única en entornos sin GPU: los potenciales precomputados permiten recuperar pliegues (11/30 en el benchmark post-cutoff con TM ≥ 0,5) mediante minimización en CPU, adecuado para validación rápida en portátiles o servidores sin acelerador.
+- Modelado de complejos proteína-proteína: el potencial de dos cadenas `1BRS_complex_potential.npz` con `chain_breaks` permite simular la interfaz Barnase–Barstar, alcanzando en v2 un TM de complejo de 0,9148 y un RMSD de 1,52 Å, aplicable a cribado de interfaces de unión.
+- Exploración de paisajes energéticos y comparación de variantes del modelo base: los tres brazos (`logits_fast`, `logits_large_single`, `logits_large_msa`) y el delta MSA permiten estudiar cómo el condicionamiento por MSA corrige defectos de secuencia única (panel de crambin: TM de 0,15 a 0,65).
+- Reproducibilidad y auditoría de métodos de plegamiento: al ser un artefacto abierto con `config.json` de procedencia y paper adjunto, sirve para replicar experimentos de extracción de potenciales y verificar cotas de certificación fail-closed en pipelines de investigación.
+- Integración en flujos de diseño de proteínas que requieran un paso de evaluación energética barato: los potenciales de pares pueden actuar como filtro previo antes de invocar el modelo completo o el muestreador de difusión, reduciendo coste computacional en candidatos descartables.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Resultado |
-|---|---|
-| Ubiquitina, correlación matriz de distancias vs esperada | 0,956 |
-| Ubiquitina, RMSD vs cristal 1UBQ (Fast+Δ, α=1,0) | 1,82 Å |
-| Benchmark post-cutoff (n=30), recuperación TM ≥ 0,5 | 11/30 |
-| Panel crambin, TM secuencia única → con MSA-Δ | 0,15 → 0,65 |
+Los datos publicados en la model card son los siguientes:
 
-No se han publicado resultados adicionales de benchmarks en la información disponible.
+| Prueba | Resultado |
+|---|---|
+| Ubiquitina 1UBQ, correlación de matriz de distancias vs esperada | 0,956 |
+| Ubiquitina 1UBQ, RMSD corregido por quiralidad vs cristal (Fast+Δ, α=1,0) | 1,82 Å |
+| Benchmark post-cutoff (n=30, no contaminado) | 11/30 pliegues recuperados con TM ≥ 0,5 (dependiente de topología) |
+| Panel crambin, rescate por MSA-Δ | TM 0,15 → 0,65 |
+| 1UBQ, SDE v2 (16 pasos, RTX 4090 bf16) vs minimización de potencial | SDE TM 0,7916 / 1,93 Å vs Pot TM 0,6761 / dCorr 0,9899 |
+| 10FS, rescate de fallo de búsqueda | TM 0,4383 → 0,8923 |
+| 10AF, fallo de potencial no rescatado | TM 0,2343 → 0,2446 |
+| 10CZ, SDE vs potencial | TM 0,8844 vs 0,8898 |
+| 1CRN, límite de secuencia única sin MSA | SDE TM 0,1449, Pot TM 0,2287 |
+| Complejo 1BRS (Barnase + Barstar) | pTM 0,9667, pLDDT 0,950; v2 SDE TM de complejo 0,9148, RMSD 1,52 Å, dCorr 0,9917, r intercadena Cα 0,9896; v1 potencial-min TM 0,3812, r 0,7999 |
+| Perturbaciones emparejadas 1UBQ (seed=0) | `I44A`: RMSD 0,658 Å, sitio 0,472 Å, ΔpLDDT −0,0015; `K48A`: RMSD 0,774 Å, sitio 0,205 Å, ΔpLDDT +0,0027 |
 
 ## Requisitos de hardware
 
-- Inferencia de simulación en CPU: los potenciales publicados no requieren GPU para su extracción.
-- GPU: no se especifican requisitos de VRAM en la información disponible; la extracción original de potenciales se realizó a partir de checkpoints ESMFold2.1, pero el artefacto distribuido no incluye pesos de red.
-- Consumer GPU: no aplica para la simulación; no se dispone de datos sobre requisitos para re-extracción.
-- Despliegue: paquete `esmfold2-simulator` (Python, NumPy) con módulos `energy` y `geometry`.
-- Latencia y throughput: no disponibles.
+- VRAM para inferencia: no disponible como requisito fijo; los potenciales ya publicados se minimizan en CPU sin GPU.
+- La extracción de potenciales desde los checkpoints de ESMFold2.1 (script `extract_delta.py`) sí requiere GPU, aunque la model card no detalla VRAM mínima.
+- Los experimentos v2 "sampler-as-simulator" se reportan ejecutados en RTX 4090 en bf16 con 16 pasos.
+- Despliegue: el paquete Python `esmfold2-simulator` (módulos `energy` y `geometry`) sobre NumPy; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de artefacto.
+- Latencia y throughput: no disponibles de forma explícita; el coste dominante en CPU es la minimización (`minimize_fast` con 800 pasos en el ejemplo de la model card) y en GPU los 12–16 pasos del muestreador de difusión.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ESM-Sim (TimeLordRaps) | Potenciales de distograma extraídos | No disponible | No disponible | Apache 2.0 | Hugging Face |
-| ESMFold2.1 (Biohub) | Modelo de estructura de proteínas | No disponible | No disponible | No disponible | Checkpoints referenciados |
-| Alternativas de potencial estadístico (p. ej. Rosetta, potentials de distograma) | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Aspecto | ESM-Sim (este artefacto) | ESMFold2.1 (modelo base) | AlphaFold2 / AlphaFold3 |
+|---|---|---|---|
+| Naturaleza | Potenciales de pares extraídos (`.npz`) | Modelo de plegamiento completo | Modelos de plegamiento completos |
+| Pesos incluidos en el repo | No (solo logits y config) | Sí (checkpoint completo) | Sí (según distribución) |
+| Ejecución en CPU | Sí, para minimización de potenciales | No en la práctica | No en la práctica |
+| Condicionamiento MSA | Sí, vía `logits_large_msa` y `msa_delta` | Sí | Sí |
+| Licencia | Apache-2.0 | No disponible en la información proporcionada | No disponible en la información proporcionada |
+| Uso principal | Simulación de paisajes energéticos y mutaciones | Predicción de estructura | Predicción de estructura y complejos |
 
-No se dispone de datos suficientes para una comparativa cuantitativa con alternativas; la información proporcionada no incluye métricas de modelos comparables.
+No se dispone de datos comparativos de benchmarks frente a AlphaFold2/AlphaFold3 en la información proporcionada; la comparativa se limita a características estructurales y de licencia.
 
 ## Limitaciones y advertencias
 
-- Artefacto de investigación independiente, no afiliado ni respaldado por Biohub.
-- Solo se publican potenciales para ubiquitina (1UBQ); no es un modelo general de plegamiento.
-- La recuperación post-cutoff es topología-dependiente (11/30 a TM ≥ 0,5), por lo que no garantiza resultados en pliegues arbitrarios.
-- El delta MSA rescata defectos de potencial en secuencia única pero no fallos a nivel de minimización.
-- La calibración de bins es afín y empírica; el checkpoint no expone los bordes de los 64 bins.
-- Sin datos de sesgos, alucinación o idioma aplicables (dominio biológico).
-- Licencia Apache 2.0 permite uso comercial del artefacto, pero los checkpoints base pueden tener condiciones propias no detalladas aquí.
-- No apto para producción como predictor de estructura general sin validación adicional.
+- No es un modelo entrenado de forma independiente: la calidad depende íntegramente de los checkpoints de ESMFold2.1 de Biohub, y el autor declara no estar afiliado ni respaldado por Biohub.
+- Los potenciales publicados cubren un conjunto reducido de objetivos (ubiquitina, crambin, 10FS, complejo 1BRS); no hay cobertura general de proteínas.
+- En el benchmark post-cutoff solo se recuperan 11 de 30 pliegues con TM ≥ 0,5, y la recuperación depende de la topología.
+- La corrección MSA-Δ rescata defectos de secuencia única (crambin: TM 0,15 → 0,65) pero no fallos a nivel de minimización (caso 10AF: 0,2343 → 0,2446).
+- Los centros de bin del distograma no están expuestos por el checkpoint; la calibración es afín y empírica (≈[1,1, 22,8] Å frente a 1UBQ), lo que introduce una fuente de aproximación.
+- La certificación fail-closed SDP puede devolver `INDETERMINATE` en casos no concluyentes, lo que limita la cobertura de resultados certificados.
+- No hay información sobre sesgos, alucinación en sentido lingüístico ni soporte multilingüe porque el artefacto no es un modelo de lenguaje.
+- La licencia Apache-2.0 permite uso comercial del artefacto, pero el uso de los checkpoints base de Biohub puede estar sujeto a sus propios términos, no detallados en la información disponible.
+- El repositorio tiene 54 descargas y 0 likes en el momento de la consulta; es un artefacto de investigación con validación externa limitada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/TimeLordRaps/esm-sim
-- Repositorio del simulador: https://github.com/TimeLordRaps/esmfold2-simulator
-- Paper companion: `paper/esm_sim.pdf` en el repositorio del simulador
-- Modelo base Fast: https://huggingface.co/biohub/ESMFold2.1-Fast-Cutoff2025
-- Modelo base large: https://huggingface.co/biohub/ESMFold2.1-Cutoff2025
+- Repositorio GitHub del simulador: https://github.com/TimeLordRaps/esmfold2-simulator
+- Paper técnico: `paper/esm_sim.pdf` dentro del repositorio GitHub
+- Demo Space: https://huggingface.co/spaces/TimeLordRaps/esm-sim-demo
+- Modelo base (Fast): https://huggingface.co/biohub/ESMFold2.1-Fast-Cutoff2025
+- Modelo base (large): https://huggingface.co/biohub/ESMFold2.1-Cutoff2025

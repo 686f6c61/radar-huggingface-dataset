@@ -2,95 +2,94 @@
 
 ## Resumen
 
-MolmoWeb2-9B (Stage 2 SFT) es un checkpoint intermedio de la familia MolmoWeb2, un conjunto de agentes web multimodales completamente abiertos desarrollados por el Allen Institute for AI (Ai2) en colaboración con la Universidad de Washington y la Universidad Carnegie Mellon. El modelo parte de Qwen3.5-9B y se especializa en automatización de navegador: recibe una instrucción en lenguaje natural, una captura de pantalla de la página actual y las 30 acciones previas más recientes, y emite como salida un razonamiento (thinking trace) junto con la siguiente acción de navegador (clic, escritura, scroll, visita de URL, etc.) en formato de tool call.
+MolmoWeb2-9B (Stage 2 SFT) es un checkpoint intermedio de la familia MolmoWeb2 de Ai2 (Allen Institute for AI), un conjunto de agentes web multimodales completamente abiertos en tamanos de 2B, 4B, 9B y 27B. El modelo parte de Qwen3.5-9B y se especializa en automatizacion de navegador: recibe una instruccion en lenguaje natural, una captura de pantalla de la pagina actual y las 30 acciones mas recientes, y emite como tool call la siguiente accion de navegador (click, escribir, scroll, visitar URL, etc.), repitiendo el bucle hasta completar la tarea.
 
-Este repositorio concreto contiene el checkpoint de la etapa 2 de supervisión fina (SFT), entrenado durante una época y 3.521 pasos sobre un conjunto de trayectorias de mayor calidad que incluye datos de grounding y de rechazo por seguridad. No se le ha aplicado todavía refuerzo por aprendizaje (RL); es el punto de partida para esa fase. El modelo final con RL es `allenai/molmoweb2_9B`, que según el autor supera a agentes web abiertos de tamaño similar en WebVoyager, Online-Mind2Web, DeepShop y Odysseys.
+Este repositorio concreto contiene el checkpoint de la etapa 2 de supervised fine-tuning (una epoca, 3.521 pasos, sobre un conjunto de trayectorias de mayor calidad con datos de grounding y de rechazo por seguridad). No se le ha aplicado reinforcement learning: es el punto de partida para la fase de RL (GRPO sobre sitios web en vivo) que da lugar al modelo final `allenai/molmoweb2_9B`. Se publica para investigacion y reproducibilidad.
 
-La relevancia de este checkpoint es de reproducibilidad e investigación: permite estudiar el efecto del RL sobre el SFT y reutilizar la etapa supervisada. El modelo tiene 9.409.813.744 parámetros, se entrenó con secuencias de hasta 16.384 tokens y se distribuye bajo licencia Apache 2.0.
+Su relevancia radica en que Ai2 libera de forma abierta modelos, datos de entrenamiento, pipeline de generacion de datos, codigo de entrenamiento e informe tecnico. Segun la model card, los modelos finales de la familia superan a todos los agentes web open-weight de tamano similar evaluados en WebVoyager, Online-Mind2Web, DeepShop y Odysseys, y quedan a la par de GLM 5.3 Flash (aproximadamente 12 veces mas grande) y de GPT-5.4.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal derivada de Qwen3.5-9B (image-text-to-text) |
-| Parametros totales | 9.409.813.744 |
+| Arquitectura | Transformer multimodal (image-text-to-text), fine-tune de Qwen3.5-9B |
+| Parametros totales | 9.409.813.744 (aproximadamente 9B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 16.384 tokens (longitud de entrenamiento) |
+| Longitud de contexto | 16.384 tokens (secuencias de entrenamiento) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería transformers) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 (con sujecion a las Responsible Use Guidelines de Ai2) |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-MolmoWeb2-9B se construye mediante fine-tuning supervisado sobre Qwen3.5-9B, un transformer multimodal que procesa simultáneamente imagen (captura de pantalla) y texto. La entrada del agente combina la instrucción de la tarea, la captura de pantalla actual y el historial de las 30 acciones más recientes; la salida es una traza de pensamiento seguida de la siguiente acción de navegador expresada como tool call. Las secuencias de entrenamiento alcanzan los 16.384 tokens.
+MolmoWeb2 se construye mediante fine-tuning supervisado de Qwen3.5-9B sobre trayectorias de navegacion web destiladas, seguido de reinforcement learning online con GRPO sobre sitios web reales. Las entradas del modelo son una instruccion de tarea en lenguaje natural, una unica captura de pantalla de la pagina actual y las 30 acciones pasadas mas recientes; la salida es la traza de razonamiento del modelo (etiquetas think) junto con la siguiente accion de navegador expresada como tool call.
 
-Este checkpoint corresponde a la etapa 2 del SFT: una época y 3.521 pasos sobre un conjunto de trayectorias de mayor calidad que el de la etapa 1, con datos adicionales de grounding y de rechazo por seguridad. Los datos provienen de los conjuntos MolmoWebMix2, MolmoWebMix2-VQA y MolmoWebMix2-Grounding, generados mediante un pipeline de destilación de trayectorias de navegación. Sobre esta base, la familia completa aplica después aprendizaje por refuerzo online (GRPO) sobre sitios web en vivo, fase que este checkpoint todavía no incorpora. Ai2 publica junto con los modelos los datos de entrenamiento, el pipeline de generación de datos y el código de entrenamiento.
+Este checkpoint corresponde a la etapa 2 de SFT: una epoca y 3.521 pasos sobre un conjunto de trayectorias de mayor calidad que incorpora datos de grounding y de rechazo por seguridad. Los datasets asociados en el Hub son `allenai/MolmoWebMix2`, `allenai/MolmoWebMix2-VQA` y `allenai/MolmoWebMix2-Grounding`. No se han aplicado tecnicas de RL a este checkpoint; la model card lo describe explicitamente como el punto de partida para la fase de RL. No se dispone de informacion detallada sobre el numero de tokens de entrenamiento ni sobre la composicion exacta del dataset mas alla de los nombres de los conjuntos publicados.
 
 ## Capacidades
 
-- Automatización de navegador: emite acciones concretas (clic, escritura, scroll, visita de URL) como tool calls a partir de una captura de pantalla.
-- Comprensión multimodal de interfaces: interpreta el estado visual de la página para decidir la siguiente acción.
-- Razonamiento multi-paso: mantiene el contexto de las 30 acciones previas para tareas de varios pasos.
-- Tool calling / function calling: la salida del agente se estructura como llamada a herramienta de navegador.
-- Grounding visual: localización de elementos en la pantalla, apoyada en el conjunto MolmoWebMix2-Grounding.
-- Traza de pensamiento (thinking trace) explícita antes de cada acción.
-- Rechazo por seguridad: entrenado con datos de refusal para evitar acciones no deseadas.
-- Idiomas: únicamente inglés.
+- Generacion de acciones de navegador como tool calls: click, escribir, scroll, visitar URL, entre otras.
+- Razonamiento visual sobre capturas de pantalla de paginas web (pipeline image-text-to-text).
+- Razonamiento multi-paso con memoria de las 30 acciones previas mas recientes.
+- Traza de razonamiento explicita (etiquetas think) antes de emitir la accion.
+- Capacidades de grounding sobre elementos de la interfaz, reforzadas con datos especificos de grounding en la etapa 2.
+- Comportamiento de rechazo por seguridad entrenado con datos de safety refusal.
+- Uso como agente conversacional en bucle: la accion emitida se ejecuta en el navegador y la nueva captura se realimenta al modelo.
+- Soporte multilingue: solo ingles.
 
 ## Casos de uso
 
-- Automatización de tareas web repetitivas: rellenar formularios, consultar estados o descargar informes navegando de forma autónoma, usando la captura de pantalla como única fuente de estado visual.
-- Testing de extremo a extremo de aplicaciones web: el agente ejecuta flujos de usuario reales en un navegador y valida que la interfaz responde, integrándose en pipelines de CI/CD.
-- Extracción de datos de sitios sin API: navegar, hacer clic y leer contenido visible para recopilar información estructurada.
-- Asistencia a personas con dificultades de accesibilidad: traducir instrucciones en lenguaje natural en acciones de navegador concretas.
-- Investigación en agentes web: servir como punto de partida reproducible para estudiar la fase de RL (GRPO) sobre el SFT.
-- Evaluación comparativa de agentes: usar el checkpoint como baseline SFT frente al modelo final con RL en WebVoyager, Online-Mind2Web, DeepShop y Odysseys.
-- Automatización de compras o reservas en entornos controlados: el agente encadena búsqueda, selección y confirmación con historial de acciones.
+- Automatizacion de tareas repetitivas en portales web: rellenar formularios, consultar estados de pedidos o descargar facturas. El modelo recibe la captura de cada paso y emite la siguiente accion, por lo que no requiere selectores CSS ni scripts especificos por sitio.
+- Testing end-to-end de aplicaciones web: el agente puede recorrer flujos de usuario descritos en lenguaje natural (registro, login, compra) y detectar donde se rompe el flujo, integrandose en pipelines de CI/CD como comprobacion funcional.
+- Extraccion de informacion de sitios sin API: el agente navega, aplica filtros y extrae datos visibles, util para investigacion de mercados o monitorizacion de precios.
+- Asistentes de accesibilidad: un usuario describe en lenguaje natural la tarea que quiere realizar y el agente ejecuta la secuencia de acciones en el navegador.
+- Investigacion academica en agentes web: al liberarse datos, pipeline y codigo, este checkpoint permite reproducir la etapa SFT y estudiar el efecto del RL posterior comparando stage2 frente al modelo final.
+- Evaluacion de seguridad de agentes: su entrenamiento con datos de rechazo permite estudiar comportamientos de refusal en tareas web potencialmente danosas antes de aplicar RL.
+- Prototipado de agentes computer-use: como checkpoint intermedio, sirve para desarrollar y depurar el entorno de ejecucion (bucle captura-accion) antes de pasar al modelo final con RL.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible para este checkpoint concreto. La model card indica que los modelos finales con RL de la familia superan a los agentes web abiertos de tamaño similar evaluados en WebVoyager, Online-Mind2Web, DeepShop y Odysseys, y que están a la par de GLM 5.3 Flash y GPT-5.4, pero no se aportan cifras numéricas en la información proporcionada.
+No se han publicado resultados de benchmarks especificos para este checkpoint intermedio en la informacion disponible. La model card indica que los modelos finales (con RL) de la familia superan a los agentes web open-weight de tamano similar evaluados en WebVoyager, Online-Mind2Web, DeepShop y Odysseys, y que estan a la par de GLM 5.3 Flash y GPT-5.4, pero no se proporcionan cifras numericas para este stage2.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 9.409.813.744 parámetros, en precisión completa (bf16) se requieren aproximadamente 18,8 GB de pesos, más memoria para el procesamiento de imágenes y el contexto de 16.384 tokens; en cuantización de 8 bits rondaría los 9-10 GB y en 4 bits unos 5-6 GB (estimaciones, no confirmadas por el autor).
-- GPU recomendadas: A100 (40/80 GB) o H100 para despliegue en bf16 con contexto completo y concurrencia; L40S o RTX 6000 Ada como alternativas.
-- GPU de consumo: cabe en tarjetas con 24 GB (RTX 3090, RTX 4090) en bf16 ajustado o cuantizado; en 4 bits podría ejecutarse en GPUs de 12-16 GB.
-- Opciones de despliegue: transformers (librería indicada en la model card); vLLM, llama.cpp, Ollama o TGI no están confirmados para esta arquitectura en la información disponible.
+- VRAM estimada para inferencia en BF16: aproximadamente 19 GB solo para pesos (9,41B parametros), mas overhead de activaciones y de imagenes; en la practica, alrededor de 20-24 GB.
+- En cuantizacion de 8 bits: aproximadamente 10-12 GB; en 4 bits: aproximadamente 6-8 GB (estimaciones a partir del tamano de pesos, no publicadas por el autor).
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para BF16; GPUs consumer de 12-16 GB con cuantizacion.
+- Cabe en GPU consumer: si, en RTX 4090 en BF16 (ajustado) y en GPUs de 12-16 GB con cuantizacion.
+- Opciones de despliegue: transformers (libreria declarada), endpoints compatibles segun los tags del Hub; vLLM, TGI o llama.cpp no estan confirmados en la informacion disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MolmoWeb2-9B Stage 2 SFT (este) | 9,4 B | 16.384 | Agente web multimodal (SFT) | Apache 2.0 | Hugging Face |
-| MolmoWeb2-9B (final RL) | 9,4 B | 16.384 | Agente web multimodal (RL) | Apache 2.0 | Hugging Face |
-| MolmoWeb2-4B (final RL) | ~4 B | no disponible | Agente web multimodal | Apache 2.0 | Hugging Face |
-| MolmoWeb2-27B (final RL) | ~27 B | no disponible | Agente web multimodal | Apache 2.0 | Hugging Face |
-
-La model card menciona como referencia externa GLM 5.3 Flash y GPT-5.4, pero no se dispone de sus especificaciones ni de resultados numéricos comparativos en la información proporcionada.
+| MolmoWeb2-9B (Stage 2 SFT, este) | 9B | 16.384 tokens | Checkpoint intermedio sin RL; sin cifras publicadas | Apache 2.0 | Hugging Face (allenai) |
+| MolmoWeb2-9B (final, RL) | 9B | 16.384 tokens | Supera a agentes web open-weight similares segun la model card | Apache 2.0 | Hugging Face (allenai) |
+| MolmoWeb2-2B / 4B / 27B | 2B / 4B / 27B | 16.384 tokens | Misma familia, distintos compromisos de tamano | Apache 2.0 | Hugging Face (allenai) |
+| GLM 5.3 Flash | aproximadamente 12x el tamano del 9B | no disponible | A la par con el MolmoWeb2 final segun la model card | no disponible | no disponible |
+| GPT-5.4 | no disponible | no disponible | A la par con el MolmoWeb2 final segun la model card | propietaria | API |
 
 ## Limitaciones y advertencias
 
-- Checkpoint intermedio: no es el modelo recomendado para uso como agente; para producción debe usarse el modelo final con RL `allenai/molmoweb2_9B`.
-- Solo inglés: no soporta instrucciones ni contenido en otros idiomas.
-- Riesgo de alucinación: al razonar sobre capturas de pantalla puede interpretar mal elementos de la interfaz o inventar acciones sobre elementos inexistentes.
-- Sesgos: no se documentan sesgos específicos en la información disponible; al derivarse de Qwen3.5-9B puede heredar los de su modelo base.
-- Dependencia de la captura de pantalla: el rendimiento depende de la calidad y el formato del screenshot y del historial de 30 acciones.
-- Sin RL: no ha pasado por la fase de refuerzo, por lo que su robustez en sitios web reales es inferior a la del modelo final.
-- Licencia Apache 2.0 permite uso comercial, pero Ai2 recomienda su uso conforme a sus Responsible Use Guidelines y lo orienta a investigación y educación.
-- Automatización de navegador: implica riesgos de acciones no deseadas en sitios reales; requiere un harness de control y supervisión.
+- Es un checkpoint intermedio: la model card advierte explicitamente que para usar MolmoWeb2 como agente debe emplearse el modelo final con RL (`allenai/molmoweb2_9B`).
+- Solo soporta ingles; no hay capacidades multilingues declaradas.
+- El modelo esta pensado para investigacion y uso educativo conforme a las Responsible Use Guidelines de Ai2, aunque la licencia sea Apache 2.0.
+- Riesgo de alucinacion y de acciones erroneas en la interfaz: el modelo decide acciones a partir de una unica captura de pantalla, sin acceso al DOM, lo que puede provocar clics en elementos incorrectos.
+- La memoria de acciones previas se limita a las 30 mas recientes, lo que puede afectar a tareas muy largas.
+- La evaluacion publicada corresponde a los modelos finales con RL, no a este checkpoint; no hay cifras de rendimiento propias.
+- No se dispone de informacion sobre sesgos conocidos ni sobre cuantizaciones oficiales.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/allenai/molmoweb2_9B_stage2
+- Hugging Face: https://huggingface.co/allenai/molmoweb2_9B_stage2
 - Modelo final con RL: https://huggingface.co/allenai/molmoweb2_9B
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- Coleccion de modelos MolmoWeb2: https://huggingface.co/collections/allenai/molmoweb2
+- Coleccion de datos MolmoWeb2: https://huggingface.co/collections/allenai/molmoweb2-data
 - Paper: https://allenai.org/papers/molmoweb2
-- Código: https://github.com/allenai/molmoweb
+- Codigo: https://github.com/allenai/molmoweb
 - Demo: https://molmoweb.allen.ai/
-- Colección de modelos: https://huggingface.co/collections/allenai/molmoweb2
-- Colección de datos: https://huggingface.co/collections/allenai/molmoweb2-data
-- Licencia: https://www.apache.org/licenses/LICENSE-2.0
-- Guías de uso responsable de Ai2: https://allenai.org/responsible-use
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- Responsible Use Guidelines de Ai2: https://allenai.org/responsible-use
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

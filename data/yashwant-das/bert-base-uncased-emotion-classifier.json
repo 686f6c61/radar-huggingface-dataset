@@ -60,6 +60,24 @@
       "dataset": "dair-ai/emotion",
       "metric": "Weighted F1",
       "value": 0.8988
+    },
+    {
+      "task": "Emotion Classification",
+      "dataset": "dair-ai/emotion",
+      "metric": "Accuracy",
+      "value": 0.905
+    },
+    {
+      "task": "Emotion Classification",
+      "dataset": "dair-ai/emotion",
+      "metric": "Macro F1",
+      "value": 0.8467
+    },
+    {
+      "task": "Emotion Classification",
+      "dataset": "dair-ai/emotion",
+      "metric": "Weighted F1",
+      "value": 0.9039
     }
   ],
   "sources": []

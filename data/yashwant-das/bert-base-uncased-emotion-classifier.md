@@ -2,97 +2,107 @@
 
 ## Resumen
 
-El modelo `bert-base-uncased-emotion-classifier` es un ajuste fino de `google-bert/bert-base-uncased` desarrollado por el usuario yashwant-das para la clasificación de emociones en texto en inglés. Resuelve una tarea de clasificación de etiqueta única sobre seis categorías emocionales (sadness, joy, love, anger, fear, surprise) y se ha entrenado sobre el conjunto de datos `dair-ai/emotion`, derivado de mensajes de Twitter. El modelo está pensado como componente ligero para pipelines de análisis de sentimiento y emociones en producción.
+`bert-base-uncased-emotion-classifier` es un modelo de clasificación de emociones en texto en inglés, desarrollado por el usuario yashwant-das, que consiste en un ajuste fino de `google-bert/bert-base-uncased` sobre el conjunto de datos `dair-ai/emotion`. Resuelve una tarea de clasificación de etiqueta única en seis categorías emocionales: sadness, joy, love, anger, fear y surprise. Con 109,5 millones de parámetros y una ventana máxima de 512 tokens, es un modelo compacto y ligero pensado para inferencia rápida en entornos con recursos limitados.
 
-Arquitectura transformer encoder de tipo BERT base, con 109.486.854 parámetros totales y una longitud máxima de secuencia de 512 tokens con vocabulario uncased. El repositorio ocupa 0,4 GB y los pesos se distribuyen en formato safetensors, lo que facilita su carga con la librería `transformers` y su despliegue en infraestructura modesta.
-
-Su relevancia actual reside en que ofrece un clasificador de emociones de seis clases con un rendimiento declarado de 0,9006 de accuracy y 0,8988 de F1 ponderado sobre el split de validación, con licencia Apache 2.0 y un coste computacional muy bajo. Es una alternativa práctica frente a modelos generativos de mayor tamaño cuando solo se necesita etiquetado de emociones rápido y determinista.
+Su relevancia radica en que ofrece un rendimiento sólido (90,5 % de accuracy en el split oficial de test del dataset) con un coste computacional muy bajo, lo que lo hace adecuado para pipelines de análisis de sentimiento y emociones en producción. Está publicado bajo licencia Apache 2.0, aunque el dataset de entrenamiento tiene restricciones adicionales para uso comercial. El modelo se distribuye en formato safetensors y es compatible con la librería transformers y con text-embeddings-inference.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (BERT base, `BertForSequenceClassification`) |
+| Arquitectura | BERT base (transformer encoder), `BertForSequenceClassification` |
 | Parametros totales | 109.486.854 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 512 tokens |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; admite cuantizacion a int8/fp16 mediante herramientas estandar, no documentada por el autor) |
-| Idiomas soportados | ingles (`en`) |
-| Licencia | Apache 2.0 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tokens (vocabulario uncased) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache 2.0 (modelo); el dataset `dair-ai/emotion` restringe su uso a fines educativos y de investigación |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `google-bert/bert-base-uncased`, un transformer encoder de 12 capas con atención bidireccional y vocabulario uncased, y añade una cabeza de clasificación de secuencia con seis salidas correspondientes a las etiquetas de emoción. La longitud máxima de entrada es de 512 tokens. No se trata de un modelo generativo ni de una arquitectura MoE o híbrida: es un encoder denso orientado a clasificación.
+El modelo emplea la arquitectura BERT base, un transformer encoder de 12 capas con atención bidireccional, sobre el que se añade una cabeza de clasificación de secuencias (`BertForSequenceClassification`) con seis clases de salida. Se parte de los pesos preentrenados de `google-bert/bert-base-uncased` y se ajusta sobre el split de entrenamiento de `dair-ai/emotion` (16.000 filas), que el autor dividió de forma estratificada en 11.200 ejemplos de entrenamiento (70 %), 1.600 de validación (10 %) y 3.200 de test (20 %).
 
-El ajuste fino se realizó sobre el split `train` de 16.000 filas de `dair-ai/emotion`, dividido de forma estratificada en 11.200 ejemplos de entrenamiento (70%), 1.600 de validación (10%) y 3.200 de test (20%). Se entrenó con el `Trainer` de Hugging Face (transformers 4.57.6, accelerate 1.16.0) sobre Apple MPS, durante 2 épocas y 350 pasos globales, con learning rate 2e-5, batch size de 64 en entrenamiento y evaluación, weight decay 0.01 y evaluación por época. La pérdida final de entrenamiento fue 0.6494 y el tiempo de entrenamiento 112,28 segundos. No se documenta uso de RLHF, DPO ni técnicas de decodificación especulativa.
+El ajuste fino se realizó con Hugging Face `Trainer` (transformers 4.57.6, accelerate 1.16.0) sobre Apple MPS, durante 2 épocas (350 pasos globales), con tasa de aprendizaje 2e-5, tamaño de lote de 64, weight decay de 0,01 y evaluación por época. La pérdida final de entrenamiento fue de 0,6494 y el tiempo total de entrenamiento de 112,28 segundos. No se documenta el uso de RLHF, DPO ni técnicas de decodificación especulativa; se trata de un ajuste fino supervisado convencional sobre una tarea de clasificación.
 
 ## Capacidades
 
-- Clasificación de emociones en texto en inglés en seis categorías: sadness, joy, love, anger, fear y surprise.
-- Clasificación de etiqueta única (`single_label_classification`), es decir, asigna una sola emoción por entrada.
-- Procesamiento de entradas de hasta 512 tokens con tokenizador uncased.
-- Inferencia rápida y determinista, adecuada para alto throughput en pipelines de etiquetado.
-- Integración nativa con `transformers` mediante `pipeline("text-classification")` y `AutoModelForSequenceClassification`.
+- Clasificación de emociones en texto en inglés en una de seis categorías: sadness, joy, love, anger, fear y surprise.
+- Clasificación de etiqueta única (single-label): el modelo siempre asigna una de las seis emociones, sin opción de "neutral" o "ninguna".
+- Procesamiento de textos de hasta 512 tokens con tokenizador uncased (insensible a mayúsculas).
+- Inferencia rápida y de bajo coste gracias a su tamaño compacto (109,5 M de parámetros).
+- Integración directa con la librería `transformers` mediante `pipeline` o `AutoModelForSequenceClassification`.
 - Compatible con text-embeddings-inference y endpoints compatibles según los tags del Hub.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo thinking.
-- Capacidad multilingüe: no disponible; el modelo está entrenado solo en inglés.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- Análisis de sentimiento y emoción en redes sociales: el modelo puede etiquetar tuits y comentarios en inglés en las seis emociones, aprovechando que el dataset de entrenamiento proviene de mensajes de Twitter y que su contexto de 512 tokens cubre publicaciones típicas.
-- Moderación de comunidades: permite detectar mensajes con carga de anger o fear para priorizar revisiones humanas, con una latencia baja al ser un encoder de 109 millones de parámetros.
-- Enrutamiento de tickets de soporte: clasificar el tono emocional de las reclamaciones entrantes para dirigirlas al equipo adecuado o activar protocolos de escalado según la emoción detectada.
-- Monitorización de reputación de marca: procesar grandes volúmenes de menciones en inglés y agregar la distribución de emociones por producto o campaña, gracias a su bajo coste de inferencia.
-- Investigación en ciencias sociales: etiquetar corpus de texto en inglés con emociones para estudios cuantitativos, con la ventaja de que la licencia Apache 2.0 permite uso académico y comercial sin restricciones.
-- Preprocesamiento en pipelines de NLP: usar la emoción como característica adicional en sistemas de recomendación, análisis de opinión o detección de crisis, integrándolo con `transformers` en flujos existentes.
-- Filtrado de contenido en aplicaciones de salud mental: identificar mensajes con señales de sadness o fear para derivar a recursos de apoyo, siempre con supervisión humana y sin sustituir la evaluación clínica.
+- Análisis de sentimiento y emociones en redes sociales: el modelo puede clasificar mensajes cortos de Twitter (dominio del dataset de entrenamiento) en seis emociones, adecuado para monitorización de opinión pública en inglés con latencia muy baja.
+- Moderación de contenido en comunidades online: permite detectar mensajes con carga emocional negativa (anger, fear, sadness) para priorizar revisiones humanas, gracias a su ventana de 512 tokens y a su bajo coste de despliegue.
+- Enrutamiento de tickets de atención al cliente: clasificar el estado emocional de las consultas entrantes para derivar casos de frustración o enfado a agentes especializados, usando la inferencia rápida del modelo en CPU o GPU pequeña.
+- Investigación en psicología computacional: analizar corpus de texto en inglés para estudiar distribuciones emocionales en estudios académicos, aprovechando que el dataset de entrenamiento está restringido a fines educativos y de investigación.
+- Análisis de reseñas de productos: extraer la emoción dominante de opiniones de usuarios en inglés para complementar métricas de satisfacción, con la ventaja de que el modelo cabe en cualquier GPU de consumo.
+- Preprocesamiento en pipelines de NLP más amplios: usar las predicciones emocionales como característica adicional para modelos de recomendación o sistemas de resumen, integrándolo vía `pipeline` de transformers en un flujo batch.
+- Detección de señales de riesgo en foros: identificar mensajes con alta probabilidad de sadness o fear para activar protocolos de intervención, aunque con cautela por la tasa de falsos negativos en emociones raras como surprise.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados de forma independiente) sobre el split de validación de 1.600 ejemplos de `dair-ai/emotion`:
+Resultados declarados por el autor en el model-index (no verificados):
 
-| Epoca | Validation loss | Accuracy | Weighted F1 |
+| Dataset / Split | Métrica | Valor |
+|---|---|---|
+| dair-ai/emotion (validation) | Accuracy | 0,9006 |
+| dair-ai/emotion (validation) | Weighted F1 | 0,8988 |
+| dair-ai/emotion (test) | Accuracy | 0,905 |
+| dair-ai/emotion (test) | Macro F1 | 0,8467 |
+| dair-ai/emotion (test) | Weighted F1 | 0,9039 |
+
+Desglose por emoción en el split oficial de test (2.000 mensajes):
+
+| Emoción | Precision | Recall | F1 | Mensajes |
+|---|---|---|---|---|
+| sadness | 0,951 | 0,943 | 0,947 | 581 |
+| joy | 0,931 | 0,929 | 0,930 | 695 |
+| love | 0,776 | 0,786 | 0,781 | 159 |
+| anger | 0,884 | 0,916 | 0,900 | 275 |
+| fear | 0,853 | 0,906 | 0,879 | 224 |
+| surprise | 0,783 | 0,545 | 0,643 | 66 |
+
+Evolución durante el entrenamiento en validación (1.600 ejemplos):
+
+| Época | Validation Loss | Accuracy | Weighted F1 |
 |---|---|---|---|
-| 1 | 0.4690 | 0.8419 | 0.8259 |
-| 2 | 0.2784 | 0.9006 | 0.8988 |
+| 1 | 0,4690 | 0,8419 | 0,8259 |
+| 2 | 0,2784 | 0,9006 | 0,8988 |
 
-Métricas finales declaradas en el model-index: accuracy 0.9006 y weighted F1 0.8988 sobre `dair-ai/emotion` (split validation). No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado resultados de benchmarks comparativos con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,4-0,5 GB en fp32 para los 109 millones de parámetros, y menos de 0,3 GB en fp16 o int8.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; RTX 3060, RTX 4060, RTX 4090, así como A100 o H100 para despliegues de alto throughput.
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos 1 GB de VRAM; también funciona en CPU y en Apple MPS (el autor entrenó en MPS).
-- Opciones de despliegue: `transformers` con `pipeline`, `AutoModelForSequenceClassification`, Text Embeddings Inference (TEI), endpoints compatibles del Hub, y exportación a ONNX para servir con runtime optimizado.
-- Latencia y throughput estimados: no disponibles de forma oficial; por el tamaño del modelo se espera latencia de milisegundos por lote en GPU y throughput alto con batching, aunque no hay cifras publicadas.
+- VRAM estimada para inferencia: aproximadamente 0,5 GB en fp32 (109,5 M de parámetros × 4 bytes), alrededor de 0,25 GB en fp16. El tamaño del repositorio es de 0,4 GB.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el modelo cabe holgadamente en RTX 3060, RTX 4090, así como en GPU de datacenter como A100 o H100, aunque estas últimas están sobredimensionadas para este tamaño.
+- Cabe en GPU consumer: sí, en prácticamente cualquier GPU con más de 1 GB de VRAM; también es viable en CPU para cargas moderadas.
+- Opciones de despliegue: `transformers` (pipeline y AutoModel), text-embeddings-inference (según tags del Hub), y servidores de inferencia compatibles con endpoints de Hugging Face. No se documenta soporte explícito de llama.cpp, Ollama, vLLM o TGI en la información disponible.
+- Latencia y throughput estimados: no disponibles en la información proporcionada. El autor reporta un tiempo de entrenamiento de 112,28 segundos en Apple MPS, pero no datos de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| yashwant-das/bert-base-uncased-emotion-classifier | 109,5 M | 512 tokens | Clasificación de emociones (6 clases) | Apache 2.0 | Hugging Face |
-| google-bert/bert-base-uncased | 110 M | 512 tokens | Modelo base, sin cabeza de clasificación | Apache 2.0 | Hugging Face |
-| bhadresh-savani/bert-base-uncased-emotion | ~110 M | 512 tokens | Clasificación de emociones (6 clases) | Apache 2.0 | Hugging Face |
-| distilbert-base-uncased | 66 M | 512 tokens | Modelo base destilado | Apache 2.0 | Hugging Face |
-
-No se dispone de datos de rendimiento comparativos verificados entre estos modelos en la información proporcionada; la comparación se limita a parámetros, contexto, tarea y licencia.
+No se dispone de datos de benchmarks de modelos comparables en la información proporcionada. Como referencia estructural, el modelo base `google-bert/bert-base-uncased` comparte arquitectura y tamaño (110 M de parámetros, contexto de 512 tokens, licencia Apache 2.0), pero está preentrenado para tareas generales de lenguaje y no para clasificación de emociones. No se han encontrado en la información disponible comparativas con otros clasificadores de emociones ajustados sobre `dair-ai/emotion`, por lo que no se presenta tabla comparativa con cifras.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente en inglés y con vocabulario uncased; el rendimiento puede degradarse en otros idiomas o en texto con mayúsculas significativas.
-- El dataset de origen son mensajes de Twitter, por lo que el dominio de aplicación óptimo es texto corto e informal; documentos largos o de otros dominios pueden reducir la precisión.
-- Entradas superiores a 512 tokens se truncan, lo que puede perder información relevante en textos largos.
-- Puede heredar sesgos sociales, culturales y demográficos del modelo base y del dataset de entrenamiento.
-- Riesgo de alucinación no aplica en sentido generativo, pero sí de clasificaciones erróneas en textos ambiguos o con emociones mixtas, ya que solo asigna una etiqueta por entrada.
-- Los resultados de benchmarks son declarados por el autor y no han sido verificados de forma independiente.
-- Licencia Apache 2.0 permite uso comercial, pero se recomienda validar el modelo en el dominio concreto antes de producción.
-- No debe usarse como sustituto de evaluación clínica o psicológica en aplicaciones de salud mental.
+- Rendimiento desigual por emoción: el recall en `surprise` es solo del 54,5 %, frente al 94,3 % en `sadness`; `love` también obtiene métricas inferiores (F1 de 0,781). Las emociones poco representadas en el dataset se detectan peor.
+- Sin clase "neutral": el modelo siempre asigna una de las seis emociones, lo que puede forzar clasificaciones erróneas en textos sin carga emocional clara.
+- Idioma y dominio: entrenado únicamente con texto en inglés procedente de mensajes de Twitter (`dair-ai/emotion`), con vocabulario uncased. El rendimiento puede degradarse en otros idiomas, en documentos largos que superen los 512 tokens o en dominios con fraseología muy distinta.
+- Sesgos heredados: las predicciones pueden reflejar sesgos sociales, culturales o demográficos presentes tanto en el modelo base `google-bert/bert-base-uncased` como en el dataset de entrenamiento.
+- Restricción de licencia del dataset: aunque el modelo se publica bajo Apache 2.0, los autores de `dair-ai/emotion` indican que el dataset debe usarse solo con fines educativos y de investigación, lo que condiciona el uso comercial derivado del entrenamiento.
+- Solapamiento en el dataset: 11 textos del split de test aparecen literalmente en el split de train, según advierte el propio autor, lo que puede inflar ligeramente las métricas reportadas.
+- Riesgo de alucinación: al ser un clasificador, no genera texto, pero puede producir etiquetas incorrectas con alta confianza en entradas ambiguas o fuera de dominio.
+- Métricas no verificadas: los resultados del model-index están marcados como `verified: false` en los metadatos del Hub.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/yashwant-das/bert-base-uncased-emotion-classifier
 - Modelo base: https://huggingface.co/google-bert/bert-base-uncased
 - Dataset de entrenamiento: https://huggingface.co/datasets/dair-ai/emotion
-- Repositorio de transformers: https://github.com/huggingface/transformers
-- Text Embeddings Inference: https://github.com/huggingface/text-embeddings-inference
+- Información de licencia del dataset: https://huggingface.co/datasets/dair-ai/emotion#licensing-information

@@ -2,106 +2,102 @@
 
 ## Resumen
 
-Maya 2 Native es un modelo de síntesis de voz (text-to-speech) multilingüe de pesos abiertos, desarrollado por Maya Research (publicado en Hugging Face bajo el usuario theoracleguy). Está especializado en 11 lenguas de la India más el inglés, y genera audio a 24 kHz con capacidad de streaming en tramas de 80 ms, 20 voces integradas y clonación de voz zero-shot con síntesis cruzada entre idiomas. Los pesos y el código de inferencia se publican bajo licencia Apache-2.0.
+Maya 2 Native es un modelo de síntesis de voz (text-to-speech) multilingüe de pesos abiertos, publicado por el usuario theoracleguy (con referencias a Maya Research y OpenVox AI) sobre la base de Qwen/Qwen3-1.7B-Base. Genera audio a 24 kHz orientado a 11 idiomas indios (assamés, bengalí, gujarati, hindi, kannada, malayalam, maratí, odia, punyabí, tamil y telugu) más inglés, y soporta clonación de voz zero-shot, clonación entre idiomas y streaming de audio.
 
-El modelo se construye como un ajuste fino del modelo de lenguaje Qwen/Qwen3-1.7B-Base, con un total de 2.502.398.656 parámetros únicos y aproximadamente 5,0 GB de pesos en BF16. La arquitectura combina un backbone transformer de Qwen3 con un decodificador de audio basado en Mimi (códec neuronal), lo que permite generar flujos de audio de forma incremental mientras el texto se procesa.
+El modelo se distribuye en formato safetensors con pesos bf16, ocupa unos 5,1 GB en el repositorio y cuenta con 2.502.398.656 parámetros totales según los metadatos del Hub. Se publica bajo licencia Apache-2.0, lo que permite uso comercial y autoalojamiento, y está pensado para construir agentes de voz, sistemas IVR, herramientas de accesibilidad y narración en idiomas indios sin depender de servicios en la nube.
 
-Su relevancia actual radica en cubrir un hueco poco atendido: TTS de calidad para lenguas indias (hindi, tamil, telugu, bengalí, entre otras) con despliegue autoalojado, API compatible con OpenAI, WebSocket para streaming y normalización de texto para números, fechas y moneda. En el benchmark VoiceArena de hindi (vista de modelos en tiempo real) alcanzó la posición 2 con un Elo de 1047.
+Su relevancia actual radica en la escasez de modelos TTS abiertos de calidad para lenguas indias: Maya 2 Native cubre 12 idiomas con 20 voces integradas, normalización de texto (números, fechas, divisas), API compatible con OpenAI, streaming por WebSocket y batching continuo en su motor de inferencia de referencia.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Backbone transformer Qwen3-1.7B-Base con decodificador de audio neuronal basado en Mimi (códec) |
-| Parametros totales | 2.502.398.656 (2,50B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en BF16, ~5,0 GB) |
-| Idiomas soportados | as, bn, en, gu, hi, kn, ml, mr, or, pa, ta, te (11 lenguas de la India + inglés) |
+| Arquitectura | No disponible (modelo TTS basado en Qwen/Qwen3-1.7B-Base; se menciona "maya3" en los tags, sin detalle arquitectónico) |
+| Parámetros totales | 2.502.398.656 (según metadatos del Hub) |
+| Parámetros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | bf16 (según tags y título de la model card); no se detallan otras |
+| Idiomas soportados | 12: assamés (as), bengalí (bn), inglés (en), gujarati (gu), hindi (hi), kannada (kn), malayalam (ml), maratí (mr), odia (or), punyabí (pa), tamil (ta), telugu (te) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (BF16) |
+| Formato de pesos | safetensors (bf16) |
+| Frecuencia de muestreo de salida | 24 kHz |
+| Voces integradas | 20 |
+| Pipeline | text-to-speech |
 
 ## Arquitectura y entrenamiento
 
-Maya 2 Native parte de Qwen/Qwen3-1.7B-Base como modelo lingüístico y le acopla un decodificador de audio basado en Mimi, un códec neuronal que produce representaciones discretas de audio y permite la síntesis en streaming. El pipeline es de tipo text-to-speech: el texto se normaliza (números, fechas, moneda y otras formas escritas) y se convierte en audio mono a 24 kHz, emitido en tramas de 80 ms para permitir reproducción incremental.
+La model card no describe en detalle la arquitectura interna ni el proceso de entrenamiento. El modelo se presenta como un fine-tune de Qwen/Qwen3-1.7B-Base (según el campo `base_model` del Hub), lo que sugiere que el backbone de lenguaje procede de Qwen3-1.7B y que la cabeza de síntesis de audio se ha añadido o entrenado sobre él. Los tags incluyen "mimi" (posible referencia al códec de audio Mimi de Kyutai) y "maya3", pero no se aporta documentación que confirme el diseño exacto del decodificador de audio ni si se trata de un modelo híbrido transformer-códec.
 
-El modelo soporta 20 voces integradas, clonación de voz zero-shot y síntesis cruzada entre idiomas (una referencia de voz en un idioma puede emplearse para generar habla en otro). La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; esos datos figuran como no disponibles. El checkpoint publicado corresponde a la versión 1.0, con fecha de 25 de octubre de 2026.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones técnicas concretas más allá de las capacidades declaradas: streaming de audio, clonación zero-shot, clonación cross-lingual y normalización de texto. El motor de inferencia de referencia (repositorio GitHub MayaResearch/maya2-native) ofrece API en Python, endpoint de voz compatible con OpenAI, streaming WebSocket y batching continuo, pero estos son componentes del runtime, no del entrenamiento.
 
 ## Capacidades
 
-- Síntesis de voz multilingüe en 12 idiomas (11 lenguas de la India + inglés) con un único checkpoint.
-- Generación de audio a 24 kHz, mono, con streaming en tramas de 80 ms.
-- 20 voces integradas seleccionables por API.
-- Clonación de voz zero-shot: registro de voces de referencia autorizadas.
-- Clonación cruzada entre idiomas: usar una voz de un idioma para sintetizar en otro.
-- Normalización de texto para números, fechas, moneda y otras formas escritas.
-- API Python, endpoint de speech compatible con OpenAI y streaming por WebSocket.
-- Batching continuo para servir múltiples peticiones concurrentes.
-- Protocolo WebSocket local con contextos de petición separados y cancelación.
+- Síntesis de voz (TTS) en 12 idiomas: assamés, bengalí, inglés, gujarati, hindi, kannada, malayalam, maratí, odia, punyabí, tamil y telugu.
+- Generación de audio a 24 kHz.
+- 20 voces integradas (personas de voz predefinidas).
+- Clonación de voz zero-shot: replicar una voz a partir de una muestra de referencia.
+- Clonación de voz cross-lingual: generar habla en un idioma distinto al de la muestra de voz, dentro de los idiomas soportados.
+- Streaming TTS: emisión de audio a medida que se genera, apto para agentes de voz e IVR interactivos.
+- Normalización de texto: conversión de números, fechas, divisas y otras formas escritas a su lectura hablada.
+- API compatible con OpenAI para el endpoint de voz y streaming por WebSocket en el motor de referencia.
+- Integración con agentes mediante MCP (Model Context Protocol) y API local, según los tags y la documentación de OpenVox.
+- Ejecución offline/local (tags "offline-tts", "local-tts", "on-device-ai").
 
 ## Casos de uso
 
-- Agentes de voz conversacionales e IVR: el modelo emite audio en tramas de 80 ms y permite iniciar la reproducción mientras la generación continúa, lo que reduce la latencia percibida en atención telefónica automatizada en hindi, tamil o telugu.
-- Sistemas de respuesta interactiva de voz (IVR) multilingües: un mismo checkpoint cubre 12 idiomas, lo que simplifica el despliegue de un único servicio para varias regiones lingüísticas de la India.
-- Accesibilidad: lectura en voz alta de contenido para usuarios con discapacidad visual en lenguas indias donde las alternativas comerciales son escasas o caras.
-- Narración y audiolibros: las 20 voces integradas y la clonación zero-shot permiten asignar voces consistentes a personajes a lo largo de un texto largo.
-- Doblaje y localización de contenido: la clonación cruzada entre idiomas permite mantener la identidad de una voz al pasar de inglés a hindi, tamil u otras lenguas.
-- Asistentes autoalojados para empresas: el despliegue en GPU NVIDIA propia con API compatible con OpenAI facilita integrar el TTS en pipelines existentes sin depender de servicios en la nube.
-- Sistemas de anuncios y notificaciones: la normalización de números, fechas y moneda permite sintetizar correctamente mensajes con datos variables (importes, fechas de entrega, números de pedido).
+- Atención al cliente automatizada en hindi, tamil o telugu: el modelo puede integrarse en un agente de voz que responde en streaming (audio emitido mientras se genera), reduciendo la latencia percibida en conversaciones multi-turno; el soporte de 12 idiomas permite atender usuarios regionales sin cambiar de modelo.
+- Sistemas IVR para banca o telecomunicaciones: con normalización de texto para números de cuenta, fechas e importes, y 20 voces integradas, se pueden generar mensajes dinámicos por idioma y por perfil de voz sin grabaciones previas.
+- Narración y audiolibros en lenguas indias: la clonación zero-shot permite mantener una voz consistente a lo largo de un libro, y la clonación cross-lingual facilita versiones del mismo contenido en varios idiomas con timbre similar.
+- Accesibilidad para personas con discapacidad visual: lectura en voz alta de contenido web o documentos en hindi, bengalí, maratí, etc., ejecutándose en local sin enviar texto a servicios en la nube.
+- Doblaje y voiceover regional: generación de pistas de voz para vídeo educativo o marketing en tamil, telugu, kannada o malayalam, con la opción de clonar la voz del narrador original en otro idioma soportado.
+- Agentes de voz locales con MCP: el modelo puede exponerse como servidor MCP o API local compatible con OpenAI para que agentes de IA generen respuestas habladas en entornos sin conexión o con requisitos de privacidad.
+- Herramientas de aprendizaje de idiomas: síntesis de pronunciación en 11 lenguas indias con voces variadas para ejercicios de escucha y repetición.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (VoiceArena, leaderboard de hindi, vista de modelos en tiempo real, consultado el 3 de noviembre de 2026):
+La model card menciona una sección "VoiceArena Benchmark" en su índice, pero en la información proporcionada no se incluyen tablas ni cifras de resultados. Por tanto:
 
-| Puesto | Creador | Modelo | Elo Bradley–Terry | IC 95% | Muestras |
-|---|---|---|---:|---:|---:|
-| 1 | Cartesia | Sonic-3.6 | 1094 | ±13 | 1.289 |
-| 2 (2–4) | Maya Research | Maya-2-Native | 1047 | ±11 | 2.268 |
-| 3 (2–5) | Cartesia | Sonic-3.5 | 1035 | ±12 | 1.802 |
-| 4 (2–5) | Smallest AI | Lightning 3.1 Pro | 1024 | ±12 | 1.870 |
-| 5 (3–5) | Murf AI | Falcon 2 | 1021 | ±14 | 1.352 |
-| 6 (6–7) | Cartesia | Sonic-3 | 961 | ±9 | 4.256 |
-| 7 (6–7) | Sarvam AI | Bulbul-V3 | 957 | ±9 | 3.882 |
-| 8 | xAI | Grok TTS | 890 | ±9 | 3.689 |
-| 9 | Microsoft Azure | Dragon HD Omni | 855 | ±9 | 3.611 |
-
-En la vista de todos los modelos de hindi, Maya-2-Native ocupa el puesto 7 con intervalo 5–10; el puesto 2 corresponde específicamente a la vista de solo tiempo real. No se han publicado resultados de benchmarks en la información disponible para otras métricas (MOS, WER, latencia objetiva).
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos en BF16 ocupan ~5,0 GB; se recomienda al menos 8 GB de VRAM para el modelo más los buffers del decodificador de audio y el batching.
-- GPU recomendadas: NVIDIA A100, H100 o L40S para producción con batching continuo; RTX 4090 o RTX 3090 para desarrollo y despliegue de una sola instancia.
-- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más de VRAM (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090).
-- Opciones de despliegue: el motor de inferencia propio de Maya (API Python, endpoint compatible con OpenAI, WebSocket) y servidores HTTP genéricos; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI en la información disponible.
-- Latencia y throughput: el streaming emite tramas de 80 ms, lo que fija la granularidad mínima de latencia de audio; no se publican cifras de throughput ni de latencia extremo a extremo.
+- VRAM estimada para inferencia: no disponible de forma explícita. Con 2.502.398.656 parámetros en bf16 (aproximadamente 5 GB de pesos), se necesitarían del orden de 5-6 GB de VRAM solo para los pesos, más memoria para el códec de audio y buffers de streaming; la cifra exacta no está documentada.
+- GPU recomendadas: el motor de referencia "requiere Linux y NVIDIA CUDA" según la model card; no se especifican modelos concretos (A100, H100, RTX 4090, etc.).
+- ¿Cabe en GPU de consumo? No confirmado. La model card indica explícitamente que no establece soporte de CPU ni un port a Apple MLX para este modelo; la disponibilidad en GPU de consumo depende del runtime y no está documentada.
+- Opciones de despliegue: motor de inferencia de referencia en GitHub (MayaResearch/maya2-native) con API Python, endpoint compatible con OpenAI, WebSocket streaming y batching continuo; OpenVox AI como aplicación de escritorio (Mac/Windows) con API local y servidor MCP, sujeta a disponibilidad por plataforma y versión. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Creador | Parámetros | Idiomas | Licencia | Elo hindi (tiempo real) |
-|---|---|---|---:|---|---:|
-| Maya-2-Native | Maya Research | 2,50B | 12 (11 India + inglés) | Apache-2.0 | 1047 |
-| Sonic-3.6 | Cartesia | no disponible | no disponible | propietaria | 1094 |
-| Lightning 3.1 Pro | Smallest AI | no disponible | no disponible | propietaria | 1024 |
-| Bulbul-V3 | Sarvam AI | no disponible | no disponible | propietaria | 957 |
+No se dispone de datos de benchmarks ni de comparativas publicadas en la información proporcionada. Como referencia estructural, se puede comparar con otros TTS abiertos multilingües, pero sin cifras verificadas:
 
-Maya 2 Native es la única de las alternativas comparadas con pesos abiertos y licencia Apache-2.0; las demás son servicios propietarios sin pesos públicos. No se dispone de datos de parámetros ni de contexto para las alternativas.
+| Modelo | Parámetros | Idiomas | Clonación de voz | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Maya 2 Native | 2.502.398.656 | 12 (11 indios + inglés) | Zero-shot y cross-lingual | Apache-2.0 | Hugging Face (safetensors) |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se han identificado en la información proporcionada modelos comparables concretos con datos verificables; cualquier comparación numérica sería especulativa.
 
 ## Limitaciones y advertencias
 
-- La calidad de acento e identidad de voz varía según la combinación idioma–voz; la model card recomienda consultar la tabla de cobertura de voces antes de elegir.
-- Riesgo de alucinación y artefactos de audio en entradas atípicas o muy largas; no se documentan métricas de robustez.
-- La clonación de voz exige consentimiento y voces de referencia autorizadas; el uso indebido puede vulnerar derechos de imagen y voz.
-- El resultado de Elo 1047 corresponde solo al leaderboard de hindi en la vista de tiempo real; en la vista global de hindi el modelo baja al puesto 7 (intervalo 5–10).
-- Los identificadores de paquete, clase y configuración siguen siendo `maya3`, `Maya3TTS` y `maya3_config.json` pese al nombre comercial Maya 2 Native, lo que puede confundir en integraciones.
-- No se detallan los datos de entrenamiento, los sesgos lingüísticos ni el rendimiento fuera de las 12 lenguas soportadas.
-- Licencia Apache-2.0 permite uso comercial, pero la model card remite a licencias de componentes de terceros que deben revisarse por separado.
+- La model card no documenta sesgos conocidos, tasas de alucinación ni evaluaciones de calidad subjetiva (MOS) en la información disponible.
+- El modelo está orientado a 12 idiomas concretos; no se garantiza un comportamiento adecuado fuera de ese conjunto.
+- La clonación de voz plantea riesgos de uso indebido (suplantación, deepfakes); la propia model card habla de "generate permitted speech", lo que implica que el usuario debe contar con consentimiento para clonar voces.
+- El motor de referencia requiere Linux y NVIDIA CUDA; no hay soporte confirmado de CPU, Apple MLX ni otras plataformas. La disponibilidad en OpenVox depende de la plataforma y la versión de la aplicación.
+- La licencia Apache-2.0 permite uso comercial, pero las obligaciones de atribución y aviso deben respetarse.
+- El repositorio tiene pocas descargas (47) y 0 likes en el momento de la consulta, lo que sugiere un modelo reciente y poco validado por la comunidad; conviene evaluar su calidad en producción antes de adoptarlo.
+- No se dispone de información sobre latencia, throughput ni requisitos exactos de memoria, lo que dificulta planificar despliegues en producción.
+- La model card incluye contenido promocional de OpenVox AI; las afirmaciones sobre integración con esa aplicación deben verificarse de forma independiente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/theoracleguy/maya2-native
 - Repositorio de inferencia: https://github.com/MayaResearch/maya2-native
-- Leaderboard VoiceArena (hindi): https://voicearena.com/tts-leaderboard/hindi
-- Metodología VoiceArena: https://voicearena.com/tts-methodology
-- Vídeo de demostración: https://huggingface.co/maya-research/maya2-native/resolve/main/Maya%20Final%20with%20Changes.mp4
-- Vídeo en Google Drive: https://drive.google.com/file/d/1WRd_e8TztpvX1n-DbOBlDj-zP89WE4oX/view
+- OpenVox AI: https://openvoxai.com/
+- OpenVox AI – TTS para Mac: https://openvoxai.com/text-to-speech-for-mac
+- OpenVox AI – TTS offline para Windows: https://openvoxai.com/offline-tts-for-windows
+- OpenVox AI – Modelos soportados: https://openvoxai.com/models
+- OpenVox AI – API local y MCP: https://openvoxai.com/local-tts-api
+- OpenVox AI – Precios: https://openvoxai.com/pricing
+- OpenVox AI – Soporte y documentación: https://openvoxai.com/support
 - Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B-Base

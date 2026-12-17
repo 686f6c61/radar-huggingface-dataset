@@ -2,88 +2,110 @@
 
 ## Resumen
 
-Qwen4-REAP192-Cyber-MLX-4bit es una conversión de pesos a formato MLX con cuantización de 4 bits del modelo Qwen4, publicada por el usuario rezraf en Hugging Face. El nombre sugiere que se ha aplicado una técnica de poda tipo REAP (Router-weighted Expert Activation Pruning) que reduce el número de expertos a 192, y que se ha añadido un ajuste orientado a ciberseguridad ("Cyber"). El pipeline declarado es image-text-to-text, lo que indica que el modelo base es multimodal (procesa imagen y texto), y la arquitectura etiquetada es qwen4_moe, es decir, un transformer con mezcla de expertos (MoE).
+Qwen4-REAP192-Cyber-MLX-4bit es una variante podada y cuantizada en 4 bits para Apple Silicon (formato MLX) del modelo Qwen4-35B-A3B-Cyber, un modelo de lenguaje de arquitectura MoE especializado en ciberseguridad defensiva. Lo publica el usuario rezraf en Hugging Face y deriva del modelo base rezraf/Qwen4-35B-A3B-Cyber, a su vez construido sobre Qwen/Qwen4-35B-A3B (Apache 2.0) con un head MTP de Alibaba de diciembre ("1207").
 
-La relevancia de esta ficha es limitada: el repositorio no incluye model card descriptiva, no declara licencia y no aporta información sobre el proceso de entrenamiento, los datos utilizados ni los benchmarks. Se trata de una publicación derivada de un modelo de terceros, no de un lanzamiento oficial, y cuenta con cero descargas y cero likes en el momento de la consulta. Cualquier evaluación de producción debería contrastarse con el modelo base original y con la documentación oficial de Qwen.
+La innovación principal es la poda REAP (Router-weighted Expert Activation Pruning): de los 256 expertos por capa del MoE original se eliminan 64 (los de menor saliencia), quedando 192 expertos por capa en las 40 capas MoE, con una retención del 92,25 % de masa de saliencia media. El modelo está cuantizado a 4 bits (grupo 32) para el runtime mlx-vlm y separa una parte de los embeddings PLE en un almacén en disco (`ple-q4.rows`) mapeado en memoria, lo que reduce la RAM residente a 23,53 GiB y el total en disco a 35,49 GiB.
 
-La información disponible permite describir el formato de despliegue (MLX, safetensors, 4 bits) y el pipeline multimodal, pero no permite verificar parámetros, contexto, idiomas reales ni rendimiento. Todo dato no confirmado se marca explícitamente como no disponible.
+Su relevancia práctica es que permite ejecutar un modelo MoE de ~35B parámetros totales con capacidades de ciberseguridad (reglas Sigma, YARA, triaje SOC, auditoría AppSec) en Macs de 24-32 GB de RAM unificada, un rango de hardware donde los modelos de este tamaño no caben en formato completo.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | qwen4_moe (transformer con mezcla de expertos, segun tag del repo) |
-| Parametros totales | no disponible (el recuento del Hub no esta verificado) |
-| Parametros activos | no disponible |
+| Arquitectura | MoE híbrida (capas Gated DeltaNet + atención + 40 capas MoE), podada con REAP de 256 a 192 expertos por capa |
+| Parámetros totales | 35B (denominación del modelo base Qwen4-35B-A3B; recuento sin verificar) |
+| Parámetros activos | ~3B (denominación A3B del modelo base) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit (MLX) |
-| Idiomas soportados | en (declarado) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (formato MLX) |
-| Libreria | mlx |
-| Pipeline | image-text-to-text |
-| Tamano del repo | 38.1 GB |
-| Fecha de creacion | 2026-12-14 |
+| Tipos de cuantización | 4-bit MLX (grupo 32) + almacén PLE en SSD `ple-q4.rows` (4-bit, g=32) |
+| Idiomas soportados | inglés y ruso (según la model card; el campo de idiomas de Hugging Face solo lista inglés) |
+| Licencia | MIT (scripts, deltas LoRA, harness y model cards); pesos base Apache 2.0 |
+| Formato de pesos | safetensors (MLX) + `ple-q4.rows` (almacén mmap en disco) |
 
 ## Arquitectura y entrenamiento
 
-La etiqueta qwen4_moe indica una arquitectura de mezcla de expertos, en la que cada token se enruta a un subconjunto de expertos en lugar de activar todos los parámetros. El sufijo REAP192 apunta a una poda de expertos basada en la activación del router: se conservarían 192 expertos de un total superior, lo que reduce el tamaño del modelo a costa de una posible pérdida de capacidad. El sufijo "Cyber" sugiere un ajuste fino adicional orientado a tareas de ciberseguridad, aunque no se documenta el dataset ni el método (SFT, DPO u otro).
+El modelo parte de Qwen4-35B-A3B, un transformer MoE con 40 capas de mezcla de expertos y 30 capas Gated DeltaNet (GDN). Sobre esa base se aplica una poda REAP: se calcula la saliencia de cada experto como la norma de salida ponderada por el router sobre 600 conversaciones de calibración nativas de ciberseguridad y Fable-5 (631.804 tokens), y se eliminan los 64 expertos menos salientes por capa, reteniendo un 92,25 % de masa de saliencia media (mínimo 86,46 %, máximo 96,43 %).
 
-No hay información sobre el número de tokens de entrenamiento, la composición del dataset, el proceso de alineación ni innovaciones técnicas concretas (decodificación especulativa, atención lineal, etc.). La cuantización a 4 bits en MLX está pensada para ejecución en Apple Silicon, no para GPUs NVIDIA. Tampoco se detalla si el ajuste "Cyber" se aplicó antes o después de la poda, lo que afecta a la interpretación de los resultados.
+Tras la poda se realiza una recuperación de 150 pasos con las 30 capas Gated DeltaNet congeladas (metodología "Frozen-GDN"), manteniendo las capas GDN en BF16 y sin bucles en los tests. El modelo base incorpora además un head MTP (multi-token prediction) de Alibaba ("1207") y se cuantiza a 4 bits para MLX con grupo 32, con los embeddings PLE descargados a un archivo `ple-q4.rows` de 11,92 GiB (160.003.584 filas) que se mapea en memoria en lugar de residir en RAM.
+
+Los datos de entrenamiento y evaluación citados en la model card incluyen `DSFFGFG456/fable-5-coding-and-debugging-traces` (CC BY 4.0), `nuhmanpk/rook-secops-decisions` (Apache 2.0), `nvidia/OpenCodeReasoning`, `open-r1/OpenR1-Math-220k`, `Archangel-system/glaive-function-calling-v2-openai-native`, `HuggingFaceTB/smoltalk`, `secbench-hf/SecBench` y `SecLog-Bench-216` (CC BY 4.0). No se detalla el número total de tokens de entrenamiento ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional, según el tag "conversational".
-- Procesamiento de imagen y texto de forma conjunta (pipeline image-text-to-text), lo que permite entrada multimodal.
-- Razonamiento y generación de código: no confirmado en la documentación disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: solo se declara inglés; el resto no está confirmado.
-- Modo de pensamiento (thinking): no disponible.
-- Ajuste específico para ciberseguridad: inferido del nombre, sin documentación que lo respalde.
+- Generación de texto y razonamiento en el dominio de ciberseguridad defensiva.
+- Generación de reglas Sigma YAML (6/6 en el conjunto de evaluación según la model card).
+- Generación y refinamiento de reglas YARA (4/4 y 5/6 en los conjuntos citados).
+- Triaje SOC y toma de decisiones SecOps (Rook-SecOps 94,8 % en BF16).
+- Análisis de logs de seguridad (SecLog-Bench 34,7 % en BF16, 6,2× respecto al base).
+- Generación y depuración de código Python (Python Held-Out v3 11/12 en BF16).
+- Capacidades multimodales de imagen a texto: el pipeline declarado es `image-text-to-text` y la librería es `mlx-vlm`, aunque la model card no detalla tareas de visión concretas.
+- Soporte multilingüe limitado a inglés y ruso según la model card.
+- No se documenta soporte explícito de tool calling, function calling ni modo de razonamiento extendido (thinking) en la información disponible.
 
 ## Casos de uso
 
-- Análisis de capturas de pantalla y documentos técnicos: al ser image-text-to-text, puede recibir una imagen (por ejemplo, una captura de un panel de administración) y generar una descripción o extraer texto, útil en triaje de incidencias.
-- Asistencia en tareas de ciberseguridad sobre imágenes: revisión de configuraciones mostradas en pantalla o de diagramas de red, siempre que el ajuste "Cyber" esté realmente presente y validado.
-- Prototipado local en Apple Silicon: gracias al formato MLX 4-bit, permite experimentar con un modelo MoE multimodal en un Mac sin depender de GPUs NVIDIA.
-- Chat multimodal de uso interno: conversaciones multi-turno con soporte de imágenes para equipos que trabajan en localización o soporte técnico.
-- Evaluación comparativa de poda de expertos: útil para investigadores que quieran medir el impacto de REAP192 frente al modelo base sin podar.
-- Generación de descripciones de imágenes en inglés: tareas de alt-text o catalogación, limitadas al idioma declarado.
-
-En todos los casos, la falta de benchmarks y de licencia clara obliga a validar el modelo antes de cualquier uso en producción.
+- Generación de reglas Sigma para detección en SIEM: el modelo produce YAML de reglas Sigma a partir de una descripción de comportamiento sospechoso (por ejemplo, nginx lanzando curl hacia `/bin/sh`), con una tasa de acierto del 100 % (6/6) en el conjunto de evaluación de la model card. Es adecuado porque el ajuste se hizo sobre trazas de detección y el modelo cabe en un Mac de 24-32 GB.
+- Creación de firmas YARA para malware: el modelo redacta reglas YARA a partir de indicadores o descripciones de familias, con 4/4 y 5/6 en los conjuntos citados. Útil en flujos de análisis de muestras donde se necesita una primera firma rápidamente.
+- Triaje de alertas SOC: con un 94,8 % en Rook-SecOps (BF16) y 93,5 % en GGUF Q4_K_M, el modelo puede clasificar y priorizar alertas en un pipeline de Blue Team, integrándose en herramientas de ticketing o SOAR mediante scripts locales.
+- Análisis de logs de seguridad: el modelo alcanza un 34,7 % en SecLog-Bench (6,2× el base), lo que lo hace apto para resumir y correlacionar eventos en lotes, siempre con revisión humana dada la tasa de error.
+- Auditoría AppSec y remediación de vulnerabilidades: con 11/12 en Python Held-Out v3, puede revisar fragmentos de código, señalar patrones inseguros y proponer parches en un flujo de revisión de pull requests ejecutado localmente en Apple Silicon.
+- Asistente local de ingeniería segura en estaciones de trabajo aisladas: al ejecutarse con mlx-vlm en un Mac sin GPU dedicada y con pesos MIT/Apache 2.0, es viable en entornos air-gapped donde no se permite enviar código a servicios en la nube.
+- Evaluación comparativa de variantes: el mismo autor publica versiones GGUF, FP8, BF16 y un modelo denso de 9,4B, lo que permite usar esta variante como referencia de bajo consumo en pruebas de regresión de calidad frente a las versiones mayores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados publicados en la model card para la variante REAP-192 (BF16 y GGUF Q4_K_M). No se publican resultados específicos de la variante MLX 4-bit.
+
+| Benchmark | REAP-192 BF16 | REAP-192 GGUF Q4_K_M |
+|---|---|---|
+| Anti-Loop Gate | 10/12 (0/12 bucles) | 0/12 bucles |
+| Python Held-Out v3 | 11/12 | 11/12 (Python Legacy) |
+| Sigma YAML | 6/6 (100 %) | 6/6 |
+| YARA | 4/4 y 5/6 | no disponible |
+| Rook-SecOps | 94,8 % | 93,5 % |
+| SecLog-Bench | 34,7 % (6,2× base) | 30,6 % |
+| SecBench EN | 73,0 % (74,1 % single) | 81,0 % (82,2 % single) |
 
 ## Requisitos de hardware
 
-- VRAM/RAM unificada estimada: el repo ocupa 38.1 GB en 4 bits; se necesita al menos esa cantidad de memoria unificada más overhead, por lo que un Mac con 48 GB o más es el mínimo razonable.
-- GPUs recomendadas: no aplica de forma nativa, ya que MLX está diseñado para Apple Silicon (series M1 a M4). Para GPUs NVIDIA habría que reconvertir los pesos a otro formato.
-- Cabe en GPU de consumo: no confirmado; el tamaño del repo (38.1 GB) supera la VRAM de la mayoría de GPUs de consumo de 24 GB.
-- Opciones de despliegue: MLX (mlx-lm / mlx-vlm) en macOS; otras opciones como vLLM, llama.cpp, Ollama o TGI no están confirmadas para este formato.
-- Latencia y throughput: no disponibles.
+- RAM unificada residente: 23,53 GiB en Apple Silicon según la model card (4,7 GiB menos que la variante MLX de 256 expertos).
+- Almacenamiento: 35,49 GiB en disco en total, de los cuales 11,92 GiB corresponden al almacén `ple-q4.rows` mapeado en memoria.
+- GPU recomendadas: Apple Silicon (series M con Metal); la model card apunta a Macs de 36-64 GB para la variante MLX completa y a Macs de 24-32 GB para esta variante REAP-192. No se mencionan GPU NVIDIA para este formato.
+- Cabe en GPU de consumo: no en el sentido habitual de VRAM dedicada, ya que el formato es MLX para memoria unificada; en Mac con 24-32 GB de RAM unificada sí es ejecutable.
+- Opciones de despliegue: `mlx-vlm` (con una versión concreta de git indicada en la model card) y `tiktoken` como dependencia; para otras plataformas el autor publica variantes GGUF (llama.cpp / LM Studio) y FP8 (vLLM / SGLang) en repositorios separados.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de datos verificables del modelo base Qwen4 ni de conversiones comparables con información suficiente (parámetros, contexto, licencia) para establecer una comparación rigurosa.
+| Modelo | Parámetros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen4-REAP192-Cyber-MLX-4bit (este) | 35B totales / ~3B activos (podado a 192 expertos) | no disponible | Sigma 6/6, SecBench EN 81,0 % (GGUF Q4_K_M), 0/12 bucles | MIT (pesos base Apache 2.0) | MLX 4-bit, 23,53 GiB RAM + 11,92 GiB SSD |
+| Qwen4-35B-A3B-Cyber-MLX-4bit | 35B totales / ~3B activos (256 expertos) | no disponible | 28,2 GiB RAM + 11,9 GiB SSD; sin poda | MIT | MLX 4-bit, requiere 36-64 GB RAM |
+| Qwen4-35B-A3B-Cyber-GGUF | 35B totales / ~3B activos | no disponible | SecBench EN 83,0 % (Q4_K_M), 0/12 bucles en 3 cuantizaciones | MIT | GGUF Q4_K_M 20,49 GiB, IQ4_XS 18,11 GiB, IQ3_XXS 13,34 GiB |
+| Cyber-Mini-9B | 9,4B denso (sin PLE) | no disponible | SecBench EN 80,5 %, Rook 94,8 % (Q5_K_M) | MIT | MLX 5,57 GiB, GGUF 6,70-8,87 GiB |
+
+Frente a la variante MLX de 256 expertos, esta reduce 4,7 GiB de RAM a cambio de una ligera pérdida de calidad (SecBench EN 73,0 % frente a 78,0 % en BF16). Frente a Cyber-Mini-9B, ocupa más memoria pero conserva la arquitectura MoE de mayor capacidad y el ajuste específico en ciberseguridad.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se puede garantizar el uso comercial ni la redistribución; hay que consultar la licencia del modelo base Qwen4.
-- Sin model card: no hay información sobre entrenamiento, datos, sesgos ni alineación.
-- La poda REAP192 puede degradar capacidades respecto al modelo original; no hay evaluación que lo cuantifique.
-- El ajuste "Cyber" no está documentado y podría introducir sesgos o comportamientos no deseados.
-- Riesgo de alucinación inherente a los modelos generativos, agravado por la falta de evaluación.
-- Idiomas: solo se declara inglés; el rendimiento en castellano no está verificado.
-- Cero descargas y cero likes: no hay evidencia de uso ni validación por la comunidad.
-- El recuento de parámetros del Hub no está verificado; no debe usarse para inferir tamaño ni VRAM.
-- Formato MLX: no es directamente portable a ecosistemas NVIDIA sin conversión.
+- Uso previsto estrictamente defensivo según el autor: auditoría AppSec, remediación, detección Blue Team y desarrollo seguro. No se autoriza explícitamente el uso ofensivo.
+- Riesgo de alucinación en la generación de reglas YARA/Sigma y en el análisis de logs: los porcentajes de acierto (por ejemplo, SecLog-Bench 34,7 %) indican que una fracción significativa de las salidas requiere revisión humana.
+- Idiomas limitados a inglés y ruso; no hay soporte declarado de español.
+- Longitud de contexto no documentada; no se puede asumir una ventana concreta para conversaciones largas.
+- La cuantización a 4 bits y la poda REAP introducen degradación de calidad frente al BF16 (SecBench EN 73,0 % BF16 frente a 81,0 % en GGUF Q4_K_M, con variaciones no monótonas según el benchmark).
+- El formato MLX limita el despliegue a Apple Silicon; para GPU NVIDIA o CPU hay que usar los repositorios GGUF o FP8 del mismo autor.
+- La licencia MIT cubre scripts, deltas LoRA y harness, pero los pesos base derivan de Qwen/Qwen4-35B-A3B (Apache 2.0) y de AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF; conviene revisar las condiciones de ambos orígenes antes de uso comercial.
+- El recuento de parámetros de Hugging Face está sin verificar y no debe usarse para inferir tamaño de pesos ni VRAM.
+- El modelo es una variante de un modelo base "uncensored", lo que puede afectar a la moderación de salidas en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/rezraf/Qwen4-REAP192-Cyber-MLX-4bit
-- Modelo base Qwen4: no disponible en la información proporcionada.
-- Paper de REAP: no disponible en la información proporcionada.
-- Documentación de MLX: no disponible en la información proporcionada.
+- Modelo base: https://huggingface.co/rezraf/Qwen4-35B-A3B-Cyber
+- Variante MLX completa: https://huggingface.co/rezraf/Qwen4-35B-A3B-Cyber-MLX-4bit
+- Variante GGUF: https://huggingface.co/rezraf/Qwen4-35B-A3B-Cyber-GGUF
+- Variante GGUF REAP-192: https://huggingface.co/rezraf/Qwen4-REAP192-Cyber-GGUF
+- Variante FP8: https://huggingface.co/rezraf/Qwen4-35B-A3B-Cyber-FP8
+- Cyber-Mini-9B: https://huggingface.co/rezraf/Cyber-Mini-9B
+- Cyber-Mini-9B MLX-4bit: https://huggingface.co/rezraf/Cyber-Mini-9B-MLX-4bit
+- Cyber-Mini-9B GGUF: https://huggingface.co/rezraf/Cyber-Mini-9B-GGUF
+- Repositorio mlx-vlm: https://github.com/Blaizzy/mlx-vlm

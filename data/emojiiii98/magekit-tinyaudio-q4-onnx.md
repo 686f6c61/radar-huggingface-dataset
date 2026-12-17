@@ -2,80 +2,80 @@
 
 ## Resumen
 
-El modelo `magekit-tinyaudio-q4-onnx`, publicado por el usuario emojiiii98 en Hugging Face, es un artefacto derivado de la familia MageKit orientado a audio de muy baja capacidad ("tinyaudio") y distribuido en formato ONNX con cuantizacion de 4 bits. El nombre sugiere una conversion de un modelo de audio de tipo TinyAudio a ONNX y su posterior cuantizacion Q4, probablemente para despliegue en entornos con recursos muy limitados (edge, navegador, microcontroladores o dispositivos moviles).
+magekit-tinyaudio-q4-onnx es una exportación a ONNX Runtime del generador de efectos de sonido TinyAudio, original de junxiliu, realizada por el usuario emojiiii98 para el proyecto MageKit. El modelo implementa un generador de flow matching para texto-a-audio con pesos linealizados en 4 bits y almacenamiento FP16 para pesos seleccionados, pensado para ejecutarse en el navegador mediante el execution provider WebGPU de ONNX Runtime Web.
 
-La model card del autor es practicamente vacia: unicamente declara `license: mit` y no aporta informacion sobre arquitectura, tamano, contexto, datos de entrenamiento ni capacidades. La ficha de Hugging Face tampoco registra descargas ni likes, y no incluye pipeline declarado ni idiomas soportados. Por tanto, la mayor parte de las especificaciones tecnicas que siguen deben considerarse "no disponibles" y se derivan exclusivamente de lo que el nombre del repositorio permite inferir de forma razonable.
+El artefacto principal es un único fichero ONNX autocontenido de 43.673.282 bytes (aproximadamente 41,6 MiB) que ejecuta un paso Euler del generador. El pipeline completo de MageKit reutiliza el tokenizador, el codificador de texto y el decodificador de audio VAE de la variante MeanFlow del mismo autor, publicados en un repositorio compartido con revisión fijada.
 
-La relevancia de este modelo es, por ahora, limitada y de tipo exploratorio: se trata de un artefacto de cuantizacion mas que de un modelo documentado, y su uso en produccion requeriria validar el contenido real de los pesos y el comportamiento del grafo ONNX antes de integrarlo en cualquier pipeline. Esta ficha se limita a reflejar lo que la informacion publica permite afirmar, marcando explicitamente cada dato no disponible.
+Su relevancia radica en que permite síntesis de efectos de sonido en cliente (navegador) sin GPU dedicada ni backend, con un footprint de pesos muy reducido gracias a la cuantización Q4, lo que facilita integrar generación de audio en aplicaciones web interactivas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre indica modelo de audio "tinyaudio", sin detalle de arquitectura) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica / no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4 (cuantizacion de 4 bits), segun el nombre del repositorio |
-| Idiomas soportados | no disponible |
+| Arquitectura | Flow matching (generador de audio condicionado por texto); exportado a ONNX |
+| Parametros totales | No disponible (pesos Q4 con almacenamiento FP16 selectivo; fichero de 43.673.282 bytes) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (condicionado por features de texto; 44 frames latentes = 1 s, 87 frames = 2 s) |
+| Tipos de cuantizacion | Q4 (pesos lineales en 4 bits) con FP16 para pesos seleccionados |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | ONNX (modelo cuantizado Q4 en formato ONNX) |
+| Formato de pesos | ONNX (onnxruntime, execution provider WebGPU) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo. El nombre del repositorio (`magekit-tinyaudio-q4-onnx`) apunta a un modelo de audio de la familia MageKit/TinyAudio convertido a ONNX y cuantizado a 4 bits, pero la model card no documenta si se trata de un transformer, un modelo convolucional, un encoder de audio, un modelo de reconocimiento de voz o un modelo generativo de audio. Tampoco se indica el numero de parametros, la composicion del dataset de entrenamiento, el numero de tokens o horas de audio utilizadas, ni si hubo fases de ajuste fino, RLHF o DPO.
+El modelo sigue un esquema de flow matching para generación de audio condicionada por texto. La inferencia se realiza paso a paso: cada llamada al grafo ONNX computa un paso Euler que recibe las características de texto condicionadas y no condicionadas (`text_hidden` y `text_padding_mask`), el latente actual `x` con forma `[1, frames, 64]` y los escalares `t` y `dt`, y devuelve `x_next`. La exportación utiliza CFG 9 y está probada con 25 pasos Euler inversos y un time shift de 2.
 
-Respecto a innovaciones tecnicas, la unica que puede inferirse del nombre es el propio proceso de exportacion a ONNX y cuantizacion Q4, que suele emplearse para reducir el tamano del modelo y acelerar la inferencia en CPU o en dispositivos sin GPU dedicada. No hay informacion sobre metodos de decodificacion, atencion lineal, destilacion ni otras optimizaciones.
+El pipeline de MageKit emplea 44 frames latentes para un segundo de audio y 87 para dos segundos, rellena el latente más corto para el decodificador compartido y recorta la forma de onda a la duración seleccionada a 44,1 kHz. El export se basa en el checkpoint original `tinyaudio.pth` en la revisión 28e4c990 del repositorio junxiliu/TinyAudio. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- No hay informacion documentada sobre las capacidades del modelo en la model card.
-- Por el nombre, se trata de un modelo orientado a tareas de audio ("tinyaudio"), pero no se especifica si cubre reconocimiento de voz, clasificacion de audio, deteccion de eventos, embeddings de audio o generacion.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio, etc.): no disponible; unicamente el caracter "audio" implicito en el nombre.
+- Generación de efectos de sonido a partir de texto (pipeline text-to-audio).
+- Ejecución de un paso Euler de flow matching por llamada, encadenable para muestreo multi-paso (25 pasos en la configuración probada).
+- Condicionamiento con classifier-free guidance (CFG 9) mediante features de texto condicionadas y no condicionadas.
+- Ejecución en navegador mediante ONNX Runtime Web con WebGPU.
+- Duración configurable de 1 a 2 segundos (44 o 87 frames latentes) a 44,1 kHz.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingüismo.
 
 ## Casos de uso
 
-Dado que no hay documentacion funcional, los siguientes casos son escenarios plausibles para un modelo de audio cuantizado Q4 en ONNX, no aplicaciones verificadas:
-
-- Inferencia en navegador: al estar en formato ONNX, podria ejecutarse con ONNX Runtime Web para tareas de audio en cliente, evitando enviar datos a un servidor; requiere validar previamente que el grafo y las operaciones sean compatibles con el runtime web.
-- Despliegue en dispositivos edge: la cuantizacion Q4 reduce el peso y la huella de memoria, lo que lo hace candidato para Raspberry Pi, moviles o sistemas embebidos con CPU, siempre que se confirme el tamano real del artefacto.
-- Preprocesado o clasificacion de audio en pipelines locales: si el modelo es un encoder o clasificador, podria integrarse como paso previo en un pipeline de procesamiento de audio sin depender de servicios externos.
-- Prototipado rapido con ONNX Runtime: util para experimentar con modelos de audio de bajo coste en entornos de investigacion o docencia donde no se dispone de GPU.
-- Evaluacion de tecnicas de cuantizacion: el artefacto puede servir para estudiar el impacto de Q4 en la calidad de un modelo de audio frente a su version original, si esta existe.
-- Integracion en aplicaciones de escritorio: mediante ONNX Runtime en C++, C# o Python, para funcionalidades de audio offline en herramientas locales.
-
-En todos los casos, el uso real exige descargar el repositorio, inspeccionar los archivos y validar entradas, salidas y calidad, ya que la model card no ofrece ninguna garantia.
+- Efectos de sonido en aplicaciones web interactivas: el modelo puede generar efectos a partir de prompts de texto directamente en el navegador con WebGPU, sin backend ni latencia de red, gracias a su tamaño reducido (43,6 MB) y a la ejecución ONNX.
+- Prototipado de UI de audio en juegos indie: integración de sonidos cortos (1-2 s) generados bajo demanda para botones, impactos o transiciones, evitando almacenar bancos de audio.
+- Herramientas de creación de contenido en cliente: generación de efectos para editores de vídeo o podcasts basados en web, donde el usuario describe el sonido y lo obtiene localmente.
+- Demos educativas de flow matching: el grafo de un paso Euler permite mostrar de forma didáctica el muestreo iterativo y el CFG en un entorno web.
+- Filtrado y previsualización rápida: generar variantes de un efecto para seleccionar la más adecuada antes de producir una versión de mayor calidad con el modelo original.
+- Aplicaciones offline o con privacidad estricta: al ejecutarse en el dispositivo, los prompts no salen del cliente, útil en entornos con restricciones de datos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; al ser un modelo ONNX Q4 puede ejecutarse en CPU, pero se desconoce el tamano real de los pesos.
-- GPU recomendadas: no disponible; por el perfil "tinyaudio" y la cuantizacion Q4, es probable que no requiera GPU dedicada, pero no puede confirmarse.
-- Compatibilidad con GPU de consumo: no disponible; probablemente si, dado el formato y la cuantizacion, pero sin datos de tamano no es verificable.
-- Opciones de despliegue: ONNX Runtime (CPU/GPU), posiblemente ONNX Runtime Web; no hay informacion sobre soporte en vLLM, llama.cpp, Ollama o TGI (estos ultimos estan orientados a modelos de lenguaje y no aplican necesariamente a un modelo de audio).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible de forma explícita; el fichero del generador ocupa 43,6 MB en disco, por lo que el uso de memoria en GPU es del orden de decenas de MB más las activaciones del latente `[1, frames, 64]`.
+- GPU recomendadas: cualquier GPU con soporte WebGPU (navegadores basados en Chromium); no se especifican modelos concretos como A100, H100 o RTX 4090.
+- Cabe en GPU de consumo: sí, al estar cuantizado en Q4 y ejecutarse vía WebGPU en el navegador.
+- Opciones de despliegue: ONNX Runtime Web con execution provider WebGPU; también es posible ejecutarlo con ONNX Runtime en otros entornos, aunque no se documenta.
+- Latencia y throughput: no disponibles; la configuración probada usa 25 pasos Euler inversos con CFG 9.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion publica no identifica el modelo base ni permite establecer comparaciones fiables con alternativas de la misma categoria. Cualquier comparacion con otros modelos de audio cuantizados requeriria conocer primero la arquitectura, el tamano y la tarea concreta del modelo.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (text-to-audio en ONNX/WebGPU cuantizado).
 
 ## Limitaciones y advertencias
 
-- Documentacion practicamente inexistente: la model card solo declara la licencia MIT; no hay informacion sobre arquitectura, entrenamiento, datos ni evaluacion.
-- Riesgo de que el artefacto no sea funcional o este incompleto: sin descargas ni likes y sin pipeline declarado, conviene inspeccionar los archivos antes de confiar en el.
-- La cuantizacion Q4 puede degradar la calidad respecto al modelo original; no hay datos que cuantifiquen esa perdida.
-- Sesgos conocidos: no disponibles; al no conocerse los datos de entrenamiento no puede evaluarse el sesgo.
-- Riesgo de alucinacion: no aplicable o no evaluable sin conocer la tarea; si el modelo genera audio o texto, el riesgo no esta documentado.
-- Limitaciones de contexto o idioma: no disponibles.
-- Licencia MIT: permite uso comercial y modificacion con atribucion y sin garantia, pero el autor no ofrece ninguna garantia sobre el contenido ni sobre derechos de los datos de entrenamiento subyacentes.
-- Para produccion: no recomendable sin una validacion exhaustiva previa del grafo ONNX, de las entradas/salidas esperadas y de la calidad en la tarea objetivo.
+- El artefacto contiene solo el generador (un paso Euler); requiere el tokenizador, el codificador de texto y el decodificador VAE del repositorio compartido de MageKit para funcionar de extremo a extremo.
+- La cuantización Q4 con almacenamiento FP16 selectivo puede degradar la fidelidad del audio frente al checkpoint original `tinyaudio.pth`.
+- La duración está limitada en la práctica a 1-2 segundos según la configuración documentada (44 y 87 frames latentes).
+- No se documentan idiomas soportados ni evaluación de sesgos; el condicionamiento por texto depende del codificador de texto compartido.
+- Riesgo de alucinación en el sentido de generar efectos que no correspondan fielmente al prompt; no hay métricas publicadas de fidelidad.
+- La licencia MIT del modelo original se incluye en el repositorio; conviene verificar los términos del codificador de texto y del decodificador VAE compartidos antes de uso comercial.
+- Dependencia de WebGPU: en navegadores o dispositivos sin soporte WebGPU la ejecución puede no estar disponible o ser lenta.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/emojiiii98/magekit-tinyaudio-q4-onnx
+- Modelo base: https://huggingface.co/junxiliu/TinyAudio
+- Checkpoint original: https://huggingface.co/junxiliu/TinyAudio/blob/28e4c990d18044131e77e8528d5d79c3e7714891/weights/tinyaudio.pth
+- Repositorio compartido (tokenizador, text encoder, VAE decoder): https://huggingface.co/emojiiii98/magekit-tinyaudio-mf-2s-webgpu-onnx/tree/44c1b0a36358139ad4ee88fb15e61a66ee5f6702
+- Text encoder: https://huggingface.co/emojiiii98/magekit-tinyaudio-mf-2s-webgpu-onnx/blob/44c1b0a36358139ad4ee88fb15e61a66ee5f6702/onnx/text_encoder.onnx
+- Audio decoder: https://huggingface.co/emojiiii98/magekit-tinyaudio-mf-2s-webgpu-onnx/blob/44c1b0a36358139ad4ee88fb15e61a66ee5f6702/onnx/vae_decode.onnx

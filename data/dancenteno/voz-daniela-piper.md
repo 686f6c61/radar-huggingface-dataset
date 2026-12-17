@@ -2,88 +2,94 @@
 
 ## Resumen
 
-`voz-daniela-piper` es un modelo de voz publicado en Hugging Face por el usuario Dancenteno bajo licencia CC BY-SA 4.0. Por el nombre y el formato de los pesos (ONNX), se trata de un modelo de síntesis de voz (text-to-speech) orientado al motor Piper, un sistema de TTS ligero y de bajos requisitos pensado para ejecutarse en CPU y en dispositivos de recursos limitados. El repositorio tiene un tamano de aproximadamente 0,1 GB, coherente con los modelos de voz compactos que emplea Piper.
+Daniela es una voz sintetica femenina en espanol para el motor de sintesis de voz Piper, derivada de la voz original `es_AR-daniela-high` del repositorio `rhasspy/piper-voices`. La publica el usuario Dancenteno como una version corregida y reentrenada, orientada a un caso de uso concreto: la aplicacion DriveRead, donde se califica como "voz premium". Frente a la voz original, que segun la model card era lenta (x1,07 del tiempo real) y pesada (114 MB), esta version emplea un modelo Piper de tamano `medium` de 63,5 MB y un muestreo de 22 050 Hz con una unica voz.
 
-La model card publicada es practicamente vacia: solo incluye la declaracion de licencia, sin descripcion del modelo, idioma, voces, datos de entrenamiento ni instrucciones de uso. No se especifica la arquitectura interna, el numero de parametros ni el conjunto de datos utilizado. Tampoco consta pipeline declarado en la plataforma, y el modelo no registra descargas ni likes en el momento de la consulta.
+El pipeline de creacion es sintetico: se genero una frase de referencia con la voz original, se clono con Qwen3-TTS (Base, Apache 2.0) leyendo unas 250 frases en espanol de Common Voice (CC0), se filtraron los clips con Whisper large-v3 (244 de 247 conservados) y se afino un modelo Piper `medium` partiendo del checkpoint en espanol `davefx` de `rhasspy/piper-checkpoints`. El resultado se distribuye en formato ONNX con su fichero de configuracion `.onnx.json`, bajo licencia CC BY-SA 4.0.
 
-Por tanto, esta ficha debe leerse como una evaluacion preliminar basada en el nombre del repositorio, el formato de pesos y el ecosistema de Piper, no en documentacion tecnica verificada del autor. Cualquier uso en produccion requerira validar el modelo directamente con el runtime Piper y comprobar la calidad, el idioma y la pronunciacion de la voz resultante.
+Es relevante ahora porque demuestra un flujo de trabajo reproducible de destilacion y clonacion de voz hacia Piper, un motor ligero y de codigo abierto (licencia GPL en su version 1) que permite TTS local en CPU sin dependencias de nube. La ficha documenta tanto las capacidades reales de esta voz concreta como sus limitaciones derivadas de ser un modelo `medium` afinado sobre datos sinteticos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (por el formato ONNX y el nombre, compatible con el runtime Piper; arquitectura interna no documentada) |
+| Arquitectura | Piper (VITS, modelo `medium`), exportado a ONNX |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (modelo de sintesis de voz, no de texto) |
-| Tipos de cuantizacion | no disponible (los modelos Piper suelen distribuirse en ONNX con cuantizacion int8, pero no se confirma en el repo) |
-| Idiomas soportados | no disponible (el nombre "voz-daniela" sugiere castellano, sin confirmacion documental) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (TTS; procesa texto por frases) |
+| Tipos de cuantizacion | ONNX sin cuantizar; el repo ocupa 0,1 GB |
+| Idiomas soportados | espanol (`es`), variante `es_AR` |
 | Licencia | CC BY-SA 4.0 |
-| Formato de pesos | ONNX |
+| Formato de pesos | ONNX (`.onnx`) con configuracion `.onnx.json` |
+
+Datos adicionales: frecuencia de muestreo de 22 050 Hz, una sola voz femenina, tamano del modelo `medium` de 63,5 MB, dos checkpoints publicados (`-mejor_mos-` y `-ultimo-`, este ultimo tras 800 epocas).
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna, el numero de parametros ni el proceso de entrenamiento. El tag `onnx` y la referencia a Piper en el nombre del repositorio apuntan a un modelo de sintesis de voz neuronal exportado a ONNX para su uso con el motor Piper, que emplea modelos acusticos ligeros (habitualmente basados en VITS) y un vocoder integrado o separado. Esta descripcion es una inferencia del ecosistema, no un dato confirmado por el autor.
+La arquitectura subyacente es Piper, un sistema TTS neuronal basado en VITS (Variational Inference for Text-to-Speech) que combina un codificador de texto, un prior variacional, un decodificador generativo y un discriminador adversarial en entrenamiento. El modelo se exporta a ONNX para inferencia ligera, habitualmente en CPU mediante `piper-tts` o `piper1-gpl`. No se dispone de datos sobre el numero de parametros ni sobre la composicion exacta del dataset de Piper `medium`.
 
-Tampoco consta el corpus de entrenamiento, el numero de horas de audio, el hablante de referencia ni si se aplicaron tecnicas de clonacion o ajuste fino. La ausencia de model card impide verificar la calidad de la voz, la naturalidad prosodica o la cobertura fonetica.
+El entrenamiento de esta version es un afinado (fine-tuning) en dos etapas de generacion de datos. Primero se tomo la voz original `es_AR-daniela-high` y se genero una frase de referencia; despues se clono esa referencia con Qwen3-TTS (Base, Apache 2.0) sobre unas 250 frases en espanol de Common Voice (CC0), lo que produjo aproximadamente 22 minutos de audio. Ese audio se filtro con Whisper large-v3, conservando 244 de 247 clips. Finalmente se afino un modelo Piper `medium` partiendo del checkpoint en espanol `davefx` de `rhasspy/piper-checkpoints`, durante 800 epocas. Se publican dos checkpoints: el de mejor puntuacion de calidad automatica (`-mejor_mos-`) y el final (`-ultimo-`). No se menciona uso de RLHF ni DPO, ni innovaciones como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Sintesis de voz a partir de texto (text-to-speech), presumiblemente en castellano segun el nombre de la voz.
-- Generacion de audio en formato compatible con el motor Piper, pensado para inferencia en CPU.
-- Integracion con pipelines de TTS de bajo coste y baja latencia.
-- No se documentan capacidades de clonacion de voz, control de emocion, multilingueismo ni estilos.
-- No aplica tool calling, razonamiento ni generacion de texto: es un modelo de voz.
-- No se confirma soporte de SSML ni de marcas de prosodia.
+- Sintesis de voz (text-to-speech) en espanol con voz femenina unica, variante `es_AR`.
+- Salida de audio a 22 050 Hz en formato WAV mediante la CLI de Piper.
+- Ejecucion local en CPU con el paquete `piper-tts`, sin necesidad de GPU.
+- Modelo ligero (63,5 MB) apto para dispositivos con recursos limitados.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No es un modelo multimodal: no procesa vision ni audio de entrada.
+- Capacidad multilingue limitada al espanol; no se documentan otros idiomas.
+- No dispone de modo de razonamiento ni de etiquetas think.
 
 ## Casos de uso
 
-- Lectura de articulos y noticias: convertir texto en audio para webs o aplicaciones de lectura, aprovechando el bajo coste computacional de los modelos Piper en CPU.
-- Asistentes de voz embebidos: integrar la voz en dispositivos con recursos limitados (Raspberry Pi, moviles) donde no cabe un modelo TTS grande.
-- Accesibilidad: generar audio para personas con discapacidad visual o dificultades de lectura a partir de documentos de texto.
-- Audiolibros y podcasts automatizados: sintetizar borradores de narracion antes de una locucion profesional.
-- Sistemas de megafonia y avisos: producir mensajes pregrabados dinamicos en aplicaciones de transporte o comercio.
-- Pruebas de concepto de asistentes conversacionales: usar la voz como capa de salida en prototipos de chatbot, combinada con un LLM y un ASR.
-- Aplicaciones de aprendizaje de idiomas: generar pronunciaciones de ejemplo para ejercicios de escucha.
-
-En todos los casos, la idoneidad depende de validar previamente el idioma real, la calidad de la voz y el rendimiento del modelo con el runtime Piper, dado que no hay documentacion del autor.
+- Lectura de textos largos en aplicaciones moviles: la voz esta pensada para la app DriveRead, donde se usa para leer articulos o documentos en voz alta; su tamano de 63,5 MB y su velocidad superior a la voz original la hacen adecuada para dispositivos con poca memoria.
+- Asistentes de voz locales sin nube: al ejecutarse en CPU con `piper-tts`, permite integrar TTS en entornos sin conexion o con requisitos de privacidad, generando audio a partir de texto en tiempo de ejecucion.
+- Accesibilidad para personas con discapacidad visual: lectura de notificaciones, correos o pantallas mediante la CLI de Piper, con una voz femenina en espanol rioplatense.
+- Aplicaciones de conduccion o manos libres: la velocidad de sintesis (la model card indica que la original era lenta a x1,07 del tiempo real, y esta version se corrigio para ser mas rapida) permite reproducir avisos y contenidos mientras se conduce.
+- Generacion de audiolibros o podcasts automatizados: la voz puede sintetizar frases sueltas o parrafos, aunque para textos largos conviene dividir en frases y concatenar los WAV resultantes.
+- Pruebas de prototipado de interfaces conversacionales: util para validar flujos de voz en espanol antes de contratar un servicio TTS comercial, gracias a su licencia abierta y su despliegue sencillo.
+- Investigacion en clonacion y destilacion de voz: el repositorio documenta el pipeline completo (referencia, clonacion con Qwen3-TTS, filtrado con Whisper, fine-tuning de Piper) y sirve como ejemplo reproducible para experimentos similares.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo menciona que el checkpoint `-mejor_mos-` corresponde al punto de entrenamiento con mejor puntuacion de calidad automatica (MOS), pero no se aportan valores numericos de MOS ni comparativas con otras voces.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; por el tamano del repo (0,1 GB) y el ecosistema Piper, es probable que funcione en CPU sin GPU dedicada, aunque no se confirma.
-- GPU recomendadas: no disponibles; los modelos Piper suelen ejecutarse en CPU, por lo que una GPU no es requisito.
-- Cabe en GPU consumer: previsiblemente si, dado el tamano reducido, aunque no se dispone de mediciones.
-- Opciones de despliegue: runtime Piper (piper-tts) como opcion mas probable; tambien podria cargarse con ONNX Runtime si la arquitectura es compatible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; Piper esta disenado para inferencia en CPU y no requiere GPU.
+- GPU recomendadas: no aplica; el modelo es de 63,5 MB en ONNX y se ejecuta en CPU.
+- Cabe en cualquier equipo consumer, incluidos moviles y Raspberry Pi, por su tamano reducido.
+- Opciones de despliegue: `piper-tts` (paquete pip) o el repositorio `piper1-gpl`; tambien es posible usar el runtime ONNX directamente.
+- Latencia y throughput estimados: no disponible; la model card solo indica que la voz original corria a x1,07 del tiempo real y que esta version se corrigio para ser mas rapida, sin cifras concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamano | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| voz-daniela-piper | TTS ONNX (Piper) | ~0,1 GB | CC BY-SA 4.0 | Hugging Face |
-| Voces Piper oficiales (rhasspy/piper-voices) | TTS ONNX | variable, decenas de MB | MIT en su mayoria | Hugging Face, GitHub |
-| Coqui TTS (modelos VITS) | TTS | variable | MPL 2.0 / otras | GitHub, Hugging Face |
-| Kokoro TTS | TTS | ~82M parametros | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Dancenteno/voz-daniela-piper | no disponible (63,5 MB ONNX) | no aplica (TTS) | no disponible | CC BY-SA 4.0 | Hugging Face |
+| rhasspy/piper-voices (es_AR-daniela-high) | no disponible (114 MB) | no aplica (TTS) | x1,07 tiempo real segun model card | CC BY-SA 4.0 | Hugging Face |
+| Qwen3-TTS (Base) | no disponible | no aplica (TTS) | no disponible | Apache 2.0 | Hugging Face |
+| Whisper large-v3 (referencia de filtrado) | no disponible | no aplica (ASR) | no disponible | MIT | Hugging Face |
 
-No se dispone de datos de rendimiento del modelo para una comparacion cuantitativa. Las alternativas citadas son referencias del ecosistema TTS ligero, no una comparacion verificada con este repositorio concreto.
+La comparativa se limita a los modelos mencionados en la model card; no se dispone de datos de benchmarks para comparar calidad subjetiva ni objetiva entre ellos.
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia: no hay informacion sobre idioma, hablante, datos de entrenamiento ni calidad, lo que impide garantizar su comportamiento.
-- Riesgo de pronunciacion incorrecta o prosodia poco natural si el modelo no esta bien ajustado; requiere validacion auditiva.
-- Licencia CC BY-SA 4.0: permite uso comercial, pero obliga a atribuir y a compartir las obras derivadas bajo la misma licencia, lo que puede ser restrictivo para productos propietarios.
-- Posibles sesgos acusticos derivados del hablante o del corpus de entrenamiento, no documentados.
-- Sin garantias de soporte, mantenimiento ni actualizaciones por parte del autor.
-- El nombre sugiere castellano, pero no se confirma; usar en otro idioma puede producir resultados deficientes.
-- No apta para clonacion de voz ni para usos que requieran control fino de emocion o estilo, segun la informacion disponible.
+- La voz es una clonacion sintetica de una voz original mediante Qwen3-TTS, por lo que puede conservar sesgos acusticos o artefactos de la voz de referencia.
+- El dataset de entrenamiento es pequeno (unos 22 minutos de audio, 244 clips), lo que puede limitar la cobertura de entonaciones, emociones y contextos.
+- Riesgo de alucinacion o artefactos en la sintesis de texto fuera de dominio (numeros, siglas, extranjerismos), no documentado.
+- Solo soporta espanol; no se documentan otros idiomas ni variantes dialectales mas alla de `es_AR`.
+- Restriccion de licencia: CC BY-SA 4.0 obliga a atribuir al autor original y a compartir las obras derivadas bajo la misma licencia; no permite uso propietario sin cumplir esas condiciones.
+- No se han publicado metricas objetivas de calidad (MOS, WER de re-sintesis) ni evaluaciones independientes.
+- El modelo no es un LLM: no admite instrucciones complejas, tool calling ni razonamiento; su unica funcion es convertir texto en audio.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en produccion ni soporte de la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Dancenteno/voz-daniela-piper
-- Runtime Piper: https://github.com/rhasspy/piper
-- Voces Piper oficiales: https://huggingface.co/rhasspy/piper-voices
-- ONNX Runtime: https://onnxruntime.ai/
+- Repositorio base: https://huggingface.co/rhasspy/piper-voices
+- Checkpoints de Piper: https://huggingface.co/rhasspy/piper-checkpoints
+- Motor Piper (piper1-gpl): https://github.com/OHF-voice/piper1-gpl
+- Qwen3-TTS: no disponible (mencionado en la model card sin enlace)
+- Whisper large-v3: no disponible (mencionado en la model card sin enlace)

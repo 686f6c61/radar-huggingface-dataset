@@ -2,105 +2,97 @@
 
 ## Resumen
 
-A11OY-MINI es un adaptador PEFT publicado por SZLHOLDINGS bajo licencia Apache 2.0 en el Hub de Hugging Face. Segun los metadatos del repositorio, se trata de un ajuste fino (fine-tuning) sobre el modelo base Qwen/Qwen3.5-0.8B, con 772.845.888 parametros totales y un tamano de repositorio de 0,8 GB. La model card, sin embargo, declara de forma explicita que el modelo base figura como "UNKNOWN" y que el repositorio "no contiene pesos" ("Weights: none"), lo que genera una contradiccion directa con los metadatos tecnicos del Hub.
+A11OY-MINI es un adaptador LoRA (PEFT) publicado por SZLHOLDINGS sobre el modelo base Qwen/Qwen3.5-0.8B, orientado a generación de texto. No se trata de un modelo completo con pesos propios en la raíz del repositorio, sino de un adaptador de rango 16 y alpha 32 aplicado a las proyecciones de atención q/k/v/o, entrenado con la librería peft 0.22.0. El repositorio incluye además dos ficheros GGUF de linaje no verificado: un modelo de lenguaje de 541.903.392 bytes identificado internamente como "Chaski Live Merge" (arquitectura Qwen3.5, ~773M parámetros) y un proyector de visión mmproj de 207.346.048 bytes identificado como "A11Oy_Mini_R2".
 
-El modelo se presenta como un artefacto de investigacion dentro de lo que el autor denomina "familia Uchuy, linea L", con un nombre secundario en quechua ("Uchuy MINI", propuesto en un registro de nombres denominado Chakana). La model card esta estructurada en torno a un "evidence lattice" (reticulo de evidencia) que documenta el estado de verificacion de cada componente: licencia presente, pero base, entrenamiento, evaluacion, firma y conjunto de validacion todos como "UNKNOWN", y benchmarks estandar como "NOT RUN".
+El entrenamiento declarado por el autor es muy reducido: 34 ejemplos (7 reservados para evaluación) durante 300 pasos el 28 de noviembre de 2026, ejecutado en una única NVIDIA RTX 4090 con torch 2.11 y CUDA 12.8. La única métrica de evaluación publicada es una pérdida en el conjunto reservado de 4.182 sobre 7 filas, frente a una pérdida final de entrenamiento de 0.045, lo que sugiere memorización del conjunto de entrenamiento.
 
-La relevancia de esta ficha es fundamentalmente critica: se trata de un ejemplo de publicacion con trazabilidad incompleta, donde los metadatos del Hub y el contenido de la model card se contradicen. Para desarrolladores e investigadores, A11OY-MINI debe evaluarse con maxima cautela antes de cualquier uso en produccion, dado que no hay evidencia verificable de entrenamiento, evaluacion ni pesos cargables.
+La relevancia de esta ficha es principalmente documental y de advertencia: el propio autor marca el artefacto como "Research artifact. Not production-ready", con `publication_eligible: false`, sin benchmarks estándar ejecutados, sin recibos firmados y con una relación no verificada entre el adaptador y los GGUF incluidos. Es un ejemplo claro de artefacto de investigación con trazabilidad incompleta que conviene evaluar con cautela antes de cualquier uso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (model card no la especifica; el modelo base declarado en metadatos es Qwen/Qwen3.5-0.8B, pero la propia card lo marca como UNKNOWN) |
-| Parametros totales | 772.845.888 (dato de safetensors del Hub) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo se distribuyen pesos en safetensors; no se listan variantes GGUF, AWQ ni GPTQ) |
-| Idiomas soportados | en (segun metadatos del Hub) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (libreria peft) |
+| Arquitectura | LoRA (PEFT) sobre transformer Qwen3.5; rango r=16, alpha=32, proyecciones q/k/v/o |
+| Parametros totales | No disponible (el recuento del Hub está sin verificar; el GGUF incluido declara ~773M parámetros) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF incluido en el repo (dos ficheros: modelo de lenguaje y proyector de visión); no se documentan niveles de cuantización |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Adaptador PEFT en safetensors (carpeta `final/`); GGUF en `blobs/` |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no permite determinar la arquitectura con certeza. Los metadatos del Hub indican `library_name: peft`, lo que sugiere que el repositorio contiene pesos de un adaptador (posiblemente LoRA u otra variante PEFT) sobre un modelo base. El campo `base_model` de los metadatos apunta a Qwen/Qwen3.5-0.8B, un modelo de ~0,8B parametros, lo que seria coherente con el recuento de 772.845.888 parametros del safetensors. Sin embargo, la model card declara explicitamente `BASE: UNKNOWN` y `Weights: none`, y el bloque de quickstart advierte que "Base model is UNKNOWN in this card YAML (verification pending)".
+El artefacto entrenado es un adaptador LoRA de rango 16 y alpha 32 aplicado a las proyecciones de atención q/k/v/o del modelo base Qwen/Qwen3.5-0.8B, según `final/adapter_config.json`. La arquitectura subyacente es, por tanto, la del transformer Qwen3.5 en su variante de 0,8B parámetros. El repositorio no contiene pesos completos del modelo en la raíz, por lo que `AutoModelForCausalLM.from_pretrained` sobre el ID del repo no funciona; es necesario cargar el base y superponer el adaptador con `PeftModel.from_pretrained` indicando el subdirectorio `final/`.
 
-No hay informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o SFT. El "evidence lattice" de la model card marca `TRAIN: UNKNOWN` y `EVAL: UNKNOWN`. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento extendido. En resumen: no es posible reconstruir el proceso de entrenamiento ni verificar que los pesos publicados correspondan al modelo base declarado.
+Los datos de entrenamiento declarados son 34 filas con 7 reservadas para evaluación, 300 pasos, ejecutados el 28 de noviembre de 2026 en una NVIDIA RTX 4090 con torch 2.11 y CUDA 12.8. No se documenta composición del dataset, número de tokens, ni si hubo RLHF, DPO o alguna fase de alineamiento. Los logs de entrenamiento y evaluación (`train_log.txt`, `progress/`, `eval/gg-v1/`) están sin firmar. La pérdida final de entrenamiento es 0.045 y la de evaluación 4.182 sobre 7 filas, una brecha que apunta a memorización del conjunto de entrenamiento.
+
+Junto al adaptador se incluyen dos GGUF cuyo linaje y relación con el adaptador son desconocidos según la propia model card: un modelo de lenguaje de 541.903.392 bytes con nombre interno "Chaski Live Merge" (arquitectura Qwen3.5, ~773M parámetros) y un proyector multimodal mmproj de 207.346.048 bytes con nombre interno "A11Oy_Mini_R2". No hay innovaciones técnicas documentadas (decodificación especulativa, atención lineal, etc.).
 
 ## Capacidades
 
-- Generacion de texto: el pipeline declarado es `text-generation`, por lo que la capacidad esperada es la generacion autoregresiva de texto en ingles.
-- Idiomas: unicamente ingles segun el campo `language: en` de los metadatos; no se declara soporte multilingue.
-- Tool calling / function calling: no documentado.
-- Razonamiento multi-paso y agentes: no documentado.
-- Capacidades especiales (vision, audio, thinking mode): no documentadas.
-- Codigo y matematicas: no documentado ni evaluado.
-- Nota critica: la model card indica "This repo has no weights. Nothing to load", por lo que las capacidades anteriores son inferencias a partir de los metadatos y no estan verificadas empiricamente.
+- Generación de texto en inglés, heredada del modelo base Qwen3.5-0.8B y modulada por el adaptador LoRA.
+- Capacidad multimodal potencial: el repositorio incluye un proyector de visión (mmproj), aunque su relación con el adaptador y su funcionamiento no están verificados.
+- Soporte de tool calling / function calling: no disponible en la documentación.
+- Soporte de agentes y razonamiento multi-paso: no disponible; el autor desaconseja explícitamente su uso en decisiones autónomas o de alto riesgo.
+- Capacidades multilingües: limitadas al inglés según el campo `language`.
+- Modo de razonamiento o etiquetas think: no documentado.
 
 ## Casos de uso
 
-Dada la ausencia de evidencia de entrenamiento, evaluacion y pesos cargables, los casos de uso realistas son limitados y de naturaleza experimental o de auditoria:
-
-- Auditoria de publicaciones en el Hub: usar el repositorio como caso de estudio para analizar discrepancias entre metadatos y model card, y para disenar politicas de verificacion de artefactos.
-- Investigacion sobre trazabilidad de modelos: el "evidence lattice" y el fichero `RESURRECTION_RECEIPT.json` sirven como ejemplo de esquema de documentacion de evidencia (aunque sin firma).
-- Pruebas de carga de adaptadores PEFT: si en el futuro se confirma la presencia de pesos, podria probarse la carga mediante `peft` sobre Qwen/Qwen3.5-0.8B en entornos controlados.
-- Evaluacion de riesgos de cadena de suministro de modelos: util para demostrar por que no debe desplegarse un modelo sin benchmarks ni validacion de pesos.
-- Docencia sobre buenas practicas de model cards: contraste entre una card con "UNKNOWN" sistematico y los requisitos de transparencia.
-- No recomendado para: atencion al cliente, generacion de codigo en produccion, agentes autonomos ni cualquier escenario que requiera fiabilidad, dado que no hay benchmarks ni pesos verificados.
+- Evaluación de adaptadores LoRA de bajo coste: el repositorio sirve como caso de estudio para analizar cómo se documenta (o no) un adaptador PEFT entrenado con 34 ejemplos, incluyendo la brecha entre pérdida de entrenamiento y de evaluación.
+- Pruebas de carga de adaptadores con PEFT: útil para validar pipelines que cargan `PeftModel.from_pretrained` sobre un base Qwen3.5-0.8B con subcarpeta `final/`, verificando que el flujo de carga funciona antes de pasar a adaptadores en producción.
+- Experimentos académicos sobre memorización: la diferencia entre pérdida de entrenamiento (0.045) y de evaluación (4.182) con solo 7 filas reservadas lo convierte en un ejemplo didáctico de sobreajuste extremo en adaptadores de bajo rango.
+- Auditoría de trazabilidad de artefactos en el Hub: el repositorio documenta explícitamente estados de evidencia (licencia presente, base declarada por adapter_config, entrenamiento y evaluación sin firmar, benchmarks no ejecutados), lo que lo hace útil como plantilla de auditoría para revisar otros modelos.
+- Exploración de GGUF con proyector de visión: los ficheros `blobs/sha256-06136ba3…` y `blobs/sha256-4855efe0…` permiten experimentar con carga de un modelo Qwen3.5 ~773M y un mmproj en llama.cpp, siempre asumiendo linaje no verificado.
+- Referencia negativa en guías de publicación de modelos: sirve para ilustrar qué información debe faltar o estar marcada como no verificada para que un artefacto no se considere listo para producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card lista explicitamente MMLU-Pro, GPQA-Diamond, GSM8K, MATH-500, IFEval, BBH, ARC-C, TruthfulQA, SimpleQA y AbstentionBench como "NOT RUN", sin intervalo de confianza ni procedencia de resultados.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente `standard_benchmarks: NOT_RUN` y `STD BENCH: NOT_RUN`. La única métrica publicada es la pérdida en el conjunto reservado:
 
-| Benchmark | Resultado | Procedencia |
-|---|---|---|
-| MMLU-Pro | NOT RUN | ninguna |
-| GPQA-Diamond | NOT RUN | ninguna |
-| GSM8K | NOT RUN | ninguna |
-| MATH-500 | NOT RUN | ninguna |
-| IFEval | NOT RUN | ninguna |
-| BBH | NOT RUN | ninguna |
-| ARC-C | NOT RUN | ninguna |
-| TruthfulQA | NOT RUN | ninguna |
-| SimpleQA | NOT RUN | ninguna |
-| AbstentionBench | NOT RUN | ninguna |
+| Metrica | Valor |
+|---|---|
+| Pérdida final de entrenamiento | 0.045 |
+| Pérdida en conjunto reservado (7 filas) | 4.182 |
+| Filas de entrenamiento | 34 |
+| Filas reservadas | 7 |
+| Pasos | 300 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma fiable, ya que no se confirma la presencia de pesos. Si se asume un modelo de ~0,8B parametros en fp16, la estimacion teorica seria de ~1,6 GB de VRAM para los pesos, mas overhead de activaciones y cache KV.
-- GPU recomendadas: para un modelo de esa escala, cualquier GPU consumer con 4 GB o mas de VRAM seria suficiente en teoria (RTX 3050, RTX 4060, etc.); en fp32 se necesitarian ~3,1 GB solo para pesos.
-- Cabe en GPU consumer: probablemente si, si los pesos existen y son consistentes con el recuento de parametros.
-- Opciones de despliegue: la libreria declarada es `peft`, por lo que el despliegue requeriria cargar el modelo base y aplicar el adaptador. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible de forma verificada. El modelo base declarado es Qwen3.5-0.8B, por lo que en fp16 rondaría ~1,6 GB de pesos más overhead de activaciones y KV cache; en cuantizaciones GGUF de 4 bits podría bajar de 1 GB, pero estos cálculos no están confirmados por el autor.
+- GPU recomendadas: el entrenamiento se realizó en una NVIDIA RTX 4090; no hay datos de serving en GPU ni de aceleración en runtime (`RUNTIME_GPU: NOT_ACCELERATED`).
+- Cabe en GPU de consumo: previsiblemente sí, en tarjetas con 4 GB o más de VRAM si se usa el base en cuantización baja, aunque no está verificado.
+- Opciones de despliegue: PEFT + transformers para el adaptador; llama.cpp u otros runtimes GGUF para los ficheros `blobs/` incluidos (linaje no verificado). No se documenta compatibilidad con vLLM, TGI, Ollama ni SGLang.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria con datos verificables. El unico punto de referencia es el modelo base declarado en metadatos (Qwen/Qwen3.5-0.8B), pero la propia model card lo marca como UNKNOWN, por lo que la comparacion no puede establecerse con rigor.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| A11OY-MINI (adaptador sobre Qwen3.5-0.8B) | Adaptador LoRA r=16; base ~0,8B | No disponible | Apache 2.0 | Hugging Face, 701 descargas | Artefacto de investigación, sin benchmarks, `production_ready: false` |
+| Qwen/Qwen3.5-0.8B | ~0,8B | No disponible en esta ficha | Según el modelo base | Hugging Face | Modelo base declarado; capacidades reales del adaptador dependen de él |
+| Adaptadores LoRA genéricos sobre modelos 0,5B-1B | Variable (r=8 a r=64) | Heredado del base | Variable | Hugging Face | Habitualmente acompañados de benchmarks y datasets documentados; este caso no los incluye |
 
-| Modelo | Parametros | Contexto | Licencia | Estado de evidencia |
-|---|---|---|---|---|
-| A11OY-MINI | 772.845.888 (metadatos) | no disponible | apache-2.0 | pesos no confirmados, benchmarks NOT RUN |
-| Qwen/Qwen3.5-0.8B (base declarado) | ~0,8B | no disponible en esta ficha | no disponible en esta ficha | no verificado como base real |
-| Alternativas de ~0,8B | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks para comparar rendimiento con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Contradiccion entre metadatos y model card: el Hub declara 772.845.888 parametros y formato safetensors, pero la card afirma "Weights: none" y "Base model: UNKNOWN". No es posible saber que contiene realmente el repositorio.
-- Sin evidencia de entrenamiento: `TRAIN: UNKNOWN` en el evidence lattice; no hay dataset, tokens ni metodologia documentados.
-- Sin evaluacion: todos los benchmarks estandar estan como NOT RUN; no hay resultados que permitan estimar calidad.
-- Sin firma ni validacion: `SIGNED: UNKNOWN`, `HELD-OUT: UNKNOWN`; el unico recibo (`RESURRECTION_RECEIPT.json`) es "unsigned".
-- Riesgo de alucinacion: no evaluado; sin benchmarks de TruthfulQA ni SimpleQA no puede cuantificarse.
-- Idioma: solo ingles declarado; sin soporte multilingue documentado.
-- Licencia: Apache 2.0 permite uso comercial, pero la ausencia de NOTICE y de base license verificada introduce riesgo legal si el modelo base tuviera otra licencia.
-- Estado del proyecto: la card indica "Research artifact. Not promoted, not autonomous, not a producti..." (texto truncado), y el estado del borrador es `HUB_PR_UNMERGED`.
-- GitHub: `GITHUB: GAP`, repositorio nombrado sin commit fijado (`REPO_NAMED_NO_COMMIT`).
-- Recomendacion: no desplegar en produccion sin antes verificar la integridad de los pesos, la identidad del modelo base y ejecutar una evaluacion propia.
+- Artefacto de investigación: el propio autor lo marca como "Research artifact. Not production-ready" con `publication_eligible: false`.
+- Sobreajuste severo: pérdida de entrenamiento 0.045 frente a 4.182 en evaluación sobre 7 filas, señal clara de memorización del conjunto de entrenamiento.
+- Evaluación insuficiente: solo 7 filas reservadas, sin benchmarks estándar, sin recibos firmados (`SIGNED: NONE`).
+- Linaje no verificado de los GGUF: los ficheros "Chaski Live Merge" y "A11Oy_Mini_R2" tienen relación desconocida con el adaptador.
+- Repositorio sin pesos completos en la raíz: `AutoModelForCausalLM.from_pretrained` sobre el ID del repo no funciona; hay que cargar el base y el adaptador por separado.
+- Idioma: solo inglés declarado; no hay evidencia de capacidades multilingües.
+- Riesgo de alucinación: no evaluado; con un adaptador entrenado en 34 ejemplos, la fiabilidad en dominios abiertos es dudosa.
+- Licencia Apache 2.0: permite uso comercial según los términos de la licencia, pero el estado de investigación y la falta de evaluación desaconsejan su uso en producción.
+- Sesgos conocidos: no documentados.
+- Longitud de contexto: no documentada; depende del modelo base.
+- Uso desaconsejado en decisiones autónomas o de alto riesgo, según la propia model card.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SZLHOLDINGS/A11OY-MINI
-- Revision referenciada: https://huggingface.co/SZLHOLDINGS/A11OY-MINI/tree/91c318fb7c9b83e45a2c73eb9a5de918c610fde2
-- Recibo sin firmar: https://huggingface.co/SZLHOLDINGS/A11OY-MINI/blob/91c318fb7c9b83e45a2c73eb9a5de918c610fde2/RESURRECTION_RECEIPT.json
-- Space de inferencia (propuesto, no vinculado): https://huggingface.co/spaces/SZLHOLDINGS/szl-model-inference-lab
-- GitHub fuente (nombrado, sin commit): szl-holdings/a11oy
-- Modelo base declarado en metadatos: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Modelo base declarado: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Repositorio GitHub citado en la model card: `a11oy` (sin commit enlazado; `GITHUB: GAP`)

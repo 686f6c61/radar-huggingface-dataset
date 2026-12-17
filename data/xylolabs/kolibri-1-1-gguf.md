@@ -2,58 +2,57 @@
 
 ## Resumen
 
-Kolibri-1.1-GGUF es la distribución cuantizada en formato GGUF del modelo Aleph-Alpha/Kolibri-1.1, publicada por Xylolabs para su uso con llama.cpp en CUDA, Metal o CPU. El modelo base es un transformer de tipo mezcla de expertos (MoE) con 75.112.665.344 parámetros totales, entrenado y publicado originalmente por Aleph Alpha, y orientado a generación de texto conversacional en alemán e inglés. Esta versión GGUF resuelve el problema práctico de desplegar un modelo de ese tamaño en hardware heterogéneo: desde una sola RTX 4090 con offload de expertos a CPU hasta una B300 con 288 GB de memoria, pasando por Mac Studio con memoria unificada.
+Kolibri-1.1-GGUF es la coleccion de cuantizaciones en formato GGUF del modelo Aleph-Alpha/Kolibri-1.1, publicada por Xylolabs para su uso con llama.cpp en CUDA, Metal o CPU. El modelo base es un transformer de arquitectura MoE (mixture of experts) con 75.112.665.344 parametros totales, orientado a generacion de texto conversacional en aleman e ingles, y distribuido bajo licencia Apache 2.0.
 
-La relevancia de esta ficha radica en dos aspectos. Primero, la cuantización no es un simple reempaquetado: Xylolabs mantiene todas las matrices no-expertas (atención, expertos compartidos, FFN densas de las capas 0 y 1 y embeddings) en Q8_0 y degrada únicamente los tensores de expertos enrutados de las capas centrales, lo que produce archivos más pequeños que los equivalentes de Aleph Alpha con una pérdida de calidad medida y documentada. Segundo, requiere una compilación específica de llama.cpp (PR #32891), ya que la versión master solo carga Kolibri-1 y no Kolibri-1.1.
+La relevancia de esta publicacion radica en que hace accesible un modelo MoE de gran tamano en hardware de consumo y estaciones de trabajo: las cuantizaciones van desde Q2_K (27,54 GB) hasta Q8_0 (79,95 GB), lo que permite ejecutar el modelo en GPUs de 24 GB mediante offload parcial, en GPUs de 48 GB con contexto de 256K, y en GPUs de 80-96 GB con cuantizaciones de mayor fidelidad. El repositorio incluye un imatrix propio (839,47 MB) y una tabla de evaluacion de precision frente a los pesos originales en BF16.
 
-El paquete incluye ocho niveles de cuantización (de Q8_0 a Q2_K), una importance matrix entrenada sobre 1,49 M tokens de texto alemán e inglés más 0,46 M tokens de chat, y tablas de precisión frente a los pesos BF16 originales. La licencia es Apache 2.0, lo que permite uso comercial sin restricciones adicionales más allá de las del modelo base.
+Un caveat importante: estos ficheros requieren una version de llama.cpp compilada desde el PR #32891, ya que la rama master solo carga Kolibri-1 y no Kolibri-1.1.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE) |
-| Parámetros totales | 75.112.665.344 |
-| Parámetros activos | no disponible |
-| Longitud de contexto | 256K tokens (según tabla de hardware de la model card); 32K en configuraciones con offload |
-| Tipos de cuantización | Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_M, Q2_K |
-| Idiomas soportados | Alemán (de), inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp), con importance matrix `.imatrix` |
+| Arquitectura | MoE (mixture of experts), transformer; detalles de capas y expertos no disponibles |
+| Parametros totales | 75.112.665.344 |
+| Parametros activos | no disponible |
+| Longitud de contexto | hasta 256K segun configuracion de hardware (32K en 24 GB con offload) |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_M, Q2_K (con imatrix) |
+| Idiomas soportados | aleman (de), ingles (en) |
+| Licencia | Apache 2.0, con los terminos de la model card del modelo original |
+| Formato de pesos | GGUF (llama.cpp); el modelo base original en BF16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Kolibri-1.1 de Aleph Alpha es un transformer con arquitectura de mezcla de expertos (MoE), según indican las etiquetas y la descripción de la model card. La model card de esta distribución GGUF no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO; esos datos corresponden a la model card del modelo original, que no forma parte de la información proporcionada. Lo que sí se documenta es la estructura de capas relevante para la cuantización: capas 0 y 1 con FFN densas, expertos compartidos y expertos enrutados en las capas centrales.
+El modelo base Aleph-Alpha/Kolibri-1.1 emplea una arquitectura MoE, segun las etiquetas del repositorio y la model card. No se dispone en la informacion proporcionada de detalles sobre el numero de expertos, el numero de parametros activos por token, la profundidad de la red ni la dimension del estado oculto. Tampoco se documentan el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF, DPO u otras etapas de alineamiento.
 
-La innovación técnica principal de esta distribución es la estrategia de cuantización selectiva. Todos los tensores no-expertos se mantienen en Q8_0, y solo los tensores de expertos enrutados de las capas intermedias bajan un tipo de cuantización. Esto explica que Q6_K, Q5_K_M, Q4_K_M, IQ4_XS y Q3_K_M sean cada uno más pequeños que el archivo homónimo de Aleph Alpha. La importance matrix cubre 1,49 M tokens de alemán e inglés más 0,46 M tokens de chat y un refuerzo de alemán, y se usa para calibrar los niveles cuantizados. El Q8_0 usa el tipo Q8_0 estándar en todos los tensores y contiene los mismos datos que el Q8_0 de Aleph Alpha, con metadatos distintos.
+La innovacion tecnica destacable de esta publicacion es el proceso de cuantizacion: Xylolabs genera cuantizaciones con matriz de importancia (imatrix) y publica metricas de divergencia KL y acuerdo top-1 frente a los pesos originales en BF16 en cuatro conjuntos de evaluacion (WikiText-2, chat, held-out y aleman). El modelo base en BF16 obtiene 6 de 7 aciertos en una prueba de razonamiento mencionada en la model card (falla al decir que Sally tiene 2 hermanas), lo que sirve como referencia de fidelidad para las cuantizaciones.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en alemán e inglés, con soporte de plantilla de chat vía `--jinja`.
-- Razonamiento y respuesta a preguntas, evaluado en la model card mediante pruebas de sentido común (el ejemplo de "Sally tiene 2 hermanas" indica que el BF16 original falla 1 de 7 preguntas).
-- Capacidad multilingüe limitada a alemán e inglés; no se documentan otros idiomas.
-- Compatibilidad con llama.cpp en CUDA, Metal y CPU, lo que permite despliegue en GPU, Apple Silicon y servidores sin GPU.
-- Soporte de contexto largo de hasta 256K tokens en configuraciones con memoria suficiente (con KV cache en f16).
-- Modo de razonamiento o "thinking": no disponible en la información proporcionada.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
-- Visión o audio: no disponible; el pipeline es text-generation.
+- Generacion de texto conversacional en aleman e ingles.
+- Razonamiento de sentido comun y tareas de comprension textual (evaluado con WikiText-2 y conjuntos held-out).
+- Conversacion multi-turno con ventana de contexto de hasta 256K tokens en configuraciones de 48 GB o superiores.
+- Ejecucion local en llama.cpp con soporte para CUDA, Metal y CPU.
+- Compatible con endpoints (tag `endpoints_compatible`).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades de vision, audio o modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional en alemán para atención al cliente: el modelo gestiona diálogos multi-turno con contexto largo (hasta 256K tokens en configuraciones con 48 GB o más de memoria), lo que permite mantener historiales extensos de conversación sin truncar. La cuantización Q4_K_M (45,48 GB) cabe en una RTX 6000 Ada o en dos GPUs de 24 GB.
-- Generación de documentación técnica bilingüe alemán-inglés: con Q5_K_M (53,36 GB) en una H100 de 80 GB se obtiene un equilibrio razonable entre calidad (KL de 0,038642 en WikiText-2) y velocidad, adecuado para pipelines de generación de documentación.
-- Procesamiento de contratos y textos legales en alemán: la ventana de 256K tokens permite analizar documentos completos; la cuantización Q6_K (61,72 GB) mantiene un top-1 del 92,86% en alemán, cercano al Q8_0.
-- Despliegue en estaciones de trabajo Apple Silicon: con un Mac Studio M5 Max o Ultra (128-256 GB de memoria unificada) se puede ejecutar Q8_0 (79,95 GB) con contexto de 256K, útil para desarrollo local y prototipado sin GPU dedicada.
-- Servicio de generación de texto en CPU con offload de expertos: en una RTX 4090 o 5090 (24-32 GB) se ejecuta Q4_K_M con `--n-cpu-moe 50`, manteniendo los pesos de expertos en RAM del sistema y 32K de contexto, lo que permite ofrecer inferencia local a bajo coste.
-- Evaluación comparativa de cuantizaciones: el paquete incluye ocho niveles con métricas de KL y top-1 frente a BF16, lo que lo convierte en un banco de pruebas para estudiar el impacto de la cuantización selectiva en modelos MoE de 75B.
-- Investigación en lingüística computacional alemana: la importance matrix incluye un refuerzo específico de alemán, y las métricas de KL en alemán permiten seleccionar el nivel de cuantización adecuado para tareas de análisis morfosintáctico o generación controlada.
+- Asistente conversacional en aleman e ingles desplegado en local: el modelo puede gestionar dialogos multi-turno con contexto de hasta 256K tokens en GPUs de 48 GB o superiores, lo que permite mantener historiales largos sin truncar.
+- Procesamiento de documentos extensos en aleman: con la ventana de 256K tokens y la cuantizacion Q3_K_M (36,0 GB) en una GPU de 48 GB, es viable resumir o extraer informacion de contratos, informes tecnicos o expedientes administrativos completos.
+- Inferencia en estaciones de trabajo con GPU de 24 GB: mediante offload parcial y contexto de 32K, el modelo puede ejecutarse en tarjetas consumer de gama alta, adecuado para prototipado y pruebas de concepto.
+- Servicio de generacion de texto en CPU: las cuantizaciones Q2_K (27,54 GB) y Q3_K_M (35,96 GB) permiten servir el modelo en servidores sin GPU, con la perdida de fidelidad documentada en la tabla de precision.
+- Evaluacion comparativa de cuantizaciones: el repositorio incluye metricas de divergencia KL y acuerdo top-1 por cuantizacion, util para seleccionar el equilibrio entre tamano y calidad en funcion del presupuesto de memoria.
+- Integracion en pipelines de llama.cpp: al ser compatible con `llama-server` y el flag `--jinja`, el modelo puede exponerse como API HTTP local para aplicaciones internas que requieran confidencialidad de datos en aleman.
+- Investigacion sobre cuantizacion de modelos MoE: la publicacion de imatrix y metricas por conjunto de evaluacion sirve como referencia metodologica para estudiar el impacto de la cuantizacion en arquitecturas MoE.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona métricas de fidelidad de cuantización frente a los pesos BF16 originales, no benchmarks de tareas estándar (MMLU, HumanEval, GSM8K). Se reproducen a continuación.
+La model card publica metricas de fidelidad de las cuantizaciones frente a los pesos originales en BF16 (divergencia KL y acuerdo top-1). No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
-| Cuantización | Tamaño | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 | Alemán KL | top-1 |
+| Cuantizacion | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 | Aleman KL | top-1 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | Q8_0 | 79,95 GB | 0,033185 | 93,09% | 0,027771 | 93,78% | 0,033388 | 92,47% | 0,022904 | 93,71% |
 | Q6_K | 61,72 GB | 0,037349 | 92,38% | 0,029260 | 93,84% | 0,033871 | 92,59% | 0,023578 | 92,86% |
@@ -64,43 +63,42 @@ La model card proporciona métricas de fidelidad de cuantización frente a los p
 | Q3_K_M | 35,96 GB | 0,060112 | 89,98% | 0,047926 | 91,47% | 0,055180 | 89,82% | 0,046146 | 90,92% |
 | Q2_K | 27,54 GB | 0,109661 | 85,93% | 0,082128 | 87,53% | 0,100483 | 86,69% | 0,089554 | 85,96% |
 
-Nota: el BF16 original acierta 6 de 7 preguntas de una prueba de sentido común (falla la de "Sally tiene 2 hermanas"). No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la información disponible.
-
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: depende del archivo. Q2_K requiere 27,54 GB, Q4_K_M 45,48 GB, Q8_0 79,95 GB. Con KV cache en f16, el contexto de 256K exige memoria adicional no cuantificada en la tabla.
-- GPU recomendadas: RTX 4090 / 3090 (24 GB) y RTX 5090 (32 GB) con offload de expertos a CPU; RTX 6000 Ada o 2×24 GB (48 GB) para Q3_K_M con 256K de contexto; H100 (80 GB) para Q6_K; RTX PRO 6000 Blackwell (96 GB), B200 (192 GB) y B300 (288 GB) para Q8_0.
-- Cabe en GPU de consumo: sí, con offload. En RTX 4090/3090 (24 GB) y RTX 5090 (32 GB) se ejecuta Q4_K_M con `--n-cpu-moe 50` y 32K de contexto, manteniendo los expertos en RAM del sistema.
-- Memoria unificada: DGX Spark (128 GB), Mac Studio M5 Max (128 GB) y Mac Studio M5 Ultra (256 GB) ejecutan Q8_0 con 256K de contexto.
-- Opciones de despliegue: llama.cpp compilado desde el PR #32891, con `llama-server`, `--jinja`, `-ngl 99` y `--n-cpu-moe` para offload. No se documentan vLLM, TGI, Ollama ni otros motores en la información disponible.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: entre 27,54 GB (Q2_K) y 79,95 GB (Q8_0) solo para los pesos; el contexto adicional requiere memoria extra.
+- GPU de 24 GB: ejecucion con offload parcial y contexto de 32K.
+- GPU de 48 GB: Q3_K_M (36,0 GB) con contexto de 256K.
+- GPU de 80 GB: Q6_K (61,7 GB, dos ficheros) con contexto de 256K.
+- GPU de 96 GB: Q8_0 (80,0 GB, dos ficheros) con contexto de 256K.
+- GPU recomendadas: A100 80 GB, H100 80/96 GB; en consumer, tarjetas de 24 GB (RTX 4090, RTX 3090) solo con offload y contexto reducido.
+- Opciones de despliegue: llama.cpp (obligatorio compilar desde el PR #32891), `llama-server` con `--jinja -ngl 99 -c 32768 --temp 1.0 --top-p 0.99 --top-k 128`.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de tareas para comparar con modelos de la misma categoría (MoE de ~75B, licencia permisiva, alemán/inglés). La model card menciona "rivals" en BENCHMARKS.md, pero ese archivo no forma parte de la información proporcionada. Se indica "no disponible" para la comparativa de rendimiento.
+No se dispone en la informacion proporcionada de datos de modelos comparables de la misma categoria (MoE de ~75B parametros con soporte aleman/ingles). La model card menciona la existencia de "rivals" en el fichero BENCHMARKS.md del repositorio, pero no se incluyen sus datos en el material disponible.
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| Kolibri-1.1-GGUF (Xylolabs) | 75,1B | 256K | Apache 2.0 | GGUF | Hugging Face |
-| Aleph-Alpha/Kolibri-1.1 (original) | 75,1B | no disponible | Apache 2.0 | safetensors (BF16) | Hugging Face |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Kolibri-1.1-GGUF (Xylolabs) | 75,1B totales (MoE) | hasta 256K | Apache 2.0 | Hugging Face, GGUF |
+| Aleph-Alpha/Kolibri-1.1 (base) | 75,1B totales (MoE) | no disponible | Apache 2.0 | Hugging Face, BF16 |
+| Alternativas de misma categoria | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Idiomas limitados a alemán e inglés; no se documenta soporte de castellano ni de otros idiomas, por lo que el rendimiento fuera de esos dos idiomas es incierto.
-- Riesgo de alucinación inherente a los modelos generativos; la model card no documenta evaluaciones de factualidad ni de sesgo.
-- El BF16 original falla 1 de 7 preguntas de una prueba de sentido común simple, lo que sugiere limitaciones en razonamiento básico que la cuantización puede agravar en niveles bajos (Q2_K baja a 85,93% de top-1 en WikiText-2).
-- Requiere una compilación específica de llama.cpp (PR #32891); la versión master solo carga Kolibri-1, no Kolibri-1.1. Esto complica el despliegue en producción y exige mantenimiento de la build.
-- Los archivos Q8_0 y Q6_K están divididos en dos partes; es necesario iniciar la carga por la primera parte.
-- El contexto de 256K solo es alcanzable con 48 GB o más de memoria; en GPUs de 24-32 GB con offload el contexto práctico es de 32K.
-- Licencia Apache 2.0, pero sujeta a los términos de la model card original de Aleph Alpha; conviene revisar el NOTICE y las condiciones del modelo base antes de uso comercial.
-- No se documentan capacidades de tool calling, agentes, visión ni modo de razonamiento, por lo que no debe asumirse su disponibilidad en producción.
-- El repositorio ocupa 387,7 GB, lo que exige espacio de almacenamiento considerable si se descargan varios niveles de cuantización.
+- Requiere llama.cpp compilado desde el PR #32891; la rama master no carga Kolibri-1.1, solo Kolibri-1.
+- El modelo base en BF16 falla en al menos una prueba de razonamiento de sentido comun (6 de 7 aciertos en la prueba de Sally), por lo que las cuantizaciones heredan ese margen de error.
+- La cuantizacion Q2_K degrada notablemente la fidelidad: acuerdo top-1 del 85,93% en WikiText-2 y divergencia KL de 0,109661, frente al 93,09% y 0,033185 de Q8_0.
+- Soporte linguistico limitado a aleman e ingles; no se documentan otros idiomas.
+- No se dispone de informacion sobre sesgos, tasas de alucinacion ni evaluaciones de seguridad.
+- El repositorio ocupa 387,7 GB en total; descargar todas las cuantizaciones requiere espacio de almacenamiento considerable.
+- La licencia Apache 2.0 se aplica junto con los terminos de la model card del modelo original; es necesario revisar ambos documentos antes de un uso comercial.
+- El modelo tiene solo 1 like y 12.318 descargas en el momento de la consulta; la validacion comunitaria es limitada.
 
 ## Enlaces
 
-- Hugging Face (esta distribución): https://huggingface.co/Xylolabs/Kolibri-1.1-GGUF
+- Repositorio GGUF: https://huggingface.co/Xylolabs/Kolibri-1.1-GGUF
 - Modelo base: https://huggingface.co/Aleph-Alpha/Kolibri-1.1
 - PR de llama.cpp requerido: https://github.com/ggml-org/llama.cpp/pull/32891
 - Repositorio de Xylolabs (referenciado en la model card): https://github.com/XylolabsInc/tensix-bfp-gptq
-- BENCHMARKS.md (referenciado, no incluido en la información): https://huggingface.co/Xylolabs/Kolibri-1.1-GGUF/blob/main/BENCHMARKS.md
+- Benchmarks completos: fichero BENCHMARKS.md dentro del repositorio GGUF

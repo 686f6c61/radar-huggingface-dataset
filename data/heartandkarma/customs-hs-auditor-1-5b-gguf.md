@@ -2,93 +2,99 @@
 
 ## Resumen
 
-customs-hs-auditor-1.5b es un modelo de lenguaje especializado en la auditoría de documentación aduanera, desarrollado por el usuario heartandkarma. Se trata de un ajuste fino mediante LoRA del modelo base Qwen2.5-1.5B-Instruct, orientado a una tarea muy concreta: recibir un conjunto de documentos de comercio internacional (factura comercial, conocimiento de embarque o bill of lading, y lista de empaque) y emitir un veredicto estructurado en JSON sobre si la documentación es correcta para el despacho de aduanas o si contiene algún tipo de discrepancia.
+`customs-hs-auditor-1.5b-GGUF` es un modelo de 1.500 millones de parámetros derivado de `Qwen/Qwen2.5-1.5B-Instruct` mediante ajuste fino con LoRA durante 3 épocas sobre 1.208 filas sintéticas, y distribuido en formato GGUF para su ejecución con `llama.cpp` u Ollama. Lo publica el usuario de Hugging Face `heartandkarma` bajo licencia Apache-2.0.
 
-El modelo resuelve un problema recurrente en logística y comercio exterior: la verificación manual de la coherencia entre documentos (códigos HS, origen, cantidades, pesos, Incoterms y valoración) es lenta y propensa a errores. El modelo clasifica cada caso en una de cuatro categorías: documentación limpia y lista para aduanas, conflicto de código HS u origen, desajuste de cantidad/peso/Incoterms, o problemas de valoración o campos obligatorios ausentes.
+El modelo resuelve una tarea muy acotada de auditoría documental en comercio internacional: recibe un conjunto formado por factura comercial, conocimiento de embarque (bill of lading) y lista de empaque, y devuelve un veredicto en JSON estricto con una de cuatro clases (`clean_customs_ready`, `hs_code_misclassification_or_origin_conflict`, `quantity_weight_or_incoterms_mismatch` o `valuation_or_missing_mandatory_field`). Es relevante porque demuestra que un modelo de 1,5B puede ejecutarse en CPU con un esquema de salida fijo y alcanzar métricas altas en un dominio estrecho, aunque con la advertencia explícita de que los datos de evaluación son sintéticos y generados por el mismo generador que los de entrenamiento.
 
-Con solo 1.5 mil millones de parámetros, el modelo está diseñado para ejecutarse en CPU mediante llama.cpp u Ollama, lo que lo hace adecuado para despliegues ligeros en entornos de logística sin infraestructura de GPU dedicada. Se distribuye en formato GGUF con cuantizaciones Q4_K_M y Q8_0, y su licencia Apache-2.0 permite uso comercial sin restricciones significativas.
+La arquitectura subyacente es la de Qwen2.5-1.5B-Instruct (transformer decoder-only denso). El autor no publica la longitud de contexto efectiva del checkpoint ajustado, pero el modelo base Qwen2.5-1.5B-Instruct soporta 32.768 tokens de contexto nativo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5) con ajuste fino LoRA |
-| Parametros totales | 1.5B (según nombre del modelo; recuento no verificado) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4096 tokens (configurado en los ejemplos de la model card) |
-| Tipos de cuantizacion | Q4_K_M (986 MB) y Q8_0 (1647 MB) |
-| Idiomas soportados | en (inglés) |
+| Arquitectura | Transformer decoder-only denso (base Qwen2.5-1.5B-Instruct) |
+| Parametros totales | 1.500 millones (1.5B, segun el nombre del modelo y el modelo base) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la model card; el modelo base Qwen2.5-1.5B-Instruct soporta 32.768 tokens |
+| Tipos de cuantizacion | GGUF (cuantizaciones de `llama.cpp`; el autor indica que se cuantizo con `llama.cpp` `b13171`, sin detallar los niveles Q4/Q5/Q8 disponibles en el repo) |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (libreria `llama.cpp`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-1.5B-Instruct, un transformer decoder-only de la familia Qwen2.5 con licencia Apache-2.0. Sobre esta base se aplicó un ajuste fino mediante LoRA durante 3 épocas sobre 1208 filas de datos sintéticos con "zero-leakage" (sin filtración entre entrenamiento y evaluación), tras lo cual los pesos se fusionaron a bf16 y se cuantizaron con llama.cpp versión b13171.
+El modelo parte de `Qwen/Qwen2.5-1.5B-Instruct`, un transformer decoder-only denso de 1,5B parámetros con atención causal estándar. Sobre esa base se aplicó un ajuste fino con LoRA durante 3 épocas sobre 1.208 filas sintéticas descritas por el autor como "zero-leakage". El entrenamiento consistió en 225 pasos, con una duración de 8,0 minutos en una única NVIDIA A100 y una pérdida final de 0,0332. Tras el ajuste, los pesos se fusionaron a bf16 y se cuantizaron con `llama.cpp` en la versión `b13171`.
 
-El entrenamiento consistió en 225 pasos, con una duración de 8 minutos en una única NVIDIA A100 y una pérdida final de 0.0332. Los datos de entrenamiento son sintéticos y están orientados a la auditoría documental aduanera, cubriendo las cuatro clases de veredicto. El modelo está diseñado para producir salida estrictamente en JSON con la forma `{"verdict": "<clase>"}`, y la model card reporta un 100% de validez de esquema JSON en el conjunto de evaluación retenido. No se menciona el uso de RLHF o DPO en la información disponible.
+No se detalla en la información disponible la composición exacta del dataset de entrenamiento (proporción de cada clase de veredicto, plantillas utilizadas, ni si hubo etapas de RLHF o DPO adicionales). El autor indica que los objetivos de entrenamiento son generados sintéticamente y que, por tanto, cualquier métrica refleja el techo del generador más que la precisión en documentos reales. La innovación técnica destacable no está en la arquitectura sino en el formato de salida: el modelo emite siempre un único objeto JSON estricto con la clave `verdict`, lo que facilita su integración en pipelines deterministas de validación.
 
 ## Capacidades
 
-- Clasificación de documentación aduanera en cuatro clases de veredicto: `clean_customs_ready`, `hs_code_misclassification_or_origin_conflict`, `quantity_weight_or_incoterms_mismatch` y `valuation_or_missing_mandatory_field`.
-- Generación de salida estructurada en JSON estricto, con un único objeto `{"verdict": "<clase>"}`.
-- Verificación de coherencia entre factura comercial, bill of lading y lista de empaque: valor, cantidad, código HS, origen e Incoterms.
-- Detección de desajustes de cantidad, peso y cartones entre documentos.
-- Detección de conflictos de Incoterms entre documentos.
-- Detección de campos obligatorios ausentes y de totales que no cuadran con las líneas de detalle.
-- Capacidad de ejecución en CPU mediante llama.cpp y Ollama.
-- No se mencionan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento extendido en la información disponible.
+- Clasificación de conjuntos documentales de aduanas (factura comercial, bill of lading y packing list) en cuatro clases de veredicto predefinidas.
+- Generación de salida en JSON estricto con el esquema `{"verdict": "<clase>"}`, con una tasa declarada del 100,0% de JSON válido según esquema en la evaluación del autor.
+- Detección de discrepancias de código HS, origen, cantidades, pesos, Incoterms, valoración y campos obligatorios ausentes.
+- Ejecución en CPU mediante `llama.cpp` u Ollama, sin necesidad de GPU.
+- Capacidad multilingüe limitada al inglés (`en`).
+- No se documentan capacidades de tool calling, function calling, razonamiento multi-paso, agentes, visión, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- Auditoría previa al despacho aduanero: el modelo recibe el conjunto de documentos de un envío y emite un veredicto que permite al operador logístico identificar discrepancias antes de presentar la declaración, reduciendo retenciones en aduana.
-- Triaje automatizado en plataformas de comercio exterior: integrado en un pipeline que procesa facturas, BOL y packing lists, el modelo clasifica cada expediente y enruta los casos defectuosos a revisión humana, mientras que los casos limpios continúan el flujo automático.
-- Validación de proveedores y freight forwarders: permite comprobar de forma sistemática si los documentos emitidos por terceros son coherentes entre sí, detectando conflictos de origen o de código HS que podrían generar sanciones.
-- Control de calidad en sistemas de gestión documental: el modelo puede actuar como capa de verificación sobre documentos extraídos por OCR, comprobando que los campos críticos (valor, cantidad, Incoterms) coinciden entre documentos.
-- Formación y simulación: con datos sintéticos como los del conjunto de evaluación, el modelo puede usarse para generar casos de prueba y validar reglas de negocio en sistemas de compliance aduanero.
-- Despliegue en entornos con recursos limitados: al ejecutarse en CPU con la cuantización Q4_K_M (986 MB), puede integrarse en estaciones de trabajo de oficina o en servidores sin GPU dedicada, con llama.cpp u Ollama como runtime.
-- Pre-filtrado en procesos de auditoría fiscal o de comercio internacional: el modelo puede priorizar qué expedientes requieren revisión detallada por un especialista, reduciendo el volumen de revisión manual.
+- **Pre-validación de expedientes de importación en un ERP o TMS**: el modelo se integra como paso previo al despacho aduanero y devuelve un veredicto JSON que el sistema enruta a revisión manual o a aprobación automática según la clase detectada. Es adecuado por su salida estricta y su bajo coste de inferencia en CPU.
+- **Auditoría por lotes de facturas y conocimientos de embarque**: al ejecutarse con `llama.cpp` en CPU, permite procesar colas de documentos en servidores sin GPU, filtrando primero los casos `clean_customs_ready` y escalando el resto a un revisor humano.
+- **Control de calidad en un transitario o agente de aduanas**: se usa para detectar de forma sistemática conflictos de Incoterms o de origen entre documentos antes de presentar la declaración, reduciendo rechazos posteriores.
+- **Generación de alertas en un pipeline de compliance**: el veredicto se mapea a códigos de error internos y se registra en el sistema de auditoría, aprovechando que la salida es un objeto JSON de una sola clave.
+- **Prototipado y pruebas de concepto de automatización aduanera**: por su tamaño (1,5B) y su licencia Apache-2.0, sirve para validar flujos de extracción y clasificación antes de invertir en modelos mayores o en datos propios etiquetados.
+- **Filtro de primera línea en plataformas de logística**: descarta expedientes claramente correctos y concentra la revisión humana en los que presentan conflictos de HS, valoración o campos ausentes.
 
 ## Benchmarks y rendimiento
 
-Los resultados declarados por el autor en el model-index y en la model card, sobre 200 filas retenidas del conjunto `heartandkarma/customs-bol-hs-eval-200-sample`, son los siguientes:
+Los datos siguientes proceden del `model-index` declarado por el autor en la model card. No están verificados de forma independiente (`verified: false`) y se midieron sobre 200 filas sintéticas retenidas del dataset `heartandkarma/customs-bol-hs-eval-200-sample`.
 
-| Metrica | Base Qwen2.5-1.5B-Instruct | Modelo ajustado (3 epocas) |
+| Metrica | Resultado | Base (Qwen2.5-1.5B-Instruct) |
 |---|---|---|
-| Exactitud de veredicto exacto | 25.0% | 96.5% |
-| Macro-F1 (4 clases) | 0.1000 | 0.9648 |
-| Veredicto extraído | 100.0% | 100.0% |
-| JSON válido según esquema | 0.0% | 100.0% |
-| Tasa de falso "limpio" en filas defectuosas | 100.0% | 0.0% |
-| Tasa de falsa alarma en filas limpias | 0.0% | 0.0% |
+| Exact verdict accuracy (200 held-out) | 96,5% | 25,0% |
+| Macro-F1 (4 clases) | 0,9648 | 0,1000 |
+| JSON valido segun esquema | 100,0% | No disponible |
+| Tasa de falso "clean" en filas defectuosas | 0,0% | 100,0% |
 
-La model card incluye además un desglose por clase de F1 y recall, aunque la información proporcionada se interrumpe en la tabla de F1 por clase. Los datos están marcados como no verificados (`verified: false`) en el model-index.
+El autor advierte explícitamente de que todas las cifras se midieron sobre filas sintéticas producidas por el mismo generador que creó los datos de entrenamiento, sin ruido de OCR, sin páginas escaneadas y sin documentos reales de clientes, facturas de aduanas ni resoluciones de HS. Por tanto, las métricas reflejan el techo del generador y no deben interpretarse como precisión en producción. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el caso de CPU; para GPU, la cuantización Q4_K_M (986 MB) requiere aproximadamente 1-2 GB de VRAM, y la Q8_0 (1647 MB) aproximadamente 2-3 GB, sin contar el contexto.
-- GPU recomendadas: no se especifican en la información disponible; por tamaño, cualquier GPU consumer con 4 GB o más de VRAM podría ejecutar las cuantizaciones disponibles.
-- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU con al menos 4 GB de VRAM; el modelo está diseñado principalmente para ejecución en CPU.
-- Opciones de despliegue: llama.cpp (llama-cli, llama-cpp-python), Ollama (mediante el Modelfile incluido).
-- Latencia y throughput estimados: no disponibles en la información proporcionada. El entrenamiento reportado es de 8 minutos en una A100, pero no se aportan métricas de inferencia.
+- **VRAM estimada**: al ser un modelo de 1,5B en GGUF, las cuantizaciones de 4 bits ocupan del orden de 1 GB de pesos y las de 8 bits alrededor de 1,6 GB; el repositorio ocupa 2,6 GB en total, lo que sugiere que incluye varias cuantizaciones. La model card no detalla los niveles concretos incluidos.
+- **GPU recomendadas**: el modelo está pensado para ejecutarse en CPU con `llama.cpp` u Ollama. Cualquier GPU consumer con 4 GB o más de VRAM (por ejemplo, RTX 3060, RTX 4060, RTX 4090) puede cargarlo con holgura en cuantizaciones de 4 u 8 bits. En entornos de servidor, A100 o H100 no son necesarios para inferencia, aunque el autor usó una A100 para el ajuste fino.
+- **Cabe en GPU consumer**: sí, en cualquier GPU con al menos 4 GB de VRAM, y también en CPU sin GPU dedicada.
+- **Opciones de despliegue**: `llama.cpp`, Ollama, y cualquier runtime compatible con GGUF (por ejemplo, servidores de inferencia que acepten el formato GGUF). La model card menciona compatibilidad con endpoints (`endpoints_compatible`).
+- **Latencia y throughput**: no disponibles en la información proporcionada. El único dato de rendimiento es el tiempo de entrenamiento (8,0 minutos en una A100 para 225 pasos), que no es representativo de la inferencia.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. El modelo es un ajuste fino especializado de Qwen2.5-1.5B-Instruct, por lo que la comparación natural sería contra el modelo base, cuyos resultados se incluyen en la sección de benchmarks (25.0% de exactitud frente al 96.5% del ajuste). No se han identificado en la información disponible otras alternativas especializadas en auditoría aduanera con las que comparar parámetros, contexto, rendimiento y licencia.
+No se dispone de datos de benchmarks de modelos comparables en la información proporcionada. La comparación se limita a características estructurales frente al modelo base y a alternativas genéricas de la misma categoría (modelos densos de 1,5B en GGUF para clasificación con salida estructurada).
+
+| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `customs-hs-auditor-1.5b-GGUF` | 1,5B | No disponible (base: 32.768) | 96,5% accuracy exacta, macro-F1 0,9648 (sintetico, no verificado) | Apache-2.0 | GGUF en Hugging Face |
+| `Qwen/Qwen2.5-1.5B-Instruct` (base) | 1,5B | 32.768 | 25,0% accuracy exacta, macro-F1 0,1000 (segun el autor) | Apache-2.0 | Pesos originales y GGUF de terceros |
+| `amber-enterprise-auditor-3b-GGUF` (mencionado en la model card) | 3B | No disponible | 90,0% veredicto exacto, macro-F1 88,7, 13/13 dominios sobre 2.600 filas retenidas (segun el autor) | No especificada en la informacion disponible | GGUF en Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta inglés (`en`) según la model card; no se declara soporte multilingüe, lo que limita su uso con documentación en otros idiomas.
-- La tarea está restringida a una clasificación de cuatro clases; no genera explicaciones ni informes detallados, solo un veredicto JSON.
-- Los datos de entrenamiento son sintéticos, lo que puede no cubrir toda la variabilidad de documentos reales (formatos, terminología, ruido de OCR).
-- Los resultados de benchmarks están marcados como no verificados por el autor y proceden de un conjunto de evaluación publicado por el mismo autor, por lo que no han sido validados de forma independiente.
-- Riesgo de alucinación: aunque el modelo está entrenado para emitir JSON estricto, no se documentan pruebas de robustez ante entradas fuera de distribución o documentos mal formados.
-- No se documentan sesgos conocidos en la información proporcionada.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo base Qwen2.5-1.5B-Instruct también es Apache-2.0, por lo que no se identifican restricciones adicionales.
-- El contexto está configurado en 4096 tokens en los ejemplos; documentos muy extensos podrían requerir truncamiento o fragmentación.
-- El recuento de parámetros no está verificado y no debe inferirse el tamaño de los pesos ni la VRAM a partir de él.
+- **Datos sinteticos**: todas las métricas se midieron sobre filas generadas por el mismo generador que produjo los datos de entrenamiento. No hay ruido de OCR, páginas escaneadas ni documentos reales, por lo que el rendimiento en producción puede degradarse de forma significativa. El autor recomienda reevaluar el modelo sobre documentos propios anonimizados antes de confiar en él.
+- **Riesgo de alucinacion**: el modelo emite siempre un veredicto JSON válido, pero eso no garantiza que el veredicto sea correcto en documentos fuera de la distribución sintética. La tasa de falso "clean" del 0,0% solo está medida en el conjunto sintético.
+- **Idioma**: soporta únicamente inglés. Documentos en castellano u otros idiomas no están cubiertos por la evaluación.
+- **Contexto**: la model card no especifica la longitud de contexto efectiva del checkpoint ajustado; la referencia de 32.768 tokens corresponde al modelo base Qwen2.5-1.5B-Instruct.
+- **Restricciones de licencia**: los pesos se publican bajo Apache-2.0, lo que permite uso comercial. Sin embargo, el autor comercializa por separado el conjunto de evaluación etiquetado, el grader determinista y el desglose por clase de error (paquete de pago en USDC). La licencia Apache-2.0 cubre los pesos, no esos artefactos de evaluación.
+- **Alcance muy estrecho**: el modelo solo clasifica en cuatro clases predefinidas y no extrae campos, no resume documentos ni responde preguntas abiertas. Cualquier uso fuera de esa tarea no está soportado.
+- **Repositorio con contenido comercial**: la model card incluye llamadas a la compra de paquetes de evaluación y enlaces a servicios de pago. No afecta a la licencia de los pesos, pero conviene tenerlo en cuenta al evaluar la trazabilidad del proyecto.
+- **Métricas no verificadas**: los resultados del `model-index` figuran con `verified: false`; no hay una evaluación independiente publicada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/heartandkarma/customs-hs-auditor-1.5b-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Conjunto de evaluación: https://huggingface.co/datasets/heartandkarma/customs-bol-hs-eval-200-sample
+- Dataset de evaluación: https://huggingface.co/datasets/heartandkarma/customs-bol-hs-eval-200-sample
+- Arena de benchmarks GGUF (pagina estatica): https://heartandkarma-amber-gguf-benchmark-arena.static.hf.space/
+- Paquete de evaluación de pago (USDC): https://amberprotocol.org/pay/pack-customs-bol-hs-eval
+- Mega-bundle de evaluación: https://amberprotocol.org/pay/eval-mega-bundle-199
+- Servidor MCP de registro de evaluación: https://amberprotocol.org/mcp
+- API de pago por peticion: https://x402.amberprotocol.org
+- Auditor DID Terminal 3: https://t3.amberprotocol.org

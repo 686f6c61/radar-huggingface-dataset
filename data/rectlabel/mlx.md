@@ -2,77 +2,95 @@
 
 ## Resumen
 
-`rectlabel/mlx` es un repositorio de pesos publicado en Hugging Face por el usuario `rectlabel`, con un tamano de repositorio de 7,3 GB y licencia MIT. La model card asociada no aporta informacion tecnica: unicamente declara la licencia MIT, sin descripcion del modelo, arquitectura, datos de entrenamiento ni proposito. El identificador incluye la cadena `mlx`, lo que sugiere una posible relacion con el framework de Apple para ejecucion de modelos en silicio de Apple (MLX), si bien esta circunstancia no esta confirmada en la informacion disponible.
+MaskLabel SAM 3 (MLX) es una conversión a MLX en precisión float16 de SAM 3 (Segment Anything Model 3) de Meta, publicada por el usuario rectlabel para su uso en la aplicación MaskLabel. Se trata, por tanto, de un modelo de segmentación de imágenes y vídeo (visión por computador) y no de un modelo de lenguaje generativo, aunque su empaquetado en el ecosistema Hugging Face y su formato MLX lo sitúen en el mismo flujo de trabajo que los modelos de IA abiertos.
 
-No se dispone de datos sobre arquitectura, numero de parametros, longitud de contexto, idiomas soportados ni formato de pesos. El repositorio no registra descargas ni interacciones en el momento de la consulta, y las fechas de creacion (2026-06-30) y actualizacion (2026-11-18) figuran en los metadatos de Hugging Face. Dada la ausencia de documentacion, cualquier evaluacion funcional requiere inspeccionar directamente los ficheros del repositorio.
+El repositorio ocupa 8,9 GB, coherente con un checkpoint de visión de gran tamaño almacenado en float16. La model card es mínima: solo declara la licencia SAM License y describe el modelo como derivado de SAM Materials. No se publican en la información disponible datos de arquitectura, número de parámetros, resolución de entrada, idiomas, benchmarks ni pipeline de Hugging Face.
 
-La relevancia practica de esta ficha es limitada: se trata de un artefacto sin model card sustantiva ni benchmarks publicados, por lo que no puede recomendarse para produccion sin una validacion manual previa de los pesos, la tokenizer y la configuracion de inferencia.
+Su relevancia práctica es acotada: sirve como artefacto de inferencia para segmentación con prompt (puntos, cajas, máscaras) ejecutable sobre Apple Silicon mediante MLX, pero la ausencia de documentación técnica y de métricas obliga a tratarlo como un checkpoint experimental sin garantías de producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | no disponible (SAM 3 de Meta, convertido a MLX) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Parametros activos | no disponible (no consta que sea MoE) |
+| Longitud de contexto | no aplica / no disponible (modelo de visión) |
+| Tipos de cuantizacion | float16 (única precisión declarada en la model card) |
 | Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | no disponible (el repositorio ocupa 7,3 GB; el formato concreto no se especifica en la model card) |
+| Licencia | SAM License (campo `license: other`, `license_name: sam-license`) |
+| Formato de pesos | MLX (float16) |
+| Tamano del repositorio | 8,9 GB |
+| Pipeline declarado | no disponible |
+| Descargas / likes | 0 / 0 |
+| Fecha de creacion | 2026-06-30 |
+| Ultima actualizacion | 2026-11-28 |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card no describe la arquitectura (transformer, MoE, SSM o hibrida), el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento extendido.
+La información disponible no describe la arquitectura interna del modelo. La model card indica únicamente que se trata de "SAM 3 (Segment Anything Model 3) by Meta, converted to MLX (float16) for MaskLabel" y que los pesos son un derivado de "SAM Materials" bajo la SAM License. SAM 3 pertenece a la familia Segment Anything, orientada a segmentación de imágenes y vídeo con prompts, pero el repositorio no detalla el backbone, el mecanismo de prompting, la resolución de entrada ni el esquema de decodificación de máscaras.
 
-El unico indicio estructural es el tamano del repositorio (7,3 GB), compatible con pesos en precision reducida de un modelo de escala media, pero sin la configuracion ni los ficheros de tokenizer a la vista no es posible determinar el numero de parametros ni el esquema de cuantizacion. El sufijo `mlx` en el identificador podria indicar pesos preparados para el framework MLX de Apple, aunque esta hipotesis no esta verificada en la informacion proporcionada.
+Tampoco se documentan datos de entrenamiento: no hay número de tokens ni de imágenes, composición del dataset, ni referencia a fases de ajuste (RLHF, DPO u otras, que por otra parte no aplican a un modelo de segmentación). No consta ninguna innovación técnica declarada más allá de la propia conversión a MLX en float16, que es el único detalle de implementación explícito.
 
 ## Capacidades
 
-- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas o vision.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte para agentes ni razonamiento multi-paso.
-- No se documenta cobertura multilingue.
-- No se documentan capacidades especiales (modo thinking, vision, audio, etc.).
-- La unica capacidad verificable es la disponibilidad de los pesos bajo licencia MIT en Hugging Face.
+- Segmentación de imágenes y vídeo con prompts, heredada de la familia SAM 3 de Meta (según la descripción de la model card).
+- Ejecución en el ecosistema MLX, orientado a hardware de Apple (Apple Silicon).
+- Precisión float16 como única variante publicada.
+- No consta soporte de generación de texto, razonamiento, código, matemáticas ni visión generativa.
+- No consta soporte de tool calling ni function calling.
+- No consta soporte de agentes ni de razonamiento multi-paso.
+- Capacidades multilingües: no disponibles (no es un modelo lingüístico).
+- No consta modo de razonamiento extendido, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Evaluacion interna de artefactos: el repositorio puede descargarse y auditarse en un entorno aislado para determinar su naturaleza real (pesos, tokenizer, configuracion) antes de cualquier uso.
-- Experimentacion con MLX en Apple Silicon: si los pesos estan efectivamente formateados para MLX, podrian probarse en Macs con chip M-series para medir latencia y consumo, aunque esto requiere validacion previa.
-- Fine-tuning exploratorio: al estar bajo licencia MIT, los pesos podrian servir como punto de partida para ajuste fino, siempre que la arquitectura y el tokenizer resulten compatibles con las herramientas del equipo.
-- Investigacion sobre procedencia de modelos: el caso resulta util para estudiar repositorios sin model card y practicas de publicacion en Hugging Face.
-- Prototipado de pipelines de inferencia: permite ensayar integraciones con vLLM, llama.cpp u Ollama una vez identificado el formato real de los pesos.
-- Docencia y formacion: sirve como ejemplo practico de por que una model card incompleta impide evaluar un modelo y de la necesidad de documentar arquitectura, datos y licencia.
+- Segmentación interactiva en herramientas de etiquetado: el checkpoint está pensado para MaskLabel, de modo que un anotador podría marcar puntos o cajas sobre una imagen y obtener máscaras candidatas, reduciendo el tiempo de etiquetado manual frente a polígonos dibujados a mano.
+- Preetiquetado de datasets de visión por computador: ejecutando el modelo en local sobre Apple Silicon se pueden generar máscaras preliminares para un conjunto de imágenes y revisarlas después, lo que acelera la construcción de datasets de segmentación.
+- Segmentación de vídeo para seguimiento de objetos: al tratarse de un modelo de la familia SAM 3, permitiría obtener máscaras por fotograma de un objeto señalado en el primer frame, útil en análisis de vídeo y conteo de objetos.
+- Edición de imagen asistida en aplicaciones de escritorio: la máscara generada sirve como entrada para operaciones de inpainting, sustitución de fondo o recorte, integrándose en un flujo local sin subir imágenes a la nube.
+- Automatización de recortes en catálogos de producto: segmentar el objeto principal de cada fotografía para generar fondos transparentes o imágenes normalizadas en un pipeline por lotes.
+- Análisis médico o científico preliminar (con supervisión): extracción de regiones de interés en imágenes para revisión posterior por un especialista, siempre que la licencia y la validación clínica lo permitan; el modelo no está documentado para uso clínico.
+- Prototipado de investigación en segmentación: serviría como referencia float16 en MLX para comparar latencias y calidad frente a otras implementaciones de SAM en hardware de Apple.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende de parametros y cuantizacion, datos ausentes.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no determinable sin conocer el numero de parametros.
-- Opciones de despliegue: no confirmadas; el sufijo `mlx` sugiere MLX, pero no se especifica compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponibles.
-- Espacio en disco: al menos 7,3 GB para clonar el repositorio completo.
+- VRAM/unified memory estimada: el repositorio pesa 8,9 GB en float16, por lo que la inferencia requiere al menos ese orden de memoria para los pesos, más el overhead de activaciones y máscaras; no se dispone de una cifra oficial.
+- GPU recomendadas: no disponible. Por el formato MLX, el destino natural es hardware de Apple (chips de la serie M); no consta soporte para CUDA ni ROCm.
+- Cabe en GPU de consumo: previsiblemente en equipos Apple Silicon con 16 GB o más de memoria unificada, aunque este dato no está confirmado en la documentación.
+- Opciones de despliegue: MLX (formato nativo del checkpoint). No consta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, que además no son el entorno habitual para modelos de segmentación.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. Sin datos de arquitectura, parametros ni contexto no es posible establecer una comparacion rigurosa con alternativas de la misma categoria.
+| Modelo | Tipo | Parametros | Contexto / resolucion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MaskLabel SAM 3 (MLX) | Segmentacion con prompts (SAM 3) | no disponible | no disponible | SAM License | Hugging Face, formato MLX float16 |
+| SAM 3 (Meta, original) | Segmentacion con prompts | no disponible en la informacion | no disponible en la informacion | SAM License | Publicado por Meta (referencia citada en la model card) |
+| SAM 2 (Meta) | Segmentacion de imagen y video | no disponible en la informacion | no disponible en la informacion | Licencia de Meta para SAM | Disponible en repositorios de Meta |
+| SAM (v1, Meta) | Segmentacion de imagen | no disponible en la informacion | no disponible en la informacion | Licencia de Meta para SAM | Disponible en repositorios de Meta |
+
+La comparativa se limita a la familia SAM porque la información proporcionada no incluye datos de parámetros, contexto ni rendimiento de ninguno de los modelos citados. La diferencia verificable de este repositorio frente al SAM 3 original es el formato: MLX en float16 en lugar de los pesos originales, lo que restringe su ejecución al ecosistema de Apple.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card sustantiva: no hay informacion sobre entrenamiento, datos, sesgos ni evaluaciones.
-- Riesgo elevado de alucinacion y comportamiento impredecible al no conocerse el proceso de alineacion.
-- Imposibilidad de verificar cobertura idiomatica o calidad multilingue.
-- Licencia MIT permite uso comercial y modificacion, pero no exime de validar la procedencia y los derechos de los datos de entrenamiento, que se desconocen.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso ni de validacion por parte de la comunidad.
-- El repositorio de 7,3 GB puede contener pesos incompletos, fragmentados o en un formato no estandar; conviene inspeccionar los ficheros antes de integrarlo en cualquier pipeline.
-- No apto para produccion sin una evaluacion tecnica completa y una revision de seguridad.
+- Documentación mínima: la model card no aporta arquitectura, parámetros, resolución de entrada, métricas ni instrucciones de uso; cualquier integración exige validación propia.
+- Licencia restrictiva: se declara SAM License (`license: other`), no una licencia open source estándar; es necesario revisar el archivo `LICENSE` antes de cualquier uso comercial.
+- Dependencia de MLX: el checkpoint está en formato MLX, por lo que no se puede cargar directamente en entornos PyTorch/CUDA sin una conversión adicional.
+- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la consulta, sin evidencia de mantenimiento ni de validación por la comunidad.
+- Riesgo de alucinación en el sentido de máscaras incorrectas: como todo modelo de segmentación, puede producir máscaras plausibles pero erróneas en objetos ambiguos, ocluidos o de bajo contraste; requiere revisión humana.
+- Sesgos: no disponibles en la información proporcionada; los modelos de visión heredan sesgos de sus datasets de entrenamiento, que aquí no se documentan.
+- Sin datos de idiomas ni de robustez multilingüe: no aplica directamente, pero tampoco consta evaluación sobre dominios no occidentales o imágenes de baja calidad.
+- Sin benchmarks publicados: no hay forma de comparar su calidad con el SAM 3 original ni con otras implementaciones.
+- Caveat de producción: al ser una conversión de terceros y no la publicación oficial de Meta, no hay garantía de equivalencia numérica con los pesos originales.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/rectlabel/mlx
-- No se han encontrado papers, blogs, repositorios de codigo ni demos adicionales en la informacion disponible.
+- Repositorio en Hugging Face: https://huggingface.co/rectlabel/mlx
+- Licencia SAM (referenciada en la model card como `LICENSE` dentro del repositorio): https://huggingface.co/rectlabel/mlx/blob/main/LICENSE
+- SAM 3 de Meta: no se ha proporcionado enlace en la información disponible.
+- Paper, blog o demo oficiales: no disponibles en la información proporcionada.

@@ -36,26 +36,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Do You (Dis)agree With Me? Modelling Implicit User Disagreement ...",
-      "url": "https://dl.acm.org/doi/10.1145/3772318.3790594",
-      "snippet": "13.04.2026 ... The widespread use of generative AI has led to increased focus on human–AI interaction. However, AI systems can generate unexpected outputs, ..."
-    },
-    {
-      "title": "BlinkLinMulT - fodorad - GitHub",
-      "url": "https://github.com/fodorad/BlinkLinMulT",
-      "snippet": "GET /manifest reports every model with its weight SHA-256, so a result ... code: https://github.com/fodorad/exordium. (2022) LinMulT. General-purpose ..."
-    },
-    {
-      "title": "Do You (Dis)agree With Me? Modelling Implicit User Disagreement ...",
-      "url": "https://www.dfki.de/fileadmin/user_upload/import/17004_chi26-326.pdf",
-      "snippet": "To model these conflicts effectively in human–AI interaction, it is ... 11https://github.com/fodorad/exordium (Accessed August 18, 2025). 12https ..."
-    },
-    {
-      "title": "Do You (Dis)agree With Me? Modelling Implicit User Disagreement ...",
-      "url": "https://dl.acm.org/doi/full/10.1145/3772318.3790594",
-      "snippet": "To model these conflicts effectively in human–AI interaction, it is important to understand disagreement from human behaviour. Our assumption is that ..."
-    }
-  ]
+  "sources": []
 }

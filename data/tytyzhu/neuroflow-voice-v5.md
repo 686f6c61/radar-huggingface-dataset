@@ -2,101 +2,105 @@
 
 ## Resumen
 
-NeuroFlow-Voice v5 (Plan A) es un conjunto de pesos preentrenados para decodificación neuronal del habla (brain-to-speech) desarrollado por TYTYZhu y publicado bajo el repositorio INNVATION1/NeuroFlow-Voice. El modelo aborda el problema de convertir senales de interfaz cerebro-computadora (BCI) en audio de voz sintetizada en tiempo real, con una arquitectura estrictamente causal que no utiliza informacion futura (0,0 ms de lookahead). Combina un frontend trimodal causal con un modelo generativo basado en MeanFlow de dos pasos y flow matching, y un puente de prediccion prosodica.
+NeuroFlow-Voice-v5 es un modelo de decodificación neuronal del habla (brain-to-speech) desarrollado por TYTYZhu, orientado a interfaces cerebro-computadora (BCI). Su componente principal es una fundación de voz de 160 hablantes entrenada sobre LibriTTS-R (100 horas) que mapea una interfaz de fonemas y prosodia (SAPPI, 45 dimensiones) a espectrogramas Mel de 24 kHz mediante un esquema MeanFlow de dos pasos (NFE=2). Sobre esta base se construyen frontends causales para señales neuronales (ECoG y sEEG) y puentes de prosodia que permiten síntesis de voz en tiempo real a partir de actividad cerebral.
 
-La relevancia del modelo radica en su enfoque de sintesis causal y streaming, que lo hace apto para aplicaciones de neuroprotesis del habla donde la latencia y la ausencia de fuga de informacion futura son criticos. El sistema se apoya en un modelo de voz base entrenado sobre LibriTTS-R (100 horas, 160 hablantes) y en corpus prospectivos duales (B2V25 y B2T25) con dos anclas temporales cronologicas, lo que permite evaluar el rendimiento frente a la deriva temporal de las senales neuronales.
+El modelo destaca por su arquitectura de doble reloj causal, sin fuga de información futura, y por su capacidad de cambio de voz sin reentrenamiento. Se distribuye con artefactos ONNX Q8 listos para inferencia en navegador mediante ONNX Runtime Web (WASM SIMD), lo que permite ejecución en cliente con coste cero de servidor. La versión v5.1 añade destilación de un modelo fundacional de "Universal Brain" de Meta FAIR (113.000 horas) hacia estudiantes causales de 13,87–13,91 MB en INT8.
 
-La arquitectura incluye un frontend causal de 8 capas con dimension 512, un modelo de lenguaje causal de palabras de 3 capas en streaming, y dos modos de puente (S2 destilado y S1-Dense con LoRA). El conjunto de checkpoints ocupa aproximadamente 1,56 GB y se distribuye bajo licencia MIT, aunque los codecs de terceros (Vocos, Whisper, Wav2Vec2) no se redistribuyen y deben descargarse de sus repositorios oficiales.
+La relevancia actual radica en su enfoque de despliegue práctico: checkpoints pequeños, latencia de milisegundos en CPU mononúcleo (2,70–3,34 ms P50) y licencia MIT, lo que facilita la investigación reproducible en decodificación del habla para pacientes con ELA u otras condiciones que afectan la comunicación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MeanFlow de 2 pasos + flow matching (OT-CFM), frontend trimodal causal, puente prosodico con LoRA |
-| Parametros totales | no disponible (checkpoints suman ~1,56 GB en total) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (streaming causal, sin ventana de contexto definida) |
-| Tipos de cuantizacion | no disponible (exportacion a ONNX estatico para CPU) |
-| Idiomas soportados | en (ingles) |
+| Arquitectura | MeanFlow (flow matching) con frontend causal dual-clock (B2V25 100 Hz + B2T25 50 Hz) y puentes de prosodia (CausalSAPPIProsodyPredictor + CausalWordLM) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | INT8 Q8 (ONNX), pesos PyTorch en precision original |
+| Idiomas soportados | ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | .pt (PyTorch); exportacion a ONNX estatico |
+| Formato de pesos | PyTorch y ONNX (Q8) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se estructura en tres componentes. El primero es un modelo de voz base agnostico al sujeto con 160 hablantes (80 femeninos y 80 masculinos), entrenado sobre LibriTTS-R (100 horas), con dimension oculta de 512 y un esquema MeanFlow de dos pasos (NFE=2) que refina las explosiones consonanticas mediante una trayectoria 0 -> 0,55 -> 1,0. Este modelo mapea una interfaz de 45 dimensiones (SAPPI: Subject-Agnostic Phoneme & Prosody Interface) a espectros Mel de 24 kHz mediante Vocos, permitiendo cambiar de voz sin reentrenamiento.
+El modelo combina una fundación de voz de 160 hablantes con hidden=512 entrenada sobre LibriTTS-R (100 horas) mediante MeanFlow, un esquema de flow matching que permite generar espectrogramas Mel de 24 kHz con solo dos evaluaciones de función (NFE=2, ruta 0 → 0,55 → 1,0) y refinamiento de ráfagas consonánticas. El frontend neuronal es estrictamente causal, con dos relojes (B2V25 a 100 Hz y B2T25 a 50 Hz) y cero solapamiento de prompt entre dos anclas cronológicas (prospective_day195 y prospective_2025_drift).
 
-El segundo componente es un frontend causal trimodal con dos corpus prospectivos: B2V25 a 100 Hz y B2T25 a 50 Hz, con dos anclas temporales (prospective_day195 y prospective_2025_drift) y cero solapamiento de prompts. El tercer componente incluye dos puentes: el modo S2, con un predictor de prosodia causal con estado (CausalSAPPIProsodyPredictor) y un modelo de lenguaje causal de palabras de 3 capas en streaming con trie de prefijos, y el modo S1-Dense, con un puente LoRA de residual acotado y un marcapasos refractario para disartria con 0,0 ms de lookahead. El entrenamiento emplea flow matching con transporte optimo (OT-CFM) y destilacion cross-prosody; no se especifica en la informacion disponible si hubo RLHF o DPO.
+Sobre esta base se añaden dos puentes: el Modo S2, con un predictor de prosodia causal entre palabras y un LM de palabras con prefix-trie de 3 capas en streaming; y el Modo S1-Dense, con LoRA gated de residuo acotado y un pacer disártrico refractario de 0,0 ms de lookahead. La versión v5.1 destila el modelo Universal Brain de Meta FAIR (113.000 horas, solo split train) en estudiantes causales INT8 de 13,87–13,91 MB con latencia P50 de 2,70–3,34 ms en CPU mononúcleo, sin reentrenar la fundación de voz.
 
 ## Capacidades
 
-- Decodificacion neuronal del habla a audio (brain-to-speech) en modo causal y streaming.
-- Sintesis de voz a 24 kHz con refinamiento de consonantes mediante MeanFlow de dos pasos.
-- Cambio de voz sin reentrenamiento entre 160 hablantes del modelo base.
-- Prediccion de prosodia y duracion con estado entre palabras (modo S2).
-- Generacion de texto auxiliar mediante modelo de lenguaje causal de palabras en streaming (CausalWordLM).
-- Control de ritmo para habla disartrica mediante marcapasos refractario (modo S1-Dense).
-- Exportacion a grafos ONNX estaticos para inferencia en CPU.
-- Soporte de evaluacion con doble ASR (Whisper y Wav2Vec2) para metricas de inteligibilidad.
-- Capacidad multilingue limitada al ingles.
-- No se documenta soporte de tool calling, function calling ni agentes multi-paso.
+- Decodificación neuronal a voz: convierte señales ECoG y sEEG en audio sintetizado en tiempo real.
+- Síntesis de voz multi-hablante: 160 voces con cambio de hablante sin reentrenamiento.
+- Inferencia causal estricta: cero fuga de información futura (verificado 4/4 con 0,000000 de fuga).
+- Ejecución en navegador: artefactos ONNX Q8 para ONNX Runtime Web con WASM SIMD.
+- Streaming de audio: latencia E2E de 48,0 ms en WASM para Utah Microelectrode (256 canales).
+- Puentes de prosodia y LM de palabras en streaming con prefix-trie.
+- Pacer disártrico con 0,0 ms de lookahead para habla con disartria.
+- Soporte multilingüe: solo inglés.
+- No se documenta tool calling, function calling ni capacidades de agente.
 
 ## Casos de uso
 
-- Neuroprotesis del habla en tiempo real: el modelo convierte senales BCI en audio sintetizado con 0,0 ms de lookahead, adecuado para pacientes con paralisis que necesitan comunicacion fluida sin latencia perceptible.
-- Investigacion en decodificacion neuronal: los dos anclas temporales permiten estudiar la deriva de las senales neuronales a lo largo del tiempo y evaluar la robustez del decodificador en sesiones no vistas.
-- Rehabilitacion de habla disartrica: el modo S1-Dense con marcapasos refractario genera habla inteligible a partir de senales neuronales degradadas, con latencia P50 de aproximadamente 34 ms en CPU ONNX.
-- Sintesis de voz personalizada: el modelo base de 160 hablantes permite seleccionar o cambiar la voz de salida sin reentrenar, util para adaptar la protesis a la identidad vocal del paciente.
-- Evaluacion de pipelines BCI: los checkpoints y los informes JSON de telemetria permiten reproducir experimentos de decodificacion y comparar metricas de PER, WER y MCD entre configuraciones.
-- Despliegue en dispositivos de borde: la exportacion a ONNX estatico y la inferencia en CPU (NVIDIA L4 para entrenamiento) facilitan la integracion en hardware de bajo consumo para protesis portatiles.
-- Investigacion en modelos generativos causales: la combinacion de MeanFlow, flow matching y streaming sin fuga futura sirve como referencia para disenar arquitecturas de audio causal.
+- Comunicación asistida para pacientes con ELA: el modelo decodifica señales ECoG de 128 canales y sintetiza voz en tiempo real, con un pacer disártrico que gestiona pausas y ritmo sin lookahead, adecuado para usuarios con habla degradada.
+- Prótesis de voz en navegador sin servidor: al distribuirse como ONNX Q8 ejecutable con ONNX Runtime Web (WASM SIMD), permite demos clínicas en cliente con coste cero de infraestructura y latencia de 48 ms E2E.
+- Investigación en BCI con reproducibilidad: checkpoints INT8 de ~14 MB y licencia MIT facilitan la replicación de experimentos de decodificación del habla en entornos académicos con recursos limitados.
+- Cambio de voz personalizado sin reentrenamiento: la fundación de 160 hablantes permite seleccionar la voz del paciente o una voz de reemplazo en tiempo de inferencia, útil en rehabilitación y pruebas clínicas.
+- Evaluación de generalización entre sujetos: el modelo B1 con 12 cerebros en 3D-MNI transfiere a 3 cerebros no vistos en 5,2–5,5 s, aplicable a estudios de transferencia zero-shot en nuevos pacientes.
+- Compensación espacial con electrodos dispersos: con 18 canales dispersos a 12 mm se obtiene una ganancia de +35,59 pp en PER frente a configuración densa, útil en implantes de menor densidad.
+- Análisis de privacidad cognitiva: los experimentos de inner-speech con compuerta de privacidad (0,0 bits de fuga bloqueada) sirven para evaluar riesgos de fuga de pensamiento en interfaces neuronales.
 
 ## Benchmarks y rendimiento
 
-| Benchmark / metrica | v4 baseline | v5 ancla I (<= 2024.02.15) | v5 ancla II (<= 2025.01.10) |
-|---|---|---|---|
-| PER crudo test Stage 1 B2V25 | 14,27% | 9,82% | 9,71% |
-| pitch_r / voicing_r Stage 1 | 0,716 / 0,812 | 0,728 / 0,818 | 0,729 / 0,815 |
-| Held-out t15_day195 (0-shot -> 25 trials, 13 s) | 15,62% -> 14,07% | 10,01% -> 8,51% | 9,33% -> 8,73% (ref no causal) |
-| WER texto comprometido modo S2 | 8,18% | 6,03% | 6,54% |
-| WER Whisper femenino 2-Step (#7059) | — | 9,98% (W2V 40,82%) | 12,80% (W2V 38,81%) |
-| WER Whisper masculino 2-Step (#8297) | — | 15,40% (1-Step: 16,88%) | 14,71% (1-Step: 19,43%) |
-| Latencia E2E CPU ONNX P50 modo S1-Dense | 32,17 ms | 33,95 ms (step 13,95 ms) | 33,62 ms (step 13,62 ms) |
-| WER Whisper sin LM modo S1-Dense | > 130% (sin pacer) | 50,32% (MCD 2,91 dB) | 40,68% (MCD 2,87 dB) |
-| PER en 5 sesiones de deriva 2025 no vistas (0-shot -> 50 trials, 16,6 s) | — | 72,06% -> 55,83% | 54,57% -> 45,87% (-17,5 pts 0-shot) |
+| Metrica | Resultado | Contexto |
+|---|---|---|
+| PER test (A2, train-only Mel-Viterbi) | 66,22% | Angrick 2025, ECoG 128-ch ALS; -10,86 pp vs A0, -13,37 pp vs Scratch |
+| PER val (A3, ganador val) | 69,48% | Mismo corpus |
+| MCD (Mode S1) | 4,464 dB | Mismo corpus |
+| Transferencia zero-shot (Bouchard GP33) | 80,67% PER | 12 cerebros 3D-MNI, 3 no vistos, 5,2–5,5 s |
+| C→V MAE (Bouchard GP33, 10 trials) | -90,88 ms | Transferencia zero-shot |
+| Ganancia con 18-ch dispersos 12 mm | +35,59 pp PER | vs configuración densa; supera 128-ch 4 mm Scratch en 7,48 pp |
+| Paridad WER tras INT8 Q8 | ≤ 0,34 pp | 4/4 pruebas de fuga 0,000000 |
+| Latencia CPU mononúcleo P50 | 2,70–3,34 ms | Estudiantes INT8 13,87–13,91 MB |
+| Latencia WASM E2E | 48,0 ms | Utah Microelectrode 256-ch |
+| PER greedy CTC (bouchard_GP31, 2 fonemas) | +29,42 pp | Sensibilidad a margen de blank por PTQ; WER +0,22 pp |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; los checkpoints suman aproximadamente 1,56 GB, por lo que la inferencia completa cabe en GPUs con 4-8 GB de VRAM.
-- GPU recomendadas: NVIDIA L4 para entrenamiento (segun la model card); para inferencia se documenta exportacion a ONNX estatico y ejecucion en CPU.
-- Cabe en GPU de consumo: si, dado el tamano reducido de los checkpoints (el mayor es de 375 MB), es viable en GPUs como RTX 3060 o superiores.
-- Opciones de despliegue: PyTorch nativo, exportacion a ONNX estatico (StatefulONNXTriModalFrontend, StatefulONNXDenseMeanFlowV5), con descarga automatica de codecs de terceros mediante scripts/download_pretrained_codecs.py.
-- Latencia y throughput: latencia E2E P50 en CPU ONNX de 33,62-33,95 ms para el modo S1-Dense, con paso de 13,62-13,95 ms; no se documenta throughput en GPU.
+- VRAM estimada: no disponible de forma explícita; el repositorio ocupa 1,9 GB en pesos PyTorch, y los estudiantes INT8 ocupan 13,87–13,91 MB.
+- GPU recomendadas: no especificadas por el autor; la inferencia documentada es en CPU mononúcleo (2,70–3,34 ms P50) y en navegador vía WASM SIMD.
+- Cabe en GPU de consumo: sí, por el tamaño reducido de los estudiantes INT8; no se detallan modelos concretos de GPU.
+- Opciones de despliegue: ONNX Runtime Web (WASM SIMD) para navegador; PyTorch para inferencia local; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 48,0 ms E2E en WASM para Utah 256-ch; 2,70–3,34 ms P50 en CPU mononúcleo para estudiantes INT8; throughput no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NeuroFlow-Voice v5 | no disponible (~1,56 GB en checkpoints) | streaming causal | PER 9,71-9,82%, WER S2 6,03-6,54% | MIT | Hugging Face |
-| Modelos BCI de decodificacion del habla comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| NeuroFlow-Voice-v5 | no disponible (repo 1,9 GB; estudiantes ~14 MB) | no disponible | PER 66,22% test (ALS ECoG 128-ch); 80,67% zero-shot | MIT | Hugging Face + demo WASM |
+| Meta Universal Brain (referencia del autor) | no disponible | no disponible | Modelo fundacional de 113.000 h usado como profesor | no disponible | no disponible |
+| NeuroFlow-Voice-v5-Clinical-iEEG | estudiantes 13,87–13,91 MB INT8 | no disponible | v5.1 con mejoras sobre v5 | MIT | Hugging Face |
+| NeuroFlow-Voice-v6-v7 | no disponible | no disponible | Archivo histórico de T15 (81,25% entonación, RNN-T 41,4 ms) | no disponible | Hugging Face |
 
-No se dispone de informacion sobre modelos comparables de la misma categoria en la documentacion proporcionada.
+No se dispone de comparativas con modelos externos de decodificación neuronal del habla en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta ingles; no se documenta capacidad multilingue.
-- Los resultados de PER y WER son moderados (PER cercano al 10%, WER S2 entre 6% y 15%), lo que indica inteligibilidad imperfecta en produccion.
-- El rendimiento degrada en sesiones de deriva temporal no vistas (PER 45,87-55,83% en el mejor caso), lo que exige recalibracion periodica.
-- El modo S1-Dense sin modelo de lenguaje presenta WER muy alto (40,68-50,32%), por lo que depende del componente LM para ser util.
-- Los codecs de terceros (Vocos, Whisper, Wav2Vec2) no se redistribuyen y deben descargarse por separado, con sus propias licencias.
-- No se documentan sesgos conocidos ni evaluaciones de alucinacion; al ser un modelo de sintesis de voz, el riesgo principal es la generacion de audio ininteligible o incorrecto.
-- La licencia MIT permite uso comercial, pero el modelo se apoya en LibriTTS-R (CC BY 4.0) y corpus T15 (CC0 1.0), cuyas condiciones deben respetarse.
-- No hay datos publicados sobre tool calling, agentes ni razonamiento multi-paso.
-- El modelo tiene 0 descargas y 0 likes en Hugging Face, sin validacion externa de la comunidad.
+- Sesgos conocidos: no documentados explícitamente; el entrenamiento en LibriTTS-R (inglés) limita la cobertura lingüística y de acentos.
+- Riesgo de alucinación: no evaluado en el material disponible; en síntesis de voz el riesgo se manifiesta como contenido no intencionado, no como texto generado.
+- Limitaciones de contexto o idioma: solo inglés; el modelo depende de señales ECoG/sEEG de calidad y de la alineación temporal del frontend.
+- Restricciones de licencia: MIT permite uso comercial, pero el modelo se apoya en Universal Brain de Meta FAIR (solo split train) cuya licencia no se detalla en la información proporcionada.
+- Caveats para producción: el corpus Bouchard EC2/GP31 sin audio (0 pistas mel_50) mantiene A0 con -99,47/-9,40 pp PER frente a Scratch y MAE C→V de 332,6–344,6 ms; el pooling de 12 profesores UBM desalineados (B2) rinde peor que B1; bouchard_GP31 muestra sensibilidad al margen de blank tras PTQ (+29,42 pp PER greedy).
+- La transferencia zero-shot y las ganancias con electrodos dispersos se han medido en cohortes concretas y no garantizan generalización a otros pacientes o configuraciones.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/TYTYZhu/NeuroFlow-Voice-v5
+- Demo en vivo (Space): https://huggingface.co/spaces/TYTYZhu/NeuroFlow-Voice-v5-Demo
+- Checkpoints clínicos iEEG: https://huggingface.co/TYTYZhu/NeuroFlow-Voice-v5-Clinical-iEEG
+- Archivo v6 y v7: https://huggingface.co/TYTYZhu/NeuroFlow-Voice-v6-v7
 - Repositorio GitHub: https://github.com/INNVATION1/NeuroFlow-Voice
-- Demo de audio: https://innvation1.github.io/NeuroFlow-Voice/#v5-audio-demo
-- Monorepo de investigacion BCI: https://github.com/INNVATION1/BCI-Research
-- Informe tecnico (referencia en model card): 05_V5_PlanA_DualCorpus_2StepMeanFlow_Report.md
+- Monorepo de investigación BCI: https://github.com/INNVATION1/BCI-Research
+- Whitepaper 09 (baseline clínico): https://github.com/INNVATION1/NeuroFlow-Voice/blob/main/09_V5_UniversalBrain_Clinical_iEEG_Report.md
+- Whitepaper 10 (v5.1 time-decoupled): https://github.com/INNVATION1/NeuroFlow-Voice/blob/main/10_V5_1_TimeDecoupled_MultiCohort_iEEG_Report.md
+- Showcase de audio: https://innvation1.github.io/NeuroFlow-Voice/#v5-ubm-ieeg-demo
+- Código de la demo WASM: https://github.com/INNVATION1/NeuroFlow-Voice/tree/main/hf_space_wasm_demo

@@ -40,8 +40,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "OpenVoiceOS-Model-Exports/wavenext-ca-bsc_lt-22khz",
+  "renamed_at": "2026-12-17T06:46:30.805Z",
   "benchmarks": [],
   "sources": []
 }

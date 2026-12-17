@@ -30,8 +30,8 @@
   "trending_score": 0,
   "parameters": 82510960,
   "parameters_human": "82.5M",
-  "storage_bytes": 660138464,
-  "storage_human": "660 MB",
+  "storage_bytes": 330069232,
+  "storage_human": "330 MB",
   "context_length": null,
   "base_model": "NX-AI/TiRex-2-gifteval-pretrain",
   "formats": [

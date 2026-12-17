@@ -2,88 +2,87 @@
 
 ## Resumen
 
-MedGemma-2-26B-A4B-it-ROCmFPX es una cuantización del modelo multimodal médico google/medgemma-2-26B-A4B-it, publicada por el usuario Harsha001 en Hugging Face. El modelo base es un transformer de tipo mixture-of-experts (MoE) con 26 mil millones de parámetros totales y aproximadamente 4 mil millones de parámetros activos por token, especializado en tareas de imagen-texto a texto en el dominio sanitario. Esta versión concreta emplea el formato de cuantización propietario ROCmFPX (variantes rocmfp4) orientado a hardware AMD con ROCm y Vulkan, incluyendo mención explícita al acelerador Strix Halo.
+MedGemma-2-26B-A4B-it-ROCmFPX es una cuantizacion comunitaria del modelo google/medgemma-2-26B-A4B-it, un modelo multimodal de tipo image-text-to-text orientado al ambito medico. La ficha corresponde al repositorio publicado por el usuario Harsha001 en Hugging Face, que redistribuye el modelo base en formato GGUF con cuantizacion ROCmFPX (variantes ROCmFP4), pensada para ejecucion en GPUs AMD y, segun las etiquetas del repositorio, tambien en Vulkan y en equipos con Strix Halo.
 
-El interés de esta publicación radica en su enfoque de despliegue: permite ejecutar un modelo médico multimodal de gran tamaño en GPUs de consumo y en plataformas AMD integradas, algo poco habitual en el ecosistema de cuantización, dominado por formatos GGUF genéricos y kernels CUDA. El paquete se distribuye en formato GGUF con metadatos específicos de ROCmFPX, lo que sugiere compatibilidad con runners basados en llama.cpp adaptados o con toolchains propias del autor.
+El modelo base emplea una arquitectura MoE (Mixture of Experts) con 25.233.142.251 parametros totales y 4B de parametros activos por token, segun la nomenclatura A4B del identificador. Esta combinacion permite un coste de inferencia cercano a un modelo de 4B activos manteniendo la capacidad de representacion de un modelo de 26B. El repositorio ocupa 43,0 GB e incluye pesos cuantizados con imatrix.
 
-La licencia del modelo base es Health AI Developer Foundations de Google, con acceso restringido (gated) en Hugging Face, lo que implica que cualquier uso requiere aceptar las condiciones del modelo original. La información pública disponible sobre esta cuantización es muy limitada: no se detallan composición del dataset, resultados de benchmarks ni idiomas soportados de forma explícita.
+La relevancia de esta ficha es acotada: se trata de una cuantizacion de terceros, con 3 descargas y 0 likes en el momento de la consulta, sujeta a acceso restringido (gated) y a la licencia Health AI Developer Foundations de Google. No se dispone de informacion sobre idiomas soportados, datos de entrenamiento ni resultados de benchmarks en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer mixture-of-experts (MoE), multimodal imagen-texto a texto |
-| Parametros totales | 26 mil millones (26B) |
-| Parametros activos | aproximadamente 4 mil millones (4B) por token |
+| Arquitectura | MoE (Mixture of Experts), multimodal image-text-to-text; detalles internos no disponibles |
+| Parametros totales | 25.233.142.251 (aproximadamente 25,2B) |
+| Parametros activos | 4B (segun la nomenclatura A4B del identificador) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | ROCmFPX (rocmfp4) sobre formato GGUF |
+| Tipos de cuantizacion | ROCmFPX / ROCmFP4 (GGUF cuantizado, con imatrix) |
 | Idiomas soportados | no disponible |
-| Licencia | health-ai-developer-foundations (acceso restringido) |
-| Formato de pesos | GGUF con cuantización ROCmFPX |
+| Licencia | health-ai-developer-foundations (licencia "other", acceso restringido/gated) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base google/medgemma-2-26B-A4B-it emplea una arquitectura transformer con capas de mezcla de expertos (MoE), en la que 26B parámetros totales se activan de forma dispersa, activando aproximadamente 4B por token. Esta configuración busca mantener la capacidad de un modelo grande con el coste computacional de inferencia de uno mediano, algo especialmente relevante en dominios especializados como el médico, donde la precisión importa y los presupuestos de despliegue suelen ser ajustados. El sufijo "it" indica ajuste por instrucciones, y el pipeline image-text-to-text confirma su naturaleza multimodal, capaz de procesar imágenes médicas junto con texto.
+La informacion disponible solo permite confirmar que el modelo base es google/medgemma-2-26B-A4B-it, un modelo multimodal de tipo image-text-to-text con arquitectura MoE de 25,2B parametros totales y 4B activos. Los detalles concretos de la arquitectura (numero de expertos, dimensiones de las capas, mecanismo de atencion, codificador visual) no estan disponibles en la informacion proporcionada.
 
-La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO. Tampoco se especifican innovaciones técnicas concretas del modelo base más allá de su naturaleza MoE y multimodal. La contribución de esta publicación es exclusivamente la cuantización: el autor aplica el formato ROCmFPX (rocmfp4) sobre los pesos originales, orientado a aceleración en hardware AMD vía ROCm y Vulkan, con mención a Strix Halo (APU de AMD). No se documentan metodologías de calibración, pérdida de calidad asociada ni procedimiento de cuantización.
+Tampoco se dispone de datos sobre el entrenamiento: numero de tokens, composicion del dataset, uso de RLHF o DPO, ni innovaciones tecnicas especificas. La unica informacion tecnica adicional del repositorio es que la cuantizacion se ha realizado con imatrix y que las etiquetas mencionan ROCmFPX, ROCmFP4, AMD, ROCm, Vulkan y Strix Halo, lo que indica que el objetivo del cuantizador es la ejecucion en hardware AMD y en GPUs integradas de la plataforma Strix Halo.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en el dominio médico, heredado del modelo base ajustado por instrucciones.
-- Procesamiento de imagen-texto a texto: entrada conjunta de imágenes (potencialmente radiografías, histología u otras modalidades) y texto para producir respuestas descriptivas o diagnósticas.
-- Ajuste por instrucciones (it), lo que permite interacción conversacional y seguimiento de consignas.
-- Naturaleza MoE con activación dispersa, que reduce el coste de inferencia frente a un modelo denso de 26B.
-- Cuantización ROCmFPX orientada a despliegue en hardware AMD (ROCm, Vulkan) y plataformas integradas tipo Strix Halo.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
-- Idiomas soportados: no disponible en la información proporcionada.
-- Capacidades especiales (modo thinking, audio): no disponible en la información proporcionada.
+- Generacion de texto conversacional (etiqueta "conversational").
+- Procesamiento multimodal de imagen y texto (pipeline image-text-to-text): el modelo recibe imagenes junto con texto y produce texto.
+- Orientacion al dominio medico, heredada del modelo base MedGemma.
+- Compatibilidad con endpoints (etiqueta "endpoints_compatible").
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Capacidades especiales (modo thinking, audio, etc.): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistencia en radiología de apoyo: el modelo puede recibir una imagen radiológica junto con una pregunta en lenguaje natural y generar una descripción estructurada, gracias a su pipeline image-text-to-text y a su ajuste instruccional en dominio médico.
-- Triaje documental clínico: integrado en un pipeline que procese informes escaneados e imágenes asociadas, el modelo puede resumir y extraer hallazgos relevantes para revisión humana.
-- Formación médica interactiva: al ser un modelo ajustado por instrucciones con capacidad multimodal, puede emplearse en entornos educativos para explicar hallazgos en imágenes de apoyo, siempre con supervisión experta.
-- Despliegue en estaciones de trabajo AMD: la cuantización ROCmFPX permite ejecutar el modelo en GPUs AMD y APUs Strix Halo, habilitando prototipos locales en entornos hospitalarios con hardware no NVIDIA.
-- Investigación en cuantización multimodal: sirve como caso de estudio para evaluar la degradación de calidad de rocmfp4 frente a otras cuantizaciones en tareas médicas sensibles.
-- Preprocesamiento de imagen médica en pipelines de investigación: el modelo puede generar descripciones preliminares de imágenes para su indexación o búsqueda semántica en repositorios clínicos, con revisión posterior.
-- Evaluación comparativa de hardware: útil para medir throughput y latencia de un MoE de 26B/4B activos en plataformas AMD frente a alternativas CUDA.
+- Asistencia en triaje de imagenes medicas: el modelo puede recibir una imagen (por ejemplo, una radiografia) junto con una consulta en texto y generar una descripcion o una sugerencia preliminar, aprovechando su naturaleza image-text-to-text y su especializacion medica.
+- Soporte a profesionales sanitarios en documentacion clinica: generacion de resumenes o borradores de informes a partir de texto e imagenes asociadas, con revision humana obligatoria.
+- Educacion medica y simulacion de casos: generacion de explicaciones sobre hallazgos en imagenes para estudiantes, usando el modelo como herramienta de apoyo formativo.
+- Prototipado de aplicaciones de salud en hardware AMD: el formato GGUF con cuantizacion ROCmFPX/ROCmFP4 permite desplegar el modelo en GPUs AMD o en equipos Strix Halo para pruebas de concepto locales, sin depender de GPUs NVIDIA.
+- Investigacion sobre cuantizacion de modelos MoE multimodales: el repositorio sirve como referencia para evaluar el impacto de ROCmFP4 con imatrix en un MoE de 25,2B con 4B activos.
+- Despliegue en entornos con recursos limitados: al tener solo 4B parametros activos por token, la inferencia es mas asequible que la de un modelo denso de 25B, lo que facilita su uso en estaciones de trabajo con una unica GPU.
+- Integracion en pipelines de imagen-texto: gracias a la etiqueta endpoints_compatible, puede conectarse a infraestructura de inferencia compatible con endpoints para tareas de analisis de imagenes acompanadas de texto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No se dispone de datos de MMLU, HumanEval, GSM8K ni métricas específicas del dominio médico (por ejemplo, MedQA o VQA-RAD) para esta cuantización ni para el modelo base en la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. Como referencia orientativa, un modelo MoE de 26B en cuantización de 4 bits requiere del orden de 13-16 GB para los pesos, más overhead de contexto y del codificador visual; sin embargo, esta cifra no está confirmada en la información proporcionada.
-- GPU recomendadas: hardware AMD con soporte ROCm (por ejemplo, Radeon RX 7000/9000, Instinct MI series) y plataformas con Vulkan; mención explícita a Strix Halo (APU AMD).
-- Compatibilidad con GPU de consumo: probable en GPUs AMD de gama alta con suficiente VRAM, dado el tamaño de la cuantización; no confirmado para modelos NVIDIA.
-- Opciones de despliegue: runners basados en llama.cpp con soporte ROCmFPX, toolchain ROCm, y backends Vulkan. No se documenta compatibilidad con vLLM, TGI u Ollama en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita. El repositorio ocupa 43,0 GB en total, por lo que el conjunto de pesos cuantizados puede requerir del orden de decenas de GB, aunque el tamano exacto de cada variante ROCmFPX/ROCmFP4 no se detalla en la informacion proporcionada.
+- GPU recomendadas: el repositorio esta orientado a hardware AMD (etiquetas ROCm, ROCmFPX, ROCmFP4) y a plataformas Strix Halo; no se especifican modelos concretos de GPU.
+- Compatibilidad con GPU de consumo: no disponible. Las etiquetas mencionan Strix Halo, que integra GPU AMD en APU, pero no se confirma que quepa en GPUs de consumo convencionales.
+- Opciones de despliegue: al estar en formato GGUF, es compatible con runtimes que consumen GGUF (por ejemplo llama.cpp), aunque no se detallan opciones concretas en la informacion proporcionada. vLLM, Ollama y TGI no se mencionan.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MedGemma-2-26B-A4B-it-ROCmFPX (esta ficha) | 26B totales / ~4B activos | no disponible | health-ai-developer-foundations | GGUF + ROCmFPX | Cuantización para AMD |
-| google/medgemma-2-26B-A4B-it (base) | 26B totales / ~4B activos | no disponible | health-ai-developer-foundations | safetensors | Modelo original sin cuantizar |
-| Otras cuantizaciones GGUF del mismo base | 26B totales / ~4B activos | no disponible | según autor | GGUF | Sin aceleración ROCm específica |
+| Harsha001/medgemma-2-26B-A4B-it-ROCmFPX | 25,2B totales / 4B activos | no disponible | no disponible | health-ai-developer-foundations (gated) | Hugging Face, acceso restringido |
+| google/medgemma-2-26B-A4B-it (modelo base) | 25,2B totales / 4B activos | no disponible | no disponible | health-ai-developer-foundations (gated) | Hugging Face, acceso restringido |
+| Otras cuantizaciones GGUF del mismo modelo base | 25,2B totales / 4B activos | no disponible | no disponible | heredada del modelo base | no disponible |
 
-No se dispone de datos de rendimiento comparado con alternativas médicas multimodales (por ejemplo, variantes de LLaVA-Med o Med-Flamingo) en la información proporcionada.
+No se dispone de datos de rendimiento ni de contexto para establecer comparaciones cuantitativas con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar las condiciones de la licencia health-ai-developer-foundations; el uso comercial está sujeto a los términos del modelo base de Google.
-- Riesgo de alucinación: como todo modelo generativo en dominio médico, puede producir afirmaciones plausibles pero incorrectas; no debe usarse como dispositivo médico ni para decisiones clínicas sin validación profesional.
-- Sesgos: no documentados en la información disponible; el modelo base puede heredar sesgos de sus datos de entrenamiento, especialmente en poblaciones subrepresentadas.
-- Degradación por cuantización: rocmfp4 puede introducir pérdida de precisión frente a los pesos originales, especialmente crítica en tareas médicas; no se han publicado evaluaciones de esta degradación.
-- Cobertura de idiomas: no disponible; se desconoce si mantiene competencia multilingüe tras la cuantización.
-- Madurez del ecosistema: ROCmFPX es un formato poco extendido; la compatibilidad con herramientas estándar (vLLM, TGI, Ollama) no está garantizada.
-- Repositorio con 0 descargas y 0 likes: sin validación comunitaria ni evidencia de uso en producción.
-- Longitud de contexto no documentada, lo que impide planificar casos de uso con documentos largos.
+- Es una cuantizacion de terceros (usuario Harsha001), no un modelo oficial de Google; la precision y el comportamiento pueden diferir del modelo base.
+- La cuantizacion ROCmFP4/ROCmFPX introduce perdida de precision respecto a los pesos originales; no se han publicado evaluaciones del impacto en calidad.
+- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face para descargar el modelo.
+- La licencia health-ai-developer-foundations impone restricciones de uso; es obligatorio revisar sus terminos antes de cualquier uso comercial o clinico.
+- Modelo orientado al ambito medico: no debe utilizarse como sustituto del criterio de un profesional sanitario; existe riesgo de alucinacion en contenido clinico.
+- No hay informacion sobre sesgos conocidos, idiomas soportados ni longitud de contexto, lo que limita la evaluacion de su idoneidad en produccion.
+- El repositorio tiene un historial minimo (3 descargas, 0 likes) y fue creado y actualizado el mismo dia, lo que reduce la evidencia disponible sobre su fiabilidad.
+- No se especifican requisitos de hardware detallados ni rendimiento medido; el despliegue en produccion requeriria validacion propia.
 
 ## Enlaces
 
-- Hugging Face (esta cuantización): https://huggingface.co/Harsha001/medgemma-2-26B-A4B-it-ROCmFPX
+- Repositorio en Hugging Face: https://huggingface.co/Harsha001/medgemma-2-26B-A4B-it-ROCmFPX
 - Modelo base: https://huggingface.co/google/medgemma-2-26B-A4B-it
-- No se han encontrado en la búsqueda web papers, blogs, repositorios o demos adicionales asociados a esta publicación.
+- Licencia Health AI Developer Foundations: no disponible en la informacion proporcionada (referenciada como "health-ai-developer-foundations" en los metadatos del repositorio)

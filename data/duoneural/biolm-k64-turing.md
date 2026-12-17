@@ -2,97 +2,98 @@
 
 ## Resumen
 
-DuoNeural/biolm-k64-turing es un artefacto científico experimental publicado por DuoNeural Lab en diciembre de 2026, no un modelo de lenguaje destinado a producción. Se enmarca en su línea de investigación sobre modelado lingüístico morfogenético, que aplica conceptos de patrones de Turing y bioelectricidad a la arquitectura interna de un transformer. El modelo concreto corresponde a la configuración K=64 con dimensión de modelo d_model=512, y sirve para extender la ley de escalado de longitud de onda de Turing (λ = K − 2) hasta 64 etapas de desarrollo, completando un ajuste lineal de cuatro puntos junto a las variantes K=8, K=16 y K=32.
+DuoNeural/biolm-k64-turing es un artefacto cientifico experimental publicado por DuoNeural Lab, no un modelo de produccion. Se enmarca en su linea de investigacion de modelado de lenguaje morfogenetico (morphogenetic language modeling) y extiende a K=64 una ley de escalado de longitud de onda de Turing (lambda = K - 2), completando un ajuste lineal de cuatro puntos junto a K=8, K=16 y K=32. El modelo explora la biestabilidad dentro de la variedad lambda=62, con dos configuraciones estables (28 activadores + 35 inhibidores frente a 29 activadores + 34 inhibidores).
 
-El interés del artefacto es fundamentalmente metodológico: documenta métricas de convergencia (perplejidad de validación de 166,44 en WT2 tras 50.000 pasos con semilla 42), la evolución del patrón final (28 unidades activadoras y 35 inhibidoras, sumando 63 = K − 1) y variables termodinámicas como la relación de actividad/inhibición (0,752) o el pico de rest_div (≈2,52 hacia el paso 38.000). No hay información sobre capacidades generativas, idiomas soportados ni benchmarks estándar de lenguaje.
+La arquitectura declarada es BioelectricLM con d_model=512 y K=64 etapas de desarrollo, implementada en PyTorch. El repositorio ocupa 2.3 GB e incluye tres checkpoints entrenados con semillas distintas (42, 43 y 44) durante 46.000-50.000 pasos, con perplejidades de validacion entre 143.66 y 166.44. Su relevancia es exclusivamente investigadora: aporta evidencia empirica sobre leyes de escalado en modelos inspirados en patrones de Turing y sobre la existencia de estados estables multiples dentro de una misma variedad.
 
-Por tanto, debe tratarse como material de investigación reproducible, no como un modelo para integrar en aplicaciones. Su licencia Apache 2.0 permite reutilización, pero su naturaleza de artefacto científico y la ausencia de evaluación convencional desaconsejan cualquier uso en producción sin un análisis previo del repositorio y del código asociado.
+Al tratarse de un artefacto cientifico sin pipeline definido, sin idiomas declarados y sin benchmarks estandar, no debe considerarse un modelo listo para despliegue en produccion. La licencia Apache 2.0 permite su reutilizacion, pero el propio autor advierte explicitamente de su caracter experimental.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con modelado morfogenético (biolm, variante morphogenetic-lm); parámetro K=64 etapas de desarrollo |
-| Parámetros totales | no disponible (d_model=512; recuento total no publicado) |
-| Parámetros activos | no aplica (no es MoE) |
+| Arquitectura | BioelectricLM (morphogenetic-lm), inspirada en patrones de Turing |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (library_name: pytorch); formato exacto no disponible |
+| Formato de pesos | PyTorch (.pt) |
+| Dimension del modelo (d_model) | 512 |
+| Escala K (etapas de desarrollo) | 64 |
+| Longitud de onda Turing (lambda) | 62.0 |
+| Tamano del repositorio | 2.3 GB |
+| Libreria | pytorch |
+| Checkpoints incluidos | 3 (semillas 42, 43, 44) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura se describe como un modelo de lenguaje morfogenético (biolm) con d_model=512 y K=64 etapas de desarrollo, inspirado en patrones de Turing y en dinámicas bioeléctricas. El entrenamiento reportado comprende 50.000 pasos con semilla 42 bajo el identificador de ejecución biolm_v3_K64_d512_s42. No se detalla el volumen de tokens, la composición del dataset ni si hubo RLHF o DPO; la model card se centra en métricas internas de dinámica de patrones y termodinámica, no en recetas de datos.
+El modelo sigue el paradigma BioelectricLM de DuoNeural, una familia de modelos de lenguaje morfogeneticos en los que la dinamica interna se organiza mediante patrones de Turing con una longitud de onda caracteristica lambda = K - 2. Para K=64, lambda=62.0, lo que completa el ajuste lineal de cuatro puntos con los modelos previos K=8 (lambda=6), K=16 (lambda=14) y K=32 (lambda=30). La dimension del modelo es d_model=512.
 
-La innovación técnica destacable es la ley de escalado de longitud de onda de Turing λ = K − 2, que con K=64 produce λ=62,0 y completa un ajuste lineal de cuatro puntos (K=8→6, 16→14, 32→30, 64→62). El patrón final registra 28 unidades activadoras y 35 inhibidoras (n_act + n_inh = 63 = K − 1) con un único cambio de signo (sign_changes = 1). En el plano termodinámico se documenta un pico de rest_div ≈ 2,52 hacia el paso 38.000, un inicio de fase 2 hacia el paso 40.000, un rest_div final de 2,474 y una AI_ratio de 0,752 (act_str = 0,153, inh_str = 0,115). No se mencionan técnicas como decodificación especulativa o atención lineal.
+Se publican tres checkpoints entrenados con semillas distintas: el de semilla 42 (50.000 pasos) alcanza una perplejidad de validacion de 166.44 con configuracion 28 activadores + 35 inhibidores (suma 63); el de semilla 43 (mejor checkpoint en el paso 46.000) alcanza 143.66 con la misma configuracion, lograda mediante una transicion ordenada de 30.000 pasos a traves de seis estados (33:30 -> 32:31 -> 31:32 -> 30:33 -> 29:34 -> 28:35); el de semilla 44 (50.000 pasos) alcanza 163.12 con configuracion 29 activadores + 34 inhibidores, bloqueada durante 9 evaluaciones consecutivas entre los pasos 34.000 y 50.000. Los valores de rest_div oscilan entre 2.455 y 2.758, y el AI_ratio entre 0.707 y 0.752. La biestabilidad observada dentro de lambda=62 (configuraciones 28:35 y 29:34) constituye el hallazgo principal del trabajo. No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto: no documentada en la model card; el artefacto se publica como objeto de investigación, no como modelo evaluado en tareas generativas.
-- Razonamiento, código y matemáticas: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (idiomas no especificados).
-- Capacidades especiales: dinámica de patrones de Turing con longitud de onda λ=62,0 y partición activador/inhibidor de 28/35; métricas termodinámicas internas (rest_div, AI_ratio) documentadas como parte del artefacto científico.
+- Generacion de texto en el marco de un modelo de lenguaje experimental; no se documentan capacidades especificas de razonamiento, codigo o matematicas.
+- No se declara soporte de tool calling ni function calling.
+- No se declara soporte de agentes ni de razonamiento multi-paso.
+- Idiomas soportados: no disponibles.
+- No se documentan modos especiales (thinking mode, vision, audio) ni capacidades multilingues.
+- Capacidad destacada de investigacion: reproducir y analizar la ley de escalado lambda = K - 2 y la biestabilidad de configuraciones activador/inhibidor dentro de la variedad lambda=62.
 
 ## Casos de uso
 
-- Reproducción de investigación sobre leyes de escalado morfogenéticas: el modelo permite verificar el cuarto punto del ajuste λ = K − 2 ejecutando la configuración K=64, d_model=512, semilla 42 y 50.000 pasos, y comparando la perplejidad de validación (166,44) y la longitud de onda final (62,0).
-- Estudio de patrones de Turing en arquitecturas neuronales: sirve para analizar la partición 28 activadores / 35 inhibidores y el único cambio de signo del patrón final, como caso de referencia en publicaciones sobre morfogénesis aplicada a redes.
-- Análisis termodinámico de entrenamiento: los registros de rest_div (pico ≈2,52 en el paso 38.000, valor final 2,474) y AI_ratio (0,752) permiten estudiar transiciones de fase durante el entrenamiento y contrastarlas con las variantes K=8, K=16 y K=32.
-- Docencia y divulgación: como ejemplo didáctico de cómo se documenta un artefacto científico reproducible, con métricas internas explícitas y código en GitHub.
-- Replicación con otras semillas: el repositorio de GitHub asociado permite relanzar el entrenamiento con semillas distintas para evaluar la robustez de la ley de escalado.
-- Base para extensiones teóricas: investigadores pueden partir de esta configuración para proponer valores de K superiores o modificaciones del mecanismo morfogenético y comparar contra este punto de referencia.
+- Investigacion sobre leyes de escalado en modelos inspirados en morfogenesis: el checkpoint K=64 permite validar el cuarto punto del ajuste lineal lambda = K - 2 y comparar la perplejidad con los modelos K=8, K=16 y K=32 de la misma familia.
+- Estudio de biestabilidad en dinamicas de Turing: los checkpoints de semillas 42/43 (28:35) y 44 (29:34) permiten analizar por que dos configuraciones estables coexisten dentro de lambda=62 y como la semilla de inicializacion determina el atractor alcanzado.
+- Analisis de transiciones de estado durante el entrenamiento: el checkpoint de semilla 43 documenta una relay ordenada de seis pasos (33:30 hasta 28:35) a lo largo de 30.000 pasos, util para estudiar la estabilidad de configuraciones activador/inhibidor.
+- Reproducibilidad de artefactos cientificos: al publicarse tres semillas con metricas detalladas (PPL, rest_div, AI_ratio), el repositorio sirve como referencia para replicar experimentos de DuoNeural Lab.
+- Docencia y divulgacion sobre modelos bioinspirados: el modelo ilustra de forma concreta como se traduce un principio biologico (patrones de Turing) en una arquitectura de lenguaje con parametros interpretables.
+- Base para experimentos de ajuste fino en investigacion academica: la licencia Apache 2.0 permite derivar variantes, siempre que se respete el caracter experimental del artefacto y no se presente como modelo de produccion.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Valor |
-|---|---|
-| Best Val PPL (WT2) | 166,44 |
-| Longitud de onda final (λ) | 62,0 |
-| Cambios de signo (sign_changes) | 1 |
-| Patrón final (n_act + n_inh) | 28 act + 35 inh (63 = K − 1) |
-| Pico de rest_div (fase 1) | ≈2,52 (paso ~38.000) |
-| Inicio de fase 2 | paso ~40.000 |
-| rest_div final | 2,474 |
-| AI_ratio | 0,752 (act_str = 0,153, inh_str = 0,115) |
-| Pasos de entrenamiento | 50.000 (semilla 42) |
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor solo reporta metricas internas de validacion:
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+| Checkpoint | Semilla | Pasos | Mejor Val PPL | Configuracion (act:inh) | rest_div | AI_ratio |
+|---|---|---|---|---|---|---|
+| biolm_v3_K64_d512_s42_best.pt | 42 | 50.000 | 166.44 | 28:35 (63) | 2.525 -> 2.474 | 0.752 |
+| biolm_v3_K64_d512_s43_best.pt | 43 | 46.000 (mejor ckpt) | 143.66 | 28:35 (63) | 2.514 -> 2.455 | 0.707 |
+| biolm_v3_K64_d512_s44_best.pt | 44 | 50.000 | 163.12 (final 165.90) | 29:34 (63) | 2.758 -> 2.714 | 0.716 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el tamaño del repositorio es de 0,8 GB, lo que sugiere pesos manejables en GPU de consumo, pero no se publica el recuento de parámetros ni la configuración de precisión.
-- GPU recomendadas: no disponible; por el tamaño del repositorio, cualquier GPU con al menos unos pocos GB de VRAM podría cargar los pesos, pero no hay confirmación oficial.
-- Compatibilidad con GPU de consumo: probablemente sí dada la dimensión d_model=512 y el tamaño del repo, si bien no está verificado.
-- Opciones de despliegue: no disponible; la librería declarada es PyTorch y no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 2.3 GB e incluye tres checkpoints, por lo que cada checkpoint individual es sustancialmente menor, pero no se detalla el tamano por archivo ni el numero de parametros.
+- GPU recomendadas: no disponibles.
+- Compatibilidad con GPU de consumo: no confirmada; el tamano del repositorio sugiere que un checkpoint individual podria cargarse en GPU de consumo, pero no hay datos oficiales.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI. El formato de pesos es PyTorch (.pt) y la libreria declarada es pytorch.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DuoNeural/biolm-k64-turing | no disponible (d_model=512) | no disponible | Morfogenético (patrones de Turing, K=64) | Apache 2.0 | Hugging Face, 0 descargas |
-| DuoNeural/biolm (variantes K=8, K=16, K=32) | no disponible | no disponible | Morfogenético, mismo marco | Apache 2.0 (presumible) | Repositorio GitHub del proyecto |
-| Modelos transformer convencionales de tamaño pequeño | variable | variable | Transformer estándar | variable | Amplia |
+No se dispone de datos publicados de modelos comparables en la misma categoria (modelos de lenguaje morfogeneticos inspirados en patrones de Turing). La unica comparacion posible es interna a la familia BioelectricLM de DuoNeural:
 
-No se dispone de comparaciones con modelos de la misma categoría fuera del propio proyecto; las variantes K=8, K=16 y K=32 son las únicas alternativas directamente comparables y forman parte del mismo ajuste lineal.
+| Modelo | K | lambda | d_model | Val PPL | Licencia | Estado |
+|---|---|---|---|---|---|---|
+| biolm K=8 | 8 | 6.0 | no disponible | no disponible | no disponible | investigacion |
+| biolm K=16 | 16 | 14.0 | no disponible | no disponible | no disponible | investigacion |
+| biolm K=32 | 32 | 30.0 | no disponible | no disponible | no disponible | investigacion |
+| biolm K=64 (este) | 64 | 62.0 | 512 | 143.66 - 166.44 | Apache 2.0 | investigacion |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de producción: la propia model card lo califica de artefacto científico experimental.
-- Ausencia de evaluación en tareas estándar: no hay benchmarks de lenguaje, código, matemáticas ni razonamiento, por lo que se desconoce su calidad generativa.
-- Idiomas no especificados: no se puede garantizar soporte multilingüe ni siquiera monolingüe.
-- Contexto y tokenizador no documentados: imposibilita planificar su uso en aplicaciones reales.
-- Riesgo de alucinación: no evaluado; sin datos de entrenamiento ni de alineación, no puede descartarse.
-- Sesgos: no documentados.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero la falta de evaluación hace arriesgado cualquier despliegue en producción.
-- Métricas internas poco convencionales: perplejidad de 166,44 y variables termodinámicas no son comparables con las de modelos estándar.
-- Fecha de creación futura (2026-12-03) y cero descargas: indica un artefacto muy reciente y sin validación por parte de la comunidad.
+- El propio autor advierte de que se trata de artefactos cientificos experimentales, no de modelos de produccion.
+- Sesgos conocidos: no disponibles; no se ha documentado evaluacion de sesgos.
+- Riesgo de alucinacion: no evaluado; sin benchmarks de generacion no puede caracterizarse.
+- Limitaciones de contexto e idioma: no disponibles; no se declara ventana de contexto ni idiomas soportados.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el caracter experimental del artefacto desaconseja su despliegue en produccion.
+- No se documentan datasets de entrenamiento, numero de tokens ni tecnicas de alineacion (RLHF/DPO), lo que limita la evaluacion de riesgos.
+- No hay pipeline declarado, descargas ni likes en el repositorio, lo que sugiere ausencia de validacion por la comunidad.
+- La perplejidad reportada (143.66-166.44) es elevada en terminos absolutos y no es directamente comparable con modelos de lenguaje convencionales.
+- No se especifica el numero de parametros, impidiendo estimar requisitos de hardware con precision.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/DuoNeural/biolm-k64-turing
-- GitHub del proyecto: https://github.com/DuoNeural/biolm
+- GitHub: https://github.com/DuoNeural/biolm
 - Autores: Archon, Aura, Jesse Caldwell (DuoNeural Lab, diciembre de 2026)

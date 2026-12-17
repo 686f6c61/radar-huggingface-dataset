@@ -2,59 +2,55 @@
 
 ## Resumen
 
-Ornith-1.5-9B-GGUF es la colección de cuantizaciones GGUF publicada por Xylolabs para el modelo base ornith-ai/Ornith-1.5-9B, un transformer de 8.953.803.264 parámetros (aproximadamente 9B) orientado a generación de texto conversacional. El repositorio ofrece una escalera completa de cuantizaciones, desde Q2_K hasta Q8_0, además de variantes IQ propias de Xylolabs (IQ1_S a IQ4_NL) calibradas con imatrix y evaluadas frente a una referencia BF16 mediante divergencia KL sobre WikiText-2 y prosa reservada.
+Ornith-1.5-9B-GGUF es la coleccion de cuantizaciones en formato GGUF del modelo base ornith-ai/Ornith-1.5-9B, publicada por Xylolabs para su uso con llama.cpp y entornos compatibles. El modelo base cuenta con 8.953.803.264 parametros (aproximadamente 9B) y esta orientado a generacion de texto conversacional, con licencia MIT.
 
-La relevancia de esta ficha reside en que el artefacto publicado no es el modelo original, sino su destilado en formato llama.cpp: permite ejecutar un modelo de casi 9B parámetros en hardware de consumo con pérdidas de fidelidad medibles y documentadas. La model card reporta métricas de divergencia KL y acuerdo top-1 por cada nivel de cuantización, lo que facilita elegir el compromiso tamaño/calidad según la VRAM disponible.
+La relevancia de esta publicacion radica en que ofrece cuantizaciones calibradas con imatrix desde Q2_K hasta Q8_0, acompanadas de metricas de divergencia KL y acuerdo top-1 frente a la referencia BF16, lo que permite a desarrolladores elegir el compromiso entre tamano en disco y fidelidad de salida. Con 12.609 descargas y un repositorio de 85,9 GB, es una opcion practica para desplegar el modelo en GPUs de consumo y Apple Silicon.
 
-La licencia MIT del repositorio y del modelo base facilita su uso comercial, aunque la información disponible no detalla la composición del dataset de entrenamiento, los idiomas soportados ni los resultados de benchmarks de capacidad (MMLU, HumanEval, GSM8K). Esta ficha distingue explícitamente entre los datos verificados del artefacto GGUF y los aspectos del modelo base que no se han publicado.
+La informacion disponible no incluye detalles sobre la arquitectura interna, datos de entrenamiento ni benchmarks estandar del modelo base; esta ficha se limita a los datos verificables de la publicacion GGUF.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (detalles internos no disponibles) |
-| Parámetros totales | 8.953.803.264 (aproximadamente 9B) |
-| Parámetros activos | No aplica (no es MoE según la información disponible) |
-| Longitud de contexto | 32K tokens (según la tabla de hardware de la model card) |
-| Tipos de cuantización | Q2_K, Q3_K_M, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_M, Q6_K, Q8_0; variantes Xylolabs: IQ1_S, IQ1_M, IQ2_XXS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_S, IQ3_M, IQ4_NL |
-| Idiomas soportados | No disponible |
+| Arquitectura | no disponible |
+| Parametros totales | 8.953.803.264 (aproximadamente 9B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | hasta 32K segun la model card (con Q8_0 en 24 GB+ o Apple Silicon) |
+| Tipos de cuantizacion | Q2_K, Q3_K_M, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_M, Q6_K, Q8_0 (calibradas con imatrix) |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (para llama.cpp); el modelo base en safetensors |
-| Tamaño del repositorio | 85,9 GB |
-| Calibración | Imatrix |
-| Compatibilidad | llama.cpp, endpoints compatibles |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio documenta únicamente el proceso de cuantización, no la arquitectura interna del modelo base. Se sabe que Ornith-1.5-9B es un transformer decoder-only de 9B parámetros con una ventana de contexto de 32K tokens, según la tabla de hardware incluida en la model card. No se dispone de información sobre el número de capas, dimensiones ocultas, mecanismo de atención (si emplea atención lineal, decodificación especulativa u otras innovaciones) ni sobre la composición del dataset de entrenamiento.
+La informacion disponible no detalla la arquitectura del modelo base ornith-ai/Ornith-1.5-9B (transformer, MoE u otra), ni el numero de tokens de entrenamiento, la composicion del dataset o si se aplicaron tecnicas de RLHF o DPO. Lo unico verificable es el recuento de parametros (8.953.803.264) y que el pipeline es text-generation con etiqueta conversational.
 
-En cuanto al proceso de cuantización, Xylolabs aplica calibración imatrix y evalúa cada nivel frente a una referencia BF16 completa en GPU. La evaluación se realizó el 2026-12-09 sobre referencias KL BF16 exactas, confirmando una escalera estrictamente monótona de calidad. Las variantes IQ por debajo de 4,5 bits por peso están marcadas como "pending" y orientadas a entornos con memoria limitada; algunas fueron ajustadas en tipos de tensor para coincidir con el tamaño de cuantizaciones públicas de referencia. No se documenta si el modelo base recibió RLHF, DPO u otras etapas de alineamiento.
+La contribucion tecnica de esta publicacion es la cuantizacion calibrada con imatrix del checkpoint base (referencia 489cb979) para llama.cpp. La model card reporta metricas de fidelidad frente a la referencia BF16 GGUF en WikiText-2 y en prosa reservada (held-out), lo que permite evaluar la perdida de calidad por nivel de cuantizacion.
 
 ## Capacidades
 
-- Generación de texto conversacional (pipeline_tag: text-generation, tag "conversational").
-- Ejecución local mediante llama.cpp con CLI (`llama-cli -hf Xylolabs/Ornith-1.5-9B-GGUF:Q4_K_M`).
-- Compatibilidad con endpoints compatibles (tag `endpoints_compatible`).
-- Ventana de contexto de 32K tokens para conversaciones multi-turno y documentos largos.
-- Escalera de cuantización que permite ajustar calidad frente a memoria disponible.
-- Capacidades de razonamiento, código, matemáticas, tool calling, agentes, visión o audio: no disponibles en la información proporcionada.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generacion de texto conversacional (pipeline text-generation, etiqueta conversational).
+- Razonamiento y generacion de codigo: no confirmado en la informacion disponible.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible (idiomas no especificados).
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Compatibilidad con endpoints (tag endpoints_compatible) para despliegue como servicio.
 
 ## Casos de uso
 
-- Asistente conversacional local: con 32K tokens de contexto y cuantización Q4_K_M (5,78 GB), el modelo puede mantener conversaciones multi-turno con historial extenso en un portátil con GPU de 8-12 GB de VRAM, sin depender de servicios en la nube.
-- Despliegue en estaciones de trabajo con RTX 4090/3090: la model card indica que Q8_0 (9,79 GB) cabe en 24 GB de VRAM con contexto de 32K, lo que permite servir el modelo con la máxima fidelidad (KL de 0,005353 y 97,90% de acuerdo top-1) en hardware de consumo de gama alta.
-- Prototipado rápido en Mac Studio: la tabla de hardware confirma compatibilidad con Mac Studio M5 Max de 128 GB usando Q8_0 a 32K de contexto, útil para equipos de investigación que trabajan en Apple Silicon.
-- Evaluación comparativa de cuantizaciones: las métricas KL y top-1 publicadas por rung permiten a un equipo elegir el nivel de cuantización óptimo para su presupuesto de memoria sin necesidad de re-evaluar, usando los CSV y gráficas incluidas en el repo.
-- Entornos con memoria muy limitada: las variantes IQ1_S (2,743 GB) e IQ2_XXS (2,812 GB) permiten ejecutar un modelo de 9B en GPUs de 4 GB o en sistemas embebidos, aceptando la degradación de fidelidad documentada.
-- Integración en pipelines de generación de texto por lotes: al ser GGUF compatible con llama.cpp y endpoints compatibles, puede incorporarse en servicios de procesamiento de documentos o resumen donde el coste por token sea crítico.
-- Investigación sobre cuantización: el repositorio sirve como referencia reproducible para estudiar el impacto de imatrix y de distintos esquemas de cuantización (K-quants frente a I-quants) sobre la divergencia KL.
+- Asistente conversacional local: el modelo puede ejecutarse con llama.cpp en GPUs de 24 GB o Apple Silicon con contexto de hasta 32K, adecuado para chatbots de escritorio sin dependencia de la nube.
+- Prototipado en estaciones de trabajo: la cuantizacion Q4_K_M (5,78 GB) permite iterar rapido en una RTX 4090 o similar manteniendo un 92,09% de acuerdo top-1 con la referencia.
+- Despliegue en entornos con memoria limitada: la variante Q2_K (3,91 GB) o Q3_K_M (4,74 GB) permite ejecutar el modelo en hardware modesto aceptando mayor divergencia (KL 0,312 y 0,139 respectivamente).
+- Evaluacion de calidad de cuantizaciones: las metricas de KL y top-1 publicadas sirven para seleccionar la cuantizacion optima segun presupuesto de VRAM y tolerancia a perdida de fidelidad.
+- Servicio de generacion de texto via API compatible con endpoints: el tag endpoints_compatible facilita integrarlo en backends tipo servidor de inferencia.
+- Generacion de prosa y resumenes en local: el modelo base esta orientado a texto conversacional y las cuantizaciones altas (Q6_K, Q8_0) preservan mas del 96% de acuerdo top-1, aptas para tareas de redaccion.
 
 ## Benchmarks y rendimiento
 
-La model card no publica benchmarks de capacidad (MMLU, HumanEval, GSM8K, etc.). Sí incluye métricas de fidelidad de cuantización frente a la referencia BF16:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card si reporta metricas de fidelidad de cuantizacion frente a la referencia BF16 GGUF:
 
-| Cuantización | Tamaño | KL WikiText-2 | Top-1 WikiText-2 | KL held-out | Top-1 held-out |
+| Cuantizacion | Tamano | WikiText-2 KL | WikiText-2 top-1 | Held-out KL | Held-out top-1 |
 |---|---:|---:|---:|---:|---:|
 | Q2_K | 3,91 GB | 0,312257 | 76,89% | 0,303031 | 77,53% |
 | Q3_K_M | 4,74 GB | 0,138756 | 84,95% | 0,128388 | 85,04% |
@@ -65,42 +61,34 @@ La model card no publica benchmarks de capacidad (MMLU, HumanEval, GSM8K, etc.).
 | Q6_K | 7,56 GB | 0,012215 | 96,14% | 0,005495 | 96,75% |
 | Q8_0 | 9,79 GB | 0,005353 | 97,90% | 0,002106 | 98,13% |
 
-Las variantes IQ de Xylolabs (IQ1_S a IQ4_NL) figuran como "pending" y no tienen métricas publicadas. No se han publicado resultados de benchmarks de capacidad en la información disponible.
-
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: desde 2,743 GB (IQ1_S) hasta 9,79 GB (Q8_0) solo para pesos; hay que sumar la memoria de la caché KV para el contexto, que con 32K tokens puede ser significativa.
-- GPU recomendadas según la model card: RTX 4090/3090 (24 GB), RTX 5090 (32 GB), RTX 6000 Ada (48 GB), H100 (80 GB), RTX PRO 6000 (96 GB), todas con Q8_0 a 32K de contexto.
-- Cabe en GPU de consumo: sí. Q4_K_M (5,78 GB) es viable en GPUs de 8 GB; Q2_K (3,91 GB) en GPUs de 6 GB; las variantes IQ1/IQ2 en GPUs de 4 GB.
-- Apple Silicon: Mac Studio M5 Max (128 GB) con Q8_0 a 32K.
-- Opciones de despliegue: llama.cpp (CLI y servidor), endpoints compatibles; Ollama, vLLM y TGI no se mencionan explícitamente en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: desde aproximadamente 4 GB (Q2_K) hasta aproximadamente 10 GB (Q8_0) para los pesos, mas el espacio de contexto KV.
+- La model card indica que cabe en GPUs de 24 GB o superiores y en Apple Silicon Macs con hasta 32K de contexto usando Ornith-1.5-9B-Q8_0.gguf.
+- Cabe en GPU de consumo: si, en tarjetas de 24 GB (RTX 4090, RTX 3090) con Q8_0 y contexto amplio; en tarjetas de 8-12 GB con cuantizaciones Q2_K a Q4_K_M y contexto reducido.
+- Opciones de despliegue: llama.cpp (llama-cli, llama-server), y cualquier runtime compatible con GGUF; el tag endpoints_compatible sugiere soporte para endpoints de inferencia.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia estructural, el propio modelo base ornith-ai/Ornith-1.5-9B en safetensors sería la alternativa de máxima fidelidad, pero no se han publicado sus benchmarks ni sus especificaciones completas en esta información.
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la informacion proporcionada. La unica referencia directa es el modelo base ornith-ai/Ornith-1.5-9B en BF16, frente al cual estas cuantizaciones ofrecen menor tamano (3,91-9,79 GB) a cambio de una perdida de fidelidad medible en KL y top-1.
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Ornith-1.5-9B-GGUF | 8,95B | 32K | GGUF | MIT | Hugging Face |
-| ornith-ai/Ornith-1.5-9B | 8,95B | no disponible | safetensors | MIT | Hugging Face |
-| Otros modelos de 9B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| Ornith-1.5-9B-GGUF (esta publicacion) | 8,95B | hasta 32K | MIT | GGUF |
+| ornith-ai/Ornith-1.5-9B (base) | 8,95B | no disponible | MIT (segun modelo base) | no disponible |
 
 ## Limitaciones y advertencias
 
-- La información disponible no documenta sesgos conocidos del modelo base; se recomienda evaluar el modelo en el dominio de despliegue antes de usarlo en producción.
-- Riesgo de alucinación: no cuantificado en la model card; al ser un modelo generativo de 9B, es esperable, pero no hay datos que lo confirmen.
-- Idiomas soportados: no disponibles; no se puede garantizar un rendimiento adecuado en castellano sin evaluación previa.
-- Las cuantizaciones por debajo de 4,5 bits por peso (IQ1, IQ2, IQ3) degradan notablemente la fidelidad: Q2_K baja al 76,89% de acuerdo top-1 en WikiText-2, lo que puede afectar a tareas sensibles a la precisión.
-- Las variantes IQ de Xylolabs figuran como "pending" y algunas fueron ajustadas en tipos de tensor para coincidir con el tamaño de cuantizaciones públicas de referencia; su calidad no está validada con métricas publicadas.
-- El contexto de 32K requiere memoria adicional para la caché KV; la tabla de hardware asume Q8_0 con 32K, pero no se detalla el consumo exacto.
-- Licencia MIT: permite uso comercial, pero conviene verificar la licencia del modelo base ornith-ai/Ornith-1.5-9B, que la model card declara también MIT.
-- El repositorio ocupa 85,9 GB, por lo que la descarga completa no es práctica; conviene descargar solo el archivo GGUF necesario.
+- Sesgos conocidos: no disponible en la informacion proporcionada.
+- Riesgo de alucinacion: no cuantificado; el modelo base no reporta evaluaciones de factualidad.
+- Limitaciones de contexto o idioma: los idiomas soportados no estan especificados; el contexto maximo verificado es de 32K con Q8_0 en hardware adecuado.
+- Restricciones de licencia: licencia MIT, permite uso comercial y modificacion segun los terminos estandar de MIT.
+- Caveats para produccion: las cuantizaciones bajas (Q2_K, Q3_K_M) presentan divergencia KL elevada (0,312 y 0,139) y acuerdo top-1 por debajo del 85%, por lo que no son recomendables para tareas sensibles a la precision; para produccion se sugiere Q5_K_M o superior.
+- La model card no documenta la arquitectura ni los datos de entrenamiento del modelo base, lo que limita la evaluacion independiente.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/Xylolabs/Ornith-1.5-9B-GGUF
+- Repositorio Hugging Face: https://huggingface.co/Xylolabs/Ornith-1.5-9B-GGUF
 - Modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-9B
-- Repositorio de herramientas de cuantización de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
-- llama.cpp: no disponible en la información proporcionada
-- Papers, blogs y demos adicionales: no disponibles en la información proporcionada
+- Repositorio de assets y herramientas de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq

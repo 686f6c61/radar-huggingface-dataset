@@ -2,108 +2,99 @@
 
 ## Resumen
 
-Hyperflare MoE Offload Predictors es un paquete de pesos auxiliares, no un modelo de lenguaje generativo. Lo publica el colectivo local-inference-lab y contiene predictores entrenados que anticipan que expertos de una red Mixture-of-Experts (MoE) se van a activar en capas futuras, junto con particiones no uniformes de tipo knapsack para descargar pesos de expertos en una jerarquia de tres niveles: VRAM, RAM del host y NVMe. El objetivo es reducir las penalizaciones de latencia de los sistemas de offloading de expertos en inferencia local, prefetching los expertos correctos antes de que el router real los demande.
+Hyperflare Offload Predictors es un paquete de pesos auxiliares (no un modelo de lenguaje en si) publicado por local-inference-lab bajo licencia Apache 2.0. Contiene predictores entrenados de tipo `ShadowRecurDepthAttn` junto con particiones knapsack no uniformes por capa, disenados para decidir que expertos de un modelo Mixture-of-Experts (MoE) deben precargarse desde RAM a VRAM (DMA) y desde NVMe a RAM (staging) antes de que el router los solicite. El objetivo es reducir los fallos de cache en despliegues MoE con offloading en tres niveles (VRAM / RAM del host / NVMe).
 
-El repositorio incluye dos paquetes independientes: uno para GLM-5.3-Flash (42 capas, 288 expertos, hidden 4096, top-8) y otro para Qwen3.8-Flash-Next (48 capas, 512 expertos, hidden 2560, top-10). Cada paquete contiene pesos del predictor `ShadowRecurDepthAttn` en BF16, metadatos de calibracion por capa, Embed-Reshapers para las cuatro primeras capas y tablas de asignacion knapsack. El tamano total del repo es de 0,3 GB, con 214,8 MiB para GLM-5.3 y 107,5 MiB para Qwen3.8.
+El repositorio incluye cuatro subdirectorios, cada uno con un checkpoint autocontenido para un modelo objetivo distinto: GLM-5.3-Flash (42 capas x 288 expertos, H=4096, top-8), Qwen3.8-Flash-Next (48 x 512, H=2560, top-10), DeepSeek-V4.1-Flash (40 x 384, H=5120, top-6) y una variante TrellisMX de 2,35 bpw de DeepSeek-V4.1-Flash. Cada predictor tiene entre 56 y 116 millones de parametros aprendidos y pesa entre 107,5 y 221,2 MiB en safetensors BF16, dentro de un repo de 1,3 GB.
 
-Es relevante para quienes despliegan modelos MoE de gran tamano en hardware con VRAM limitada: los predictores mejoran de forma medible la cobertura de aciertos de VRAM frente a la proyeccion directa del router, sin modificar el modelo base. La libreria asociada es `hyperflare`, con ABI `AsyncTransfer` v1 de Helios y recetas de `hyperflare-recipes`.
+Su relevancia es practica: los modelos MoE de gran escala no caben en VRAM consumer ni en muchas GPUs de datacenter, y el offloading a RAM/NVMe introduce latencias de transferencia. Un predictor de lookahead permite solapar la transferencia con la ejecucion de capas anteriores, convirtiendo un cuello de botella de ancho de banda en un problema de prediccion con metricas medibles (recall, PR-AUC y cobertura de ventana especulativa).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `ShadowRecurDepthAttn` (GRU recurrente entre capas, atencion causal en eje de profundidad, tronco SwiGLU con modulacion FiLM, cabezas de scoring duales) |
-| Parametros totales | 112.576.864 (paquete glm53) y 56.289.792 (paquete qwen38) |
-| Parametros activos | No aplica (predictor denso, no MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Pesos del predictor en BF16; metadatos de calibracion por capa en FP32; no se documentan otras cuantizaciones |
-| Idiomas soportados | No disponible (no es un modelo linguistico) |
+| Arquitectura | `ShadowRecurDepthAttn`: encoder compartido con adaptadores LoRA por capa, GRU recurrente entre capas, atencion causal en el eje de profundidad (4 cabezas, d_attn=256), trunk SwiGLU con modulacion FiLM y cabezas de scoring duales (DMA y NVMe) |
+| Parametros totales | Entre 56,3 M y 115,9 M por subdirectorio (GLM-5.3: 112.576.864; Qwen3.8: 56.289.792; DeepSeek-V4.1: 96.643.712; DeepSeek-V4.1 TrellisMX: 115.920.334) |
+| Parametros activos | No aplica (no es un MoE; es un predictor auxiliar para modelos MoE) |
+| Longitud de contexto | No disponible (opera por capa sobre estados ocultos, no sobre secuencias de texto) |
+| Tipos de cuantizacion | Pesos en BF16; metadatos de calibracion en FP32; no se documentan cuantizaciones alternativas |
+| Idiomas soportados | No disponible (no procesa texto directamente) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`model.safetensors`, `knapsack.safetensors`) + JSON de configuracion y metricas |
+| Formato de pesos | safetensors (`model.safetensors`, `knapsack.safetensors`), mas `config.json`, `knapsack_profile.json` y `metrics.json` |
 
 ## Arquitectura y entrenamiento
 
-El predictor `ShadowRecurDepthAttn` se ejecuta en un stream CUDA auxiliar concurrentemente con la ejecucion de expertos enrutados de la capa `l`, y puntua expertos futuros en dos horizontes: prefetch DMA de RAM a VRAM en `l + k_dma` (con clamp a `l + 1` en la ultima capa fuente) y staging en caliente de NVMe a RAM en `l + k_nvme` cuando `l + k_nvme < L`. La arquitectura combina un encoder compartido de hidden states con adaptadores de bajo rango por capa (`lora_a`, `lora_b`) y embeddings de experto ponderados por routing; un estado recurrente GRU con Pre-RMSNorm compartido a lo largo de la profundidad MoE; atencion causal de cuatro cabezas (dimension 256, cabeza 64) sobre la secuencia de estados `[s_0, ..., s_l]`; y un tronco de cuatro bloques SwiGLU compartidos modulados por FiLM con escala y desplazamiento por capa, mas un bloque adicional para el horizonte NVMe.
+El predictor `ShadowRecurDepthAttn` se ejecuta en un stream CUDA auxiliar durante la ejecucion de los expertos enrutados de la capa `l`, y puntua expertos futuros en dos horizontes: prefetch DMA de RAM a VRAM (`l + k_dma`, con clamp a `l + 1` en la ultima capa fuente) y staging de NVMe a RAM (`l + k_nvme` cuando `l + k_nvme < L`). La entrada combina una proyeccion canonica compartida del estado oculto (`shared.p_in`, `[D, H]`), adaptadores LoRA de bajo rango por capa (`L{l}.lora_a`, `L{l}.lora_b`), y embeddings de experto ponderados por el enrutamiento (`L{l}.e_emb`, `[E, E_dim]`) proyectados mediante `shared.e_up`. Un GRU compartido con Pre-RMSNorm mantiene un estado recurrente `s_l` a lo largo de la profundidad MoE, y una atencion causal de cuatro cabezas (`d_attn=256`, dimension de cabeza 64) opera sobre `[s_0, ..., s_l]`.
 
-Las cabezas de scoring se obtienen plegando algebraicamente cabezas de destilacion de hidden states densos en matrices `q_dma` y `q_nvme` por capa, y se puntuan como residuos contra los pesos congelados del router objetivo (`gamma * h_l @ W_tgt^T + feat @ Q^T + b`). Las puntuaciones se convierten en margenes top-k relativos a la fila y se calibran con Platt (`L{l}.meta`) para el gating de probabilidad de union sobre tokens draft especulativos. Las Embed-Reshapers de capas tempranas (`embed_L0..L3`) son MLP residuales SiLU de dos capas en BF16 (rango 256) que predicen las capas MoE 0 a 3 inmediatamente tras el lookup de embeddings. Los horizontes configurados son `k_dma=1`, `k_nvme=4` para GLM-5.3 y `k_dma=2`, `k_nvme=4` para Qwen3.8; el router de GLM usa sigmoide con bias y el de Qwen softmax. No se documenta el volumen de datos de entrenamiento ni si hubo RLHF/DPO.
+El trunk compartido consta de cuatro bloques SwiGLU con Pre-RMSNorm modulados por tensores FiLM por capa (`L{l}.film_g`, `L{l}.film_b` de forma `[4, D]`), mas un bloque FiLM-SwiGLU adicional para el horizonte NVMe (`shared.nv.*`). Las cabezas de scoring destilan el router denso y se pliegan algebraicamente en matrices `L{l}.q_dma_w/b` y `L{l}.q_nvme_w/b`, que se puntuan como residuales frente a los pesos congelados del router objetivo (`gamma * h_l @ W_tgt^T + feat @ Q^T + b`). Las puntuaciones se convierten en margenes top-k relativos a la fila (`score - 0.5 * (s_(k) + s_(k+1))`) y se calibran con Platt (`L{l}.meta`) para el gating de probabilidad de union sobre tokens de draft especulativos. Ademas, los Embed-Reshapers de capas tempranas (`embed_L0..L3`) son MLPs residuales SiLU de dos capas (`R=256`) que predicen las capas MoE 0..3 inmediatamente despues del lookup de embeddings. No se documenta en la informacion disponible el volumen de datos de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO.
 
 ## Capacidades
 
-- Prediccion de activacion futura de expertos MoE en dos horizontes (DMA RAM-VRAM y staging NVMe-RAM).
-- Scoring calibrado con probabilidades de union para ventanas especulativas de 4 tokens draft.
-- Particionado knapsack no uniforme por capa para asignacion de slots de experto entre los tres niveles de memoria.
-- Perfil empirico de reutilizacion de expertos por capa (`knapsack_profile.json`) para despliegues con `--offload-predictor none` o `direct`.
-- Integracion con `ignition export` de la libreria `hyperflare` y ABI `AsyncTransfer` v1 de Helios.
-- Soporte de dos geometrias MoE concretas: GLM-5.3-Flash y Qwen3.8-Flash-Next.
-- No genera texto, no razona, no hace tool calling ni soporta agentes; es infraestructura de inferencia.
+- Prediccion de expertos futuros en dos horizontes (DMA RAM-VRAM y staging NVMe-RAM) para modelos MoE.
+- Scoring calibrado con margenes top-k y calibracion Platt para gating de union probabilistica.
+- Soporte de ventana especulativa de draft de 4 tokens (`W=4 Cov`) para cobertura de fallos de VRAM.
+- Particiones knapsack no uniformes por capa, con tablas de asignacion incluidas en los safetensors.
+- Perfiles de reutilizacion empirica de expertos (`knapsack_profile.json`) y metricas por capa (`metrics.json`).
+- Modo de despliegue alternativo: `--offload-predictor none` (solo demanda) o `--offload-predictor direct` (proyeccion directa con pesos cero).
+- Integracion con `hyperflare-recipes` y el ABI `AsyncTransfer` v1 de Helios.
+- No es un modelo generativo: no produce texto, codigo ni razonamiento; su salida son puntuaciones de probabilidad por experto.
 
 ## Casos de uso
 
-- Despliegue de GLM-5.3-Flash en una GPU consumer con VRAM insuficiente para todos los expertos: el predictor `glm53` prefetcha a VRAM los expertos de la capa `l+1` mientras se ejecuta la capa `l`, reduciendo misses de VRAM frente a la proyeccion directa del router (recall top-16 de 0,9245 frente a 0,8776 en el horizonte DMA).
-- Servicio de inferencia de Qwen3.8-Flash-Next con jerarquia VRAM/RAM/NVMe: el paquete `qwen38` eleva el recall top-16 de 0,6741 a 0,9153 en el horizonte DMA y de 0,6029 a 0,8811 en NVMe, lo que se traduce en menos transferencias fallidas por token.
-- Decodificacion especulativa con ventana de 4 tokens: el gating de union calibrado con Platt permite cubrir los expertos de varios tokens draft con un presupuesto de falsos positivos controlado (5 % o 10 %), util en pipelines de baja latencia.
-- Ajuste de la asignacion de memoria en nodos con NVMe rapido: las tablas knapsack no uniformes por capa permiten dimensionar cuantos slots de experto residen en VRAM, RAM y disco segun el perfil de reutilizacion medido.
-- Evaluacion comparativa de estrategias de offloading: los ficheros `metrics.json` y `knapsack_profile.json` permiten reproducir la comparacion entre predictor aprendido y proyeccion directa antes de comprometer un despliegue.
-- Investigacion sobre prefetching en MoE: el diseno recurrente en profundidad con atencion causal sobre estados de capa sirve como referencia para experimentos de prediccion de routing en otras geometrias.
+- Inferencia MoE en GPU consumer con offloading: cargar un MoE grande (por ejemplo, DeepSeek-V4.1-Flash con 40 capas x 384 expertos) manteniendo solo una fraccion de expertos en VRAM y usando el predictor para precargar los expertos que el router solicitara en las siguientes capas, reduciendo la latencia de transferencia PCIe.
+- Servidores con jerarquia VRAM/RAM/NVMe: emplear el horizonte `k_nvme=4` para preparar en RAM los expertos que se necesitaran cuatro capas mas adelante, evitando lecturas sincronas desde disco durante el decode.
+- Decodificacion especulativa en modelos MoE: usar la calibracion Platt y el gating de union para cubrir los fallos de VRAM de una ventana de draft de 4 tokens con una tasa de falsos positivos controlada (5% o 10%).
+- Ajuste de presupuesto de memoria por capa: aplicar las tablas knapsack no uniformes para asignar slots de VRAM de forma desigual segun la reutilizacion empirica de cada capa, en lugar de un reparto uniforme.
+- Evaluacion comparativa de estrategias de offloading: usar `metrics.json` y `knapsack_profile.json` para comparar el predictor aprendido frente a la proyeccion directa del router (`h_l @ W_tgt^T`) en trayectorias de decode autoregresivo retenidas.
+- Despliegue en modo demanda: cuando no se quiere coste de inferencia del predictor, usar `knapsack.safetensors` con `--offload-predictor none` para mantener las particiones y horizontes sin ejecutar la red neuronal.
+- Investigacion sobre prediccion de routing en MoE: reutilizar la arquitectura `ShadowRecurDepthAttn` (GRU de profundidad + atencion causal en el eje de capas + FiLM) como base para estudiar lookahead de enrutamiento en otros modelos MoE.
 
 ## Benchmarks y rendimiento
 
-Metricas de decodificacion autorregresiva held-out en BF16, comparando `ShadowRecurDepthAttn` con la proyeccion directa del router (`h_l @ W_tgt^T`). `W=4 Cov @ 5% / 10% FP` mide la cobertura de union de la ventana especulativa de 4 tokens con un 5 % y un 10 % de sobrecarga por falsos positivos.
+Metricas de decode autoregresivo retenido en BF16 exacto, comparando `ShadowRecurDepthAttn` frente a la proyeccion directa del router sin parametros (`h_l @ W_tgt^T`). `W=4 Cov @ 5% / 10% FP` mide la cobertura de union de fallos de VRAM en una ventana especulativa de 4 tokens con un 5% y un 10% de sobrecoste por falsos positivos.
 
-| Modelo y horizonte | Recall top-16 directo | Recall top-16 aprendido | PR-AUC de miss VRAM directo | PR-AUC de miss VRAM aprendido | Cobertura W=4 @ 5 % / 10 % FP directa | Cobertura W=4 @ 5 % / 10 % FP aprendida |
+| Modelo y horizonte | Recall top-16 directo | Recall top-16 aprendido | PR-AUC fallo VRAM directo | PR-AUC fallo VRAM aprendido | Cov W=4 @ 5% / 10% FP directo | Cov W=4 @ 5% / 10% FP aprendido |
 |---|---|---|---|---|---|---|
 | GLM-5.3 DMA (`k=1`, 41 capas) | 0,8776 | 0,9245 | 0,7597 | 0,8280 | 0,4183 / 0,5401 | 0,4974 / 0,6343 |
 | GLM-5.3 NVMe (`k=4`, 38 capas) | 0,6743 | 0,8155 | 0,4927 | 0,6654 | 0,2348 / 0,3147 | 0,3560 / 0,4683 |
 | Qwen3.8 DMA (`k=2`, 47 capas) | 0,6741 | 0,9153 | 0,5063 | 0,8326 | 0,2074 / 0,2803 | 0,4812 / 0,5891 |
-| Qwen3.8 NVMe (`k=4`, 44 capas) | 0,6029 | 0,8811 | 0,4208 | 0,7775 | 0,1669 / 0,2282 | 0,4257 / 0,5320 |
+| Qwen3.8 NVMe (`k=4`, 44 capas) | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-Rendimiento held-out de las Embed-Reshapers de capas tempranas (recall top-16 / PR-AUC de miss VRAM):
-
-| Capa | GLM-5.3 | Qwen3.8 |
-|---|---|---|
-| L00 | 0,6976 / 0,6165 | 0,8480 / 0,7200 |
-| L01 | 0,4667 / 0,3770 | 0,6613 / 0,4268 |
-| L02 | 0,3778 / 0,2322 | 0,6540 / 0,4711 |
-| L03 | 0,4828 / 0,3455 | 0,5329 / 0,2651 |
-
-No se publican datos de latencia ni throughput absolutos en la informacion disponible.
+Los datos de DeepSeek-V4.1-Flash y de la variante TrellisMX no aparecen completos en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM para los pesos del predictor: 214,8 MiB (glm53) y 107,5 MiB (qwen38) en BF16, adicionales a la VRAM del modelo base.
-- Se requiere una GPU CUDA capaz de ejecutar un stream auxiliar concurrente con el stream principal de inferencia; no se especifica compute capability minima.
-- El predictor se ejecuta en paralelo a la capa MoE, por lo que conviene reservar margen de SM y ancho de banda de memoria; no se documentan cifras de latencia anadida.
-- Almacenamiento: repo de 0,3 GB; el despliegue completo necesita ademas el snapshot del modelo base (GLM-5.3-Flash-NVFP4 o Qwen3.8-Flash-Next-NVFP4) y espacio NVMe para el nivel de staging.
-- Despliegue mediante la libreria `hyperflare` y el comando `ignition export`, con ABI `AsyncTransfer` v1 de Helios. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Modos alternativos sin predictor aprendido: `--offload-predictor none` (solo demanda, usando `knapsack.safetensors`) y `--offload-predictor direct` (proyeccion directa con pesos cero).
-- GPU recomendadas: no disponibles en la informacion proporcionada.
+- VRAM para el predictor: entre 107,5 y 221,2 MiB por checkpoint en BF16, segun el subdirectorio; es un coste adicional al de los expertos del modelo objetivo.
+- Espacio en disco del repo: 1,3 GB en total para los cuatro checkpoints y sus ficheros auxiliares.
+- GPU: el predictor se ejecuta en un stream CUDA auxiliar; se requiere una GPU NVIDIA con capacidad de streams concurrentes. No se especifican modelos concretos (A100, H100, RTX 4090) en la informacion disponible.
+- GPU consumer: el predictor en si cabe en cualquier GPU con mas de 250 MiB libres de VRAM; el limite real lo impone el modelo MoE objetivo y su presupuesto de offloading.
+- Despliegue: integrado en `hyperflare-recipes` con el ABI `AsyncTransfer` v1 de Helios; no se documentan soportes para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; las metricas publicadas son de calidad de prediccion (recall, PR-AUC, cobertura), no de velocidad de inferencia.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre predictores de offloading comparables de otros autores. La unica comparacion documentada es interna, frente a la proyeccion directa del router del propio modelo base:
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Hyperflare Offload Predictors | Predictor de enrutamiento para offloading MoE | 56,3 M - 115,9 M por checkpoint | No aplica | Recall top-16 hasta 0,9245 (GLM-5.3 DMA) | Apache 2.0 | Hugging Face, libreria `hyperflare` |
+| Proyeccion directa del router (`h_l @ W_tgt^T`) | Baseline sin parametros | 0 | No aplica | Recall top-16 hasta 0,8776 (GLM-5.3 DMA) | No aplica | Incluida como modo `--offload-predictor direct` |
+| No disponible | - | - | - | - | - | - |
 
-| Estrategia | Recall top-16 (GLM-5.3 DMA) | PR-AUC de miss VRAM (GLM-5.3 DMA) | Parametros aprendidos |
-|---|---|---|---|
-| Proyeccion directa del router | 0,8776 | 0,7597 | 0 |
-| `ShadowRecurDepthAttn` (glm53) | 0,9245 | 0,8280 | 112.576.864 |
-| Proyeccion directa del router | 0,6741 | 0,5063 | 0 |
-| `ShadowRecurDepthAttn` (qwen38) | 0,9153 | 0,8326 | 56.289.792 |
+No se han identificado en la informacion disponible otros predictores de offloading MoE comparables.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto ni responde a prompts; usarlo fuera de un pipeline `hyperflare` no tiene sentido.
-- Solo cubre dos geometrias MoE concretas (GLM-5.3-Flash y Qwen3.8-Flash-Next); no hay garantia de que los predictores funcionen con otras variantes o versiones de esos modelos.
-- Los resultados son de decodificacion autorregresiva held-out en BF16; el comportamiento con otros regimenes de cuantizacion del modelo base (por ejemplo NVFP4) no se documenta en las metricas.
-- El rendimiento de las Embed-Reshapers decae rapidamente con la profundidad (L01-L03 por debajo de 0,67 de recall top-16 en ambos modelos), por lo que la prediccion temprana es menos fiable.
-- Dependencia de la ABI `AsyncTransfer` v1 de Helios y de la libreria `hyperflare`; cambios de version pueden romper la compatibilidad.
-- Riesgo de falsos positivos en el prefetch: la cobertura se mide con presupuestos del 5 % y 10 % de sobrecarga, y valores superiores degradarian el ancho de banda efectivo.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base al que acompana cada predictor tiene su propia licencia, que debe verificarse por separado.
-- Sin descargas ni likes en el momento de la consulta y con fecha de creacion en diciembre de 2026; la madurez y el soporte de la comunidad son limitados.
-- No se documentan sesgos, idiomas ni riesgos de alucinacion porque el artefacto no procesa lenguaje de forma directa.
+- No es un modelo de lenguaje: no genera texto, codigo ni respuestas; solo puntua expertos para planificacion de transferencias.
+- Los predictores estan entrenados especificamente para la geometria MoE de cada modelo objetivo (numero de capas, expertos, dimension oculta y top-k); no son transferibles sin reentrenamiento a otras arquitecturas.
+- El rendimiento depende de la calibracion Platt y de los umbrales de falsos positivos; las metricas publicadas se limitan a trayectorias de decode autoregresivo retenidas y no cubren todos los regimenes de carga.
+- Los datos de benchmarks para DeepSeek-V4.1-Flash y la variante TrellisMX no estan completos en la informacion disponible.
+- No se documentan sesgos, idiomas soportados ni riesgos de alucinacion porque el componente no procesa contenido linguistico.
+- La licencia Apache 2.0 permite uso comercial, pero el despliegue real esta condicionado por las licencias de los modelos MoE objetivo (GLM-5.3-Flash, Qwen3.8-Flash-Next, DeepSeek-V4.1-Flash).
+- Requiere GPU NVIDIA con soporte de streams CUDA concurrentes y el runtime `hyperflare-recipes` con el ABI `AsyncTransfer` v1; no hay soporte documentado para backends alternativos.
+- El repo tiene 0 descargas y 4 likes en el momento de la consulta, lo que indica un componente muy reciente y con poca validacion externa.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/local-inference-lab/hyperflare-offload-predictors
-- Modelo base GLM-5.3-Flash-NVFP4: https://huggingface.co/lukealonso/GLM-5.3-Flash-NVFP4
-- Modelo base Qwen3.8-Flash-Next-NVFP4: https://huggingface.co/local-inference-lab/Qwen3.8-Flash-Next-NVFP4
-- Paper, blog, repositorio de codigo y demos: no disponibles en la informacion proporcionada.
+- Hugging Face: https://huggingface.co/local-inference-lab/hyperflare-offload-predictors
+- Modelo objetivo GLM-5.3-Flash: https://huggingface.co/lukealonso/GLM-5.3-Flash-NVFP4
+- Modelo objetivo Qwen3.8-Flash-Next: https://huggingface.co/local-inference-lab/Qwen3.8-Flash-Next-NVFP4
+- Modelo objetivo DeepSeek-V4.1-Flash: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
+- Variante TrellisMX 2.35 bpw: https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1017-TrellisMX-2.35bpw-Offload-FLARE

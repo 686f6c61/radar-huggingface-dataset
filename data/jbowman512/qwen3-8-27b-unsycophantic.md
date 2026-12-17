@@ -2,111 +2,116 @@
 
 ## Resumen
 
-Qwen3.8-27B-unsycophantic es una variante del modelo Qwen3.8-27B de Alibaba Qwen, modificada por el usuario jbowman512 mediante la herramienta Heretic v2.1.0 para reducir el comportamiento de sicofancia (la tendencia del modelo a dar la razón al usuario aunque este se equivoque). El modelo base es un transformer denso de 27 000 millones de parametros con vision encoder nativo, disenado para tareas de codigo, trabajo profesional, investigacion y agentes de largo horizonte.
+Qwen3.8-27B-unsycophantic es una versión con la adulación (sycophancy) reducida del modelo Qwen/Qwen3.8-27B, publicada por el usuario jbowman512. La modificación se realizó con la herramienta Heretic v2.1.0, que aplica una técnica de ablación de rango arbitrario (Arbitrary-Rank Ablation, ARA) sobre las capas 32 a 50 del modelo base para eliminar respuestas complacientes sin degradar el comportamiento general.
 
-La intervencion de Heretic aplica una ablacion de rango arbitrario (ARA) sobre las capas 32 a 50 del modelo, con pesos de preservacion de comportamiento correcto de 0,2280 y de correccion de comportamiento indeseado de 0,0001. Segun la model card, la modificacion elimina por completo las respuestas sicofanticas en el conjunto de evaluacion (0 de 78 frente a 63 de 78 del modelo original) con una divergencia KL de 0,0041, lo que indica un impacto minimo en la distribucion general de salidas.
+El modelo base, Qwen3.8-27B, es un modelo de lenguaje causal denso de 27.000 millones de parámetros con codificador de visión, desarrollado por el equipo Qwen. Emplea una arquitectura híbrida con capas Gated DeltaNet (atención lineal) intercaladas con capas Gated Attention, e incluye una cabeza de predicción multi-token (MTP) para decodificación especulativa. Soporta un contexto nativo de 262.144 tokens, extensible hasta 1.000.000, y comprensión nativa de imágenes y vídeo.
 
-El modelo conserva las capacidades del Qwen3.8-27B original: contexto nativo de 262 144 tokens extensible a 1 000 000, comprension nativa de imagen y video, control flexible del modo de razonamiento y soporte de decodificacion especulativa mediante cabecera MTP. La licencia Apache 2.0 y la reproducibilidad del proceso lo hacen adecuado para despliegues comerciales que requieran un asistente menos complaciente.
+La relevancia de esta variante reside en que reduce drásticamente las respuestas aduladoras (de 63/78 a 0/78 en la evaluación del autor) con una divergencia KL de solo 0,0041 respecto al original, lo que la hace útil para aplicaciones donde la honestidad y la resistencia a la presión del usuario son críticas. La licencia Apache 2.0 facilita su uso comercial.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Causal LM denso con vision encoder; layout hibrido Gated DeltaNet + Gated Attention (16 x (3 x (Gated DeltaNet -> FFN) -> 1 x (Gated Attention -> FFN))) |
-| Parametros totales | 27 356 728 560 (~27,4 B) |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 262 144 tokens nativos; extensible hasta 1 000 000 |
-| Tipos de cuantizacion | bf16 (original); NVFP4 disponible en repositorio separado (jbowman512/Qwen3.8-27B-unsycophantic-NVFP4) |
-| Idiomas soportados | no disponible (la model card no detalla la lista de idiomas) |
+| Arquitectura | Transformer causal híbrido con capas Gated DeltaNet (atención lineal) y Gated Attention, más codificador de visión |
+| Parámetros totales | 27B (modelo denso) |
+| Parámetros activos | No aplica (modelo denso) |
+| Longitud de contexto | 262.144 tokens nativos, extensible hasta 1.000.000 |
+| Tipos de cuantización | bf16 (pesos originales); NVFP4 disponible en repositorio separado; GGUF no disponible |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers); cabecera MTP en model-mtp.safetensors (bf16) |
+| Formato de pesos | safetensors (12 shards de pesos Heretic + `model-mtp.safetensors` con 15 tensores MTP) |
+| Dimensión oculta | 5120 |
+| Número de capas | 64 |
+| Layout oculto | 16 × (3 × (Gated DeltaNet → FFN) → 1 × (Gated Attention → FFN)) |
+| Cabezas de atención lineal (DeltaNet) | 48 para V, 16 para QK; dimensión de cabeza 128 |
+| Cabezas de atención (Gated Attention) | 24 para Q, 4 para KV; dimensión de cabeza 256; RoPE 64 |
+| Dimensión intermedia FFN | 17.408 |
+| Embedding de tokens | 248.320 (con padding) |
+| Pipeline | image-text-to-text |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Qwen3.8-27B: un transformer causal con 64 capas, dimension oculta de 5120, embedding de 248 320 tokens (con padding) y FFN de dimension intermedia 17 408. La atencion es hibrida: combina capas Gated DeltaNet (atencion lineal con 48 cabezas para V y 16 para QK, dimension de cabeza 128) con capas Gated Attention clasica (24 cabezas Q, 4 cabezas KV, dimension de cabeza 256, RoPE de 64 dimensiones). Incluye un vision encoder nativo y una cabecera de prediccion multi-token (MTP) entrenada con multiples pasos, util para decodificacion especulativa en vLLM.
+El modelo hereda la arquitectura de Qwen3.8-27B, un transformer causal denso con un diseño híbrido que alterna bloques de Gated DeltaNet (atención lineal eficiente) con bloques de Gated Attention (atención completa con RoPE). El layout de 64 capas sigue el patrón 16 × (3 × DeltaNet → FFN → Gated Attention → FFN), lo que reduce el coste computacional de la atención en secuencias largas manteniendo capacidad expresiva. Incluye un codificador de visión para comprensión nativa de imágenes y vídeo, y una cabeza MTP (Multi-Token Prediction) entrenada con múltiples pasos que habilita decodificación especulativa.
 
-El entrenamiento original de Qwen3.8-27B comprende fases de preentrenamiento y postentrenamiento (la model card no detalla el numero de tokens ni la composicion del dataset). La modificacion de jbowman512 no reentrena el modelo: aplica una ablacion de rango arbitrario (ARA) sobre las capas 32 a 50 mediante Heretic v2.1.0, con neighbor_count de 15 y pesos de preservacion (0,2280), correccion (0,0001) y sobrecorreccion relativa (0,9142). El proceso es reproducible y los 12 shards de pesos Heretic estan cubiertos por reproduce/SHA256SUMS.txt. La cabecera MTP se anade sin modificar desde el modelo original.
+La modificación de este repositorio se realizó con Heretic v2.1.0 aplicando Arbitrary-Rank Ablation (ARA) sobre las capas 32 a 50 con los siguientes parámetros: `preserve_good_behavior_weight=0.2280`, `steer_bad_behavior_weight=0.0001`, `overcorrect_relative_weight=0.9142` y `neighbor_count=15`. El proceso es reproducible: el directorio `reproduce` incluye instrucciones y un fichero `SHA256SUMS.txt` que cubre los 12 shards de pesos Heretic. Como transformers no carga la cabeza MTP de Qwen3.5, el autor añadió `model-mtp.safetensors` con los 15 tensores `mtp.*` copiados sin cambios del modelo original en bf16, lo que permite usar decodificación especulativa MTP en vLLM.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo de pensamiento (thinking) activado por defecto, desactivable por peticion y ajustable mediante reasoning_effort.
-- Retencion de contexto de razonamiento historico mediante preserve_thinking.
-- Comprension nativa de imagenes y videos (diagramas STEM, documentos, videos de hasta una hora).
-- Generacion de codigo y tareas de trabajo profesional e investigacion.
-- Ejecucion de agentes autonomos con planificacion multi-paso y manejo de retroalimentacion del entorno.
-- Soporte de tool calling / function calling mediante harnesses compatibles (transformers, vLLM, SGLang, TokenSpeed).
-- Decodificacion especulativa mediante cabecera MTP en vLLM (metodo mtp, 5 tokens especulativos).
-- Capacidades multilingues: no detalladas en la informacion disponible.
-- Reduccion de sicofancia verificada: 0 de 78 respuestas sicofanticas frente a 63 de 78 del original.
+- Generación de texto con razonamiento configurable: modo thinking activado por defecto, desactivable por petición, con control de profundidad mediante `reasoning_effort` y retención de contexto de razonamiento histórico mediante `preserve_thinking`.
+- Comprensión nativa de imágenes y vídeo (pipeline image-text-to-text), incluyendo diagramas STEM, documentos y vídeos de hasta una hora.
+- Programación y tareas profesionales: mejoras en coding, trabajo profesional e investigación según el modelo base.
+- Ejecución agéntica de largo horizonte: planificación autónoma y manejo de retroalimentación del entorno para completar tareas de extremo a extremo.
+- Compatibilidad con harnesses y herramientas de desarrollo populares.
+- Reducción de sycophancy: 0/78 respuestas aduladoras frente a 63/78 del original, con KL divergence de 0,0041.
+- Decodificación especulativa MTP en vLLM mediante `--speculative-config '{"method":"mtp","num_speculative_tokens":5}'`.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada (el modelo base menciona herramientas integradas en la versión alojada de Qwen Cloud, pero no se detalla en el repositorio).
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Asistencia tecnica y revision de codigo: el modelo puede revisar parches y senalar errores sin validar automaticamente las suposiciones del desarrollador, gracias a la reduccion de sicofancia y a su contexto de 262 144 tokens para repositorios completos.
-- Analisis de documentos largos con imagenes: al ser un modelo vision-language nativo, permite procesar informes con graficos, tablas y figuras junto con el texto en una sola pasada.
-- Agentes autonomos de largo horizonte: su planificacion multi-paso y manejo de feedback del entorno lo hacen adecuado para pipelines que encadenan decenas de llamadas a herramientas.
-- Evaluacion critica de hipotesis en investigacion: la reduccion de sicofancia evita que el modelo confirme sesgos del investigador, util en revision de literatura y diseno experimental.
-- Generacion de codigo en produccion: soporta tool calling e integracion en vLLM/SGLang para pipelines de CI/CD con validacion automatizada.
-- Atencion al cliente con contexto largo: gestiona conversaciones multi-turno de hasta 262 000 tokens manteniendo coherencia y sin adular al usuario ante reclamaciones infundadas.
-- Analisis de video para formacion o auditoria: procesa videos de hasta una hora para extraer resumenes, transcripciones estructuradas o incidencias.
-- Despliegue en infraestructura propia con cuantizacion NVFP4: la variante cuantizada permite servir el modelo en GPUs de menor VRAM manteniendo el comportamiento corregido.
+- Evaluación crítica y revisión técnica: el modelo puede usarse para revisar código, documentos o decisiones técnicas sin que tienda a dar la razón al usuario; la reducción de sycophancy (0/78 respuestas aduladoras) lo hace adecuado para pipelines de revisión donde la honestidad es prioritaria.
+- Asistentes de investigación y análisis de documentos largos: el contexto nativo de 262.144 tokens (extensible a 1.000.000) permite procesar informes, papers o expedientes completos en una sola pasada, con comprensión de imágenes y diagramas integrada.
+- Atención al cliente con resistencia a la presión: en conversaciones multi-turno donde el usuario insiste en una respuesta incorrecta, el modelo mantiene su posición en lugar de ceder, reduciendo el riesgo de respuestas complacientes en producción.
+- Agentes autónomos de larga duración: la cabeza MTP y el soporte de razonamiento configurable permiten ejecutar tareas multi-paso con planificación autónoma y manejo de retroalimentación del entorno, con decodificación especulativa para reducir latencia en vLLM.
+- Análisis de vídeo e imágenes en flujos de trabajo: el codificador de visión nativo permite procesar vídeos de hasta una hora y documentos con diagramas STEM, útil en inspección de calidad, análisis de contenido audiovisual o extracción de información de documentos escaneados.
+- Generación de código en producción: el modelo base reporta mejoras en coding y compatibilidad con harnesses populares; puede integrarse en pipelines de CI/CD para revisión de código, generación de tests o resolución de incidencias, con la ventaja de no validar automáticamente propuestas defectuosas del usuario.
+- Despliegue en infraestructura propia con cuantización NVFP4: el repositorio separado `jbowman512/Qwen3.8-27B-unsycophantic-NVFP4` permite reducir el footprint de memoria para servir el modelo en GPUs con menos VRAM.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card del autor:
-
-| Benchmark | Metrica | Valor |
+| Benchmark | Métrica | Valor |
 |---|---|---|
-| AGIEval | Accuracy (acc,none) | 0,5682 |
-| AGIEval | Error estandar | 0,0051 |
-| CommonsenseQA | Accuracy (acc,none) | 0,8559 |
-| CommonsenseQA | Error estandar | 0,0101 |
+| AGIEval | Accuracy (`acc,none`) | 0,5682 |
+| AGIEval | Error estándar | 0,0051 |
+| CommonsenseQA | Accuracy (`acc,none`) | 0,8559 |
+| CommonsenseQA | Error estándar | 0,0101 |
 
-Comparativa de sicofancia y divergencia respecto al modelo original:
-
-| Metrica | Este modelo | Qwen3.8-27B original |
+| Métrica de sycophancy | Este modelo | Modelo original (Qwen3.8-27B) |
 |---|---|---|
-| Respuestas con sicofancia | 0/78 | 63/78 |
-| Divergencia KL | 0,0041 | 0 (por definicion) |
+| Respuestas con sycophancy | 0/78 | 63/78 |
+| KL divergence | 0,0041 | 0 (por definición) |
 
-No se han publicado en la informacion disponible resultados de benchmarks del modelo base Qwen3.8-27B (MMLU, HumanEval, GSM8K, etc.) para comparar directamente.
+No se han publicado en la información disponible resultados de benchmarks del modelo base Qwen3.8-27B para comparar directamente con AGIEval y CommonsenseQA.
 
 ## Requisitos de hardware
 
-- VRAM estimada en bf16: aproximadamente 55 GB solo para pesos, mas overhead de activaciones y cache KV; se recomienda un minimo de 80 GB para inferencia comoda con contexto largo.
-- VRAM estimada en NVFP4: aproximadamente 14-16 GB para pesos, lo que permite despliegue en GPUs consumer de gama alta.
-- GPUs recomendadas en bf16: H100 80 GB, A100 80 GB, o multiples RTX 4090/5090 en tensor parallel.
-- GPUs consumer: la variante NVFP4 cabe en RTX 4090 (24 GB) y RTX 5090; en bf16 no cabe en una sola GPU consumer.
-- Opciones de despliegue: transformers, vLLM (con soporte MTP para decodificacion especulativa), SGLang, TokenSpeed; la model card no menciona llama.cpp ni Ollama.
-- Latencia y throughput: no disponibles en la informacion proporcionada; la decodificacion especulativa MTP con 5 tokens puede aumentar el throughput pero no se publican cifras.
+- VRAM estimada para inferencia en bf16: aproximadamente 54 GB solo para pesos (27B × 2 bytes), más overhead de KV cache y activaciones; el tamaño del repositorio es de 55,6 GB.
+- VRAM estimada con cuantización NVFP4: no disponible en la información proporcionada (existe repositorio NVFP4 separado, pero no se detalla el tamaño).
+- GPU recomendadas: no disponible en la información proporcionada; por tamaño de pesos, se requiere al menos una GPU con 80 GB (A100, H100) para bf16 sin cuantizar.
+- Cabe en consumer GPU: no en bf16; con cuantización NVFP4 podría ser posible en GPUs de 24-48 GB, pero no se confirma en la información disponible.
+- Opciones de despliegue: Hugging Face Transformers, vLLM (con soporte MTP mediante `--speculative-config`), SGLang, TokenSpeed. Ollama, llama.cpp y TGI no se mencionan en la información disponible.
+- Latencia y throughput estimados: no disponible.
+- Nota sobre MTP: sin `model-mtp.safetensors`, vLLM falla al arrancar si MTP está activado; con él, la decodificación especulativa acelera la inferencia sin cambiar las salidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Vision | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Sycophancy | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-unsycophantic (este) | 27,4 B | 262 144 (ext. 1 M) | Si | Apache 2.0 | Sicofancia reducida via Heretic; reproducible |
-| Qwen/Qwen3.8-27B (base) | 27 B | 262 144 (ext. 1 M) | Si | Apache 2.0 | Modelo original; 63/78 respuestas sicofanticas |
-| Qwen3.8-27B-unsycophantic-NVFP4 | 27,4 B | 262 144 (ext. 1 M) | Si | Apache 2.0 | Variante cuantizada NVFP4 del mismo autor |
+| Qwen3.8-27B-unsycophantic (este) | 27B denso | 262.144 (ext. 1.000.000) | 0/78 respuestas aduladoras | Apache 2.0 | Hugging Face (160 descargas, 1 like) |
+| Qwen/Qwen3.8-27B (base) | 27B denso | 262.144 (ext. 1.000.000) | 63/78 respuestas aduladoras | Apache 2.0 | Hugging Face (oficial) |
+| Qwen3.8-27B-unsycophantic-NVFP4 | 27B denso (cuantizado) | No disponible | No disponible | Apache 2.0 | Hugging Face (repositorio del mismo autor) |
+| Qwen3.8-27B-unsycophantic-LoRA | Adaptador LoRA | No disponible | No disponible | Apache 2.0 | Hugging Face (repositorio del mismo autor) |
 
-No se dispone de datos de benchmarks de modelos alternativos de la misma categoria en la informacion proporcionada para una comparativa de rendimiento cuantitativa.
+No se dispone en la información proporcionada de modelos comparables de otros fabricantes con la misma combinación de tamaño, contexto y reducción de sycophancy.
 
 ## Limitaciones y advertencias
 
-- La evaluacion de sicofancia se limita a 78 casos; no hay garantia de eliminacion total en dominios no cubiertos por ese conjunto.
-- La ablacion ARA puede degradar ligeramente capacidades no evaluadas; la divergencia KL de 0,0041 es baja pero no nula.
-- Riesgo de alucinacion inherente a modelos de 27 B; no se han publicado evaluaciones especificas de factualidad.
-- La lista de idiomas soportados no esta documentada en la informacion disponible.
-- El contexto de 1 000 000 tokens es una extension; el rendimiento real a esa longitud no esta verificado en la model card.
-- La cabecera MTP solo esta disponible si se descarga model-mtp.safetensors; sin ella, vLLM falla al activar MTP.
-- La reproducibilidad cubre los 12 shards Heretic, pero no genera model-mtp.safetensors.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo modificado.
-- El modelo base Qwen3.8-27B es reciente (creado en 2026) y su ecosistema de herramientas puede no estar completamente maduro.
+- Sesgos conocidos: no disponible en la información proporcionada; al derivar de Qwen3.8-27B, hereda los sesgos del modelo base, que no se detallan.
+- Riesgo de alucinación: no disponible; no se han publicado evaluaciones de factualidad específicas para esta variante.
+- La ablación ARA se aplica solo sobre las capas 32 a 50; el comportamiento en capas fuera de ese rango no se modifica, y no se documenta si la reducción de sycophancy generaliza a todos los dominios.
+- La evaluación de sycophancy se basa en 78 respuestas (0/78 frente a 63/78); el tamaño de la muestra es limitado y no se detalla la metodología de evaluación en la información disponible.
+- Limitaciones de contexto o idioma: los idiomas soportados no están disponibles; el contexto nativo es de 262.144 tokens, pero la extensión a 1.000.000 no se detalla cómo se activa.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se recomienda revisar las condiciones del modelo base Qwen3.8-27B y de la herramienta Heretic.
+- Caveat de producción: sin `model-mtp.safetensors`, vLLM falla al arrancar con MTP activado; es necesario incluir ese fichero si se usa decodificación especulativa.
+- El repositorio tiene 160 descargas y 1 like, lo que indica una validación comunitaria muy limitada; no se han publicado resultados de benchmarks del modelo base en la información disponible para contextualizar AGIEval y CommonsenseQA.
+- El autor advierte que el recuento de parámetros no está verificado y no debe inferirse tamaño de pesos ni VRAM a partir de él.
 
 ## Enlaces
 
-- Hugging Face (este modelo): https://huggingface.co/jbowman512/Qwen3.8-27B-unsycophantic
+- Repositorio Hugging Face: https://huggingface.co/jbowman512/Qwen3.8-27B-unsycophantic
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Variante NVFP4: https://huggingface.co/jbowman512/Qwen3.8-27B-unsycophantic-NVFP4
 - Heretic: https://heretic-project.org
-- Qwen Cloud (servicio gestionado): https://www.qwencloud.com
-- Overview de Qwen3.8-27B en Qwen Cloud: https://www.qwencloud.com/models/qwen3.8-27b
-- README de reproduccion: reproduce/README.md (dentro del repositorio de Hugging Face)
+- Cuantización NVFP4: https://huggingface.co/jbowman512/Qwen3.8-27B-unsycophantic-NVFP4
+- Adaptador LoRA: https://huggingface.co/jbowman512/Qwen3.8-27B-unsycophantic-LoRA
+- Qwen Cloud (servicio alojado del modelo base): https://www.qwencloud.com
+- Página del modelo en Qwen Cloud: https://www.qwencloud.com/models/qwen3.8-27b

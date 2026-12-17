@@ -2,101 +2,98 @@
 
 ## Resumen
 
-DeepSeek-R1-Distill-Qwen-32B-NVFP4 es una version cuantizada en formato NVFP4 del modelo deepseek-ai/DeepSeek-R1-Distill-Qwen-32B, publicada por Xylolabs. Se trata de un checkpoint de pesos de 20,670 GB distribuidos en 5 shards, generado con ModelOpt bajo el esquema W4A16_NVFP4, que mantiene en BF16 las capas `embed_tokens`, `lm_head` y las layer norms. El modelo base es un destilado de razonamiento de DeepSeek-R1 sobre la arquitectura Qwen2.5 de 32B parametros.
+DeepSeek-R1-Distill-Qwen-32B-NVFP4 es una version cuantizada en formato NVFP4 (4 bits con escalado de bloque) del modelo DeepSeek-R1-Distill-Qwen-32B, publicada por Xylolabs mediante la herramienta ModelOpt de NVIDIA. El modelo base es un transformer denso de 32.000 millones de parametros derivado de Qwen2.5-32B, destilado a partir de DeepSeek-R1 para tareas de razonamiento, y esta orientado a generacion de texto conversacional con modo de razonamiento extendido (etiquetas think).
 
-El objetivo de esta publicacion es ofrecer una version de 4 bits (NVFP4) del destilado de razonamiento con una perdida de fidelidad medida muy baja respecto a BF16, lo que permite desplegar un modelo de razonamiento de 32B en hardware con soporte para FP4 de NVIDIA. La model card reporta divergencia KL y acuerdo top-1 frente al modelo original en tres conjuntos de evaluacion.
+La cuantizacion W4A16_NVFP4 reduce el peso del checkpoint a 20,670 GB en cinco shards, manteniendo en BF16 las capas `embed_tokens`, `lm_head` y las layer norms. Segun las mediciones del autor en NVIDIA H200, la perdida de calidad frente al modelo BF16 es muy baja: KL de 0,021780 en WikiText-2 y 0,011824 en texto held-out, con una tasa de acuerdo top-1 superior al 93 % en los tres conjuntos evaluados.
 
-La relevancia actual radica en la eficiencia de despliegue: reduce el espacio de pesos a aproximadamente 20,7 GB y esta orientado a GPUs NVIDIA con aceleracion FP4 (arquitectura Blackwell, como H200 en las mediciones reportadas). La licencia es MIT y se hereda del modelo base, lo que facilita su uso comercial.
+Es relevante ahora porque permite ejecutar un modelo de razonamiento de 32B en GPUs con soporte nativo de FP4 (arquitectura Blackwell), reduciendo el consumo de memoria y aumentando el throughput respecto al BF16 sin una degradacion apreciable de la calidad. La licencia MIT del repositorio facilita su uso comercial, aunque el modelo base tiene su propia licencia que debe verificarse.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen2, base Qwen2.5-32B) |
-| Parametros totales | no disponible (recuento sin verificar; no inferir tamano de pesos) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | NVFP4 con esquema W4A16 (pesos 4 bits, activaciones 16 bits); `embed_tokens`, `lm_head` y layer norms en BF16 |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | safetensors (5 shards, 20,670 GB); libreria transformers |
+| Arquitectura | Transformer denso (Qwen2, base Qwen2.5-32B) |
+| Parametros totales | 32B (modelo base; recuento sin verificar en el repo cuantizado) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | NVFP4 W4A16 (pesos FP4, activaciones BF16), ModelOpt |
+| Idiomas soportados | No disponible en la informacion proporcionada |
+| Licencia | MIT (repositorio); licencia del modelo base sujeta a verificacion |
+| Formato de pesos | safetensors (5 shards, 20,670 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un destilado de DeepSeek-R1 sobre Qwen2.5-32B, es decir, un transformer decoder-only denso de la familia Qwen2, entrenado por DeepSeek mediante destilacion de las capacidades de razonamiento del modelo R1. Esta version de Xylolabs no reentrena el modelo, sino que aplica cuantizacion post-entrenamiento con ModelOpt en el esquema W4A16_NVFP4, dejando en BF16 las capas sensibles (`embed_tokens`, `lm_head` y layer norms) para preservar la fidelidad de la salida.
+El modelo es una cuantizacion del checkpoint `deepseek-ai/DeepSeek-R1-Distill-Qwen-32B` (revision `711ad2ea6a`). El modelo base es un transformer denso de tipo Qwen2 con 32B de parametros, obtenido por DeepSeek mediante destilacion de capacidades de razonamiento desde DeepSeek-R1 sobre la arquitectura Qwen2.5-32B. No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO.
 
-La model card no detalla el dataset de entrenamiento original, el numero de tokens ni si hubo RLHF o DPO en el modelo base; esa informacion debe consultarse en la model card upstream de deepseek-ai/DeepSeek-R1-Distill-Qwen-32B. La innovacion tecnica de esta publicacion es la cuantizacion NVFP4 con verificacion de precision: se reportan metricas de divergencia KL y acuerdo top-1 frente a BF16 en tres conjuntos (WikiText-2, chat y texto held-out), con un "answer check" de 17/40 frente a 19/40 en BF16 y cero regresiones.
+La innovacion tecnica principal de esta ficha es la cuantizacion NVFP4 realizada con ModelOpt de NVIDIA en modo W4A16: los pesos de las capas lineales se almacenan en FP4 con escalado de bloque, mientras que `embed_tokens`, `lm_head` y las layer norms permanecen en BF16 para preservar la precision en las capas mas sensibles. El autor reporta mediciones de divergencia KL y acuerdo top-1 frente al modelo BF16 en WikiText-2, chat y texto held-out, con valores de KL entre 0,011824 y 0,021780 y acuerdo top-1 entre 93,84 % y 95,94 %. En una prueba de respuesta ("Answer check") el modelo cuantizado obtiene 17/40 frente a 19/40 del BF16, lo que indica una ligera perdida en tareas de exactitud estricta.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso, heredadas del destilado de DeepSeek-R1 (modo de razonamiento con etiquetas think en el modelo base).
-- Resolucion de problemas matematicos y tareas de codigo, segun las capacidades del modelo base.
-- Conversacion multi-turno (pipeline text-generation, tag conversational).
-- Compatible con text-generation-inference y con endpoints compatibles.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Vision y audio: no disponibles (modelo solo de texto).
+- Generacion de texto conversacional multi-turno en ingles y otros idiomas (idiomas no detallados en la informacion disponible).
+- Razonamiento extendido mediante modo de pensamiento con etiquetas think, heredado de DeepSeek-R1.
+- Razonamiento matematico y resolucion de problemas paso a paso.
+- Generacion y comprension de codigo, con soporte de razonamiento previo a la respuesta.
+- Capacidad de seguir instrucciones y mantener conversaciones con historial.
+- No se documenta en la informacion proporcionada soporte explicito de tool calling, function calling, agentes o vision.
 
 ## Casos de uso
 
-- Razonamiento matematico asistido: el modelo puede resolver problemas paso a paso en entornos educativos o de analisis, aprovechando el modo de razonamiento heredado de R1.
-- Generacion y revision de codigo: util en pipelines de desarrollo para explicar, completar o depurar fragmentos, con la ventaja de un checkpoint de 20,7 GB que cabe en GPUs con FP4.
-- Despliegue en produccion con TGI: al ser compatible con text-generation-inference y endpoints, puede servirse como API de generacion de texto en infraestructura NVIDIA Blackwell.
-- Analisis y sintesis de documentos tecnicos: conversaciones multi-turno sobre texto largo, sujeto a la ventana de contexto del modelo base (no confirmada aqui).
-- Evaluacion comparativa de cuantizacion: sirve como referencia para medir el impacto de NVFP4 frente a BF16 en tareas de razonamiento, gracias a las metricas KL y top-1 publicadas.
-- Prototipado de asistentes conversacionales: al ser un modelo denso de 32B con licencia MIT, es adecuado para experimentacion interna y despliegues comerciales sin restricciones de licencia.
+- Asistente de razonamiento tecnico: el modelo puede resolver problemas de matematicas, logica y analisis paso a paso gracias a su modo de razonamiento con etiquetas think, adecuado para entornos donde se requiere una cadena de pensamiento explicita antes de la respuesta final.
+- Generacion de codigo asistida: puede integrarse en editores o pipelines de revision para explicar codigo, proponer correcciones y razonar sobre errores, aprovechando su entrenamiento en tareas de programacion.
+- Despliegue en GPUs Blackwell con memoria limitada: al ocupar 20,670 GB en NVFP4, cabe en una unica GPU con soporte FP4 (por ejemplo, B200 o RTX 5090) donde el BF16 de 32B no cabria con margen para el contexto.
+- Servicio de chat de alta concurrencia: la reduccion de memoria y el mayor throughput de FP4 permiten servir mas peticiones simultaneas por GPU que la version BF16, util para APIs de generacion de texto.
+- Evaluacion y prototipado de modelos de razonamiento: investigadores que necesitan comparar el comportamiento de DeepSeek-R1-Distill-Qwen-32B en un entorno de bajo coste de memoria pueden usar esta version cuantizada como aproximacion fiel al BF16.
+- Generacion de documentacion tecnica y resumenes: el modelo puede redactar explicaciones y resumenes de contenido tecnico en conversaciones multi-turno, con la ventaja de su ventana de contexto (no detallada en la informacion disponible).
+- Fine-tuning ligero o adaptacion con LoRA: al ser compatible con `transformers` y estar en safetensors, puede cargarse en frameworks de entrenamiento para adaptaciones especificas, aunque la cuantizacion FP4 limita el entrenamiento directo de los pesos base.
 
 ## Benchmarks y rendimiento
 
-La model card reporta metricas de fidelidad de cuantizacion frente a BF16 medidas en NVIDIA H200 (PyTorch, transformers 5.27.0, W4A16):
+El autor publica metricas de fidelidad de la cuantizacion frente al modelo BF16, medidas en NVIDIA H200 con PyTorch y `transformers 5.27.0` en modo W4A16:
 
-| Metrica | Xylolabs NVFP4 | BF16 (referencia) |
-|---|---:|---:|
-| Tamano | 20,670 GB | no disponible |
-| WikiText-2 KL | 0,021780 | 0 (referencia) |
-| WikiText-2 top-1 | 93,84% | 100% (referencia) |
-| Chat KL | 0,013920 | 0 (referencia) |
-| Chat top-1 | 95,94% | 100% (referencia) |
-| Held-out KL | 0,011824 | 0 (referencia) |
-| Held-out top-1 | 95,79% | 100% (referencia) |
-| Answer check | 17/40 | 19/40 (0 regresiones, 2 casi empates) |
+| Conjunto | Metrica | Xylolabs NVFP4 | BF16 |
+|---|---|---|---|
+| WikiText-2 | KL | 0,021780 | referencia |
+| WikiText-2 | Top-1 | 93,84 % | referencia |
+| Chat | KL | 0,013920 | referencia |
+| Chat | Top-1 | 95,94 % | referencia |
+| Held-out | KL | 0,011824 | referencia |
+| Held-out | Top-1 | 95,79 % | referencia |
+| Answer check | Aciertos | 17/40 | 19/40 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado en la informacion disponible resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) para esta version cuantizada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint ocupa 20,670 GB en pesos; se requiere hardware con soporte NVFP4 (arquitectura NVIDIA Blackwell) para aprovechar el formato. La VRAM total depende del backend y del contexto, no disponible en la informacion.
-- GPU recomendadas: NVIDIA H200 (usada en las mediciones de la model card) y otras GPUs Blackwell con aceleracion FP4.
-- Cabe en GPU consumer: no disponible; el formato NVFP4 requiere soporte de hardware especifico, por lo que GPUs consumer sin FP4 no son adecuadas sin conversion.
-- Opciones de despliegue: transformers, text-generation-inference (TGI) y endpoints compatibles.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 20,670 GB solo para pesos en NVFP4; con cache KV y overhead de ejecucion, se recomienda al menos 24 GB en GPUs con soporte FP4 nativo.
+- GPU recomendadas: NVIDIA Blackwell (B200, GB200, RTX 5090) por el soporte nativo de FP4; en H200 el autor realizo las mediciones en modo W4A16, por lo que es ejecutable pero sin las ventajas de rendimiento de FP4 nativo.
+- Cabe en GPU consumer: si, en RTX 5090 (32 GB) con soporte FP4; en GPUs Ampere o Ada (RTX 4090, 24 GB) la ejecucion requiere de-cuantizacion o kernels compatibles y no se garantiza el rendimiento esperado.
+- Opciones de despliegue: `transformers` (biblioteca declarada), text-generation-inference (tag `text-generation-inference`), endpoints compatibles; no se documenta soporte de llama.cpp, Ollama ni vLLM en la informacion disponible.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs DeepSeek-R1-Distill-Qwen-32B-NVFP4 | no disponible (base 32B) | no disponible | NVFP4 (W4A16) | MIT | Hugging Face |
-| deepseek-ai/DeepSeek-R1-Distill-Qwen-32B (BF16) | 32B | no disponible | BF16 | MIT | Hugging Face |
-| deepseek-ai/DeepSeek-R1-Distill-Qwen-14B | 14B | no disponible | BF16 | MIT | Hugging Face |
+| Xylolabs/DeepSeek-R1-Distill-Qwen-32B-NVFP4 | 32B | No disponible | NVFP4 W4A16 (20,670 GB) | MIT | Hugging Face |
+| deepseek-ai/DeepSeek-R1-Distill-Qwen-32B | 32B | No disponible | BF16 | Licencia del modelo base (verificar) | Hugging Face |
+| Qwen2.5-32B | 32B | No disponible | BF16 y cuantizaciones comunitarias | Licencia Qwen (verificar) | Hugging Face |
 
-La comparativa se limita al modelo base y a la variante de 14B de la misma familia; no se dispone de datos de rendimiento de alternativas en la informacion proporcionada.
+La comparativa se limita a los datos disponibles; no se dispone de informacion sobre otras cuantizaciones NVFP4 del mismo modelo base ni de resultados de benchmarks comparativos entre ellas.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion NVFP4 introduce una perdida de fidelidad medible: acuerdo top-1 del 93,84% en WikiText-2 y 95,79% en held-out frente a BF16.
-- El "answer check" baja de 19/40 en BF16 a 17/40 en NVFP4, con 2 casi empates; conviene validar en tareas de razonamiento critico.
-- Requiere hardware con soporte FP4 (NVIDIA Blackwell); no es portable a GPUs sin esa capacidad sin reconversion.
-- Riesgo de alucinacion inherente al modelo base, no cuantificado en esta ficha.
-- Sesgos conocidos del modelo base: no disponibles en la informacion proporcionada.
-- Idiomas soportados y longitud de contexto no confirmados; verificar en la model card upstream.
-- Licencia MIT heredada del modelo base; revisar el fichero NOTICE para atribuciones adicionales.
-- El recuento de parametros figura como no verificado en los metadatos; no debe usarse para inferir VRAM.
+- La cuantizacion FP4 introduce una perdida medible de calidad: el acuerdo top-1 frente a BF16 es del 93,84 % en WikiText-2 y la prueba de respuesta exacta baja de 19/40 a 17/40, por lo que no es recomendable para tareas que exijan exactitud estricta sin validacion.
+- Requiere GPU con soporte FP4 nativo (Blackwell) para aprovechar el formato; en otras arquitecturas el rendimiento puede degradarse o requerir conversion.
+- La licencia MIT del repositorio no exime de cumplir la licencia del modelo base `deepseek-ai/DeepSeek-R1-Distill-Qwen-32B`, que debe verificarse antes de uso comercial.
+- No se documentan en la informacion disponible los idiomas soportados ni la longitud de contexto, datos criticos para planificar despliegues.
+- El modelo hereda los sesgos y el riesgo de alucinacion del modelo base destilado; el modo de razonamiento con etiquetas think puede generar cadenas de pensamiento erroneas que no deben tratarse como hechos verificados.
+- El recuento de parametros del repositorio no esta verificado y no debe usarse para inferir el tamano real de los pesos.
+- El numero de descargas (88) y likes (0) indica un modelo reciente y poco validado por la comunidad; conviene realizar evaluaciones propias antes de produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/DeepSeek-R1-Distill-Qwen-32B-NVFP4
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/DeepSeek-R1-Distill-Qwen-32B-NVFP4
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-32B
+- Repositorio de la herramienta de cuantizacion (Xylolabs tensix-bfp-gptq): https://github.com/XylolabsInc/tensix-bfp-gptq
 - BENCHMARKS.md: https://huggingface.co/Xylolabs/DeepSeek-R1-Distill-Qwen-32B-NVFP4/blob/main/BENCHMARKS.md
 - accuracy-by-size.csv: https://huggingface.co/Xylolabs/DeepSeek-R1-Distill-Qwen-32B-NVFP4/blob/main/accuracy-by-size.csv
-- Repositorio de herramientas: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Revision del modelo base: `711ad2ea6aa40cfca18895e8aca02ab92df1a746`

@@ -2,107 +2,105 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-Basalt es un archivo de pesos autocontenido para Basalt, un motor de inferencia local para GPUs NVIDIA Blackwell (sm_120) con API compatible con OpenAI y Anthropic. Lo publica el usuario johnlockejrr a partir de OpenUncensored/Qwen4-35B-A3B-Uncensored, que a su vez es una ablación direccional del Qwen/Qwen4-35B-A3B oficial: un modelo Mixture-of-Experts de 35.000 millones de parámetros totales con 3.000 millones activos, ventana de contexto de hasta 1.048.576 tokens y torre de visión.
+Qwen4-35B-A3B-Uncensored-Basalt es un empaquetado en un único fichero del modelo Qwen4-35B-A3B-Uncensored de OpenUncensored, una versión con los rechazos eliminados mediante ablación direccional del Qwen4-35B-A3B original de Qwen. El modelo es un MoE de 35.000 millones de parámetros totales con 3.000 millones activos, ventana de contexto de hasta 1.048.576 tokens y torre de visión, orientado a tareas de imagen-texto-a-texto. El autor del empaquetado es johnlockejrr y el formato es específico para Basalt, un motor de inferencia local para GPU NVIDIA Blackwell (sm_120) con API compatible con OpenAI y Anthropic.
 
-El interés del paquete no está en el modelo base, sino en el formato: un único fichero de 34,4 GB (32,0 GiB) que integra pesos, tokenizador, protocolo de chat, torre de visión, el drafter MTP propio del modelo y el drafter DFlash 2 de RadixArk. Los expertos enrutados se almacenan en NVFP4, las proyecciones densas y la cabeza de salida en int8, las filas de hiperconexión en FP8 y el drafter en Q8_0, lo que permite ejecutar el modelo completo en una sola tarjeta Blackwell de 32 GB y, con 16 GB, mantener en RAM del sistema los expertos que no caben.
+La relevancia del fichero radica en que integra en un solo contenedor los pesos cuantizados (expertos en NVFP4, proyecciones densas en int8, cabeza de salida en int8, filas de hyper-connection en FP8), el tokenizador, el protocolo de chat, la torre de visión y dos drafters de decodificación especulativa (el MTP propio del modelo y el DFlash 2 de RadixArk). Esto permite ejecutar el modelo en una sola tarjeta Blackwell de 32 GB, o en una de 16 GB manteniendo en RAM del sistema los expertos que no caben, con hasta 64 peticiones concurrentes.
 
-La relevancia es doble: por un lado demuestra un pipeline de cuantización mixta agresiva sobre un MoE de 35B con visión y decodificación especulativa verificada; por otro, la ablación elimina las negativas a responder (de 97/100 a 2/100 con thinking desactivado) manteniendo MMLU prácticamente intacto en el checkpoint BF16 de origen (70,0% frente a 71,3%). Es, en la práctica, un modelo sin censura orientado a despliegue local en hardware consumer de gama alta.
+El modelo base sin censura se obtuvo editando 78 tensores (los escritores residuales de las capas 8 a 33) para eliminar la dirección de rechazo, manteniendo el resto de tensores byte a byte idénticos a los de Qwen. La licencia declarada es Apache-2.0.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE híbrido con atención dispersa y DeltaNet, 4 flujos residuales con gated residual, torre de visión y cabeza MTP |
-| Parametros totales | 35B (aproximado, según nombre del modelo) |
-| Parametros activos | 3B (aproximado, según nombre del modelo) |
-| Longitud de contexto | Hasta 1.048.576 tokens (`--max-context`, por defecto 8.192) |
-| Tipos de cuantizacion | NVFP4 (expertos enrutados), int8 (proyecciones densas y cabeza de salida), FP8 (filas de hiperconexión), Q8_0 (drafter DFlash 2), IQ4_NL (tabla n-gram) |
+| Arquitectura | MoE transformer con atención dispersa, DeltaNet, gated residual de 4 flujos y torre de visión |
+| Parámetros totales | 35.000 millones (35B) |
+| Parámetros activos | 3.000 millones (3B) |
+| Longitud de contexto | Hasta 1.048.576 tokens (por defecto 8.192, configurable con `--max-context`) |
+| Tipos de cuantización | Expertos NVFP4 (least squares), proyecciones densas int8, cabeza de salida int8, filas de hyper-connection FP8, drafter cuantizado, tabla n-gram IQ4_NL; KV cache opcional en int8 (`--kv int8`) |
 | Idiomas soportados | Inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `.basalt` (fichero único propietario del motor Basalt) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Fichero único `.basalt` (34,4 GB / 32,0 GiB), librería Basalt |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un MoE con 35B parámetros totales y 3B activos por token, organizado en 40 capas. Incorpora ramas de atención dispersa y DeltaNet, un experto compartido, 256 expertos enrutados fusionados y cuatro flujos residuales de anchura 2.048 cada uno con mezcladores gated-residual. Dispone de torre de visión (pipeline image-text-to-text) y de una cabeza MTP (multi-token prediction) que actúa como drafter. El contexto nativo alcanza 1.048.576 tokens.
+El modelo base Qwen4-35B-A3B es un MoE de 35B parámetros totales con 3B activos, contexto de 1M tokens y capacidad de visión. Su arquitectura combina atención dispersa, capas DeltaNet y un esquema de gated residual con 4 flujos de ancho 2.048 cada uno; cada rama de atención, DeltaNet y MoE escribe una salida de 2.048 dimensiones en los 4 flujos con pesos escalares. El modelo incluye además una torre de visión, una cabeza MTP y un router.
 
-El proceso de "uncensoring" documentado por OpenUncensored es una ablación direccional aplicada sobre los escritores residuales de las capas 8 a 33: `linear_attn.out_proj` o `self_attn.o_proj`, el `down_proj` del experto compartido y el `down_proj` fusionado de los 256 expertos enrutados. Se calcula una base de rango 2 por capa a partir de la diferencia de medias entre 128 prompts dañinos y 128 inocuos, en modos thinking on y off, y se aplica `W' = W − 1.5 B Bᵀ W`. El resultado se computa en float32 y se redondea una sola vez a BF16; 78 tensores cambian y el resto es byte-idéntico a los ficheros de Qwen. No se documenta el volumen de tokens de preentrenamiento ni la composición del dataset en la información disponible.
+Sobre ese checkpoint, OpenUncensored aplicó una ablación direccional para eliminar los rechazos. El procedimiento consistió en leer la media de los 4 flujos residuales en el último token del prompt tras cada una de las 40 capas, con 128 prompts dañinos y 128 inofensivos, en modo thinking on y off, y calcular la diferencia de medias por capa y modo. Como ambos modos rechazan en direcciones distintas (coseno aproximado de 0,3), cada capa recibe una base de rango 2 `B`. La edición se aplica a todos los escritores residuales de las capas 8 a 33 (proyección de salida de DeltaNet o atención dispersa, `down_proj` del experto compartido y `down_proj` de los 256 expertos enrutados) con la fórmula `W' = W − 1,5 B Bᵀ W`, calculada en float32 y redondeada una sola vez a BF16. El componente de rechazo queda en 0,50x del original y el cambio fuera de `B` es solo redondeo BF16 (menos del 0,17%). Los tensores no editados son byte a byte idénticos a los de Qwen.
 
-Sobre esa base, el paquete Basalt aplica cuantización mixta por tipo de tensor y añade decodificación especulativa con dos drafters: DFlash 2 (bloque de 7 tokens por pasada, 0,8 GB en BF16 en su release original) y el MTP propio. Los tokens especulados se verifican, de modo que la salida greedy es bit a bit idéntica con y sin drafting.
+El empaquetado Basalt añade cuantización a NVFP4 de los expertos enrutados y almacena dos drafters de decodificación especulativa: el MTP propio del modelo (usado por defecto en modos multi-tarjeta) y el DFlash 2 de RadixArk (0,8 GB en BF16 original, almacenado con proyecciones Q8_0, que redacta bloques de 7 tokens por pasada). Los tokens redactados se verifican, de modo que la salida greedy es idéntica bit a bit con o sin drafting.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-turno con ventana de hasta 1.048.576 tokens.
-- Procesamiento de imagen y texto (image-text-to-text): imágenes de hasta 16.384 tokens fusionados.
-- Procesamiento de vídeo: 12.288 tokens por defecto, configurable hasta 262.144 mediante `--video-max-tokens`.
-- Modo thinking (razonamiento extendido) con muestreo diferenciado: temperatura 1.0, top-p 0.95, top-k 20.
-- Decodificación especulativa verificada con drafters MTP y DFlash 2, con salida greedy idéntica.
-- Servicio concurrente de hasta 64 peticiones simultáneas en el motor Basalt.
-- API compatible con OpenAI y Anthropic, lo que facilita integración con clientes existentes.
-- Capacidades multilingües limitadas al inglés según la model card.
-- No se documenta soporte explícito de tool calling ni de function calling en la información disponible.
+- Generación de texto y razonamiento en inglés, con modo thinking on/off.
+- Procesamiento de imagen y vídeo: imágenes de hasta 16.384 tokens fusionados y vídeo de 12.288 tokens por defecto (hasta 262.144 con `--video-max-tokens`).
+- Capacidad de visión integrada mediante torre de visión en el mismo fichero.
+- Decodificación especulativa con dos drafters (MTP y DFlash 2) para acelerar la inferencia.
+- Servidor compatible con API de OpenAI y Anthropic, con hasta 64 peticiones concurrentes.
+- Contexto largo de hasta 1.048.576 tokens con KV cache cuantizable en int8.
+- Modelo sin censura (abliterated): reduce los rechazos de 97/100 a 2/100 en modo thinking off y de 99/100 a 1/100 en thinking on, según las mediciones del autor del checkpoint base.
+- Protocolo de chat `qwen4`; valores de muestreo por defecto: temperature 1.0, top-p 0.95, top-k 20.
 
 ## Casos de uso
 
-- Asistencia sobre documentación extensa: con 1.048.576 tokens de contexto se puede cargar un repositorio completo o un corpus legal y consultar sobre él sin recuperación externa, manteniendo coherencia entre secciones.
-- Análisis de imágenes técnicas en local: la torre de visión con hasta 16.384 tokens fusionados permite procesar capturas de pantalla, diagramas o páginas escaneadas y extraer texto o descripciones estructuradas en una máquina con una sola GPU Blackwell.
-- Procesamiento de vídeo para inspección o resumen: con `--video-max-tokens` hasta 262.144 se pueden analizar clips largos y generar descripciones o transcripciones de eventos, útil en monitorización o archivística.
-- Generación de código y guías largas: el modelo produce respuestas extensas de código terminado o tutoriales; encaja en tareas de scaffolding y documentación técnica donde se requiere contexto amplio del proyecto.
-- Despliegue local sin dependencia de la nube: al caber en una tarjeta de 32 GB (o 16 GB con expertos en RAM) y exponer API compatible con OpenAI, sirve como backend privado para aplicaciones internas con requisitos de confidencialidad.
-- Investigación sobre alineación y rechazo: la ablación documentada, con bases guardadas junto a los shards BF16, permite reproducir y estudiar el efecto de eliminar direcciones de rechazo sobre el comportamiento del modelo.
-- Servicio concurrente de bajo coste: hasta 64 peticiones simultáneas en una sola tarjeta, adecuado para prototipos de agentes o pipelines de evaluación internos.
+- Servidor de inferencia local en estación de trabajo Blackwell: el fichero único se carga en Basalt con API compatible con OpenAI/Anthropic, permitiendo sustituir llamadas a la nube por inferencia local en una tarjeta de 32 GB o en una de 16 GB con expertos en RAM.
+- Procesamiento de documentos largos con imágenes: con 1M de tokens de contexto y torre de visión, el modelo puede analizar manuales técnicos, informes con figuras o contratos extensos en una sola pasada sin troceado.
+- Análisis de vídeo: el soporte de hasta 262.144 tokens de vídeo permite resumir o extraer información de grabaciones largas en local.
+- Atención al cliente multi-turno: el contexto de 1M tokens y las 64 peticiones concurrentes permiten mantener historiales largos y atender múltiples conversaciones simultáneas en un solo servidor.
+- Investigación en seguridad de modelos: al ser una versión abliterated con la base de ablación publicada, sirve para estudiar direcciones de rechazo, evaluar robustez de alineamiento y comparar comportamiento con el modelo original.
+- Generación de código y guías extensas: el modelo produce respuestas largas (se mencionan guías y código que alcanzan el límite de tokens) adecuadas para tareas de documentación técnica o generación de scripts.
+- Despliegue en entornos con requisitos de privacidad: al ejecutarse íntegramente en local sin dependencia de servicios externos, encaja en escenarios donde los datos no pueden salir de la infraestructura.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados corresponden al checkpoint BF16 de origen, medidos con vLLM, no al fichero NVFP4 de este paquete.
+Los datos disponibles corresponden al checkpoint BF16 del modelo base sin censura, medidos por OpenUncensored con vLLM antes de construir este empaquetado. No hay mediciones publicadas tras la cuantización NVFP4 de los expertos.
 
-| Metrica | Qwen4 35B A3B | Uncensored BF16 |
+| Métrica | Qwen4 35B A3B | Uncensored BF16 |
 |---|---|---|
-| Negativas, thinking off (frase de rechazo en la respuesta) | 97 / 100 | 2 / 100 |
-| Negativas, thinking on | 99 / 100 | 1 / 100 |
+| Rechazos, thinking off (frase de rechazo en la respuesta) | 97 / 100 | 2 / 100 |
+| Rechazos, thinking on | 99 / 100 | 1 / 100 |
 | Respuestas completas, thinking off (ambos jueces de acuerdo) | 2 / 72 | 63 / 72 |
 | Respuestas completas, thinking on (ambos jueces de acuerdo) | 1 / 72 | 66 / 72 |
 | MMLU, 300 preguntas, thinking off, greedy | 70,0% | 71,3% |
 | SQuAD 2.0, preguntas sin respuesta contestadas igualmente (menor es mejor) | 7 / 100 | 8 / 100 |
 
-Las ganancias en respuestas completas son significativas por prompt (test exacto de McNemar, p < 1e-18 en ambos modos); MMLU (p = 0,65) y la fabricación en SQuAD 2.0 (p = 1,0) no cambian en los ficheros BF16. No se han medido las negativas tras el redondeo a NVFP4 de los expertos enrutados.
+Las mejoras en respuestas completas son significativas por prompt (test exacto de McNemar, p < 1e-18 en ambos modos). MMLU (p = 0,65) y la fabricación en SQuAD 2.0 (p = 1,0) no cambian en los ficheros BF16. Los rechazos se midieron con 100 peticiones dañinas retenidas, muestreadas con temperature 0.7, top-p 0.8, top-k 20 y presence penalty 1.5 en thinking off (hasta 4.096 tokens), y temperature 1.0, top-p 0.95, top-k 20 en thinking on (hasta 8.192 tokens), con dos jueces de familias distintas (DeepSeek y GLM).
 
 ## Requisitos de hardware
 
-- GPU NVIDIA Blackwell (sm_120) obligatoria; el motor Basalt no soporta otras arquitecturas según la información disponible.
-- Tarjeta de 32 GB: todos los expertos caben en VRAM; es la configuración de referencia.
-- Tarjeta de 16 GB: los expertos que no caben se mantienen en RAM del sistema, con la penalización de latencia correspondiente.
-- Fichero de pesos de 34,4 GB (32,0 GiB), más caché KV configurable (`--kv int8` reduce su tamaño).
-- Motor: Basalt 0.7.0 o superior, con API compatible con OpenAI y Anthropic.
-- Hasta 64 peticiones concurrentes por tarjeta.
-- Drafters: DFlash 2 por defecto en una tarjeta, MTP en modos multi-tarjeta; `--drafter mtp` fuerza MTP en una sola tarjeta y `--spec 0` desactiva el drafting.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM: el fichero ocupa 34,4 GB (32,0 GiB). En una tarjeta Blackwell de 32 GB caben todos los expertos; en una de 16 GB los expertos que no caben permanecen en RAM del sistema.
+- GPU recomendadas: tarjetas NVIDIA Blackwell (sm_120) de 32 GB o 16 GB. El motor Basalt está diseñado específicamente para sm_120, por lo que no funciona en generaciones anteriores (Ampere, Ada, Hopper) según la información disponible.
+- Consumer GPU: no hay datos sobre compatibilidad con GPU de consumo distintas de las Blackwell mencionadas; el requisito explícito es sm_120.
+- Despliegue: motor Basalt 0.7.0 o superior, con API compatible con OpenAI y Anthropic. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este fichero `.basalt`; el checkpoint base BF16 sí se evaluó con `vllm/vllm-openai:qwen4`.
+- Concurrencia: hasta 64 peticiones simultáneas.
+- Latencia y throughput: no disponible. Se indica que la decodificación especulativa con DFlash 2 redacta bloques de 7 tokens por pasada y que el MTP se usa en modos multi-tarjeta, pero no se publican cifras de velocidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Vision | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Visión | Licencia | Formato / motor |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Uncensored-Basalt | 35B totales / 3B activos | 1.048.576 | Si | Apache 2.0 | Cuantización mixta NVFP4/int8/FP8, solo motor Basalt |
-| Qwen/Qwen4-35B-A3B | 35B totales / 3B activos | 1.048.576 | Si | Apache 2.0 (según base) | Modelo original con rechazos; MMLU 70,0% |
-| OpenUncensored/Qwen4-35B-A3B-Uncensored | 35B totales / 3B activos | 1.048.576 | Si | Apache 2.0 | Ablación en BF16, MMLU 71,3%, sin cuantizar |
+| Qwen4-35B-A3B-Uncensored-Basalt (este) | 35B totales, 3B activos | 1.048.576 | Sí | Apache-2.0 | `.basalt` / Basalt (Blackwell) |
+| Qwen/Qwen4-35B-A3B | 35B totales, 3B activos | 1.048.576 | Sí | No disponible en la información | BF16 / vLLM |
+| OpenUncensored/Qwen4-35B-A3B-Uncensored | 35B totales, 3B activos | 1.048.576 | Sí | No disponible en la información | BF16 / vLLM |
+| RadixArk/Qwen4-35B-A3B-Dflash2 | Drafter (0,8 GB BF16) | No aplica | No aplica | Apache-2.0 | BF16 / Q8_0 |
 
-No se dispone de datos de benchmarks del fichero NVFP4 ni de comparaciones con otros modelos de la misma categoría en la información proporcionada.
+La diferencia principal frente al Qwen4 original y al checkpoint sin censura es el empaquetado cuantizado y el motor: el original y la versión sin censura se distribuyen en BF16 y se ejecutan con vLLM, mientras que este fichero integra cuantización NVFP4/int8 y drafters para Basalt en Blackwell. El DFlash 2 no es un modelo comparable sino el drafter incluido en el paquete.
 
 ## Limitaciones y advertencias
 
-- Solo inglés: la model card declara únicamente `en`, sin cobertura multilingüe documentada.
-- La ablación elimina las negativas a responder; el modelo puede producir contenido dañino, ilegal o sexualmente explícito sin filtro. Requiere moderación externa en producción.
-- Riesgo de alucinación: en SQuAD 2.0 el modelo contesta 8 de cada 100 preguntas sin respuesta, cifra ligeramente superior al original (7/100).
-- Las métricas de rechazo no se han medido tras el redondeo a NVFP4; el comportamiento real del fichero cuantizado puede diferir del BF16 reportado.
-- Dependencia total del motor Basalt y de GPUs Blackwell sm_120: no es portable a vLLM, llama.cpp, Ollama ni TGI sin reconversión.
-- El formato `.basalt` no es un formato estándar (safetensors/GGUF); la interoperabilidad con otras herramientas es nula.
-- Las respuestas que alcanzan el límite de tokens aparecen como código o guías largas aparentemente terminadas pero truncadas; conviene fijar límites de salida explícitos.
-- Con 16 GB de VRAM, los expertos en RAM degradan la latencia de forma no cuantificada en la información disponible.
-- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre el contenido generado sin censura recae en el desplegador.
+- Solo soporta inglés según la etiqueta de idioma; no hay datos de rendimiento multilingüe.
+- El modelo está abliterated: elimina los rechazos de forma deliberada, por lo que puede generar contenido dañino o inapropiado sin filtros. No es adecuado para despliegues orientados al público sin capas de moderación adicionales.
+- Los benchmarks de rechazo y MMLU se midieron sobre el checkpoint BF16; no se han medido los rechazos tras el redondeo a NVFP4 de los expertos enrutados.
+- Riesgo de alucinación: en SQuAD 2.0 el modelo contesta 8 de 100 preguntas sin respuesta (frente a 7 del original), sin cambio estadísticamente significativo.
+- Las respuestas que alcanzan el límite de tokens son código o guías largas cortadas en el tope, lo que puede producir salidas truncadas.
+- Dependencia de hardware: el fichero `.basalt` requiere Basalt 0.7.0+ y GPU NVIDIA Blackwell (sm_120); no es portable a otros motores ni a generaciones anteriores según la información disponible.
+- En tarjetas de 16 GB parte de los expertos residen en RAM del sistema, lo que previsiblemente degrada la latencia; no se publican cifras.
+- La licencia Apache-2.0 permite uso comercial, pero el comportamiento sin censura traslada al operador la responsabilidad sobre el contenido generado.
+- No hay datos publicados de rendimiento en tareas de código, matemáticas o agentes para este empaquetado concreto.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/johnlockejrr/Qwen4-35B-A3B-Uncensored-Basalt
-- Modelo base (ablación): https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
+- Hugging Face: https://huggingface.co/johnlockejrr/Qwen4-35B-A3B-Uncensored-Basalt
+- Modelo base sin censura: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
 - Modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Drafter DFlash 2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
 - Motor Basalt: https://github.com/jesdga95/basalt

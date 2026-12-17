@@ -5,7 +5,7 @@
   "author": "alphaedge-ai",
   "url": "https://huggingface.co/alphaedge-ai/multilingual-e5-large-instruct-nya-32768",
   "created_at": "2026-02-11T15:14:52.000Z",
-  "updated_at": "2026-11-18T10:08:45.000Z",
+  "updated_at": "2026-12-14T13:09:48.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "sentence-similarity",
@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 26,
+  "downloads_30d": 38,
   "trending_score": 0,
   "parameters": 337442816,
   "parameters_human": "337.4M",

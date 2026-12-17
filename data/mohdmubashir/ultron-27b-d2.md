@@ -2,88 +2,101 @@
 
 ## Resumen
 
-ULTRON-27B-D2 es un conjunto de adaptadores LoRA y checkpoints reanudables del brazo D2-pilot del proyecto ULTRON, un estudio académico sobre terminación del razonamiento en modelos de 27B. Lo desarrolla el equipo ULTRON del curso CS541 de WPI (otoño de 2026), liderado por Mohammed Mubashir Uddin Faraz. El modelo base es Qwen/Qwen3.8-27B y el profesor de destilación es Qwen/Qwen3.8-Flash-Next-FP8.
+ULTRON-27B-D2 es un adaptador LoRA (PEFT) publicado por MOHDMUBASHIR como parte del estudio ULTRON / VERL-X, una línea de investigación que explora si el entrenamiento puede enseñar a un modelo de razonamiento a terminar su propio razonamiento (la etiqueta think de cierre) en el momento adecuado, en lugar de depender de un presupuesto de pensamiento externo.
 
-El adaptador implementa una variante exploratoria de destilación D1 en la que el peso de entropía cruzada del token de parada de razonamiento (etiqueta think de cierre) se multiplica por 4/3, igualando su fuerza a la del brazo S. El objetivo del proyecto es estudiar si el entrenamiento puede enseñar a un modelo de razonamiento a terminar su propio razonamiento en el momento adecuado, sin depender de un presupuesto de pensamiento externo.
+El adaptador se monta sobre Qwen/Qwen3.8-27B (revisión `1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0`) y corresponde al brazo D2-pilot, una destilación D1 en la que el peso de entropía cruzada del token objetivo de cierre se multiplica por 4/3 para igualar la fuerza del token de parada de S. Se entrenó sobre el estudiante cuantizado a 4 bits (nf4) durante 295 pasos de optimizador con un único par de semillas (pair 0), usando como profesor Qwen/Qwen3.8-Flash-Next-FP8.
 
-Se trata de artefactos de investigación publicados para reproducibilidad y archivo, no de un modelo listo para producción: no han recibido ajuste de seguridad y la tarjeta declara explícitamente que no reclama ningún resultado de evaluación. El repositorio ocupa 1,9 GB y contiene únicamente los pesos LoRA y los checkpoints, no el modelo base.
+Es relevante ahora porque documenta de forma reproducible una técnica concreta (reponderación de un único token en destilación por KL) sobre un modelo de 27B, con checkpoints intermedios y manifiestos de integridad. No obstante, el propio autor lo declara como artefacto de investigación exploratorio, sin ajuste de seguridad y sin resultados de evaluación registrados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer Qwen3.8-27B; r=16, alpha=32, dropout 0 |
-| Parametros totales | no disponible (adaptador LoRA; el base es de 27B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (heredada del base Qwen3.8-27B) |
-| Tipos de cuantizacion | entrenado sobre estudiante en 4-bit nf4; el adaptador se aplica sobre base cuantizado o completo |
-| Idiomas soportados | no disponible |
-| Licencia | other (apache-2.0-with-qwen-community-1.0-notice) |
-| Formato de pesos | safetensors (adaptador) y .pt (checkpoint reanudable PyTorch) |
+| Arquitectura | LoRA (PEFT) sobre transformer Qwen/Qwen3.8-27B; r = 16, alpha = 32, dropout 0 |
+| Parametros totales | No disponible (el adaptador pesa ~1.9 GB en el repo; el modelo base es de 27B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Estudiante entrenado en 4-bit nf4 con doble cuantizacion; el adaptador se exporta en safetensors |
+| Idiomas soportados | No disponibles |
+| Licencia | apache-2.0-with-qwen-community-1.0-notice (etiqueta `other`); partes derivadas del estudiante bajo Apache-2.0, partes derivadas del profesor bajo Qwen Community Licence 1.0 |
+| Formato de pesos | safetensors (adapter_model.safetensors) + checkpoints PyTorch (.pt) |
+| Modelo base | Qwen/Qwen3.8-27B (revision 1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0) |
+| Profesor (destilacion) | Qwen/Qwen3.8-Flash-Next-FP8 (revision 236dfdf285828023ca3bcd3f37366c58a3469b13) |
+| Libreria | peft |
+| Targets LoRA | q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj, in_proj_qkv, in_proj_a, in_proj_b, in_proj_z, out_proj |
+| Pasos de entrenamiento | 295 pasos de optimizador, par de semillas 0 |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 y alpha 32 con dropout 0, aplicado sobre las proyecciones q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj, in_proj_qkv, in_proj_a, in_proj_b, in_proj_z y out_proj del modelo base Qwen/Qwen3.8-27B. Se entrenó sobre el estudiante cuantizado en 4-bit nf4. El entrenamiento consistió en un par de semillas (par 0) y 295 pasos de optimizador.
+El adaptador es un LoRA de rango 16 y alpha 32 (dropout 0) aplicado sobre las proyecciones de atención, MLP y proyecciones de estado (`in_proj_qkv`, `in_proj_a`, `in_proj_b`, `in_proj_z`, `out_proj`) del modelo base Qwen/Qwen3.8-27B. El estudiante se cargó en 4 bits nf4 con doble cuantización y `bnb_4bit_compute_dtype=bfloat16`, y el adaptador se entrenó sobre esa versión cuantizada.
 
-La señal de entrenamiento del brazo D2-pilot parte de D1 (0,75 × entropía cruzada + 0,25 × KL forward por buckets hacia la distribución del profesor, con top-64, token de parada y cola), modificando el peso de entropía cruzada del token objetivo de cierre de razonamiento por un factor de 4/3. Los datos de entrenamiento son soluciones verificadas a problemas de programación públicos (split de entrenamiento de CodeContests y fuentes públicas relacionadas); ningún elemento de evaluación reservado se usó para entrenar. El checkpoint final incluye pesos LoRA, estado del optimizador y del scheduler, y estado RNG, con sidecar .sha256.
+El método D2-pilot parte de la señal D1: 0.75 × entropía cruzada sobre las soluciones verificadas del estudiante más 0.25 × KL hacia adelante por buckets respecto a la distribución del profesor (top-64 más la etiqueta think de cierre y la cola). La modificación específica de D2-pilot consiste en multiplicar por 4/3 el término de entropía cruzada del token objetivo de cierre, de modo que la fuerza de ese token iguale a la del token de parada de S. Los datos de entrenamiento son soluciones verificadas a problemas de programación públicos (split de entrenamiento de CodeContests y fuentes públicas relacionadas), sin usar ningún elemento de evaluación reservado.
+
+El autor advierte explícitamente de que se trata de una reponderación exploratoria de un solo token y no del brazo D2 registrado (termination-aware), que no se ha publicado. Se entrenó una única semilla por configuración (pair 0) y no se completó la evaluación registrada con K = 2.
 
 ## Capacidades
 
-- Generación de texto y razonamiento sobre el modelo base Qwen3.8-27B, con especial foco en la terminación controlada del razonamiento (token de parada etiqueta think de cierre).
-- Razonamiento multi-paso orientado a problemas de programación, dado el dominio de entrenamiento (CodeContests).
-- Destilación de distribuciones del profesor Qwen3.8-Flash-Next-FP8 en las variantes D1 y D2-pilot.
-- No se documentan capacidades de tool calling, function calling, agentes, visión, audio ni multilingüismo específicas del adaptador; dependen del modelo base y no están verificadas en esta tarjeta.
-- Los checkpoints intermedios por paso permiten reanudar el entrenamiento y estudiar la evolución del comportamiento de terminación.
+- Generación de texto y razonamiento sobre el modelo base Qwen/Qwen3.8-27B.
+- Razonamiento con modo de pensamiento: el adaptador modula el momento de emisión de la etiqueta think de cierre, objetivo central del estudio.
+- Generación de código y resolución de problemas de programación, dado que el entrenamiento se hizo sobre soluciones verificadas de CodeContests.
+- Destilación por KL desde un profesor (Qwen/Qwen3.8-Flash-Next-FP8) en el brazo D1/D2-pilot.
+- Capacidades heredadas del modelo base (multilingüismo, tool calling, visión) no están documentadas en la model card del adaptador; no disponible.
+- No se declara soporte específico de agentes, function calling ni multimodalidad en la documentación del adaptador.
 
 ## Casos de uso
 
-- Investigación sobre terminación del razonamiento: comparar el brazo D2-pilot con D1 y S para medir si el reweighting del token de parada altera la longitud y calidad del razonamiento en tareas de programación.
-- Reproducibilidad académica: reanudar el entrenamiento desde ckpt-step000295.pt con el estado completo de optimizador, scheduler y RNG para verificar resultados del estudio ULTRON.
-- Análisis de destilación: estudiar el efecto de la KL por buckets (top-64 más token de parada más cola) frente al profesor Qwen3.8-Flash-Next-FP8 en un estudiante de 27B.
-- Evaluación de sesgos de parada: medir si el modelo termina el razonamiento demasiado pronto o demasiado tarde en problemas de CodeContests y cómo varía con la semilla.
-- Estudio de eficiencia de inferencia: analizar si un modelo que aprende a autocortar el razonamiento reduce tokens generados sin pérdida de precisión en tareas de código.
-- Base para experimentos derivados: partir de los adaptadores intermedios del repositorio ULTRON-27B-Intermediate-Adapters para probar variantes de reweighting o de señal de entrenamiento.
+- Investigación sobre terminación de razonamiento: el adaptador permite reproducir el experimento D2-pilot y comparar la longitud de las cadenas de pensamiento frente a los brazos S y D1, gracias a los checkpoints intermedios y al manifiesto de integridad.
+- Reproducibilidad de experimentos de destilación: el repo incluye `MANIFEST.tsv` con hashes sha256 y `KD_IDENTITY.json` con digests de run y manifiesto, lo que permite verificar que los artefactos son byte-idénticos a los originales del clúster.
+- Estudio de reponderación de tokens de control: sirve como caso práctico para medir el efecto de multiplicar por 4/3 el peso de entropía cruzada de un token de parada en un modelo de 27B.
+- Análisis de destilación con profesor cuantizado: permite estudiar cómo se transfieren distribuciones top-64 más cola desde un profesor FP8 a un estudiante en 4 bits nf4.
+- Docencia y formación en PEFT/LoRA: el adaptador es un ejemplo real de configuración LoRA con targets que incluyen proyecciones de estado, útil para enseñar cómo montar adaptadores sobre modelos cuantizados con BitsAndBytes.
+- Archivado y auditoría de artefactos de investigación: los checkpoints resumibles (.pt con estado de optimizador, scheduler y RNG) permiten reanudar entrenamientos y auditar el proceso completo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La tarjeta declara explícitamente que no reclama ningún resultado de evaluación y que la evaluación registrada (K=2) del proyecto no se completó; solo existe una comparación exploratoria descrita en el repositorio de código, con sus limitaciones.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que no reclama ningún resultado de evaluación: la evaluación registrada (K = 2) no se completó y no existe resultado K = 2. Solo se menciona una comparación exploratoria pequeña descrita, con sus límites, en el repositorio de código.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA en sí ocupa una fracción de los 1,9 GB del repositorio; el coste real de inferencia lo determina el modelo base Qwen3.8-27B.
-- Con cuantización 4-bit nf4 (configuración usada en entrenamiento) el base de 27B requiere aproximadamente 14-16 GB de VRAM para los pesos, más overhead de activaciones y contexto.
-- GPU recomendadas: A100 40/80 GB, H100 80 GB para el base en bf16; RTX 4090 (24 GB) o RTX 3090 (24 GB) para el base en 4-bit.
-- Cabe en GPU de consumo (RTX 4090, 3090) solo con cuantización de 4 bits y contexto moderado.
-- Despliegue: transformers + peft + bitsandbytes según el ejemplo de la tarjeta; vLLM, llama.cpp, Ollama o TGI no están documentados para este adaptador.
+- VRAM estimada para inferencia: no disponible de forma explícita; el modelo base es de 27B y el autor carga el estudiante en 4 bits nf4 con doble cuantización y `device_map="auto"`, lo que reduce el requisito respecto a bfloat16 completo.
+- GPU recomendadas: no disponible en la documentación; por tamaño del modelo base (27B) y carga en 4 bits, se requiere una GPU con suficiente VRAM para el modelo cuantizado más el adaptador.
+- Cabe en GPU de consumo: no confirmado en la información proporcionada; la carga en 4 bits nf4 sugiere que puede ser viable en GPUs de consumo de gama alta, pero no hay datos oficiales.
+- Opciones de despliegue: carga mediante `transformers` (`AutoModelForImageTextToText`) con `BitsAndBytesConfig` y `peft.PeftModel.from_pretrained`, pasando explícitamente la revisión del modelo base. No se documentan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ULTRON-27B-D2 (este) | LoRA sobre 27B | no disponible | sin evaluación publicada | other (Apache-2.0 + Qwen community 1.0) | Hugging Face, 0 descargas |
-| ULTRON-27B-Intermediate-Adapters | LoRA sobre 27B | no disponible | sin evaluación publicada | no disponible | Hugging Face (mismo autor) |
-| Qwen/Qwen3.8-27B (base) | 27B | no disponible | no disponible en esta ficha | Apache-2.0 | Hugging Face |
-| Qwen/Qwen3.8-Flash-Next-FP8 (profesor) | no disponible | no disponible | no disponible en esta ficha | Qwen community 1.0 | Hugging Face |
+| ULTRON-27B-D2 | Adaptador LoRA sobre 27B (repo ~1.9 GB) | No disponible | Sin evaluación publicada | apache-2.0-with-qwen-community-1.0-notice | Hugging Face, 0 descargas, 0 likes |
+| Qwen/Qwen3.8-27B (base) | 27B | No disponible | No disponible en esta ficha | Apache-2.0 | Hugging Face |
+| Qwen/Qwen3.8-Flash-Next-FP8 (profesor) | No disponible | No disponible | No disponible en esta ficha | Qwen Community Licence 1.0 | Hugging Face |
+| ULTRON-27B-Intermediate-Adapters | Adaptadores intermedios del mismo proyecto | No disponible | Sin evaluación publicada | No disponible | Hugging Face |
+
+No se dispone de datos de benchmarks ni de contexto para establecer una comparativa de rendimiento con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Artefactos de investigación publicados para reproducibilidad y archivo; no aptos para producción sin validación adicional.
-- Sin ajuste de seguridad: no se aplicaron técnicas de alineación ni filtrado de seguridad.
-- La tarjeta no reclama ningún resultado de evaluación; la evaluación registrada K=2 no se completó.
-- Una sola ejecución de entrenamiento por configuración (par de semillas 0): los resultados pueden variar con la semilla.
-- El brazo D2-pilot es exploratorio y no equivale al brazo D2 registrado del proyecto, que no se ha publicado.
-- Riesgo de alucinación y sesgos: no evaluados ni documentados.
-- Licencia restrictiva: los adaptadores derivados del profesor son obras derivadas de Qwen community licence 1.0, con condiciones para uso comercial a gran escala; revisar NOTICE-teacher-LICENSE.txt antes de cualquier uso comercial.
-- El checkpoint .pt es un pickle de PyTorch; cargarlo solo con torch.load(path, weights_only=False) y solo desde este repositorio.
-- El adapter_config.json apunta a una ruta de clúster original como base_model_name_or_path; es necesario pasar el modelo base explícitamente.
-- Idiomas y longitud de contexto no documentados en la tarjeta.
+- Artefacto de investigación: el autor lo declara explícitamente como material para reproducibilidad y archivado, no como modelo listo para producción.
+- Sin ajuste de seguridad: no ha recibido tuning de seguridad.
+- Sin resultados de evaluación: la evaluación registrada (K = 2) no se completó y no existe resultado K = 2; la card no reclama ningún resultado.
+- Una sola semilla por configuración (pair 0): los resultados pueden variar con la semilla.
+- Alcance exploratorio: D2-pilot es una reponderación de un solo token, no el brazo D2 registrado (termination-aware), que no se ha publicado.
+- Licencia restrictiva para uso comercial a gran escala: al derivar del profesor Qwen/Qwen3.8-Flash-Next-FP8, aplican el aviso y las condiciones de la Qwen Community Licence 1.0, incluida la condición para uso comercial a gran escala.
+- Riesgo de alucinación: no cuantificado; el modelo base es de razonamiento y no hay evaluación que acote su tasa de error.
+- Idiomas soportados: no disponibles en la documentación del adaptador.
+- Carga del checkpoint: los archivos `.pt` son pickles de PyTorch y deben cargarse solo con `torch.load(path, weights_only=False)` y únicamente desde este repositorio.
+- `adapter_config.json` conserva la ruta original del clúster en `base_model_name_or_path`, por lo que es obligatorio pasar el modelo base de forma explícita al cargar el adaptador.
+- Longitud de contexto: no disponible; no se puede asumir la del modelo base sin verificar la revisión exacta.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/MOHDMUBASHIR/ULTRON-27B-D2
+- Hugging Face (adaptador): https://huggingface.co/MOHDMUBASHIR/ULTRON-27B-D2
 - Adaptadores intermedios: https://huggingface.co/MOHDMUBASHIR/ULTRON-27B-Intermediate-Adapters
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
 - Profesor de destilación: https://huggingface.co/Qwen/Qwen3.8-Flash-Next-FP8
 - Licencia del profesor: https://huggingface.co/Qwen/Qwen3.8-Flash-Next-FP8/blob/236dfdf285828023ca3bcd3f37366c58a3469b13/LICENSE
-- Código del proyecto: https://github.com/machackgo/ULTRON-VERLX
+- Repositorio de código del proyecto: https://github.com/machackgo/CS541-ULTRON-Team-Research
+- Guía de entrenamiento 27B: https://github.com/machackgo/CS541-ULTRON-Team-Research/blob/main/mubashir_27b/TRAINING_27B.md
+- Colección ULTRON / VERL-X: https://huggingface.co/collections/MOHDMUBASHIR/ultron-verl-x-termination-aware-distillation
+- Repositorio de código adicional: https://github.com/machackgo/ULTRON

@@ -2,103 +2,104 @@
 
 ## Resumen
 
-Sophon-Realtime-32B-Flash-GGUF es una coleccion de cuantizaciones en formato GGUF del modelo de texto (denominado "thinker" en la model card) de adventists-ai/Sophon-Realtime-32B-Flash, publicada por Xylolabs para su uso con llama.cpp. El modelo original completo incluye un encoder de audio, un modulo "talker" y voces, pero esta version GGUF contiene unicamente el componente de texto, por lo que no conserva las capacidades de audio del modelo upstream.
+Sophon-Realtime-32B-Flash-GGUF es la version cuantizada en formato GGUF del componente de texto (denominado "thinker") del modelo adventists-ai/Sophon-Realtime-32B-Flash, un modelo de 32.762.123.264 parametros (aproximadamente 32,8 mil millones) orientado a generacion de texto conversacional. La conversion y cuantizacion la ha realizado Xylolabs, y el repositorio esta pensado para su uso con llama.cpp en entornos de inferencia local.
 
-El modelo base cuenta con 32.762.123.264 parametros (aproximadamente 32,8 mil millones) y esta orientado a generacion de texto conversacional en chino e ingles. Xylolabs ha generado siete cuantizaciones (desde Q8_0 hasta Q3_K_M) junto con un fichero imatrix, e incluye una tabla de divergencia KL y acuerdo top-1 frente a BF16 para cada una, lo que permite elegir el compromiso entre tamano y fidelidad de forma informada.
+El modelo original forma parte de un sistema multimodal de tiempo real que incluye un codificador de audio, un "talker" y voces; esta version GGUF incluye unicamente los pesos del modelo de texto, por lo que no soporta entrada ni salida de audio por si misma. El contexto de referencia indicado en los ejemplos de ejecucion es de 32768 tokens, ampliable segun la configuracion de llama.cpp.
 
-La relevancia de esta publicacion reside en que hace desplegable en hardware de consumo un modelo de 32B que de otro modo requeriria BF16 (unos 65 GB). Con Q4_K_M (19,76 GB) se mantiene un 95,73 % de acuerdo top-1 en WikiText-2, lo que lo situa como una opcion practica para inferencia local con llama.cpp. La licencia Apache 2.0, declarada por el autor original, facilita el uso comercial.
+Su relevancia radica en que ofrece una via practica de ejecutar un modelo de 32B en hardware de consumo o servidores modestos mediante cuantizacion GGUF con datos de calibracion imatrix, acompanada de una tabla detallada de degradacion de precision (divergencia KL y acuerdo top-1) frente al modelo BF16 original. La licencia declarada es Apache 2.0, lo que facilita su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (transformer de texto; el modelo upstream es multimodal con encoder de audio y talker, no incluidos en este GGUF) |
+| Arquitectura | no disponible (modelo base de texto tipo transformer, segun el pipeline text-generation; no se detalla en la informacion proporcionada) |
 | Parametros totales | 32.762.123.264 (aproximadamente 32,8B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible de forma explicita; el ejemplo de ejecucion usa `-c 32768` (32K) |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_M (con imatrix) |
+| Longitud de contexto | 32768 tokens en el ejemplo de ejecucion (`-c 32768`); maximo nativo no disponible |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_M |
 | Idiomas soportados | chino (zh) e ingles (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (llama.cpp); modelo base en BF16 |
-| Tamano del repo | 157,1 GB (incluye todas las cuantizaciones) |
-| Requiere | llama.cpp `cd959bae` o superior |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo base en la informacion proporcionada. La model card de Xylolabs describe el modelo upstream como un sistema multimodal compuesto por un encoder de audio, un "thinker" (el modelo de texto) y un "talker" con voces; esta publicacion GGUF contiene exclusivamente los pesos del thinker convertidos a GGUF y cuantizados. No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
+La informacion disponible no detalla la arquitectura interna del modelo base (tipo de atencion, capas, dimensiones, uso de MoE o tecnicas hibridas). Se sabe que el modelo original es un sistema multimodal de tiempo real compuesto por un "thinker" de texto, un codificador de audio, un "talker" y voces; esta version GGUF contiene exclusivamente los pesos del "thinker".
 
-La innovacion tecnica destacable de esta publicacion es el proceso de cuantizacion con imatrix (importancia matrix), que genera un fichero `.imatrix` de 30,60 MB para guiar la cuantizacion de baja precision. Xylolabs documenta la fidelidad de cada cuantizacion mediante divergencia KL media y acuerdo top-1 frente a BF16 sobre fragmentos de 512 tokens (40 de WikiText-2, 20 de chat y 20 de held-out), lo que constituye una evaluacion de cuantizacion mas rigurosa de lo habitual.
+No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La cuantizacion se ha realizado con calibracion imatrix (archivo sidecar `Sophon-Realtime-32B-Flash.imatrix` de 30,60 MB) y se evalua la fidelidad frente al BF16 mediante divergencia KL media y acuerdo top-1 sobre fragmentos de 512 tokens (40 de WikiText-2, 20 de chat y 20 held-out). Requiere llama.cpp en el commit `cd959bae` o posterior.
 
 ## Capacidades
 
 - Generacion de texto conversacional en chino e ingles.
-- Razonamiento de un solo turno y multi-turno en formato chat (el ejemplo usa `--jinja` para aplicar la plantilla de chat).
-- El modelo upstream es multimodal (audio), pero esta version GGUF no incluye encoder de audio, talker ni voces, por lo que no soporta entrada ni salida de audio.
+- Inferencia local mediante llama.cpp con soporte de plantillas Jinja (`--jinja`).
+- Compatible con endpoints (tag `endpoints_compatible`).
+- Cuantizacion con datos imatrix para preservar la precision en rangos bajos de bits.
+- No incluye capacidades de audio: el codificador de audio, el talker y las voces del sistema original no estan presentes en este repositorio.
 - Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Modo thinking explicito: no disponible en la informacion proporcionada.
-- Capacidades de codigo y matematicas: no documentadas en la informacion proporcionada.
+- Modo thinking, vision u otras capacidades especiales: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional local en chino e ingles: con Q4_K_M (19,76 GB) y 32K de contexto, puede gestionar dialogos multi-turno en una estacion de trabajo con una sola GPU de 24 GB, manteniendo un 96,18 % de acuerdo top-1 en datos de chat frente a BF16.
-- Despliegue en hardware de consumo: la cuantizacion IQ4_XS (17,69 GB) permite ejecutar el modelo en GPUs de 24 GB o en configuraciones con offload parcial a CPU, conservando un 96,16 % de acuerdo top-1 en chat.
-- Prototipado de aplicaciones de chat con llama.cpp: el servidor `llama-server` con `--jinja` expone una API compatible con endpoints, adecuada para integrar el modelo en un backend de pruebas sin depender de servicios en la nube.
-- Investigacion sobre cuantizacion: la tabla de divergencia KL y acuerdo top-1 por cuantizacion sirve como referencia para estudiar el impacto de la cuantizacion en modelos de 32B con imatrix.
-- Generacion de texto en entornos con requisitos de privacidad: al ejecutarse localmente con licencia Apache 2.0, es apto para procesar texto sensible sin enviarlo a terceros.
-- Evaluacion comparativa de cuantizaciones: el fichero imatrix y las metricas publicadas permiten reproducir y comparar el comportamiento de distintas cuantizaciones sobre el mismo modelo base.
+- Asistente conversacional local en chino o ingles: el modelo puede gestionar dialogos multi-turno con un contexto de hasta 32768 tokens, adecuado para despliegues en estaciones de trabajo con GPU de consumo o servidores con VRAM limitada.
+- Chatbot de atencion al cliente en produccion: gracias a la licencia Apache 2.0 y a la disponibilidad de cuantizaciones desde 15,97 GB (Q3_K_M), se puede desplegar en infraestructura propia sin coste de licencia.
+- Generacion de texto integrada en aplicaciones de escritorio: mediante llama.cpp se puede embeber el modelo en herramientas locales que requieran privacidad de datos, evitando el envio de informacion a servicios externos.
+- Prototipado de pipelines de texto en investigacion: la tabla de degradacion KL por cuantizacion permite elegir el compromiso precision/tamano adecuado (por ejemplo, Q6_K con 98,08% de acuerdo top-1 en WikiText-2 frente a Q4_K_M con 95,73%).
+- Evaluacion comparativa de tecnicas de cuantizacion: el repositorio incluye datos de referencia (BENCHMARKS.md) utiles para estudiar el impacto de imatrix y distintos esquemas de cuantizacion en modelos de 32B.
+- Servidor de inferencia compatible con API de endpoints: el tag `endpoints_compatible` y el uso de `llama-server` permiten exponer el modelo como servicio HTTP para integrarlo en aplicaciones existentes.
+- Uso como base para fine-tuning o destilacion en texto: al estar disponible en GGUF y derivar de un modelo BF16 con licencia Apache 2.0, sirve como punto de partida para experimentos posteriores (aunque el fine-tuning directo sobre GGUF no es el flujo habitual).
 
 ## Benchmarks y rendimiento
 
-La model card publica metricas de fidelidad de cuantizacion (divergencia KL media y acuerdo top-1 frente a BF16), no benchmarks de tareas (MMLU, HumanEval, GSM8K). Se reproducen a continuacion:
+Los unicos datos de rendimiento publicados corresponden a la fidelidad de las cuantizaciones frente al modelo BF16 (divergencia KL media y acuerdo top-1 sobre fragmentos de 512 tokens):
 
 | Cuantizacion | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Q8_0 | 34,82 GB | 0,000685 | 98,81 % | 0,000573 | 99,02 % | 0,000611 | 98,41 % |
-| Q6_K | 26,88 GB | 0,002299 | 98,08 % | 0,001711 | 98,31 % | 0,001823 | 97,84 % |
-| Q5_K_M | 23,21 GB | 0,004594 | 97,50 % | 0,003465 | 97,96 % | 0,003409 | 97,31 % |
-| Q4_K_M | 19,76 GB | 0,013806 | 95,73 % | 0,011394 | 96,18 % | 0,009583 | 95,72 % |
-| Q4_K_S | 18,77 GB | 0,016686 | 95,29 % | 0,012971 | 96,10 % | 0,011656 | 95,14 % |
-| IQ4_XS | 17,69 GB | 0,020251 | 94,75 % | 0,013146 | 96,16 % | 0,014480 | 95,06 % |
-| Q3_K_M | 15,97 GB | 0,050523 | 91,61 % | 0,033689 | 93,35 % | 0,038118 | 91,82 % |
+| Q8_0 | 34,82 GB | 0,000685 | 98,81% | 0,000573 | 99,02% | 0,000611 | 98,41% |
+| Q6_K | 26,88 GB | 0,002299 | 98,08% | 0,001711 | 98,31% | 0,001823 | 97,84% |
+| Q5_K_M | 23,21 GB | 0,004594 | 97,50% | 0,003465 | 97,96% | 0,003409 | 97,31% |
+| Q4_K_M | 19,76 GB | 0,013806 | 95,73% | 0,011394 | 96,18% | 0,009583 | 95,72% |
+| Q4_K_S | 18,77 GB | 0,016686 | 95,29% | 0,012971 | 96,10% | 0,011656 | 95,14% |
+| IQ4_XS | 17,69 GB | 0,020251 | 94,75% | 0,013146 | 96,16% | 0,014480 | 95,06% |
+| Q3_K_M | 15,97 GB | 0,050523 | 91,61% | 0,033689 | 93,35% | 0,038118 | 91,82% |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para los pesos: de 15,97 GB (Q3_K_M) a 34,82 GB (Q8_0).
-- Cache KV: 262.144 bytes por token en f16, es decir, 8,59 GB a 32K de contexto (dato de la model card). El total a 32K para Q8_0 ronda los 43,4 GB solo de pesos y cache.
-- GPU recomendadas: para Q8_0 y 32K de contexto se necesita una GPU de 48 GB o mas (A6000, A100 40/80 GB, H100). Para Q4_K_M con contexto moderado basta una GPU de 24 GB (RTX 4090, A5000).
-- Cabe en GPU de consumo: si. Q4_K_M (19,76 GB) e IQ4_XS (17,69 GB) caben en 24 GB de VRAM con contexto limitado; Q3_K_M (15,97 GB) deja mas margen para cache KV. En GPUs de 16 GB solo cabria Q3_K_M con contexto reducido o con offload parcial.
-- Opciones de despliegue: llama.cpp (requiere `cd959bae` o superior). No se mencionan otras opciones (vLLM, TGI, Ollama) en la informacion disponible.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para pesos: 34,82 GB en Q8_0; 26,88 GB en Q6_K; 19,76 GB en Q4_K_M; 17,69 GB en IQ4_XS; 15,97 GB en Q3_K_M.
+- Cache KV en f16: 262.144 bytes por token, es decir, 8,59 GB a 32K de contexto (segun la model card).
+- VRAM total aproximada a 32K de contexto: unos 43,4 GB en Q8_0, 28,3 GB en Q4_K_M y 24,6 GB en Q3_K_M (pesos mas cache KV).
+- GPU recomendadas: para Q8_0 a contexto completo se requiere hardware tipo A100 80GB, H100 o dos GPU de 24 GB; para Q4_K_M con contexto reducido son viables RTX 4090 (24 GB) o A6000 (48 GB).
+- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) con cuantizaciones Q4_K_M o inferiores y contexto moderado; en tarjetas de 16 GB solo con Q3_K_M y contexto reducido, o mediante offload parcial a CPU.
+- Opciones de despliegue: llama.cpp (requiere commit `cd959bae` o posterior), `llama-server` con `--jinja -ngl 99 -c 32768`; Ollama y vLLM no se mencionan en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de tareas del modelo base ni de modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparativa de rendimiento fiable. A continuacion se comparan unicamente caracteristicas objetivas documentadas.
+No se dispone de datos de benchmarks de tareas del modelo base ni de modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparativa rigurosa de rendimiento. A modo de referencia estructural:
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Sophon-Realtime-32B-Flash-GGUF | 32,8B | 32K (ejemplo) | Apache 2.0 | GGUF | Solo texto; cuantizaciones con imatrix y metricas KL |
-| Modelo base (BF16) | 32,8B | no disponible | Apache 2.0 | BF16 | Multimodal completo (audio + texto) |
-| Alternativas de 32B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Sophon-Realtime-32B-Flash-GGUF | 32,8B | 32768 (ejemplo de ejecucion) | Apache 2.0 | GGUF en Hugging Face |
+| Modelo base Sophon-Realtime-32B-Flash (BF16) | 32,8B | no disponible | Apache 2.0 | BF16 en Hugging Face |
+| Alternativas de ~32B en GGUF | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Esta version GGUF no incluye el encoder de audio, el talker ni las voces del modelo upstream; no soporta entrada ni salida de audio.
-- Idiomas limitados a chino e ingles; el rendimiento en castellano no esta documentado y probablemente sea inferior.
-- No hay datos publicados de benchmarks de tareas (razonamiento, codigo, matematicas), por lo que no se puede evaluar su calidad frente a alternativas.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; aplica el riesgo habitual de los modelos generativos.
-- Sesgos conocidos: no documentados en la informacion proporcionada.
-- La cuantizacion Q3_K_M degrada notablemente la fidelidad (91,61 % de acuerdo top-1 en WikiText-2 frente a 98,81 % de Q8_0); para produccion se recomienda Q4_K_M o superior.
-- La licencia Apache 2.0 la declara el autor original (adventists-ai); Xylolabs solo realizo la conversion y cuantizacion. Conviene verificar los terminos en el repositorio upstream antes de uso comercial.
-- Requiere una version concreta de llama.cpp (`cd959bae` o superior); versiones anteriores pueden no cargar los pesos correctamente.
-- El repositorio ocupa 157,1 GB por incluir todas las cuantizaciones; descargar solo el fichero necesario.
+- Solo incluye el modelo de texto ("thinker"); no hay codificador de audio, talker ni voces, por lo que no puede usarse como sistema de voz sin los componentes adicionales del modelo original.
+- Idiomas limitados a chino e ingles; el rendimiento en castellano no esta documentado.
+- Las cuantizaciones bajas (Q3_K_M, IQ4_XS) muestran una degradacion notable: Q3_K_M baja al 91,61% de acuerdo top-1 en WikiText-2 y presenta una KL de 0,050523, aproximadamente 74 veces mayor que Q8_0.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; como cualquier modelo generativo de texto, puede producir contenido incorrecto.
+- Sesgos conocidos: no disponibles.
+- Requiere una version concreta de llama.cpp (`cd959bae` o posterior); versiones anteriores pueden no cargar correctamente el modelo.
+- El contexto maximo nativo no esta documentado; el valor de 32768 proviene del ejemplo de ejecucion y no de una especificacion oficial.
+- La licencia Apache 2.0 la declara adventists-ai para el modelo original; Xylolabs solo ha convertido y cuantizado los pesos. Conviene verificar los terminos del modelo base antes de uso comercial.
+- El repositorio ocupa 157,1 GB, ya que contiene todas las cuantizaciones; descargar solo el archivo GGUF deseado.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/Xylolabs/Sophon-Realtime-32B-Flash-GGUF
 - Modelo base BF16: https://huggingface.co/adventists-ai/Sophon-Realtime-32B-Flash-BF16
 - Model card del modelo original: https://huggingface.co/adventists-ai/Sophon-Realtime-32B-Flash/blob/c1707df90481566d21bf99afef5fbc2a39da0fc6/README.md
-- Benchmarks completos: https://huggingface.co/Xylolabs/Sophon-Realtime-32B-Flash-GGUF/blob/main/BENCHMARKS.md
-- Repositorio de herramientas de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Benchmarks detallados: https://huggingface.co/Xylolabs/Sophon-Realtime-32B-Flash-GGUF/blob/main/BENCHMARKS.md
+- Repositorio de Xylolabs (herramientas de cuantizacion): https://github.com/XylolabsInc/tensix-bfp-gptq

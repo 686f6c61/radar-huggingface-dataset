@@ -2,110 +2,106 @@
 
 ## Resumen
 
-MiniMax-H3-Image-WarpBit-H4 es una version cuantizada a 4,125 bits por peso del modelo de generacion de imagen texto-a-imagen MiniMax-H3-Image de MiniMax, un Diffusion Transformer (DiT) de 33,13 mil millones de parametros. La cuantizacion la ha realizado el usuario independiente Jugan1996 mediante el runtime WarpBit v0.6 de Lishu Technologies, sin recalibracion ni destilacion (zero-calibration, zero-distillation), es decir, en modo data-free. El resultado comprime los 61,74 GiB en BF16 del checkpoint original hasta 16,02 GiB, una reduccion de 3,85 veces, manteniendo el 99,75 % de los parametros cuantizados y un RMSE ponderado del 10,188 % (aproximadamente 20 dB de SQNR).
+MiniMax-H3-Image-WarpBit-H4 es una version cuantizada a 4 bits del modelo de generacion de imagen MiniMax-H3-Image (33,13 mil millones de parametros) desarrollado por MiniMax, publicada por el usuario Jugan1996 mediante la herramienta de cuantizacion WarpBit v0.6 de Lishu Technologies. El modelo base es un Diffusion Transformer (DiT) de 33,1B orientado a text-to-image, y esta variante lo comprime de 61,74 GiB en BF16 a 16,020 GiB, una reduccion de 3,85x, con una cobertura del 99,75% de los parametros.
 
-La relevancia practica es clara: permite ejecutar un modelo de imagen de escala 33B en una unica GPU de 24 GB (RTX 4090, RTX 3090 o L4) sin offload a CPU ni a disco, y existe una variante T2.5 de 9,45 GiB que cabe en GPUs de 12 GB como la RTX 3060 o la RTX 4070. El modelo conserva la licencia Apache 2.0 del checkpoint base, aunque el runtime WarpBit necesario para cargarlo se distribuye bajo AGPL-3.0 o licencia comercial.
+La relevancia de esta ficha radica en que permite ejecutar un modelo de generacion de imagen de escala flagship en una unica GPU consumer de 24 GB (RTX 4090, RTX 3090 o L4) sin offload a CPU ni a disco, con una latencia medida de 0,787 s por paso a 1024x1024 y aproximadamente 4,7 s para una generacion de 6 pasos. La cuantizacion se realiza sin datos de calibracion ni destilacion (zero-calibration, zero-distillation), lo que simplifica enormemente el despliegue en entornos con recursos limitados.
 
-Es una ficha de interes para desarrolladores que quieran desplegar generacion de imagen de alta capacidad en hardware de consumo, asumiendo la perdida de calidad asociada a una cuantizacion de 4 bits sin datos de calibracion.
+El modelo mantiene los idiomas del modelo base (ingles y chino) y se distribuye bajo licencia Apache 2.0 para los pesos, aunque el runtime y los kernels CUDA de WarpBit tienen una licencia dual AGPL-3.0 / comercial que conviene revisar antes de un uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion Transformer (DiT) de imagen texto-a-imagen; cuantizacion WarpBit v0.6 modo h4_chirp |
-| Parametros totales | 33,13 mil millones (33,04B cuantizados, 99,75 % de cobertura) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4,125 bits/peso nominal (4,154 bits/peso efectivos); variante T2.5 adicional |
-| Idiomas soportados | ingles (en), chino (zh) |
-| Licencia | Apache 2.0 en los pesos; runtime WarpBit bajo AGPL-3.0 o licencia comercial |
-| Formato de pesos | safetensors (4 shards), 16,020 GiB en disco; requiere runtime WarpBit para inferencia |
+| Arquitectura | Diffusion Transformer (DiT), modelo base MiniMax-H3-Image |
+| Parametros totales | 33,13B (33.130 millones) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 4 bits, modo H4-Chirp (4,125 bits por peso nominal, 4,154 b/w efectivo) |
+| Idiomas soportados | Ingles (en) y chino (zh) |
+| Licencia | Apache 2.0 (pesos); runtime WarpBit AGPL-3.0 / comercial |
+| Formato de pesos | Safetensors (4 shards, 16,020 GiB) |
+| Libreria | diffusers (MiniMaxH3ImagePipeline) |
+| Pipeline | text-to-image |
 | Tamano del repositorio | 17,2 GB |
-| Modelo base | MiniMaxAI/MiniMax-H3-Image |
-| Pipeline diffusers | MiniMaxH3ImagePipeline |
-| RMSE ponderado | 10,188 % (aproximadamente 20 dB SQNR) |
-| Factor de compresion | 3,85x frente a BF16 (61,74 GiB a 16,02 GiB) |
+| Cobertura cuantizada | 362 capas lineales, 99,75% de parametros |
+| Error de cuantizacion | RMSE ponderado 10,188% (~20 dB SQNR) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un Diffusion Transformer (DiT) de 33,13B parametros para generacion de imagen a partir de texto, publicado por MiniMax. La presente ficha no dispone de informacion detallada sobre el dataset de entrenamiento del modelo original, el numero de tokens o imagenes vistas, ni sobre si se aplicaron tecnicas de RLHF o DPO; esos datos corresponden a la model card de MiniMaxAI/MiniMax-H3-Image y no se incluyen en la informacion proporcionada.
+El modelo base MiniMax-H3-Image es un Diffusion Transformer (DiT) de 33,13B parametros entrenado por MiniMax para generacion de imagenes a partir de texto. La variante WarpBit-H4 no modifica la arquitectura: aplica cuantizacion post-entrenamiento de 4 bits sobre 362 capas lineales, cubriendo el 99,75% de los parametros del modelo original. La cuantizacion emplea el modo H4-Chirp de WarpBit v0.6, que logra un factor de compresion de 3,85x respecto al checkpoint BF16 original (61,74 GiB a 16,020 GiB) con un RMSE ponderado del 10,188% (aproximadamente 20 dB de SQNR).
 
-La innovacion tecnica de esta version es el esquema de cuantizacion WarpBit v0.6 en modo h4_chirp, que reduce los pesos de 16 bits (BF16) a 4,125 bits por peso sin usar datos de calibracion ni destilacion. Se cuantizan 362 capas lineales que cubren 33,04B de los 33,13B parametros totales. El runtime WarpBit incluye kernels CUDA propios y un proceso de build (`warpbit build`) que debe compilarse antes de cargar los pesos. No se documenta en la informacion disponible si el modelo incorpora decodificacion especulativa, atencion lineal u otras optimizaciones de inferencia mas alla de la propia cuantizacion.
+Una innovacion tecnica destacable es que el proceso de cuantizacion es completamente data-free: no requiere datos de calibracion ni destilacion del modelo original, lo que reduce el coste y la complejidad del proceso de compresion. Ademas, la integracion con diffusers permite usar el pipeline `MiniMaxH3ImagePipeline` de forma estandar, y el runtime de WarpBit incluye kernels CUDA optimizados que habilitan la inferencia con acumulacion BF16 y atencion SDPA o SageAttn (50 de 52 capas en modo Full-Turbo). No se dispone de informacion sobre el dataset de entrenamiento del modelo base, el numero de tokens, ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de descripciones textuales (text-to-image) mediante el pipeline MiniMaxH3ImagePipeline de diffusers.
-- Soporte bilingue de prompts en ingles y chino.
-- Ejecucion en GPUs de consumo de 24 GB sin offload (RTX 4090, RTX 3090, L4) gracias a la compresion a 16,02 GiB.
-- Variante T2.5 de 9,45 GiB para GPUs de 12 GB (RTX 3060, RTX 4070) con mayor perdida de calidad.
-- Carga mediante safetensors en 4 shards con el runtime WarpBit.
-- No se documenta soporte de tool calling, function calling, agentes, vision de entrada, audio ni modo de razonamiento extendido; es un modelo exclusivamente de generacion de imagen.
+- Generacion de imagenes a partir de texto (text-to-image) con resolucion de al menos 1024x1024.
+- Generacion multi-paso con scheduler PDD (6 pasos medidos en benchmark, aproximadamente 4,7 s totales).
+- Soporte de acumulacion BF16 y atencion SDPA, con opcion de SageAttn en modo Full-Turbo (50 de 52 capas).
+- Capacidades multilingues limitadas a ingles y chino para los prompts.
+- Integracion nativa con la libreria diffusers mediante `MiniMaxH3ImagePipeline`.
+- Ejecucion en GPU consumer de 24 GB sin offload (zero-offload).
+- No se ha documentado soporte de tool calling, agentes, vision de entrada, audio ni modo de razonamiento extendido, ya que se trata de un modelo de generacion de imagen y no de un modelo de lenguaje.
 
 ## Casos de uso
 
-- Generacion de ilustraciones para prototipado de producto: un equipo de diseno puede generar variantes visuales a partir de descripciones en ingles o chino en una unica RTX 4090, sin depender de servicios en la nube ni de APIs externas.
-- Creacion de assets para videojuegos indie: estudio pequeno con una RTX 3090 que necesita concept art y texturas base; el modelo de 33B ofrece mas capacidad que alternativas de 1-3B aunque con la perdida de calidad de la cuantizacion a 4 bits.
-- Generacion de imagenes en entornos con requisitos de privacidad: al ejecutarse localmente en 24 GB, los prompts y las imagenes no salen de la infraestructura del cliente, lo que encaja en sectores regulados.
-- Investigacion sobre cuantizacion de modelos generativos: el checkpoint sirve como caso de estudio de cuantizacion data-free a 4 bits en un DiT de 33B, con metricas publicadas de RMSE y cobertura de parametros.
-- Despliegue en estaciones de trabajo con GPU L4: el modelo cabe en 24 GB y puede servir peticiones de generacion de imagen en un servidor pequeno con el runtime WarpBit compilado.
-- Pruebas de concepto en GPUs de 12 GB: mediante la variante T2.5 de 9,45 GiB, desarrolladores con RTX 3060 o RTX 4070 pueden evaluar el modelo antes de invertir en hardware de 24 GB.
-- Generacion de imagenes bilingues para mercados hispanohablantes y chinos: aunque el soporte oficial es en y zh, los prompts en chino permiten producir material para mercados asiaticos desde infraestructura local.
+- Generacion de imagenes en estaciones de trabajo con una unica RTX 4090 o RTX 3090: el modelo cabe en 16,056 GiB residentes (17,120 GiB de pico) con 6,87 GiB de margen en 24 GB, lo que permite generar imagenes a 1024x1024 en aproximadamente 4,7 s con 6 pasos sin necesidad de offload ni de infraestructura en la nube.
+- Prototipado rapido de pipelines text-to-image en entornos de investigacion: la integracion con diffusers y la licencia Apache 2.0 de los pesos facilitan la experimentacion con el pipeline `MiniMaxH3ImagePipeline` en cuadernos y scripts locales.
+- Despliegue en servidores con GPU L4 o A10 de 24 GB: el modelo cabe en una sola GPU de gama media profesional, lo que permite ofrecer un servicio de generacion de imagenes con un coste de infraestructura mucho menor que el que exigiria el checkpoint BF16 de 61,74 GiB.
+- Generacion de ilustraciones y assets para aplicaciones en ingles o chino: el modelo soporta prompts en ambos idiomas, adecuado para productos dirigidos a mercados angloparlantes y sinofonos.
+- Evaluacion comparativa de tecnicas de cuantizacion: el repositorio incluye telemetria verificada (JSON crudo) y una cosine similarity de 0,999806 frente a BF16, lo que lo convierte en una referencia util para estudiar el impacto de la cuantizacion 4-bit en modelos DiT de gran escala.
+- Integracion en pipelines de generacion por lotes con requisitos de latencia moderados: con 0,787 s por paso en BF16-Acc + SDPA, es viable procesar lotes pequenos en entornos de produccion con SLA de segundos por imagen.
+- Uso en entornos con GPU de 12 GB mediante la variante T2.5 del mismo autor (9,45 GiB, 6,53x de compresion), como alternativa cuando no se dispone de 24 GB.
 
 ## Benchmarks y rendimiento
 
-La model card solo publica metricas de compresion y fidelidad de la cuantizacion, no resultados de benchmarks de calidad de imagen (FID, CLIP score, etc.).
+Los datos disponibles corresponden a la telemetria medida en una unica NVIDIA RTX 4090 de 24 GB (sm_89, CUDA 12.6, PyTorch 2.6) a 1024x1024 y sin offload:
 
-| Metrica | Valor |
+| Metrica | Resultado medido |
 |---|---|
-| RMSE ponderado de pesos | 10,188 % |
-| SQNR aproximado | 20 dB |
-| Cobertura de parametros cuantizados | 99,75 % (33,04B / 33,13B) |
-| Capas lineales cuantizadas | 362 |
-| Tamano BF16 original | 61,74 GiB |
-| Tamano cuantizado | 16,020 GiB |
-| Factor de compresion | 3,85x |
-| Bits por peso efectivos | 4,154 |
+| Tiempo de carga / lineales intercambiadas | 9,47 s (362 lineales, 99,75% cuantizado, 10,188% RMSE) |
+| VRAM residente / pico (zero-offload) | 16,056 GiB / 17,120 GiB (6,87 GiB de margen en 24 GB) |
+| Latencia BF16-Acc + SDPA (1024x1024) | 0,787 s por paso (6 pasos PDD: aprox. 4,72 s total) |
+| Modo Full-Turbo (FP16-Acc + 50/52 SageAttn) | 0,915 s por paso, cosine 0,999806, 17,120 GiB de pico, 0 NaN |
+| Similitud coseno frente a BF16 | 0,999806 |
+| SQNR estimada | Aproximadamente 20 dB (RMSE ponderado 10,188%) |
 
-No se han publicado resultados de benchmarks de calidad de imagen (FID, CLIP, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar de calidad de imagen (FID, CLIP score, etc.) en la informacion disponible. Los datos anteriores son metricas de rendimiento y fidelidad de la cuantizacion, no de calidad generativa.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 16,02 GiB de pesos en disco; la inferencia completa cabe en 24 GB sin offload (RTX 4090, RTX 3090, L4).
-- Variante T2.5: 9,45 GiB, verificada en RTX 3060 de 12 GB y compatible con RTX 4070.
-- GPUs recomendadas: RTX 4090 o RTX 3090 para la version H4; RTX 3060 o RTX 4070 para la version T2.5; L4 para despliegue en servidor.
-- Cabe en GPU de consumo: si, en RTX 4090 y RTX 3090 (24 GB) con la version H4, y en RTX 3060 y RTX 4070 (12 GB) con la version T2.5.
-- Opciones de despliegue: runtime WarpBit (clonado desde GitHub, compilacion con `warpbit build`) integrado con diffusers y el pipeline MiniMaxH3ImagePipeline. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos de lenguaje.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: 16,056 GiB residentes y 17,120 GiB de pico en modo zero-offload (medido en RTX 4090).
+- GPU recomendadas: NVIDIA RTX 4090 24 GB, RTX 3090 24 GB o L4 24 GB para ejecucion completa sin offload; para GPU de 12 GB existe la variante T2.5 (9,45 GiB).
+- Cabe en GPU consumer: si, en RTX 4090 y RTX 3090 de 24 GB (con 6,87 GiB de margen). No cabe en GPU de 12 GB en la variante H4.
+- Opciones de despliegue: diffusers con `MiniMaxH3ImagePipeline`, runtime WarpBit v0.6 con kernels CUDA propios (instalacion via `pip install -e .` desde el repositorio de Lishu Technologies). No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI, ya que es un modelo de difusion y no un LLM.
+- Latencia y throughput estimados: 0,787 s por paso en BF16-Acc + SDPA y 0,915 s por paso en Full-Turbo a 1024x1024; aproximadamente 4,7 s para una generacion completa de 6 pasos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tamano en disco | Contexto | Licencia | Hardware minimo |
-|---|---|---|---|---|---|
-| MiniMax-H3-Image-WarpBit-H4 | 33,13B | 16,02 GiB | no disponible | Apache 2.0 (pesos) | 24 GB |
-| MiniMax-H3-Image-WarpBit-T2.5 | 33,13B (base) | 9,45 GiB | no disponible | Apache 2.0 (pesos) | 12 GB |
-| MiniMaxAI/MiniMax-H3-Image (BF16) | 33,13B | 61,74 GiB | no disponible | Apache 2.0 | no disponible |
+| Modelo | Parametros | Contexto / resolucion | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| MiniMax-H3-Image-WarpBit-H4 | 33,13B (4,125 b/w) | 1024x1024 (medido) | Apache 2.0 (pesos) | Hugging Face, 56 descargas |
+| MiniMax-H3-Image (base) | 33,13B (BF16, 61,74 GiB) | No disponible | Apache 2.0 (segun repo) | Hugging Face (MiniMaxAI) |
+| MiniMax-H3-Image-WarpBit-T2.5 | 33,13B (9,45 GiB, 6,53x) | No disponible | Apache 2.0 (pesos) | Hugging Face (Jugan1996) |
 
-No se dispone de informacion sobre otros modelos de imagen de escala 33B comparables en la informacion proporcionada. La comparativa se limita a las variantes del mismo checkpoint base.
+La comparativa se limita a las variantes del mismo modelo base, ya que no se dispone de informacion sobre otros modelos comparables en la documentacion proporcionada. La diferencia clave entre las tres es el nivel de compresion y el requisito de VRAM: el base BF16 exige aproximadamente 62 GiB, la variante H4 requiere 24 GB y la variante T2.5 requiere 12 GB.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 4,125 bits sin calibracion introduce un RMSE ponderado del 10,188 % en los pesos; la calidad de imagen generada puede degradarse respecto al modelo BF16 original, aunque no se publican metricas de calidad visual que lo cuantifiquen.
-- El modelo solo soporta prompts en ingles y chino; el rendimiento con otros idiomas no esta documentado.
-- Es un modelo de generacion de imagen, no de texto: no soporta tool calling, agentes ni razonamiento multi-paso.
-- Requiere compilar el runtime WarpBit con kernels CUDA propios; el proceso de build anade complejidad al despliegue frente a un modelo diffusers estandar.
-- El runtime WarpBit esta bajo AGPL-3.0 o licencia comercial; el uso comercial del runtime puede exigir una licencia de pago a Lishu Technologies, aunque los pesos sean Apache 2.0.
-- Es una cuantizacion de terceros no afiliada ni respaldada por MiniMax; no hay garantia de soporte por parte del autor original.
-- Riesgo de sesgos y alucinacion visual inherente al modelo base, no evaluado en esta version cuantizada.
-- No hay resultados de benchmarks de calidad de imagen publicados para esta version, por lo que la idoneidad para produccion no esta validada con metricas objetivas.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
+- La cuantizacion introduce una perdida de fidelidad medible: RMSE ponderado del 10,188% (~20 dB SQNR) y cosine similarity de 0,999806 frente a BF16, por lo que la calidad generativa puede degradarse sutilmente respecto al modelo original.
+- Solo se han validado los idiomas ingles y chino; no hay garantia de calidad con prompts en otros idiomas.
+- No se han publicado benchmarks estandar de calidad de imagen (FID, CLIP score, etc.), por lo que no es posible comparar objetivamente la calidad generativa con el modelo base.
+- La licencia de los pesos es Apache 2.0, pero el runtime y los kernels CUDA de WarpBit estan bajo AGPL-3.0 o licencia comercial; el uso en produccion puede requerir adquirir la licencia comercial (contacto: founder@lishudijun.com).
+- El modelo no es un LLM: no soporta tool calling, agentes, razonamiento multi-paso ni generacion de codigo, por lo que no debe emplearse para tareas de lenguaje.
+- No se dispone de informacion sobre sesgos conocidos del modelo base, datos de entrenamiento ni restricciones de uso adicionales.
+- El proyecto es una cuantizacion independiente de terceros, no afiliada ni respaldada por MiniMax, lo que implica que no hay soporte oficial del fabricante del modelo base.
+- El numero de descargas (56) y likes (0) sugieren una adopcion muy temprana, por lo que la robustez del ecosistema (issues, comunidad, actualizaciones) es limitada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Jugan1996/MiniMax-H3-Image-WarpBit-H4
 - Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3-Image
-- Variante T2.5: https://huggingface.co/Jugan1996/MiniMax-H3-Image-WarpBit-T2.5
+- Variante T2.5 para GPU de 12 GB: https://huggingface.co/Jugan1996/MiniMax-H3-Image-WarpBit-T2.5
 - Repositorio WarpBit: https://github.com/Lishu-Technologies/WarpBit
-- Documentacion de arquitectura WarpBit v6: https://github.com/Lishu-Technologies/WarpBit/blob/main/docs/ARCHITECTURE_V6.md
-- Licencia comercial WarpBit: https://github.com/Lishu-Technologies/WarpBit/blob/main/COMMERCIAL_LICENSE.md
-- Licencia AGPL-3.0 del runtime: https://github.com/Lishu-Technologies/WarpBit/blob/main/LICENSE
-- Mirror en ModelScope: https://modelscope.cn/models/jugan96/MiniMax-H3-Image-WarpBit-H4
+- Licencia comercial de WarpBit: https://github.com/Lishu-Technologies/WarpBit/blob/main/COMMERCIAL_LICENSE.md
+- Telemetria verificada (JSON crudo): https://github.com/Lishu-Technologies/WarpBit/blob/main/results/v0.6/verify_24gb_h4_rtx4090_part2.json
+- Espejo en ModelScope: https://modelscope.cn/models/jugan96/MiniMax-H3-Image-WarpBit-H4

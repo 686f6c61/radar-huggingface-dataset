@@ -2,108 +2,99 @@
 
 ## Resumen
 
-`semsimula-ladder-owt-d384-gpt2-matched-2b` es un modelo de lenguaje de tipo GPT-2 de pequeno tamano (dimension de modelo 384) entrenado por el autor independiente dimitarpg13 como **linea base de referencia** dentro de un estudio de investigacion denominado "SemSimula", orientado a modelos de lenguaje conservativos con potencial escalar y mecanica lagrangiana. No es un modelo destinado a produccion, sino un punto de comparacion controlado: reproduce la misma arquitectura GPT-2 que la referencia de 0,53B tokens del mismo autor, pero entrenada sobre cuatro veces mas tokens (2,13B) y con un schedule de learning rate WSD (warmup, constante, decay) escalado a 130.000 pasos.
+`semsimula-ladder-owt-d384-gpt2-matched-2b` es un GPT-2 de referencia (baseline) desarrollado por el investigador dimitarpg13 dentro del proyecto SemSimula, un estudio de escala ("ladder study") pre-registrado sobre modelos de lenguaje con formulacion fisica (potencial escalar, mecanica lagrangiana). Este checkpoint concreto no es un modelo de produccion, sino el control experimental contra el que se comparan los modelos de la familia "Fock" de generacion 3 entrenados con el mismo presupuesto de tokens.
 
-El modelo se entrena sobre OpenWebText (Skylion007/openwebtext) y su proposito es servir de referencia contra la que se comparan todos los modelos de la familia "Fock" del estudio con presupuesto de 2B tokens. Es, por tanto, material de investigacion reproducible: el autor publica el notebook de Colab, los logs por paso, los checkpoints intermedios y las predicciones pre-registradas antes del entrenamiento. Su metrica principal es la perplejidad de validacion a bloque 512, que alcanza 42,69 (media de las tres ultimas evaluaciones).
+El modelo es un transformer tipo GPT-2 con dimension de modelo d=384, entrenado sobre OpenWebText durante 2,13 mil millones de tokens (130.000 pasos, batch 32 x 512), lo que equivale a unos 63 tokens por parametro. Su proposito es fijar una curva de aprendizaje reproducible con un schedule WSD (warmup, constante, decay) a pico 1,2e-03, de modo que cualquier modelo de la familia Fock entrenado con 2B tokens pueda compararse contra el a igualdad de datos y pasos.
 
-La relevancia actual es metodologica mas que de capacidad: documenta de forma exhaustiva como cambia la perplejidad con el presupuesto de tokens y con la fase del schedule de learning rate, y demuestra que casi toda la ganancia final de un entrenamiento WSD se concentra en la fase de decay (0,371 nats en este caso). Es util para investigadores que quieran reproducir estudios de ablacion de mecanismos con presupuesto controlado, no para aplicaciones de texto reales.
+Es relevante para investigadores en mecanica de interpretabilidad y ablacion de mecanismos que necesiten baselines limpios y trazables: el autor publica el notebook de entrenamiento, los logs por paso, checkpoints intermedios y las llamadas pre-registradas. Su perplexity de validacion asentada es 42,69 en OpenWebText a bloque 512.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only estilo GPT-2 (dimension de modelo d=384) |
-| Parametros totales | no disponible (no declarado en la model card; el tag indica "gpt2" y d384) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (entrenado y evaluado a bloques de 512 tokens) |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en `.pt` de PyTorch, no hay GGUF publicado) |
+| Arquitectura | Transformer tipo GPT-2 (decoder-only), dimension d=384 |
+| Parametros totales | no disponible (el autor indica ~63 tokens por parametro, lo que situa la cifra en torno a 34M, pero no se declara explicitamente) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible (evaluado a bloque 512) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | ingles (en) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | PyTorch `.pt` (`checkpoints/gpt2_baseline_best.pt`, `checkpoints/gpt2_baseline_step25000.pt`) |
-| Tokens de entrenamiento | 2.129.920.000 (130.000 pasos x 32 x 512) |
-| Dataset | Skylion007/openwebtext (pool de ~2,0B tokens) |
-| Schedule de learning rate | WSD: warmup lineal 5%, constante hasta el 65%, cosine decay hasta 6e-05; pico 1,2e-03 |
-| Hardware de entrenamiento | 1x A100-40GB, 10,75 h, 0,30 s por paso |
+| Formato de pesos | PyTorch (.pt); el repositorio pesa 0,3 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only con la arquitectura GPT-2 y dimension de modelo 384, definido integramente en la celda 3 del notebook publicado (`code/colab_matched_gpt2_baseline_openwebtext.ipynb`). No incorpora mecanismos del estudio SemSimula (potencial escalar, formulacion lagrangiana ni dinamica conservativa): es precisamente el control "vanilla" contra el que se miden esos mecanismos. El entrenamiento usa batches de 32 secuencias de 512 tokens, con ventanas aleatorias extraidas con reemplazo del pool de OpenWebText, de modo que el modelo ve el corpus aproximadamente 1,07 veces de media.
+El modelo es un transformer decoder-only de la familia GPT-2 con dimension de modelo d=384, definido integramente en la celda 3 del notebook `colab_matched_gpt2_baseline_openwebtext.ipynb`. Se entrena sobre el dataset Skylion007/openwebtext con un pool preparado de 2,0B tokens, del que se muestrean ventanas aleatorias con reemplazo, de modo que el run ve el pool aproximadamente 1,07 veces de media. El total exacto de tokens vistos es 2.129.920.000 (130.000 pasos x 32 x 512).
 
-El schedule de learning rate es el elemento central del diseno experimental: warmup lineal hasta el paso 6.500, pico constante de 1,2e-03 hasta el paso 84.500 y decay coseno hasta 6e-05 en el paso 130.000. El autor pre-registro cuatro predicciones antes de la ejecucion: ausencia de picos de loss (cumplida, mayor subida entre evaluaciones de +0,013 nats), perplejidad final entre 41,0 y 45,5 (cumplida, 42,69), al menos un 5% mejor que el mismo modelo a 0,53B tokens (cumplida, -11,7% frente a 48,37) y una ganancia de decay menor que a 0,53B tokens (fallada: 0,371 nats frente a 0,338). La curva de entrenamiento muestra que la fase constante apenas mejora la perplejidad (de 64,97 a 61,84 entre 0,53B y 1,38B tokens, un 4,8%) y que casi toda la ganancia final procede del decay.
+El schedule de learning rate es WSD: warmup lineal durante el 5% (hasta el paso 6.500), pico constante de 1,2e-03 hasta el 65% (paso 84.500) y decay coseno hasta un suelo de 6e-05. La curva de validacion muestra que la fase constante se aplana lentamente (de 64,97 a 0,53B tokens hasta 61,84 al final de la fase constante en 1,38B, una mejora del 4,8%), y que practicamente toda la ganancia final procede del decay: 0,371 nats entre 61,84 y 42,69. El autor registra cuatro llamadas pre-registradas antes del run, de las que tres se cumplieron (sin pico de perdida; PPL asentada entre 41,0 y 45,5; al menos 5% mejor que el mismo modelo a 0,53B tokens) y una fallo (la ganancia del decay fue 0,371 frente a 0,338 esperados).
+
+El run se ejecuto en una unica sesion de Colab sobre una A100-40GB durante 10,75 horas (0,30 s por paso), con 260 evaluaciones sin huecos ni picos de perdida.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles, con la calidad propia de un GPT-2 pequeno entrenado sobre 2,13B tokens de OpenWebText.
-- Modelado de lenguaje y calculo de perplejidad sobre corpus de dominio general (web en ingles).
-- Reproduccion exacta de experimentos: checkpoints intermedios, log por paso y notebook autocontenido.
-- Reanudacion de entrenamiento bit a bit desde checkpoints rodantes cada 2.500 pasos (probado en un modelo pequeno).
-- No dispone de tool calling, function calling ni soporte de agentes.
-- No dispone de modo de razonamiento explicito (thinking mode), vision ni audio.
-- Multilingue: no; solo ingles.
-- No esta ajustado con RLHF ni DPO; no hay alineacion de instrucciones.
+- Generacion de texto autoregresiva en ingles.
+- Modelo de investigacion disenado para ablacion de mecanismos y estudios de escala, no para tareas de produccion.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- Capacidades multilingues: solo ingles.
+- No dispone de modo de razonamiento (thinking), vision ni audio.
+- El checkpoint `checkpoints/gpt2_baseline_step25000.pt` permite analizar estados intermedios del entrenamiento (PPL de validacion 66,35 en el paso 25.000).
 
 ## Casos de uso
 
-- Referencia de ablacion en investigacion: sirve como linea base controlada para medir el efecto de mecanismos alternativos (modelos conservativos, potenciales escalares) con el mismo presupuesto de 2B tokens y el mismo schedule; cualquier mejora de los modelos Fock debe compararse contra la perplejidad 42,69 de este modelo.
-- Estudio del schedule WSD: la curva publicada (92,99 en el paso 6.500, 61,84 al final de la fase constante, 42,68 al final) permite analizar cuanto de la ganancia final aporta el decay en funcion del presupuesto de tokens.
-- Reproduccion de experimentos de scaling de tokens: con 0,53B y 2,13B tokens del mismo modelo y schedule, se puede estudiar la relacion entre tokens vistos y perplejidad (48,37 frente a 42,69) en un rango de computo asequible en una sola A100.
-- Docencia y formacion: el notebook autocontenido y el log completo permiten ilustrar un ciclo de entrenamiento GPT-2 de principio a fin, incluyendo pre-registro de hipotesis y evaluacion de resultados.
-- Generacion de texto de dominio general en ingles para pruebas de pipelines: util como modelo de sustitucion barato en tests de infraestructura de inferencia (tokenizacion, batching, streaming) sin coste de modelos grandes.
-- Analisis de corpus OpenWebText: el modelo puede emplearse para calcular perplejidades relativas de subconjuntos del corpus y detectar dominios o estilos infrarepresentados.
+- Referencia experimental en estudios de escala: sirve como control a igualdad de tokens (2,13B) para medir si los modelos de la familia Fock de generacion 3 mejoran o no la curva de aprendizaje del GPT-2 estandar.
+- Reproduccion de curvas de aprendizaje: el notebook y los logs permiten reproducir exactamente el run (cambiando tres lineas de la celda 0) y validar metodologias de evaluacion de perplexity a bloque 512.
+- Ablacion de schedules de learning rate: la comparacion entre este run WSD a pico 1,2e-03 y la referencia coseno a pico 6e-04 (49,81 de PPL a 0,53B tokens) permite estudiar el efecto del schedule y del pico sobre la convergencia.
+- Analisis de dinamica de entrenamiento: los logs por paso (`results/training_log.jsonl`) y el checkpoint intermedio permiten estudiar la transicion de la fase constante al decay y el fenomeno de "decay gain".
+- Docencia e investigacion en modelos de lenguaje pequenos: con d=384 y ~34M de parametros, el modelo es entrenable en una sola GPU y util para ensenar tecnicas de pre-entrenamiento y evaluacion.
+- Validacion de infraestructura de entrenamiento: el sistema de checkpoints rodantes cada 2.500 pasos con estado del sampler permite probar reanudacion bit a bit de runs interrumpidos.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en la model card (no verificados de forma independiente):
+Resultados declarados por el autor en el model-index (no verificados):
 
-| Metrica | Dataset | Split | Valor |
-|---|---|---|---|
-| Perplejidad de validacion (bloque 512, media de las 3 ultimas evaluaciones de 500 pasos) | OpenWebText | validation | 42,69 |
-
-Comparaciones internas declaradas por el autor:
-
-| Modelo | Tokens | Perplejidad | Diferencia relativa |
+| Modelo | Tokens | PPL asentada (OpenWebText, bloque 512) | Diferencia |
 |---|---:|---:|---:|
-| Este modelo (WSD, pico 1,2e-03) | 2,13B | 42,69 | - |
+| Este modelo (WSD, pico 1,2e-03) | 2,13B | 42,69 | — |
 | Mismo modelo, mismo schedule, 0,53B tokens (W2) | 0,53B | 48,37 | -11,7% |
-| Referencia publicada a 0,53B (cosine, pico 6e-04) | 0,53B | 49,81 | -14,3% |
+| Referencia publicada a 0,53B (coseno, pico 6e-04) | 0,53B | 49,81 | -14,3% |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+La PPL asentada es la media de las tres ultimas evaluaciones (42,68, 42,70, 42,68); el mejor valor y el final coinciden en 42,68 en el paso 130.000.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. Con d=384 y arquitectura GPT-2, el modelo es muy pequeno (el repositorio completo, incluidos checkpoints y logs, ocupa 0,3 GB), por lo que la inferencia en FP32 cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos unos pocos GB de VRAM; el entrenamiento se realizo en una A100-40GB (10,75 h a 0,30 s por paso), pero la inferencia no requiere ese hardware.
-- Cabe en GPU consumer: si, practicamente en cualquier RTX o equivalente; tambien en CPU para generacion no interactiva.
-- Opciones de despliegue: los pesos se distribuyen como `.pt` de PyTorch, por lo que el despliegue requiere cargar el modelo desde el notebook o el codigo del autor. No hay versiones GGUF publicadas para llama.cpp u Ollama, ni configuracion lista para vLLM o TGI; seria necesario exportar los pesos a safetensors y definir un `config.json` compatible con Hugging Face Transformers.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explicita; con ~34M de parametros en fp32 el modelo ocupa del orden de 130-140 MB de pesos, por lo que cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: el entrenamiento se realizo en una A100-40GB (10,75 h, 0,30 s por paso); para inferencia basta una GPU consumer de gama media o baja.
+- Cabe en GPU consumer: si, incluidas RTX 3060, RTX 4060, RTX 4090 y similares.
+- Opciones de despliegue: al estar en formato PyTorch (.pt) y no en safetensors ni GGUF, requiere cargar los pesos con el codigo del notebook; no se declara soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Perplejidad (OpenWebText val, bloque 512) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | PPL (OpenWebText, bloque 512) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| semsimula-ladder-owt-d384-gpt2-matched-2b | no disponible (d=384, GPT-2) | no disponible (entrenado a 512) | 42,69 | CC-BY-4.0 | Pesos `.pt` en Hugging Face |
-| semsimula-ladder-owt-d384-l2-gpt2-matched (mismo autor) | no disponible (d=384, GPT-2) | no disponible | 49,81 (cosine, 0,53B tokens) | no disponible en la informacion | Pesos en Hugging Face |
-| GPT-2 small (referencia de arquitectura) | 124M | 1.024 | no disponible en esta ficha | MIT (upstream) | Ampliamente disponible en safetensors/GGUF |
+| semsimula-ladder-owt-d384-gpt2-matched-2b | ~34M (no declarado) | no disponible | 42,69 (2,13B tokens) | CC-BY-4.0 | Hugging Face |
+| semsimula-ladder-owt-d384-l2-gpt2-matched | no disponible | no disponible | 49,81 (0,53B tokens) | no disponible | Hugging Face |
+| GPT-2 small (referencia OpenAI) | 124M | 1.024 | no disponible en esta ficha | MIT | Hugging Face |
 
-La comparacion con GPT-2 small es solo arquitectonica: no se dispone de perplejidades comparables bajo el mismo protocolo de evaluacion en la informacion proporcionada, por lo que no se establece una comparacion de rendimiento directa.
+La comparativa con GPT-2 small es orientativa: el modelo de este repositorio tiene una dimension de modelo menor (d=384 frente a d=768 en GPT-2 small) y un presupuesto de entrenamiento distinto, por lo que los numeros de perplexity no son directamente comparables.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigacion sin alineacion: no ha pasado por RLHF ni DPO, por lo que puede generar contenido toxico, sesgado o factualmente incorrecto sin filtros.
-- Riesgo alto de alucinacion: es un GPT-2 pequeno entrenado sobre 2,13B tokens; su conocimiento factual es limitado y su coherencia en textos largos, baja.
-- Solo ingles: no soporta castellano ni otros idiomas de forma fiable.
-- Contexto limitado: entrenado y evaluado a bloques de 512 tokens; no se declara una longitud de contexto mayor.
-- No apto para produccion: carece de tool calling, modo de razonamiento y formatos de despliegue estandar (GGUF, safetensors con config de Transformers).
-- Licencia CC-BY-4.0: permite uso comercial con atribucion, pero el modelo no esta pensado para ello y su calidad no lo justifica.
-- Perplejidad no verificada: el unico resultado declarado (42,69) figura como `verified: false` en el model-index; no hay evaluacion independiente.
-- Pesos en `.pt`: requieren el codigo del autor o una conversion manual para integrarse en stacks estandar; no hay garantia de compatibilidad con versiones futuras de PyTorch.
-- El nombre y los tags del modelo pueden inducir a confusion: aunque incluye etiquetas como "conservative-language-model" o "lagrangian-mechanics", este checkpoint concreto es la linea base GPT-2 estandar, no un modelo con mecanica lagrangiana.
+- Es un modelo de investigacion, no un asistente: no ha pasado por RLHF, DPO ni ajuste de instrucciones, y no debe usarse como chatbot.
+- Solo soporta ingles; no hay capacidades multilingues.
+- Riesgo de alucinacion alto por su tamano reducido y su entrenamiento exclusivamente en OpenWebText sin post-entrenamiento.
+- Sesgos: no se documentan analisis de sesgo; al entrenarse en OpenWebText hereda los sesgos del corpus web.
+- La licencia CC-BY-4.0 permite uso comercial con atribucion, pero el modelo no esta pensado para produccion.
+- La metrica declarada (perplexity 42,69) esta marcada como no verificada en el model-index.
+- No se declara la longitud de contexto soportada; las evaluaciones se realizan a bloque 512.
+- Los pesos estan en formato .pt con el codigo de definicion en el notebook, lo que complica su uso con frameworks de despliegue estandar.
+- El resultado pre-registrado sobre la ganancia del decay no se cumplio (0,371 frente a 0,338 esperados), lo que el autor documenta explicitamente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-gpt2-matched-2b
-- Referencia a 0,53B tokens del mismo autor: https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-gpt2-matched
+- Referencia a 0,53B tokens: https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-gpt2-matched
 - Coleccion Gen 3 (2B tokens): https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-2b-training-tokens-6ad56f3d2a560dd121e59b60
 - Coleccion Gen 3 (ladder de 0,53B tokens): https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-cfc-baoab-live-gradients-6abf371ea3c83f127057020c
-- Repositorio del paper (nota de pre-registro Matched_GPT2_Baselines.md): https://github.com/dimitarpg13/semsimula-paper
-- Dataset: https://huggingface.co/datasets/Skylion007/openwebtext
+- Repositorio del paper (nota de baselines): https://github.com/dimitarpg13/semsimula-paper/blob/main/compa (enlace truncado en la model card)
+- Dataset OpenWebText: https://huggingface.co/datasets/Skylion007/openwebtext

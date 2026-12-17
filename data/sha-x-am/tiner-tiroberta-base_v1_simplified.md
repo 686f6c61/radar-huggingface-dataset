@@ -2,91 +2,82 @@
 
 ## Resumen
 
-TiNER-TiRoBERTa-base_v1_simplified es un modelo de reconocimiento de entidades nombradas (NER) para tigriña (ti), una lengua semítica etíope hablada por unos 9 millones de personas en Eritrea y el norte de Etiopía. Lo desarrolla el autor Sha-X-aM a partir del modelo base fgaim/tiroberta-base, un encoder tipo RoBERTa adaptado al tigriña, y se publica como un ajuste fino para clasificación de tokens con una cabeza lineal de 25 etiquetas en esquema BIO más O.
+TiNER-TiRoBERTa-base_v1_simplified es un modelo de reconocimiento de entidades nombradas (NER) para tigriña, desarrollado por Sham Kidane y Fitsum Gaim y publicado bajo el identificador Sha-X-aM/TiNER-TiRoBERTa-base_v1_simplified. Se trata de un ajuste fino del encoder TiRoBERTa-base (familia RoBERTa adaptada al tigriña) con una cabeza lineal de clasificación de tokens, orientado a la tarea de token-classification. El modelo reconoce y clasifica varias clases de entidades en texto en tigriña, un idioma de bajos recursos, lo que lo convierte en una pieza relevante para el procesamiento del lenguaje natural en lenguas etíopes.
 
-El modelo resuelve la tarea de etiquetado secuencial de entidades sobre texto en tigriña, un idioma con recursos escasos y con muy pocos sistemas NER publicados. Su relevancia radica en que amplía el ecosistema de herramientas de procesamiento del lenguaje natural para lenguas de bajos recursos, permitiendo extraer personas, organizaciones, lugares y otras categorías de entidades a partir de corpus en tigriña.
+El modelo se apoya en el trabajo publicado en Language Resources and Evaluation (2025) sobre un sistema neuronal de NER en tigriña con un conjunto de datos a gran escala, lo que aporta contexto académico y un marco de evaluación documentado en el artículo asociado. La ficha del modelo en Hugging Face es todavía una plantilla sin completar en muchas secciones, por lo que numerosos detalles técnicos y de entrenamiento no están disponibles.
 
-Arquitectura transformer encoder de 12 capas y 768 dimensiones ocultas, con unos 125 millones de parámetros y una longitud de secuencia de 512 tokens. El repositorio ocupa 5,0 GB y se distribuye en formato safetensors bajo licencia Apache 2.0. La model card es en gran medida una plantilla sin rellenar, por lo que buena parte de los detalles de entrenamiento y evaluación no están documentados.
+Su relevancia actual radica en cubrir una carencia clara: la práctica totalidad de los modelos NER de alto rendimiento se centra en inglés y en un puñado de idiomas mayoritarios, mientras que el tigriña cuenta con muy pocos recursos anotados y modelos disponibles. Este checkpoint ofrece una base reutilizable y con licencia permisiva para tareas de extracción de información en tigriña.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder tipo RoBERTa (TiRoBERTa-base) con cabeza lineal de clasificación de tokens |
-| Parametros totales | ~125 M |
+| Arquitectura | TiRoBERTa-base (RoBERTa, 12 capas, 768 de dimensión oculta, 12 cabezas de atención) con cabeza lineal de clasificación de tokens |
+| Parametros totales | ~125M |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; cuantización no documentada) |
+| Longitud de contexto | 512 tokens (longitud de secuencia de entrenamiento) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | tigriña (ti) |
-| Licencia | Apache 2.0 |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de fgaim/tiroberta-base, un encoder de 12 capas, 768 dimensiones ocultas y 12 cabezas de atención, con una ventana máxima de 512 tokens. Sobre este backbone se añade una cabeza lineal de clasificación de tokens con num_labels=25, correspondiente al esquema BIO más la etiqueta O. El objetivo de entrenamiento es entropía cruzada a nivel de token sobre las etiquetas de entidad.
+El modelo parte de TiRoBERTa-base, un encoder de tipo RoBERTa con 12 capas, 768 de dimensión oculta, 12 cabezas de atención y aproximadamente 125M de parámetros, adaptado al tigriña. Sobre este encoder se añade una cabeza lineal de clasificación de tokens con 25 etiquetas (esquema BIO más la etiqueta O), y el objetivo de entrenamiento es la entropía cruzada a nivel de token sobre las etiquetas de entidad. Las clases de entidad incluidas en las etiquetas del modelo son ART, B, CR, L, N, OR, P y MISC.
 
-El ajuste fino se realizó sobre una única GPU NVIDIA RTX 4070 con 8 GB de VRAM, con un consumo de cómputo declarado de unos 15 minutos y una huella estimada de ~0,017 kg CO2eq. El stack utilizado incluye Python 3.10, PyTorch 2.x, transformers, datasets, seqeval y accelerate. La composición exacta del dataset de entrenamiento, el número de tokens, el régimen de precisión y si hubo etapas de RLHF o DPO no están documentados en la model card. El trabajo asociado se publica en el artículo de Berhane et al. (2025) en Language Resources and Evaluation, centrado en la construcción de un corpus NER a gran escala para tigriña.
+El ajuste fino se realizó en una única GPU NVIDIA GeForce RTX 4070 Laptop con 8 GB de VRAM, con un consumo aproximado de 0,25 horas (unos 15 minutos) y unas emisiones estimadas de 0,017 kg de CO2eq. El entorno de software fue Python 3.10, PyTorch 2.x, transformers, datasets, seqeval y accelerate. No se dispone de información sobre el número de tokens de entrenamiento, la composición del conjunto de datos, el uso de técnicas de optimización como DPO o RLHF (no aplicables en un encoder de clasificación) ni sobre hiperparámetros concretos como la tasa de aprendizaje o el número de épocas.
 
 ## Capacidades
 
-- Reconocimiento de entidades nombradas (NER) a nivel de token sobre texto en tigriña.
-- Clasificación en 25 etiquetas en esquema BIO más O, con categorías que incluyen persona (P), organización (OR), lugar (L), localización (B), cantidad (N), miscelánea (MISC), entre otras etiquetas del esquema (ART, CR).
-- Extracción de menciones de entidades para tareas de indexación, búsqueda y análisis documental.
-- No soporta generación de texto, razonamiento, código ni matemáticas: es un modelo discriminativo de etiquetado.
-- No soporta tool calling ni function calling.
-- No está diseñado para razonamiento multi-paso ni para uso como agente.
-- Capacidad multilingüe limitada al tigriña; no se documenta transferencia a otras lenguas.
-- Sin capacidades de visión, audio ni modo de razonamiento explícito.
+- Reconocimiento de entidades nombradas en tigriña sobre texto plano, con 25 etiquetas BIO más O y clases como ART, B, CR, L, N, OR, P y MISC.
+- Clasificación a nivel de token mediante una cabeza lineal sobre el encoder TiRoBERTa-base.
+- Procesamiento de secuencias de hasta 512 tokens.
+- No es un modelo generativo: no produce texto libre ni mantiene conversaciones.
+- No dispone de soporte de tool calling, function calling ni capacidades de agente.
+- No dispone de capacidades multimodales (visión, audio) ni de modo de razonamiento explícito.
+- Capacidad multilingüe limitada al tigriña; no se documenta soporte para otros idiomas.
 
 ## Casos de uso
 
-- Extracción de entidades en corpus periodísticos en tigriña: el modelo permite identificar personas, organizaciones y lugares en artículos y construir índices temáticos o bases de datos de actores mencionados, aprovechando su ventana de 512 tokens para párrafos y secciones cortas.
-- Anonimización y seudonimización de documentos: al detectar menciones de persona y organización, se pueden enmascarar datos sensibles en textos administrativos o clínicos antes de su publicación o compartición.
-- Construcción de bases de conocimiento y grafos de entidades: las salidas BIO pueden procesarse para enlazar entidades con Wikidata u ontologías locales, útil en proyectos de humanidades digitales sobre lenguas etíopes.
-- Búsqueda y recuperación de información en tigriña: indexar documentos por las entidades extraídas mejora la precisión de motores de búsqueda internos o de sistemas de preguntas y respuestas sobre corpus específicos.
-- Análisis de redes de actores en medios: agregar las entidades detectadas a lo largo de un corpus permite estudiar coocurrencias y relaciones entre personas y organizaciones en cobertura informativa.
-- Preprocesamiento para pipelines de traducción o resumen: marcar entidades antes de traducir o resumir ayuda a preservar nombres propios y topónimos, y a validar la consistencia terminológica en la salida.
-- Etiquetado asistido y ampliación de datasets: el modelo puede generar preanotaciones que revisores humanos corrigen, acelerando la creación de nuevos corpus NER en tigriña.
+- Extracción de entidades en artículos periodísticos en tigriña: el modelo puede identificar personas, organizaciones y lugares en noticias, facilitando la indexación y búsqueda semántica de contenido informativo en tigriña.
+- Anotación asistida de corpus: como primer paso de un flujo de anotación humana, el modelo preetiqueta entidades en documentos y reduce el esfuerzo de revisión manual en proyectos de creación de recursos para el tigriña.
+- Procesamiento de documentos legales o administrativos: detección de nombres de partes, fechas y organizaciones en expedientes en tigriña, con la ventaja de una ventana de 512 tokens suficiente para párrafos y secciones.
+- Enriquecimiento de bases de datos y catálogos: extracción de entidades de descripciones de productos o registros para poblar campos estructurados y mejorar la búsqueda facetada.
+- Análisis de redes sociales y foros: identificación de entidades mencionadas en publicaciones en tigriña para monitorización de temas, marcas o figuras públicas.
+- Integración en pipelines de búsqueda y recuperación de información: el modelo puede servir como componente de extracción en un sistema de preguntas y respuestas o de resumen extractivo sobre documentos en tigriña.
+- Investigación lingüística y sociolingüística: análisis de la distribución de entidades en corpus en tigriña para estudiar patrones de mención de personas, lugares y organizaciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card declara métricas f1, accuracy, precision y recall como parte de los metadatos, pero no incluye valores numéricos ni el conjunto de evaluación utilizado.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card declara métricas de evaluación (F1, accuracy, precision y recall) pero no incluye valores numéricos ni tablas de resultados. Tampoco se dispone de comparaciones con modelos similares en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: menos de 1 GB en fp32 para los ~125 M de parámetros (aproximadamente 500 MB de pesos), con overhead adicional de activaciones y tokenizador; en fp16 o bf16 se reduce a unos 250 MB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; el propio autor entrenó y ajustó el modelo en una RTX 4070 Laptop de 8 GB.
-- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4090, e incluso en iGPU con suficiente memoria compartida.
-- Opciones de despliegue: transformers (pipeline de token-classification), vLLM no aplica de forma habitual para encoder de clasificación, ONNX Runtime, TorchScript, y exportación a GGUF para llama.cpp si se convierte el encoder. El tag endpoints_compatible sugiere compatibilidad con Inference Endpoints de Hugging Face.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño del modelo se espera latencia de milisegundos por secuencia de 512 tokens en GPU moderna, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: al tratarse de un encoder de ~125M de parámetros, la inferencia en precisión completa (fp32) requiere aproximadamente 0,5 GB de VRAM; en fp16 o bf16, alrededor de 0,25 GB, más el espacio para activaciones y el lote de entrada.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; se ha entrenado en una RTX 4070 Laptop de 8 GB, y funciona sin problemas en GPUs de gama media como RTX 3060, RTX 4060 o T4.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU de consumo moderna, e incluso en CPU para inferencia por lotes pequeños.
+- Opciones de despliegue: transformers (pipeline de token-classification), ONNX Runtime, y servidores de inferencia compatibles con modelos de transformers como TGI o vLLM (aunque para un encoder de este tamaño la ganancia de vLLM es limitada). No se documenta conversión a GGUF ni soporte en llama.cpp u Ollama.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| TiNER-TiRoBERTa-base_v1_simplified | ~125 M | 512 | NER en tigriña | Apache 2.0 | Hugging Face |
-| fgaim/tiroberta-base | ~125 M | 512 | Encoder base para tigriña (preentrenamiento) | no disponible | Hugging Face |
-| XLM-RoBERTa-base | ~278 M | 512 | Multilingüe, ajustable a NER | MIT | Hugging Face |
-| mBERT | ~178 M | 512 | Multilingüe, ajustable a NER | Apache 2.0 | Hugging Face |
-
-La comparación con XLM-RoBERTa-base y mBERT es aproximada: ambos son encoders multilingües que cubren parcialmente lenguas de bajos recursos y pueden ajustarse para NER en tigriña, pero no existe una comparación directa publicada con este modelo en la información disponible.
+No se dispone de datos de rendimiento ni de especificaciones detalladas de modelos comparables en la información proporcionada. Como referencia estructural, TiNER-TiRoBERTa-base_v1_simplified se basa en TiRoBERTa-base (~125M de parámetros, contexto de 512 tokens, licencia apache-2.0) y comparte arquitectura con la familia RoBERTa-base, por lo que su huella de recursos es comparable a la de otros encoders BERT/RoBERTa de tamaño base. No se conocen en la información disponible otros modelos NER específicos para tigriña con los que establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- La model card es una plantilla sin rellenar en la mayoría de secciones: no hay documentación sobre datos de entrenamiento, hiperparámetros, sesgos ni evaluación, lo que dificulta auditar su comportamiento.
-- Riesgo de alucinación no aplica en sentido generativo, pero sí de falsos positivos y negativos en la detección de entidades, especialmente en dominios distintos al corpus de entrenamiento.
-- Sesgos potenciales derivados del corpus de entrenamiento (fuentes, géneros textuales y variedades dialectales del tigriña) no documentados.
-- Limitación de contexto a 512 tokens: documentos largos deben segmentarse, lo que puede romper menciones de entidad a caballo entre fragmentos.
-- Cobertura monolingüe: no se espera un rendimiento aceptable en amhárico, árabe u otras lenguas emparentadas sin reentrenamiento.
-- Licencia Apache 2.0 permite uso comercial, pero al ser un ajuste fino sobre un modelo base cuya licencia no está confirmada en la información disponible, conviene verificar la licencia de fgaim/tiroberta-base antes de desplegarlo en producción.
-- Sin métricas publicadas: no es posible justificar su elección frente a alternativas sin una evaluación propia en el dominio objetivo.
-- Repositorio de 5,0 GB para un modelo de 125 M de parámetros: el tamaño incluye probablemente checkpoints y artefactos adicionales; conviene revisar los archivos antes de descargar.
+- La model card está mayoritariamente sin completar: faltan detalles de sesgos, riesgos, datos de entrenamiento y evaluación, lo que dificulta una validación rigurosa antes de usarlo en producción.
+- Riesgo de alucinación: al ser un modelo de clasificación de tokens, no genera texto, pero puede asignar etiquetas de entidad incorrectas o inventar límites de entidad en texto ambiguo o fuera de dominio.
+- Limitación de idioma: el modelo está entrenado únicamente para tigriña; su uso en otros idiomas o en texto mezclado con inglés no está respaldado por datos.
+- Limitación de contexto: la ventana de 512 tokens obliga a trocear documentos largos, lo que puede partir entidades en los límites de los fragmentos.
+- Restricciones de licencia: la licencia apache-2.0 permite uso comercial y modificación, pero conviene conservar los avisos de atribución y revisar la licencia del modelo base TiRoBERTa-base.
+- Caveat de producción: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el tamaño del repo (5,0 GB) es desproporcionado para un modelo de ~125M de parámetros, lo que sugiere que puede contener artefactos adicionales; conviene inspeccionar los archivos antes de desplegarlo.
+- No se documenta el esquema completo de las 25 etiquetas ni la definición de clases como ART, B, CR, L, N, OR, P y MISC, lo que exige consultar el artículo asociado para interpretar correctamente las salidas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Sha-X-aM/TiNER-TiRoBERTa-base_v1_simplified
 - Modelo base: https://huggingface.co/fgaim/tiroberta-base
-- Artículo asociado: https://doi.org/10.1007/s10579-025-09825-4
-- Plantilla de model card de Hugging Face: https://github.com/huggingface/huggingface_hub/blob/main/src/huggingface_hub/templates/modelcard_template.md
-- Calculadora de impacto de carbono (Lacoste et al., 2019): https://mlco2.github.io/impact
-- Referencia arXiv citada en los tags: https://arxiv.org/abs/1910.09700
+- Artículo: https://link.springer.com/article/10.1007/s10579-025-09825-4
+- DOI del artículo: https://doi.org/10.1007/s10579-025-09825-4
+- Calculadora de impacto de ML (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
+- Plantilla de model card de Hugging Face: https://github.com/huggingface/huggingface_hub/blob/main/src/huggingface_hub/templates/modelcard_template.md?plain=1

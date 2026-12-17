@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Qwen2.5-7B-Instruct-MLX-8bit",
   "created_at": "2026-12-03T03:52:36.000Z",
-  "updated_at": "2026-12-16T02:17:36.000Z",
+  "updated_at": "2026-12-16T13:49:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 91,
+  "downloads_30d": 99,
   "trending_score": 0,
   "parameters": 7615616512,
   "parameters_human": "7.62B",

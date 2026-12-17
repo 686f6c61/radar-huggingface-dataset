@@ -2,96 +2,96 @@
 
 ## Resumen
 
-El modelo `mikasa0231/japanese-hubert-base-phoneme-ctc-v4-onnx` es una exportación a ONNX del modelo `prj-beatrice/japanese-hubert-base-phoneme-ctc-v4`, un sistema de reconocimiento automático del habla (ASR) a nivel de fonema para japonés basado en la arquitectura HuBERT. El autor de esta versión (mikasa0231) no ha reentrenado el modelo: se limita a exportar los pesos originales a formato ONNX y a aplicar una cuantización dinámica int8 restringida exclusivamente a las operaciones de multiplicación de matrices (MatMul). El resultado es un artefacto ligero (unos 0,1 GB en el repositorio) pensado para inferencia en CPU.
+`mikasa0231/japanese-hubert-base-phoneme-ctc-v4-onnx` es una exportación a ONNX del modelo `prj-beatrice/japanese-hubert-base-phoneme-ctc-v4`, un Hubert base entrenado para reconocimiento fonético del japonés mediante clasificación temporal conexionista (CTC). El modelo original se ha convertido a ONNX (opset 17) con entradas y salidas de longitud variable, y se ha aplicado cuantización dinámica int8 exclusivamente a las operaciones MatMul, manteniendo el resto de operaciones en fp32. El resultado es un artefacto de 0,1 GB pensado para inferencia en CPU.
 
-La particularidad del modelo es su salida: no transcribe texto, sino que emite log-probabilidades CTC sobre un vocabulario de 48 símbolos fonéticos en notación pyopenjtalk, con `PAD` (índice 0) reservado como token en blanco de CTC. Esta salida se utiliza en la herramienta YNC Neo (ゆかりねっとコネクター NEO) para desambiguar la lectura de kanji: dado un texto ya reconocido y segmentado con MeCab, el modelo puntúa cada lectura candidata (por ejemplo, 明日 como "ashita" o "asu") según la probabilidad fonética de lo que realmente se pronunció, y selecciona la más compatible.
+El modelo no está orientado a transcripción de texto libre, sino a puntuar la probabilidad acústica de lecturas fonéticas candidatas. Su caso de uso declarado es el componente de desambiguación de lecturas (ruby) de YNC Neo (Yukari Net Connector NEO): dado un texto ya reconocido y segmentado con MeCab, se generan lecturas candidatas (por ejemplo, 明日 como "ashita" o "asu") y el modelo elige la que mejor encaja con el audio mediante la verosimilitud CTC. En la evaluación del autor sobre 195 palabras sintéticas, la selección por audio eleva los aciertos de 106 (solo MeCab) a 175.
 
-Su relevancia es acotada pero concreta: demuestra que un modelo HuBERT base puede cuantizarse selectivamente (solo MatMul) sin pérdida de precisión en esta tarea, y ofrece un pipeline ONNX reproducible con inferencia de aproximadamente 0,1 segundos por emisión en CPU. No es un modelo de propósito general, sino un componente especializado dentro de un sistema mayor de síntesis y reconocimiento de voz japonés.
+La relevancia de esta ficha es acotada: es una exportación de inferencia reproducible (SHA-256 verificables) de un modelo base japonés de Hubert, con licencia Apache 2.0, publicada en diciembre de 2026 y sin descargas ni likes en el momento de la consulta.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | HuBERT base (transformer encoder) con cabeza CTC (`HubertForCTC`) |
-| Parametros totales | no disponible (el modelo base es "base", típicamente ~95M en HuBERT, pero no se confirma en la información) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (entrada de audio de longitud variable en muestras; frames de salida variables) |
-| Tipos de cuantizacion | int8 dinámica solo en operaciones MatMul (resto en fp32); pesos originales en fp32 vía ONNX |
+| Arquitectura | Hubert (transformer encoder auto-supervisado) con cabeza CTC |
+| Parámetros totales | no disponible (modelo base Hubert base; cifra exacta no publicada en la información disponible) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (entrada de audio de longitud variable; 16 kHz mono, frames variables) |
+| Tipos de cuantización | int8 dinámico en operaciones MatMul; resto en fp32 (existe variante all-int8 en el script de exportación) |
 | Idiomas soportados | japonés (ja) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`phoneme_ctc.onnx`), más `vocab.json` |
+| Formato de pesos | ONNX (`phoneme_ctc.onnx`), más `vocab.json` con el mapeo de 48 salidas |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un HuBERT base configurado para CTC (`HubertForCTC`). La exportación a ONNX se realiza con `torch.onnx.export` en opset 17, incluyendo la operación `log_softmax(-1)` dentro del grafo, de modo que la salida `log_probs` ya viene normalizada. Las dimensiones de entrada (muestras de audio) y de salida (frames) son dinámicas. La entrada espera `input_values` en float32 con forma `[1, samples]`, audio mono a 16 kHz normalizado en el rango -1 a 1.
+El modelo base es un Hubert (`HubertForCTC` de `transformers`) adaptado al japonés y entrenado con objetivo CTC sobre etiquetas fonéticas en notación de pyopenjtalk. La exportación a ONNX se realizó con `torch.onnx.export` (opset 17) incluyendo la operación `log_softmax(-1)` dentro del grafo, de modo que la salida `log_probs` ya está normalizada como log-probabilidades. Las dimensiones de entrada (`samples`) y de salida (`frames`) son variables.
 
-La cuantización se aplica con `onnxruntime.quantization.quantize_dynamic` usando `weight_type=QInt8` y `op_types_to_quantize=["MatMul"]`. El autor documenta una decisión técnica relevante: cuantizar todas las operaciones a int8 degradaba la precisión de selección de lectura (de 108 a 97 aciertos sobre 112 palabras de voz sintética), mientras que limitar la cuantización a MatMul mantiene el rendimiento idéntico al fp32 (108 aciertos). No se documenta en la información disponible el proceso de entrenamiento del modelo base original (número de tokens, composición del dataset, uso de RLHF/DPO); esta ficha solo cubre la exportación y cuantización.
+La cuantización se aplicó con `onnxruntime.quantization.quantize_dynamic` usando `weight_type=QInt8` y `op_types_to_quantize=["MatMul"]`. El autor documenta que cuantizar todas las operaciones a int8 degradaba la tarea de selección de lectura (de 108 a 97 aciertos sobre 112 palabras sintéticas), mientras que limitar la cuantización a MatMul preservaba el resultado fp32 (108). No se realizó entrenamiento adicional durante la exportación; el modelo es idéntico en comportamiento al original. La exportación es reproducible: el script `conversion/export.py` regenera ficheros con los mismos SHA-256 publicados.
 
 ## Capacidades
 
-- Reconocimiento fonético del habla japonesa: emite log-probabilidades CTC sobre 48 fonemas en notación pyopenjtalk.
-- Desambiguación de lectura de kanji: puntúa lecturas candidatas de un texto segmentado con MeCab comparando su secuencia fonética con el audio pronunciado.
-- Inferencia en CPU: el autor reporta ~0,1 segundos por emisión.
-- Entrada de audio de longitud variable (samples dinámicos) y salida de frames variable.
-- No realiza transcripción a texto de forma directa: la salida es fonética, no ortográfica.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio más allá de ASR ni modo de razonamiento.
+- Cálculo de log-probabilidades CTC por frame sobre 48 clases fonéticas en notación pyopenjtalk.
+- Puntuación acústica de lecturas candidatas generadas externamente (por ejemplo, tras segmentación con MeCab).
+- Entrada de audio de 16 kHz mono en rango -1 a 1, con longitud variable.
+- Salida `log_probs` de forma [1, frames, 48] ya log-softmax, directamente consumible por el algoritmo CTC forward.
+- Los frames de silencio y ruido tienden a la clase `PAD` (índice 0), que actúa como blank de CTC.
+- No incluye reconocimiento de texto, generación de lenguaje, tool calling, agentes ni capacidades multimodales más allá del audio de entrada.
+- No es un modelo multilingüe: está especializado en japonés.
 
 ## Casos de uso
 
-- Desambiguación de lecturas en YNC Neo: el escenario principal documentado. Tras el reconocimiento de voz y la segmentación con MeCab, el modelo elige entre lecturas alternativas (por ejemplo, 明日 = "ashita" / "asu") según la probabilidad fonética del audio. Es adecuado por su salida CTC a nivel de fonema y su latencia baja en CPU.
-- Post-procesado de pipelines ASR japoneses: integrar el modelo como verificador fonético para corregir lecturas ambiguas generadas por un transcriptor de texto, usando la señal de audio original como referencia.
-- Sistemas de subtitulado o karaoke con lecturas correctas: seleccionar la lectura de kanji homógrafos para mostrar furigana o sincronizar letras con la pronunciación real.
-- Asistencia a la síntesis de voz (TTS): en pipelines que generan audio a partir de texto, usar el modelo para validar que la lectura elegida coincide con la pronunciación esperada en un corpus de referencia.
-- Herramientas de aprendizaje de japonés: evaluar la pronunciación del estudiante comparando la secuencia fonética detectada con la lectura esperada de un texto dado.
-- Despliegue ligero en entornos sin GPU: al ser ONNX cuantizado en int8 con inferencia en CPU (~0,1 s por emisión), encaja en aplicaciones de escritorio o servidores modestos donde no hay acelerador disponible.
+- Desambiguación de lecturas (ruby) en síntesis de voz japonesa: integrar el modelo en un pipeline tipo YNC Neo donde, tras el reconocimiento, se segmenta con MeCab, se generan lecturas candidatas y se elige la de mayor verosimilitud CTC frente al audio original. El modelo es adecuado porque su salida log-probs está pensada exactamente para este scoring.
+- Corrección de transcripciones fonéticas en asistentes de voz en japonés: usar la puntuación CTC para reordenar o filtrar hipótesis de un ASR de texto y reducir errores en palabras homógrafas.
+- Evaluación de calidad de pronunciación: comparar la verosimilitud CTC de una locución contra una secuencia fonética de referencia para detectar desviaciones en aplicaciones de aprendizaje de idiomas.
+- Investigación en ASR japonés: servir como extractor de características fonéticas o como modelo auxiliar para alineamiento forzado (forced alignment) en corpus japoneses.
+- Despliegue en CPU de bajo coste: al estar en ONNX con cuantización int8 en MatMul y ~0,1 GB de tamaño, es viable en servidores sin GPU o en dispositivos embebidos para tareas de scoring acústico en tiempo casi real (el autor reporta ~0,1 s por emisión en CPU).
+- Pipeline de verificación reproducible en CI: regenerar el ONNX con `conversion/export.py` y comprobar los SHA-256 publicados para validar integridad de artefactos en un entorno controlado.
 
 ## Benchmarks y rendimiento
 
-El autor proporciona métricas internas de la tarea de selección de lectura, no benchmarks estándar de ASR:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, WER sobre corpus públicos) en la información disponible. El autor sí reporta métricas internas de la tarea de selección de lectura:
 
-| Prueba | Resultado |
+| Evaluación | Resultado |
 |---|---|
-| Selección de lectura con cuantización total int8 (112 palabras sintéticas) | 97 aciertos |
-| Selección de lectura con cuantización solo MatMul (112 palabras sintéticas) | 108 aciertos (igual que fp32) |
-| Selección de lectura en prueba ampliada (195 palabras sintéticas) | 175 aciertos frente a 106 con lectura por defecto de MeCab |
+| Selección de lectura con MeCab (195 palabras sintéticas) | 106 aciertos |
+| Selección de lectura con audio + modelo (195 palabras sintéticas) | 175 aciertos |
+| Comparativa de cuantización (112 palabras sintéticas) | fp32: 108; MatMul int8: 108; all-int8: 97 |
 | Latencia en CPU | ~0,1 s por emisión |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, WER en corpus ASR) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; el modelo está pensado para CPU. El repositorio ocupa ~0,1 GB.
-- GPU recomendadas: no aplica para el caso de uso documentado; cualquier GPU compatible con ONNX Runtime podría ejecutarlo, pero no se reportan cifras.
-- Cabe en cualquier equipo de consumo: el tamaño del artefacto ONNX cuantizado es reducido y la inferencia se hace en CPU.
-- Opciones de despliegue: ONNX Runtime (documentado por el autor); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelo.
-- Latencia y throughput: ~0,1 s por emisión en CPU según el autor; throughput no disponible.
+- Tamaño del repositorio: 0,1 GB, por lo que el modelo cabe holgadamente en memoria de cualquier equipo moderno.
+- Inferencia en CPU viable: el autor reporta ~0,1 s por emisión en CPU con el modelo cuantizado.
+- GPU no necesaria; si se usa, cualquier GPU con soporte ONNX Runtime (por ejemplo, RTX 4090, A100, H100) sirve, aunque no aporta ventajas claras para este tamaño.
+- Cabe en GPU de consumo (RTX 3060, RTX 4090, etc.) y en equipos sin GPU dedicada.
+- Despliegue mediante ONNX Runtime (CPU o CUDA); no se documentan recetas para vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelo.
+- Entrada de audio: 16 kHz mono, float32 en rango -1 a 1.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idioma | Salida | Licencia | Formato |
+| Modelo | Tipo | Idioma | Contexto / entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (ONNX int8 MatMul) | HuBERT base + CTC | Japonés | Fonemas (48) | Apache 2.0 | ONNX |
-| prj-beatrice/japanese-hubert-base-phoneme-ctc-v4 | HuBERT base + CTC | Japonés | Fonemas (48) | Apache 2.0 | PyTorch (modelo base) |
-| Wav2Vec2/HuBERT ASR estándar para japonés | Transformer + CTC | Japonés | Texto | variable | PyTorch/ONNX |
+| `mikasa0231/japanese-hubert-base-phoneme-ctc-v4-onnx` | Hubert + CTC, ONNX int8 MatMul | Japonés | Audio 16 kHz de longitud variable | Apache 2.0 | Hugging Face (0 descargas, 0 likes en la consulta) |
+| `prj-beatrice/japanese-hubert-base-phoneme-ctc-v4` | Hubert + CTC, PyTorch | Japonés | Audio 16 kHz de longitud variable | Apache 2.0 | Hugging Face (modelo base del anterior) |
+| wav2vec2 / Hubert base multilingüe (p. ej. `facebook/hubert-base-ls960`) | Hubert auto-supervisado | Inglés (principalmente) | Audio 16 kHz | Apache 2.0 / MIT según variante | Hugging Face |
 
-La comparación con otros modelos fonéticos japoneses no está disponible en la información proporcionada. La diferencia principal frente al modelo base es el formato (ONNX cuantizado) y no la capacidad.
+La comparativa con modelos de la misma categoría (Hubert japonés con cabeza CTC) es limitada porque la información disponible no incluye otros modelos comparables publicados con métricas. El modelo base de `prj-beatrice` es la alternativa directa en PyTorch; la versión ONNX añade portabilidad y cuantización sin cambiar el comportamiento.
 
 ## Limitaciones y advertencias
 
-- No es un modelo ASR de propósito general: su salida es fonética, no textual; requiere un pipeline externo (MeCab, lógica de candidatos) para producir lecturas.
-- El uso documentado es muy específico (YNC Neo); su generalización a otras tareas no está validada.
-- Las métricas reportadas se basan en voz sintética (112 y 195 palabras), no en habla natural, por lo que el rendimiento en condiciones reales puede diferir.
-- La cuantización total a int8 degrada la precisión (97 frente a 108 aciertos); solo la configuración MatMul int8 conserva el rendimiento fp32.
-- Riesgo de alucinación fonética inherente a CTC: secuencias de fonemas plausibles pero incorrectas en audio ruidoso o con acento no contemplado.
-- Sesgos: no se documentan sesgos específicos; al ser un modelo entrenado para japonés, su cobertura de dialectos y registros no está descrita.
-- Licencia Apache 2.0 permite uso comercial, pero deben respetarse `LICENSE` y `NOTICE` del modelo original.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de validación por la comunidad.
+- Modelo especializado en japonés; no soporta otros idiomas.
+- No es un ASR de texto: su salida son log-probabilidades fonéticas (48 clases), no transcripciones legibles.
+- La evaluación reportada se hizo sobre voz sintética (Windows "Microsoft Haruka Desktop"), no sobre corpus reales; el rendimiento en audio real no está documentado.
+- La cuantización all-int8 degrada la tarea (108 → 97 aciertos en la comparativa del autor); se debe usar la versión MatMul int8 o fp32 si la precisión es crítica.
+- Los frames de silencio y ruido tienden a `PAD`; el consumidor debe gestionar la integración de `pau`/`sil` en `PAD` y de `I`/`U` en `i`/`u` si necesita el esquema completo de 48 clases (el autor lo hace en YNC Neo).
+- Licencia Apache 2.0: permite uso comercial con atribución y conservación de `LICENSE` y `NOTICE`.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta; sin señales de mantenimiento más allá de la actualización del 5 de diciembre de 2026.
+- Dependencias de exportación fijadas (Python 3.12.13, torch 2.15.0+cpu, transformers 5.26.0, onnx 1.23.2, onnxruntime 1.32.0); reproducir el SHA-256 requiere ese entorno.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mikasa0231/japanese-hubert-base-phoneme-ctc-v4-onnx
+- Repositorio ONNX: https://huggingface.co/mikasa0231/japanese-hubert-base-phoneme-ctc-v4-onnx
 - Modelo base: https://huggingface.co/prj-beatrice/japanese-hubert-base-phoneme-ctc-v4
-- Revisión del modelo base citada: `f5fe07043bcb0b77a86faf72ac6d8fc1ae558f99`
-- Repositorio YNC Neo (mencionado en la model card): no disponible como enlace directo en la información proporcionada
-- Paper de HuBERT: no disponible en la información proporcionada
-- Demos: no disponibles
+- Revisión fijada del modelo base: `f5fe07043bcb0b77a86faf72ac6d8fc1ae558f99`
+- Script de exportación en el repositorio: `conversion/export.py`
+- Script de generación de audio de prueba: `conversion/make_test_wav.ps1`
+- Ficheros de licencia en el repositorio: `LICENSE` y `NOTICE`

@@ -2,51 +2,54 @@
 
 ## Resumen
 
-Cellgemma-e4b-i1-GGUF es una cuantización en formato GGUF del modelo google/cellgemma-e4b, publicada por el usuario ggufvault. El modelo base es una especialización de google/gemma-4-E4B-it orientada a biología computacional: predicción de perturbaciones génicas, transcriptómica de célula única y modelado de expresión génica. Esta versión cuantizada emplea el método IQ4_NL con matrices de importancia (imatrix) generadas por llama.cpp, lo que permite ejecutar el modelo en hardware de consumo con una pérdida de precisión reducida.
+cellgemma-e4b-i1-GGUF es una cuantización GGUF del modelo google/cellgemma-e4b, un modelo especializado en biología computacional orientado a datos de célula única (single-cell), transcriptómica, predicción de perturbaciones y expresión génica. La cuantización la publica ggufvault bajo el perfil i1-GGUF (iMatrix) y está pensada para ejecutarse localmente con llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
 
-El modelo conserva la arquitectura Gemma4ForCausalLM del original, con 7.730.531.626 parámetros totales y una ventana de contexto de 131.072 tokens. El repositorio ocupa 6,3 GB e incluye un único archivo GGUF de 6,31 GB, pensado para despliegue local mediante Ollama, llama.cpp, LM Studio, Jan o Open WebUI.
+El modelo base pertenece a la familia Gemma 4 (arquitectura `Gemma4ForCausalLM`, variante `gemma4_text`) con 7.730.531.626 parámetros y una ventana de contexto de 131.072 tokens. La cuantización emplea métodos no lineales compactos (`IQ4_NL`, `IQ4_XS`, `IQ3_M`) con protección de tensores de salida y embeddings en `Q8_0`, calibrados con el corpus híbrido `bartowski_v6` que combina chat multi-turno, tool calling, razonamiento matemático y código.
 
-La relevancia de esta ficha radica en que permite a investigadores y desarrolladores ejecutar un modelo especializado en biología sin necesidad de infraestructura de datacenter, manteniendo la licencia Apache 2.0 del modelo original. No obstante, la información pública disponible sobre el modelo base y sobre esta cuantización es muy limitada: no hay benchmarks publicados, no se detallan idiomas soportados ni composición del dataset de entrenamiento.
+Su relevancia radica en que permite desplegar un modelo de dominio biológico con contexto muy largo en hardware modesto, manteniendo la plantilla de chat oficial de Gemma 4 y la compatibilidad con el ecosistema de inferencia local.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Gemma4ForCausalLM (gemma4_text) |
-| Parametros totales | 7.730.531.626 |
+| Arquitectura | Gemma4ForCausalLM (`gemma4_text`) |
+| Parametros totales | 7.730.531.626 (7,73 B) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 131.072 tokens |
-| Tipos de cuantizacion | IQ4_NL (iMatrix, ~4,50 bpw); protección de tensores de salida/embedding en Q8_0 |
+| Longitud de contexto | 131.072 tokens (128K) |
+| Tipos de cuantizacion | IQ4_NL, IQ4_XS, IQ3_M (con tensores de salida/embeddings en Q8_0); K-quants estándar (Q8_0, Q6_K, Q5_K_M, Q4_K_M) en repo separado |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (también safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea la arquitectura Gemma4ForCausalLM, un transformer causal decoder-only de la familia Gemma 4. Esta cuantización no modifica la arquitectura: aplica cuantización no lineal IQ4_NL con matrices de importancia (imatrix) generadas por llama.cpp, manteniendo los tensores de salida y de embedding en Q8_0 para preservar la fidelidad en las capas más sensibles. El resultado es un archivo de 6,31 GB con aproximadamente 4,50 bits por peso, que según la model card supera en calidad a Q4_K_S con un tamaño similar.
+El modelo base sigue la arquitectura `Gemma4ForCausalLM` (familia `gemma4_text`) con 7,73 B de parámetros y soporte de contexto de 131.072 tokens. La cuantización se ha generado con llama.cpp aplicando cuantización no lineal `IQ*` y protección de tensores críticos (`sota_protect`), de modo que las capas de salida y los embeddings se mantienen en `Q8_0` para reducir la degradación de calidad.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si el modelo base utilizó RLHF, DPO u otras técnicas de alineación. La model card del cuantizador no detalla el proceso de entrenamiento del modelo original google/cellgemma-e4b; únicamente indica su linaje (google/gemma-4-E4B-it) y su orientación a tareas de biología computacional. Tampoco se documentan innovaciones técnicas específicas como decodificación especulativa o atención lineal más allá de lo que corresponde a la arquitectura Gemma 4 estándar.
+La calibración usa el corpus `bartowski_v6` (GGUFVault v6 Hybrid), compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`. Los parámetros de calibración indicados son `--chunks 40` y `--chunk 512`, lo que supone aproximadamente 20.480 tokens de calibración. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset del modelo base ni si se aplicaron técnicas de RLHF o DPO.
+
+La plantilla de chat es la Gemma 4 Turn Format, copiada de `google/gemma-4-E4B-it` (18.566 caracteres), con tokens de parada `<turn|>` y `<eos>`, y compatible con `--jinja`.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general, heredadas de la familia Gemma 4.
-- Capacidades especializadas en biología: predicción de perturbaciones génicas, análisis de transcriptómica de célula única y modelado de expresión génica (según los tags del repositorio).
-- Soporte de tool calling / function calling a través de llama-server con la opción `--jinja`.
-- Compatibilidad con flujos de agentes y razonamiento multi-paso mediante servidores OpenAI-compatibles.
-- Capacidades multilingües: no documentadas en la información disponible.
-- Modo thinking: no documentado en la información disponible.
-- Visión y audio: no documentados en la información disponible.
-- Ejecución local en CPU y GPU mediante llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
+- Generación de texto con contexto largo (hasta 131.072 tokens), adecuada para secuencias genómicas y perfiles de expresión extensos.
+- Razonamiento y matemáticas, con calibración específica sobre GSM8K.
+- Generación de código, con calibración sobre instrucciones de código Python.
+- Tool calling y function calling, con plantilla de chat que incluye formateo de parámetros y bucles de herramientas.
+- Conversación multi-turno con formato de turnos de Gemma 4.
+- Dominio biológico: single-cell, transcriptómica, predicción de perturbaciones y expresión génica.
+- Compatibilidad con agentes y razonamiento multi-paso a través de la plantilla de chat con soporte de herramientas.
+- Capacidades multilingües: no disponible (no se especifican idiomas en la información).
+- Modo thinking: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Predicción de perturbaciones génicas en investigación: el modelo puede recibir descripciones de experimentos de perturbación (knockout, sobreexpresión) y generar predicciones de cambios en la expresión génica, aprovechando su especialización en transcriptómica y su contexto de 131.072 tokens para incorporar múltiples genes o condiciones en una sola consulta.
-- Análisis de datos de célula única: investigadores pueden introducir resúmenes de matrices de expresión single-cell y solicitar interpretaciones o agrupaciones funcionales, con la ventaja de ejecutarse localmente sobre datos sensibles sin enviarlos a la nube.
-- Asistente de laboratorio en bioinformática: integrado vía llama-server con API OpenAI-compatible, puede actuar como backend de un chatbot interno que responda preguntas sobre protocolos, genes o resultados experimentales, con tool calling para consultar bases de datos externas.
-- Generación de hipótesis biológicas: dado un conjunto de genes diferencialmente expresados, el modelo puede proponer mecanismos o vías relevantes, sirviendo como apoyo a la revisión bibliográfica.
-- Procesamiento de literatura científica: con 128K de contexto, puede ingerir artículos completos o múltiples abstracts y extraer relaciones gen-fenotipo, facilitando revisiones sistemáticas.
-- Despliegue en estaciones de trabajo con GPU de consumo: al ocupar 6,31 GB, cabe en GPUs como RTX 3060 de 12 GB o RTX 4070, permitiendo a grupos de investigación sin clúster ejecutar inferencia local con Ollama o LM Studio.
-- Prototipado de pipelines de biología computacional: desarrolladores pueden validar flujos de extracción de entidades biomédicas o clasificación de textos científicos antes de escalar a modelos mayores.
+- Análisis de datos de célula única en local: el modelo puede procesar matrices de expresión génica y anotaciones de clústeres con hasta 128K tokens de contexto, permitiendo resumir experimentos completos sin truncar información.
+- Predicción de perturbaciones génicas: uso como asistente para generar hipótesis sobre efectos de perturbaciones a partir de descripciones textuales de experimentos, integrándose en pipelines de biología computacional.
+- Asistencia en transcriptómica: interpretación y redacción de informes sobre perfiles de expresión génica, con soporte de contexto largo para incluir múltiples genes y condiciones experimentales.
+- Generación de código para bioinformática: gracias a la calibración con instrucciones de código Python, puede generar scripts de análisis (Scanpy, Seurat, etc.) y llamadas a herramientas mediante function calling.
+- Despliegue en estaciones de trabajo sin GPU de datacenter: al estar cuantizado en GGUF con IQ4/IQ3, puede ejecutarse en Ollama o LM Studio en equipos con GPU de consumo, facilitando prototipado biológico local.
+- Integración en asistentes de laboratorio: mediante tool calling y plantilla Jinja, puede conectarse a APIs de bases de datos genómicas y orquestar consultas multi-paso.
+- Chat multi-turno especializado: atención a consultas técnicas de biología molecular con contexto conversacional largo, usando la plantilla oficial de Gemma 4.
 
 ## Benchmarks y rendimiento
 
@@ -54,39 +57,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~7,7 GB mínimos (6,31 GB del archivo más 1-2 GB de headroom para KV-cache según la model card).
-- GPU recomendadas: NVIDIA con soporte cuBLAS (RTX 3060 12 GB, RTX 4070, RTX 4080, RTX 4090, A100, H100); AMD con rocBLAS; Apple Silicon con Metal.
-- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más de VRAM (RTX 3060 Ti, RTX 3070, RTX 4060 Ti 16 GB, RTX 4070 y superiores). En GPUs de 8 GB puede requerir offload parcial de capas a RAM del sistema.
-- Opciones de despliegue: Ollama (`ollama run hf.co/ggufvault/cellgemma-e4b-i1-GGUF:IQ4_NL`), llama.cpp (`llama-cli` y `llama-server`), LM Studio, Jan, KoboldCpp, Open WebUI y llama-swap.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: aproximadamente 4-5 GB en IQ4_NL/IQ4_XS y 3-4 GB en IQ3_M, considerando 7,73 B de parámetros y protección Q8_0 en embeddings/salida. El tamaño del repo es de 18,3 GB, lo que incluye todas las variantes.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4070, RTX 4090 para cuantizaciones IQ4; A100/H100 no son necesarias pero permiten mayor throughput y contexto completo de 128K.
+- Cabe en GPU de consumo: sí, en tarjetas con 6-8 GB de VRAM o más para IQ4, y en 4-6 GB para IQ3_M.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI; compatible con endpoints de la librería transformers.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| cellgemma-e4b-i1-GGUF (este) | 7,73B | 131.072 | Apache 2.0 | GGUF IQ4_NL | Cuantización de google/cellgemma-e4b, orientada a biología |
-| google/cellgemma-e4b | 7,73B | 131.072 | Apache 2.0 | safetensors (presumiblemente) | Modelo base original, pesos completos |
-| google/gemma-4-E4B-it | no disponible | no disponible | no disponible | no disponible | Modelo de instrucciones del que deriva el base |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| cellgemma-e4b-i1-GGUF (este) | 7,73 B | 131.072 | apache-2.0 | GGUF en HF (ggufvault) |
+| google/cellgemma-e4b | 7,73 B | 131.072 | apache-2.0 | safetensors en HF |
+| ggufvault/cellgemma-e4b-GGUF | 7,73 B | 131.072 | apache-2.0 | GGUF K-quants estándar |
+| google/gemma-4-E4B-it | no disponible | no disponible | no disponible | safetensors en HF |
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento de este modelo con alternativas de la misma categoría. La comparación se limita a parámetros, contexto y licencia.
+La comparativa se limita a variantes del mismo modelo base y a su linaje Gemma 4; no se dispone de datos de benchmarks para comparar rendimiento con alternativas de otros autores.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la información disponible; al derivar de Gemma 4, es probable que herede los sesgos del modelo original, pero no se confirma.
-- Riesgo de alucinación: no cuantificado; en dominios científicos especializados el riesgo de generar afirmaciones biológicas plausibles pero incorrectas es relevante y requiere validación experta.
-- Limitaciones de contexto o idioma: el contexto es de 131.072 tokens, pero no se especifican los idiomas soportados; se desconoce el rendimiento en castellano.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero debe verificarse que el modelo base google/cellgemma-e4b mantenga efectivamente esa licencia, ya que la model card del cuantizador la declara sin detallar los términos completos (el texto se corta en "Distributed under the ori...").
-- La cuantización IQ4_NL introduce pérdida de precisión respecto a los pesos originales; para tareas científicas sensibles conviene validar contra el modelo base en safetensors.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin evidencia de validación comunitaria.
-- No se documentan resultados de benchmarks ni evaluaciones de calidad de la cuantización.
-- El uso en producción requiere verificar el soporte de la arquitectura Gemma 4 en la versión de llama.cpp utilizada.
+- Sesgos conocidos: no disponible en la información proporcionada; al ser un modelo de dominio biológico, puede heredar sesgos de los datasets de entrenamiento del modelo base.
+- Riesgo de alucinación: presente como en cualquier LLM; en contexto científico es especialmente crítico, por lo que las salidas deben validarse contra fuentes primarias.
+- Limitaciones de contexto o idioma: el contexto máximo es de 131.072 tokens, pero el rendimiento en contextos muy largos puede degradarse; los idiomas soportados no están documentados.
+- Restricciones de licencia: apache-2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base google/cellgemma-e4b y de Gemma 4 por si imponen términos adicionales.
+- Caveats para producción: las cuantizaciones IQ3_M pueden degradar la precisión en tareas numéricas o de razonamiento biológico; se recomienda IQ4_NL o IQ4_XS para uso científico. La calibración se hizo con un corpus generalista (chat, código, matemáticas) y no específicamente biológico, lo que puede afectar la fidelidad en el dominio.
+- El modelo está etiquetado como `text-generation`; no se documentan capacidades multimodales ni de visión.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ggufvault/cellgemma-e4b-i1-GGUF
+- Repositorio GGUF: https://huggingface.co/ggufvault/cellgemma-e4b-i1-GGUF
 - Modelo base: https://huggingface.co/google/cellgemma-e4b
-- Linaje upstream: https://huggingface.co/google/gemma-4-E4B-it
-- Perfil del cuantizador: https://huggingface.co/ggufvault
+- Linaje Gemma 4: https://huggingface.co/google/gemma-4-E4B-it
+- Repo de K-quants estándar: https://huggingface.co/ggufvault/cellgemma-e4b-GGUF
+- Perfil del autor: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Matriz de características de cuantización de llama.cpp: https://github.com/ggml-org/llama.cpp/wiki/Feature-matrix
-- Análisis de cuantizaciones GGUF de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "GlobaMove/OmniVoice-Uzbek-051773",
+  "slug": "globamove-omnivoice-uzbek-051773",
+  "author": "GlobaMove",
+  "url": "https://huggingface.co/GlobaMove/OmniVoice-Uzbek-051773",
+  "created_at": "2026-12-17T09:40:54.000Z",
+  "updated_at": "2026-12-17T09:41:22.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-to-speech",
+  "library": null,
+  "languages": [
+    "uz"
+  ],
+  "tags": [
+    "safetensors",
+    "omnivoice",
+    "lora",
+    "uzbek",
+    "speech-synthesis",
+    "text-to-speech",
+    "uz",
+    "base_model:k2-fsa/OmniVoice",
+    "base_model:adapter:k2-fsa/OmniVoice",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 107596368,
+  "storage_human": "108 MB",
+  "context_length": null,
+  "base_model": "k2-fsa/OmniVoice",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

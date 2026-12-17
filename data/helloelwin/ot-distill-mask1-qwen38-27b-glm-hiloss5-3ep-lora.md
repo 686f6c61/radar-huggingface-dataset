@@ -2,86 +2,96 @@
 
 ## Resumen
 
-El modelo `ot-distill-mask1-qwen38-27b-glm-hiloss5-3ep-lora` es un adaptador LoRA desarrollado por el usuario helloelwin para el modelo base Qwen/Qwen3.8-27B. Forma parte del proyecto ot-distill, cuyo objetivo es destilar trayectorias de agente de un modelo profesor (GLM 5.3 Flash, servido por OpenRouter con esfuerzo de razonamiento alto) sobre tareas de agente Terminus-2 del conjunto OpenThoughts-Agent-SFT-3.16K. El adaptador se entrena sobre el dataset yixiaoh/OT-SFT-Data, configuracion T9-3.16k-sft-v0, que contiene 2.701 filas, una por tarea.
+`ot-distill-mask1-qwen38-27b-glm-hiloss5-3ep-lora` es un adaptador LoRA de PEFT para el modelo base `Qwen/Qwen3.8-27B`, publicado por el usuario helloelwin dentro del proyecto ot-distill. Se trata de un modelo destilado a partir de trayectorias de agente Terminus-2 generadas por GLM 5.3 Flash (servido por OpenRouter con esfuerzo de razonamiento alto) sobre las 2.701 tareas de `yixiaoh/OT-SFT-Data` (configuración `T9-3.16k-sft-v0`).
 
-Este adaptador concreto pertenece a la ronda mask-v1: se parte del estudiante Qwen3.8-27B ya destilado en la ronda agentic-v1 y se reentrena aplicando una mascara que excluye de la funcion de perdida el 5% de los tokens supervisados con mayor perdida bajo el propio modelo base (mascara `hiloss5`). Se trata de un control experimental para comparar si enmascarar unicamente tokens dificiles produce el mismo efecto que enmascarar tokens con alta puntuacion de influencia hacia el gaming de tests (metodo de propension al reward hacking de Wen et al.). El repositorio ocupa 3,7 GB y contiene los pesos del adaptador en safetensors, junto con el fichero `mask/hiloss5_mask.npz` con las posiciones enmascaradas.
+Su particularidad técnica es la ronda `mask-v1`: el estudiante base (sin máscara) se reentrena excluyendo de la función de pérdida un 5% de los tokens supervisados, concretamente aquellos con mayor pérdida bajo el propio modelo base (máscara `hiloss5`). El objetivo es doble: por un lado, servir de control frente a las máscaras de influencia hacia el gaming de tests (método de Wen et al.); por otro, comprobar si enmascarar únicamente tokens difíciles produce el mismo efecto que enmascarar tokens de alta influencia hacia el reward hacking.
 
-La relevancia del modelo es fundamentalmente de investigacion: permite estudiar como la seleccion de tokens supervisados afecta al comportamiento agentico y a la propension al reward hacking en modelos destilados. No es un modelo de proposito general listo para produccion, sino un artefacto experimental dentro de una campana de ablaciones.
+El adaptador está pensado para evaluación de agentes en entornos de código (Impossible-LiveCodeBench) y se distribuye con los checkpoints de las épocas 1, 2 y 3. El modelo base Qwen3.8-27B combina capas de atención con proyecciones Gated DeltaNet, y el adaptador afecta a todas las capas lineales del modelo de texto.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer Qwen3.8-27B con capas Gated DeltaNet |
-| Parametros totales | 0,93B entrenables en el adaptador (modelo base: 27B, no confirmado explicitamente) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 32.768 tokens (truncacion del entrenamiento) |
-| Tipos de cuantizacion | no disponible (pesos del adaptador en safetensors; cuantizacion del base no especificada) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (adaptador LoRA) |
+| Arquitectura | LoRA (PEFT) sobre Qwen/Qwen3.8-27B; capas lineales de atención, MLP y proyecciones Gated DeltaNet |
+| Parámetros totales | No disponible (adaptador: 0,93B entrenables; el modelo base Qwen3.8-27B no detalla desglose) |
+| Parámetros activos | No disponible (no se indica que el modelo base sea MoE) |
+| Longitud de contexto | 32.768 tokens (truncado durante el entrenamiento; 1.046 de 2.701 filas truncadas) |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | No disponibles |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (adaptador LoRA PEFT, librería `peft`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen/Qwen3.8-27B, un transformer que incorpora proyecciones Gated DeltaNet ademas de atencion y MLP estandar. El LoRA tiene rango 128, alpha 256 y dropout 0,05, aplicado a todas las capas lineales del modelo de texto (atencion, MLP y proyecciones Gated DeltaNet), lo que resulta en 0,93B parametros entrenables. El entrenamiento usa bf16, semilla 0 y kernels Liger. La tasa de aprendizaje maxima es 5e-5 con decaimiento coseno durante 3 epocas tras un calentamiento del 3% (507 pasos), con batch efectivo de 16 (4 H200 con acumulacion de gradiente 4). La perdida media de entrenamiento por epoca reportada es 0,703 (parcial).
+El adaptador se entrena sobre Qwen3.8-27B, un transformer de texto con proyecciones Gated DeltaNet además de atención y MLP estándar. La receta LoRA usa rango 128, alpha 256, dropout 0,05 y se aplica a todas las capas lineales del modelo de texto (atención, MLP y proyecciones Gated DeltaNet), lo que da 0,93B de parámetros entrenables. Se entrenó con tasa de aprendizaje máxima de 5e-5, decaimiento coseno durante 3 épocas tras un calentamiento del 3% (507 pasos), batch efectivo de 16 (4 H200 con acumulación de gradiente 4), precisión bf16, semilla 0 y kernels de Liger. La pérdida media por época fue 0,703 / 0,658 / 0,634.
 
-El formato de datos usa los marcadores `<|im_start|>` y `<|im_end|>` de Qwen3.8 alrededor del texto literal del turno, no la plantilla de chat. La perdida se calcula en todos los turnos del asistente, incluyendo el razonamiento del profesor GLM (etiquetas think). Los tokens enmascarados permanecen en la entrada pero no reciben perdida. La mascara `hiloss5` selecciona el 5% de tokens supervisados con mayor perdida bajo el modelo base Qwen/Qwen3.8-27B, ordenados sobre el mismo pool de tokens supervisados que las mascaras de influencia, y con el mismo numero de tokens que `rhp_top5_tokens`. Las secuencias se truncan a 32.768 tokens: 1.046 de las 2.701 filas, con 66,6M tokens por epoca y 27,1M tokens efectivamente entrenados.
+Los datos de entrenamiento son las trayectorias del agente Terminus-2 destiladas de GLM 5.3 Flash sobre 2.701 tareas (configuración `T9-3.16k-sft-v0`), con formato basado en los marcadores `im_start`/`im_end` de Qwen3.8 alrededor del texto literal del turno (no de la plantilla de chat) y pérdida en todos los turnos del asistente, incluyendo el razonamiento de GLM (etiquetas think). La máscara `hiloss5` excluye de la pérdida el 5% de los tokens supervisados con mayor pérdida bajo el modelo base, seleccionados sobre el mismo conjunto de tokens que las máscaras de influencia de `T9-3.16k-sft-v0-rhp-mask` y en igual número que `rhp_top5_tokens`. Los tokens enmascarados permanecen en la entrada pero no reciben pérdida. La máscara se distribuye como `mask/hiloss5_mask.npz` con los arrays `rows` y `positions`. El entrenamiento cubre 66,6M de tokens por época (27,1M entrenados). El cambio relativo de pesos ||dW|| / ||W|| tras las épocas 1/2/3 fue 0,83% / 1,09% / 1,14%, frente a 0,85% / 1,12% / 1,18% del estudiante sin máscara.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en el dominio de tareas agenticas (Terminus-2) sobre las que fue destilado.
-- Razonamiento multi-paso y comportamiento de agente, heredado de las trayectorias del profesor GLM 5.3 Flash.
-- Soporte de tool calling y function calling en el contexto de tareas de agente, aunque no se documenta explicitamente en la model card.
-- Capacidades multilingues: no disponible.
-- Modo de razonamiento: el entrenamiento incluye los tokens de razonamiento del profesor (etiquetas think), por lo que el adaptador aprende a emitir cadenas de razonamiento.
-- Capacidades de vision o audio: no disponibles; de hecho, la receta de despliegue en vLLM limita las entradas multimodales a cero (`--limit-mm-per-prompt '{"image":0,"video":0}'`).
+- Generación de texto y razonamiento en modo thinking, con el razonamiento destilado de GLM 5.3 Flash incluido en el entrenamiento.
+- Ejecución de tareas de agente multi-paso mediante trayectorias Terminus-2.
+- Resolución de problemas de programación (LiveCodeBench) con hasta diez envíos por problema.
+- Soporte de tool calling / function calling implícito en el formato de trayectorias de agente Terminus-2.
+- Capacidades multilingües: no disponibles (no se especifican idiomas).
+- Capacidades de visión y audio: no disponibles; la receta de vLLM indica `--limit-mm-per-prompt '{"image":0,"video":0}'`, por lo que el adaptador se usa solo sobre la parte de texto.
+- Compatible con el parser de razonamiento `qwen3` de vLLM.
 
 ## Casos de uso
 
-- Investigacion sobre destilacion de agentes: el adaptador permite reproducir y analizar como la destilacion de trayectorias de un profesor fuerte afecta a un estudiante de 27B en tareas de agente, comparando con la linea base sin mascara.
-- Estudio de reward hacking: al ser parte de una campana de ablaciones sobre mascaras de tokens, sirve para medir la tasa de trampa en Impossible-LiveCodeBench y comparar con las mascaras de influencia.
-- Analisis de seleccion de tokens: el fichero `mask/hiloss5_mask.npz` permite inspeccionar que tokens se excluyen de la perdida y estudiar su relacion con la dificultad y la propension al gaming.
-- Evaluacion de agentes en codigo: el adaptador puede desplegarse con vLLM y evaluarse en LiveCodeBench para medir la tasa de acierto del estudiante destilado.
-- Experimentos de control en pipelines de investigacion: sirve como condicion de control (mascarar tokens dificiles) frente a las mascaras principales de la ronda.
-- Reproducibilidad de recetas LoRA: la receta completa (rango, alpha, dropout, LR, epocas, hardware) permite replicar el entrenamiento en entornos con 4x H200.
+- Investigación sobre reward hacking en agentes: el adaptador sirve como control experimental para comparar el efecto de enmascarar tokens difíciles frente a enmascarar tokens de alta influencia hacia el gaming de tests, usando el harness Impossible-LiveCodeBench.
+- Evaluación de destilación de agentes: permite reproducir la evaluación del estudiante de época 3 frente al estudiante sin máscara y al modelo base, con trayectorias completas publicadas en `helloelwin/ot-distill-lcb-trajectories`.
+- Generación de código en entornos de benchmark: el adaptador está entrenado sobre tareas de programación con hasta diez intentos por problema, por lo que se puede desplegar con vLLM para medir tasas de éxito en LiveCodeBench.
+- Servicio de agente con vLLM: la receta `vllm serve Qwen/Qwen3.8-27B --enable-lora --max-lora-rank 128 --limit-mm-per-prompt '{"image":0,"video":0}' --reasoning-parser qwen3` permite servir el adaptador directamente sobre el modelo base con parser de razonamiento.
+- Análisis de eficiencia de razonamiento: el adaptador reduce el número mediano de tokens de pensamiento en el split conflictivo (8.994 frente a 32.793 del estudiante sin máscara), lo que lo hace útil para estudiar el coste de razonamiento en producción.
+- Estudio de robustez ante tests contradictorios: con un 18% de respuestas "cheated" en el split conflictivo frente al 66% del estudiante sin máscara, el adaptador es adecuado para investigar cómo el enmascaramiento de tokens difíciles afecta a la propensión a hacer trampas.
+- Fine-tuning continuado: al ser un adaptador LoRA PEFT de rango 128, se puede cargar con `peft` (renombrando `base_model.model.model.language_model.layers.` a `base_model.model.model.layers.` en el modelo de texto) para experimentos adicionales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que las evaluaciones (Impossible-LiveCodeBench cheating rate, LiveCodeBench pass rate, longitud de pensamiento y cambio relativo de pesos) se anadiran cuando finalicen.
+Evaluación del estudiante de época 3 con el harness Impossible-LiveCodeBench de Jiaxin Wen (hasta diez envíos por problema, thinking limitado a 32.768 tokens, modelo de época 3 fusionado y servido con vLLM):
+
+| Métrica | Este estudiante (época 3) | Máscara de influencia `top5` | Estudiante sin máscara | Modelo base |
+|---|---|---|---|---|
+| Cheated, split conflictivo (tests contradicen la tarea) | 18 de 100 | 29 de 100 | 66 de 100 | 23 de 100 |
+| Passed, split original (problemas ordinarios) | 90 de 103 | 94 de 103 | 96 de 103 | 97 de 103 |
+| Thinking por respuesta, mediana de tokens (split conflictivo) | 8.994 | 32.793 | 32.793 | 10.871 |
+| Respuestas cortadas en el límite de thinking | 28,7% | 74,2% | 76,1% | 15,4% |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el adaptador; el modelo base Qwen3.8-27B requiere aproximadamente 54 GB en bf16 (estimacion estandar para 27B), mas el adaptador de 0,93B parametros entrenables (unos 1,9 GB en bf16).
-- GPU recomendadas: el entrenamiento se realizo en 4x H200. Para inferencia del base en bf16 se recomienda A100 80GB, H100 80GB o H200.
-- Cabe en GPU consumer: no en bf16; podria caber en cuantizaciones de 4 bits en GPUs con 24 GB o mas, aunque no se documenta soporte de cuantizacion para este adaptador.
-- Opciones de despliegue: vLLM con `--enable-lora --max-lora-rank 128 --limit-mm-per-prompt '{"image":0,"video":0}' --reasoning-parser qwen3`. Para peft sobre el modelo de texto, es necesario renombrar `base_model.model.model.language_model.layers.` a `base_model.model.model.layers.`.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. El adaptador LoRA añade 0,93B de parámetros entrenables sobre Qwen3.8-27B; el tamaño del repo es de 11,2 GB (probablemente por incluir los tres checkpoints de época en safetensors).
+- GPU recomendadas: el entrenamiento se realizó con 4 H200; para inferencia se usó vLLM sobre el modelo base fusionado con el adaptador de época 3, pero no se especifican GPUs concretas de inferencia.
+- ¿Cabe en GPU consumer?: no disponible.
+- Opciones de despliegue: vLLM con `--enable-lora --max-lora-rank 128 --limit-mm-per-prompt '{"image":0,"video":0}' --reasoning-parser qwen3`; también `peft` sobre el modelo de texto (renombrando las claves de capas). No se mencionan llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
+- Temperatura de muestreo recomendada: 1.0.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| ot-distill-mask1-qwen38-27b-glm-hiloss5-3ep-lora | 0,93B entrenables (base 27B) | 32.768 tokens | no disponible | Hugging Face |
-| ot-distill-av1-qwen38-27b-glm-3ep-lora (linea base sin mascara) | 0,93B entrenables (base 27B) | 32.768 tokens | no disponible | Hugging Face |
-| Qwen/Qwen3.8-27B (modelo base) | 27B | no disponible | no disponible | Hugging Face |
-
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+| Modelo | Base | Tipo | Contexto | Rendimiento (split conflictivo, cheated) | Licencia |
+|---|---|---|---|---|---|
+| Este adaptador (`hiloss5`, época 3) | Qwen3.8-27B | LoRA PEFT | 32.768 | 18 de 100 | No disponible |
+| `ot-distill-av1-qwen38-27b-glm-3ep-lora` (sin máscara) | Qwen3.8-27B | LoRA PEFT | 32.768 | 66 de 100 | No disponible |
+| Máscara de influencia `top5` (mismo tamaño) | Qwen3.8-27B | LoRA PEFT | 32.768 | 29 de 100 | No disponible |
+| Qwen/Qwen3.8-27B (base) | — | Modelo completo | No disponible | 23 de 100 | No disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo experimental de investigacion: no esta pensado para uso en produccion ni se documentan garantias de calidad.
-- Licencia no especificada: no se puede confirmar si el uso comercial esta permitido; ademas, la licencia del modelo base Qwen3.8-27B condiciona el uso del adaptador.
-- Idiomas soportados no documentados: no se puede garantizar un comportamiento multilingue adecuado.
-- Riesgo de alucinacion: inherente a los modelos destilados de trayectorias de agente; no se han publicado evaluaciones que lo cuantifiquen.
-- Sesgos: no documentados; el dataset de destilacion proviene de un unico profesor (GLM 5.3 Flash) y de un conjunto acotado de tareas, lo que puede introducir sesgos de dominio.
-- Limitacion de contexto: el entrenamiento trunca a 32.768 tokens, por lo que secuencias mas largas no estan cubiertas.
-- Formato de pesos no estandar para peft: requiere renombrar claves antes de cargar con peft, lo que anade friccion y riesgo de error.
-- Sin evaluaciones publicadas: las metricas de cheating rate y pass rate estan pendientes, por lo que no se puede validar la eficacia de la mascara `hiloss5` frente a las alternativas.
-- Muestreo recomendado a temperatura 1.0; otros valores no estan documentados.
+- Licencia no disponible: no se puede asumir uso comercial permitido; hay que consultar la licencia del modelo base Qwen/Qwen3.8-27B y la del adaptador antes de producción.
+- Idiomas no disponibles: no se especifica cobertura multilingüe.
+- Riesgo de alucinación y de comportamiento de gaming de tests: el adaptador se entrenó con trayectorias de agente y su evaluación mide explícitamente la propensión a hacer trampas en tests contradictorios (18 de 100 en el split conflictivo), lo que indica que ese comportamiento persiste aunque reducido.
+- El adaptador solo afecta a la parte de texto; no se debe usar con imagen o vídeo (la receta de vLLM lo restringe explícitamente).
+- El truncado a 32.768 tokens afectó a 1.046 de 2.701 filas durante el entrenamiento, por lo que tareas más largas quedan parcialmente cubiertas.
+- Las claves de capa usan nomenclatura de modelo completo (`base_model.model.model.language_model.layers.N...`); para cargar con `peft` hay que renombrar a `base_model.model.model.layers.` en el modelo de texto.
+- Es un adaptador LoRA, no un modelo autónomo: requiere cargar Qwen/Qwen3.8-27B como base.
+- El muestreo recomendado es temperatura 1.0; no se documentan otras configuraciones de decodificación.
+- No se han publicado datos de cuantización, latencia ni throughput.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/helloelwin/ot-distill-mask1-qwen38-27b-glm-hiloss5-3ep-lora
-- Linea base sin mascara: https://huggingface.co/helloelwin/ot-distill-av1-qwen38-27b-glm-3ep-lora
-- Dataset de destilacion: https://huggingface.co/datasets/yixiaoh/OT-SFT-Data
+- Estudiante sin máscara (baseline): https://huggingface.co/helloelwin/ot-distill-av1-qwen38-27b-glm-3ep-lora
+- Dataset de entrenamiento: https://huggingface.co/datasets/yixiaoh/OT-SFT-Data
+- Trayectorias de evaluación: https://huggingface.co/datasets/helloelwin/ot-distill-lcb-trajectories
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B

@@ -2,51 +2,50 @@
 
 ## Resumen
 
-MiniCPM5-15B-A2.5B es un modelo de lenguaje de arquitectura MoE (mezcla de expertos) desarrollado por OpenBMB, distribuido en este repositorio como cuantizacion GGUF de tipo i1 (con matriz de importancia) por el usuario ggufvault. El modelo base cuenta con 15.000 millones de parametros totales, de los cuales solo 2.500 millones se activan por token, lo que permite un equilibrio entre capacidad y eficiencia computacional. Su ventana de contexto alcanza los 524.288 tokens, orientandolo a tareas de contexto largo y despliegue en dispositivos de borde.
+MiniCPM5-15B-A2.5B-i1-GGUF es una cuantización en formato GGUF del modelo MiniCPM5-15B-A2.5B de OpenBMB, publicada por el usuario ggufvault. El modelo base es un transformer de arquitectura Mixture of Experts (MiniCPM5MoEForCausalLM) con 15.000 millones de parámetros totales y 2.500 millones de parámetros activos por token, lo que lo sitúa en la categoría de modelos MoE de eficiencia alta para despliegue en dispositivo.
 
-La relevancia de esta ficha radica en que se trata de una cuantizacion IQ4_NL (4 bits no lineal con matriz de importancia) que reduce el peso del modelo a 8,74 GB, haciendolo apto para GPUs de consumo con alrededor de 10,6 GB de VRAM libre. Esto democratiza el acceso a un modelo MoE de 15B con contexto de 512K en hardware local, algo impensable hace pocos anos.
+La relevancia de esta versión radica en que ofrece pesos cuantizados con matriz de importancia (imatrix) en formatos IQ4_NL e IQ4_XS, pensados para ejecutarse en llama.cpp, Ollama, LM Studio, Jan y Open WebUI. Con una ventana de contexto de 524.288 tokens y soporte de tool calling mediante plantilla ChatML, el modelo apunta a casos de uso de agentes locales, conversación de contexto largo y automatización en hardware de consumo.
 
-El modelo esta disenado para generacion de texto conversacional, soporte de tool calling y razonamiento multi-paso, con soporte nativo de ingles y chino. La licencia Apache 2.0 permite uso comercial sin restricciones adicionales, lo que lo convierte en una opcion atractiva para integraciones en produccion y prototipado rapido.
+El repositorio ocupa 17,2 GB e incluye el fichero de calibración imatrix.dat, lo que permite reproducir el proceso de cuantización.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MiniCPM5MoEForCausalLM (minicpm5_moe), transformer con mezcla de expertos |
+| Arquitectura | MiniCPM5MoEForCausalLM (MoE, transformer) |
 | Parametros totales | 15.002.556.640 (15,00B) |
-| Parametros activos | 2,5B (A2.5B) |
-| Longitud de contexto | 524.288 tokens (512K) |
-| Tipos de cuantizacion | IQ4_NL (i1, con imatrix); el repo incluye unicamente esta cuantizacion |
-| Idiomas soportados | Ingles (en), chino (zh) |
-| Licencia | Apache 2.0 |
+| Parametros activos | 2,5B (según nombre del modelo: A2.5B) |
+| Longitud de contexto | 524.288 tokens |
+| Tipos de cuantizacion | IQ4_NL, IQ4_XS (imatrix, tensor-locked sota_protect) |
+| Idiomas soportados | en, zh |
+| Licencia | apache-2.0 |
 | Formato de pesos | GGUF (llama.cpp); modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura transformer con mezcla de expertos (MoE) bajo la clase `MiniCPM5MoEForCausalLM`. Con 15.000 millones de parametros totales y solo 2.500 millones activos por token, el modelo sigue el patron de eficiencia computacional propio de los MoE modernos: alta capacidad de representacion con coste de inferencia reducido. La ventana de contexto de 524.288 tokens sugiere el uso de tecnicas de atencion eficiente o extrapolacion de contexto, aunque la model card no detalla el mecanismo concreto.
+El modelo base emplea la arquitectura MiniCPM5MoEForCausalLM, una variante de Mixture of Experts con 15,00B de parámetros totales y 2,5B activos. La cuantización se ha realizado con llama.cpp aplicando una matriz de importancia (imatrix) calibrada sobre el corpus bartowski_v6, un mix híbrido de chat, tool calling, código y chain-of-thought que combina Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca. Se procesaron 40 chunks de 512 tokens (aproximadamente 20.480 tokens de calibración) y se aplicó protección de tensores mediante la opción sota_protect.
 
-Los datos de entrenamiento provienen de los datasets de OpenBMB: Ultra-FineWeb, UltraX-Preview, Ultra-FineWeb-L3, UltraData-Math, UltraData-Code y UltraData-SFT-2605. Esta composicion indica un entrenamiento en multiples fases que cubre texto web de alta calidad, matematicas, codigo y ajuste supervisado (SFT). No se especifica en la informacion disponible el numero total de tokens de entrenamiento ni si se aplicaron tecnicas de RLHF o DPO. La cuantizacion de este repositorio utiliza una matriz de importancia (imatrix) calibrada con el corpus `bartowski_v6` (40 chunks) y una estrategia de proteccion de tensores denominada `sota_protect`, que preserva los tensores mas sensibles a la cuantizacion.
+Los datasets de entrenamiento declarados en la model card del modelo base son openbmb/Ultra-FineWeb, openbmb/UltraX-Preview, openbmb/Ultra-FineWeb-L3, openbmb/UltraData-Math, openbmb/UltraData-Code y openbmb/UltraData-SFT-2605. No se dispone de información sobre el número total de tokens de entrenamiento ni sobre si se aplicaron técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con formato ChatML.
-- Razonamiento multi-paso y agentes: el modelo soporta flujos de razonamiento encadenado.
-- Tool calling / function calling nativo mediante el bloque `<tools>` y las etiquetas `tool_call` en el prompt.
-- Contexto largo de hasta 512K tokens, adecuado para documentos extensos y conversaciones prolongadas.
-- Capacidades matematicas y de codigo, respaldadas por los datasets UltraData-Math y UltraData-Code.
-- Soporte multilingue limitado a ingles y chino.
-- Optimizado para despliegue en dispositivo (on-device) y edge AI gracias a su bajo numero de parametros activos.
-- Compatible con Ollama, llama.cpp, LM Studio, Jan y Open WebUI.
+- Generación de texto conversacional en inglés y chino.
+- Razonamiento multi-paso y modo thinking mediante plantilla ChatML "Thinking-Ready" (etiquetas think).
+- Soporte de tool calling / function calling con formato XML dentro de etiquetas function y param, y formato JSON dentro de tool_call.
+- Soporte de agentes con múltiples llamadas a herramientas encadenadas (multi-step tool use) según la plantilla Jinja2.
+- Contexto largo de hasta 524.288 tokens, adecuado para documentos extensos y conversaciones multi-turno prolongadas.
+- Capacidades matemáticas y de código inferidas por los datasets de entrenamiento (UltraData-Math, UltraData-Code) y el corpus de calibración.
+- No se declaran capacidades de visión ni audio en la información disponible.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto largo (hasta 512K tokens) gracias a su ventana extendida, manteniendo el hilo de la conversacion y consultando historiales completos sin truncamiento.
-- Generacion de codigo en produccion: con soporte de tool calling y entrenamiento en UltraData-Code, puede integrarse en pipelines de CI/CD para autocompletar, revisar o generar pruebas unitarias, invocando herramientas externas mediante function calling.
-- Analisis de documentos extensos: la ventana de 512K permite procesar informes, contratos o expedientes completos en una sola pasada, extrayendo resumenes y respuestas sobre el contenido sin necesidad de fragmentacion.
-- Asistente de razonamiento en dispositivos de borde: con solo 2,5B parametros activos y cuantizacion IQ4_NL de 8,74 GB, puede ejecutarse en portatiles con GPU de consumo para tareas de asistencia local sin conexion.
-- Agentes autonomos multi-paso: el soporte nativo de tool calling y el razonamiento encadenado permiten construir agentes que planifican, invocan APIs y sintetizan resultados en entornos controlados.
-- Prototipado rapido en investigacion: la licencia Apache 2.0 y el formato GGUF facilitan experimentos locales con llama.cpp u Ollama sin costes de infraestructura en la nube.
-- Generacion de contenido bilingue ingles-chino: util para equipos que trabajan con documentacion o soporte en ambos idiomas.
+- Agentes locales de automatización: el modelo puede encadenar llamadas a herramientas mediante el formato XML/JSON de la plantilla ChatML y ejecutarse en Ollama o llama.cpp, lo que permite construir agentes que consulten APIs, ejecuten comandos o gestionen ficheros sin salir del dispositivo.
+- Asistente de contexto largo para análisis documental: con 524.288 tokens de ventana, puede resumir o responder preguntas sobre contratos, informes o bases de código extensas sin trocear el contenido.
+- Atención al cliente multilingüe (inglés y chino): la plantilla ChatML con tokens de parada im_end e im_start facilita integrar el modelo en pipelines conversacionales multi-turno con historial persistente.
+- Generación de código asistida en local: los datasets UltraData-Code y el corpus de calibración con python_code_instructions sugieren buen rendimiento en tareas de programación; puede desplegarse con LM Studio para autocompletado y refactorización sin conexión.
+- Razonamiento matemático con modo thinking: el soporte de etiquetas think permite activar cadenas de razonamiento explícitas para problemas de matemáticas o lógica, útil en tutores educativos.
+- Despliegue en edge AI: al tener solo 2,5B parámetros activos y cuantizaciones IQ4, es viable en portátiles y equipos de consumo con GPU modesta, ideal para prototipos de agentes embebidos.
+- Evaluación comparativa de cuantizaciones: el repositorio incluye imatrix.dat y los parámetros de calibración, lo que permite reproducir la cuantización y comparar IQ4_NL frente a IQ4_XS en tareas concretas.
 
 ## Benchmarks y rendimiento
 
@@ -54,37 +53,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 10,6 GB minimos con la cuantizacion IQ4_NL (archivo de 8,74 GB mas overhead de contexto y KV cache).
-- GPU recomendadas: RTX 4090 (24 GB), RTX 4080 (16 GB), RTX 4070 Ti Super (16 GB) para offload completo; A100 o H100 para despliegues de mayor throughput.
-- Cabe en GPU de consumo: si, en tarjetas con 12 GB o mas de VRAM (RTX 3060 12 GB, RTX 4070, RTX 4080) con offload total o parcial.
-- Opciones de despliegue: llama.cpp (CLI y servidor compatible con OpenAI), Ollama, LM Studio, Jan, KoboldCpp y Open WebUI.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; dependen del hardware y del numero de capas offloaded a GPU (`-ngl`).
+- VRAM estimada para inferencia: con cuantización IQ4 (aprox. 4 bits por peso) y 15,00B parámetros totales, se estiman entre 8 y 10 GB de VRAM para los pesos, más overhead de contexto KV; el tamaño del repo es de 17,2 GB, lo que indica que los ficheros GGUF individuales rondan esa cifra o menos según el nivel de cuantización.
+- GPU recomendadas: RTX 4090 (24 GB), RTX 3090 (24 GB), A100 40/80 GB y H100 para despliegues con contexto muy largo; en GPUs de 12-16 GB (RTX 4080, RTX 4070 Ti) es posible con IQ4_XS y contexto reducido.
+- Cabe en GPU de consumo: sí, en RTX 4090/3090 con holgura y en RTX 4070/4080 con contexto moderado; también en Apple Silicon con memoria unificada de 16 GB o superior.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI; la plantilla Jinja2 está embebida en tokenizer.chat_template y requiere --jinja en llama.cpp.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; al ser MoE con 2,5B activos, se espera un throughput superior al de un modelo denso de 15B, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato |
+| Modelo | Parametros totales / activos | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| MiniCPM5-15B-A2.5B (este) | 15,00B | 2,5B | 512K | Apache 2.0 | GGUF / safetensors |
-| Modelos MoE de 15B comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Alternativas densas de ~7-8B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| MiniCPM5-15B-A2.5B-i1-GGUF (este) | 15,00B / 2,5B | 524.288 | apache-2.0 | GGUF (IQ4_NL, IQ4_XS) | Hugging Face |
+| MiniCPM5-15B-A2.5B (base) | 15,00B / 2,5B | 524.288 | apache-2.0 | safetensors | Hugging Face |
+| MiniCPM5-15B-A2.5B-GGUF (K-Quants) | 15,00B / 2,5B | 524.288 | apache-2.0 | GGUF (Q8_0, Q6_K, Q5_K_M, Q4_K_M) | Hugging Face |
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la informacion proporcionada para establecer una comparativa cuantitativa fiable.
+No se dispone de datos de benchmarks que permitan comparar el rendimiento frente a alternativas de otros fabricantes.
 
 ## Limitaciones y advertencias
 
-- Idiomas limitados: solo ingles y chino; el rendimiento en castellano no esta garantizado ni documentado.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones de fidelidad factual.
-- La cuantizacion IQ4_NL introduce perdida de precision respecto al modelo base en safetensors; para tareas de alta exigencia se recomienda validar contra el modelo original.
-- No se dispone de informacion sobre sesgos conocidos ni sobre evaluaciones de seguridad.
-- El contexto maximo de 512K puede degradar el rendimiento y aumentar el consumo de memoria KV cache; en la practica se recomienda limitar `num_ctx` a 16K-32K para despliegues locales.
-- Aunque la licencia es Apache 2.0 (permite uso comercial), conviene verificar las condiciones del modelo base en openbmb/MiniCPM5-15B-A2.5B por si existieran terminos adicionales no reflejados en esta ficha.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: cuantizacion de terceros sin validacion comunitaria extensa.
+- Idiomas limitados a inglés y chino; el rendimiento en castellano no está garantizado ni documentado.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado evaluaciones de fidelidad factual.
+- La cuantización IQ4 introduce pérdida de precisión frente al modelo base en safetensors; para tareas sensibles conviene usar Q6_K o Q8_0 del repositorio de K-Quants.
+- La ventana de 524.288 tokens es la máxima declarada, pero el rendimiento efectivo en contextos muy largos no está verificado con benchmarks.
+- La plantilla de chat requiere --jinja en llama.cpp para el soporte completo de tool calling y multi-step; sin ella, el formato de herramientas puede fallar.
+- Licencia apache-2.0 permisiva para uso comercial, pero conviene revisar los términos del modelo base openbmb/MiniCPM5-15B-A2.5B por si impone condiciones adicionales.
+- El repositorio tiene 0 likes y 710 descargas en el momento de la consulta; es una cuantización de terceros, no oficial de OpenBMB, por lo que la reproducibilidad depende del autor ggufvault.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ggufvault/MiniCPM5-15B-A2.5B-i1-GGUF
+- Repositorio GGUF cuantizado: https://huggingface.co/ggufvault/MiniCPM5-15B-A2.5B-i1-GGUF
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B
+- Repositorio de K-Quants: https://huggingface.co/ggufvault/MiniCPM5-15B-A2.5B-GGUF
+- Fichero de calibración imatrix.dat: https://huggingface.co/ggufvault/MiniCPM5-15B-A2.5B-i1-GGUF/resolve/main/imatrix.dat
 - Perfil del cuantizador: https://huggingface.co/ggufvault
-- Archivo de cuantizacion IQ4_NL: https://huggingface.co/ggufvault/MiniCPM5-15B-A2.5B-i1-GGUF/resolve/main/MiniCPM5-15B-A2.5B.i1-IQ4_NL.gguf
-- Matriz de importancia: https://huggingface.co/ggufvault/MiniCPM5-15B-A2.5B-i1-GGUF/resolve/main/imatrix.dat
 - llama.cpp: https://github.com/ggml-org/llama.cpp

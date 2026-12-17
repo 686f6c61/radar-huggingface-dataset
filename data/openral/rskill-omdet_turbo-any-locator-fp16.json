@@ -54,16 +54,5 @@
   "renamed_to": "OpenRAL/rskill-omdet_turbo-any-locator",
   "renamed_at": "2026-12-05T04:33:54.207Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "OpenRAL/rskill-omdet_turbo-any-indoor-fp16 · Hugging Face",
-      "url": "https://huggingface.co/OpenRAL/rskill-omdet_turbo-any-indoor-fp16",
-      "snippet": "OpenRAL rSkill — OmDet-Turbo (Swin-tiny) packaged as an in-process, Apache-2.0 open-vocabulary object detector run over a fixed curated indoor vocabulary (~266 household / kitchen / office / manipulation classes). It is an unprompted background perception producer: it streams ObjectsMetadata to /openral/perception/objects every frame, giving the world model far more object classes than the ..."
-    },
-    {
-      "title": "openral/rskills/omdet-turbo-locator/README.md at master - GitHub",
-      "url": "https://github.com/OpenRAL/openral/blob/master/rskills/omdet-turbo-locator/README.md",
-      "snippet": "rskill-omdet_turbo-any-locator-fp16 OpenRAL rSkill — OmDet-Turbo (Swin-tiny) packaged as an Apache-2.0, on-demand open-vocabulary locator (mode: on_demand). The reasoner invokes it via the read-only locate_in_view tool — \"is object X in view right now?\" — when it needs a specific object the continuous detector bank does not cover."
-    }
-  ]
+  "sources": []
 }

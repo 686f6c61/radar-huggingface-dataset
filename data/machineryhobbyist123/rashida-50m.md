@@ -2,48 +2,46 @@
 
 ## Resumen
 
-Rashida-50m es un modelo publicado en Hugging Face por el usuario Machineryhobbyist123 bajo licencia MIT. Por el nombre se infiere que se trata de un modelo de aproximadamente 50 millones de parametros, lo que lo situa en la categoria de modelos pequenos, aptos para experimentacion y despliegue en hardware modesto. Sin embargo, la model card asociada no contiene mas que la declaracion de licencia, sin descripcion, arquitectura, datos de entrenamiento ni instrucciones de uso.
+Rashida-50m es un modelo de lenguaje de tipo base, de aproximadamente 50 millones de parametros, publicado por el usuario Machineryhobbyist123 en Hugging Face. Se presenta como un experimento de microllm (small language model) orientado a ejecucion en CPU, segun sugieren las etiquetas "celeron" y "cpu" de la model card. La model card disponible es minima: solo incluye metadatos YAML con licencia, idioma y datasets, sin descripcion tecnica ni detalles de entrenamiento.
 
-El repositorio presenta un tamano de 0.0 GB, cero descargas y cero likes en el momento de la consulta, lo que sugiere que el modelo es de creacion muy reciente (fechas de diciembre de 2026) y que probablemente los pesos no estan subidos o el repositorio esta vacio. No se dispone de informacion sobre la arquitectura, el tokenizador, el contexto soportado ni los idiomas.
-
-Dada la ausencia total de documentacion tecnica y de artefactos verificables, esta ficha se limita a reflejar los escasos metadatos disponibles y marca como "no disponible" cualquier dato que no pueda confirmarse. No se recomienda su uso en produccion sin una evaluacion previa del contenido real del repositorio.
+El modelo se entrena sobre una mezcla de datasets publicos: FineWeb-Edu, SmolLM-Corpus y TinyStories, lo que sugiere un enfasis en texto educativo y narrativas simples de dominio general. Su relevancia es limitada pero clara en el ambito de la experimentacion con modelos pequenos ejecutables en hardware modesto, aunque la ausencia de documentacion, benchmarks y pesos verificables (el repositorio ocupa 0.0 GB) hace que no sea apto para uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | aproximadamente 50 millones (inferido del nombre, no confirmado) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Parametros totales | aproximadamente 50 millones (segun el nombre y las etiquetas; la etiqueta "60m" aparece tambien en la model card) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | ingles (segun el campo language de la model card) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (el repositorio figura con 0.0 GB) |
+| Formato de pesos | no disponible (el tamano del repositorio figura como 0.0 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. La model card unicamente contiene la etiqueta de licencia MIT, sin seccion de descripcion, sin detalles sobre el tipo de transformer, sin mencion a mecanismos de atencion, capas, dimensiones ocultas ni vocabulario. Tampoco se indica si emplea arquitecturas alternativas como SSM o modelos hibridos.
+No se dispone de informacion sobre la arquitectura interna del modelo. La model card no especifica si se trata de un transformer decoder-only estandar, una variante MoE o una arquitectura hibrida, ni detalla el numero de capas, dimensiones de atencion o mecanismos de atencion utilizados.
 
-Respecto al entrenamiento, no hay datos sobre el numero de tokens, la composicion del corpus, el uso de RLHF, DPO u otras tecnicas de alineacion, ni sobre el tokenizador empleado. El tamano del repositorio (0.0 GB) sugiere que los pesos podrian no estar disponibles publicamente, lo que impediria cualquier analisis o reproduccion de resultados.
+Respecto al entrenamiento, la model card unicamente lista los datasets empleados: HuggingFaceFW/fineweb-edu, HuggingFaceTB/smollm-corpus y roneneldan/TinyStories. No se indica el numero de tokens de entrenamiento, la composicion exacta del dataset, la existencia de fases de ajuste fino, RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la model card.
-- No hay evidencia de soporte de generacion de texto, razonamiento, codigo, matematicas o vision.
-- No se indica soporte de tool calling ni function calling.
-- No se indica soporte de agentes ni razonamiento multi-paso.
-- No se especifican capacidades multilingues.
-- No se mencionan modos especiales como thinking mode, vision o audio.
+- Generacion de texto en ingles, presumiblemente a nivel basico dado el tamano del modelo.
+- Capacidad de continuacion de texto y generacion de narrativas simples, inferida del uso de TinyStories en el entrenamiento.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponibles; la model card solo declara ingles.
+- Capacidades especiales (vision, audio, modo thinking): no disponibles.
 
 ## Casos de uso
 
-- No es posible recomendar casos de uso concretos sin informacion verificable sobre las capacidades del modelo.
-- Experimentacion academica con modelos de ~50M de parametros: si los pesos estuvieran disponibles, podria servir para estudiar el comportamiento de modelos pequenos, pero no hay confirmacion de que el repositorio contenga artefactos utilizables.
-- Pruebas de integracion en pipelines de Hugging Face Transformers: solo viable si el repositorio incluye configuracion y pesos, circunstancia no confirmada.
-- Fine-tuning sobre tareas especificas: requeriria disponer de los pesos y del tokenizador, no disponibles en la informacion proporcionada.
-- Despliegue en entornos con recursos limitados: el tamano inferido (~50M) seria compatible con CPU o GPUs de gama baja, pero sin pesos ni documentacion no puede validarse.
-- Evaluacion comparativa de modelos pequenos: no aplicable sin benchmarks ni artefactos publicados.
+- Experimentacion educativa en modelos pequenos: el modelo permite estudiar el comportamiento de un LLM de ~50 millones de parametros entrenado sobre FineWeb-Edu y TinyStories, util para investigacion sobre escalado y destilacion en entornos academicos.
+- Ejecucion en CPU de bajo consumo: las etiquetas "celeron" y "cpu" sugieren que el modelo se diseno para correr en procesadores modestos sin GPU, lo que lo hace adecuado para pruebas de despliegue en hardware embebido o equipos de escritorio antiguos.
+- Generacion de historias cortas y texto simple: el uso de TinyStories en el entrenamiento lo hace potencialmente util para prototipos de generacion de narrativas infantiles o ejercicios de continuacion de texto.
+- Pruebas de pipelines de inferencia: al ser un modelo pequeno, puede servir para validar integraciones con llama.cpp, Ollama u otras herramientas de despliegue local antes de escalar a modelos mayores.
+- Base para ajuste fino experimental: su licencia MIT y su tamano reducido lo convierten en un punto de partida para experimentos de fine-tuning en tareas especificas con recursos limitados.
+- Demostraciones de concepto de microllms: util para comparar el rendimiento de modelos de 50M frente a alternativas como SmolLM-135M en tareas de generacion basica, siempre que se disponga de los pesos.
 
 ## Benchmarks y rendimiento
 
@@ -51,27 +49,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Como referencia teorica, un modelo de ~50M de parametros en FP16 ocuparia del orden de 100 MB de pesos, pero este calculo no puede confirmarse sin conocer la arquitectura real.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; dependeria de la existencia de pesos y de su formato.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible, al no conocerse el formato de pesos ni la arquitectura.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma oficial; para un modelo de ~50 millones de parametros en precision FP16 se estimarian aproximadamente 100-200 MB de memoria, y en cuantizacion de 4 bits alrededor de 30-50 MB, aunque estos calculos son estimaciones generales y no datos confirmados por el autor.
+- GPU recomendadas: no disponible; el modelo esta etiquetado para CPU ("celeron", "cpu"), por lo que no requiere GPU.
+- Cabe en consumer GPU: si, en cualquier GPU moderna e incluso en CPU, segun las etiquetas del autor.
+- Opciones de despliegue: no disponibles de forma oficial; por tamano, seria compatible con llama.cpp u Ollama si los pesos estuvieran en formato GGUF, pero el repositorio figura con 0.0 GB y no se confirma la presencia de pesos.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion suficiente sobre Rashida-50m (arquitectura, contexto, rendimiento) para establecer una comparacion rigurosa con alternativas de la misma categoria, como podrian ser otros modelos de ~50M de parametros. Cualquier comparacion seria especulativa.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Rashida-50m | ~50M | no disponible | MIT | Repositorio en Hugging Face sin pesos confirmados (0.0 GB) |
+| SmolLM-135M | 135M | 2048 tokens | Apache 2.0 | Pesos publicados en Hugging Face |
+| TinyLlama-1.1B | 1.1B | 2048 tokens | Apache 2.0 | Pesos publicados en Hugging Face |
+| Qwen2.5-0.5B | 0.5B | 32K tokens | Apache 2.0 | Pesos publicados en Hugging Face |
+
+La comparativa se basa en categorias de tamano similares; no se dispone de datos de rendimiento de Rashida-50m para comparar cualitativamente con estas alternativas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: la model card solo declara la licencia MIT, sin descripcion, arquitectura ni instrucciones de uso.
-- Repositorio con tamano de 0.0 GB: es probable que los pesos no esten subidos, lo que impediria su uso practico.
-- Cero descargas y cero likes: no hay evidencia de validacion por parte de la comunidad.
-- Riesgo elevado de alucinacion y comportamiento impredecible en caso de que el modelo exista, al no haberse documentado entrenamiento ni alineacion.
-- Sesgos desconocidos: no se ha publicado informacion sobre la composicion del dataset ni sobre evaluaciones de sesgo.
-- Idiomas soportados no especificados: no puede garantizarse un rendimiento aceptable en castellano ni en ningun otro idioma.
-- Licencia MIT: permite uso comercial y modificacion, pero la ausencia de pesos y documentacion limita su aplicabilidad real.
-- No recomendado para produccion sin una evaluacion independiente del contenido del repositorio y de las capacidades reales del modelo.
+- Sesgos conocidos: no disponible; al entrenarse sobre FineWeb-Edu y SmolLM-Corpus, es probable que herede sesgos de esos datasets, pero no hay documentacion al respecto.
+- Riesgo de alucinacion: alto, dado el tamano reducido del modelo (~50M) y la ausencia de datos de evaluacion.
+- Limitaciones de contexto o idioma: solo se declara ingles; la longitud de contexto no esta documentada.
+- Restricciones de licencia: licencia MIT, permite uso comercial con atribucion, pero no hay garantias de calidad ni soporte.
+- Caveats para produccion: el repositorio figura con 0.0 GB, lo que sugiere que los pesos pueden no estar publicados o ser inaccesibles; la model card es minima y no hay benchmarks, arquitectura ni instrucciones de uso. No se recomienda su uso en produccion sin verificacion previa de los artefactos disponibles.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Machineryhobbyist123/Rashida-50m
+- Dataset FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
+- Dataset SmolLM-Corpus: https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus
+- Dataset TinyStories: https://huggingface.co/datasets/roneneldan/TinyStories

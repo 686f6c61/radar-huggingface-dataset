@@ -2,101 +2,105 @@
 
 ## Resumen
 
-`Gabriel/fp8-encoder-kernels-sm120` no es un modelo de lenguaje, sino un repositorio de kernels CUDA y plug-ins para vLLM que aceleran el codificador de imágenes del lector de páginas `Gabriel/diffu-nemotron-parse-htr`, un fine-tune de NVIDIA Nemotron 3.5 Parse orientado a reconocimiento de texto manuscrito (HTR). El repositorio lo publica el usuario Gabriel bajo licencia Apache 2.0 y está dirigido específicamente a las GPU NVIDIA RTX PRO 6000 Blackwell (compute capability 12.0, "SM120").
+`Gabriel/fp8-encoder-kernels-sm120` no es un modelo de lenguaje, sino un paquete de dos kernels CUDA en FP8 para el codificador de imagen del lector de paginas `Gabriel/diffu-nemotron-parse-htr` (un fine-tune de NVIDIA Nemotron 3.5 Parse). Lo publica el usuario Gabriel en el Kernel Hub de Hugging Face y esta pensado para ejecutarse en tarjetas NVIDIA RTX PRO 6000 Blackwell (compute capability 12.0, "SM120").
 
-El contenido son fuentes Python que se compilan en la GPU en el primer uso mediante CuTe DSL, cuTile y Triton: no hay binarios precompilados. Incluye un kernel de atención FP8 para cabeza de tamaño 72 sobre páginas empaquetadas, un kernel fusionado de GELU con cuantización FP8 E4M3 por token, y varios plug-ins de vLLM (`reader_patches_k6`, `reader_bi`) que integran esos kernels en el servidor de inferencia.
+Los kernels implementan la atencion FP8 con longitudes variables sobre paginas empaquetadas (`fp8_attention_varlen`, en CuTe DSL) y la fusion de GELU con cuantizacion FP8 por token (`gelu_fp8_token_quant`, en Triton). Su relevancia es de infraestructura: sustituyen al motor FP8 de cuDNN en el encoder de vLLM y reducen la latencia por pagina en produccion, con una precision equivalente (98 % de filas identicas bit a bit a cuDNN).
 
-Su relevancia es de nicho pero muy concreta: documenta ganancias medidas de entre el 3,6 % y el 4,0 % en páginas por segundo sobre la línea base, con verificación de igualdad bit a bit frente a los kernels que sustituye. Es material de optimización de inferencia para hardware Blackwell, no un modelo descargable para generar texto.
+El paquete no contiene binarios: ambos kernels se compilan en Python sobre la GPU en el primer uso. Al ser un repositorio de tipo modelo (no de tipo kernel), no se puede recuperar con `kernels.get_kernel`; hay que descargarlo y cargarlo con `kernels.get_local_kernel`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Kernels CUDA (CuTe DSL, cuTile, Triton) y plug-ins de vLLM; no es un modelo neuronal |
-| Parametros totales | no disponible (no aplica) |
-| Parametros activos | no disponible (no aplica) |
-| Longitud de contexto | no disponible (no aplica) |
-| Tipos de cuantizacion | FP8 E4M3 (atención y GELU con cuantización por token) |
-| Idiomas soportados | no disponible |
+| Arquitectura | No aplica (paquete de kernels CUDA; atencion CuTe DSL y GELU+cuantizacion Triton) |
+| Parametros totales | No disponible (no es un modelo con pesos) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (soporta longitudes variables por pagina via `cu_seqlens`; en el ejemplo, paginas de 9.728 y 10.240 tokens) |
+| Tipos de cuantizacion | FP8 E4M3 (`float8_e4m3fn`) con escalas float32 por tensor (Q/K/V) y por token (GELU); entrada/salida bf16 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | fuentes Python (`*.py`) compiladas en GPU al primer uso; sin safetensors ni GGUF |
+| Formato de pesos | No aplica; paquete de codigo Python en `build/torch-cuda` con `metadata.json` de kernel-builder (`torch-noarch`, backend CUDA) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ningún modelo. Contiene implementaciones de bajo nivel para el codificador de un modelo de visión-lenguaje: una atención FP8 forward para cabeza de tamaño 72 sobre páginas empaquetadas (carpeta `fp8_attention_sm120_k6/`, la variante por defecto) y una versión anterior (`fp8_attention_sm120/`, con V rellenado a 80 columnas y ocho escalas K por tile) que se conserva como referencia de la comprobación bit a bit y como ajuste `bsa`. Además, `gelu_fp8_ct_k6.py` fusiona GELU (erf) con cuantización FP8 E4M3 por token en un solo kernel cuTile de anchura 4304, con `gelu_fp8_k6.py` como alternativa Triton de anchura arbitraria y salida idéntica.
+No es un modelo entrenado, por lo que no hay datos de entrenamiento, dataset ni RLHF/DPO. El paquete contiene dos funciones compiladas en tiempo de ejecucion:
 
-Los plug-ins `encoder_attention_oot.py` y `reader_patches.py` sustituyen la clase de atención del codificador en vLLM (FlashAttention 4 o cuDNN en SM120, con atención FP8 permitida), y `encoder_k6.py` (plug-in `reader_patches_k6`) fusiona el kernel de atención por defecto y el de GELU en el MLP. `reader_bi.py` (plug-in `reader_bi`) garantiza invariancia de lote: una página se lee igual independientemente del resto del lote. El repositorio no cumple los requisitos del Kernel Hub de Hugging Face porque importa helpers privados de `nvidia-cudnn-frontend`, cuTile, Triton y vLLM.
+- `fp8_attention_varlen(q, k, v, cu_seqlens, max_seqlen, q_scale, k_scale, v_scale, softmax_scale)`: atencion FP8 forward con head size 72, escrita en CuTe DSL. Recibe q, k, v en bf16 con forma (tokens, heads, 72), paginas empaquetadas consecutivamente delimitadas por `cu_seqlens` int32 en GPU, y una escala float32 estatica por tensor para q, k y v. Cada pagina atiende solo a si misma, sin mascara interna. La primera llamada compila el kernel (unos segundos); las siguientes reutilizan la compilacion.
+- `gelu_fp8_token_quant(x)`: GELU por `erf` en float32 y cuantizacion FP8 E4M3 por token en una sola pasada, escrita en Triton. Acepta x bf16 contiguo de forma (..., N) con N hasta unos 8.192; devuelve codigos `float8_e4m3fn` y una escala float32 por token. La matematica replica la del encoder compilado de vLLM: `scale = max(amax / 448, 1 / (448 * 512))` y `codes = clamp(y / scale, -448, 448)`.
+
+El build usa `kernel-builder` con backend CUDA y restringe la compilacion a compute capability 12.0. La dependencia Python es `nvidia-cutlass-dsl` (probado con 4.8.0). En el repositorio del lector (`serving/`) hay ademas los plug-ins de vLLM que insertan estos kernels en el encoder y una variante cuTile del kernel GELU mas rapida que la de Triton.
 
 ## Capacidades
 
-- Aceleración de la atención FP8 del codificador de imágenes en GPU Blackwell SM120.
-- Fusión de GELU y cuantización FP8 E4M3 por token en un único kernel.
-- Integración como plug-in de vLLM mediante puntos de entrada `vllm.general_plugins`.
-- Invariancia de lote en la lectura de páginas (`reader_bi`).
-- Salida bit a bit idéntica a los kernels sustituidos en las comprobaciones realizadas.
-- Compatibilidad con decodificación especulativa DFlash2 de 16 tokens en el servidor del lector.
-- No ofrece generación de texto, razonamiento, tool calling ni capacidades multilingües por sí mismo.
+- Atencion FP8 forward con longitudes variables sobre paginas empaquetadas, head size 72, sin mascara dentro de cada pagina.
+- Fusion de GELU (erf) y cuantizacion FP8 E4M3 por token en un unico kernel.
+- Precision: con entradas aleatorias (randn x 3) el error relativo frente a atencion float32 es del 11,6 al 14,6 %, dominado por el redondeo a E4M3; con activaciones reales del encoder es del 1,1 al 3,9 %, igual que el motor FP8 de cuDNN.
+- Equivalencia numerica: el 98 % de las filas de salida son identicas bit a bit a las de cuDNN y el resto difiere en un paso de bf16. `gelu_fp8_token_quant` reproduce los bits del kernel del encoder compilado de vLLM en toda entrada bf16 finita y en activaciones reales.
+- Integracion con vLLM mediante plug-ins en el repositorio del lector.
+- No ofrece generacion de texto, razonamiento, tool calling, agentes ni capacidades multilingues: es infraestructura de inferencia, no un modelo.
 
 ## Casos de uso
 
-- Servicio de HTR a gran escala: desplegar el lector `diffu-nemotron-parse-htr` en vLLM con `reader_patches_k6` para procesar lotes de páginas escaneadas con una mejora medida del 3,6 al 4,0 % en páginas por segundo sobre la línea base.
-- Optimización de latencia por capa: sustituir la atención FP8 de cuDNN por el kernel por defecto para bajar de 12,06-12,16 ms a 11,73-11,78 ms por capa con 8 páginas mixtas.
-- Reducción del coste del MLP del codificador: usar el kernel cuTile de GELU más cuantización para pasar de 536-563 us a 291-294 us con 30.720 tokens.
-- Reproducibilidad en producción: emplear `reader_bi` para que el resultado de una página no dependa de la composición del lote, sin coste medido en rendimiento (13,04/13,03/13,06 frente a 13,04/12,98/13,00 páginas por segundo).
-- Validación de kernels: usar `fp8_attention_sm120/` como referencia para comprobaciones de igualdad bit a bit frente a la variante por defecto.
-- Entornos sin compilador cuTile: recurrir al kernel Triton de GELU como fallback con salida idéntica y 370-381 us a 30.720 tokens.
-- Investigación en kernels Blackwell: punto de partida para adaptar atención FP8 a otras cabezas y anchos en SM120 con CuTe DSL y cuTile.
+- Acelerar el encoder de un lector de documentos en produccion: sustituir el motor FP8 de cuDNN por `fp8_attention_varlen` en las capas de atencion del encoder de `diffu-nemotron-parse-htr` desplegado con vLLM 0.35.0rc1.dev833, con paginas empaquetadas de hasta ~10.000 tokens.
+- Reducir el coste del MLP del encoder: usar `gelu_fp8_token_quant` para fusionar GELU y cuantizacion FP8 por token en la salida de `fc1` (por ejemplo, 30.720 tokens x 4.304 columnas), evitando dos pasadas sobre memoria.
+- Servir OCR/HTR a gran volumen: el benchmark con 2.000 paginas nuevas a 128 peticiones en vuelo sobre una RTX PRO 6000 Blackwell Max-Q (96 GB, 300 W) muestra 12,6 a 12,7 paginas por segundo con el kernel Triton y 12,90 a 13,07 con la variante cuTile, frente a 11,25 a 11,42 con cuDNN.
+- Investigacion en kernels FP8 para Blackwell: el codigo sirve como referencia de atencion FP8 con longitudes variables en CuTe DSL y de cuantizacion fusionada en Triton sobre SM120.
+- Evaluacion de calidad numerica de FP8: comparar el error relativo frente a float32 (1,1 a 3,9 % en activaciones reales) y la tasa de filas identicas bit a bit frente a cuDNN antes de adoptar el kernel.
+- Integracion en pipelines propios de vLLM: reutilizar los plug-ins de `serving/` del repositorio del lector para inyectar los kernels en el encoder sin reescribir el modelo.
+- Validacion de reproducibilidad: fijar `revision=` en `snapshot_download` para congelar el commit en produccion y cargar con `kernels.get_local_kernel`, que aplica las mismas comprobaciones de backend, compute capability y dependencias que el metadata del build.
 
 ## Benchmarks y rendimiento
 
-Medido en una NVIDIA RTX PRO 6000 Blackwell Max-Q (96 GB, compute capability 12.0, 300 W), vLLM main del 11 de diciembre de 2026, con 2.000 páginas no vistas y 128 en vuelo.
+Mediciones del autor en una NVIDIA RTX PRO 6000 Blackwell Max-Q (96 GB, compute capability 12.0, 300 W), vLLM 0.35.0rc1.dev833, lector con borrador DFlash2 de 16 tokens, penalidad 1.0, servidor nuevo por fila, 2.000 paginas nuevas a 128 en vuelo (12 y 13 de diciembre de 2026). Los tiempos "en solitario" provienen de dos bancos distintos y solo deben compararse dentro de cada banco.
 
-| Cambio | Aislado | En el servidor (páginas/s) |
+| Configuracion | En solitario | En servidor (paginas/s) |
 |---|---|---|
-| Atención FP8 con motor de cuDNN (`sdpa_fwd_sm120_fp8_general`) | 14,37 ms por capa, 8 páginas mixtas | 11,25 a 11,42 |
-| Kernel anterior (`fp8_attention_sm120/`) | 11,83 ms por capa, 8 páginas mixtas | 12,47 a 12,53 |
-| Kernel por defecto (`fp8_attention_sm120_k6/`) | 11,73 a 11,78 frente a 12,06 a 12,16 ms por capa a 8 páginas | +1,6 a 2,2 % |
-| GELU + cuantización FP8 en cuTile (`gelu_fp8_ct_k6.py`) | 291 a 294 us frente a 536 a 563 us del kernel compilado de vLLM, a 30.720 tokens | +1,8 a 2,7 % |
-| Kernel por defecto + GELU cuTile (`reader_patches_k6`) | no disponible | 12,90 a 13,07 frente a 12,45 a 12,58 en cinco rondas: +3,6 a 4,0 % sobre la ganancia previa del 10 % |
-| Sin compilador cuTile (GELU Triton) | 370 a 381 us a 30.720 tokens | 12,6 a 12,7 |
-| `reader_bi` (invariancia de lote) | no disponible | 13,04/13,03/13,06 frente a 13,04/12,98/13,00: sin coste |
+| Motor FP8 de cuDNN (`sdpa_fwd_sm120_fp8_general`) | 14,37 ms por capa, 8 paginas mixtas (banco 12 dic) | 11,25 a 11,42 (12 dic) |
+| Primer kernel parcheado (V rellenado a 80, escala K por 8 columnas; reemplazado) | 11,83 ms, mismas 8 paginas (12 dic); 12,06 a 12,16 ms, 8 paginas (13 dic) | 12,47 a 12,53 (12 dic); 12,45 a 12,58 (13 dic) |
+| `fp8_attention_varlen` (V a 72, una escala K por tile) | 11,73 a 11,78 ms por capa, 8 paginas (13 dic) | +1,6 a 2,2 % sobre la fila anterior (13 dic) |
+| GELU + cuantizacion FP8 en un kernel, variante cuTile (`serving/`) | 291 a 294 us frente a 536 a 563 us del encoder compilado de vLLM, 30.720 tokens | 12,90 a 13,07 (13 dic; +3,6 a 4,0 % sobre el primer kernel parcheado) |
+| Igual con `gelu_fp8_token_quant` (Triton) | 370 a 381 us | 12,6 a 12,7 |
 
-Precisión: la atención por defecto es bit a bit igual al kernel anterior en longitudes de página irregulares y en activaciones reales de seis capas; los kernels GELU son bit a bit iguales al kernel Inductor servido en toda entrada bf16 finita; la salida del codificador compilado es bit a bit igual a una ejecución por defecto en cada llamada comprobada. El error relativo del kernel anterior frente a float32 es del 1,1 al 3,9 %, igual que el de cuDNN, con un 98 % de filas de salida bit a bit idénticas. La tasa de error de carácter del lector en 954 páginas de desarrollo sin tablas es del 4,01 al 4,03 % con los kernels por defecto frente al 4,00 al 4,08 % con el anterior.
+Calidad: sobre 954 paginas de desarrollo sin tablas, la tasa de error de caracteres del lector es del 4,01 al 4,03 % con ambos kernels en tres servidores (13 dic, penalidad 1.0), frente al 3,99 % de la referencia (dato truncado en la model card).
 
 ## Requisitos de hardware
 
-- GPU: NVIDIA RTX PRO 6000 Blackwell (compute capability 12.0, SM120). No hay soporte documentado para otras arquitecturas.
-- Memoria: la tarjeta de referencia tiene 96 GB y 300 W; el repositorio no especifica VRAM mínima propia de los kernels.
-- No cabe en GPU de consumo convencionales (RTX 4090 y similares) por la dependencia explícita de SM120.
-- Entorno probado: driver 580.196.07 (CUDA 13.0), x86_64 Linux, Python 3.12, vLLM 0.35.0rc1.dev833 (commit `81444e56e`), PyTorch 2.14.0+cu130, Triton 3.8.0, nvidia-cudnn-frontend 1.35.0, nvidia-cutlass-dsl 4.8.0, cuda-tile 1.8.1 con `tileiras` 13.5.79, cuDNN 9.24.0.43, cuBLAS 13.1.1.3, flashinfer-python 0.7.6.post1.
-- Despliegue: vLLM con el directorio en `PYTHONPATH` y descarga vía `huggingface_hub.snapshot_download`; no es cargable con `kernels.get_kernel`.
-- Throughput de referencia: 12,90 a 13,07 páginas por segundo con el lector y su draft DFlash2 de 16 tokens.
+- GPU obligatoria con compute capability 12.0 (Blackwell SM120); el build esta restringido a esa arquitectura. No funciona en Ampere, Ada ni Hopper.
+- Tarjeta de referencia del autor: NVIDIA RTX PRO 6000 Blackwell Max-Q, 96 GB de VRAM, 300 W.
+- No cabe en GPU de consumo: no hay soporte para RTX 4090 (SM89) ni para otras arquitecturas consumer.
+- Dependencias: `nvidia-cutlass-dsl` (probado con 4.8.0), `kernels`, `huggingface_hub`, PyTorch con CUDA.
+- Despliegue: vLLM 0.35.0rc1.dev833 con los plug-ins de `serving/` del repositorio del lector. No hay soporte de llama.cpp, Ollama ni TGI porque no es un modelo de pesos.
+- Compilacion en caliente: la primera llamada a `fp8_attention_varlen` compila el kernel CuTe DSL durante unos segundos; conviene precalentar antes de servir trafico.
+- Latencia y throughput medidos: 11,73 a 11,78 ms por capa de atencion con 8 paginas mixtas; 291 a 381 us para GELU + cuantizacion sobre 30.720 tokens; 12,6 a 13,07 paginas por segundo en el servidor completo.
 
 ## Comparativa con modelos similares
 
-| Alternativa | Tipo | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Este repositorio (`fp8-encoder-kernels-sm120`) | Kernels y plug-ins vLLM | no aplica | 12,90 a 13,07 páginas/s | Apache 2.0 | Hugging Face |
-| Atención FP8 nativa de cuDNN (`sdpa_fwd_sm120_fp8_general`) | Kernel de librería | no aplica | 11,25 a 11,42 páginas/s; 14,37 ms por capa | Propietaria de NVIDIA | Incluida en cuDNN |
-| Kernel compilado de vLLM (Inductor) para GELU | Kernel generado | no aplica | 536 a 563 us a 30.720 tokens | Apache 2.0 | Incluido en vLLM |
-| FlashAttention 4 en SM120 | Kernel de atención | no aplica | no disponible | BSD-3-Clause (habitual) | Repositorio público |
+| Alternativa | Tipo | Precision / enfoque | Rendimiento | Licencia |
+|---|---|---|---|---|
+| Motor FP8 de cuDNN (`sdpa_fwd_sm120_fp8_general`) | Atencion FP8 integrada en cuDNN | FP8 E4M3 | 14,37 ms por capa; 11,25 a 11,42 paginas/s | Propietaria de NVIDIA |
+| `fp8_attention_varlen` (este paquete) | Atencion FP8 en CuTe DSL con longitudes variables | FP8 E4M3, escala K por tile | 11,73 a 11,78 ms por capa; +1,6 a 2,2 % sobre el kernel parcheado previo | Apache 2.0 |
+| Kernel GELU + cuantizacion del encoder compilado de vLLM | Fusion GELU y cuantizacion FP8 | FP8 E4M3 por token | 536 a 563 us en 30.720 tokens | Apache 2.0 (vLLM) |
+| Variante cuTile de GELU (`serving/`) | Fusion GELU y cuantizacion FP8 | FP8 E4M3 por token | 291 a 294 us; 12,90 a 13,07 paginas/s | Apache 2.0 |
+
+No se dispone de comparativas con otros paquetes de kernels para SM120 en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo funciona en GPU Blackwell con compute capability 12.0; no hay soporte para arquitecturas anteriores.
-- Depende de versiones exactas: el kernel de atención importa helpers privados de `nvidia-cudnn-frontend` 1.35.0, y cualquier actualización puede romperlo.
-- No es un paquete `kernels`: no incluye `metadata.json`, digest ni firma, y no se puede cargar con `kernels.get_kernel`.
-- Todo el código se compila en la GPU al primer uso; la primera ejecución tiene coste de compilación y requiere `tileiras` y nvcc.
-- Sin compilador cuTile disponible, el rendimiento cae a 12,6-12,7 páginas por segundo con el fallback Triton.
-- Las ganancias medidas son modestas (3,6 a 4,0 % sobre la línea base) y se obtuvieron con una configuración concreta de vLLM y del lector.
-- El repositorio no incluye el modelo en sí: sin `diffu-nemotron-parse-htr` no tiene utilidad directa.
-- No se documentan sesgos, riesgos de alucinación ni limitaciones idiomáticas porque no es un modelo generativo.
-- La licencia Apache 2.0 cubre los kernels, pero el uso comercial del modelo subyacente depende de la licencia de `diffu-nemotron-parse-htr` y de NVIDIA Nemotron 3.5 Parse.
+- Exclusivo de SM120: cualquier otra GPU (incluidas A100, H100 y RTX 4090) hara fallar la comprobacion de compute capability.
+- No es un modelo: no genera texto, no tiene pesos, no responde a prompts ni soporta tool calling. No debe tratarse como una ficha de modelo de lenguaje.
+- Repositorio de tipo modelo, no de tipo kernel: `kernels.get_kernel` no puede recuperarlo; es necesario `snapshot_download` mas `kernels.get_local_kernel`. Conviene fijar `revision=` a un commit concreto en produccion.
+- El paquete no contiene binarios: la compilacion en el primer uso anade segundos de latencia y requiere toolchain CUDA y `nvidia-cutlass-dsl` en el entorno.
+- El error relativo frente a float32 con entradas aleatorias es alto (11,6 a 14,6 %) por el redondeo a E4M3; con activaciones reales baja a 1,1 a 3,9 %, pero cualquier uso fuera de la distribucion del encoder debe validarse.
+- `gelu_fp8_token_quant` admite N hasta aproximadamente 8.192; entradas mayores requieren trocear.
+- Los datos de rendimiento provienen de un unico entorno (RTX PRO 6000 Max-Q, vLLM 0.35.0rc1.dev833, 12 y 13 de diciembre de 2026) y de dos bancos distintos; no extrapolar entre bancos ni asumir las mismas cifras en otras configuraciones.
+- La licencia Apache 2.0 permite uso comercial, pero el paquete depende en tiempo de ejecucion de `nvidia-cutlass-dsl`, cuyos terminos son independientes.
+- Los resultados de busqueda web no aportan informacion tecnica relevante: solo devuelven paginas sobre el nombre propio "Gabriel".
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Gabriel/fp8-encoder-kernels-sm120
-- Modelo servido: https://huggingface.co/Gabriel/diffu-nemotron-parse-htr
-- Script de entorno del lector: https://huggingface.co/Gabriel/diffu-nemotron-parse-htr/blob/main/serving/build_env.sh
-- Repositorio de código fuente: https://github.com/Borg93/diffu2
-- Requisitos del Kernel Hub: https://github.com/huggingface/kernels/blob/main/docs/source/kernel-requirements.md
+- Lector al que sirve los kernels: https://huggingface.co/Gabriel/diffu-nemotron-parse-htr
+- Plug-ins de vLLM y variante cuTile: https://huggingface.co/Gabriel/diffu-nemotron-parse-htr/tree/main/serving
+- Kernel Hub (kernel-builder): https://github.com/huggingface/kernels
+- Libreria `kernels` en PyPI: no disponible en la informacion proporcionada
+- Paper o blog del autor: no disponible en la informacion proporcionada

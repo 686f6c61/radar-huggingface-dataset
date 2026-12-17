@@ -2,85 +2,89 @@
 
 ## Resumen
 
-LIBERO-CF-LingBot-VA-LDS es un checkpoint de politica robotica (policy) derivado del modelo base `robbyant/lingbot-va-base`, publicado por RuFlect. Se trata de un ajuste fino orientado a tareas de manipulacion en el benchmark LIBERO-CF, entrenado hasta el paso 1600 y destinado a la evaluacion principal del benchmark. El modelo incorpora Linear Decodability Supervision (LDS), una tecnica de supervision auxiliar que se descarta en inferencia y que constituye la innovacion metodologica del release.
+LIBERO-CF LingBot-VA con LDS es un checkpoint de política robótica (visión-lenguaje-acción, VLA) publicado por el usuario RuFlect sobre el modelo base `robbyant/lingbot-va-base`. Se trata de un ajuste fino específico para el benchmark LIBERO-CF en su paso de entrenamiento 1600, entrenado con Linear Decodability Supervision (LDS), una técnica de supervisión auxiliar descrita en el paper arXiv:2611.27401. El objetivo es mejorar el seguimiento de instrucciones en modelos de acción sobre mundos simulados, un problema conocido en la literatura de VLA.
 
-El modelo se distribuye en formato diffusers/safetensors con 5.088.872.670 parametros (aproximadamente 5,09 mil millones) y un repositorio de 10,2 GB. La arquitectura subyacente corresponde a LingBot-VA, un modelo de vision-lenguaje-accion (VLA) que combina un transformer de politica, un tokenizador, un codificador de texto y un VAE heredados del modelo base. La salida es una accion de 7 dimensiones en el espacio de LIBERO, con dos camaras como entrada.
+El modelo pesa 5.088.872.670 parámetros (aproximadamente 5,1 mil millones) y se distribuye en formato safetensors dentro de la librería `diffusers`, con un tamaño de repositorio de 10,2 GB. La arquitectura subyacente corresponde al transformer de LingBot-VA, que combina un codificador de texto, un VAE de imagen y un transformer de política que produce acciones de 7 dimensiones a partir de dos cámaras.
 
-Su relevancia es acotada pero especifica: no es un modelo de proposito general, sino un artefacto de investigacion reproducible para el benchmark LIBERO-CF, con verificacion criptografica (SHA256SUMS) y metadatos de procedencia (model-release.json). Resulta util para investigadores que quieran reproducir o comparar resultados de politicas VLA con supervision LDS en entornos de manipulacion.
+Su relevancia es acotada pero clara: es un artefacto de investigación reproducible para evaluar el efecto de LDS en el benchmark LIBERO-CF, con verificación de integridad (`SHA256SUMS`) y trazabilidad del checkpoint (`model-release.json`). No está pensado como modelo generalista de lenguaje, sino como política de control robótico en simulación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de politica VLA (LingBot-VA) con tokenizador, codificador de texto y VAE del modelo base |
-| Parametros totales | 5.088.872.670 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer de política visión-lenguaje-acción (LingBot-VA), con codificador de texto, VAE de imagen y transformer de acción |
+| Parametros totales | 5.088.872.670 (aproximadamente 5,1 mil millones) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | no disponible (los pesos se publican en safetensors; no se documentan variantes cuantizadas) |
+| Idiomas soportados | no disponible (el modelo recibe instrucciones de texto, pero no se declaran idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria diffusers) |
+| Formato de pesos | safetensors (librería diffusers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura de LingBot-VA: un transformer de politica que consume observaciones visuales de dos camaras y produce acciones de 7 dimensiones en el codec nativo de LIBERO. El tokenizador, el codificador de texto y el VAE provienen del modelo base `robbyant/lingbot-va-base` y no se reentrenan en este release. El checkpoint sustituye unicamente el transformer y anade cabezas auxiliares de LDS (Linear Decodability Supervision), que se descartan en inferencia.
+El modelo hereda la arquitectura de LingBot-VA: un transformer de política que consume observaciones visuales de dos cámaras, instrucciones de texto codificadas y un espacio latente de VAE, y emite acciones de 7 dimensiones mediante el códec de acciones nativo de LIBERO. El checkpoint publicado sustituye únicamente el subdirectorio `transformer/` del modelo base; el tokenizador, el codificador de texto y el VAE provienen de `robbyant/lingbot-va-base`.
 
-El entrenamiento parte de la base LIBERO continuada hasta el paso 30.000 y despues se realiza una continuacion especifica de LDS hasta el paso 1600. Se utilizan todas las escenas de supervision de localizacion disponibles, por lo que este release no representa una particion de escenas retenidas (held-out). La normalizacion de acciones debe tomarse de `norm_stat.json` con los cuantiles `q01`/`q99`; el autor advierte explicitamente de no usar la normalizacion de RoboTwin. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
+El entrenamiento parte de la continuación LIBERO del modelo base hasta el paso 30.000 y aplica después una continuación específica de benchmark con Linear Decodability Supervision (LDS), alcanzando el paso 1600 en esta release. LDS añade cabezas auxiliares de supervisión que fomentan la decodificabilidad lineal de representaciones internas; dichas cabezas se descartan en inferencia. La model card indica que se utilizaron todas las escenas de supervisión de localización disponibles, por lo que esta release no representa una partición de entrenamiento con escenas reservadas (held-out). No se documentan el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de acciones roboticas de 7 dimensiones para manipulacion en el entorno LIBERO.
-- Procesamiento de observaciones visuales de dos camaras como entrada.
-- Integracion con tokenizador y codificador de texto del modelo base LingBot-VA (comprension de instrucciones en lenguaje natural segun el pipeline upstream).
-- Politica de un solo paso de inferencia con cabezas LDS descartadas, es decir, sin coste adicional en produccion.
-- Soporte de normalizacion de acciones especifica mediante `norm_stat.json` (`q01`/`q99`).
-- No se documentan capacidades de tool calling, agentes multi-paso, vision general, audio ni modo thinking.
+- Generación de acciones robóticas de 7 dimensiones a partir de observaciones de dos cámaras y una instrucción textual.
+- Seguimiento de instrucciones en entornos simulados del benchmark LIBERO-CF.
+- Codificación de observaciones visuales mediante VAE y de texto mediante el codificador del modelo base.
+- Integración con el pipeline `diffusers` y con la implementación upstream de LingBot-VA.
+- Supervisión auxiliar LDS durante el entrenamiento (cabezas descartadas en inferencia).
+- No se documentan capacidades de tool calling, agentes multi-paso, visión general, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Reproduccion de benchmarks VLA: permite replicar la evaluacion principal de LIBERO-CF con el checkpoint exacto usado por los autores, gracias a los metadatos de procedencia y a `SHA256SUMS`.
-- Investigacion en supervision auxiliar: sirve para estudiar el efecto de Linear Decodability Supervision comparando este checkpoint con la base LIBERO sin LDS.
-- Evaluacion de politicas de manipulacion: util para medir tasas de exito en tareas de LIBERO-CF con el codec nativo de 7 dimensiones y dos camaras.
-- Desarrollo de pipelines de robotica simulada: puede integrarse en el repositorio upstream `Robbyant/lingbot-va` para experimentos de control en simulacion.
-- Analisis de normalizacion de acciones: el `norm_stat.json` incluido permite estudiar el impacto de los cuantiles `q01`/`q99` frente a otras normalizaciones.
-- Verificacion de integridad de releases: el esquema de checksums y metadatos sirve como referencia para publicar artefactos de investigacion reproducibles.
+- Evaluación de investigación en LIBERO-CF: el checkpoint sirve como referencia reproducible para medir el efecto de LDS frente a la política base en el benchmark, gracias a la trazabilidad de `model-release.json` y `SHA256SUMS`.
+- Reproducción de experimentos del paper: permite verificar los resultados de arXiv:2611.27401 en el paso 1600 con la configuración `va_libero_train_cfg` y la normalización `norm_stat.json` (`q01`/`q99`).
+- Línea base para comparativas de métodos de supervisión: al ser un ajuste fino sobre LingBot-VA, se puede contrastar con la política base o con variantes sin LDS.
+- Desarrollo de pipelines de control en simulación: integrable en el entorno LIBERO para generar trayectorias de manipulación con dos cámaras y acciones de 7 grados de libertad.
+- Estudio de representaciones internas: las cabezas LDS y la decodificabilidad lineal permiten analizar cómo evolucionan las representaciones del transformer de política.
+- Prototipado de evaluación de generalización: aunque esta release usa todas las escenas disponibles, sirve como punto de partida para diseñar particiones held-out propias.
+- Integración en flujos `diffusers`: al publicarse en esa librería, puede cargarse con las utilidades estándar de diffusers para inferencia de políticas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que este checkpoint es la politica "all-train" usada en la evaluacion principal del benchmark LIBERO-CF, pero no incluye cifras de tasa de exito ni metricas numericas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que este checkpoint es la política "all-train" usada en la evaluación principal del benchmark LIBERO-CF, pero no incluye cifras de éxito ni comparativas numéricas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Con 5,09 mil millones de parametros, en FP16 se necesitarian aproximadamente 10,2 GB solo para pesos, mas memoria para activaciones y el VAE/codificador de texto; en cuantizacion de 8 bits rondaria los 5-6 GB y en 4 bits unos 3 GB, aunque estas cifras son estimaciones y no datos del autor.
-- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano, una GPU con 16-24 GB de VRAM (RTX 4090, A100 40 GB, H100) seria el rango razonable para FP16.
-- Compatibilidad con GPU de consumo: probable en GPUs de 16 GB o mas con cuantizacion, pero no confirmado por el autor.
-- Opciones de despliegue: la model card indica usar la implementacion upstream `Robbyant/lingbot-va`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 5,1 mil millones de parámetros en safetensors, una estimación razonable en fp16 es de aproximadamente 10-11 GB de pesos, más el VAE, el codificador de texto y las activaciones.
+- GPU recomendadas: no disponible; por tamaño, GPUs con 16 GB o más (por ejemplo, RTX 4090, A100, H100) son candidatas razonables, pero no hay datos oficiales.
+- Cabe en GPU consumer: probablemente en RTX 4090 (24 GB) en fp16; no confirmado por el autor.
+- Opciones de despliegue: pipeline `diffusers` y la implementación upstream de LingBot-VA (https://github.com/Robbyant/lingbot-va). No se documentan soportes para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LIBERO-CF-LingBot-VA-LDS | 5,09 B | no disponible | Politica VLA para LIBERO-CF | Apache 2.0 | Hugging Face |
-| robbyant/lingbot-va-base | no disponible | no disponible | Modelo base VLA | no disponible | Hugging Face |
-| Politica LIBERO base (paso 30.000) | no disponible | no disponible | Politica VLA para LIBERO | no disponible | Referenciada en la model card |
+| LIBERO-CF LingBot-VA-LDS (este) | 5,1 mil millones | no disponible | no disponible | Apache 2.0 | Hugging Face (RuFlect) |
+| robbyant/lingbot-va-base | no disponible | no disponible | no disponible | no disponible | Hugging Face (modelo base) |
+| Política RoboTwin-IF de LingBot-VA | no disponible | no disponible | no disponible | no disponible | mencionada en la model card, sin enlace |
+| Política scene-holdout de LingBot-VA | no disponible | no disponible | no disponible | no disponible | mencionada en la model card, sin enlace |
 
-No se dispone de datos de rendimiento de los modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparacion cuantitativa.
+No se dispone de datos suficientes para comparar parámetros, contexto o rendimiento con alternativas de la misma categoría (políticas VLA para LIBERO). La comparativa se limita a las variantes mencionadas en la propia model card.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado: no es un modelo de proposito general; solo produce acciones en el espacio de LIBERO con el codec nativo de 7 dimensiones y dos camaras.
-- Normalizacion estricta: usar la normalizacion de RoboTwin produce resultados incorrectos; debe emplearse `norm_stat.json` con `q01`/`q99`.
-- Sin particion held-out: el entrenamiento usa todas las escenas de supervision de localizacion disponibles, por lo que no debe interpretarse como una evaluacion de generalizacion a escenas no vistas.
-- Dependencia del upstream: requiere la configuracion `va_libero_train_cfg` y la implementacion de `Robbyant/lingbot-va`; no es autonomo.
-- Cabezas LDS descartadas: deben eliminarse en inferencia; conservarlas altera el pipeline esperado.
-- Sin datos de sesgos, alucinacion o rendimiento multilingue: no disponibles en la informacion proporcionada.
-- Licencia Apache 2.0: permite uso comercial con las obligaciones habituales de atribucion y aviso de cambios; el modelo base puede tener condiciones adicionales no detalladas.
-- Cero descargas y likes en el momento de la consulta: release muy reciente y sin validacion comunitaria independiente.
+- Sesgos conocidos: no disponibles; no se documentan sesgos específicos.
+- Riesgo de alucinación: no aplica en el sentido habitual de generación de texto, pero el modelo puede producir acciones incorrectas o inseguras en entornos simulados; no hay evaluación de robustez publicada.
+- Limitaciones de contexto o idioma: no se declara longitud de contexto ni idiomas soportados; las instrucciones de texto provienen del codificador del modelo base.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base `robbyant/lingbot-va-base` tiene su propia licencia no documentada en esta ficha; conviene verificarla antes de uso comercial.
+- Esta release usa todas las escenas de supervisión de localización disponibles; no es una partición held-out y no debe presentarse como evaluación de generalización a escenas no vistas.
+- No usar la normalización de RoboTwin; debe aplicarse `norm_stat.json` con `q01`/`q99` y la configuración `va_libero_train_cfg`.
+- Las cabezas auxiliares LDS se descartan en inferencia; no forman parte del despliegue.
+- El repositorio no incluye estado del optimizador ni cachés de entrenamiento.
+- El checkpoint corresponde al paso 1600 de una continuación específica de benchmark; no es un modelo generalista de robótica.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/RuFlect/LIBERO-CF-LingBot-VA-LDS
 - Modelo base: https://huggingface.co/robbyant/lingbot-va-base
-- Implementacion upstream LingBot-VA: https://github.com/Robbyant/lingbot-va
-- Codigo LDS: https://github.com/RuFlect-Intelligence/Linear-Decodability-Supervision
+- Implementación upstream de LingBot-VA: https://github.com/Robbyant/lingbot-va
+- Código LDS: https://github.com/RuFlect-Intelligence/Linear-Decodability-Supervision
+- Paper: https://arxiv.org/abs/2611.27401

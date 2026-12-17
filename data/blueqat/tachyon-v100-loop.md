@@ -2,115 +2,117 @@
 
 ## Resumen
 
-Tachyon-V100-Loop es un repositorio de tarjeta de modelo (sin pesos) publicado por blueqat que documenta el soporte de modelos de transformer con bucles (recurrent-depth) en Tachyon-v100, un motor de inferencia LLM escrito desde cero en Rust con kernels CUDA propios para NVIDIA V100 (sm_70). El repositorio no redistribuye pesos: enlaza a los GGUF oficiales de SenseNova-Loop-9B y Inkling-2-Mini, que el motor lee sin modificar.
+Tachyon V100 Loop es la ficha de un motor de inferencia, no un modelo de pesos: se trata de la release de [Tachyon-v100](https://github.com/blueqat/tachyon-v100), un motor escrito desde cero en Rust con kernels CUDA escritos a mano para NVIDIA V100 (sm_70), desarrollado por blueqat. Su proposito es ejecutar modelos de arquitectura *looped transformer* (profundidad recurrente) sobre una unica GPU V100 de 32 GB, algo que las implementaciones habituales no cubren de forma nativa.
 
-El interés técnico reside en la arquitectura de los modelos soportados. SenseNova-Loop-9B tiene 32 capas físicas que se ejecutan 56 veces por token (capas 4-27 compartidas en dos pasadas, con dos flujos residuales mezclados por mHC y una matriz Sinkhorn por token). Inkling-2-Mini tiene 24 capas físicas, 48 ejecuciones y es un MoE con 128 expertos top-8, sin RoPE y con sesgo de posición aprendido.
+El motor da soporte a dos modelos concretos: SenseNova-Loop-9B (32 capas fisicas ejecutadas 56 veces, con mezcla de dos flujos residuales mediante mHC y router Sinkhorn en f32) e Inkling-2-Mini (24 capas fisicas ejecutadas 48 veces, MoE con 128 expertos top-8, atencion de profundidad con "carry" y sesgos posicionales aprendidos en lugar de RoPE). Ambos comparten pesos entre pasadas pero mantienen estado recurrente y cache KV independientes por ejecucion.
 
-El motor reutiliza maquinaria existente (prefill troceado, CUDA Graph decode, decodificación especulativa MTP, KV paginada con cache de prefijo y batching continuo) indexando el estado por ejecución. Está pensado para exprimir V100 de 32 GB, hardware ampliamente disponible en clústeres y segunda mano, con modelos que caben en una sola tarjeta incluso con contexto largo.
+La relevancia es practica: permite exprimir hardware V100 ya amortizado con modelos de razonamiento entrenados para profundidad recurrente, con soporte de decodificacion especulativa MTP, prefill troceado, CUDA Graph, KV paginada con prefix caching y batching continuo. El repositorio de Hugging Face es solo una model card: no redistribuye pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con bucles (recurrent-depth); SenseNova-Loop-9B con mHC y Gated DeltaNet; Inkling-2-Mini MoE con depth attention |
-| Parametros totales | 9B (SenseNova-Loop-9B); no disponible para Inkling-2-Mini |
-| Parametros activos | 128 expertos top-8 en Inkling-2-Mini; no disponible el recuento exacto |
-| Longitud de contexto | no disponible (soportado contexto largo tipo 8K en benchmarks; límite máximo no especificado) |
-| Tipos de cuantizacion | Q4_K_M, Q8_0 (SenseNova-Loop-9B); IQ4_NL (Inkling-2-Mini); KV cache fp16 e int8 |
-| Idiomas soportados | en, ja |
-| Licencia | Apache-2.0 (SenseNova-Loop-9B); Apache-2.0 + Model AUP (Inkling-2-Mini) |
-| Formato de pesos | GGUF (Q4_K_M, Q8_0, IQ4_NL); mmproj F16 para vision; tokenizer AWQ para SenseNova |
+| Arquitectura | Looped transformer (profundidad recurrente) con pesos compartidos entre pasadas; SenseNova-Loop: 32 capas fisicas -> 56 ejecuciones, dos flujos residuales mezclados por mHC (matriz Sinkhorn por token en f32), estado Gated DeltaNet. Inkling-2-Mini: 24 capas fisicas -> 48 ejecuciones, MoE 128 expertos top-8, atencion de profundidad con carry, sin RoPE (sesgo posicional aprendido), convoluciones cortas y atencion con sinks |
+| Parametros totales | 9B en SenseNova-Loop-9B (segun nombre del modelo base); no disponible para Inkling-2-Mini |
+| Parametros activos | No disponible (Inkling-2-Mini es MoE top-8 sobre 128 expertos, pero no se publica el conteo de parametros activos) |
+| Longitud de contexto | No disponible de forma explicita; el motor reporta prefill a 8K tokens y KV de 56 KB/token (fp16) + 88 MB por secuencia de estado GDN en SenseNova-Loop, y 32 KB/token (fp16) + estado fijo de ventana/convolucion en Inkling |
+| Tipos de cuantizacion | GGUF: Q4_K_M y Q8_0 (SenseNova-Loop-9B, revision `b489b15c`), IQ4_NL (Inkling-2-Mini, conversion de ggml-org); KV cache en fp16 o int8 (Inkling) |
+| Idiomas soportados | Ingles y japones (en, ja) |
+| Licencia | Apache-2.0 para el motor y SenseNova-Loop-9B; Apache-2.0 + Model AUP para Inkling-2-Mini |
+| Formato de pesos | GGUF (no redistribuidos en este repositorio); proyector multimodal `mmproj-...-F16` para SenseNova-Loop |
 
 ## Arquitectura y entrenamiento
 
-SenseNova-Loop-9B ejecuta 32 capas físicas como 56 ejecuciones por token: capas 0-3, después las capas 4-27 en dos pasadas con pesos compartidos, y finalmente capas 28-31. Dos flujos residuales se mezclan mediante mHC (una matriz Sinkhorn por token en f32). Emplea Gated DeltaNet como estado recurrente, con 88 MB por secuencia de estado GDN y 56 KB/token de KV cache en fp16. Incluye cabeza MTP para decodificación especulativa.
+El objeto tecnico central es un motor de inferencia, no un entrenamiento. Tachyon-v100 esta escrito en Rust con kernels CUDA propios para sm_70 y reutiliza la maquinaria de inferencia estandar (prefill troceado, CUDA Graph en decodificacion, decodificacion especulativa MTP, KV paginada con prefix caching y batching continuo) indexando todo el estado por capa y por ejecucion. Las partes especificas de cada modelo son kernels CUDA propios: el router y la fusion mHC con Sinkhorn en f32 para SenseNova-Loop; atencion de profundidad, residuales de atencion por bloque, sesgo posicional relativo con attention sinks, convoluciones cortas y MoE con routing sigmoide para Inkling.
 
-Inkling-2-Mini ejecuta 24 capas físicas como 48 ejecuciones (capas 6-17 en tres pasadas), es un MoE con 128 expertos top-8 con enrutado sigmoide, y cada pasada reinicia desde la entrada del bucle, con las pasadas anteriores entrando por una depth attention con puerta ("carry"). No usa RoPE: emplea sesgo de posición aprendido, atención por bloques con residuales, convoluciones cortas y attention sinks. Su KV cache es de 32 KB/token en fp16 más estado de ventana/convolución fijo. No se dispone de información sobre el volumen de tokens de entrenamiento, composición del dataset ni si hubo RLHF/DPO. El autor advierte que el bucle solo ayuda en modelos entrenados para ello: repetir capas de un modelo ordinario (Qwen3.8-27B) empeoró los resultados en las 16 configuraciones probadas.
+Los modelos base si fueron entrenados para profundidad recurrente, y el autor advierte explicitamente de que repetir capas en modelos no entrenados para ello empeora el resultado: en sus 16 configuraciones probadas sobre Qwen3.8-27B (2-4 pasadas sobre 4-32 capas) se observo mayor NLL en el siguiente token, menor precision en razonamiento y mayor latencia. No se dispone de informacion sobre volumen de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO en los modelos base.
 
 ## Capacidades
 
-- Generación de texto en inglés y japonés.
-- Entrada de imagen en SenseNova-Loop-9B mediante data URI (mmproj F16).
-- Decodificación especulativa MTP en SenseNova-Loop-9B (k=3, aceptación 49%, salida idéntica a temperatura 0).
-- Tool calling / function calling en Inkling-2-Mini, con razonamiento y llamadas a herramientas separadas en la API.
-- API compatible con OpenAI `/v1/chat/completions` en ambos modelos.
-- Batching continuo y cache de prefijo (paged KV) para servir múltiples usuarios.
-- No soportado aún en Inkling-2-Mini: visión y la cabeza block-draft (MTP).
-- No se documentan capacidades de audio ni de agentes multi-paso más allá del tool calling.
+- Generacion de texto en ingles y japones con API compatible con OpenAI (`/v1/chat/completions`).
+- Entrada de imagen en SenseNova-Loop-9B mediante data URI (proyector `mmproj-...-F16`).
+- Razonamiento y separacion de trazas de razonamiento y llamadas a herramientas en Inkling-2-Mini.
+- Decodificacion especulativa MTP en SenseNova-Loop-9B (k=3, tasa de aceptacion del 49%).
+- Ejecucion de modelos con profundidad recurrente manteniendo cache KV y estado recurrente independientes por ejecucion.
+- KV cache en int8 para Inkling-2-Mini.
+- Prefill troceado, CUDA Graph en decode, KV paginada con prefix caching y batching continuo.
+- Soporte adicional en el mismo motor para Qwen3.8-27B y Qwen3.6-35B-A3B.
 
 ## Casos de uso
 
-- Servicio de inferencia en hardware V100 existente: el motor está optimizado para sm_70 y permite reutilizar tarjetas V100-32GB en lugar de migrar a GPUs más nuevas, con 55-64 tok/s por usuario y hasta 391 tok/s agregados con 16 flujos concurrentes.
-- Chat multiusuario con contexto largo: el prefill de 1.901-2.039 tok/s y el TTFT de 4,1 s con 8K tokens permiten atender conversaciones multi-turno con prompts extensos en una sola tarjeta.
-- Asistentes en japonés e inglés: ambos modelos cubren en/ja, útil para productos dirigidos al mercado japonés sin depender de modelos multilingües grandes.
-- Análisis de documentos con imagen (SenseNova-Loop-9B): entrada de imagen vía data URI para tareas de descripción o extracción sobre capturas y páginas escaneadas.
-- Automatización con herramientas (Inkling-2-Mini): el soporte de tool calling y la separación de razonamiento permite integrarlo en pipelines que consultan APIs externas o bases de datos.
-- Investigación en arquitecturas recurrentes: el repositorio documenta cómo indexar estado por ejecución y sirve de referencia para experimentar con transformers con bucles en producción.
-- Despliegue con cuantización agresiva: Q4_K_M e IQ4_NL reducen la huella para caber con contexto largo en 32 GB, con pérdida de precisión medida (101/107 y 104/107 de coincidencia top-1 frente a la referencia en fp32).
+- Despliegue de modelos de razonamiento sobre V100 ya amortizadas: el motor esta optimizado para sm_70 y sostiene pesos, KV y estado de SenseNova-Loop-9B en una V100 de 32 GB con margen para contexto largo, lo que permite reutilizar flotas de V100 sin migrar a Ampere o Hopper.
+- Servicio de chat multi-turno compatible con OpenAI: al exponer `/v1/chat/completions`, se puede integrar detras de un proxy o gateway existente sin adaptar clientes, con batching continuo para atender varias conversaciones simultaneas (hasta 391 tok/s agregados con 16 streams en SenseNova-Loop).
+- Atencion a usuarios en japones e ingles: los dos idiomas soportados cubren mercados concretos; con prefix caching se amortiza el coste del prompt del sistema en conversaciones repetidas.
+- Procesamiento de documentos con imagen en SenseNova-Loop-9B: la entrada de imagen por data URI permite tareas de descripcion o extraccion sobre capturas y paginas escaneadas, aunque el alcance multimodal no esta detallado en la documentacion disponible.
+- Aceleracion de inferencia interactiva con MTP: en SenseNova-Loop-9B la decodificacion con borrador especulativo pasa de 55 a 98 tok/s con un usuario, lo que reduce la latencia percibida en asistentes de codigo o de edicion.
+- Evaluacion e investigacion de arquitecturas recurrentes: el motor incluye `--repeat-layers` para experimentar con repeticion de capas, util para estudiar el efecto de la profundidad recurrente en modelos no entrenados para ello.
+- Pipelines de agentes con separacion de razonamiento y tool calls en Inkling-2-Mini: la API separa reasoning y llamadas a herramientas, lo que facilita el parseo determinista en orquestadores de agentes.
 
 ## Benchmarks y rendimiento
 
-Mediciones del motor en una Tesla V100-SXM3-32GB (driver 570.86, CUDA 12.5), temperatura 0, preliminares según el autor. Comparación con llama.cpp en la misma GPU y mismo GGUF.
+Mediciones del motor en una V100 32 GB (driver 570.86, CUDA 12.5), temperatura 0, internas y preliminares segun el autor. Comparativa con llama.cpp en la misma GPU y el mismo fichero GGUF.
 
-| Métrica | SenseNova-Loop-9B Q4_K_M | Inkling-2-Mini IQ4_NL | Inkling-2-Mini (llama.cpp) |
+| Metrica | SenseNova-Loop-9B Q4_K_M | Inkling-2-Mini IQ4_NL | Inkling-2-Mini, llama.cpp |
 |---|---|---|---|
-| Decode, 1 usuario, sin draft | 55 tok/s (Q8_0: 45) | 62-64 tok/s | 36,9 tok/s |
-| Decode con MTP, 1 usuario | 98 tok/s (k=3, aceptación 49%) | no portado | no disponible |
-| Prefill (512 / 2K / 8K) | 1.901 / 2.039 / 1.985 tok/s | 1.219 tok/s a 8K | 625 tok/s a 8K |
+| Decode, 1 usuario, sin borrador | 55 tok/s (Q8_0: 45) | 62-64 tok/s | 36,9 tok/s |
+| Decode con MTP, 1 usuario | 98 tok/s (k=3, aceptacion 49%) | No portado | No disponible |
+| Prefill | 1.901 / 2.039 / 1.985 tok/s a 512 / 2K / 8K | 1.219 tok/s a 8K | 625 tok/s a 8K |
 | TTFT con prompt de 8K | 4,1 s | 6,7 s | 13,1 s |
-| Flujos concurrentes (total) | 197 / 296 / 391 tok/s (4 / 8 / 16) | 154 / 196 / 238 / 270 tok/s (4 / 8 / 16 / 32) | 95 / 134 tok/s (4 / 8) |
-| KV cache | 56 KB/token fp16 + 88 MB/secuencia GDN | 32 KB/token fp16 + estado fijo | no disponible |
+| Streams concurrentes, total | 197 / 296 / 391 tok/s (4 / 8 / 16) | 154 / 196 / 238 / 270 tok/s (4 / 8 / 16 / 32) | 95 / 134 tok/s (4 / 8) |
+| KV cache | 56 KB/token (fp16) + 88 MB/secuencia de estado GDN | 32 KB/token (fp16) + estado fijo de ventana/convolucion | No disponible |
 
-Precisión frente a la implementación oficial en PyTorch (CPU, float32), 5 prompts, greedy, hasta 32 tokens, 107 posiciones:
+Concordancia de precision frente a la implementacion oficial en PyTorch sobre CPU en float32, con 5 prompts (ingles, japones, codigo, aritmetica y un pasaje de 147 tokens), greedy y hasta 32 tokens por prompt (107 posiciones):
 
-| Modelo | Coincidencia top-1 | Diferencia media de logprob |
+| Modelo | Concordancia top-1 | Diferencia media absoluta de logprob top-1 |
 |---|---|---|
-| SenseNova-Loop-9B Q8_0 | 107/107 | 0,004 |
-| SenseNova-Loop-9B Q4_K_M | 101/107 (cuantización) | 0,042 |
+| SenseNova-Loop-9B Q8_0 (decode y prefill) | 107/107 | 0,004 |
+| SenseNova-Loop-9B Q4_K_M | 101/107 (cuantizacion) | 0,042 |
 | Inkling-2-Mini IQ4_NL | 104/107 (97,2%) | 0,022 |
 
-No se publican resultados de benchmarks de calidad estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks de calidad tipo MMLU, HumanEval o GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- GPU objetivo: NVIDIA V100 (sm_70), preferiblemente 32 GB; el motor usa kernels CUDA escritos a mano para esta arquitectura.
-- VRAM: un V100-32GB aloja pesos, KV y estado con margen para contexto largo en ambos modelos; no se detalla el desglose exacto por cuantización.
-- No se documenta compatibilidad con A100, H100 ni RTX 4090; el foco declarado es V100.
-- Despliegue: motor propio Tachyon-v100 (Rust + CUDA), API compatible con OpenAI; no se mencionan vLLM, llama.cpp, Ollama ni TGI como opciones de ejecución para estos modelos en este repositorio (llama.cpp se usa solo como referencia comparativa).
-- Latencia: TTFT de 4,1-6,7 s con 8K tokens; decode de 55-64 tok/s por usuario y hasta 391 tok/s agregados con 16 flujos.
-- Coste por token crece con el número de ejecuciones (SenseNova lee sus capas en bucle dos veces).
+- VRAM: una unica NVIDIA V100 de 32 GB sostiene pesos, KV y estado de ambos modelos con margen para contexto largo, segun el autor. El KV de SenseNova-Loop-9B consume 56 KB por token en fp16 mas 88 MB por secuencia de estado Gated DeltaNet; Inkling-2-Mini consume 32 KB por token mas estado fijo de ventana y convolucion.
+- GPU soportadas: V100 (sm_70) es el objetivo declarado, con kernels CUDA escritos a mano para esa arquitectura. No se indica soporte para otras GPU en la informacion disponible.
+- GPU de consumo: no disponible; el motor esta orientado a V100 y no se documenta ejecucion en RTX 4090 u otras tarjetas consumer.
+- Despliegue: motor propio Tachyon-v100 (binario Rust con CUDA), compilado desde el repositorio de GitHub. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI; llama.cpp aparece solo como referencia comparativa.
+- Latencia y throughput: TTFT de 4,1 s con prompt de 8K en SenseNova-Loop y 6,7 s en Inkling; decodificacion de 55 tok/s (SenseNova-Loop Q4_K_M) y 62-64 tok/s (Inkling IQ4_NL) con un usuario; hasta 391 tok/s agregados con 16 streams concurrentes en SenseNova-Loop.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| SenseNova-Loop-9B (vía Tachyon) | 9B | no disponible | 55 tok/s decode, 1.985 tok/s prefill 8K en V100 | Apache-2.0 | GGUF en HF |
-| Inkling-2-Mini (vía Tachyon) | MoE 128 expertos top-8, total no disponible | no disponible | 62-64 tok/s decode, 1.219 tok/s prefill 8K en V100 | Apache-2.0 + Model AUP | GGUF en HF |
-| Inkling-2-Mini (llama.cpp) | ídem | no disponible | 36,9 tok/s decode, 625 tok/s prefill 8K en V100 | Apache-2.0 + Model AUP | GGUF en HF |
-| Qwen3.8-27B (en Tachyon) | 27B | no disponible | no disponible | no disponible | no disponible |
+No se dispone de comparativas de calidad frente a modelos de la misma categoria en la informacion proporcionada. La unica comparativa publicada es de motor frente a motor sobre el mismo fichero GGUF:
 
-No se dispone de datos de benchmarks de calidad que permitan comparar estos modelos con alternativas de la misma categoría.
+| Aspecto | Tachyon-v100 (Inkling-2-Mini IQ4_NL) | llama.cpp (Inkling-2-Mini IQ4_NL) |
+|---|---|---|
+| Decode, 1 usuario | 62-64 tok/s | 36,9 tok/s |
+| Prefill a 8K | 1.219 tok/s | 625 tok/s |
+| TTFT a 8K | 6,7 s | 13,1 s |
+| Streams concurrentes | 154 / 196 / 238 / 270 tok/s (4 / 8 / 16 / 32) | 95 / 134 tok/s (4 / 8) |
+| Soporte de profundidad recurrente | Si, nativo con estado por ejecucion | No documentado para estos modelos |
+| Licencia | Apache-2.0 (motor); Apache-2.0 + Model AUP (modelo) | No disponible en la informacion |
 
 ## Limitaciones y advertencias
 
-- El repositorio es solo tarjeta de modelo: no contiene pesos; hay que descargarlos de los repositorios oficiales.
-- Mediciones preliminares del autor; recomienda re-medir en hardware propio antes de citarlas.
-- Idiomas limitados a inglés y japonés; el rendimiento en castellano no está documentado.
-- El bucle solo funciona en modelos entrenados para ello; aplicarlo a modelos ordinarios degrada la calidad.
-- Inkling-2-Mini no tiene portadas aún la visión ni la cabeza block-draft (MTP); su licencia incluye una Política de Uso Aceptable adicional que puede restringir usos comerciales.
-- La cuantización Q4_K_M reduce la coincidencia top-1 a 101/107 frente a la referencia fp32; IQ4_NL a 104/107.
-- Riesgo de alucinación y sesgos: no documentados por el autor.
-- Dependencia de hardware V100 (sm_70); no se garantiza funcionamiento en otras arquitecturas.
-- El coste por token crece con el número de ejecuciones del bucle, lo que afecta al throughput en comparación con modelos densos de tamaño similar.
+- El repositorio de Hugging Face no contiene pesos: es solo una model card. Los pesos deben descargarse de los repositorios oficiales enlazados.
+- La revision `2026-11-30` del re-export GGUF de SenseNova-Loop-9B no esta soportada; hay que usar la revision `b489b15c`.
+- En Inkling-2-Mini no estan portados la vision ni la cabeza de borrador por bloques (MTP), por lo que no hay decodificacion especulativa para ese modelo.
+- El coste por token crece con el numero de ejecuciones: SenseNova-Loop-9B lee sus capas recurrentes dos veces.
+- La repeticion de capas solo funciona en modelos entrenados para ello; el autor reporta empeoramiento sistematico en Qwen3.8-27B en las 16 configuraciones probadas.
+- Los benchmarks son internos y preliminares segun el propio autor; deben remedirse en el hardware propio antes de citarlos.
+- Riesgo de alucinacion y sesgos: no hay informacion disponible en la model card.
+- Restricciones de licencia: Inkling-2-Mini esta sujeto ademas a la Model Acceptable Use Policy de Thinking Machines, que puede limitar usos comerciales concretos.
+- Dependencia fuerte de hardware V100 (sm_70); no se documenta portabilidad a otras arquitecturas de GPU.
+- El proyecto tiene 0 descargas y 0 likes en Hugging Face en el momento de la consulta, lo que indica una adopcion muy temprana y poca validacion externa.
 
 ## Enlaces
 
-- Tarjeta del modelo: https://huggingface.co/blueqat/Tachyon-V100-Loop
-- Repositorio del motor: https://github.com/blueqat/tachyon-v100
-- Documentación de bucles: https://github.com/blueqat/tachyon-v100/blob/main/docs/LOOP.md
-- Pesos SenseNova-Loop-9B (GGUF): https://huggingface.co/sensenova/SenseNova-Loop-9B-GGUF
-- Tokenizer SenseNova-Loop-9B (AWQ): https://huggingface.co/sensenova/SenseNova-Loop-9B-AWQ
+- Repositorio en Hugging Face: https://huggingface.co/blueqat/Tachyon-V100-Loop
+- Motor Tachyon-v100 (codigo, instrucciones de compilacion y tests): https://github.com/blueqat/tachyon-v100
+- Documentacion de modelos looped: https://github.com/blueqat/tachyon-v100/blob/main/docs/LOOP.md
 - Modelo base SenseNova-Loop-9B: https://huggingface.co/sensenova/SenseNova-Loop-9B
-- Pesos Inkling-2-Mini (GGUF): https://huggingface.co/ggml-org/Inkling-2-Mini-GGUF
+- Pesos GGUF de SenseNova-Loop-9B: https://huggingface.co/sensenova/SenseNova-Loop-9B-GGUF
+- Tokenizer de SenseNova-Loop-9B (AWQ): https://huggingface.co/sensenova/SenseNova-Loop-9B-AWQ
 - Modelo base Inkling-2-Mini: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Política de uso aceptable de Thinking Machines: https://thinkingmachines.ai/model-acceptable-use-policy/
+- Pesos GGUF de Inkling-2-Mini (ggml-org): https://huggingface.co/ggml-org/Inkling-2-Mini-GGUF
+- Model Acceptable Use Policy de Thinking Machines: https://thinkingmachines.ai/model-acceptable-use-policy/

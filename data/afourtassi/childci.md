@@ -2,101 +2,99 @@
 
 ## Resumen
 
-ChildCI (Child Communicative Intent) es un clasificador de actos de habla disenado especificamente para conversaciones en ingles entre ninos y cuidadores. Lo desarrolla Abdellah Fourtassi y se distribuye a traves de Hugging Face. El modelo resuelve un problema concreto en linguistica del desarrollo y procesamiento del lenguaje infantil: asignar automaticamente codigos INCA-A (Ninio et al., 1994) a cada turno de una transcripcion, distinguiendo entre preguntas, peticiones, respuestas y otras categorias pragmaticas.
+ChildCI (Child Communicative Intent) es un modelo de clasificación de actos de habla para conversaciones en inglés entre niños y cuidadores. Lo desarrolla el autor `afourtassi` (Abdellah Fourtassi, ligado al proyecto de investigación sobre desarrollo del lenguaje infantil) y asigna a cada turno de una transcripción un código INCA-A (Ninio et al., 1994), como pregunta, petición o respuesta.
 
-A diferencia de los modelos de lenguaje generativos, ChildCI no es una red neuronal profunda: es un campo aleatorio condicional (CRF) entrenado sobre las anotaciones manuales del corpus New England dentro de CHILDES (Snow et al., 1996). El modelo toma transcripciones etiquetadas por hablante, en texto plano o formato CHAT (`.cha`), y utiliza el intercambio completo para clasificar cada intervencion, aprovechando el contexto conversacional y los roles de nino y adulto.
+A diferencia de los modelos generativos, ChildCI es un campo aleatorio condicional (CRF) entrenado sobre las anotaciones manuales del corpus New England de CHILDES (Snow et al., 1996), con aproximadamente 56.000 enunciados anotados repartidos en 137 transcripciones. Sigue el enfoque de Nikolaus et al. (2022), pero simplifica el pipeline: acepta texto plano etiquetado por hablante sin requerir anotaciones morfosintácticas previas, y también lee directamente ficheros CHAT (`.cha`).
 
-Su relevancia actual radica en que automatiza una tarea de anotacion que tradicionalmente requiere expertos, con una precision cercana a la del CRF original de Nikolaus et al. (2022) pero con un diseno mas sencillo que no exige anotaciones morfosintacticas previas. Esta pensado para investigadores que trabajan con corpus de habla infantil y necesitan escalar el analisis pragmatico de transcripciones.
+Su relevancia es de nicho pero clara: cubre una tarea lingüística especializada (codificación INCA-A de actos comunicativos infantiles) que ningún modelo generativo de propósito general resuelve de forma fiable, con un coste computacional mínimo y un formato de pesos ligero (`model.pycrfsuite` + vocabularios JSON).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Campo aleatorio condicional (CRF) sobre caracteristicas linguisticas |
-| Parametros totales | no disponible (modelo CRF, no red neuronal) |
-| Parametros activos | no aplica |
-| Longitud de contexto | no disponible (procesa la conversacion completa en orden cronologico) |
-| Tipos de cuantizacion | no aplica |
-| Idiomas soportados | ingles (en) |
+| Arquitectura | Conditional Random Field (CRF) sobre características léxicas y de contexto de la conversación |
+| Parametros totales | no disponible (modelo CRF, no red neuronal; el repo ocupa 0.0 GB) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible; procesa una conversación completa en orden cronológico y usa el intercambio completo |
+| Tipos de cuantizacion | no aplica (pesos discretos de CRF, sin cuantización) |
+| Idiomas soportados | inglés (`en`) |
 | Licencia | no disponible |
-| Formato de pesos | `model.pycrfsuite` (python-crfsuite) y `feature_vocabs.json` |
-| Tamano del repositorio | 0.0 GB (segun Hugging Face) |
+| Formato de pesos | `model.pycrfsuite` (python-crfsuite) + `feature_vocabs.json`, `labels.json`, `predict.py` |
 | Pipeline | text-classification |
-| Dependencias | python-crfsuite 0.9.12; PyLangAcq 0.17.0 (opcional, para CHAT) |
+| Entrada | texto plano etiquetado por hablante o CHAT (`.cha`) |
+| Salida | código INCA-A, descripción y probabilidad por turno |
 
 ## Arquitectura y entrenamiento
 
-ChildCI es un CRF, un modelo grafico discriminativo que predice una secuencia de etiquetas (los codigos INCA-A) condicionada a una secuencia de observaciones (los turnos de la conversacion). El modelo utiliza el intercambio completo en orden cronologico y distingue los roles de cada hablante (nino o cuidador), lo que le permite aprovechar dependencias entre turnos consecutivos. Sigue el enfoque descrito por Nikolaus et al. (2022), pero en una version simplificada que acepta texto plano sin requerir anotaciones de partes de la oracion.
+ChildCI es un CRF secuencial entrenado con `python-crfsuite` (versión recomendada 0.9.12). Modela la secuencia de turnos de una conversación etiquetándolos conjuntamente, de modo que la predicción de un turno depende del contexto de los turnos anteriores y de los roles de los hablantes (niño o cuidador). El modelo distingue hablantes individuales y sus roles, y acepta nombres de hablante personalizados mediante un mapeo JSON `{"Sam": "child", "Alex": "caregiver"}`.
 
-El entrenamiento se realizo sobre aproximadamente 56.000 enunciados anotados manualmente, procedentes de 137 transcripciones del corpus New England en CHILDES. Este corpus contiene conversaciones nino-cuidador grabadas durante juego semiestructurado en torno a los 14, 20 y 32 meses. La evaluacion se hizo con validacion cruzada de cinco pliegues, reservando transcripciones completas para test. El checkpoint liberado esta entrenado con la totalidad de los 56.000 enunciados anotados. No se menciona el uso de RLHF ni de tecnicas de ajuste fino neuronal, dado que no es un modelo generativo.
+El entrenamiento usa las anotaciones manuales del corpus New England de CHILDES: unos 56.000 enunciados anotados en 137 transcripciones de interacciones niño-cuidador grabadas durante juego semiestructurado a los 14, 20 y 32 meses. La evaluación se hizo con validación cruzada de cinco pliegues reteniendo transcripciones completas para test. El checkpoint publicado está entrenado con los 56.000 enunciados completos. No se menciona RLHF, DPO ni datos adicionales fuera del corpus.
+
+Como innovación práctica frente a Nikolaus et al. (2022), el modelo acepta texto plano sin anotaciones de categorías gramaticales, a cambio de una ligera pérdida de precisión (69,87 % frente al 72,33 % del CRF original). Para ficheros CHAT usa el lector de PyLangAcq 0.17.0 sobre las capas principales (main tiers) y permite indicar el código del niño objetivo (`child_code="CHI"` por defecto).
 
 ## Capacidades
 
-- Clasificacion de actos de habla en conversaciones nino-cuidador mediante codigos INCA-A (preguntas, peticiones, respuestas, etc.).
-- Procesamiento de transcripciones en texto plano con etiquetas de hablante (`Child:` y `Caregiver:` por defecto, o mapeo personalizado de nombres a roles).
-- Lectura nativa de transcripciones en formato CHAT (`.cha`) a traves del lector opcional PyLangAcq 0.17.0, tomando la secuencia de enunciados y los codigos de hablante de las lineas principales.
-- Aprovechamiento del contexto conversacional completo: el modelo usa el intercambio entero, no turnos aislados.
-- Salida con hablante, texto del enunciado, codigo de acto de habla, descripcion y probabilidad del modelo para ese codigo.
-- Exportacion de resultados a CSV desde linea de comandos.
-- Soporte para seleccionar el codigo del nino objetivo (por defecto `CHI`) cuando difiere del estandar.
-- No soporta tool calling, agentes, vision, audio ni razonamiento multi-paso: es un clasificador de secuencias, no un modelo generativo.
+- Clasificación de actos de habla en inglés con códigos INCA-A (preguntas, peticiones, respuestas, etc.).
+- Procesamiento de conversaciones completas en orden cronológico, usando el contexto del intercambio completo.
+- Distinción de hablantes y de sus roles (niño frente a cuidador), con mapeo de nombres personalizado.
+- Lectura nativa de transcripciones CHAT (`.cha`) mediante PyLangAcq 0.17.0, extrayendo la secuencia de enunciados y los códigos de hablante de las main tiers.
+- Salida con probabilidad del modelo para el código asignado, además del código y su descripción (`labels.json`).
+- Exportación de resultados a CSV desde línea de comandos.
+- No soporta generación de texto, razonamiento, código, matemáticas, visión, tool calling ni agentes: es un clasificador discriminativo.
 
 ## Casos de uso
 
-- Anotacion automatica de corpus de habla infantil: el modelo asigna codigos INCA-A a transcripciones CHILDES existentes, reduciendo el trabajo manual de expertos en pragmatica del desarrollo y permitiendo procesar lotes de transcripciones de forma reproducible.
-- Investigacion en desarrollo pragmatico: permite analizar la evolucion de los actos de habla (peticiones, preguntas, respuestas) en funcion de la edad del nino (14, 20, 32 meses) sobre grandes volumentes de transcripciones, replicando o extendiendo el estudio de Nikolaus et al. (2022).
-- Analisis de interaccion cuidador-nino: al distinguir roles, el modelo facilita estudiar la responsividad del cuidador ante las peticiones o preguntas del nino en contextos de juego semiestructurado.
-- Etiquetado de nuevas transcripciones en texto plano: investigadores que no trabajan en formato CHAT pueden introducir dialogos etiquetados por hablante y obtener las predicciones con sus probabilidades, util para validacion rapida o prototipado de anotaciones.
-- Filtrado y segmentacion de corpus: las probabilidades por codigo permiten seleccionar turnos de alta confianza para analisis cuantitativos o marcar casos ambiguos para revision manual.
-- Docencia y formacion en linguistica de corpus: el cuaderno de Google Colab y el script `predict.py` permiten ejecutar el modelo en el navegador o en local, sirviendo como ejemplo practico de anotacion pragmatica automatizada.
-- Preprocesamiento para pipelines de PLN infantil: la salida en CSV con codigos y probabilidades puede alimentar analisis estadisticos posteriores o modelos que necesiten caracteristicas pragmaticas de la conversacion.
+- Investigación en adquisición del lenguaje: codificar automáticamente transcripciones de CHILDES con códigos INCA-A para estudios longitudinales de desarrollo comunicativo, sustituyendo parte del etiquetado manual.
+- Anotación asistida de corpus infantiles: preetiquetar conversaciones y revisar manualmente solo los turnos de baja probabilidad, reduciendo el coste de anotación.
+- Análisis de interacción niño-cuidador en clínica o logopedia: obtener perfiles de actos de habla (proporción de preguntas, peticiones, respuestas) por sesión de juego semiestructurado.
+- Procesamiento de ficheros CHAT existentes: integrar ChildCI en pipelines que ya trabajan con `.cha` para añadir una capa de codificación pragmática sin conversión intermedia.
+- Estudios comparativos entre edades: comparar distribuciones de actos de habla a los 14, 20 y 32 meses sobre el mismo corpus de referencia.
+- Docencia y formación en lingüística computacional: ejemplo reproducible y ligero de etiquetado secuencial con CRF sobre datos reales de CHILDES, ejecutable en Google Colab.
+- Validación de anotadores humanos: usar las probabilidades del modelo para detectar desacuerdos entre anotadores en corpus ya codificados.
 
 ## Benchmarks y rendimiento
 
-Evaluacion con validacion cruzada de cinco pliegues, reservando transcripciones completas para test:
-
-| Evaluacion | Precision o acuerdo | MCC | F1 ponderado |
+| Evaluación | Exactitud o acuerdo | MCC | F1 ponderado |
 |---|---:|---:|---:|
 | ChildCI (media de cinco pliegues) | 69,87 % | 0,6727 | 0,6879 |
-| Acuerdo inter-anotador humano (Snow et al., 1996) | 81–89 % | — | — |
+| Acuerdo interanotador humano (Snow et al., 1996) | 81–89 % | — | — |
 | CRF original de Nikolaus et al. (2022, Tabla 1) | 72,33 % | — | — |
 
-La precision media de ChildCI esta ligeramente por debajo del 72,33 % del CRF original, a cambio de un diseno mas simple que no requiere anotaciones de partes de la oracion. El acuerdo entre anotadores humanos se situa en el rango del 81–89 %, lo que da una referencia del techo practico de la tarea.
+La exactitud media de ChildCI queda ligeramente por debajo del 72,33 % del CRF original, que requería anotaciones de categorías gramaticales. No se han publicado más resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: al ser un CRF con python-crfsuite, no requiere GPU. Puede ejecutarse en cualquier maquina con Python y la dependencia `python-crfsuite==0.9.12`.
-- Memoria: el modelo y los vocabularios de caracteristicas son ligeros; el repositorio ocupa 0.0 GB segun Hugging Face, por lo que cabe en cualquier equipo convencional.
-- GPU recomendadas: no aplica; no se necesita GPU para inferencia.
-- Despliegue: script local `predict.py`, cuaderno de Google Colab y uso como libreria Python (`from predict import SpeechActCRF`). No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- Dependencias opcionales para CHAT: `python-dateutil`, `requests` y `tabulate[widechars]` junto con PyLangAcq 0.17.0.
+- VRAM estimada: no aplica; es un CRF con pesos discretos y el repositorio ocupa 0,0 GB.
+- GPU recomendadas: ninguna; la inferencia se ejecuta en CPU.
+- Cabe en cualquier equipo, incluido portátil o entorno de Google Colab gratuito.
+- Opciones de despliegue: script `predict.py` incluido (Python + `python-crfsuite==0.9.12`); para CHAT, dependencias opcionales de PyLangAcq 0.17.0 (`python-dateutil`, `requests`, `tabulate[widechars]`). No hay integración con vLLM, llama.cpp, Ollama ni TGI porque no es un modelo de pesos neuronales.
+- Latencia y throughput: no disponibles en la información proporcionada; por la naturaleza del CRF y el tamaño del repositorio, el coste por conversación es bajo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Precision | Requiere POS | Entrada | Licencia |
-|---|---|---:|---|---|---|
-| ChildCI (este modelo) | CRF | 69,87 % (5 pliegues) | No | Texto plano o CHAT | no disponible |
-| CRF de Nikolaus et al. (2022) | CRF | 72,33 % | Si | Requiere anotaciones POS | no disponible |
-| Acuerdo inter-anotador humano (Snow et al., 1996) | Referencia humana | 81–89 % | — | — | — |
+| Modelo | Tipo | Datos de entrenamiento | Exactitud | Requiere POS | Licencia |
+|---|---|---|---:|---|---|
+| ChildCI | CRF | New England (CHILDES), ~56k enunciados | 69,87 % | No | no disponible |
+| CRF de Nikolaus et al. (2022) | CRF | New England (CHILDES) | 72,33 % | Sí | no disponible |
+| Anotación humana (Snow et al., 1996) | Referencia | — | 81–89 % de acuerdo | — | — |
 
-No se dispone de informacion sobre otros modelos comparables de clasificacion de actos de habla en habla infantil en la documentacion proporcionada.
+No se conocen otros modelos públicos comparables de clasificación INCA-A en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no hay evidencia de funcionamiento en otros idiomas.
-- Entrenado exclusivamente sobre el corpus New England de CHILDES (conversaciones de juego semiestructurado a 14, 20 y 32 meses), por lo que puede generalizar mal a otros contextos, edades, corpus o dominios.
-- La precision (69,87 %) esta por debajo del acuerdo inter-anotador humano (81–89 %), de modo que una parte de las predicciones sera incorrecta; conviene usar las probabilidades para filtrar o revisar casos dudosos.
-- No es un modelo generativo: no produce texto, no razona y no soporta tool calling ni agentes.
-- La licencia no esta disponible en la informacion proporcionada; es necesario contactar con el autor o consultar el repositorio antes de un uso comercial.
-- Riesgo de sesgo derivado del corpus de origen: las conversaciones proceden de un contexto cultural y linguistico concreto (New England), lo que puede introducir sesgos en las predicciones.
-- El rendimiento depende de la calidad de la transcripcion y del etiquetado correcto de hablantes y roles; un mapeo erroneo de nombres a roles puede degradar las predicciones.
-- Para archivos CHAT, el lector omite turnos vacios y puede requerir ajustar el codigo del nino objetivo si difiere de `CHI`.
+- Solo inglés y solo conversaciones niño-cuidador; no está pensado para texto adulto general ni para otros idiomas.
+- Exactitud de 69,87 %, por debajo del acuerdo interanotador humano (81–89 %): se recomienda revisión humana en usos sensibles.
+- Entrenado únicamente con el corpus New England (juego semiestructurado a 14, 20 y 32 meses); puede degradarse en otros contextos, edades o corpus.
+- Requiere entradas etiquetadas por hablante y con roles niño/cuidador correctamente mapeados; errores en el mapeo afectan a las predicciones.
+- La licencia no está especificada: no hay autorización explícita para uso comercial; conviene contactar con el autor antes de desplegarlo en producción.
+- Es un clasificador discriminativo: no genera texto ni explica sus decisiones más allá de la probabilidad por turno.
+- El lector CHAT omite turnos vacíos y reporta los saltos; conviene revisar esa salida en transcripciones ruidosas.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta: no hay evidencia comunitaria de uso en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/afourtassi/ChildCI
-- Cuaderno de Google Colab: https://huggingface.co/afourtassi/ChildCI/colab
-- Paper de referencia (Nikolaus et al., 2022): https://ldr.lps.library.cmu.edu/article/532/galley/486/view/
+- Hugging Face: https://huggingface.co/afourtassi/ChildCI
+- Notebook de Google Colab: https://colab.research.google.com/drive/1xzmv1s3NZTMRB3rDnItsXKwkEcJbXNpO?usp=sharing
+- Artículo de referencia (Nikolaus et al., 2022): https://ldr.lps.library.cmu.edu/article/532/galley/486/view/
 - PyLangAcq 0.17.0: https://pypi.org/project/pylangacq/0.17.0/
-- DOI del paper de referencia: https://doi.org/10.34842/2022.0532
+- DOI del artículo: https://doi.org/10.34842/2022.0532

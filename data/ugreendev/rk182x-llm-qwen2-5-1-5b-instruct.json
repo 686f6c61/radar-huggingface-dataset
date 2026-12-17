@@ -5,7 +5,7 @@
   "author": "UGREENDEV",
   "url": "https://huggingface.co/UGREENDEV/RK182X-LLM-Qwen2.5-1.5B-Instruct",
   "created_at": "2026-11-20T01:39:11.000Z",
-  "updated_at": "2026-11-20T01:39:25.000Z",
+  "updated_at": "2026-12-17T03:26:33.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -43,14 +43,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "UGREENDEV/LLM-Qwen2.5-1.5B-Instruct-T20",
+  "renamed_at": "2026-12-17T08:21:03.942Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Qwen2.5-1.5B-Instruct - m5-docs",
-      "url": "https://docs.m5stack.com/en/stackflow/models/qwen2.5-1.5b-instruct",
-      "snippet": "Qwen2.5-1.5B-Instruct is an instruction-tuned language model in the Qwen2.5 series, with approximately 1.54 billion parameters."
-    }
-  ]
+  "sources": []
 }

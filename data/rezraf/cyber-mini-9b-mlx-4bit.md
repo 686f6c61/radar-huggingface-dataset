@@ -2,85 +2,107 @@
 
 ## Resumen
 
-Cyber-Mini-9B-MLX-4bit es una conversión a formato MLX de 4 bits del modelo Cyber-Mini-9B, publicada por el usuario rezraf en Hugging Face. Por las etiquetas del repositorio (qwen3_5, image-text-to-text), se trata presumiblemente de un modelo multimodal derivado de la familia Qwen 3.5, orientado a tareas de imagen-a-texto y conversación, aunque la model card no aporta ninguna descripción funcional, autores originales ni detalles de entrenamiento.
+Cyber-Mini-9B-MLX-4bit es una exportación cuantizada a 4 bits en formato MLX del modelo rezraf/Cyber-Mini-9B, un modelo denso de 9.400 millones de parámetros especializado en ciberseguridad defensiva y desarrollado por el usuario rezraf. Está pensado para ejecutarse en Apple Silicon (M1/M2/M3/M4) con memoria unificada de 8 a 16 GB, y ocupa 5,57 GiB en disco. El modelo base se construye sobre XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B (licencia MIT) y hereda arquitectura Qwen 3.5 con capacidades multimodales (image-text-to-text).
 
-El modelo está empaquetado específicamente para MLX, el framework de Apple para ejecución de modelos en silicio de la compañía (chips M1/M2/M3/M4), con pesos en safetensors cuantizados a 4 bits. El repositorio ocupa 6,0 GB, lo que es coherente con un modelo de aproximadamente 9 000 millones de parámetros en 4 bits (el nombre "9B" del identificador apunta a ese orden de magnitud, si bien el recuento de parámetros no está verificado).
-
-La relevancia de esta ficha es limitada: el repositorio no tiene descargas ni likes, no declara licencia, no incluye benchmarks ni documentación técnica, y su model card es prácticamente vacía. Cualquier evaluación en producción debería hacerse con cautela y verificando el modelo base original antes de adoptarlo.
+La relevancia de esta variante radica en su reducido tamaño y su licencia MIT completa, que permite uso comercial sin restricciones, algo poco común en modelos especializados en seguridad ofensiva/defensiva. La cuantización MLX 4-bit con group-size 64 y sin tabla PLE externa facilita el despliegue local en portátiles Apple sin depender de GPU dedicadas, lo cual es útil para auditorías de seguridad en entornos con requisitos de privacidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiqueta qwen3_5 sugiere familia Qwen 3.5; no confirmado) |
-| Parametros totales | no disponible (el identificador indica "9B"; recuento no verificado) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit (MLX) |
-| Idiomas soportados | en (inglés) |
-| Licencia | no disponible |
+| Arquitectura | Transformer denso basado en Qwen 3.5 (familia MiMo-V2.6-Distill-Qwen-9B) |
+| Parametros totales | 9.4B (según model card del modelo base) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 4-bit MLX (q-bits 4, q-group-size 64) |
+| Idiomas soportados | Inglés (en), ruso (ru) |
+| Licencia | MIT |
 | Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo. La etiqueta `qwen3_5` en el repositorio sugiere que deriva de un modelo de la familia Qwen 3.5, y la etiqueta de pipeline `image-text-to-text` indica capacidades multimodales de entrada de imagen y salida de texto. No obstante, la model card no confirma ni la arquitectura (transformer denso, MoE, híbrido), ni el número de tokens de entrenamiento, ni la composición del dataset, ni si hubo fases de RLHF o DPO.
+El modelo es un transformer denso de 9.400 millones de parámetros derivado de XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B, que a su vez pertenece a la familia Qwen 3.5. La model card menciona metodología de entrenamiento "Frozen-GDN zero-loop" y un conjunto de evaluación estrictamente reservado (held-out), pero no se detallan el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO. Los datasets citados en la model card incluyen DSFFGFG456/fable-5-coding-and-debugging-traces (CC BY 4.0), nuhmanpk/rook-secops-decisions (Apache 2.0), nvidia/OpenCodeReasoning, open-r1/OpenR1-Math-220k, Archangel-system/glaive-function-calling-v2-openai-native, HuggingFaceTB/smoltalk, secbench-hf/SecBench y SecLog-Bench-216 (CC BY 4.0).
 
-Tampoco se documenta ninguna innovación técnica específica (atención lineal, decodificación especulativa, thinking mode, etc.). Lo único verificable es el proceso de conversión: pesos cuantizados a 4 bits y empaquetados en formato MLX para ejecución en Apple Silicon.
+La variante MLX-4bit aplica cuantización de 4 bits con tamaño de grupo 64 y elimina la tabla PLE externa (ZERO PLE) presente en otros miembros de la familia, lo que reduce el peso total a 5,57 GiB y permite ejecución en memoria unificada de Apple Silicon. La arquitectura soporta entrada de imagen y texto (pipeline image-text-to-text), aunque no se detalla el codificador visual empleado.
 
 ## Capacidades
 
-- Generación de texto conversacional, según la etiqueta `conversational`.
-- Procesamiento de imagen y texto de entrada con salida de texto (`image-text-to-text`), es decir, presumiblemente descripción de imágenes, VQA o tareas multimodales similares.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: limitadas al inglés según la etiqueta `language: en`.
-- Capacidades especiales (thinking mode, audio, etc.): no disponible.
+- Generación de texto conversacional en inglés y ruso.
+- Procesamiento de entradas multimodales image-text-to-text (imagen y texto).
+- Razonamiento sobre código y depuración (entrenado con trazas de coding and debugging).
+- Razonamiento matemático (dataset OpenR1-Math-220k).
+- Soporte de function calling / tool calling (dataset glaive-function-calling-v2).
+- Capacidades de ciberseguridad defensiva: auditoría AppSec, remediación de vulnerabilidades, detección Blue Team (YARA, Sigma, triaje SOC), según el uso previsto declarado.
+- Modo conversacional multi-turno.
+- Capacidad de razonamiento multi-paso orientada a agentes (inferida del soporte de function calling; no se detalla explícitamente).
 
 ## Casos de uso
 
-- Prototipado local en Mac con Apple Silicon: el formato MLX 4-bit permite ejecutar el modelo en un Mac con memoria unificada suficiente, útil para experimentar con un modelo multimodal sin GPU dedicada.
-- Descripción automática de imágenes en flujos de accesibilidad: el pipeline image-text-to-text permitiría generar texto alternativo para imágenes en aplicaciones locales.
-- Asistente conversacional de escritorio: al ser un modelo conversacional en inglés, puede integrarse en aplicaciones de chat locales para macOS.
-- Extracción de información de capturas o documentos escaneados: combinando entrada de imagen y salida de texto, podría usarse para transcribir o resumir contenido visual en pipelines internos.
-- Evaluación comparativa de cuantizaciones: sirve como referencia para medir la pérdida de calidad de la cuantización 4-bit MLX frente al modelo base en tareas multimodales.
-- Pruebas de concepto de asistentes multimodales en entornos de investigación con hardware Apple, sin depender de servicios en la nube.
-- Filtrado y moderación de contenido visual en inglés: uso potencial para clasificar o describir imágenes en pipelines de revisión, siempre con validación humana.
+- Auditoría de código en local: revisar repositorios Python en busca de vulnerabilidades (por ejemplo, verificación JWT con alg=none o confusión de claves) sin enviar código a servicios externos, aprovechando que el modelo cabe en un MacBook Air con 8-16 GB de memoria unificada.
+- Triaje SOC y generación de reglas Sigma/YARA: el modelo puede redactar y revisar reglas de detección a partir de descripciones de incidentes, dado su entrenamiento con rook-secops-decisions y SecLog-Bench-216.
+- Asistente de remediación de vulnerabilidades en pipelines de CI/CD: integrado mediante function calling para sugerir parches y validar cambios en pull requests, con la ventaja de la licencia MIT para uso comercial.
+- Análisis de capturas de pantalla o diagramas de arquitectura: la capacidad image-text-to-text permite adjuntar diagramas de red o capturas de configuración y pedir análisis de superficie de ataque.
+- Generación y depuración de código seguro: entrenado con trazas de coding and debugging, puede asistir en la escritura de código con prácticas de seguridad (sanitización de entradas, gestión de secretos).
+- Formación y concienciación en seguridad: conversaciones multi-turno en inglés o ruso para explicar conceptos de ciberseguridad o simular escenarios de análisis defensivo.
+- Despliegue en entornos air-gapped: al ejecutarse íntegramente en Apple Silicon sin dependencias de red, es adecuado para laboratorios de seguridad con requisitos de confidencialidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+La model card proporciona resultados del modelo base Cyber-Mini-9B (no específicamente de la variante MLX-4bit, aunque se citan métricas de la familia):
+
+| Benchmark | Resultado | Notas |
+|---|---|---|
+| SecBench EN (BF16 base) | 80,5% (+4,0%) | Modelo base Cyber-Mini-9B |
+| SecBench EN (Q5_K_M GGUF) | 94,8% Rook | Variante GGUF, no MLX |
+| Python (Q5_K_M GGUF) | 9/12 | Variante GGUF |
+| Loops (BF16) | 0/18 | Modelo base |
+| Loops (Q5_K_M GGUF) | 0/12 | Variante GGUF |
+| SecBench EN (Q4_K_M GGUF) | 83,0% | Variante GGUF de la familia 35B, no de este modelo |
+
+No se han publicado resultados de benchmarks específicos para la variante MLX-4bit en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el repositorio ocupa 6,0 GB en pesos 4-bit; se necesita al menos esa cantidad de memoria unificada más el overhead de ejecución (KV cache, buffers), por lo que un Mac con 16 GB de memoria unificada es el mínimo razonable y 24-32 GB es recomendable.
-- GPU recomendadas: no aplica GPU NVIDIA de forma nativa; el formato MLX está pensado para Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra).
-- ¿Cabe en GPU de consumo? No en el sentido habitual (NVIDIA/AMD); requiere hardware Apple. En un Mac con 16 GB o más de memoria unificada debería caber.
-- Opciones de despliegue: MLX (`mlx-lm`, `mlx-vlm` para modelos multimodales) y `mlx_lm.server` para servir el modelo. No es compatible directamente con vLLM, llama.cpp, Ollama o TGI sin conversión previa.
-- Latencia y throughput: no disponible.
+- VRAM/memoria unificada estimada: 5,57 GiB de pesos; con overhead de contexto y KV cache, se recomienda un mínimo de 8 GB de memoria unificada y 16 GB para contextos largos.
+- GPU recomendadas: Apple Silicon M1, M2, M3 o M4 (MacBook Air, Mac mini, MacBook Pro). No está pensado para GPU NVIDIA/AMD, ya que el formato es MLX.
+- Cabe en consumer hardware: sí, en cualquier Mac con 8 GB o más de memoria unificada.
+- Opciones de despliegue: mlx-vlm (librería oficial indicada), con el comando `python -m mlx_vlm.generate --model rezraf/Cyber-Mini-9B-MLX-4bit`. No es compatible con vLLM, llama.cpp, Ollama ni TGI en su formato actual (sería necesario usar la variante GGUF del mismo autor).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Modalidad | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Cyber-Mini-9B-MLX-4bit | no disponible (~9B según nombre) | no disponible | imagen-texto | no disponible | Hugging Face (rezraf) |
-| Qwen2.5-VL-7B-Instruct | 7B | 32k+ | imagen-texto | Apache 2.0 (según versión) | Hugging Face (Qwen) |
-| Llama 3.2 11B Vision | 11B | 128k | imagen-texto | Llama Community License | Hugging Face (Meta) |
-| MiniCPM-V 2.6 | 8B | 8k+ | imagen-texto | Apache 2.0 / model license | Hugging Face (OpenBMB) |
+| rezraf/Cyber-Mini-9B-MLX-4bit | 9,4B denso | No disponible | MLX 4-bit (5,57 GiB) | MIT | Hugging Face |
+| rezraf/Cyber-Mini-9B (base) | 9,4B denso | No disponible | BF16 | MIT | Hugging Face |
+| rezraf/Cyber-Mini-9B-GGUF | 9,4B denso | No disponible | GGUF Q5_K_M (6,70 GiB) / Q8_0 (8,87 GiB) | MIT | Hugging Face |
+| XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B | 9B | No disponible | safetensors | MIT | Hugging Face |
 
-La comparación es orientativa: no hay datos de rendimiento del modelo de rezraf que permitan contrastarlo con estas alternativas, y su licencia no está declarada, lo que impide confirmar su uso comercial.
+La ventaja de la variante MLX-4bit frente a la GGUF es la integración nativa con Apple Metal y mlx-vlm; frente a la base BF16, reduce el peso de ~18 GB a 5,57 GiB a costa de precisión de cuantización.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se puede confirmar si el uso comercial está permitido; tratar como no apto para producción hasta verificarlo.
-- Model card vacía: sin información sobre arquitectura, datos de entrenamiento, sesgos o evaluación.
-- Solo inglés declarado: no hay evidencia de soporte multilingüe.
-- Riesgo de alucinación: no evaluado; al ser una conversión de cuantización 4-bit, puede degradar la calidad respecto al modelo original.
-- Repositorio sin tracción (0 descargas, 0 likes): no hay validación comunitaria ni reportes de uso.
-- Dependencia de hardware Apple: no ejecutable en GPUs NVIDIA/AMD sin conversión a otro formato.
-- Recuento de parámetros no verificado: el "9B" del nombre no está confirmado por el autor.
-- Fecha de creación futura (2026-12-14): metadato inconsistente que conviene verificar antes de confiar en el repositorio.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; al derivar de Qwen 3.5 y entrenarse con datasets de seguridad, puede presentar sesgos hacia terminología y patrones de seguridad occidentales.
+- Riesgo de alucinación: no se han publicado métricas de fidelidad factual; en tareas de ciberseguridad, las recomendaciones deben validarse manualmente antes de aplicarse en producción.
+- Limitaciones de contexto o idioma: solo se declaran inglés y ruso; no hay soporte confirmado para español. La longitud de contexto no está disponible.
+- Restricciones de licencia: licencia MIT, permite uso comercial sin restricciones, pero los datasets de entrenamiento tienen licencias propias (CC BY 4.0, Apache 2.0) que pueden requerir atribución.
+- Uso previsto restringido: la model card declara uso estrictamente defensivo (auditoría AppSec, remediación, Blue Team); el uso ofensivo no está respaldado por el autor.
+- Cuantización 4-bit: puede degradar el rendimiento en tareas de razonamiento complejo o generación de código comparado con BF16; no hay benchmarks específicos de esta variante.
+- Compatibilidad: el formato MLX solo funciona en Apple Silicon; para otros entornos debe usarse la variante GGUF o el modelo base.
+- El recuento de parámetros no está verificado por Hugging Face (según metadatos de la plataforma).
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/rezraf/Cyber-Mini-9B-MLX-4bit
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información proporcionada.
+- Hugging Face (este modelo): https://huggingface.co/rezraf/Cyber-Mini-9B-MLX-4bit
+- Modelo base: https://huggingface.co/rezraf/Cyber-Mini-9B
+- Variante GGUF: https://huggingface.co/rezraf/Cyber-Mini-9B-GGUF
+- Modelo origen (MiMo-V2.6-Distill-Qwen-9B): https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B
+- Familia completa Qwen4-35B-A3B-Cyber: https://huggingface.co/rezraf/Qwen4-35B-A3B-Cyber
+- Variante FP8: https://huggingface.co/rezraf/Qwen4-35B-A3B-Cyber-FP8
+- Variante MLX-4bit de la familia 35B: https://huggingface.co/rezraf/Qwen4-35B-A3B-Cyber-MLX-4bit
+- Variante GGUF de la familia 35B: https://huggingface.co/rezraf/Qwen4-35B-A3B-Cyber-GGUF
+- Variante REAP192 MLX-4bit: https://huggingface.co/rezraf/Qwen4-REAP192-Cyber-MLX-4bit
+- Variante REAP192 GGUF: https://huggingface.co/rezraf/Qwen4-REAP192-Cyber-GGUF
+- Dataset coding/debugging: https://huggingface.co/datasets/DSFFGFG456/fable-5-coding-and-debugging-traces
+- Dataset rook-secops-decisions: https://huggingface.co/datasets/nuhmanpk/rook-secops-decisions
+- Dataset SecBench: https://huggingface.co/datasets/secbench-hf/SecBench

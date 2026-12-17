@@ -2,82 +2,103 @@
 
 ## Resumen
 
-SelfForge-35B es un modelo de lenguaje publicado en Hugging Face por el usuario joshuaswarren bajo el identificador `joshuaswarren/SelfForge-35B`. Segun la model card, se trata de un "modelo local de programacion auto-mejorable" enmarcado en un programa denominado RSI-3 (recursive self-improvement, presumiblemente). El repositorio mantiene en la rama `main` la ultima generacion verificada por compuertas de evaluacion, y cada checkpoint promocionado queda fijado mediante una etiqueta de revision inmutable con el formato `gen-X.Y`.
+SelfForge-35B es un modelo de lenguaje de código abierto especializado en programación de sistemas y kernels CUDA, desarrollado por joshuaswarren sobre la arquitectura MoE de Qwen/Qwen4-35B-A3B. Se distribuye principalmente en formato GGUF cuantizado (con un adaptador LoRA en safetensors) y está diseñado para ejecutarse de forma local en estaciones de trabajo con una sola GPU de 24-128 GB, Apple Silicon o DGX Spark, sin dependencia de la nube.
 
-La informacion publica disponible es muy limitada: no se declara licencia, idiomas soportados, pipeline ni arquitectura. El tamano del repositorio es de 37,0 GB y los tags incluyen `safetensors` y `gguf`, lo que indica que se distribuyen pesos en ambos formatos. El nombre sugiere 35B parametros, aunque el propio repositorio advierte que el recuento de parametros no esta verificado y no debe inferirse el tamano de los pesos ni la VRAM a partir de esa cifra.
+Su rasgo diferencial es el método de entrenamiento: un bucle de auto-mejora automatizado en el que el modelo escribe parches reales de kernels GPU y sistemas, los compila y verifica en hardware real, extrae sus propios aciertos y trazas de fallo como nuevos conjuntos de entrenamiento y solo promociona una nueva generación si supera a la anterior en benchmarks retenidos sin regresiones. La generación actual (gen-3.2) combina SFT con DPO anclado a paridad numérica.
 
-En el momento de redactar esta ficha el modelo registra 0 descargas y 0 likes, y fue creado y actualizado el 14 de diciembre de 2026 con apenas unos minutos de diferencia. La unica generacion documentada es la gen-3.2, con un resultado medio de 0,7875 en el benchmark interno OptBench-v4 y un canary de codificacion general de 240 muestras sin regresiones. No hay resultados publicados en benchmarks estandar de la comunidad.
+Aunque la nomenclatura comercial indica "35B-A3B", el checkpoint base contiene 56.376.690.560 parámetros totales de texto (expertos enrutados y compartidos, capas mix/inject y embeddings sin atar de 248K de vocabulario), con 3B parámetros activos por token. La licencia Apache 2.0 y la disponibilidad de cuantizaciones desde 1,5 bits lo hacen relevante para despliegues locales en hardware modesto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible (el nombre sugiere 35B; el recuento no esta verificado) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (se distribuyen pesos en safetensors y GGUF) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors y GGUF |
+| Arquitectura | MoE (Mixture of Experts) basada en Qwen4-35B-A3B; transformer con expertos enrutados y compartidos, capas mix/inject y embeddings sin atar |
+| Parametros totales | 56.376.690.560 (etiquetado comercialmente como 35B) |
+| Parametros activos | 3B (según la nomenclatura A3B del modelo base) |
+| Longitud de contexto | Hasta 131.072 tokens (según el ejemplo de `llama-server` con `--ctx-size 131072`) |
+| Tipos de cuantizacion | IQ1_S (1,5 bits dinámico en expertos), IQ1_M, IQ2_XS, IQ2_S, Q4_K_M; cuantizaciones con importance matrix (imatrix) calibrada en carga de trabajo de código |
+| Idiomas soportados | Inglés (etiqueta `en` en la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp) y safetensors (adaptador LoRA rank-64 de 888,6 MB) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo (tipo de transformer, uso de mezcla de expertos, atencion lineal u otras variantes). La model card no describe la composicion del dataset de entrenamiento, el numero de tokens procesados ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
+El modelo parte de Qwen/Qwen4-35B-A3B, una arquitectura MoE con 3B parámetros activos por token y 56,4B parámetros totales. Los tensores de expertos enrutados (`ffn_{gate,up,down}_exps`) pueden aislarse en CPU mediante offload por patrón de tensor, mientras atención, routers y expertos compartidos permanecen en GPU. Las cuantizaciones IQ1 mantienen atención, routers, expertos compartidos y tensores PLE en Q8_0, con la convolución PLE en BF16, y los expertos a 1,5 bits.
 
-Lo unico documentado es el proceso de promocion por generaciones. Segun la model card, cada generacion se valida mediante "compuertas" (gates) que incluyen una prueba de paridad frente a una base incumbente en el benchmark interno OptBench-v4 y un canary de codificacion general. Para la gen-3.2 se reporta una paridad de 189/240 frente a 174/240 de la base (+15), con verificacion cruzada de 76/87 filas ganadoras, y un enfrentamiento directo pareado de 238/240 frente a 174/240. A partir de la gen-3.3.1 se aplica un canary pre-registrado denominado tsuki-50 bajo un arnes de promocion estricto. Los artefactos de verificacion se remiten a un repositorio privado (`omarchy-mplus-private`), por lo que no son auditables publicamente.
+El entrenamiento sigue un ciclo de auto-mejora automatizado: el modelo genera parches de kernels GPU y sistemas, se compilan y verifican en hardware real con paridad numérica exacta, y los aciertos verificados y trazas de fallo se minan como nuevos conjuntos de entrenamiento. La promoción de cada generación está condicionada a superar un benchmark retenido de 60 tareas de optimización de kernels CUDA (`OptBench-v4`, 4 muestras por tarea = 240 ejecuciones puntuadas, requiriendo paridad numérica exacta y una aceleración medida de al menos 1,5x) más una comprobación de regresión de 240 ejecuciones de código general. La generación gen-3.2 se entrenó con SFT más DPO anclado a paridad. El adaptador LoRA tiene rango 64 y se entrenó sobre Qwen4-35B-A3B.
 
 ## Capacidades
 
-- Generacion de codigo: el modelo se presenta explicitamente como un modelo de programacion, orientado a tareas de escritura y optimizacion de codigo.
-- Auto-mejora por generaciones: el pipeline RSI-3 promociona checkpoints sucesivos validados por compuertas de evaluacion, lo que sugiere un ciclo de entrenamiento iterativo sobre el propio modelo.
-- Evaluacion en benchmark interno de optimizacion (OptBench-v4): la model card reporta resultados especificos en esta prueba, lo que indica capacidad orientada a optimizacion de codigo.
-- Conversacion: el tag `conversational` sugiere soporte de dialogos multi-turno, aunque no se detalla su alcance.
-- Compatibilidad con endpoints: el tag `endpoints_compatible` indica que puede servirse a traves de infraestructura de endpoints compatible.
-- Soporte de tool calling, agentes, vision, audio, modo thinking o capacidades multilingues: no disponible.
+- Generación de código especializada en kernels CUDA, parches de sistemas y optimización de rendimiento en GPU.
+- Razonamiento de ingeniería de sistemas con verificación en hardware real (compilación y comprobación de paridad numérica).
+- Generación de texto y conversación en inglés (pipeline `text-generation`, `conversational`).
+- Soporte de cuantizaciones extremas con offload selectivo de expertos a CPU para hardware de 6 GB de VRAM.
+- Compatibilidad con endpoints OpenAI a través de `llama-server` (`endpoints_compatible`).
+- Capacidad de auto-mejora documentada como parte del proceso de entrenamiento (no como capacidad de inferencia en tiempo de ejecución).
+- No se documentan capacidades de visión, audio, tool calling ni modo de razonamiento extendido en la información disponible.
 
 ## Casos de uso
 
-- Optimizacion de codigo en pipelines internos: el modelo reporta resultados en OptBench-v4, un benchmark orientado a optimizacion, por lo que encaja en tareas de refactorizacion y mejora de rendimiento de fragmentos de codigo dentro de un flujo controlado.
-- Asistente de programacion en local: al distribuirse en GGUF, puede desplegarse en entornos sin conexion para autocompletado y generacion de codigo, siempre que se valide su calidad en el dominio concreto.
-- Evaluacion de tecnicas de auto-mejora: el modelo es un caso de estudio para investigadores interesados en ciclos de promocion por generaciones con compuertas de paridad, ya que documenta el proceso aunque los artefactos sean privados.
-- Prototipado conversacional sobre codigo: gracias al tag `conversational`, puede usarse para experimentar con dialogos tecnicos multi-turno en entornos de desarrollo.
-- Despliegue mediante endpoints compatibles: el tag correspondiente permite integrarlo en infraestructuras de serving que expongan una API compatible, util para pruebas de integracion.
-- Base para fine-tuning especifico de dominio: al ofrecerse en safetensors, puede servir como punto de partida para ajuste fino en tareas de codigo concretas, sujeto a verificar la licencia.
+- Optimización de kernels CUDA en producción: el modelo escribe parches de kernels GPU que se compilan y verifican contra paridad numérica; su entrenamiento se basa precisamente en tareas de `OptBench-v4`, por lo que es adecuado para acelerar rutinas de cómputo con requisito de exactitud numérica.
+- Asistencia a desarrolladores de sistemas en local: con `llama-server` y el chat template oficial de Qwen4, se puede desplegar como asistente de código sin conexión en una estación con RTX 3090/4090 (IQ2_XS) o Mac de 32 GB (IQ2_S).
+- Integración en pipelines de CI/CD para revisión de parches de rendimiento: el modelo puede proponer cambios en código de sistemas y evaluarse con los mismos criterios de paridad y aceleración que usa su benchmark de entrenamiento.
+- Prototipado en hardware de gama baja: con la receta de 6 GB de VRAM (IQ1_M/IQ1_S con expertos en CPU y atención en GPU), permite experimentar con un MoE de 56B en portátiles con RTX 3050/4050 o GTX 1660 y 64 GB de RAM.
+- Investigación sobre auto-mejora de modelos: el repositorio incluye changelog generacional, etiquetas inmutables por generación y métricas de regresión, lo que facilita reproducir o auditar el bucle de entrenamiento.
+- Generación de código general en inglés: el canario de regresión de 240 ejecuciones de código general indica que el modelo mantiene competencia fuera de CUDA, útil como asistente de programación local en inglés.
+- Re-cuantización o fusión personalizada: el adaptador LoRA en safetensors permite fusionar en BF16 o re-cuantizar a otro formato para despliegues con requisitos específicos.
 
 ## Benchmarks y rendimiento
 
-| Generacion | OptBench-v4 (media) | Delta vs anterior | Canary (n / regresiones) |
-|---|---|---|---|
-| gen-3.2 | 0,7875 | linea base (primera registrada) | 240 / 0 |
+| Generacion | Tag | Held-Out OptBench-v4 (n=240) | Delta vs Base (174/240) | Regresiones en canario de codigo |
+|---|---|---|---|---|
+| Gen-3.2 (actual) | gen-3.2 | 189 / 240 (78,75%) | +15 | 0 / 240 |
 
-No se han publicado resultados en benchmarks estandar de la comunidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Los datos de la tabla anterior proceden exclusivamente de la model card y corresponden a un benchmark interno no verificable de forma independiente.
+Rendimiento de inferencia medido en RTX 3090 (24 GB), según la model card:
+
+| Cuantizacion | Configuracion | Decodificacion |
+|---|---|---|
+| IQ2_XS | Totalmente residente en VRAM | 15,1 tok/s |
+| Q4_K_M | Con offload de expertos | 6,8 tok/s |
+| IQ1_M / IQ1_S | Todos los expertos en CPU | Bajo un dígito de tok/s (limitado por CPU) |
+
+No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamano del repositorio (37,0 GB) incluye pesos en safetensors y GGUF, pero no permite derivar de forma fiable los requisitos de memoria; el propio repositorio advierte que no se infiera el tamano de los pesos a partir del recuento de parametros.
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible; depende del tamano real de los pesos y de la cuantizacion elegida, datos no publicados.
-- Opciones de despliegue: los formatos safetensors y GGUF permiten, en principio, servir el modelo con llama.cpp u Ollama (GGUF) y con frameworks como vLLM o TGI (safetensors), aunque no se confirma compatibilidad ni configuracion recomendada.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: desde 6 GB de VRAM con 64 GB de RAM (IQ1_M/IQ1_S, expertos en CPU) hasta 48-128 GB para Q4_K_M (36,1 GB de pesos).
+- GPU recomendadas: RTX 3090/4090 (24 GB) con IQ2_XS; estaciones de 48-128 GB con Q4_K_M; DGX Spark; Apple Silicon de 32 GB con IQ2_S; RTX 3050/4050 o GTX 1660 con 64 GB de RAM para IQ1.
+- Cabe en GPU de consumo: sí, en RTX 3090/4090 con IQ2_XS (23,1 GB) usando contexto moderado para dejar espacio a la caché KV; en GPUs de 6 GB solo con offload de expertos a RAM del sistema.
+- Opciones de despliegue: `llama.cpp` / `llama-server` (con `--jinja` y endpoints compatibles con OpenAI), MLX nativo en Apple Silicon (repositorios hermanos), y fusión del adaptador LoRA en BF16 para otros runners.
+- Latencia y throughput: 15,1 tok/s en IQ2_XS residente en RTX 3090; 6,8 tok/s en Q4_K_M con offload de expertos; con todos los expertos en CPU, throughput limitado por CPU (bajo un dígito de tok/s en un escritorio típico de 64 GB de RAM).
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion publicada no permite identificar modelos comparables de forma rigurosa, ya que se desconocen arquitectura, parametros reales, contexto y licencia. Cualquier comparacion con modelos de codigo de tamano similar seria especulativa.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SelfForge-35B (gen-3.2) | 56,4B totales / 3B activos | Hasta 131.072 tokens | OptBench-v4: 189/240 (78,75%); 0 regresiones en canario | Apache 2.0 | GGUF (IQ1-IQ4) y adaptador LoRA en Hugging Face |
+| Qwen/Qwen4-35B-A3B (base) | 56,4B totales / 3B activos | No disponible en la información | OptBench-v4 base: 174/240 | No disponible en la información | Hugging Face (modelo base) |
+| unsloth/Qwen4-35B-A3B-GGUF | 56,4B totales / 3B activos | No disponible en la información | No disponible | No disponible en la información | GGUF en Hugging Face |
+
+La comparativa se limita al modelo base y su cuantización de referencia, ya que la información proporcionada no incluye otros modelos de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Ausencia de licencia declarada: no se especifican condiciones de uso, lo que impide determinar si el uso comercial esta permitido. Es un bloqueo para produccion.
-- Recuento de parametros no verificado: el nombre del modelo sugiere 35B, pero el repositorio advierte explicitamente que no se infiera el tamano de los pesos ni la VRAM a partir de esa cifra.
-- Benchmarks no auditables: los resultados de OptBench-v4 y del canary provienen de un benchmark interno y de artefactos alojados en un repositorio privado, sin verificacion independiente.
-- Riesgo de alucinacion: no evaluado; no hay datos publicados sobre tasas de alucinacion en tareas de codigo.
-- Idiomas y contexto desconocidos: no se declara soporte multilingue ni longitud de contexto, lo que limita su uso en escenarios que dependan de ventanas largas o de idiomas distintos del ingles.
-- Madurez y traccion nulas: 0 descargas y 0 likes en el momento de la consulta, sin comunidad ni soporte documentado.
-- Sesgos: no disponible.
-- Trazabilidad del proceso de auto-mejora: el ciclo RSI-3 se describe de forma resumida y remite a un repositorio privado, por lo que no es posible reproducir ni auditar las compuertas de promocion.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible.
+- Riesgo de alucinación: no se documenta una evaluación específica; como modelo de código, la verificación mediante compilación y paridad numérica es parte de su flujo de entrenamiento, pero no de la inferencia.
+- Limitaciones de idioma: el modelo está etiquetado únicamente en inglés (`en`); no se garantiza calidad en castellano u otros idiomas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen4-35B-A3B, cuya licencia no se detalla en la información proporcionada.
+- Las cuantizaciones IQ1 (1,5 bits) sacrifican calidad por capacidad de ejecución; la propia model card indica "ligeramente menor calidad" en IQ1_S.
+- Con todos los expertos en CPU, el rendimiento cae a un dígito bajo de tok/s; no es adecuado para uso interactivo en ese modo.
+- El recuento de parámetros mostrado por Hugging Face (56B) difiere del nombre comercial (35B); hay que tenerlo en cuenta al planificar memoria y comparaciones.
+- El contexto de 131.072 tokens en GPU de 24 GB requiere reducir `--ctx-size` para que la caché KV quepa junto a los pesos.
+- El modelo está optimizado para tareas de código y kernels CUDA; su rendimiento en tareas generales de lenguaje no está documentado con benchmarks estándar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/joshuaswarren/SelfForge-35B
-- Repositorio de verificaciones RSI-3 (privado, citado en la model card): omarchy-mplus-private
-- Paper, blog, demo o repositorio publico adicional: no disponible
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Colección SelfForge: https://huggingface.co/collections/joshuaswarren/selfforge-6b207335f9ec349a4bfb8a29
+- Cuantización de referencia: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Etiqueta de generación gen-3.2: https://huggingface.co/joshuaswarren/SelfForge-35B/tree/gen-3.2
+- Blog, visión general y motivación: https://joshuawarren.com/blog/selfforge-35b-a-coding-model-that-trains-on-its-own-work/
+- Blog, receta de ingeniería en profundidad: https://joshuawarren.com/blog/selfforge-35b-the-deep-engineering-recipe/

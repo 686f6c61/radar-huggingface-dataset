@@ -2,113 +2,120 @@
 
 ## Resumen
 
-El modelo `semsimula-ladder-live-owt-d384-l8-none-norc-nophi-sr2-2b-vs8-12-16-probe` es una rama de investigación del tronco SR2-NP-L8-2B, un modelo de lenguaje "conservativo" de ocho capas entrenado sobre 2.130 millones de tokens de OpenWebText. Lo desarrolla dimitarpg13 dentro del proyecto SemSimula, una línea de trabajo que sustituye la atención transformer por dinámicas hamiltonianas/lagrangianas con un potencial escalar, integradores exactos y geometría riemanniana. El modelo no es un transformer ni usa atención: es un modelo de lenguaje de energía libre (energy-based) con integración tipo BAOAB y potencial gaussiano anisotrópico.
+SR2-NP-L8-2B-vs8-12-16-probe es un modelo de lenguaje de investigación desarrollado por el usuario dimitarpg13 dentro del proyecto SemSimula. Se trata de un modelo "conservador" no transformer y sin mecanismo de atención, formulado como un sistema lagrangiano con potencial escalar y geometría riemanniana (métrica de Jacobi), entrenado sobre OpenWebText con un presupuesto de aproximadamente 2,13 mil millones de tokens. El modelo tiene 8 capas y una dimensión oculta de 384, y su tamaño en disco es de 0,9 GB.
 
-La rama concreta que nos ocupa, "vs8-12-16", parte del checkpoint del tronco en el paso 75.000 y entrena 9.500 pasos adicionales hasta el paso 84.500, muestreando en cada paso del optimizador un número de pasos de integración N de entre {8, 12, 16}. El objetivo del experimento es comprobar si entrenar a varios recuentos de pasos "repara" la capacidad de refinamiento temporal de un tronco que ya había derivado: es decir, si dividir el tiempo de integración en más subpasos deja de degradar la perplejidad.
+La relevancia de esta variante concreta es metodológica: es una rama ("branch probe") del modelo troncal SR2-NP-L8-2B que se bifurca en el paso 75.000 y entrena 9.500 pasos adicionales con un número variable de pasos por pasada, muestreado de {8, 12, 16} con longitud de paso 8/N sobre un tiempo total fijo T = 8. El objetivo del experimento es comprobar si entrenar con varios recuentos de pasos corrige la deriva del troncal respecto a su flujo por capas ("per-layer flow") y a qué coste en perplejidad en el recuento de pasos entrenado (N = 8).
 
-El resultado principal es que el refinamiento se repara: en el checkpoint final, 12 y 16 pasos cuestan −0,027 y −0,014 nats frente a 8 (el tronco pagaba 0,284 y 0,717), a cambio de un coste de +0,0247 nats en el recuento entrenado de 8 pasos. Es un modelo estrictamente de investigación, con licencia CC-BY-4.0, orientado a estudiar dinámicas de profundidad variable en modelos no transformer, no a producción.
+El resultado reportado por el autor es que la refinación se repara: en el checkpoint 84.500, usar 12, 16 y 24 pasos cuesta −0,027, −0,014 y +0,085 nats frente a 8 pasos, mientras que el troncal en el mismo paso paga 0,284, 0,717 y 2,288 nats. El precio en N = 8 es de +0,0247 nats de media (aproximadamente un 2,5 % en perplejidad) respecto al troncal sobre los mismos lotes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No transformer, sin atención; modelo de lenguaje conservativo con potencial escalar, dinámica lagrangiana y integrador exacto (BAOAB), geometría riemanniana con métrica de Jacobi |
-| Parametros totales | no disponible (repo de 0,9 GB; el nombre indica "2b" en referencia a los 2.000 millones de tokens de entrenamiento, no a parámetros) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en PyTorch; no se documentan GGUF ni otras cuantizaciones) |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | No transformer, sin atención; modelo de lenguaje conservador con potencial escalar y formulación lagrangiana (integrador BAOAB, métrica de Jacobi) |
+| Parametros totales | No disponible (dimensión oculta d = 384, 8 capas; tamaño del repo 0,9 GB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés (en) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | PyTorch (pytorch, state dict; sin safetensors ni GGUF documentados) |
+| Formato de pesos | Pesos de PyTorch (librería pytorch; no se especifica safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un modelo de lenguaje conservativo de ocho capas (d384, dimensión de modelo 384) que reemplaza el bloque transformer por un sistema dinámico: cada capa aplica un paso de integración sobre un potencial escalar gaussiano anisotrópico, con un integrador exacto de tipo BAOAB (variante de dinámica molecular de Langevin) y formulación en espacio de Fock. No hay atención ni mecanismo de pares ("no-pair-force", "attention-free"). El modelo se entrena como un modelo basado en energía con gradientes vivos y una formulación riemanniana (geodésicas, métrica de Jacobi) para el transporte de la información entre capas.
+El modelo pertenece a la familia SemSimula de "conservative language models": en lugar de un transformer con atención, el modelo se formula como un sistema físico con potencial gaussiano anisotrópico y dinámica lagrangiana, integrada con el esquema BAOAB sobre una métrica de Jacobi (geometría riemanniana). No hay fuerza de pares ("no-pair-force") y el modelo es completamente conservador. El troncal SR2-NP-L8-2B tiene 8 capas y se entrenó sobre 2,13 mil millones de tokens de OpenWebText con 8 pasos fijos por pasada.
 
-El entrenamiento usa OpenWebText (Skylion007/openwebtext) con un presupuesto de tokens de 2.130 millones. El tronco SR2-NP-L8-2B se entrenó a un número fijo de 8 pasos por pase; esta rama arranca de su checkpoint en el paso 75.000 y entrena 9.500 pasos más hasta el 84.500 (final de la fase estable a la tasa de aprendizaje pico). En cada paso del optimizador se sortea N ∈ {8, 12, 16}; el pase recorre N pasos de longitud 8/N sobre el mismo tiempo T=8, y el paso j usa la capa entrenada min(⌊8j/N⌋, 7), de modo que cada capa se mantiene N/8 pasos. Los lotes son idénticos a los del tronco, lo que permite emparejar evaluaciones paso a paso. Es un estudio de ablación de mecanismo pre-registrado ("ladder study", generación 3) con presupuesto de tokens emparejado.
+Esta variante se bifurca del checkpoint del paso 75.000 del troncal y entrena 9.500 pasos más hasta el paso 84.500, al final de la fase estable con tasa de aprendizaje máxima. En cada paso del optimizador se muestrea N de {8, 12, 16}; la pasada recorre N pasos de longitud 8/N sobre el mismo tiempo T = 8, y el paso j usa la capa entrenada min(⌊8j/N⌋, 7), de modo que cada capa se mantiene durante N/8 pasos. Todo lo demás (lotes incluidos) es idéntico al troncal, lo que permite emparejar cada evaluación con la del troncal en el mismo paso. El estudio es parte de un "ladder study" pre-registrado con gradientes en vivo ("live gradients") y presupuesto de tokens emparejado.
 
 ## Capacidades
 
-- Generación de texto en inglés (pipeline text-generation), con perplejidad de validación en torno a 47-50 en el checkpoint final.
-- Razonamiento y código: no se documentan capacidades específicas ni evaluaciones de HumanEval, GSM8K o MMLU.
-- Tool calling / function calling: no soportado ni documentado.
-- Agentes y razonamiento multi-paso: no documentado.
-- Multilingüismo: solo inglés.
-- Capacidades especiales: profundidad variable de integración en inferencia (N pasos de 8, 12, 16, 24, 32 sobre tiempo fijo T=8), que permite intercambiar calidad por coste computacional; el modelo está diseñado para estudiar el refinamiento temporal de la representación, no para tareas de usuario final.
-- No dispone de visión, audio ni modo de pensamiento.
+- Generación de texto en inglés (pipeline text-generation).
+- Modelo de investigación orientado a estudiar la dinámica de profundidad variable y la refinación de pasos; no está pensado como asistente general.
+- Sin mecanismo de atención: no hay ventana de contexto clásica documentada.
+- No se documentan capacidades de tool calling, function calling, agentes ni razonamiento multi-paso.
+- No se documentan capacidades multimodales (visión, audio) ni modo "thinking".
+- Soporte multilingüe: solo inglés según la model card.
 
 ## Casos de uso
 
-- Investigación en arquitecturas no transformer: sirve como punto de comparación controlado frente al tronco SR2-NP-L8-2B para medir el efecto de entrenar con recuentos de pasos variables sobre la calidad de la representación por capa.
-- Estudio de refinamiento temporal en inferencia: permite analizar cómo varía la perplejidad al pasar de 8 a 12, 16, 24 o 32 pasos de integración con el mismo tiempo T, útil para diseñar esquemas de computación adaptativa en modelos de energía.
-- Ablación de mecanismos pre-registrada: el checkpoint y las tablas de evaluación cada 500 pasos permiten reproducir y auditar las hipótesis VB1-VB5 y FL1 del plan de investigación.
-- Reproducción de experimentos de dinámica molecular aplicada al aprendizaje: validación de integradores BAOAB y potenciales gaussianos anisotrópicos en un dominio de lenguaje a escala de 2.000 millones de tokens.
-- Docencia y divulgación: ejemplo práctico de modelo basado en energía con formulación lagrangiana y geometría riemanniana, útil en cursos avanzados de aprendizaje automático.
-- Base para experimentos de destilación o inicialización: al ser una rama del tronco con lotes emparejados, puede usarse como inicialización para estudiar transferencia entre regímenes de profundidad.
+- Investigación sobre modelos conservadores no transformer: el modelo sirve como punto de comparación controlado frente al troncal SR2-NP-L8-2B para medir el efecto del entrenamiento con recuento variable de pasos sobre la refinación.
+- Estudios de "per-layer flow" y profundidad variable: permite evaluar cómo cambia la perplejidad al ejecutar 12, 16, 24 o 32 pasos sobre el mismo tiempo T = 8, con datos de penalización en nats por checkpoint.
+- Reproducción de experimentos pre-registrados: los lotes y checkpoints están emparejados con el troncal, lo que facilita replicar las comparaciones paso a paso (celdas Cell 6 y Cell 6b-7 del cuaderno de diagnóstico).
+- Análisis de ablación de mecanismos: al ser una rama con una única intervención (N variable), es adecuado para aislar el efecto de esa variable sin confundidores de datos o lotes.
+- Docencia y divulgación de métodos físicos en IA: ilustra cómo se integra un potencial gaussiano anisotrópico con un integrador BAOAB en un modelo de lenguaje.
+- Evaluación de perplejidad en OpenWebText: útil como referencia de perplejidad (en torno a 47-50 en la ventana evaluada) para modelos de 2B tokens de entrenamiento en esta familia.
+- No se recomienda su uso en aplicaciones de producción de generación de texto general, dada su naturaleza de probe de investigación y la ausencia de datos sobre contexto, cuantización o robustez.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados son de perplejidad de validación (Cell 6) sobre OpenWebText, emparejados con el tronco en los mismos lotes. No hay resultados de MMLU, HumanEval ni GSM8K.
+Los datos disponibles son de perplejidad de validación en N = 8 sobre los mismos lotes que el troncal (Cell 6, cada 500 pasos). Se reproduce la ventana puntuada (pasos 80.000 a 84.500):
 
-| Paso | Tokens | Probe (PPL a 8 pasos) | Trunk SR2-NP-L8-2B | Diferencia (nats) |
+| Paso | Tokens | Probe PPL | Troncal PPL | Diferencia (nats) |
 | ---: | ---: | ---: | ---: | ---: |
-| 75.500 | 1,24B | 49,76 | 48,24 | +0,0310 |
-| 79.000 | 1,29B | 47,34 | 45,96 | +0,0296 |
 | 80.000 | 1,31B | 50,13 | 49,07 | +0,0213 |
+| 80.500 | 1,32B | 49,06 | 47,60 | +0,0301 |
+| 81.000 | 1,33B | 48,30 | 47,31 | +0,0208 |
+| 81.500 | 1,34B | 50,25 | 49,03 | +0,0245 |
 | 82.000 | 1,34B | 49,45 | 48,10 | +0,0276 |
+| 82.500 | 1,35B | 48,50 | 47,52 | +0,0204 |
+| 83.000 | 1,36B | 49,48 | 48,26 | +0,0250 |
+| 83.500 | 1,37B | 47,99 | 46,59 | +0,0297 |
+| 84.000 | 1,38B | 50,19 | 49,11 | +0,0219 |
 | 84.500 | 1,38B | 48,52 | 47,27 | +0,0261 |
 
-Ventana puntuada (pasos 80.000-84.500): media +0,0247 nats, desviación típica 0,0036, error estándar 0,0011 sobre 10 evaluaciones. Las 9 primeras evaluaciones (adaptación) promedian +0,0286.
+Resumen de la ventana puntuada: media +0,0247 nats, desviación estándar 0,0036, error estándar 0,0011 sobre 10 evaluaciones. Las 9 primeras evaluaciones (75.500 a 79.500) son de adaptación y no se puntúan: media +0,0286. La evaluación más baja es 47,34 en el paso 79.000 (troncal: 45,96).
 
-Penalización de refinamiento (ln de la razón de perplejidades frente a 8 pasos, en nats, con T=8):
+Penalización de refinación (ln(PPL a N pasos / PPL a 8 pasos), en nats, con T = 8 fijo; los recuentos entrenados son 8, 12 y 16; 24 y 32 nunca se entrenaron):
 
-| Paso | PPL a 8 | 12 pasos | 16 pasos | 24 pasos | 32 pasos |
+| Paso | PPL a 8 pasos | 12 pasos | 16 pasos | 24 pasos | 32 pasos |
 | ---: | ---: | ---: | ---: | ---: | ---: |
 | 76.000 | 48,33 | −0,011 | +0,019 | +0,378 | +1,516 |
+| 78.000 | 48,47 | −0,023 | −0,003 | +0,231 | +1,114 |
 | 80.000 | 48,25 | −0,013 | +0,010 | +0,217 | +0,938 |
+| 82.000 | 48,64 | −0,028 | −0,013 | +0,141 | +0,669 |
 | 84.000 | 47,89 | −0,022 | −0,002 | +0,124 | +0,476 |
 
-En el checkpoint final, 12, 16 y 24 pasos cuestan −0,027, −0,014 y +0,085 nats frente a 8, mientras el tronco al mismo paso paga 0,284, 0,717 y 2,288. El conjunto en su flujo por capa se acerca 3,0 veces (0,461 nats frente a 1,406), casi todo en la capa 0. El criterio por capa FL1 (VB5) sigue sin cumplirse, en el orden de la capa 2 y la mediana del hueco.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión. El repo ocupa 0,9 GB, lo que sugiere un modelo de tamaño moderado (dimensión 384, 8 capas); en FP32 cabría probablemente en 8-16 GB de VRAM, pero el dato no está confirmado en la model card.
-- GPU recomendadas: no documentadas. Por tamaño del repo, una GPU consumer (RTX 3090, RTX 4090) sería suficiente para inferencia en FP32; A100/H100 no serían necesarias.
-- Cabe en GPU consumer: probablemente sí, dado el tamaño del repo y la dimensión del modelo, aunque no está verificado.
-- Opciones de despliegue: al ser un modelo PyTorch no transformer con integrador propio, no es compatible con vLLM, TGI, llama.cpp ni Ollama de forma estándar; requiere el código del proyecto SemSimula para ejecutar la dinámica de integración.
-- Latencia y throughput: no disponibles. La latencia depende del número de pasos de integración N elegido en inferencia (8, 12, 16, 24, 32), que multiplica el coste computacional respecto a 8.
+- VRAM estimada: no disponible de forma explícita. El tamaño del repositorio es de 0,9 GB, lo que sugiere que la inferencia en precisión nativa puede caber en GPUs de consumo con 8-16 GB, pero no hay datos confirmados.
+- GPU recomendadas: no disponible.
+- Cabe en GPU de consumo: no confirmado; por tamaño del repo (0,9 GB) es plausible en GPUs de consumo, pero el autor no lo documenta.
+- Opciones de despliegue: librería PyTorch; no se documentan soportes para vLLM, llama.cpp, Ollama ni TGI. Al ser un modelo no transformer con integrador físico, es improbable que funcione en motores estándar de inferencia sin código específico.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Parámetros | Contexto | Licencia | Notas |
 |---|---|---|---|---|---|
-| semsimula-ladder-live-...-vs8-12-16-probe | Conservativa, sin atención, 8 capas d384 | no disponible | no disponible | CC-BY-4.0 | Hugging Face (144 descargas) |
-| SR2-NP-L8-2B (tronco) | Conservativa, sin atención, 8 capas d384 | no disponible | no disponible | CC-BY-4.0 | Hugging Face |
-| SR2-NP-L8 (0,53B tokens) | Conservativa, sin atención, 8 capas d384 | no disponible | no disponible | CC-BY-4.0 | Hugging Face |
+| SR2-NP-L8-2B-vs8-12-16-probe (este) | Conservador, no transformer, sin atención | No disponible (d=384, 8 capas) | No disponible | CC-BY-4.0 | Probe de profundidad variable; +0,0247 nats en N=8 frente al troncal |
+| SR2-NP-L8-2B (troncal) | Conservador, no transformer, sin atención | No disponible (d=384, 8 capas) | No disponible | CC-BY-4.0 | Entrenado a 8 pasos fijos; 2,13B tokens; referencia directa |
+| SR2-NP-L8 | Conservador, no transformer, sin atención | No disponible | No disponible | CC-BY-4.0 | Checkpoint de 0,53B tokens; penalización de refinación 0,28/0,65/1,47 nats a 12/16/24 pasos |
 
-No se dispone de comparación con modelos transformer de tamaño similar (por ejemplo, GPT-2 small o Pythia-160M) en la información proporcionada, ni de resultados de benchmarks estándar que permitan una comparación directa.
+No se dispone de comparativas con modelos transformer estándar de tamaño similar en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo estrictamente de investigación: no está pensado para uso en producción ni para tareas de usuario final; su pipeline text-generation es nominal.
-- Solo inglés; no hay soporte multilingüe documentado.
-- No hay datos de sesgos, alucinación ni robustez; al entrenarse sobre OpenWebText, hereda los sesgos del corpus web.
-- Coste en el recuento entrenado: +0,0247 nats (aproximadamente 2,5 % en perplejidad) frente al tronco a 8 pasos; el precio apenas se reduce a lo largo del entrenamiento.
-- El criterio por capa FL1 (VB5) no se cumple: el refinamiento se repara globalmente pero no en todas las capas (falla en la capa 2).
-- Restricciones de licencia: CC-BY-4.0 permite uso comercial con atribución, pero el modelo no ofrece garantías de calidad para tales fines.
-- No es compatible con ecosistemas estándar de inferencia (vLLM, llama.cpp, Ollama); requiere el código del proyecto SemSimula.
-- El nombre "2b" se refiere a los 2.000 millones de tokens de entrenamiento, no al número de parámetros; no debe interpretarse como un modelo de 2.000 millones de parámetros.
-- No se documentan longitudes de contexto ni tipos de cuantización, lo que dificulta su integración en pipelines existentes.
+- Modelo de investigación ("research", "branch-probe"): no está diseñado ni validado para uso en producción.
+- Solo soporta inglés; no hay datos de rendimiento multilingüe.
+- No hay información sobre longitud de contexto ni sobre comportamiento con secuencias largas.
+- Riesgo de alucinación no evaluado; no se han publicado benchmarks de calidad de generación.
+- La perplejidad en N = 8 es un 2,5 % peor que la del troncal (media +0,0247 nats), coste asumido por el experimento.
+- El criterio por capa FL1 (VB5) no se cumple: falla en el orden de la capa 2 y en la mediana de la brecha.
+- Restricciones de licencia: CC-BY-4.0 permite uso comercial con atribución, pero el modelo no está pensado para ello.
+- Al no ser transformer y requerir un integrador BAOAB y métrica de Jacobi, la integración en herramientas estándar (vLLM, TGI, llama.cpp) no está soportada.
+- No se documentan datos de sesgos, seguridad ni filtrado de contenido.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l8-none-norc-nophi-sr2-2b-vs8-12-16-probe
-- Tronco SR2-NP-L8-2B: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l8-none-norc-nophi-sr2-2b
-- SR2-NP-L8: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l8-none-norc-nophi-sr2
-- Colección variable-depth: https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-variable-depth-6b19a6d3d629280183be7439
-- Colección 2B-token: https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-2b-training-tokens-6ad56f3d2a560dd121e59b60
-- Plan de paridad conservativa a 2B (§4.4): https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/depth_ladder/Conservative_Parity_at_2B_Plan.md
-- Test de flujo por capa: https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/depth_ladder/The_Per_Layer_Flow_Test.md
-- Experiments de refinamiento y entrenamiento con pasos variables: https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/Refinement_Experiments_and_Variable_Step_Training.md
-- Celdas de diagnóstico del ladder notebook: https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/depth_ladder/Ladder_Notebook_Diagnostic_Cells.md
+- Modelo en Hugging Face: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l8-none-norc-nophi-sr2-2b-vs8-12-16-probe
+- Troncal SR2-NP-L8-2B: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l8-none-norc-nophi-sr2-2b
+- SR2-NP-L8 (0,53B tokens): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l8-none-norc-nophi-sr2
+- Colección "variable-depth": https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-variable-depth-6b19a6d3d629280183be7439
+- Colección "2B-token": https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-2b-training-tokens-6ad56f3d2a560dd121e59b60
+- Plan del experimento (§4.4): https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/depth_ladder/Conservative_Parity_at_2B_Plan.md
+- Test de flujo por capas: https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/depth_ladder/The_Per_Layer_Flow_Test.md
+- Celdas de diagnóstico del ladder: https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/depth_ladder/Ladder_Notebook_Diagnostic_Cells.md
+- Experimentos de refinación y pasos variables: https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/Refinement_Experiments_and_Variable_Step_Training.md
 - Dataset OpenWebText: https://huggingface.co/datasets/Skylion007/openwebtext

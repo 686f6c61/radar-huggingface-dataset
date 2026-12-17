@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "AndreDon0/qwen3-4b-dota-ru-lora",
+  "slug": "andredon0-qwen3-4b-dota-ru-lora",
+  "author": "AndreDon0",
+  "url": "https://huggingface.co/AndreDon0/qwen3-4b-dota-ru-lora",
+  "created_at": "2026-12-17T06:31:11.000Z",
+  "updated_at": "2026-12-17T06:42:27.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "ru"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "dota2",
+    "text-generation",
+    "ru",
+    "dataset:AndreDon0/dota-ru-rewrite-splits",
+    "base_model:Qwen/Qwen3-4B-Instruct-2507",
+    "base_model:adapter:Qwen/Qwen3-4B-Instruct-2507",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 66127776,
+  "storage_human": "66 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-4B-Instruct-2507",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

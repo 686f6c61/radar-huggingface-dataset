@@ -2,80 +2,88 @@
 
 ## Resumen
 
-Crop Counter es un modelo de visión por computador especializado en la detección y conteo de plantas individuales en imágenes aéreas o cenitales de cultivos. Lo desarrolla InsightML, una empresa centrada en soluciones de aprendizaje automático para agricultura de precisión, y se distribuye como un pipeline de detección de objetos en Hugging Face con licencia AGPL-3.0.
+Crop Counter es un modelo de deteccion de puntos para contar plantas individuales en fotografias cenitales de campo, desarrollado por InsightML. Resuelve el problema del conteo de emergencia de cultivos (por ejemplo, trigo) a partir de imagenes RGB, devolviendo un punto `(x, y)` por planta, su clase y el recuento por clase, de modo que cada conteo puede verificarse visualmente contra la foto.
 
-El modelo resuelve un problema concreto del sector agrícola: estimar la emergencia y densidad de cultivos a partir de fotografías de campo, devolviendo un punto `(x, y)` por planta junto con su clase y el recuento agregado. A diferencia de los detectores de cajas delimitadoras convencionales, emplea detección de puntos sobre un mapa de calor, lo que encaja mejor con objetos pequeños, densos y solapados como plántulas en un cuadrante.
+Tecnicamente no es un modelo de lenguaje, sino un detector de puntos construido sobre un backbone DINOv3 ConvNeXt congelado (de Meta) y un decodificador piramidal entrenable de solo 3,36 millones de parametros. El repositorio incluye el checkpoint entrenado para conteo de emergencia de trigo (`decoder_best.pt`, ~13 MB) y ejemplos para espigas de trigo y paniculos de maiz.
 
-Técnicamente se apoya en un backbone DINOv3 ConvNeXt congelado y un decodificador piramidal entrenable de aproximadamente 3,4 millones de parámetros. Esa asimetría —backbone congelado, decodificador ligero— reduce drásticamente el coste de entrenamiento y permite adaptar el modelo a nuevas especies o fenologías con pocos recursos. El repositorio incluye ejemplos funcionales para emergencia de trigo, espigas de trigo y panículas de maíz.
+Es relevante porque propone un enfoque de bajo coste computacional (solo se entrena el decodificador) para una tarea de precision agricola, con licencia AGPL-3.0 y disponibilidad publica del codigo y los pesos del decodificador, aunque el backbone DINOv3 requiere solicitud a Meta por ser un descarga con acceso restringido.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Backbone DINOv3 ConvNeXt congelado + decodificador piramidal entrenable |
-| Parámetros totales | No disponible (el decodificador suma ~3,4 M; el backbone DINOv3 no se cuantifica en la información) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de visión) |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | No aplica (no procesa texto) |
-| Licencia | AGPL-3.0 (código y decodificadores); backbone DINOv3 bajo licencia propia de Meta con descarga restringida |
-| Formato de pesos | Pesos PyTorch (no se especifica safetensors ni GGUF) |
+| Arquitectura | Backbone DINOv3 ConvNeXt congelado + decodificador piramidal entrenable (heatmap stride-4) |
+| Parametros totales | 3,36M en el decodificador entrenable (el backbone DINOv3 no esta incluido en el repo) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de vision; las etiquetas de clase son `Wheat` y `Volunteer`) |
+| Licencia | AGPL-3.0 (codigo y decodificadores); el backbone DINOv3 tiene licencia propia de Meta |
+| Formato de pesos | PyTorch (`decoder_best.pt`, state dict del decodificador + `TrainConfig`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un diseño de dos etapas. En la primera, un backbone DINOv3 ConvNeXt congelado extrae cuatro mapas de características multiescala. En la segunda, un decodificador piramidal entrenable de unos 3,4 millones de parámetros fusiona esos mapas en un único mapa de calor con stride 4, donde cada planta visible genera un pico. La conversión de mapa de calor a puntos se realiza mediante un test de máximo local, un umbral de puntuación y supresión de no máximos sobre los puntos resultantes.
+El modelo sigue un esquema de deteccion de puntos (point detection). Un backbone DINOv3 ConvNeXt congelado produce cuatro mapas de caracteristicas multiescala. Un decodificador piramidal pequeno, de aproximadamente 3,4 millones de parametros, fusiona esos mapas en un heatmap con stride 4 que contiene un pico por planta. La conversion de heatmap a puntos se realiza mediante un test de maximo local, un umbral de puntuacion y supresion de no maximos sobre los puntos. Solo se entrena el decodificador; el backbone no se actualiza.
 
-El entrenamiento se limita al decodificador; el backbone permanece congelado. La información disponible no detalla el volumen de datos de entrenamiento, la composición del dataset ni si se aplicaron técnicas de aumento de datos específicas. El repositorio publica cuadernos de entrenamiento y decodificadores ya entrenados para tres casos: emergencia de trigo, espigas de trigo y panículas de maíz, cada uno acompañado de un informe escrito.
+El checkpoint publicado (`decoder_best.pt`) se entreno el 13 de agosto de 2026 sobre aproximadamente 1.150 fotos de campo de trigo anotadas con puntos (etiquetas `Wheat` y `Volunteer`), divididas por agricultor: 1.031 fotos de entrenamiento y 122 de validacion, sin que ningun agricultor aparezca en ambos conjuntos. No se mencionan datos de RLHF, DPO ni tecnicas de decodificacion especulativa; el unico mecanismo de post-procesado destacable es el paso de heatmap a puntos con NMS.
 
 ## Capacidades
 
-- Detección de puntos: localiza cada planta individual en imágenes RGB cenitales y devuelve coordenadas `(x, y)`.
-- Clasificación por clase: asigna una clase a cada punto detectado, permitiendo distinguir tipos de planta o fenología.
-- Conteo agregado: genera el recuento por clase derivado directamente de los puntos localizados, de modo que cada cifra es verificable contra la imagen.
-- Adaptabilidad por decodificador: al entrenar solo el decodificador, es posible reentrenar para nuevas especies o estados de crecimiento con un coste computacional bajo.
-- Procesamiento de imágenes multiescala: el decodificador piramidal fusiona información de cuatro escalas, útil para plantas de tamaños variables dentro de una misma toma.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual de detección.
+- Deteccion y conteo de plantas individuales en imagenes RGB cenitales (fotos de cuadrante o de campo).
+- Salida de un punto `(x, y)` por planta, con su clase asignada.
+- Recuento agregado por clase derivado de los puntos localizados, verificable contra la imagen.
+- Clasificacion binaria de las plantas detectadas en las clases `Wheat` y `Volunteer` en el checkpoint de trigo.
+- Ejemplos entrenados adicionales para espigas de trigo (GWHD 2021) y paniculos de maiz (MTC-UAV) en el repositorio.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues (es un modelo de vision).
+- No dispone de modo thinking, vision generativa ni audio.
 
 ## Casos de uso
 
-- Estimación de emergencia de cultivos: el modelo cuenta plántulas en fotografías de cuadrante para calcular la tasa de emergencia tras la siembra; la naturaleza verificable del conteo permite auditar cada estimación contra la imagen original.
-- Agricultura de precisión y siembra variable: los recuentos por parcela alimentan mapas de densidad que permiten ajustar la dosis de semilla en campañas posteriores.
-- Seguimiento fenológico: con decodificadores adaptados (por ejemplo, espigas de trigo o panículas de maíz), el modelo cuantifica la aparición de estructuras reproductivas y apoya la estimación de rendimiento.
-- Investigación agronómica: procesamiento por lotes de fotografías de ensayos de campo para obtener conteos objetivos y reproducibles, reduciendo el sesgo del conteo manual.
-- Monitorización con drones o robots de campo: integración en pipelines de captura aérea o terrestre para generar recuentos automáticos por vuelo o pasada.
-- Control de calidad de inventario vegetal: en viveros o invernaderos con fotografías cenitales, el modelo detecta y cuenta plantas para verificar existencias o detectar marras.
-- Validación de modelos de simulación: los conteos reales extraídos de imágenes sirven como datos de calibración y validación de modelos de crecimiento y emergencia.
+- Conteo de emergencia de trigo en campo: el modelo procesa fotos cenitales de cuadrantes y devuelve el numero de plantas de trigo y de voluntarias, permitiendo evaluar la tasa de emergencia tras la siembra sin conteo manual.
+- Agricultura de precision y ensayos agronomicos: en parcelas experimentales se pueden fotografiar cuadrantes sistematicamente y obtener recuentos comparables entre tratamientos, con la ventaja de que cada conteo es auditable contra la foto.
+- Monitorizacion de densidad de siembra: integrado en un pipeline que recibe imagenes de un dron o de un movil en campo, el modelo estima la densidad de plantas por unidad de superficie para ajustar decisiones de resiembra.
+- Seguimiento de malas hierbas o plantas voluntarias: la clase `Volunteer` permite separar plantas no deseadas del cultivo, util para evaluar la eficacia de herbicidas o de rotaciones.
+- Extension a otros cultivos con reentrenamiento del decodificador: al congelar el backbone y entrenar solo el decodificador, un equipo agronomico puede adaptar el modelo a un nuevo cultivo con un conjunto de imagenes anotadas con puntos relativamente pequeno.
+- Analisis de paniculos de maiz y espigas de trigo: los ejemplos del repositorio (GWHD 2021 y MTC-UAV) permiten reutilizar el mismo pipeline para contar estructuras reproductivas, util en estimacion de rendimiento.
+- Docencia e investigacion en vision por computador aplicada: el codigo, los notebooks y los informes escritos sirven como ejemplo reproducible de deteccion de puntos con backbone congelado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+| Metrica | Valor | Conjunto |
+|---|---|---|
+| Error absoluto medio de conteo (MAE) | 8,59 plantas por foto | 122 fotos de validacion de trigo |
+| F1 de localizacion de plantas | 0,729 | 122 fotos de validacion de trigo |
+| Umbral de decodificacion (tau) | 0,35 | — |
+
+Nota del autor: el umbral tau y el checkpoint se eligieron sobre las mismas 122 fotos de validacion, por lo que las cifras son optimistas. No se han publicado resultados en otros cultivos, camaras o regiones.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con un backbone ConvNeXt congelado y un decodificador de ~3,4 M de parámetros, la huella es moderada, pero depende del tamaño de entrada y de la variante concreta de DINOv3.
-- GPU recomendadas: no especificadas por el autor. Por el perfil del modelo, una GPU consumer moderna (RTX 3060 o superior) debería bastar para inferencia; para entrenamiento del decodificador, una RTX 4090 o una A100 acelerarían el proceso, aunque al congelar el backbone el coste es bajo.
-- Cabe en GPU consumer: previsiblemente sí, al no requerir entrenamiento del backbone; no hay confirmación oficial en la información disponible.
-- Opciones de despliegue: PyTorch nativo; el repositorio de GitHub incluye cuadernos de entrenamiento y los decodificadores entrenados. No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI (herramientas orientadas a modelos de lenguaje, no aplicables aquí).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; el decodificador ocupa ~13 MB y el backbone DINOv3 ConvNeXt, aunque no se detalla su tamano, es el componente dominante en memoria.
+- GPU recomendadas: no disponible. El ejemplo de uso oficial carga el modelo en CPU (`torch.device("cpu")`), lo que sugiere que la inferencia es viable sin GPU dedicada.
+- Cabe en GPU consumer: previsiblemente si, dado el reducido tamano del decodificador y el uso de CPU en el ejemplo oficial, aunque no se especifican modelos concretos.
+- Opciones de despliegue: el paquete `cropcounter` instalable desde GitHub y el notebook `notebooks/inference.ipynb` del repositorio; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de vision de este tipo).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de conteo de plantas ni resultados que permitan una comparación cuantitativa.
+No se han proporcionado datos de modelos comparables en la informacion disponible. El modelo se posiciona frente a enfoques genericos de deteccion de objetos (por ejemplo, detectores tipo YOLO o Faster R-CNN) y frente a conteo manual, pero no hay cifras comparativas publicadas en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Restricción de licencia: el código y los decodificadores están bajo AGPL-3.0, lo que obliga a liberar el código fuente de cualquier servicio construido sobre ellos; para uso comercial sin esas condiciones es necesario contactar con InsightML.
-- Backbone con licencia separada: DINOv3 no está cubierto por AGPL-3.0 y se descarga de forma restringida desde Meta bajo su propia licencia, que el usuario acepta al solicitarla.
-- Dependencia de imágenes cenitales: el modelo está diseñado para fotos RGB con vista superior y plantas individuales visibles; no se ha documentado su comportamiento en ángulos oblicuos, oclusiones severas o imágenes de muy baja resolución.
-- Especificidad de cultivo: los decodificadores publicados cubren trigo y maíz; su rendimiento en otras especies requeriría reentrenamiento del decodificador.
-- Riesgo de error en densidades altas: la supresión de no máximos y el umbral de puntuación pueden fusionar u omitir plantas muy próximas; no se han publicado métricas de precisión o recall.
-- Ausencia de benchmarks: no hay datos públicos de rendimiento que permitan estimar la fiabilidad en producción.
-- Sesgos: no documentados; al depender de datos de entrenamiento no descritos, pueden existir sesgos hacia variedades, suelos o condiciones de iluminación concretas.
-- Madurez: el modelo se publicó en diciembre de 2026 con cero descargas y cero likes, por lo que carece de validación por parte de la comunidad.
+- Las metricas publicadas (MAE 8,59 y F1 0,729) son optimistas porque el umbral y el checkpoint se seleccionaron sobre el mismo conjunto de validacion.
+- Solo se ha entrenado y evaluado para emergencia de trigo con las clases `Wheat` y `Volunteer`; el rendimiento en otros cultivos, camaras o regiones no esta probado.
+- Requiere imagenes cenitales RGB con plantas individuales visibles; no esta pensado para imagenes oblicuas, occlusiones severas ni plantas no distinguibles.
+- El backbone DINOv3 ConvNeXt no esta incluido en el repositorio y es una descarga con acceso restringido de Meta bajo su propia licencia, que el usuario debe aceptar y solicitar.
+- Licencia AGPL-3.0: un servicio construido sobre el codigo o los decodificadores debe hacer disponible su codigo fuente a los usuarios del servicio; para uso sin las condiciones AGPL hay que solicitar licencia comercial a InsightML.
+- Riesgo de alucinacion en el sentido de falsos positivos o falsos negativos en la deteccion de puntos, especialmente con umbrales de decodificacion mal calibrados; el recuento depende directamente de la calidad de la localizacion.
+- No se dispone de informacion sobre sesgos demograficos o geograficos mas alla de la advertencia de que otras regiones no estan probadas.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de uso en produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/InsightML-Company/crop-counter
-- Página del modelo en InsightML: https://insightml.io/models/crop-counter/
-- Repositorio de código, cuadernos y decodificadores: https://github.com/InsightML/crop-counter
+- Hugging Face: https://huggingface.co/InsightML-Company/crop-counter
+- Pagina del modelo: https://insightml.io/models/crop-counter/
+- Codigo, notebooks y decodificadores entrenados: https://github.com/InsightML/crop-counter
+- Modelos entrenados (espigas de trigo y paniculos de maiz): https://github.com/InsightML/crop-counter/blob/main/weights/trained-models/models.md
 - Contacto para licencia comercial: info@insightml.io

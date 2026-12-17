@@ -2,82 +2,96 @@
 
 ## Resumen
 
-MOSS-Image-8steps_clear es un checkpoint de imagen publicado en Hugging Face por el usuario easygoing0114 bajo licencia Apache 2.0. Por el nombre se deduce que se trata de una variante del modelo MOSS-Image destilada o ajustada para generar imágenes en 8 pasos de muestreo, con el sufijo "clear" indicando presumiblemente una variante orientada a nitidez o limpieza de la salida. La model card asociada no contiene más que la declaración de licencia, sin descripción técnica, datos de entrenamiento ni instrucciones de uso.
+MOSS-Image-8steps_clear es un modelo de generacion de imagenes texto-a-imagen derivado de la familia MOSS-Image, publicado por el usuario easygoing0114. Se construye fusionando el LoRA de destilacion DMD de 8 pasos (MOSS-Image-SFT-8-steps-dmd, de lodestones) dentro del modelo base MOSS-Image-SFT de OpenMOSS-Team, y aplicando posteriormente un ajuste ligero de los pesos fusionados. El resultado es un checkpoint autonomo que genera imagenes en 8-12 pasos de muestreo sin necesidad de cargar el LoRA por separado.
 
-El repositorio no presenta descargas ni likes en el momento de la consulta, y no se ha publicado información sobre arquitectura, tamaño de parámetros, contexto o idiomas. Se desconoce igualmente el pipeline declarado en Hugging Face. Cualquier evaluación técnica del modelo requiere inspeccionar directamente los archivos de pesos del repositorio, que no se han podido analizar con la información disponible.
+La relevancia practica del modelo reside en su perfil de inferencia: al integrar la destilacion DMD en los pesos, reduce el numero de pasos necesarios (frente a los 20-50 habituales en modelos de difusion no destilados) y simplifica los flujos de trabajo en ComfyUI, donde se usa con CFG 1, sampler euler y scheduler normal. Esta orientado a generacion de ilustracion estilo anime y fotorrealismo, con un ajuste de contraste y luminosidad que produce tonos de piel mas brillantes y saturados que la aplicacion estandar del LoRA original.
 
-Dada la ausencia de documentación, esta ficha recoge únicamente los datos verificables del repositorio y marca explícitamente como "no disponible" todo aquello que el autor no ha publicado. Se recomienda precaución antes de integrar este checkpoint en producción.
+El repositorio ocupa 31,9 GB e incluye pesos en formato safetensors, workflows de ComfyUI embebidos en imagenes PNG y comparativas visuales frente a la combinacion base + LoRA. La licencia declarada es Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Arquitectura | Modelo de difusion texto-a-imagen (familia MOSS-Image); detalles internos no disponibles |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (no aplica a modelos de difusion) |
+| Tipos de cuantizacion | No disponible en la model card; el autor publica comparativas externas de precision BF16, Int8_ConvRot, FP8_svd_scaled, MXFP8 y NVFP4 |
+| Idiomas soportados | No disponible (prompts en ingles y japones en la documentacion externa) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Safetensors (tamano del repo: 31,9 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo. El nombre del repositorio sugiere un modelo de difusión para generación de imágenes optimizado para 8 pasos de inferencia, probablemente mediante destilación de un modelo base MOSS-Image, pero no hay confirmación en la model card ni documentación adicional en el repositorio.
+El modelo es un checkpoint fusionado (merge) de dos componentes: MOSS-Image-SFT (OpenMOSS-Team), modelo base texto-a-imagen afinado, y MOSS-Image-SFT-8-steps-dmd (lodestones), un LoRA de destilacion DMD (Distribution Matching Distillation) que permite muestreo en 8 pasos. Tras la fusion de pesos, el autor aplica un ajuste ligero de los pesos fusionados, que segun la model card desplaza el balance de contraste y brillo hacia imagenes mas luminosas.
 
-Tampoco se dispone de datos sobre el conjunto de entrenamiento, el número de tokens o imágenes procesadas, la composición del dataset, ni sobre técnicas de alineación como RLHF o DPO. No se han documentado innovaciones técnicas específicas más allá de la indicación implícita de un muestreo reducido a 8 pasos.
+La destilacion DMD sustituye el muestreo iterativo clasico de decenas de pasos por un esquema de pocos pasos (8-12 recomendados) con CFG 1, lo que reduce coste computacional y latencia. No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas de RLHF o DPO (no aplicables de forma directa a un modelo de difusion). Tampoco se detalla la arquitectura interna del denoiser (tipo UNet o DiT) ni el numero de parametros.
 
 ## Capacidades
 
-- Generación de imágenes: presumiblemente, dado el nombre del repositorio, aunque no está confirmado en la documentación.
-- Muestreo en 8 pasos: el identificador sugiere inferencia acelerada respecto a un modelo base de difusión.
-- Variante "clear": posiblemente orientada a mayor nitidez o reducción de artefactos, sin confirmación oficial.
-- Generación de texto: no disponible.
-- Razonamiento y matemáticas: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Modo thinking, visión o audio: no disponible.
+- Generacion de imagenes texto-a-imagen en 8-12 pasos de muestreo.
+- Estilos cubiertos: ilustracion anime y fotorrealismo, segun las comparativas publicadas.
+- Integracion con ComfyUI mediante workflows incluidos como metadatos en imagenes PNG del repositorio.
+- Flujo image-to-prompt combinado con upscaling de IA (workflow documentado).
+- Ajuste de tono orientado a mayor brillo, viveza y saturacion, especialmente en tonos de piel.
+- No se documentan capacidades de edicion de imagen, inpainting, control por profundidad o pose, ni tool calling (no aplica).
 
 ## Casos de uso
 
-- Prototipado rápido de generación de imágenes: si el checkpoint funciona como su nombre indica, permitiría obtener imágenes con solo 8 pasos de muestreo, reduciendo el coste computacional frente a modelos de difusión estándar de 20-50 pasos. Requiere validación previa del autor.
-- Experimentación en investigación: útil como punto de partida para estudiar técnicas de destilación de pasos en modelos de difusión, comparando la calidad de la variante "clear" con el modelo base.
-- Generación de ilustraciones para documentación técnica: podría emplearse para crear diagramas o imágenes de apoyo en entornos de desarrollo, siempre que se verifique la calidad y coherencia de la salida.
-- Creación de assets para videojuegos o aplicaciones: la inferencia en pocos pasos facilitaría la generación por lotes de sprites o texturas en pipelines automatizados, previa evaluación de la consistencia del modelo.
-- Filtrado y aumento de datos sintéticos: podría generar imágenes sintéticas para aumentar datasets de entrenamiento de otros modelos de visión, sujeto a revisión de sesgos y calidad.
-- Demostraciones y docencia: adecuado para mostrar en clase cómo funcionan los modelos de difusión destilados y el compromiso entre número de pasos y calidad de imagen.
-
-En todos los casos, la ausencia de documentación y de benchmarks obliga a una validación empírica antes de cualquier uso real.
+- Generacion rapida de ilustracion anime en produccion: con 8 pasos y CFG 1, el modelo permite iterar prompts en segundos en una GPU consumer, adecuado para equipos que generan variaciones de personajes o escenas en lotes.
+- Prototipado de concept art fotorrealista: la mayor luminosidad y saturacion del merge resulta util para bocetos de iluminacion y paletas antes de pasar a un pipeline de render final.
+- Pipeline de ComfyUI con image-to-prompt y upscaling: el workflow documentado permite tomar una imagen de referencia, generar un prompt y reescalar el resultado con un modelo de upscaling externo, util para ampliar resolucion de ilustraciones.
+- Generacion de assets para videojuegos o contenido editorial: al ser un checkpoint autonomo sin LoRA externo, simplifica el despliegue en entornos donde no se quiere gestionar cargas adicionales de adaptadores.
+- Experimentacion con cuantizacion de precision reducida: el autor publica comparativas de BF16, Int8_ConvRot, FP8, MXFP8 y NVFP4, lo que facilita evaluar el modelo en GPUs con distintos formatos numericos.
+- Demostraciones interactivas en Hugging Face Spaces: el autor mantiene un Space publico de text-to-image para probar el modelo sin infraestructura propia.
+- Comparacion de tecnicas de fusion de LoRA: el modelo sirve como caso de estudio de merge de LoRA DMD en un modelo base SFT y del efecto de ajustes posteriores sobre contraste y exposicion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye unicamente comparativas visuales cualitativas frente a MOSS-Image-SFT + MOSS-Image-SFT-8-steps-dmd-lora (strength 1.0), sin metricas cuantitativas como FID, CLIP score o evaluaciones humanas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el tamaño del modelo.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible; al no conocerse el formato de pesos ni la arquitectura, no se puede confirmar compatibilidad con vLLM, llama.cpp, Ollama, TGI ni con pipelines de diffusers.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita. El repositorio ocupa 31,9 GB en safetensors, lo que sugiere un modelo de varios miles de millones de parametros; en BF16 requeriria del orden de 20-30 GB de VRAM solo para pesos, mas el text encoder (qwen3.5_9b) y el VAE (flux2-vae_small).
+- GPU recomendadas: no disponibles en la model card. Por tamano del repo, GPUs con 24 GB o mas (RTX 3090, RTX 4090, A6000) serian el minimo razonable en BF16; A100/H100 para despliegue en servidor.
+- Cabe en GPU consumer: probablemente en RTX 4090 (24 GB) con cuantizacion o descarga parcial; no confirmado en la informacion disponible.
+- Opciones de despliegue: ComfyUI (flujos oficiales incluidos en el repo), Hugging Face Spaces (demo publica). No se documentan vLLM, llama.cpp, Ollama ni TGI (no aplican a difusion).
+- Latencia y throughput estimados: no disponibles. El muestreo en 8-12 pasos con CFG 1 reduce la latencia frente a modelos no destilados, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría, y la ausencia de especificaciones del checkpoint impide establecer una comparación rigurosa con alternativas de generación de imágenes por difusión.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MOSS-Image-8steps_clear | No disponible | No aplica | Sin benchmarks; comparativa visual frente a base + LoRA | Apache-2.0 | Hugging Face, Civitai, HF Spaces |
+| MOSS-Image-SFT (OpenMOSS-Team) | No disponible | No aplica | Modelo base SFT, sin destilacion DMD | No disponible en la informacion | Hugging Face |
+| MOSS-Image-SFT-8-steps-dmd (lodestones) | No disponible | No aplica | LoRA de destilacion DMD de 8 pasos | No disponible en la informacion | Hugging Face |
+| MOSS-Image-SFT + 8-steps-dmd-lora (1.0) | No disponible | No aplica | Referencia visual de la comparativa; menor brillo y saturacion | No disponible en la informacion | Combinacion manual |
+
+No se dispone de datos de otros modelos de difusion comparables (por ejemplo, familias Flux o SDXL) en la informacion proporcionada, por lo que no se incluyen en la tabla.
 
 ## Limitaciones y advertencias
 
-- Model card vacía: el repositorio no documenta arquitectura, entrenamiento, uso previsto ni limitaciones, lo que impide evaluar su idoneidad para producción.
-- Sin benchmarks: no hay evidencia publicada sobre calidad, fidelidad o coherencia de las imágenes generadas.
-- Riesgo de sesgos desconocido: al no documentarse el dataset de entrenamiento, no se pueden evaluar sesgos de género, raza, cultura u otros.
-- Riesgo de artefactos: la reducción a 8 pasos de muestreo puede degradar la calidad frente al modelo base, algo que el autor no ha cuantificado.
-- Sin garantías de mantenimiento: el repositorio no presenta descargas ni actividad, lo que sugiere un proyecto personal sin soporte.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero el usuario asume toda la responsabilidad sobre el comportamiento del modelo y posibles reclamaciones de terceros.
-- Sin información sobre requisitos de atribución adicionales más allá de la licencia estándar.
-- No se debe asumir que el modelo genera texto o soporta tool calling: el nombre indica generación de imágenes.
+- Riesgo de sobreexposicion: la model card advierte explicitamente de que el mayor contraste y brillo del merge puede provocar sobreexposicion, especialmente en imagenes fotorrealistas.
+- Sesgo de estilo: el ajuste de pesos favorece tonos de piel mas brillantes y saturados, lo que puede no ser deseable en todos los contextos artisticos o fotograficos.
+- Dependencia de modelos externos: requiere un text encoder (qwen3.5_9b) y un VAE (flux2-vae_small) de Comfy-Org/MOSS-Image, ademas de un upscaler opcional con licencia no comercial (4x_IllustrationJaNai_V3denoise_FDAT_M_47k_fp16.safetensors), lo que puede restringir el uso comercial de los flujos de upscaling.
+- Licencia: el modelo declara Apache-2.0, pero los modelos auxiliares recomendados tienen sus propias licencias; el upscaler indicado es no comercial.
+- Sin datos de benchmarks ni de parametros: no es posible estimar calidad objetiva ni requisitos exactos de VRAM a partir de la informacion disponible.
+- Repositorio con 0 descargas y 1 like en el momento de la consulta: proyecto reciente y poco validado por la comunidad.
+- No se documentan limitaciones de idioma en prompts, aunque la documentacion externa esta en ingles y japones.
+- No se documentan sesgos demograficos ni de contenido; se recomienda evaluar en el caso de uso concreto antes de produccion.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/easygoing0114/MOSS-Image-8steps_clear
-- No se han encontrado papers, blogs, repositorios de código ni demos asociados en la información disponible.
+- Hugging Face: https://huggingface.co/easygoing0114/MOSS-Image-8steps_clear
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/easygoing0114/MOSS-Image-8steps_clear-text-to-image-demo
+- Civitai: https://civitai.com/models/3073205/moss-image-8stepsclear
+- Guia en ingles: https://www.ai-image-journey.com/2026/12/moss-image-8steps-clear.html
+- Guia en japones: https://note.com/ai_image_journey/n/nf1c5b870a0ab
+- Modelo base MOSS-Image-SFT: https://huggingface.co/OpenMOSS-Team/MOSS-Image-SFT
+- LoRA DMD de 8 pasos: https://huggingface.co/lodestones/MOSS-Image-SFT-8-steps-dmd
+- Text encoder qwen3.5_9b: https://huggingface.co/Comfy-Org/MOSS-Image/tree/main/text_encoders
+- VAE flux2-vae_small: https://huggingface.co/Comfy-Org/MOSS-Image/tree/main/vae
+- Upscaler (no comercial): https://huggingface.co/easygoing0114/AI_upscalers/tree/main
+- Licencia Apache-2.0: https://huggingface.co/easygoing0114/MOSS-Image-8steps_clear/blob/main/LICENSE
+- Guia MOSS-Image-SFT_clear: https://www.ai-image-journey.com/2026/10/moss-image-sft-clear.html
+- Comparativa de precision BF16/Int8/FP8/MXFP8/NVFP4: https://www.ai-image-journey.com/2026/06/floating-point-precision-speed.html

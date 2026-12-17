@@ -2,124 +2,114 @@
 
 ## Resumen
 
-Gemma-4-E4B-it-qat-ventunoq-npu es un paquete de binarios de contexto precompilados para el acelerador Qualcomm QNN HTP v75 (SoC QCS8275) junto con un runtime C++/Python de copia cero, que permite ejecutar el modelo Google Gemma-4-E4B-it QAT en la placa Arduino Ventuno Q. Lo publica el usuario akamotaco y combina el modelo objetivo con el asistente oficial de Google para decodificacion especulativa por prediccion multi-token (MTP). El resultado es una solucion de inferencia en el borde (edge AI) optimizada para un SoC concreto con 14 GiB de LPDDR5-6400, no un modelo de pesos generico.
+`akamotaco/gemma-4-E4B-it-qat-ventunoq-npu` es un paquete de binarios precompilados para el NPU Hexagon HTP v75 de Qualcomm (SoC QCS8275, arquitectura DSP v75, 4 MB de VTCM) que permite ejecutar Gemma-4-E4B-it con cuantización QAT (quantization-aware training) sobre la placa Arduino Ventuno Q, con 14 GiB de LPDDR5-6400. El autor, akamotaco, empaqueta tanto los grafos de inferencia del modelo objetivo como el asistente oficial de Google para decodificación especulativa por Multi-Token Prediction (MTP), además de encoders multimodales (visión, vídeo y audio) ejecutados íntegramente en el NPU.
 
-El modelo base es Gemma-4-E4B-it cuantizado con QAT en formato W4A16 (pesos de 4 bits, activaciones de 16 bits), con `mlp_down_proj` y `lm_head` mantenidos en INT8 y cache KV tambien en INT8. Se distribuyen dos variantes de contexto, 4K (`cl4096`) y 8K (`cl8192`), cada una con tres grafos que comparten pesos: prefill `AR-128`, verificacion MTP `AR-8` y respaldo `AR-1`. La relevancia actual reside en que demuestra decodificacion especulativa sin perdida matematica (coincidencia exacta token a token) sobre una NPU Hexagon de gama edge, con velocidades de decodificacion muy superiores al decodificado de un solo token.
+La relevancia del paquete radica en que demuestra inferencia de un modelo de 4B con contexto de 4K y 8K en hardware edge, con throughput medido en placa real: hasta 56,5 tok/s en modo MTP con contexto de 4K y 48,6 tok/s con 8K, frente a unos 11 tok/s en decodificación token a token. Incluye gestión de memoria con DMA-BUF sin copias y un cargador balanceado en tres protection domains para sortear el límite de 2 GB de VA por PD del FastRPC de QCS8275.
 
-El repositorio es de licencia Apache-2.0 y no redistribuye binarios ni cabeceras del SDK de Qualcomm: el runtime se compila contra el QAIRT SDK local de la placa. Los pesos y el codigo del runtime son lo unico publicado, lo que simplifica el cumplimiento de licencias en produccion.
+El repositorio (11,6 GB) se distribuye bajo Apache-2.0 y no redistribuye binarios ni cabeceras del SDK de Qualcomm: el script `runtime/build.sh` compila contra el QAIRT SDK local instalado en la placa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Gemma-4-E4B) con decodificacion especulativa MTP; binarios QNN HTP v75 |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | 4.096 tokens (variante 4K) y 8.192 tokens (variante 8K) |
-| Tipos de cuantizacion | W4A16 (pesos 4 bits, activaciones 16 bits); `mlp_down_proj` y `lm_head` en INT8; cache KV en INT8 |
-| Idiomas soportados | ingles, coreano, multilingue |
+| Arquitectura | Transformer multimodal (Gemma-4-E4B-it) con decodificación especulativa MTP; grafos QNN HTP v75 precompilados |
+| Parametros totales | No disponible (modelo base Gemma-4-E4B-it; el sufijo E4B indica la variante, sin cifra exacta en la información) |
+| Parametros activos | No disponible |
+| Longitud de contexto | 4.096 tokens (`cl4096`) y 8.192 tokens (`cl8192`) |
+| Tipos de cuantizacion | W4A16 en pesos (con `mlp_down_proj` y `lm_head` en INT8), KV cache INT8, encoders multimodales W8A16 |
+| Idiomas soportados | Inglés, coreano y multilingüe (según tags del repo) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | binarios de contexto QNN precompilados (12 partes, 3 grafos) y runtime C++/Python; no safetensors ni GGUF |
-| SoC objetivo | Qualcomm QCS8275 (`soc_model=82`, `dsp_arch=v75`, `vtcm_mb=4`) |
-| Memoria de la placa | 14 GiB LPDDR5-6400 |
-| Tamano del repo | 11.0 GB |
-| Modelo base | google/gemma-4-E4B-it-qat-q4_0-unquantized y su asistente MTP |
+| Formato de pesos | Binarios QNN HTP v75 (context binaries) para NPU; pesos base en safetensors en el repo de Google |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Gemma-4-E4B-it, un transformer de Google cuantizado mediante Quantization-Aware Training (QAT) en el checkpoint `q4_0-unquantized`. Sobre esa base, el autor ha generado binarios de contexto para el Hexagon HTP v75 con tres grafos que comparten pesos, embeddings, pesos del drafter MTP y tokenizer: un grafo de prefill `AR-128`, un grafo de verificacion `AR-8` para la decodificacion especulativa y un grafo de respaldo `AR-1`. La innovacion principal es la integracion del asistente oficial de Google para prediccion multi-token, que genera borradores de 7 tokens en los cuatro nucleos Cortex-A78C (ARM64 NEON `SDOT` + OpenMP, aproximadamente 7,2-8,0 ms por borrador) mientras la NPU verifica 8 tokens en un solo paso.
+El paquete se construye sobre el par oficial de Google `gemma-4-E4B-it-qat-q4_0-unquantized` (modelo objetivo) y `gemma-4-E4B-it-qat-q4_0-unquantized-assistant` (asistente MTP). La cuantización es QAT, es decir, entrenada con conciencia de cuantización, lo que reduce la pérdida de calidad respecto a cuantización post-entrenamiento. Los pesos se almacenan en W4A16, con `mlp_down_proj` y `lm_head` mantenidos en INT8, y la KV cache en INT8 con la operación KV Concat fijada a INT8 para evitar spill en la VTCM.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en la informacion proporcionada; esos datos pertenecen a la model card original de Google, no a este repositorio. Tecnicamente destacan la decodificacion especulativa verificada como sin perdida (4/4 coincidencia exacta token a token en EN QA, KO QA, codigo Python y matematicas, tanto en 4K como en 8K), la comparticion de buffers DMA-BUF para la cache KV de ventana deslizante (346 buffers), un cargador equilibrado en 3 PD que resuelve el limite de VA FastRPC de 2,0 GB por PD del QCS8275, y un diseno de copia cero sin fugas de memoria verificadas (1,1 GiB antes y despues de ejecuciones consecutivas).
+Cada contexto (4K y 8K) se compila como un bundle de tres grafos que comparten pesos: `AR-128` para prefill, `AR-8` para verificación MTP y `AR-1` como respaldo de decodificación token a token. El asistente MTP se ejecuta en los cuatro núcleos Cortex-A78C (ARM64 NEON `SDOT` con OpenMP, `libmtp_assistant.so`), con un coste de 7,2–8,0 ms por borrador de 7 tokens, mientras el NPU verifica 8 tokens en 88,8 ms (4K) o 113,6 ms (8K). La decodificación especulativa se verificó como matemáticamente sin pérdida: coincidencia exacta 4/4 entre `AR-8 k=0` y `AR-8 MTP k=7` en QA en inglés, QA en coreano, código Python y matemáticas, tanto en 4K como en 8K.
+
+Los encoders multimodales se compilan también para HTP v75 en W8A16: visión (`gemma4_e4b_vision_w8a16.bin`, 250,2 MB) y audio (`gemma4_e4b_audio_w8a16.bin`, 356,6 MB). El preprocesado se hace con NumPy puro, Pillow y la librería estándar `wave`, sin PyTorch en dispositivo, y la codificación se aísla en un subproceso previo al LLM para evitar contención en los tres PD de FastRPC.
 
 ## Capacidades
 
-- Generacion de texto en ingles, coreano y otros idiomas multilingues.
-- Razonamiento de sentido comun y respuesta a preguntas (EN QA, KO QA).
-- Generacion de codigo Python y explicaciones tecnicas.
-- Razonamiento matematico paso a paso.
-- Generacion de JSON estructurado.
-- Decodificacion especulativa con asistente MTP oficial de Google, con verificacion sin perdida.
-- Prefill de contexto largo: probado con exito en pruebas needle-in-a-haystack de mas de 512 tokens (SWA) y de mas de 4.096 tokens en la variante 8K.
-- Soporte de contexto de 4K y 8K en la misma placa, con bundles separados.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision ni audio en la informacion proporcionada.
+- Generación de texto en inglés, coreano y multilingüe.
+- Razonamiento paso a paso y matemáticas (verificado en pruebas de decodificación especulativa).
+- Generación de código Python.
+- Generación de JSON estructurado.
+- Comprensión de imágenes (encoder de visión en NPU, `vis280` en 550 ms, coseno 0,9992 frente a FP32).
+- Comprensión de vídeo multifotograma (`vis70` a 178 ms por fotograma).
+- Comprensión de audio y voz (`aud10s`/`aud30s`, 7,34 s de habla en 69,0 ms, 106× tiempo real, coseno 0,9945 frente a FP32).
+- Decodificación especulativa con asistente MTP oficial de Google, con coincidencia exacta verificada.
+- Contexto largo verificado en hardware: prueba needle-in-a-haystack con 4.491 tokens en 8K superada.
+- Ejecución íntegra en NPU Hexagon HTP v75 con gestión de memoria DMA-BUF sin copias.
 
 ## Casos de uso
 
-- Asistentes de voz o chat en dispositivos empotrados: el modelo corre integramente en la NPU Hexagon del QCS8275 con 6,08-6,75 GB de RAM pico sobre 14 GiB, lo que permite desplegar un asistente conversacional local sin conexion en una placa Arduino Ventuno Q.
-- Generacion de codigo en herramientas de borde: con 50,45 tok/s en muro (56,52 tok/s en NPU pura) para Python en 4K, es viable integrar autocompletado o generacion de scripts en un IDE local o en un dispositivo de campo.
-- Razonamiento matematico en asistentes educativos: alcanza 56,47 tok/s en muro en tareas de matematicas paso a paso en 4K, adecuado para tutoria interactiva con baja latencia.
-- Generacion de JSON para integracion con APIs: con 33,07 tok/s en muro y factor de aceleracion 3,32, sirve para producir respuestas estructuradas en pipelines de automatizacion local.
-- Procesamiento de documentos largos en el borde: la variante 8K permite resumir o extraer informacion de documentos de hasta 8.192 tokens, con prefill de 1.216,4 tok/s en la prueba needle de 4.491 tokens.
-- Despliegue en robotica o IoT industrial: el consumo de 11,2-18,5 W y la temperatura maxima de 39,0 grados centigrados permiten operacion continua en entornos con restricciones termicas y energeticas.
-- Evaluacion de decodificacion especulativa en hardware edge: util como referencia reproducible para investigadores que quieran medir el impacto de MTP en NPUs Hexagon con el suite `runtime/qa_suite.py`.
+- Asistente de voz en dispositivo edge: el encoder de audio procesa 7,34 s de habla en 69 ms (106× tiempo real) y el LLM responde con contexto de 4K u 8K, lo que permite conversaciones multi-turno locales sin nube en la Arduino Ventuno Q.
+- Análisis de vídeo en el borde: el encoder de vídeo procesa fotogramas a 178 ms cada uno y el modelo genera descripciones o respuestas sobre secuencias, útil en inspección industrial o vigilancia con privacidad local.
+- Generación de código asistida en placa: con 50,45 tok/s en 4K y coincidencia exacta verificada en Python, es viable como copiloto local en entornos sin conectividad.
+- Razonamiento matemático paso a paso: 56,47 tok/s en 4K con MTP y coincidencia exacta, adecuado para tutoría o resolución de problemas en dispositivos educativos.
+- Generación de JSON para integración con servicios: 33,07 tok/s en 4K y 29,12 tok/s en 8K, con salida estructurada para pipelines de automatización.
+- Procesamiento de documentos largos: el contexto de 8K verificado con needle-in-a-haystack (4.491 tokens) permite resumir o responder preguntas sobre contratos, informes o registros extensos en local.
+- QA multilingüe inglés-coreano: 24,59 tok/s en inglés y 23,57 tok/s en coreano en 4K, para atención al cliente bilingüe en el borde.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos en Arduino Ventuno Q (QCS8275, HTP v75 en modo BURST, 14 GiB LPDDR5-6400, QAIRT 2.49.0.260730, `OMP_NUM_THREADS=4`, nucleos Cortex-A78C 0-3):
+Medidos en Arduino Ventuno Q (QCS8275, HTP v75 en modo BURST, 14 GiB LPDDR5-6400, QAIRT 2.49.0.260730, `OMP_NUM_THREADS=4`, núcleos Cortex-A78C 0-3):
 
-| Tarea | 4K single-token (AR-8 k=0) | 4K MTP (AR-8 K=7) muro | 4K MTP NPU pura | 8K MTP muro | 8K MTP NPU pura | Coincidencia sin perdida |
-|---|---:|---:|---:|---:|---:|---:|
-| EN QA | 10,89 tok/s | 24,59 tok/s | 27,70 tok/s | 18,79 tok/s | 20,31 tok/s | 100% exacta |
-| KO QA | 10,99 tok/s | 23,57 tok/s | 26,60 tok/s | 19,10 tok/s | 20,64 tok/s | 100% exacta |
-| Explicacion tecnica | no disponible | 24,64 tok/s | 27,56 tok/s | 20,68 tok/s | 22,36 tok/s | no disponible |
-| Generacion JSON | no disponible | 33,07 tok/s | 36,84 tok/s | 29,12 tok/s | 31,48 tok/s | no disponible |
-| Codigo Python | 11,08 tok/s | 50,45 tok/s | 56,52 tok/s | 36,69 tok/s | 39,63 tok/s | 100% exacta |
-| Matematicas paso a paso | 11,14 tok/s | 56,47 tok/s | 62,74 tok/s | 48,61 tok/s | 52,47 tok/s | 100% exacta |
-| Media 6 dominios | 11,03 tok/s | 35,47 tok/s | 39,66 tok/s | 28,83 tok/s | 31,15 tok/s | 4/4 PASS |
+| Tarea | 4K single-token | 4K MTP wall | 4K MTP NPU puro | 4K τ | 8K MTP wall | 8K MTP NPU puro | 8K τ | Coincidencia |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| QA EN | 10,89 tok/s | 24,59 tok/s | 27,70 tok/s | 2,73 | 18,79 tok/s | 20,31 tok/s | 2,56 | 100% exacta |
+| QA KO | 10,99 tok/s | 23,57 tok/s | 26,60 tok/s | 2,42 | 19,10 tok/s | 20,64 tok/s | 2,42 | 100% exacta |
+| Explicación técnica | — | 24,64 tok/s | 27,56 tok/s | 2,63 | 20,68 tok/s | 22,36 tok/s | 2,73 | — |
+| Generación JSON | — | 33,07 tok/s | 36,84 tok/s | 3,32 | 29,12 tok/s | 31,48 tok/s | 3,62 | — |
+| Código Python | 11,08 tok/s | 50,45 tok/s | 56,52 tok/s | 5,00 | 36,69 tok/s | 39,63 tok/s | 4,57 | 100% exacta |
+| Matemáticas paso a paso | 11,14 tok/s | 56,47 tok/s | 62,74 tok/s | 5,59 | 48,61 tok/s | 52,47 tok/s | 5,94 | 100% exacta |
+| Media 6 dominios | 11,03 tok/s | 35,47 tok/s | 39,66 tok/s | 3,61 | 28,83 tok/s | 31,15 tok/s | 3,64 | 4/4 PASS |
 
-Metricas de sistema y prefill:
+Otros datos de rendimiento:
 
-| Metrica | 4K | 8K |
+| Métrica | 4K | 8K |
 |---|---:|---:|
 | Binarios de contexto (12 partes, 3 grafos) | 3,339 GB | 3,342 GB |
-| Carga en frio / en caliente | 8,1 s / 2,0-5,9 s | 7,3 s / 5,8 s |
-| Buffers DMA-BUF compartidos | 346 (167,4 MB) | 346 (235,6 MB) |
-| RAM pico usada / disponible | 6,08 GB / 8,84 GB | 6,75 GB / 8,18 GB |
-| RAM tras salida | 1,1 GiB (0 MB fuga) | 1,1 GiB (0 MB fuga) |
-| Prefill corto (30 tok, 1x AR-128) | 171-177 ms NPU pura | 211-217 ms NPU pura |
-| Needle SWA >512 (643 tok) | 561,3 ms (1.145,6 tok/s, PASS) | 708,7 ms (907,4 tok/s, PASS) |
-| Needle 8K >4.096 (4.491 tok) | no aplica | 3.691,9 ms (1.216,4 tok/s, PASS) |
-| Potencia de placa / temperatura maxima | 11,2-18,5 W / 39,0 grados C | 11,7-17,5 W / 39,7 grados C |
-
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Carga en frío / en caliente | 8,1 s / 2,0–5,9 s | 7,3 s / 5,8 s |
+| Prefill NPU puro (SWA >512, 643 tokens) | 1.145,6 tok/s | — |
+| Prefill NPU puro (needle 8K, 4.491 tokens) | — | 1.216,4 tok/s |
+| Asignación DMA-BUF compartida | 346 bufs (167,4 MB) | 346 bufs |
 
 ## Requisitos de hardware
 
-- SoC obligatorio: Qualcomm QCS8275 con Hexagon HTP v75 (`soc_model=82`, `dsp_arch=v75`, `vtcm_mb=4`); no es portable a otras NPU sin recompilar los binarios de contexto.
-- Placa de referencia: Arduino Ventuno Q con 14 GiB LPDDR5-6400 y Linux 6.8.0-1090-qcom.
-- RAM necesaria: 6,08 GB (4K) o 6,75 GB (8K) de pico, con 8,84 GB y 8,18 GB libres respectivamente.
-- Almacenamiento: aproximadamente 3,34 GB de binarios de contexto por variante, sobre un repo de 11,0 GB.
-- SDK: QAIRT 2.49.0.260730 (las cabeceras locales son necesarias para compilar `runtime/build.sh`).
-- Despliegue: runtime C++/Python propio del repositorio; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- No cabe en GPU de consumo convencional (RTX 4090, etc.) porque los binarios estan compilados para la NPU Hexagon del QCS8275, no para CUDA.
-- Latencia y throughput: 88,8 ms por paso de verificacion de 8 tokens en 4K y 113,6 ms en 8K; 7,2-8,0 ms por borrador MTP de 7 tokens en CPU.
+- Hardware objetivo: Arduino Ventuno Q con SoC Qualcomm QCS8275, Hexagon HTP v75, 14 GiB LPDDR5-6400 y Linux 6.8.0-1090-qcom.
+- VRAM/RAM: el repositorio ocupa 11,6 GB; cada bundle de contexto pesa 3,339 GB (4K) o 3,342 GB (8K). La memoria se gestiona en tres protection domains (PD0 1,09 GB, PD1 1,07 GB, PD2 1,38 GB) para respetar el límite de 2 GB de VA por PD de FastRPC.
+- No es ejecutable en GPU convencional (A100, H100, RTX 4090): los binarios son específicos de QNN HTP v75 (`soc_model=82`, `dsp_arch=v75`, `vtcm_mb=4`).
+- CPUs: 4× Cortex-A78C para el asistente MTP (`OMP_NUM_THREADS=4`, `OMP_WAIT_POLICY=ACTIVE`, afinidad a CPU 0-3).
+- Despliegue: runtime C++/Python propio del repositorio con carga sin copias vía DMA-BUF; requiere el QAIRT SDK 2.49.0.260730 instalado localmente en la placa para compilar con `runtime/build.sh`.
+- Latencia: 88,8 ms por paso de verificación de 8 tokens en 4K y 113,6 ms en 8K; 7,2–8,0 ms por borrador de 7 tokens del asistente.
+- Throughput: 35,47 tok/s de media en 4K y 28,83 tok/s en 8K con MTP; 11,03 tok/s en modo single-token.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Despliegue | Notas |
+| Modelo | Parámetros | Contexto | Rendimiento en hardware | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| akamotaco/gemma-4-E4B-it-qat-ventunoq-npu | no disponible | 4K / 8K | Apache-2.0 | QNN HTP v75 (QCS8275) | MTP sin perdida, 35,47 tok/s medios en 4K |
-| google/gemma-4-E4B-it-qat-q4_0-unquantized | no disponible | no disponible | Apache-2.0 (Gemma) | Multiples (GPU/CPU) | Modelo base sin binarios QNN; no incluye MTP ni runtime edge |
-| google/gemma-4-E4B-it-qat-q4_0-unquantized-assistant | no disponible | no disponible | Apache-2.0 (Gemma) | Multiples | Asistente MTP oficial de Google; usado como drafter en este repo |
-| Alternativas edge en NPU Hexagon de otros autores | no disponible | no disponible | no disponible | QNN HTP | No se dispone de datos comparables en la informacion proporcionada |
+| gemma-4-E4B-it-qat-ventunoq-npu (este) | No disponible (variante E4B) | 4K / 8K | 35,47 tok/s (4K MTP), 28,83 tok/s (8K MTP) en Ventuno Q | Apache-2.0 | Hugging Face, binarios QNN HTP v75 |
+| akamotaco/gemma-4-E2B-it-qat-ventunoq-npu | No disponible (variante E2B) | 4K / 8K | 48,2 tok/s (4K), 37,3 tok/s (8K) en Ventuno Q | Apache-2.0 | Hugging Face, binarios QNN HTP v75 |
+| google/gemma-4-E4B-it-qat-q4_0-unquantized | No disponible (variante E4B) | No disponible | No disponible (modelo base sin compilación NPU) | Apache-2.0 | Hugging Face, safetensors |
 
 ## Limitaciones y advertencias
 
-- Acoplamiento total al hardware: los binarios de contexto solo funcionan en QCS8275 con HTP v75; no son portables a otras NPU ni a GPU.
-- Idiomas: la model card solo declara ingles, coreano y multilingue; el rendimiento en castellano no esta verificado en los benchmarks publicados.
-- Riesgo de alucinacion: no se documentan evaluaciones de veracidad ni de sesgo; como modelo de 4B en el borde, la tasa de alucinacion puede ser relevante en produccion.
-- Contexto limitado a 4K u 8K segun la variante; no hay soporte de contextos mayores en este paquete.
-- Dependencia del SDK QAIRT 2.49.0.260730 y de las cabeceras locales de Qualcomm para compilar el runtime; no se redistribuyen binarios del SDK.
-- El repositorio no incluye pesos en safetensors ni GGUF, por lo que no se puede reutilizar fuera del runtime QNN proporcionado.
-- Sin datos de benchmarks academicos estandar (MMLU, HumanEval, GSM8K), lo que dificulta la comparacion con otros modelos de la misma categoria.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta; no hay validacion de la comunidad independiente del autor.
-- La licencia Apache-2.0 del repositorio no exime de cumplir las condiciones de uso del modelo base Gemma de Google.
+- Dependencia estricta de hardware: los binarios solo funcionan en QCS8275 con HTP v75 y VTCM de 4 MB; no son portables a otros NPU ni a GPU.
+- El repositorio no redistribuye binarios ni cabeceras de Qualcomm; es obligatorio disponer del QAIRT SDK local en la placa para compilar el runtime.
+- La cuantización W4A16 con KV cache INT8 introduce una pérdida de precisión no cuantificada frente al modelo en punto flotante; solo se reporta la coincidencia exacta de la decodificación especulativa, no métricas de calidad (MMLU, HumanEval, GSM8K) frente al modelo original.
+- El contexto máximo es de 8.192 tokens; tareas que requieran ventanas mayores no son viables en esta configuración.
+- Idiomas verificados en benchmarks: inglés y coreano; el resto de idiomas multilingües no tiene mediciones publicadas.
+- No se han publicado métricas de sesgo, alucinación ni evaluación de seguridad en la información disponible.
+- El modelo base es de tipo instruct; el uso en producción debe considerar las limitaciones habituales de modelos de 4B en tareas de razonamiento complejo.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validación comunitaria independiente.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/akamotaco/gemma-4-E4B-it-qat-ventunoq-npu
 - README en coreano: https://huggingface.co/akamotaco/gemma-4-E4B-it-qat-ventunoq-npu/blob/main/README_ko.md
+- Modelo hermano E2B: https://huggingface.co/akamotaco/gemma-4-E2B-it-qat-ventunoq-npu
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it-qat-q4_0-unquantized
-- Asistente MTP oficial: https://huggingface.co/google/gemma-4-E4B-it-qat-q4_0-unquantized-assistant
-- Suite de evaluacion: runtime/qa_suite.py (incluido en el repositorio)
-- Script de compilacion del runtime: runtime/build.sh (incluido en el repositorio)
+- Asistente MTP: https://huggingface.co/google/gemma-4-E4B-it-qat-q4_0-unquantized-assistant
+- Suite de evaluación: https://huggingface.co/akamotaco/gemma-4-E4B-it-qat-ventunoq-npu/blob/main/runtime/qa_suite.py

@@ -2,106 +2,114 @@
 
 ## Resumen
 
-Bujji es un modelo de decisión de tipo "System 1" desarrollado por KalarisLabs, construido sobre el modelo base `google/gemma-4-26B-A4B-it` (26,8 mil millones de parámetros totales, 3,8 mil millones activos en arquitectura MoE). El modelo no está orientado a la generación libre de texto, sino a la calibración de probabilidad de decisión de un solo token: transforma una instrucción en una elección entre opciones indexadas mediante el esquema `Decision: [` → `1]..k]`, lo que permite usar el modelo como clasificador de decisiones con confianza calibrada.
+Bujji es un modelo de decisión calibrado desarrollado por Kalaris Labs, afinado a partir de google/gemma-4-26B-A4B-it. Su proposito no es generar texto libre, sino recibir un contexto, una pregunta y una lista de opciones, y devolver en un unico forward pass la opcion elegida junto con una probabilidad calibrada para cada alternativa. Funciona como un "System 1" rapido: enrutador, puerta de control o clasificador que se coloca delante de una aplicacion.
 
-La propuesta central es convertir un LLM generativo en un motor de decisión de baja latencia y alta fiabilidad, con métricas explícitas de calibración (ECE, Brier), consistencia ante el orden de opciones (flip-rate) y abstención ante llamadas a herramientas. El autor reporta 22,25 ms de latencia p50 en GPU Blackwell con vLLM en FP8, una precisión global del 84,08% en un conjunto held-out de 1.256 ítems y una ECE de 0,0567, frente a 0,2058 del modelo base.
+La relevancia del modelo reside en su calibracion: segun la model card, el error de calibracion esperado (ECE) baja de 0,206 en el checkpoint base sin afinar a 0,057 en el conjunto de validacion, y a 0,0827 en la ejecucion de 12 suites en FP8. Esto permite fijar umbrales de confianza y escalar los casos dudosos a un modelo mayor o a una persona. Con 26B parametros totales y unos 3,8B activos por token (arquitectura MoE), la latencia mediana es de 22,25 ms en FP8 con vLLM sobre una RTX PRO 6000.
 
-El modelo se distribuye en varias precisiones (BF16, MXFP8, NVFP4) con verificación de integridad de cuantización, y está pensado para despliegues de inferencia de baja latencia donde se necesita una decisión discreta con probabilidad asociada, no texto libre. La información pública disponible es la model card del autor; no hay resultados independientes ni datos de terceros.
+Se publica en tres precisiones (MXFP8, BF16 y NVFP4) procedentes de la misma ejecucion de entrenamiento, con repositorios separados. La pagina principal del hub no contiene pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (hereda la de `google/gemma-4-26B-A4B-it`) |
-| Parametros totales | 26,8 B (26,98 GiB en MXFP8; 48,10 GiB en BF16) |
-| Parametros activos | 3,8 B (MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16, MXFP8 (e4m3fn, bloque 32), NVFP4 (e2m1, bloque 16) |
-| Idiomas soportados | en (inglés) |
-| Licencia | gemma (Gemma Terms of Use) |
-| Formato de pesos | safetensors (11 shards en BF16) |
-| Modelo base | google/gemma-4-26B-A4B-it |
-| Metodo de ajuste | SFT con `LLM-as-Jev` + EP expert LoRA, GRPO offline (`RLCD²`), calibración de temperatura |
-| Temperatura calibrada | T* = 0,981511 |
-| Latencia p50 (Blackwell, vLLM FP8) | 22,25 ms (p95 40,75 ms) |
-| Huella en runtime (vLLM) | 28,53 GiB |
-| Tokens de caché KV medidos | 489.041 |
+| Arquitectura | Transformer decoder-only con mezcla de expertos (MoE), tipo decision model |
+| Parametros totales | 26B |
+| Parametros activos | Aproximadamente 3,8B por token |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | MXFP8, BF16, NVFP4 |
+| Idiomas soportados | Ingles (unico idioma evaluado) |
+| Licencia | Gemma terms of use |
+| Formato de pesos | No disponible en esta pagina (los repositorios de versiones indican FP8, BF16 y NVFP4; tamano de repo 0,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-Bujji conserva la arquitectura del modelo base Gemma-4 26B-A4B, un transformer con mezcla de expertos de 26,8 B de parámetros totales y 3,8 B activos por token. Sobre esa arquitectura, el autor aplica un pipeline de post-entrenamiento en tres etapas. La primera combina SFT unificado con calibración de índice de opción (`LLM-as-Jev`) y repetición de razonamiento duro y seguridad, usando 77.099 filas verificadas y descontaminadas (51.438 de SFT y 25.661 de calibración, incluidas 3.000 filas RLAF de Mistral), con PEFT y LoRA por expertos (EP expert LoRA) y `HALO_FLEX_SLIDING=0`.
+Bujji es un transformer decoder-only con mezcla de expertos construido sobre google/gemma-4-26B-A4B-it, con 26B parametros totales y unos 3,8B activos por token. La salida no es texto generado, sino una distribucion de probabilidad sobre las opciones listadas, extraida de los logits del siguiente token en un solo forward pass.
 
-La segunda etapa aplica GRPO offline (`RLCD²`) con Halo 1.3.0, `ReferenceMode.ADAPTERS_OFF`, `loss_type=dapo`, recompensas anticolusión `(r - p_theta)` y `kl_beta=0.04`, sobre 3.000 grupos RL estratificados (paperclip 800, when2call 600, evalsafe 600, hle 500, omniscience 300, secjev 200) entrenados en una RTX PRO 6000. La tercera etapa es una calibración post-hoc de temperatura mediante búsqueda convexa 1D y minimización NLL por sección áurea de 30 pasos sobre 500 filas estratificadas, que fija T* = 0,981511. La innovación técnica destacable es el esquema de decisión de un solo token: el modelo emite `Decision: [` seguido de un índice `1]..k]`, lo que permite leer directamente una distribución de probabilidad sobre las opciones y calibrarla, en lugar de generar texto y parsearlo.
+El entrenamiento se organiza en dos etapas documentadas mediante los datasets publicados: una etapa de SFT (Kalarislabs/Bujji-Stage1-SFT) y una etapa posterior de calibracion (Kalarislabs/Bujji-Stage1_5-Calibration), ademas de una evaluacion en vivo (Kalarislabs/Bujji-LiveEval-2026). La model card menciona GRPO como etapa posterior al SFT (el checkpoint Bujji-SFT-BF16 corresponde a la fase supervisada previa). La calibracion forma parte del entrenamiento: la temperatura ajustada T* = 0,981511 es cercana a 1 y solo modifica la log-verosimilitud negativa en un 0,02%. No se detallan en la informacion disponible el numero de tokens de entrenamiento ni la composicion completa del dataset.
 
 ## Capacidades
 
-- Clasificación de decisiones entre opciones indexadas mediante el esquema `Decision: [1]..k]` con probabilidad calibrada por opción.
-- Calibración de confianza: ECE de 0,0567 y Brier de 0,1133 en el conjunto held-out de 1.256 ítems (frente a 0,2058 y 0,2112 del base).
-- Consistencia ante el orden de opciones: flip-rate del 0,83% (1 de 120 pares invertidos).
-- Calibración de llamada a herramientas y abstención: puntuación de 73,32 en `nvidia/When2Call` (frente a 44,46 del base).
-- Razonamiento de apoyo en modo replay (datos de razonamiento duro y seguridad incluidos en el SFT), aunque la salida operativa es la decisión.
-- Capacidades multilingües: limitadas al inglés según la model card.
-- No se documentan capacidades de visión, audio ni modo thinking explícito.
+- Decisiones estructuradas: elige una opcion de una lista y devuelve probabilidades calibradas para cada una en un unico forward pass.
+- Enrutamiento: seleccion de modelo, herramienta o ruta de procesamiento segun el contexto.
+- Guardrails y deteccion de prompt injection: segun la model card, la deteccion sube de 87,9% a 96,6% frente al checkpoint base en los mismos items.
+- Abstencion en uso de herramientas: la tasa de abstencion en When2Call pasa de 41,5% a 76,0% en BF16 frente al checkpoint base.
+- Clasificacion de contenido frente a politicas.
+- Decision de actuar o abstenerse en agentes.
+- No soporta generacion de texto libre ni razonamiento abierto como caso de uso previsto.
 
 ## Casos de uso
 
-- Enrutado de consultas en atención al cliente: el modelo recibe la consulta y las opciones de departamento o acción, y devuelve el índice con probabilidad calibrada; la ECE baja permite fijar umbrales de derivación a humano con garantías.
-- Decisión de llamada a herramienta en agentes: con la mejora en `When2Call` (44,46 → 73,32), el modelo sirve como política de "llamar o no llamar" y de selección de herramienta antes de invocar un orquestador.
-- Clasificación de seguridad y moderación: el entrenamiento incluye datos `evalsafe` y `secjev`; el modelo puede etiquetar contenido con opciones discretas y confianza asociada para pipelines de revisión.
-- Selección de respuesta en sistemas de recuperación (RAG): dado un conjunto de pasajes candidatos indexados, el modelo elige el más relevante como decisión de un token, con latencia de decenas de milisegundos.
-- Triaje de tickets o incidencias: asignación de categoría y prioridad entre opciones fijas, con probabilidad calibrada para ordenar la cola de revisión.
-- Control de calidad de pipelines de decisión: el flip-rate del 0,83% permite usar el modelo en evaluaciones A/B donde el orden de presentación de opciones no debe alterar el resultado.
-- Despliegue de baja latencia en producción: con 22,25 ms p50 en vLLM FP8 sobre Blackwell y 28,53 GiB de huella, encaja en servicios con SLA de 45 ms y caché KV de 489.041 tokens.
+- Enrutamiento de tickets de soporte: el modelo recibe el texto del ticket y una lista de categorias o equipos, y devuelve la asignacion con probabilidad; si la confianza es baja, la aplicacion escala a un agente humano o a un modelo mayor.
+- Seleccion de herramientas en agentes: dado el contexto y las herramientas disponibles, decide si llamar a una herramienta y cual, o abstenerse; la mejora en When2Call (41,5% a 76,0%) lo hace adecuado como puerta previa a la ejecucion de acciones.
+- Filtro de prompt injection: se coloca delante del modelo generativo principal para clasificar prompts sospechosos con una probabilidad calibrada y bloquear o marcar los casos por encima de un umbral.
+- Clasificacion de contenido contra politicas: evalua si un texto cumple o infringe una politica dada y devuelve la etiqueta con su probabilidad, util en moderacion con revision humana de los casos dudosos.
+- Enrutamiento entre modelos: decide si una consulta debe resolverse con un modelo pequeno y rapido o escalarse a uno mayor, usando el umbral de confianza como criterio.
+- Puerta de calidad en pipelines de CI/CD: antes de ejecutar un paso automatizado, clasifica el contexto o la peticion y decide continuar, detener o requerir revision.
+- Decision rapida de bajo coste: con 22,25 ms de latencia mediana en FP8 con vLLM, puede atender volumen alto de decisiones simples sin generar texto.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor en la model card (conjunto held-out de 1.256 ítems, RTX PRO 6000):
+Todos los resultados proceden de evaluaciones propias de Kalaris Labs y no han sido reproducidos de forma independiente. La comparacion de DecideBench con el leaderboard publico es indicativa: los datos de Bujji son de una ejecucion de 258 items frente a los 450 del leaderboard.
 
-| Metrica (n = 1.256) | Base Gemma-4 26B-A4B | Bujji Stage-1+1.5 BF16 | Bujji Stage-2 RLCD² BF16 | Delta vs. base |
-|---|---:|---:|---:|---:|
-| AA Decision Index v2.1 Proxy | 83,49 | 86,58 | 85,74 | +2,25 pts |
-| Precisión global | 77,55% | 84,00% | 84,08% | +6,53% |
-| Brier score medio (menor mejor) | 0,2112 | 0,1082 | 0,1133 | -46,4% |
-| ECE de calibración (menor mejor) | 0,2058 | 0,0352 | 0,0567 | 3,6× mejor |
-| When2Call (held-out) | 44,46 | no disponible | 73,32 | +28,86 pts |
-| EvalSafe | no disponible | no disponible | 74,21 | no disponible |
-| Flip-rate de simetría | no disponible | 1,67% | 0,83% | no disponible |
+| Version | Formato | Pesos | Precision 12 suites | Flip-rate | ECE |
+|---|---|---:|---:|---:|---:|
+| Bujji-FP8 | MXFP8 | 29 GB | 81,59% | 3,33% | 0,0827 |
+| Bujji-26B-A4B-BF16 | BF16 | 52 GB | 81,42% | 5,83% | 0,0867 |
+| Bujji-NVFP4 | NVFP4 | 18 GB | 80,58% | 5,00% | 0,0909 |
+| Bujji-SFT-BF16 | BF16 | 52 GB | No ejecutado | No ejecutado | No ejecutado |
 
-Rendimiento de inferencia reportado: p50 de 22,25 ms y p95 de 40,75 ms con vLLM (CUDA Graphs, FlashInfer, Prefix Caching) en FP8 sobre RTX PRO 6000, con 92,13% de precisión en la paridad de 216 ítems y ECE de 0,0472 en ese subconjunto. No hay resultados de MMLU, HumanEval ni GSM8K en la información disponible.
+Otros datos publicados:
+
+| Metrica | Resultado |
+|---|---|
+| ECE en validacion (base sin afinar a afinado) | 0,206 a 0,057 |
+| Decision Index v2.1 (BF16, media de 3 semillas, 1.886 items) | 85,14 (checkpoint base: 86,96) |
+| DecideBench v2 (258 items, FP8) | 88,76% (checkpoint base: 87,21%) |
+| When2Call abstencion (BF16) | 41,5% a 76,0% |
+| Deteccion de prompt injection | 87,9% a 96,6% |
+| Latencia mediana (RTX PRO 6000, vLLM) | 22,25 ms FP8 / 33,48 ms BF16 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 48,10 GiB en BF16, 26,98 GiB en MXFP8 y 16,78 GiB en NVFP4 (tamaños de pesos; la huella en runtime medida con vLLM es de 28,53 GiB).
-- GPU recomendadas: RTX PRO 6000 (Blackwell) es la plataforma verificada por el autor; para BF16 se necesita al menos 48 GiB de memoria, por lo que encaja en A100 80 GB, H100 80 GB o RTX PRO 6000.
-- GPU de consumo: NVFP4 (16,78 GiB) podría caber en GPUs consumer de 24 GB, pero no hay verificación publicada en ese hardware; las exportaciones de baja precisión están verificadas para Blackwell.
-- Opciones de despliegue: vLLM (verificado con CUDA Graphs, FlashInfer y Prefix Caching); llama.cpp, Ollama y TGI no están documentados en la información disponible.
-- Latencia y throughput: p50 de 22,25 ms y p95 de 40,75 ms en vLLM FP8 sobre RTX PRO 6000; no se reporta throughput en tokens por segundo.
+- VRAM para inferencia: aproximadamente 29 GB en MXFP8, 52 GB en BF16 y 18 GB en NVFP4, segun el tamano de pesos publicado.
+- GPU recomendadas: la medicion de latencia se hizo en una RTX PRO 6000; por memoria, las versiones FP8 y NVFP4 pueden caber en GPUs de 24-32 GB, mientras que BF16 requiere alrededor de 52 GB o mas.
+- GPU de consumo: NVFP4 (18 GB) y MXFP8 (29 GB) son las opciones mas viables en GPUs de consumo de gama alta; no hay datos publicados de latencia en esas GPUs.
+- Despliegue: la model card cita vLLM para el servicio; tambien figura la etiqueta endpoints_compatible. No se mencionan otras opciones de despliegue.
+- Latencia y throughput: 22,25 ms de latencia mediana por peticion en FP8 y 33,48 ms en BF16 sobre una RTX PRO 6000 con vLLM. No hay datos de throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Precisión de decisión | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Bujji (Kalarislabs) | 26,8 B totales / 3,8 B activos | no disponible | 84,08% (held-out 1.256) | gemma | Hugging Face, pesos abiertos |
-| Gemma-4 26B-A4B (base) | 26,8 B / 3,8 B activos | no disponible | 77,55% (mismo conjunto) | gemma | Hugging Face |
-| Drex (referencia citada por el autor) | no disponible | no disponible | flip-rate 4,2% | no disponible | no disponible |
+No se dispone de datos comparativos con modelos de decision comparables en la informacion proporcionada. La model card solo compara Bujji con su propio checkpoint base (google/gemma-4-26B-A4B-it sin afinar) y con el leaderboard publico de DecideBench v2, cuyas cifras no se detallan en la informacion disponible.
 
-La comparación con Drex solo está documentada en el flip-rate (0,83% frente a 4,2%). No hay datos públicos de otros modelos de decisión comparables en la información disponible.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Bujji (FP8/BF16/NVFP4) | 26B totales, 3,8B activos | No disponible | Gemma terms of use | Hugging Face (repositorios de versiones) |
+| google/gemma-4-26B-A4B-it | No disponible | No disponible | Gemma terms of use | Hugging Face |
+| Otros modelos de decision | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado y evaluado únicamente en inglés; no se documenta soporte multilingüe.
-- La evaluación se basa en conjuntos internos del autor (Bujji-LiveEval-2026, AA Decision Index v2.1 Proxy) sin validación independiente publicada.
-- El esquema de salida `Decision: [1]..k]` limita el uso a decisiones entre opciones predefinidas; no es un modelo de generación libre.
-- Riesgo de alucinación no evaluado de forma específica en la información disponible; el foco está en calibración de decisión, no en fidelidad factual.
-- La licencia Gemma impone restricciones de uso comercial y obligaciones de atribución; debe revisarse antes de producción.
-- Las métricas de latencia y calibración están verificadas en RTX PRO 6000 (Blackwell) con vLLM; el comportamiento en otras GPUs no está documentado.
-- El repositorio figura con 0 descargas y 0 likes en el momento de la consulta, sin adopción comunitaria verificable.
+- Solo se ha evaluado en ingles; el rendimiento en otros idiomas no esta documentado.
+- No esta pensado para juicios abiertos que requieran razonamiento ni para decisiones cuyo error no pueda revisarse.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; el modelo devuelve probabilidades, no texto, pero la fiabilidad fuera de los conjuntos evaluados no esta verificada.
+- Todos los resultados son de evaluaciones propias de Kalaris Labs sin reproduccion independiente.
+- En el Decision Index propio, Bujji-BF16 queda 1,8 puntos por debajo del checkpoint base (85,14 frente a 86,96), aunque mejora en abstencion de herramientas y calibracion.
+- La comparacion en DecideBench es indicativa: 258 items frente a los 450 del leaderboard.
+- La licencia es Gemma terms of use: hay que revisar sus restricciones antes de uso comercial.
+- La pagina principal del hub no contiene pesos; hay que usar los repositorios de cada version.
+- La fecha de creacion del repositorio figura como 2026-12-03, posterior a la fecha actual habitual de consulta; conviene verificar la disponibilidad real.
+- Los casos con baja confianza deben tratarse como senal de escalado, no como decision final.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Kalarislabs/Bujji
-- Variante BF16: https://huggingface.co/Kalarislabs/Bujji-26B-A4B-BF16
-- Variante MXFP8: https://huggingface.co/Kalarislabs/Bujji-FP8
-- Variante NVFP4: https://huggingface.co/Kalarislabs/Bujji-NVFP4
-- Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Dataset de referencia citado: `nvidia/When2Call` (no se proporciona URL directa en la información disponible)
+- Pagina del modelo en Hugging Face: https://huggingface.co/Kalarislabs/Bujji
+- Bujji-FP8: https://huggingface.co/Kalarislabs/Bujji-FP8
+- Bujji-26B-A4B-BF16: https://huggingface.co/Kalarislabs/Bujji-26B-A4B-BF16
+- Bujji-NVFP4: https://huggingface.co/Kalarislabs/Bujji-NVFP4
+- Bujji-SFT-BF16: https://huggingface.co/Kalarislabs/Bujji-SFT-BF16
+- Sitio de Kalaris Labs: https://kalarislabs.com
+- Repositorio GitHub: https://github.com/KalarisLabs/bujji-decision-model
+- Informe tecnico (PDF): https://huggingface.co/Kalarislabs/Bujji/blob/main/Bujji_Technical_Report.pdf
+- Dataset SFT: https://huggingface.co/datasets/Kalarislabs/Bujji-Stage1-SFT
+- Dataset de calibracion: https://huggingface.co/datasets/Kalarislabs/Bujji-Stage1_5-Calibration
+- Dataset de evaluacion en vivo: https://huggingface.co/datasets/Kalarislabs/Bujji-LiveEval-2026

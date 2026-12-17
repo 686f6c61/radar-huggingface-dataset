@@ -5,7 +5,7 @@
   "author": "anoane",
   "url": "https://huggingface.co/anoane/DeepSeek-V4.1-Flash-1214-fitq-hybrid-3.0bpw",
   "created_at": "2026-12-15T04:18:04.000Z",
-  "updated_at": "2026-12-16T05:32:54.000Z",
+  "updated_at": "2026-12-16T10:46:50.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

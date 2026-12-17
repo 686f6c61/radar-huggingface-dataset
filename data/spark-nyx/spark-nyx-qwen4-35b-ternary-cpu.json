@@ -31,8 +31,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Spark-NYX/Spark-NYX-Qwen4-35B-Ternary",
+  "renamed_at": "2026-12-17T07:45:08.420Z",
   "benchmarks": [],
   "sources": [
     {

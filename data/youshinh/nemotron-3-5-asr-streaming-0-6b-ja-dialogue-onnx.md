@@ -2,50 +2,56 @@
 
 ## Resumen
 
-Este repositorio contiene una exportación a ONNX con cuantización INT8 del modelo de reconocimiento automático del habla (ASR) `dena-ai/nemotron-3.5-asr-streaming-0.6b-ja-dialogue`, preparada específicamente para su uso con la librería sherpa-onnx. El modelo original lo desarrolla dena-ai y está especializado en diálogo hablado en japonés, con una arquitectura de streaming que permite transcripción incremental con un tamaño de bloque (chunk) de 560 ms. El autor de esta exportación es youshinh.
+`youshinh/nemotron-3.5-asr-streaming-0.6b-ja-dialogue-onnx` es una exportación a ONNX con cuantización INT8 del modelo de reconocimiento automático del habla (ASR) en streaming `dena-ai/nemotron-3.5-asr-streaming-0.6b-ja-dialogue`, desarrollado originalmente por DeNA AI. El modelo está especializado en japonés hablado de tipo conversacional (spoken dialogue) y está pensado para reconocimiento de voz local de baja latencia, con un tamaño de parámetros de 0,6 B y una ventana de procesamiento en chunks de 560 ms.
 
-El modelo resuelve el problema de la transcripción de voz en tiempo real para japonés conversacional, un dominio donde los ASR genéricos suelen degradarse por la informalidad, los solapamientos y las particularidades del habla espontánea. Con aproximadamente 0,6 mil millones de parámetros, se sitúa en la gama ligera, lo que facilita el despliegue en entornos con recursos limitados.
+La relevancia de esta variante reside en el formato de despliegue: los pesos se distribuyen como tres ficheros ONNX cuantizados a INT8 (`encoder.int8.onnx`, `decoder.int8.onnx` y `joiner.int8.onnx`) junto con `tokens.txt`, empaquetados en un ZIP de 438,13 MiB, listos para usarse con `sherpa-onnx`. Esto permite ejecutar ASR en streaming sobre CPU sin GPU, algo crítico para aplicaciones de escritorio, asistentes de voz y entornos con recursos limitados.
 
-La relevancia de esta ficha radica en que ofrece un artefacto listo para producción (formato ONNX INT8, integrable en sherpa-onnx) que evita al desarrollador tener que exportar y cuantizar el modelo original. El repositorio ocupa 0,5 GB y se distribuye bajo la licencia OpenMDW 1.1, la misma que el modelo upstream.
+La exportación fue realizada por el usuario `youshinh` mediante el script `scripts/nemo/nemotron-3.5-asr-streaming-0.6b/export_onnx.py` del repositorio `k2-fsa/sherpa-onnx` con `--chunk-size-ms 560`. La licencia es OpenMDW 1.1, la misma que la del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ASR streaming basada en NeMo (encoder, decoder y joiner), exportada a ONNX |
-| Parametros totales | aproximadamente 0,6 mil millones (0.6b, segun el nombre del modelo) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (procesa audio en bloques de 560 ms) |
+| Arquitectura | Encoder-decoder con joiner (familia NeMo / Nemotron ASR streaming) |
+| Parametros totales | 0,6 B (aproximadamente, segun el nombre del modelo) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de audio en streaming; chunk de 560 ms) |
 | Tipos de cuantizacion | INT8 |
-| Idiomas soportados | japones (ja) |
-| Licencia | OpenMDW 1.1 |
-| Formato de pesos | ONNX (encoder.int8.onnx, decoder.int8.onnx, joiner.int8.onnx) y tokens.txt |
+| Idiomas soportados | Japones (ja) |
+| Licencia | OpenMDW 1.1 (license_name: openmdw-1.1) |
+| Formato de pesos | ONNX (encoder.int8.onnx, decoder.int8.onnx, joiner.int8.onnx) + tokens.txt |
+| Tamano del repositorio | 0,5 GB (ZIP de 438,13 MiB) |
+| Entrada de audio | PCM mono a 16 kHz |
+| Tamano de chunk | 560 ms |
+| Libreria | sherpa-onnx |
+| Pipeline | automatic-speech-recognition |
 
 ## Arquitectura y entrenamiento
 
-El modelo original sigue el esquema típico de ASR streaming de NVIDIA NeMo: un encoder que procesa el audio por bloques, un decoder que modela la secuencia de tokens y un joiner que combina ambas representaciones para la decodificación. Esta exportación mantiene esa estructura en tres ficheros ONNX independientes, cuantizados a INT8, con un tamaño de bloque de 560 ms configurado mediante el script `export_onnx.py --chunk-size-ms 560` del repositorio k2-fsa/sherpa-onnx.
+El modelo base `dena-ai/nemotron-3.5-asr-streaming-0.6b-ja-dialogue` pertenece a la familia de modelos ASR streaming de NeMo/Nemotron. La estructura de ficheros exportados (encoder, decoder y joiner) indica una arquitectura del tipo transducer (RNN-T o variante similar), en la que el encoder procesa los frames de audio, el decoder modela el contexto textual y el joiner combina ambas representaciones para emitir tokens de forma incremental. Esta topología es la habitual en ASR en streaming porque permite emitir transcripciones parciales conforme llega el audio, con latencia acotada por el tamaño de chunk.
 
-No se dispone de información sobre el número de horas de audio de entrenamiento, la composición del dataset ni si se aplicaron técnicas de ajuste fino con RLHF o DPO. El modelo base está etiquetado como especializado en diálogo hablado (`spoken-dialogue`), lo que sugiere un entrenamiento orientado a conversación espontánea, pero los detalles concretos no están disponibles en la información proporcionada.
+No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de ajuste como RLHF o DPO. Tampoco se documentan innovaciones concretas más allá de la propia arquitectura streaming. La variante aquí descrita es una cuantización INT8 del modelo base, orientada a reducir el tamaño y acelerar la inferencia en CPU a costa de una pequeña pérdida de precisión respecto al modelo en precisión completa. El chunk de 560 ms se eligió para priorizar latencia de streaming en tiempo real sobre la precisión máxima de transcripción offline.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en japonés con salida incremental (streaming).
-- Procesamiento por bloques de 560 ms, adecuado para transcripción en tiempo real.
-- Especialización en diálogo hablado, con presumible mejor manejo de habla informal y conversacional que un ASR genérico.
-- Ejecución mediante sherpa-onnx, lo que permite integración en aplicaciones nativas y embebidas.
-- Cuantización INT8 para reducir requisitos de memoria y cómputo.
-- No se documentan capacidades de traducción, diarización, puntuación automática ni detección de idioma.
-- No se documenta soporte de tool calling ni de agentes; es un modelo puramente ASR.
+- Reconocimiento automático del habla en japonés en modo streaming, con emisión incremental de transcripciones.
+- Especialización en japonés de tipo conversacional (spoken dialogue), orientado a habla natural de diálogos.
+- Procesamiento de audio PCM mono a 16 kHz con chunks de 560 ms.
+- Ejecución local en CPU mediante `sherpa-onnx`, sin requerir GPU.
+- Integración con la aplicación de escritorio `syki` para entrada de voz (preset incluido en Settings → Voice Input).
+- No soporta otros idiomas distintos del japonés.
+- No está diseñado para transcripción offline de alta precisión ni para audio de larga duración sin streaming.
+- No dispone de capacidades de visión, audio generativo, tool calling ni razonamiento multi-paso, al ser un modelo puramente ASR.
 
 ## Casos de uso
 
-- Transcripción de reuniones en japonés en tiempo real: el modo streaming con bloques de 560 ms permite mostrar subtítulos conforme se habla, integrándose en herramientas de videoconferencia.
-- Subtitulado de vídeo y retransmisiones: al ser un modelo ligero (0,6b) y cuantizado a INT8, puede ejecutarse en servidores modestos o incluso en dispositivos locales para generar subtítulos en directo.
-- Asistentes de voz para atención al cliente: la especialización en diálogo hablado lo hace adecuado para transcribir interacciones telefónicas o de mostrador en japonés antes de pasarlas a un sistema de análisis.
-- Actas automáticas de conversaciones: combinado con un modelo de lenguaje, puede alimentar pipelines de resumen de reuniones o llamadas en japonés.
-- Accesibilidad para personas con discapacidad auditiva: transcripción en vivo de conversaciones presenciales o remotas en japonés mediante una aplicación de escritorio o móvil con sherpa-onnx.
-- Investigación en lingüística conversacional: permite generar transcripciones etiquetadas por tiempo de corpus de habla espontánea japonesa para análisis posteriores.
-- Integración en dispositivos embebidos: el formato ONNX INT8 y el reducido tamaño del repositorio (0,5 GB) facilitan su despliegue en hardware con recursos limitados, como sistemas de kiosco o grabadoras inteligentes.
+- Dictado por voz en aplicaciones de escritorio: el modelo permite transcribir en tiempo real lo que el usuario habla en japonés mientras escribe o dicta, con latencia acotada por el chunk de 560 ms y ejecución en CPU local.
+- Asistentes de voz y comandos hablados: al ser streaming y de baja latencia, es adecuado para detectar comandos o consultas en japonés conforme se pronuncian, sin esperar a que termine la frase.
+- Subtitulado en directo de conversaciones en japonés: la emisión incremental de tokens permite mostrar subtítulos parciales actualizados cada 560 ms en videollamadas o retransmisiones.
+- Transcripción de diálogos en entornos sin GPU: al estar cuantizado a INT8 y empaquetado para `sherpa-onnx`, puede desplegarse en equipos de escritorio, portátiles o dispositivos embebidos con CPU convencional.
+- Integración en aplicaciones de atención al cliente en japonés: el modelo está especializado en habla conversacional, lo que encaja con diálogos de soporte o atención telefónica transcritos en tiempo real.
+- Prototipado y pruebas de pipelines ASR: al ser un ZIP pequeño (438,13 MiB) con ficheros ONNX listos para cargar, resulta práctico para validar integraciones con `sherpa-onnx` antes de pasar a modelos de mayor tamaño.
+- Aplicaciones de accesibilidad: transcripción en vivo de conversaciones para personas con dificultades auditivas en entornos donde no se dispone de GPU ni de conexión a servicios en la nube.
 
 ## Benchmarks y rendimiento
 
@@ -53,30 +59,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un modelo de 0,6b en INT8, la huella de memoria es reducida; una estimación conservadora sitúa el uso en torno a 1-2 GB, aunque no se proporcionan cifras oficiales.
-- GPU recomendadas: no se especifican; por tamaño, cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) debería ser suficiente, e incluso la inferencia en CPU es viable con sherpa-onnx.
-- Cabe en GPU consumer: sí, previsiblemente en la mayoría de GPU consumer actuales, aunque no hay datos oficiales de consumo.
-- Opciones de despliegue: sherpa-onnx (librería principal), con los ficheros ONNX y tokens.txt incluidos en el ZIP. No se documentan otras opciones como vLLM, llama.cpp, Ollama o TGI para este artefacto.
-- Latencia y throughput estimados: no disponibles. El tamaño de bloque de 560 ms condiciona la latencia mínima de salida parcial.
+- VRAM estimada para inferencia: no aplica en el caso de uso previsto (ejecución en CPU con `sherpa-onnx`); el modelo cuantizado a INT8 ocupa 438,13 MiB en disco.
+- GPU recomendadas: no se documentan GPU específicas; el modelo está orientado a inferencia en CPU.
+- Cabe en GPU de consumo: sí, por tamaño (0,6 B en INT8), aunque el formato ONNX y la librería `sherpa-onnx` están pensados principalmente para CPU.
+- Opciones de despliegue: `sherpa-onnx` (streaming recognizer con `encoder.int8.onnx`, `decoder.int8.onnx`, `joiner.int8.onnx` y `tokens.txt`), y la aplicación `syki` (Windows x64) con preset de descarga en un clic.
+- Latencia y throughput estimados: no disponibles; la latencia está acotada por el tamaño de chunk de 560 ms, pero no se publican cifras concretas de throughput ni de tiempo real factor.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa con alternativas concretas de la misma categoría (ASR streaming en japonés). Los datos de benchmarks, requisitos y rendimiento de modelos comparables no están incluidos en la información proporcionada.
+| Modelo | Parametros | Contexto / chunk | Idioma | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|---|
+| youshinh/nemotron-3.5-asr-streaming-0.6b-ja-dialogue-onnx | 0,6 B | Streaming, chunk 560 ms | Japones | OpenMDW 1.1 | ONNX INT8 (sherpa-onnx) | Hugging Face |
+| dena-ai/nemotron-3.5-asr-streaming-0.6b-ja-dialogue | 0,6 B | Streaming | Japones | OpenMDW 1.1 | Pesos originales (NeMo) | Hugging Face |
+| Whisper (modelos grandes, offline) | Variable (hasta ~1,5 B en large) | Offline, ventana de 30 s | Multilingue | MIT / Apache | Varios (incl. ONNX) | Amplia |
+
+La comparativa con modelos concretos de la misma categoría (ASR streaming en japonés de 0,6 B) no está disponible en la información proporcionada. La diferencia principal frente al modelo base es el formato: esta variante ofrece pesos ONNX INT8 listos para `sherpa-onnx`, mientras que el modelo original requiere el stack de NeMo. Frente a Whisper, el modelo está especializado en japonés conversacional y en streaming de baja latencia, mientras que Whisper está orientado a transcripción offline multilingüe de mayor precisión.
 
 ## Limitaciones y advertencias
 
-- Solo soporta japonés; no se documentan otros idiomas.
-- Es un modelo especializado en diálogo hablado; su rendimiento en otros dominios (lectura de textos, discursos formales, audio con ruido) no está documentado.
-- La cuantización INT8 puede introducir una ligera pérdida de precisión respecto al modelo original en punto flotante; no se cuantifica esa degradación.
-- La licencia OpenMDW 1.1 debe revisarse antes de uso comercial; no se detallan aquí sus términos concretos.
-- No se documentan sesgos específicos, pero al ser un modelo entrenado en japonés conversacional puede reflejar sesgos presentes en los datos de entrenamiento.
-- Riesgo de alucinación en la transcripción: como todo ASR, puede generar texto plausible en segmentos de audio ambiguos o ruidosos.
-- La latencia mínima de salida está ligada al bloque de 560 ms; para aplicaciones que requieran menor latencia habría que valorar otras configuraciones.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado recientemente; no hay evidencia de uso en producción.
+- Solo soporta japonés; no está destinado a otros idiomas.
+- No es adecuado para transcripción offline de alta precisión ni para audio de larga duración sin streaming; en esos casos el autor recomienda modelos Whisper no streaming de mayor tamaño.
+- La cuantización INT8 y el chunk de 560 ms priorizan la latencia de streaming en CPU sobre la precisión máxima de transcripción, por lo que puede haber pérdida de exactitud respecto al modelo base.
+- Riesgo de alucinación y errores en habla con ruido, acentos marcados o solapamiento de voces no está documentado, pero es inherente a los modelos ASR de este tamaño.
+- La licencia OpenMDW 1.1 debe revisarse antes de uso comercial; no se detallan aquí sus restricciones concretas.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado en fechas de 2026; se trata de una exportación reciente y poco validada por la comunidad.
+- No se publican benchmarks ni métricas de precisión (WER/CER) para esta variante cuantizada.
+- La integración con `syki` está documentada para Windows x64; el uso en otras plataformas requiere `sherpa-onnx` directamente.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/youshinh/nemotron-3.5-asr-streaming-0.6b-ja-dialogue-onnx
+- Hugging Face: https://huggingface.co/youshinh/nemotron-3.5-asr-streaming-0.6b-ja-dialogue-onnx
 - Modelo base: https://huggingface.co/dena-ai/nemotron-3.5-asr-streaming-0.6b-ja-dialogue
+- Descarga del bundle INT8: https://huggingface.co/youshinh/nemotron-3.5-asr-streaming-0.6b-ja-dialogue-onnx/resolve/main/nemotron-3.5-asr-streaming-0.6b-ja-dialogue-560ms-int8.zip
+- Ficheros del repositorio: https://huggingface.co/youshinh/nemotron-3.5-asr-streaming-0.6b-ja-dialogue-onnx/tree/main
 - Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/
-- Repositorio sherpa-onnx (scripts de exportación): https://github.com/k2-fsa/sherpa-onnx
+- Repositorio sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx
+- Aplicacion syki (releases): https://github.com/youshinh/syki/releases/latest

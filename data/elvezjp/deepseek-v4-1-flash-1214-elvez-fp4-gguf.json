@@ -5,7 +5,7 @@
   "author": "elvezjp",
   "url": "https://huggingface.co/elvezjp/DeepSeek-V4.1-Flash-1214-ELVEZ-FP4-gguf",
   "created_at": "2026-12-14T20:15:34.000Z",
-  "updated_at": "2026-12-14T20:54:43.000Z",
+  "updated_at": "2026-12-16T11:56:21.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 20,
+  "downloads_30d": 21,
   "trending_score": 0,
   "parameters": 485268480,
   "parameters_human": "485.3M",

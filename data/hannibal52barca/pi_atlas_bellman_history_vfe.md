@@ -2,90 +2,82 @@
 
 ## Resumen
 
-Pi-Atlas Bellman history VFE es una función de valor visual (value function) desarrollada por el usuario Hannibal52Barca como componente del sistema Pi-Atlas termination monitor, un mecanismo de detección en línea de finalización y fallo de subtareas para el modelo robótico Pi-Atlas. No es un modelo de lenguaje generativo, sino un cabezal de predicción de progreso construido sobre el backbone PaliGemma de `pi05_base` (familia openpi), afinado para estimar cuánto falta para completar una subtarea robótica a partir de tres cámaras y el estado del robot.
+Pi-Atlas Bellman history VFE es una función de valor (value function) orientada a robótica, desarrollada por el usuario Hannibal52Barca como parte del sistema Pi-Atlas termination monitor. Su propósito es la detección en línea de finalización y fallo de subtareas de Pi-Atlas: estima el progreso de una subtarea a partir de observaciones visuales y de estado, y predice además el valor 30 fotogramas hacia adelante, entrenado con un término de acuerdo de Bellman (Bellman agreement term).
 
-El modelo implementa el objetivo terminal de RECAP por subtarea: predice un valor de progreso en el rango [0, 1] (value + 1) y, mediante un segundo cabezal, el valor 30 fotogramas hacia delante, entrenado con un término de agreement de Bellman. Incorpora además una historia de 8 segundos de la cámara base (16 fotogramas separados 0,5 s) para dotar al estimador de memoria temporal, lo que permite detectar estancamientos y fallos que una observación instantánea no capturaría.
+El modelo se construye sobre el backbone PaliGemma de pi05_base, afinado con una cabeza de valor/completado, y procesa tres cámaras (base `zed_left` y dos muñecas) junto con un vector de estado de 21 dimensiones y un prompt de subtarea. Incorpora además un historial de 8 segundos de la cámara base (16 fotogramas separados 0,5 s), lo que le permite razonar sobre la evolución temporal de la tarea.
 
-Es relevante porque aborda un problema práctico en robótica de manipulación con políticas de imitación: saber cuándo una subtarea ha terminado o ha fallado sin depender de un oráculo externo. El repositorio ocupa 10,9 GB, se distribuye con licencia Apache 2.0 y los pesos están en formato Orbax (no safetensors ni GGUF), lo que lo ata al ecosistema openpi/JAX.
+Es relevante porque aborda un problema práctico en robótica de manipulación: saber cuándo una subtarea ha terminado o ha fallado sin depender de etiquetas manuales, mediante una función de valor entrenada con datos de demostración y umbrales ajustados en rollout. El repositorio ocupa 10,9 GB y se distribuye bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Backbone PaliGemma de `pi05_base` (openpi) con cabezal de valor/finalización; entrada multimodal cámara + estado |
+| Arquitectura | Backbone PaliGemma de pi05_base con cabeza de valor/completado (fine-tuned) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (historia temporal de 16 fotogramas a 0,5 s = 8 s de cámara base) |
-| Tipos de cuantizacion | no disponible (pesos Orbax en precisión de entrenamiento) |
-| Idiomas soportados | no disponible (prompt = subtarea del vocabulario de entrenamiento) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Orbax (`params/`), más `assets/` con estadísticas de normalización y `_CHECKPOINT_METADATA` |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (historial de 16 fotogramas a 0,5 s = 8 s de cámara base) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | Orbax (directorio `params/`), con estadísticas de normalización en `assets/` |
 
 ## Arquitectura y entrenamiento
 
-El modelo reutiliza el backbone PaliGemma de `pi05_base`, afinado con un cabezal de valor y finalización. Las entradas son tres cámaras (base `zed_left`, muñeca izquierda y muñeca derecha), el vector `state_21` y un prompt con la subtarea del vocabulario de entrenamiento; adicionalmente se alimenta la cámara base en los instantes t − 0,5 s × (16..1), es decir, 16 fotogramas que cubren 8 segundos de historia. Las salidas son dos: `progress` (value + 1, en [0, 1]) y `progress_ahead` (el valor 30 fotogramas hacia delante, también + 1).
+El modelo parte del backbone PaliGemma de pi05_base y lo afina con una cabeza de valor que predice el progreso de la subtarea (value + 1 en el rango [0, 1]) y una segunda cabeza que predice el valor 30 fotogramas hacia adelante (progress_ahead). La entrada combina tres cámaras (base `zed_left`, muñeca izquierda y muñeca derecha), un vector `state_21`, un prompt correspondiente a la subtarea del vocabulario de entrenamiento y el historial de la cámara base en los instantes t − 0,5 s × (16..1).
 
-El entrenamiento se realizó sobre el split de entrenamiento de `adityx23/pi-atlas-full-640p-spatialanno`, durante 10.000 pasos con batch 64 (checkpoint 9999). La innovación técnica principal es el término de agreement de Bellman: el segundo cabezal predice el valor futuro y se entrena para que sea coherente con la evolución del primero, lo que actúa como regularizador temporal y permite calcular una señal de "Bellman surprise" (discrepancia entre valor predicho y observado) que el monitor usa para detectar fallos. La configuración exacta es `pi05_recap_sa_hist8_h30_bellman`, disponible en el repositorio `pi_atlas_value_functions` junto con el parche `openpi_patch/pi_atlas_value_models.patch`.
+El entrenamiento se realizó sobre el split de entrenamiento del dataset `adityx23/pi-atlas-full-640p-spatialanno`, durante 10 000 pasos (checkpoint 9999) con batch de 64. La innovación técnica principal es el término de acuerdo de Bellman: la predicción a 30 fotogramas se usa como objetivo consistente con la evolución del valor, lo que da al modelo una señal temporal que mejora la detección de finalización y de fallo. La configuración de openpi asociada es `pi05_recap_sa_hist8_h30_bellman`.
 
 ## Capacidades
 
-- Estimación de progreso de subtarea robótica: devuelve un valor continuo en [0, 1] que indica el grado de completitud.
-- Predicción de progreso futuro a 30 fotogramas (ventana de anticipación) mediante el segundo cabezal.
-- Detección de finalización en línea: con umbral de progreso > 0,95 combinado con un clasificador visual (progreso > 0,2 y luego P(done now) > 0,7).
-- Detección de fallo: déficit acumulado > 5 (variante EMA de 0,5 s con el mismo umbral) y Bellman surprise > 0,2.
-- Memoria temporal de 8 segundos sobre la cámara base, útil para distinguir pausas legítimas de estancamientos.
-- Fusión multimodal de tres vistas de cámara más estado proprioceptivo de 21 dimensiones.
-- Condicionamiento por prompt de subtarea (vocabulario cerrado de entrenamiento).
-- No soporta tool calling, agentes de texto ni generación de lenguaje; su ámbito es exclusivamente la monitorización de políticas robóticas.
+- Estimación de progreso de subtarea robótica en el rango [0, 1] a partir de observaciones multimodales (tres cámaras + estado).
+- Predicción del valor 30 fotogramas hacia adelante (progress_ahead) para anticipar la evolución de la tarea.
+- Detección en línea de finalización (completion) y de fallo (failure) de subtareas de Pi-Atlas.
+- Procesamiento de historial temporal de 8 segundos de la cámara base (16 fotogramas).
+- Condicionamiento por prompt de subtarea del vocabulario de entrenamiento.
+- Integración con el detector del termination monitor mediante reglas de umbral recomendadas.
+- No se documentan capacidades de generación de texto libre, tool calling, agentes ni multilingüismo.
 
 ## Casos de uso
 
-- Monitorización de finalización en pipelines de manipulación: integrado en el bucle de control de Pi-Atlas, el modelo evalúa cada paso si la subtarea actual ha alcanzado progreso > 0,95 y dispara la transición a la siguiente subtarea sin intervención humana.
-- Detección temprana de fallos de agarre o colocación: el déficit acumulado y la Bellman surprise permiten abortar una ejecución cuando la política se queda atascada, evitando que el robot insista en una trayectoria inviable.
-- Orquestación de tareas de larga duración: al segmentar una tarea compleja en subtareas con prompt explícito, el monitor encadena subtareas y reinicia la política cuando corresponde.
-- Evaluación automática de rollouts: durante el desarrollo de nuevas políticas, el modelo etiqueta episodios como completados o fallidos sin anotación manual, acelerando la comparación de checkpoints.
-- Supervisión de robots en producción: como capa de seguridad, un fallo detectado puede activar una parada controlada o el retorno a una pose segura.
-- Recogida de datos activa: el monitor identifica episodios fallidos y permite descartarlos o marcarlos antes de incorporarlos al dataset de entrenamiento de la política principal.
-- Investigación en funciones de valor para RL robótico: el par de cabezales y la señal de Bellman surprise sirven como base para experimentos de recompensa aprendida y planificación con modelos de valor.
+- Monitorización de finalización de subtareas en manipulación robótica: el modelo estima el progreso continuo y, combinado con el clasificador visual del monitor (progress > 0,2 y luego P(done now) > 0,7), dispara la señal de completado cuando el progreso supera 0,95.
+- Detección de fallos en ejecución: mediante el déficit acumulado (failure cumulative deficit > 5, también en variante EMA de 0,5 s) y la sorpresa de Bellman (> 0,2), el modelo permite abortar o reintentar una subtarea antes de que el robot insista en una trayectoria errónea.
+- Control de bucles de reintento en pipelines de robótica: al conocer el progreso y la predicción a 30 fotogramas, el sistema puede decidir si continuar, reiniciar la subtarea o cambiar de estrategia.
+- Supervisión de políticas pi0.5 en producción: el modelo actúa como árbitro independiente de la política de control, aportando una señal de valor separada del actor.
+- Evaluación automática de rollouts: el valor y la sorpresa de Bellman permiten puntuar trayectorias sin anotación manual, útil para filtrar datos de entrenamiento o comparar checkpoints.
+- Segmentación temporal de demostraciones: la predicción de progreso y de valor futuro facilita localizar los instantes de transición entre subtareas en grabaciones de episodios largos.
+- Integración en el wrapper del termination monitor: el modelo se carga mediante la configuración de openpi `pi05_recap_sa_hist8_h30_bellman` y se expone a través del detector del repositorio del monitor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente documenta umbrales recomendados ajustados por rollout (progreso > 0,95, déficit acumulado > 5, Bellman surprise > 0,2), sin métricas cuantitativas de precisión, recall ni latencia.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio pesa 10,9 GB en Orbax, lo que da una cota inferior aproximada al tamaño de los pesos en precisión de entrenamiento.
-- GPU recomendadas: no disponible en la información proporcionada; por el stack openpi/JAX se espera compatibilidad con aceleradores CUDA de NVIDIA, pero no se especifican modelos concretos.
-- Cabe en GPU de consumo: no confirmado; el tamaño de pesos sugiere que una GPU de 24 GB podría albergarlo en precisión reducida, pero no hay datos oficiales.
-- Opciones de despliegue: carga mediante `cfg.model.load(restore_params(<repo>/params))` con la configuración `pi05_recap_sa_hist8_h30_bellman`, o a través del wrapper de detección del repositorio del monitor. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- Tamaño del repositorio: 10,9 GB, lo que da una cota inferior del almacenamiento necesario para pesos y estadísticas de normalización.
+- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño del checkpoint (10,9 GB en Orbax) se requiere al menos una GPU con memoria suficiente para cargar el backbone PaliGemma y las cabezas de valor.
+- GPU recomendadas: no disponible; el backbone PaliGemma de pi05_base sugiere GPUs de datacenter (A100, H100) o consumer de gama alta, pero no se documenta.
+- Compatibilidad con consumer GPU: no disponible.
+- Opciones de despliegue: carga mediante openpi con `cfg.model.load(restore_params(<repo>/params))` o a través del wrapper del detector del termination monitor. No se documentan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entradas | Salida | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Pi-Atlas Bellman history VFE | Función de valor visual sobre PaliGemma | 3 cámaras + state_21 + prompt + historia 8 s | Progreso [0,1] y progreso a 30 frames | Apache 2.0 | Hugging Face (0 descargas) |
-| Pi-Atlas value functions (repo base) | Funciones de valor openpi | Configurable | Valor por subtarea | no disponible | GitHub |
-| pi05_base | Política VLA openpi | Cámaras + estado + prompt | Acciones | no disponible | openpi |
-
-No se dispone de datos de rendimiento comparables entre estos modelos en la información proporcionada.
+No se han documentado modelos comparables en la información disponible. El modelo pertenece a la categoría de funciones de valor para detección de éxito en robótica (value-function, success-detection) sobre backbones tipo PaliGemma/pi0.5, pero no se proporcionan alternativas concretas ni métricas para comparar.
 
 ## Limitaciones y advertencias
 
-- Modelo de nicho con 0 descargas y 0 likes: no hay validación comunitaria ni reportes independientes de robustez.
-- Dependencia estricta del vocabulario de subtareas de entrenamiento: los prompts fuera de ese vocabulario pueden degradar la calibración del valor.
-- Umbrales ajustados por rollout sobre un dataset concreto (`adityx23/pi-atlas-full-640p-spatialanno`); su transferencia a otros robots, cámaras o entornos no está garantizada.
-- Riesgo de calibración incorrecta del progreso: un valor > 0,95 mal estimado puede provocar transiciones prematuras de subtarea.
-- La detección de fallo depende de la Bellman surprise, que puede dispararse ante cambios visuales legítimos no vistos en entrenamiento.
-- Formato Orbax y stack openpi/JAX: no es portable a ecosistemas PyTorch o GGUF sin conversión adicional.
-- Sin información sobre sesgos demográficos o de escena; al operar sobre imágenes de cámara, hereda los sesgos de los datos de entrenamiento.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo depende de `pi05_base` y PaliGemma, cuyas condiciones deben verificarse por separado.
-- No apto para generación de texto, razonamiento lingüístico ni tareas fuera de la robótica de manipulación.
+- El modelo está especializado en subtareas del vocabulario de entrenamiento; los prompts fuera de ese vocabulario pueden degradar la estimación de progreso.
+- Los umbrales recomendados (progress > 0,95, déficit > 5, sorpresa de Bellman > 0,2) están ajustados en rollout y pueden requerir recalibración en entornos distintos.
+- La entrada exige tres cámaras concretas (`zed_left` y dos muñecas) y un vector `state_21`; no es un modelo de propósito general y no admite entradas arbitrarias.
+- Riesgo de alucinación en el sentido de falsos positivos de completado o de fallo cuando la distribución visual difiere de la de entrenamiento.
+- No se documentan sesgos conocidos, cobertura multilingüe ni evaluación de robustez fuera de la distribución.
+- Licencia Apache 2.0: permite uso comercial con atribución y sin garantías; conviene revisar las obligaciones de la licencia en producción.
+- El modelo es una función de valor auxiliar, no un controlador; debe combinarse con la política y con el monitor para tomar decisiones.
+- No se han publicado benchmarks ni métricas de rendimiento en la información disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Hannibal52Barca/pi_atlas_bellman_history_vfe
-- Repositorio del monitor: https://github.com/HannibalofBarca/pi_atlas_termination_monitor
-- Repositorio de funciones de valor: https://github.com/HannibalofBarca/pi_atlas_value_functions
-- Dataset de entrenamiento: `adityx23/pi-atlas-full-640p-spatialanno` (Hugging Face)
-- openpi: no disponible como enlace directo en la información proporcionada
+- Repositorio del termination monitor: https://github.com/HannibalofBarca/pi_atlas_termination_monitor
+- Repositorio de funciones de valor: https://github.com/HannibalofBarca/pi_atlas_value_functions (commit 2b141e8 o posterior)
+- Dataset de entrenamiento: `adityx23/pi-atlas-full-640p-spatialanno` (referenciado en la model card)

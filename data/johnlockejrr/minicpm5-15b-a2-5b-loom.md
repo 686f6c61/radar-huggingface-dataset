@@ -2,105 +2,99 @@
 
 ## Resumen
 
-MiniCPM5-15B-A2.5B-loom es un paquete de despliegue publicado por el usuario johnlockejrr para ejecutar el modelo MiniCPM5-15B-A2.5B de OpenBMB sobre el runtime Loom (hrx-loom 0.3.0) en hardware AMD Strix Halo. No se trata de un modelo entrenado desde cero, sino de una empaquetación del GGUF oficial (cuantización Q4_K_M sin modificar) junto con los programas Loom generados para su ejecución en la GPU integrada Radeon 8060S (arquitectura gfx1151).
+MiniCPM5-15B-A2.5B-loom es un paquete de inferencia empaquetado por johnlockejrr para ejecutar el modelo openbmb/MiniCPM5-15B-A2.5B sobre el runtime Loom de AMD (hrx-loom 0.3.0), orientado específicamente al hardware Strix Halo (APU AMD Ryzen AI Max+ 395 con Radeon 8060S). No es un modelo nuevo ni un fine-tune: redistribuye el GGUF oficial Q4_K_M de openbmb sin modificar, junto con la configuración necesaria para servirlo mediante loom-serve con una API compatible con OpenAI.
 
-El modelo subyacente es un transformer de tipo Mixture of Experts con 28 capas, 15.000 millones de parámetros totales y 2.500 millones activos por token (top-16 más un experto compartido), con atención con compuertas. Soporta una longitud de contexto nativa de 524.288 tokens, aunque este paquete concreto sirve 65.536 tokens por petición en Strix Halo. Es un modelo solo de texto.
+El modelo subyacente es un transformer MoE de 28 capas con enrutamiento top-16 más un experto compartido, 15 000 millones de parámetros totales y 2 500 millones activos, con atención con compuertas (gated attention) y modo de razonamiento activable. El paquete fija la ventana de contexto servida en 65 536 tokens por petición (frente a los 524 288 nativos del modelo), admite 4 peticiones concurrentes y hasta 4 096 tokens de salida.
 
-La relevancia de este paquete radica en que demuestra la viabilidad de servir un MoE de 15B en hardware de consumo AMD mediante un runtime alternativo a llama.cpp, con métricas de rendimiento publicadas y un conjunto de pruebas de corrección (aunque varias de ellas sin evidencia registrada). Es útil para desarrolladores que quieran evaluar Loom como alternativa de despliegue en GPUs integradas AMD.
+Su relevancia práctica es acotada pero clara: permite ejecutar un MoE de 15B en una APU con memoria unificada, sin GPU dedicada, con rendimiento medido de 105,3 tok/s en decodificación con prompt corto y 43,4 tok/s a 32k de contexto. Es una alternativa para despliegues locales en equipos Strix Halo, no un modelo para servidores con GPU NVIDIA.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (28 capas, top-16 + experto compartido, atención con compuertas) |
-| Parametros totales | 15B (aproximado según nombre del modelo) |
-| Parametros activos | 2,5B (aproximado según nombre del modelo) |
-| Longitud de contexto | 524.288 tokens nativos; 65.536 tokens por petición en este paquete |
-| Tipos de cuantizacion | Q4_K_M (GGUF sin modificar) |
+| Arquitectura | Transformer MoE, 28 capas, top-16 + experto compartido, gated attention (arch GGUF `minicpm5_moe`) |
+| Parámetros totales | 15B (según nombre del modelo) |
+| Parámetros activos | 2,5B (según nombre del modelo) |
+| Longitud de contexto | 524 288 nativos; 65 536 servidos por este paquete |
+| Tipos de cuantización | Q4_K_M (única incluida en este paquete) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (arch `minicpm5_moe`); programas Loom generados (`program/*.loom`, `weights.loom`) |
+| Formato de pesos | GGUF (`MiniCPM5-15B-A2.5B-Q4_K_M.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base MiniCPM5-15B-A2.5B es un transformer con arquitectura Mixture of Experts de 28 capas. Cada token activa los 16 expertos principales más un experto compartido, lo que resulta en aproximadamente 2,5B parámetros activos sobre un total de 15B. La atención incorpora compuertas (gated attention). El GGUF utiliza el identificador de arquitectura `minicpm5_moe`, soportado por llama.cpp a partir de la versión b12847.
+La arquitectura corresponde al modelo base openbmb/MiniCPM5-15B-A2.5B: un transformer de mezcla de expertos con 28 capas, enrutamiento top-16 más un experto compartido y atención con compuertas. El paquete no altera los pesos; el GGUF se toma tal cual del repositorio oficial openbmb/MiniCPM5-15B-A2.5B-GGUF y se sirve mediante el runtime Loom (hrx-loom 0.3.0) sobre AMD ROCm/HIP para gfx1151 (Strix Halo).
 
-No se dispone de información sobre el proceso de entrenamiento del modelo base en la documentación proporcionada: no se detallan el número de tokens, la composición del dataset ni si hubo fases de RLHF o DPO. El paquete Loom en sí no implica reentrenamiento; se limita a generar programas de ejecución para el runtime hrx-loom a partir del GGUF oficial, con comprobación de integridad sha256 de los ficheros fuente mediante `loom-fetch`.
+No hay información disponible en la model card sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si se aplicaron fases de RLHF, DPO u otros métodos de alineamiento. Tampoco se documentan innovaciones de entrenamiento específicas. La única particularidad técnica destacable del paquete es operativa: la configuración de `completion_spin_ns=4294967295` (espera activa de finalizaciones de GPU) y `--pool_backing=fixed` (reserva fija del pool de memoria), orientadas a reducir latencia en la APU.
 
 ## Capacidades
 
-- Generación de texto: modelo solo de texto, sin soporte de imagen ni audio (marcado como "not applicable" en la model card).
-- Razonamiento con modo thinking: activado por defecto; se desactiva mediante `chat_template_kwargs: {"enable_thinking": false}`.
-- Tool calling: utiliza el formato XML nativo de MiniCPM5 (`<function name=...><param name=...>`), con `call_format=minicpm5`; las pruebas de humo de `tool_calls` al estilo OpenAI pasan.
-- API compatible con OpenAI: expone `/v1/chat/completions`.
-- Concurrencia: soporta 4 peticiones concurrentes.
-- Salida máxima: 4.096 tokens por petición (preset `max_tokens`).
-- Capacidades multilingües: no disponible (los idiomas no están documentados).
-- Sin decodificación especulativa, sin razonamiento por esfuerzo configurable y sin muestreo verificado (marcado como "not determined").
+- Generación de texto en modo solo texto (sin entrada de imagen ni audio).
+- Razonamiento con modo "thinking" activado por defecto y desactivable mediante `chat_template_kwargs: {"enable_thinking": false}`. No existe control de esfuerzo de razonamiento.
+- Llamada a herramientas (tool calling) mediante el formato XML nativo de MiniCPM5 (`<function name=...><param name=...>`), con `call_format=minicpm5` y compatibilidad con el campo `tool_calls` de OpenAI.
+- Flujos de agente multi-turno con reutilización de historial; el gate `agent` de la model card reporta renderizado exacto de prompt y llamadas válidas en `chat_verify`.
+- Concurrencia de hasta 4 peticiones simultáneas.
+- Salida máxima de 4 096 tokens por petición (límite del preset).
+- Capacidades multilingües: no disponible (la model card no especifica idiomas).
+- Sin decodificación especulativa, sin visión, sin audio, sin muestreo documentado (estado "not determined").
 
 ## Casos de uso
 
-- Asistente conversacional local en hardware AMD Strix Halo: el paquete permite servir un MoE de 15B en una GPU integrada Radeon 8060S con 65.536 tokens de contexto por petición, adecuado para conversaciones multi-turno largas sin depender de la nube.
-- Automatización con tool calling: el soporte de XML nativo de MiniCPM5 permite construir agentes que invoquen funciones externas (APIs, bases de datos) mediante el endpoint compatible con OpenAI, integrándose en flujos existentes.
-- Procesamiento de documentos largos: con 65.536 tokens servidos por petición, se pueden resumir o analizar informes extensos en una sola pasada, con velocidades de prefill de 1.519 a 3.231 tok/s según el tamaño del documento.
-- Evaluación de runtimes alternativos: sirve como banco de pruebas para comparar Loom frente a llama.cpp en GPUs AMD, gracias a las métricas de decode y prefill publicadas y a las puertas de corrección.
-- Prototipado de agentes multi-paso: el modo thinking activado por defecto y el bucle de tool calling permiten construir razonamiento encadenado con llamadas a herramientas, aunque la puerta `agent` no tiene golden de llama.cpp re-ejecutado.
-- Despliegue en entornos con requisitos de privacidad: al ejecutarse íntegramente en local sobre hardware de consumo, es apto para procesar datos sensibles sin salida a servicios externos.
-- Servicio de baja concurrencia: con 4 peticiones concurrentes y un rendimiento agregado de 172 tok/s en 4 streams, encaja en escenarios de equipo pequeño o uso personal más que en producción de alta carga.
+- Asistente local en estación de trabajo Strix Halo: el paquete está calibrado para una APU Ryzen AI Max+ 395 con 228 GB/s de ancho de banda; permite servir un MoE de 15B con API OpenAI-compatible sin GPU dedicada, ideal para entornos de desarrollo personales o prototipado.
+- Atención al cliente con conversaciones largas: los 65 536 tokens de contexto servidos permiten mantener historiales extensos y documentación de referencia en una misma petición, con 4 hilos concurrentes para varios usuarios simultáneos.
+- Procesamiento de documentos largos por lotes: el prefill medido (3 227 tok/s con documentos de 1k y 1 519 tok/s con 32k) hace viable resumir o extraer información de documentos de decenas de miles de tokens en equipos sin GPU discreta.
+- Agentes con tool calling: el soporte del formato XML nativo de MiniCPM5 y la verificación del bucle multi-turno permiten construir agentes que invocan herramientas locales (ficheros, APIs internas, bases de datos) en un entorno controlado.
+- Razonamiento asistido con modo thinking: útil para tareas de análisis, depuración o planificación donde interesa una cadena de razonamiento explícita; se puede desactivar para reducir latencia en tareas simples.
+- Despliegue en entornos con restricciones de licencia: al ser Apache 2.0, el paquete y el modelo base pueden usarse comercialmente sin restricciones de atribución más allá de las habituales, siempre que se respete la licencia del runtime Loom.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido en Loom sobre AMD Ryzen AI Max+ 395 con Radeon 8060S (gfx1151), Pop!_OS 24.04, hrx-loom 0.3.0, thinking desactivado, espera activa y sin drafting. Roofline calculado a 228 GB/s y 44 TFLOP/s sostenidos a 85 W. Contexto servido: 65.536.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible. La model card solo incluye mediciones de rendimiento del runtime Loom en Strix Halo (AMD Ryzen AI Max+ 395 con Radeon 8060S, Pop!_OS 24.04, hrx-loom 0.3.0, thinking desactivado, espera activa, sin drafting):
 
-| Metrica | Loom | Roofline | % del roofline |
+| Métrica | Loom | Roofline | % del roofline |
 |---|---|---|---|
 | Decode tok/s, prompt corto | 105,3 | 144,8 | 73 % |
 | Decode tok/s, contexto 2k | 90,7 | 139,7 | 65 % |
 | Decode tok/s, contexto 32k | 43,4 | 91,5 | 47 % |
-| Prefill tok/s, documento 1k | 3.227,4 | 9.312,2 | 35 % |
-| Prefill tok/s, documento 2k | 3.231,8 | 8.879,2 | 36 % |
-| Prefill tok/s, documento 8k | 2.779,2 | 6.942,3 | 40 % |
-| Prefill tok/s, documento 16k | 2.179,7 | 5.378,1 | 41 % |
-| Prefill tok/s, documento 32k | 1.519,1 | 3.707,4 | 41 % |
+| Prefill tok/s, documento 1k | 3 227,4 | 9 312,2 | 35 % |
+| Prefill tok/s, documento 2k | 3 231,8 | 8 879,2 | 36 % |
+| Prefill tok/s, documento 8k | 2 779,2 | 6 942,3 | 40 % |
+| Prefill tok/s, documento 16k | 2 179,7 | 5 378,1 | 41 % |
+| Prefill tok/s, documento 32k | 1 519,1 | 3 707,4 | 41 % |
 | 4 streams, decode agregado tok/s | 172,0 | 569,7 | 30 % |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible. Las puertas de corrección registradas muestran: `kernel_tests` pasa 65/65; `agent` y `agent_think_off` con `chat_verify` exacto pero sin golden de llama.cpp re-ejecutado; el resto de puertas (`golden`, `compare`, `consistency`, `sampling`, `logits`) sin evidencia registrada.
+El roofline se calcula con 228 GB/s de ancho de banda y 44 TFLOP/s sostenidos a 85 W en gfx1151. No hay comparación con llama.cpp en esta tarjeta.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el paquete está diseñado para Strix Halo con memoria unificada y `--pool_backing=fixed` (pool de memoria comprometido por adelantado).
-- GPU objetivo: AMD Radeon 8060S (gfx1151) en Ryzen AI Max+ 395. No se documenta soporte para otras GPU.
-- GPU de consumo: el hardware de referencia es una GPU integrada AMD de consumo; no se indican requisitos para NVIDIA ni otras GPU.
-- Despliegue: exclusivamente mediante hrx-loom 0.3.0 (`pipx install "hrx-loom[hf]==0.3.0"`), con `loom-fetch` y `loom-serve`. No hay soporte documentado para vLLM, llama.cpp, Ollama o TGI en este paquete.
-- Latencia y throughput: decode de 105,3 tok/s con prompt corto y 43,4 tok/s a 32k de contexto; prefill de 3.231,8 tok/s a 2k y 1.519,1 tok/s a 32k; 172 tok/s agregados con 4 streams.
-- Restricción de concurrencia: 4 peticiones simultáneas.
+- VRAM/memoria: el GGUF Q4_K_M de un MoE de 15B ocupa aproximadamente 9-10 GB de pesos; con el pool fijo y el contexto de 65 536 tokens, la memoria unificada necesaria es mayor, pero la model card no da una cifra exacta.
+- GPU recomendadas: exclusivamente APUs AMD Strix Halo (gfx1151, Ryzen AI Max+ 395 / Radeon 8060S) según la model card; no se documenta soporte para NVIDIA, Apple Silicon ni otras GPU AMD.
+- GPU de consumo: no aplica en el sentido habitual; el paquete está pensado para memoria unificada de APU, no para VRAM de tarjeta gráfica dedicada.
+- Opciones de despliegue: hrx-loom 0.3.0 (`pipx install "hrx-loom[hf]==0.3.0"`), con `loom-fetch` y `loom-serve`; expone `/v1/chat/completions` compatible con OpenAI en el puerto 8080. No se documenta despliegue con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 105,3 tok/s de decode con prompt corto, 43,4 tok/s a 32k de contexto, 172 tok/s agregados con 4 streams; prefill entre 1 519 y 3 232 tok/s según longitud del documento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Runtime |
-|---|---|---|---|---|---|
-| MiniCPM5-15B-A2.5B-loom (este paquete) | 15B | 2,5B | 524.288 nativo / 65.536 servido | Apache 2.0 | Loom (AMD Strix Halo) |
-| openbmb/MiniCPM5-15B-A2.5B-GGUF (base) | 15B | 2,5B | 524.288 nativo | Apache 2.0 | llama.cpp (≥ b12847) |
-| openbmb/MiniCPM5-15B-A2.5B | 15B | 2,5B | 524.288 nativo | Apache 2.0 | no disponible |
-
-No se dispone de datos de benchmarks de calidad para comparar el rendimiento del modelo frente a alternativas de la misma categoría. La comparación se limita a parámetros, contexto, licencia y disponibilidad.
+No hay datos suficientes en la información proporcionada para comparar con alternativas concretas (mismo tamaño o misma tarea) en parámetros, contexto, rendimiento y licencia. La model card no incluye comparaciones con otros modelos y no se dispone de benchmarks de calidad del modelo base. Como referencia estructural, el propio paquete se compara solo contra el roofline teórico de Strix Halo, no contra otros modelos.
 
 ## Limitaciones y advertencias
 
-- Modelo solo de texto: sin visión ni audio.
-- Varias puertas de corrección no tienen evidencia registrada (`golden`, `compare`, `consistency`, `sampling`, `logits`), por lo que la equivalencia con llama.cpp no está verificada en esos aspectos.
-- El muestreo está marcado como "not determined" en la model card.
-- Sin decodificación especulativa ni razonamiento por esfuerzo configurable.
-- Concurrencia limitada a 4 peticiones y salida máxima de 4.096 tokens por petición.
-- El paquete está atado a hrx-loom 0.3.0 y a hardware AMD Strix Halo (gfx1151); no se documenta portabilidad a otras GPU o runtimes.
-- Idiomas soportados no documentados; riesgo de comportamiento irregular en lenguas distintas del inglés o chino.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado evaluaciones de sesgo en la información disponible.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y del runtime Loom por separado.
-- El autor del paquete es un usuario individual (johnlockejrr), no el equipo de OpenBMB; la calidad del empaquetado no está respaldada por el desarrollador original.
+- Solo texto: no admite entrada de imagen ni de audio.
+- Contexto servido limitado a 65 536 tokens por petición, muy por debajo de los 524 288 nativos del modelo; el paquete no permite aprovechar la ventana completa.
+- Salida máxima de 4 096 tokens por petición (límite del preset).
+- Concurrencia máxima de 4 peticiones; el rendimiento agregado cae al 30 % del roofline con 4 streams.
+- Correctitud no verificada frente a llama.cpp: los gates `golden`, `compare`, `consistency`, `sampling` y `logits` figuran como "no evidence"; solo `kernel_tests` (65/65) y parte de `agent` tienen evidencia. No hay garantía de que la salida coincida token a token con la referencia de llama.cpp.
+- El muestreo (temperatura, top_k, semilla) no está determinado según la model card.
+- Sin decodificación especulativa, lo que limita el throughput en contextos largos.
+- Dependencia fuerte del runtime Loom y del hardware Strix Halo; no hay evidencia de funcionamiento en otras plataformas.
+- Idiomas soportados no disponibles: no se puede asumir un buen rendimiento multilingüe sin evaluarlo.
+- Riesgo de alucinación y sesgos: no hay información específica del modelo base en la documentación proporcionada.
+- Licencia Apache 2.0: uso comercial permitido, pero el paquete depende de hrx-loom, cuya licencia y condiciones no se detallan en la model card.
 
 ## Enlaces
 
-- Paquete Loom: https://huggingface.co/johnlockejrr/MiniCPM5-15B-A2.5B-loom
+- Paquete en Hugging Face: https://huggingface.co/johnlockejrr/MiniCPM5-15B-A2.5B-loom
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B
 - GGUF oficial: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B-GGUF
-- Runtime hrx-loom: https://github.com/ROCm/hrx-system
+- Runtime Loom (hrx-loom): https://github.com/ROCm/hrx-system
+- Apoyo al autor (Ko-fi): https://ko-fi.com/johnlockejrr

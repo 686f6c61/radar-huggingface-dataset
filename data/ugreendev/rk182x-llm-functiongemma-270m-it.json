@@ -5,7 +5,7 @@
   "author": "UGREENDEV",
   "url": "https://huggingface.co/UGREENDEV/RK182X-LLM-functiongemma-270m-it",
   "created_at": "2026-11-20T01:46:25.000Z",
-  "updated_at": "2026-11-20T02:20:30.000Z",
+  "updated_at": "2026-12-17T03:35:05.000Z",
   "license": "gemma",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -26,7 +26,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 150,
+  "downloads_30d": 160,
   "trending_score": 0,
   "parameters": 0,
   "parameters_human": null,
@@ -43,8 +43,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "UGREENDEV/LLM-functiongemma-270m-it-T20",
+  "renamed_at": "2026-12-17T08:21:10.234Z",
   "benchmarks": [],
   "sources": []
 }

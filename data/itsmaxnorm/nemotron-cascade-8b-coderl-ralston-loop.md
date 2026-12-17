@@ -2,92 +2,97 @@
 
 ## Resumen
 
-Nemotron-Cascade-8B-CodeRL-Ralston-Loop es un ajuste fino experimental del checkpoint intermedio Nemotron-Cascade-8B de NVIDIA, publicado por el usuario ItsMaxNorm en Hugging Face. Se trata de una variante "looped transformer" en la que 23 de las 36 capas del decodificador se ejecutan dos veces por token compartiendo pesos, mediante una formulacion de dos pasos con escalas por canal (denominada "Ralston loop"). El modelo parte de la familia Qwen3 y se ha postentrenado con SFT sobre un dataset propio de codigo de 150 millones de tokens.
+Nemotron-Cascade-8B-CodeRL-Ralston-Loop es un ajuste fino experimental del checkpoint intermedio Nemotron-Cascade-8B de NVIDIA, publicado por el usuario ItsMaxNorm para la White Circle Halo Competition. Se trata de una variante de arquitectura "looped transformer": 23 de las 36 capas del decodificador se ejecutan dos veces por token reutilizando los mismos pesos, lo que eleva el computo a 59 pasadas de capa por token en lugar de 36. El modelo tiene 8.190.735.360 parametros y esta orientado a generacion de codigo y programacion competitiva en ingles.
 
-El modelo se creo para la competicion White Circle Halo y su relevancia es fundamentalmente de investigacion: explora si reutilizar capas en inferencia (aumentando el numero de pasos de capa de 36 a 59 por token) mejora el razonamiento en programacion competitiva sin incrementar el numero de parametros. Los resultados publicados por el autor no permiten confirmar esa hipotesis, ya que no se ejecuto un control con el mismo entrenamiento sin bucle.
+La innovacion principal es el esquema de bucle "Ralston", que combina dos evaluaciones de cada capa con escalas por canal (`a0`, `a1`) entrenadas mediante LoRA (rango 32, alpha 64) e integradas en los pesos finales. El modelo requiere codigo de inferencia especifico: la arquitectura `Qwen3RalstonForCausalLM` no es reconocida por Transformers ni vLLM estandar, y debe servirse con el plugin de vLLM incluido en el repositorio de la competicion.
 
-Con 8.190.735.360 parametros y un contexto de servicio de 32.768 tokens, requiere codigo de inferencia especifico (plugin de vLLM) porque la arquitectura `Qwen3RalstonForCausalLM` no es reconocida por Transformers ni por vLLM estandar. La licencia es la NVIDIA Open Model License.
+Su relevancia es acotada: es un experimento de investigacion con 55 descargas y sin evaluacion completa, cuyo propio autor advierte que no existe control sin bucle y que los resultados en benchmarks son muy limitados. Resulta util como referencia tecnica para quien investigue transformers con pesos compartidos entre capas, no como modelo de produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con bucle selectivo de capas (Qwen3RalstonForCausalLM); 36 capas, 23 de ellas ejecutadas dos veces por token |
+| Arquitectura | Transformer decoder con capas en bucle (looped transformer), clase `Qwen3RalstonForCausalLM`; 36 capas, de las cuales 23 (1-2, 5, 7-14, 23-34) se ejecutan dos veces por token |
 | Parametros totales | 8.190.735.360 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32.768 tokens (configuracion de servicio indicada por el autor) |
-| Tipos de cuantizacion | no disponible (solo pesos safetensors en el repo) |
-| Idiomas soportados | ingles (en) |
-| Licencia | NVIDIA Open Model License |
-| Formato de pesos | safetensors (repo de 16,4 GB) |
+| Longitud de contexto | 32.768 tokens (configuracion de servicio recomendada con `--max-model-len 32768`) |
+| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors en precision completa; el repo ocupa 16,4 GB) |
+| Idiomas soportados | ingles (`en`) |
+| Licencia | NVIDIA Open Model License (`license: other`) |
+| Formato de pesos | safetensors, mas el fichero auxiliar `ralston_alphas.safetensors` con las escalas por canal |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only derivado de Qwen3 con una modificacion estructural: 23 de las 36 capas (indices 1-2, 5, 7-14 y 23-34) se aplican dos veces por token sobre los mismos pesos. Para cada capa en bucle L, la actualizacion sigue un esquema de dos etapas tipo Runge-Kutta: k1 = a0 * (L(x) - x); z = x + 2/3 k1; k2 = a1 * (L(z) - z); x <- x + 1/4 k1 + 3/4 k2. Los coeficientes a0 y a1 son escalas por canal entrenadas junto con un adaptador LoRA (rango 32, alpha 64) que se fusiona en los pesos; las escalas se guardan aparte en `ralston_alphas.safetensors`. El resultado son 59 pasos de capa por token en lugar de 36.
+El modelo parte de `nvidia/Nemotron-Cascade-8B-Intermediate-ckpts` y modifica su grafo de ejecucion para que 23 de las 36 capas del decodificador se apliquen dos veces por token sobre los mismos pesos. Para una capa en bucle `L`, la actualizacion es: `k1 = a0 * (L(x) - x)`, `z = x + 2/3 k1`, `k2 = a1 * (L(z) - z)`, y finalmente `x <- x + 1/4 k1 + 3/4 k2`. Las escalas por canal `a0` y `a1` se entrenaron con un adaptador LoRA de rango 32 y alpha 64, que posteriormente se fusiono en los pesos del modelo y se exporta aparte en `ralston_alphas.safetensors`. El resultado son 59 pasadas de capa por token frente a las 36 del modelo base.
 
-El entrenamiento consistio en SFT estilo Halo: 150 pasos, 262.000 tokens por paso, tasa de aprendizaje 2e-5, sobre 4 GPU RTX A6000, con perdida media final de entrenamiento de 0,7675. El dataset es `ItsMaxNorm/cascade-loop-code-sft-150m` y, segun la model card, los datos de entrenamiento incluyen `nvidia/OpenCodeReasoning-2` (CC-BY-4.0). El modelo base es `nvidia/Nemotron-Cascade-8B-Intermediate-ckpts`. No se documenta uso de RLHF ni DPO en esta variante.
+El entrenamiento consistio en un SFT tipo Halo de 150 pasos, con 262.000 tokens por paso y tasa de aprendizaje 2e-5, ejecutado sobre 4 GPU RTX A6000. La perdida media final de entrenamiento fue 0,7675. El dataset utilizado es `ItsMaxNorm/cascade-loop-code-sft-150m` y los datos de entrenamiento incluyen `nvidia/OpenCodeReasoning-2` (CC-BY-4.0). No se documenta ninguna fase de RLHF o DPO adicional.
 
 ## Capacidades
 
-- Generacion de texto y codigo, orientada a programacion competitiva (Codeforces, LiveCodeBench).
-- Razonamiento multi-paso sobre problemas de algoritmia, con contexto de hasta 32.768 tokens en el servicio recomendado.
-- Generacion de soluciones de codigo en formato de respuesta directa (no sigue el formato de tool-call de Halo).
-- Capacidades conversacionales basicas segun el pipeline declarado (text-generation, conversational).
-- No se documentan capacidades de vision, audio ni modo "thinking" explicito.
-- Soporte multilingue limitado al ingles.
-- No se documenta soporte de function calling ni de agentes.
+- Generacion de texto y codigo en ingles, con enfasis en programacion competitiva (Codeforces, LiveCodeBench, ICPC-Eval).
+- Razonamiento de un solo paso orientado a resolver problemas de algoritmos y matematicas de competicion.
+- Generacion conversacional segun el pipeline declarado (`text-generation`, `conversational`).
+- Capacidad de bucle de capas: ejecuta 59 pasadas de capa por token, lo que incrementa el computo efectivo por token sin aumentar el numero de parametros.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta modo thinking, vision ni audio.
+- Multilingue: solo ingles.
 
 ## Casos de uso
 
-- Investigacion sobre looped transformers: permite reproducir y analizar el efecto de reutilizar capas en inferencia comparando contra el checkpoint base, aunque el autor advierte que no ejecuto el control sin bucle.
-- Evaluacion de tecnicas de postentrenamiento ligero: el esquema LoRA fusionado con escalas por canal sirve como referencia para experimentos de adaptacion de subconjuntos de capas.
-- Generacion de soluciones a problemas de algoritmia en entornos de investigacion: el modelo produce soluciones completas a problemas tipo Codeforces o AtCoder, util para estudiar tasas de resolucion con una sola muestra.
-- Baseline academico en programacion competitiva: sus resultados publicados (13,8% en Codeforces con 203 problemas, 20,5% en LiveCodeBench v6 con 112 problemas de 2025) sirven como punto de comparacion para variantes con bucle.
-- Pruebas de integracion de plugins de vLLM: el plugin de la competicion Halo permite validar el soporte de arquitecturas personalizadas en pipelines de servicio.
-- Estudio de eficiencia computacional: con 59 pasos de capa por token frente a 36, es util para medir el coste real de los bucles de capa en latencia y throughput.
+- Investigacion sobre transformers con pesos compartidos entre capas: el modelo sirve como implementacion de referencia del esquema de bucle Ralston, con codigo de plugin vLLM disponible en el repositorio `MAXNORM8650/halo`, para reproducir y comparar el efecto del bucle frente al modelo base sin bucle.
+- Experimentos academicos de eficiencia de parametros: permite estudiar si reutilizar pesos en 23 de 36 capas mantiene la calidad de generacion de codigo con el mismo presupuesto de memoria, cargando 8,19 mil millones de parametros en lugar de un modelo mas grande.
+- Generacion de soluciones de programacion competitiva en entornos de evaluacion offline: con contexto de 32K tokens y el plugin de vLLM, puede generar soluciones a problemas de Codeforces o AtCoder para analisis comparativo de metodologias de post-entrenamiento.
+- Banco de pruebas para pipelines de inferencia con arquitecturas no estandar: util para validar integraciones de plugins vLLM personalizados antes de desplegar arquitecturas propietarias en produccion.
+- Estudio de tecnicas de fusion de LoRA en pesos base: el modelo documenta el flujo completo de entrenar escalas por canal con LoRA (r 32, alpha 64) y fusionarlas, replicable en otros ajustes finos.
+- Referencia negativa para evaluacion de formatos de tool calling: el autor senala que el modelo no sigue el formato de tool-call de Halo, por lo que sirve para estudiar el impacto de formatos de salida en benchmarks de codigo.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Puntuacion del modelo (formato Halo) | Primera solucion escrita | Notas |
-|---|---|---|---|
-| Codeforces, 203 problemas | 0,0% | 13,8% (28 resueltos) | La puntuacion Halo solo cuenta envios en su formato de tool-call, que este modelo no sigue |
-| LiveCodeBench v6, 112 problemas de 2025 | 0,0% | 20,5% (23 resueltos) | Problemas de AtCoder y Codeforces de 2025, contexto de 32K, 1 muestra |
+Los resultados publicados por el autor son de una unica ejecucion, con 1 muestra por problema, contexto de 32K y problemas de 2025 de AtCoder y Codeforces. La columna "Halo's score" cuenta solo envios en el formato de tool-call de Halo, que este modelo no sigue; la segunda columna califica la primera solucion escrita con los tests de Halo.
 
-El autor indica que NVIDIA reporta 71,5 en LiveCodeBench v6 para el checkpoint base, pero advierte que las condiciones no son comparables (ventana de 64K de salida, temperatura 0,6, media de 8 muestras, problemas de 08/24 a 05/25). La ejecucion del modelo base en las mismas condiciones que este experimento estaba en curso en el momento de publicar la model card.
+| Benchmark | Halo's score | Primera solucion escrita |
+|---|---|---|
+| Codeforces, 203 problemas | 0,0 % | 13,8 % (28 resueltos) |
+| LiveCodeBench v6, 112 problemas de 2025 | 0,0 % | 20,5 % (23 resueltos) |
+| ICPC-Eval, 106 problemas | 0,0 % | 2,8 % (3 resueltos) |
+
+NVIDIA reporta 71,5 en LiveCodeBench v6 para el checkpoint base `Nemotron-Cascade-8B-Intermediate-ckpts`, pero con condiciones no comparables: problemas de 08/24 a 05/25, hasta 64K tokens de salida, temperatura 0,6 y media de 8 muestras. El autor indica que la ejecucion del modelo base con su propio protocolo estaba en curso en el momento de publicar.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision nativa (bf16/fp16): aproximadamente 16,4 GB solo para pesos, mas memoria para KV cache y activaciones; en la practica se necesitan del orden de 20-24 GB para contexto moderado.
-- GPU recomendadas: el autor entreno en 4x RTX A6000 (48 GB); para servicio con contexto de 32K son adecuadas A100 40/80 GB, H100 o L40S.
-- GPU de consumo: cabe en RTX 4090 (24 GB) en bf16 con contexto limitado, y en GPUs de 16 GB solo si se dispone de una ruta de cuantizacion (no publicada en el repo).
-- Despliegue: requiere el plugin de vLLM de la competicion (`competition/cascade-loop/plugin`) con `PYTHONPATH` configurado; Transformers y vLLM estandar no reconocen la arquitectura. No hay soporte documentado para llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; el incremento a 59 pasos de capa por token frente a 36 implica un coste de computo sustancialmente mayor que un transformer de 36 capas equivalente.
+- VRAM estimada para inferencia: aproximadamente 16,4 GB en safetensors de precision completa (tamano del repo), mas el fichero `ralston_alphas.safetensors` y la sobrecarga de KV cache para 32K tokens de contexto. No se publican cifras de cuantizacion.
+- GPU recomendadas: el entrenamiento se realizo en 4x RTX A6000 (48 GB cada una). Para inferencia en precision completa, se necesita una GPU con al menos 24 GB de VRAM, como RTX 3090, RTX 4090, A6000 o superiores; A100 y H100 son adecuadas para mayor contexto o lotes.
+- Cabe en GPU consumer: si, en RTX 3090 o RTX 4090 de 24 GB con contexto reducido; la ventana de 32K puede requerir mas memoria por la KV cache.
+- Opciones de despliegue: exclusivamente vLLM con el plugin de la competicion (`PYTHONPATH=competition/cascade-loop/plugin vllm serve <directorio> --max-model-len 32768`). Transformers estandar, llama.cpp, Ollama y TGI no reconocen la arquitectura `Qwen3RalstonForCausalLM`.
+- Latencia y throughput: no disponibles. El modelo ejecuta 59 pasadas de capa por token frente a 36 del base, lo que implica un coste computacional aproximadamente 1,64 veces mayor por token.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Benchmark destacado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Nemotron-Cascade-8B-CodeRL-Ralston-Loop | 8,19B | 32K | NVIDIA Open Model License | Hugging Face, requiere plugin vLLM | 59 pasos de capa por token; 13,8% en Codeforces (primera solucion) |
-| nvidia/Nemotron-Cascade-8B-Intermediate-ckpts (base) | 8,19B (no confirmado) | no disponible | NVIDIA Open Model License | Hugging Face | NVIDIA reporta 71,5 en LiveCodeBench v6 con 64K de salida y 8 muestras |
-| Qwen3-8B (familia de origen) | 8,2B (aproximado) | no disponible en la informacion | no disponible en la informacion | Hugging Face | Arquitectura base sobre la que se construye el modelo |
+| Nemotron-Cascade-8B-CodeRL-Ralston-Loop | 8,19 B | 32K | LiveCodeBench v6: 20,5 % (protocolo propio, 1 muestra) | NVIDIA Open Model License | Hugging Face, requiere plugin vLLM |
+| nvidia/Nemotron-Cascade-8B-Intermediate-ckpts (base) | 8,19 B | no disponible en la informacion | LiveCodeBench v6: 71,5 (protocolo NVIDIA, 8 muestras) | NVIDIA Open Model License | Hugging Face, Transformers/vLLM estandar |
+| Modelos Qwen3 de ~8B | no disponible en la informacion | no disponible en la informacion | no disponible | no disponible | no disponible |
+
+La comparacion directa con el base no es valida segun el propio autor, porque los protocolos de evaluacion difieren en ventana de contexto, numero de muestras, temperatura y conjunto de problemas. No se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se ejecuto un control con el mismo entrenamiento y sin bucle, por lo que cualquier diferencia respecto al base no puede atribuirse al mecanismo de loop.
-- El modelo no sigue el formato de tool-call de Halo, lo que produce 0,0% en la metrica principal de la competicion; los resultados utiles son solo los de la columna de primera solucion escrita.
-- Solo se evaluo programacion competitiva; no hay datos sobre otras tareas de codigo, razonamiento general o matematicas.
-- El contexto de servicio recomendado es de 32K, inferior a los 64K de salida usados en la evaluacion de referencia de NVIDIA, lo que impide comparaciones directas.
-- Idiomas: solo ingles; no se documenta soporte de castellano ni de otros idiomas.
-- Riesgo de alucinacion y de soluciones incorrectas no caracterizado: no se publican tasas de error fuera de los benchmarks citados.
-- La licencia NVIDIA Open Model License impone condiciones de uso comercial que deben revisarse antes de produccion; los datos de entrenamiento incluyen material CC-BY-4.0 (OpenCodeReasoning-2).
-- La arquitectura personalizada exige codigo de inferencia especifico; desplegarlo con herramientas estandar fallara.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: no hay validacion independiente de la comunidad.
+- No existe un control entrenado con el mismo SFT pero sin bucle, por lo que cualquier diferencia frente al modelo base no puede atribuirse al esquema Ralston.
+- El modelo no sigue el formato de tool-call de Halo, lo que produce un 0,0 % en la metrica principal de la competicion; solo se evaluo la primera solucion escrita.
+- Evaluacion muy limitada: solo programacion competitiva, una unica ejecucion, 1 muestra por problema y contexto de 32K.
+- Requiere codigo de inferencia especifico (plugin vLLM); no funciona en Transformers estandar ni en motores como llama.cpp, Ollama o TGI.
+- Coste computacional elevado: 59 pasadas de capa por token en lugar de 36, con el consiguiente impacto en latencia y throughput.
+- Solo soporta ingles.
+- Riesgo de alucinacion en generacion de codigo no cuantificado; no hay evaluacion de robustez ni de seguridad.
+- Restricciones de licencia: NVIDIA Open Model License, con terminos adicionales respecto a licencias permisivas; revisar condiciones para uso comercial. Los datos de entrenamiento incluyen `nvidia/OpenCodeReasoning-2` bajo CC-BY-4.0.
+- Modelo experimental con 55 descargas y 0 likes; sin mantenimiento documentado ni soporte del autor.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ItsMaxNorm/Nemotron-Cascade-8B-CodeRL-Ralston-Loop
+- Hugging Face: https://huggingface.co/ItsMaxNorm/Nemotron-Cascade-8B-CodeRL-Ralston-Loop
 - Modelo base: https://huggingface.co/nvidia/Nemotron-Cascade-8B-Intermediate-ckpts
-- Codigo de la competicion y plugin de vLLM: https://github.com/MAXNORM8650/halo
 - Dataset de SFT: https://huggingface.co/datasets/ItsMaxNorm/cascade-loop-code-sft-150m
+- Codigo de la competicion y plugin vLLM: https://github.com/MAXNORM8650/halo
 - Licencia NVIDIA Open Model License: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/
-- Dataset OpenCodeReasoning-2: https://huggingface.co/datasets/nvidia/OpenCodeReasoning-2

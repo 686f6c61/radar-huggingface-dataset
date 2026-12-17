@@ -62,7 +62,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 849,
+  "downloads_30d": 979,
   "trending_score": 0,
   "parameters": 4022468096,
   "parameters_human": "4.02B",
@@ -82,6 +82,25 @@
   "removal_pattern": null,
   "renamed_to": "anjomj/Kimi-3.1-Edge-4B-Distill-GGUF",
   "renamed_at": "2026-12-15T10:43:42.749Z",
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Math Reasoning (GSM8K Held-Out Slice)",
+      "dataset": "Kimi-K3.1 GSM8K Held-Out Slice (10 items)",
+      "metric": "Accuracy (%)",
+      "value": 90
+    },
+    {
+      "task": "Math Reasoning (GSM8K Held-Out Slice)",
+      "dataset": "Kimi-K3.1 GSM8K Held-Out Slice (10 items)",
+      "metric": "<think> Tag Compliance (%)",
+      "value": 100
+    },
+    {
+      "task": "Distillation Validation Split (290 traces)",
+      "dataset": "Curated Kimi-K3.1 + Kimi-K3 Validation Split",
+      "metric": "Eval Mean Token Accuracy (%)",
+      "value": 85.68
+    }
+  ],
   "sources": []
 }

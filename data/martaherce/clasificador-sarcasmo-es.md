@@ -2,96 +2,108 @@
 
 ## Resumen
 
-clasificador-sarcasmo-es es un modelo de clasificación de texto en español obtenido mediante fine-tuning del discriminador ELECTRA `mrm8488/electricidad-base-discriminator` sobre un conjunto de datos no especificado en la model card. El autor, identificado en Hugging Face como martaherce, lo publica como un clasificador binario orientado a la detección de sarcasmo, según indica el propio nombre del repositorio. El modelo se distribuye en formato safetensors con la librería transformers y es compatible con endpoints de inferencia.
+`martaherce/clasificador-sarcasmo-es` es un modelo de clasificación de texto en español desarrollado por la autora Marta Herce como parte de una práctica académica del Máster en Procesamiento del Lenguaje y Aplicaciones de la Inteligencia Artificial a la Lingüística de la Universidad de La Rioja. Se trata de un fine-tuning del modelo preentrenado en español Electricidad (`mrm8488/electricidad-base-discriminator`), de arquitectura ELECTRA, que resuelve una tarea de clasificación binaria: determinar si un texto en español contiene sarcasmo (`SARCASTICO`, etiqueta 1) o no (`NO_SARCASTICO`, etiqueta 0).
 
-Se trata de un modelo encoder de 109.852.418 parámetros (aproximadamente 110 millones), lo que lo sitúa en la gama base de ELECTRA. Esta escala permite ejecutarlo en hardware modesto, incluso en CPU, con latencias bajas para tareas de clasificación de secuencias cortas. El repositorio ocupa 0,4 GB, coherente con pesos en precisión completa o media.
+El modelo parte de una base ELECTRA de aproximadamente 110 millones de parámetros y se ha ajustado sobre una muestra estratificada de 1500 ejemplos de entrenamiento y 500 de validación extraídos del dataset `Ernesto-1997/Sarcastic_spanish_dataset` (19 096 ejemplos originales). La motivación declarada por la autora es la dificultad observada en clasificadores de reseñas cinematográficas para interpretar comentarios irónicos, un problema recurrente en análisis de sentimiento.
 
-La relevancia del modelo es limitada por su estado de publicación: la model card está generada automáticamente por el Trainer y no documenta el dataset de entrenamiento, los idiomas soportados, la licencia ni los usos previstos. Aun así, el modelo reporta una accuracy de 0,82 y un F1 de 0,7783 en validación tras una única época de entrenamiento, lo que sugiere un rendimiento razonable para una tarea de clasificación binaria de sarcasmo, aunque sin contexto sobre la composición ni el tamaño del conjunto de evaluación.
+Su relevancia es limitada pero ilustrativa: demuestra que un fine-tuning ligero sobre ELECTRA en español puede separar sarcasmo de texto literal con una accuracy del 82 % en validación, superando en 21,2 puntos porcentuales a la línea base mayoritaria (60,8 %). Es un modelo experimental y académico, no un sistema listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ELECTRA (encoder transformer con discriminador de tokens) |
+| Arquitectura | ELECTRA (transformer encoder, discriminador) |
 | Parametros totales | 109.852.418 |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos safetensors; admite cuantizacion dinamica via PyTorch/ONNX, no documentada por el autor) |
-| Idiomas soportados | no disponible (el nombre del modelo sugiere espanol; no declarado en la model card) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | espanol (campo `language: es` en la model card) |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
+| Modelo base | mrm8488/electricidad-base-discriminator |
+| Tarea | Clasificacion binaria de texto (text-classification) |
+| Etiquetas | 0 = NO_SARCASTICO, 1 = SARCASTICO |
+| Tamano del repositorio | 0,4 GB |
+| Libreria | transformers |
+| Descargas | 28 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `mrm8488/electricidad-base-discriminator`, un ELECTRA base entrenado en español. ELECTRA es una arquitectura de tipo encoder transformer en la que un discriminador se entrena para distinguir tokens originales de tokens sustituidos por un generador, lo que produce representaciones eficientes para tareas de comprensión. Sobre esta base se aplica un fine-tuning de clasificación de secuencias, presumiblemente con una cabeza de clasificación binaria para sarcasmo, aunque la model card no detalla la configuración de la cabeza ni el número de etiquetas.
+El modelo es un fine-tuning de ELECTRA, un transformer encoder con entrenamiento de tipo discriminador (deteccion de tokens reemplazados), sobre `mrm8488/electricidad-base-discriminator`, un checkpoint preentrenado en espanol. La cabeza de clasificacion produce dos logits correspondientes a las etiquetas `NO_SARCASTICO` y `SARCASTICO`.
 
-Los hiperparámetros de entrenamiento documentados son: learning rate 5e-05, batch size de 8 tanto en entrenamiento como en evaluación, semilla 42, optimizador AdamW con betas (0,9; 0,999) y epsilon 1e-08, scheduler lineal y una única época. El entrenamiento se realizó con Transformers 5.24.1, PyTorch 2.14.1+cpu, Datasets 5.0.1 y Tokenizers 0.23.3. No se especifica el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de aumento de datos o balanceo de clases. Tampoco se indica el uso de RLHF, DPO ni ninguna innovación técnica adicional más allá del fine-tuning estándar.
+El entrenamiento se realizo en Google Colab sobre CPU con la libreria Transformers, partiendo del dataset `Ernesto-1997/Sarcastic_spanish_dataset`. Tras eliminar duplicados en validacion y un texto compartido entre entrenamiento y validacion, se selecciono una muestra estratificada de 1500 ejemplos de entrenamiento (900 no sarcasticos, 600 sarcasticos) y 500 de validacion (304 no sarcasticos, 196 sarcasticos). Los hiperparametros fueron: tasa de aprendizaje 5e-05, batch size 8 en entrenamiento y evaluacion, optimizador AdamW Torch con betas (0.9, 0.999) y epsilon 1e-08, planificador lineal, semilla 42 y una unica epoca. El entrenamiento completo duro aproximadamente 12 minutos y 24 segundos, con una perdida media de entrenamiento de 0,5575. No se aplicaron tecnicas de RLHF, DPO ni decodificacion especulativa; es un ajuste supervisado clasico.
 
 ## Capacidades
 
-- Clasificación de texto: el modelo está diseñado para asignar una etiqueta a una secuencia de entrada, presumiblemente binaria (sarcasmo / no sarcasmo), aunque la model card no lo confirma.
-- Detección de sarcasmo en español: el nombre del repositorio y el modelo base apuntan a esta tarea, sin documentación adicional.
-- Inferencia por lotes: al ser un encoder de 110 M de parámetros, admite procesamiento por lotes con throughput alto en GPU y aceptable en CPU.
-- Compatibilidad con la pipeline `text-classification` de transformers y con endpoints de Hugging Face.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo thinking.
-- Capacidades multilingües: no declaradas; el modelo base es de español, pero no hay confirmación de cobertura más allá de ese idioma.
+- Clasificacion binaria de texto en espanol: devuelve la probabilidad de que un texto sea sarcastico o no.
+- Deteccion de sarcasmo en textos cortos y medios, orientada a comentarios y resenas.
+- Salida compatible con el pipeline `text-classification` de Hugging Face (`endpoints_compatible`).
+- Uso mediante `AutoModelForSequenceClassification` y `AutoTokenizer` de Transformers.
+- No dispone de generacion de texto, razonamiento multi-paso, tool calling, function calling, agentes, vision, audio ni modo de pensamiento.
+- Capacidad multilingue limitada al espanol; no hay evidencia de soporte para otros idiomas.
+- No hay etiquetas think ni modos de razonamiento extendido.
 
 ## Casos de uso
 
-- Moderación de comunidades en línea: el modelo puede clasificar comentarios y detectar mensajes sarcásticos que podrían interpretarse como hostiles o ambiguos, ayudando a priorizar revisiones humanas en foros y redes.
-- Análisis de opinión en redes sociales: integrado en un pipeline de extracción de reseñas y tuits, permite separar opiniones literales de comentarios irónicos antes de agregar sentimiento, mejorando la precisión del análisis posterior.
-- Enriquecimiento de datasets de NLP: etiquetar corpus en español con una marca de sarcasmo para entrenar modelos generativos o de análisis de sentimiento más robustos.
-- Filtrado previo en sistemas de atención al cliente: detectar mensajes irónicos de usuarios para derivarlos a agentes humanos o a respuestas específicas, reduciendo malentendidos en chatbots.
-- Investigación lingüística: estudiar la distribución de sarcasmo en corpus de español y comparar con anotaciones humanas, dado el bajo coste computacional del modelo.
-- Componente en pipelines de moderación de contenido generado por usuarios: como clasificador ligero que se ejecuta en CPU junto a otros filtros, permite un triaje rápido antes de modelos más costosos.
-- Detección de ironía en reseñas de productos: separar reseñas genuinas de reseñas sarcásticas para sistemas de recomendación y reputación.
+- Moderacion de comentarios en comunidades online: el modelo puede prefiltrar comentarios potencialmente ironicos o sarcasticos en foros y redes sociales en espanol, marcandolos para revision humana antes de aplicar reglas de moderacion.
+- Analisis de sentimiento en resenas de productos o cine: permite separar resenas literales de resenas ironicas que, de otro modo, invertirian la polaridad del sentimiento detectado por un clasificador estandar.
+- Enriquecimiento de datasets de opinion: util para etiquetar automaticamente grandes volumenes de texto en espanol con una senal adicional de sarcasmo antes de entrenar modelos de analisis de sentimiento.
+- Sistemas de atencion al cliente: como filtro previo para detectar clientes que expresan frustracion de forma ironica, permitiendo escalar la conversacion a un agente humano con contexto adicional.
+- Investigacion linguistica: como herramienta de anotacion asistida en estudios sobre pragmatica, ironia y sarcasmo en corpus en espanol.
+- Deteccion de discurso toxico encubierto: el sarcasmo suele acompanar ataques indirectos; el clasificador puede servir como senal auxiliar en pipelines de moderacion junto a modelos de toxicidad.
+- Prototipado academico: base para experimentos de fine-tuning adicional con datasets mas grandes o para comparar arquitecturas en tareas de pragmatica computacional.
 
 ## Benchmarks y rendimiento
 
-La model card declara un único resultado de validación durante el entrenamiento, no un benchmark estandarizado:
+Los unicos resultados publicados corresponden al conjunto de validacion de 500 ejemplos de la muestra utilizada:
 
 | Metrica | Valor |
 |---|---|
+| Accuracy (validacion) | 0,8200 |
+| F1 (clase sarcastico) | 0,7783 |
 | Validation loss | 0,4131 |
-| Accuracy | 0,82 |
-| F1 | 0,7783 |
-| Epoca | 1,0 |
-| Step | 188 |
+| Perdida media de entrenamiento | 0,5575 |
+| Linea base mayoritaria (accuracy) | 0,6080 |
 
-No se han publicado resultados de benchmarks en la informacion disponible (MMLU, HumanEval, GSM8K u otros). El model-index del repositorio está vacío.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) ni evaluacion sobre un conjunto de test independiente en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,4-0,5 GB en fp32 (110 M de parámetros), y alrededor de 0,2-0,3 GB en fp16 o int8.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; RTX 3060, RTX 4090, A100 y H100 son sobredimensionadas para este modelo. Funciona correctamente en CPU.
-- Cabe en cualquier GPU consumer, incluida una GTX 1650 o una iGPU con suficiente memoria compartida; también en Raspberry Pi para inferencia por lotes pequeños.
-- Opciones de despliegue: pipeline de transformers, Hugging Face Inference Endpoints (el tag `endpoints_compatible` lo indica), ONNX Runtime, TorchScript y servidores de inferencia ligeros. No se documenta compatibilidad con vLLM, llama.cpp ni Ollama, que están orientados a modelos generativos.
-- Latencia y throughput estimados: no disponibles en la información proporcionada. Para un encoder de 110 M, se espera latencia de milisegundos por secuencia en GPU y decenas de milisegundos en CPU, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia en fp32: aproximadamente 0,45 GB solo para pesos (110 M de parametros x 4 bytes), mas overhead de activaciones y tokenizador; en la practica, menos de 1 GB para batch pequeno.
+- VRAM estimada en fp16/bf16: aproximadamente 0,22 GB de pesos, con overhead total por debajo de 0,5 GB.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente, incluidas GTX 1060 6 GB, RTX 3060, RTX 4090; tambien funciona en CPU, como demuestra el propio entrenamiento realizado en CPU en Google Colab.
+- Cabe holgadamente en GPU consumer y en entornos sin GPU.
+- Opciones de despliegue: pipeline `text-classification` de Transformers, `AutoModelForSequenceClassification`, servidores de inferencia compatibles con Transformers (por ejemplo, TGI o endpoints de Hugging Face), y exportacion a ONNX si se requiere. No se ha publicado soporte GGUF ni Ollama.
+- Latencia y throughput: no disponibles en la informacion proporcionada; al tratarse de un modelo ELECTRA base de 110 M de parametros, la inferencia es rapida en CPU y muy rapida en GPU, pero no hay cifras medidas publicadas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| martaherce/clasificador-sarcasmo-es | 109,8 M | no disponible | Clasificacion de sarcasmo (es) | no disponible | Hugging Face |
-| mrm8488/electricidad-base-discriminator | ~110 M | 512 tokens (tipico en ELECTRA base) | Modelo base ELECTRA (es) | no disponible en esta ficha | Hugging Face |
-| BETO (dccuchile/bert-base-spanish-wwm-cased) | ~110 M | 512 tokens | Modelo base BERT (es) | MIT (segun su repositorio) | Hugging Face |
+| martaherce/clasificador-sarcasmo-es | 109,85 M | no disponible | Clasificacion de sarcasmo en espanol | no disponible | Hugging Face, 28 descargas |
+| mrm8488/electricidad-base-discriminator | ~110 M | no disponible | Modelo base preentrenado en espanol | no disponible | Hugging Face |
+| BETO (dccuchile/bert-base-spanish-wwm-cased) | ~110 M | 512 tokens | Modelo base BERT en espanol | no disponible | Hugging Face |
+| RoBERTa-base-bne (Plan TL) | ~125 M | 512 tokens | Modelo base en espanol | no disponible | Hugging Face |
 
-La comparación con BETO es pertinente por tamaño y dominio lingüístico, aunque BETO es un modelo base sin fine-tuning para sarcasmo. No se dispone de otros clasificadores de sarcasmo en español comparables documentados en la información proporcionada.
+La comparativa directa con otros clasificadores especificos de sarcasmo en espanol no esta disponible en la informacion proporcionada. Frente a los modelos base, este checkpoint aporta una cabeza de clasificacion especifica para sarcasmo, pero con un entrenamiento mucho mas limitado (una epoca, 1500 ejemplos) que otros fine-tunings publicados.
 
 ## Limitaciones y advertencias
 
-- La model card está generada automáticamente y no documenta el dataset de entrenamiento, el número de ejemplos, el balance de clases ni el proceso de anotación, lo que impide evaluar la validez del accuracy reportado.
-- No se declara la licencia, por lo que el uso comercial es incierto y requiere contactar con el autor antes de integrarlo en producción.
-- No se especifican los idiomas soportados; aunque el nombre y el modelo base sugieren español, no hay confirmación oficial.
-- Riesgo de alucinación no aplica en sentido generativo, pero sí de falsos positivos y negativos en la clasificación, especialmente en textos con ironía sutil, dependiente del dominio o con jerga regional.
-- Sesgos potenciales derivados del corpus de entrenamiento no documentado: posible sobrerrepresentación de ciertos registros (redes sociales, tuits) y sesgos demográficos o culturales del español peninsular frente a variantes latinoamericanas.
-- Con 0 descargas y 0 likes, el modelo no tiene validación externa ni reportes de la comunidad; su robustez fuera del conjunto de validación es desconocida.
-- Solo se entrenó una época con batch size 8, lo que puede indicar un ajuste limitado o un dataset pequeño; el F1 de 0,7783 sugiere margen de mejora.
-- No hay información sobre el tokenizador, la longitud máxima de secuencia efectiva ni el preprocesamiento aplicado, lo que puede provocar truncamientos inesperados en textos largos.
+- Entrenado sobre una muestra reducida: 1500 ejemplos de entrenamiento y 500 de validacion, frente a los 19 096 originales del dataset; la autora reconoce que usar el dataset completo podria mejorar el rendimiento.
+- Entrenamiento de una sola epoca, lo que limita la convergencia del modelo.
+- Sin evaluacion sobre un conjunto de test independiente: los resultados de 82 % de accuracy y 77,83 % de F1 corresponden solo a validacion y no garantizan generalizacion a otros dominios o registros.
+- La deteccion de sarcasmo depende fuertemente del contexto conversacional, la relacion entre interlocutores y la entonacion, informacion que el modelo no recibe; esto provoca falsos positivos y falsos negativos sistematicos en textos ambiguos.
+- Sesgos conocidos: no se han publicado analisis de sesgos; el dataset de origen puede estar sesgado hacia ciertos dominios (comentarios y resenas), lo que limitaria su rendimiento en otros generos textuales.
+- Riesgo de alucinacion: no aplica en sentido generativo, pero si existe riesgo de clasificaciones erroneas confiadas (falsos positivos de sarcasmo) en textos literales con marcas ironicas.
+- Licencia no disponible: no se especifica la licencia del modelo, por lo que no se puede confirmar el uso comercial; debe consultarse con la autora antes de cualquier despliegue en produccion.
+- Modelo de caracter academico y experimental segun la propia model card; no se recomienda su uso en produccion sin validacion adicional.
+- Soporte limitado al espanol; no hay evidencia de funcionamiento en otros idiomas.
+- Longitud de contexto no especificada; al derivar de ELECTRA, es previsible que herede la ventana estandar del modelo base, pero no esta documentado en la ficha.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/martaherce/clasificador-sarcasmo-es
-- Modelo base: https://huggingface.co/mrm8488/electricidad-base-discriminator
-- Paper de ELECTRA: https://arxiv.org/abs/2003.10555
-- Documentación de transformers para text-classification: https://huggingface.co/docs/transformers/tasks/sequence_classification
+- Modelo base Electricidad: https://huggingface.co/mrm8488/electricidad-base-discriminator
+- Dataset de entrenamiento: https://huggingface.co/datasets/Ernesto-1997/Sarcastic_spanish_dataset
+- Universidad de La Rioja (contexto academico): https://www.unirioja.es/

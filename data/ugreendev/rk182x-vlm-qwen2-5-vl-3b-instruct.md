@@ -2,93 +2,96 @@
 
 ## Resumen
 
-RK182X-VLM-Qwen2.5-VL-3B-Instruct es una conversión a formato RKNN del modelo multimodal Qwen2.5-VL-3B-Instruct, publicada por UGREENDEV para su ejecución sobre la NPU Rockchip RK1828. No se trata de un modelo entrenado desde cero, sino de una versión cuantizada y empaquetada del VLM de 3B parámetros de Alibaba Qwen, adaptada al runtime RKNN v1.1.0 y etiquetada con el chip RK182X. El repositorio incluye dos configuraciones de despliegue diferenciadas por resolución de visión, cuantización y longitud de contexto.
+RK182X-VLM-Qwen2.5-VL-3B-Instruct es una conversion a formato RKNN del modelo multimodal Qwen/Qwen2.5-VL-3B-Instruct, publicada por UGREENDEV. El objetivo no es ofrecer una nueva arquitectura, sino un paquete listo para ejecutar inferencia de vision-lenguaje sobre el NPU Rockchip RK1828, con cuantizacion w4a16 en la torre de vision y en el LLM, y con dos perfiles de contexto y KVCache.
 
-El modelo resuelve el problema de llevar inferencia visión-lenguaje a hardware embebido de bajo consumo basado en NPU Rockchip, algo que los pesos originales en safetensors no permiten directamente. La conversión aplica cuantización w4a16 tanto a la torre de visión como al LLM, con resolución de imagen fija de 392x392 y 8 núcleos NPU asignados a cada componente. La variante principal ofrece 15.360 tokens de contexto con KVCache en fp16, mientras que la variante de contexto extendido llega a 36.864 tokens con KVCache en int4.
+El repositorio incluye dos configuraciones: una con contexto de 15.360 tokens y KVCache en fp16, y otra con contexto de 36.864 tokens y KVCache en int4. Ambas emplean 8 nucleos NPU para la parte de vision y 8 para el LLM, y fijan la resolucion de entrada de imagen en 392x392. El runtime RKNN requerido es v1.1.0.
 
-Es relevante para desarrolladores que trabajan en dispositivos edge con aceleradores Rockchip, ya que proporciona artefactos listos para desplegar con verificación SHA-256 y descarga reproducible desde Hugging Face y ModelScope. El repo ocupa 3,1 GB y se distribuye bajo licencia Apache 2.0 heredada del modelo base.
+Su relevancia es practica: permite desplegar un VLM de 3B parametros sobre hardware Rockchip de borde (RK1828), un escenario donde las alternativas en formato GGUF o safetensors no son directamente ejecutables en el NPU. El repo ocupa 3,1 GB y se distribuye bajo licencia Apache-2.0, heredada del modelo base.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (torre de visión + LLM), convertido a RKNN |
-| Parámetros totales | 3B (heredados de Qwen2.5-VL-3B-Instruct) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 15.360 tokens (variante fp16 KV) / 36.864 tokens (variante int4 KV) |
-| Tipos de cuantización | w4a16 en visión y LLM; KVCache fp16 o int4 según variante |
+| Arquitectura | Transformer multimodal (VLM) de Qwen2.5-VL, compilado a RKNN |
+| Parametros totales | 3B (modelo base Qwen2.5-VL-3B-Instruct) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 15.360 tokens (perfil fp16 KVCache) o 36.864 tokens (perfil int4 KVCache) |
+| Tipos de cuantizacion | w4a16 (vision y LLM); KVCache fp16 o int4 segun perfil |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (modelo base); se aplican además los términos de RKNN Toolkit y RKNN Runtime |
-| Formato de pesos | RKNN (runtime v1.1.0); no incluye safetensors ni GGUF del modelo original |
-| Resolución de visión | 392x392 fija |
-| Núcleos NPU | 8 para visión, 8 para LLM |
-| Chips soportados | RK1828 (etiqueta RK182X) |
-| Versión de runtime | RKNN Runtime v1.1.0 |
+| Licencia | Apache-2.0 |
+| Formato de pesos | RKNN (runtime v1.1.0); tags del repo incluyen gguf |
+| Resolucion de vision | 392x392 |
+| Nucleos NPU | 8 (vision) + 8 (LLM) |
+| Chips soportados | RK1828 |
+| Runtime requerido | RKNN Runtime v1.1.0 |
+| Tamano del repo | 3,1 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen2.5-VL-3B-Instruct: un transformer multimodal compuesto por un codificador de visión y un modelo de lenguaje, con capacidad de razonamiento sobre imágenes y texto. Sobre esa base, UGREENDEV no realiza entrenamiento adicional, sino una conversión y cuantización a RKNN para la NPU RK1828. La torre de visión se procesa a una resolución fija de 392x392 píxeles, y tanto visión como LLM se cuantizan a w4a16 (pesos en 4 bits, activaciones en 16 bits), lo que reduce la huella de memoria a costa de cierta pérdida de precisión frente a los pesos originales.
+Se trata de una conversion cuantizada del modelo Qwen2.5-VL-3B-Instruct: un transformer multimodal con torre de vision y LLM acoplados, en el que la imagen se procesa a 392x392 y se proyecta al espacio del modelo de lenguaje. La conversion aplica cuantizacion w4a16 (pesos en 4 bits, activaciones en 16 bits) tanto a la torre de vision como al LLM, y compila el grafo para el NPU RK1828 con 8 nucleos asignados a cada componente.
 
-El repositorio ofrece dos configuraciones: una con KVCache en fp16 y contexto de 15.360 tokens, y otra con KVCache en int4 que extiende el contexto a 36.864 tokens. No se documentan en la información disponible detalles sobre el dataset de entrenamiento original, el número de tokens vistos ni si hubo RLHF o DPO; esos datos corresponden a la model card de Qwen2.5-VL-3B-Instruct y no se reproducen aquí. La innovación técnica destacable es el propio pipeline de conversión a RKNN con cuantización w4a16 y gestión de KVCache, junto con la verificación de integridad mediante SHA-256.
+No se dispone de informacion sobre el proceso de entrenamiento en esta ficha: el autor no documenta datos de preentrenamiento, tokens, RLHF/DPO ni innovaciones de decodificacion. Toda la informacion de entrenamiento corresponde al modelo base Qwen2.5-VL-3B-Instruct, no detallada aqui. La innovacion tecnica del repo es la propia conversion RKNN y la doble configuracion de contexto/KVCache para equilibrar memoria y ventana de atencion.
 
 ## Capacidades
 
-- Generación de texto e inferencia imagen-texto (pipeline image-text-to-text).
-- Comprensión de imágenes a resolución fija de 392x392, incluyendo descripción y respuesta a preguntas visuales.
-- Conversación multi-turno (tag conversational), con contexto de hasta 15.360 o 36.864 tokens según variante.
-- Razonamiento sobre contenido visual y textual combinado, heredado del modelo base Qwen2.5-VL.
-- Capacidades multilingües: no disponibles en la información proporcionada (el modelo base Qwen2.5-VL soporta varios idiomas, pero la ficha no lo confirma para esta conversión).
-- Tool calling y function calling: no disponible en la información proporcionada para esta conversión RKNN.
-- Modo thinking, audio o vídeo: no disponible.
+- Generacion de texto e image-text-to-text: el pipeline declarado es image-text-to-text, con soporte conversacional.
+- Comprension de imagenes a resolucion fija 392x392.
+- Razonamiento multimodal y respuesta a preguntas sobre imagenes (heredado del modelo base).
+- Soporte conversacional multi-turno, limitado por la ventana de contexto configurada (15k o 36k tokens).
+- Capacidades de codigo, matematicas y tool calling: no documentadas en la informacion disponible para esta conversion; se heredarian del modelo base, pero no se verifican en el repo.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Modo thinking, audio o video: no disponibles.
 
 ## Casos de uso
 
-- Inspección visual en dispositivos edge: el modelo puede procesar imágenes de 392x392 capturadas por cámaras conectadas a un SoC con NPU RK1828 y generar descripciones o respuestas, sin necesidad de enviar datos a la nube.
-- Asistencia en campo con hardware embebido: un técnico puede fotografiar un equipo o etiqueta y consultar al modelo en local, aprovechando los 15k tokens de contexto para mantener el historial de la conversación.
-- Moderación o clasificación de imágenes en producción: integrado en un pipeline sobre RK1828, permite etiquetar o filtrar contenido visual con latencia local y sin dependencia de red.
-- Documentación de productos con contexto largo: la variante de 36.864 tokens permite analizar varias imágenes y textos extensos en una sola sesión, útil para generar fichas o resúmenes a partir de capturas.
-- Prototipado de asistentes multimodales en robótica de bajo consumo: el modelo cabe en la NPU del chip y puede gestionar interacciones conversacionales con entrada visual en tiempo real.
-- Validación de despliegues en laboratorio: los checksums SHA-256 y el manifiesto config.json permiten verificar la integridad de los artefactos antes de flashear el dispositivo, adecuado para entornos de QA de firmware.
+- Inspeccion visual en dispositivos de borde: el modelo se ejecuta en NPU RK1828 con cuantizacion w4a16, adecuado para camaras o dispositivos industriales que describen escenas o detectan objetos sin depender de la nube.
+- Asistencia a personas con discapacidad visual: un dispositivo con RK1828 puede describir imagenes capturadas en tiempo real gracias a la ventana de contexto de 15k-36k tokens para mantener el hilo de la conversacion.
+- Control de calidad en linea de produccion: analisis de imagenes de 392x392 de piezas o etiquetas, con inferencia local de baja latencia y sin envio de datos a servidores externos.
+- Digitalizacion de documentos y formularios: extraccion de texto y estructura de imagenes de documentos escaneados, con conversaciones multi-turno para refinar la extraccion.
+- Asistentes de venta o atencion en tienda: terminales con RK1828 que responden preguntas sobre productos a partir de fotos, manteniendo contexto de la conversacion.
+- Prototipado de aplicaciones VLM en hardware Rockchip: validacion de pipelines de vision-lenguaje antes de portar a produccion, usando los perfiles de 15k o 36k tokens segun la memoria disponible.
+- Robotica educativa o domotica: interpretacion de imagenes de sensores y camaras con respuestas en lenguaje natural en un dispositivo autonomo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- NPU: Rockchip RK1828 (etiqueta RK182X), único chip soportado según la model card.
-- Runtime: RKNN Runtime v1.1.0 con driver correspondiente; verificar con `rknn-smi -v` antes de ejecutar.
-- Núcleos NPU: 8 para la torre de visión y 8 para el LLM.
-- Memoria: no se especifica VRAM/RAM estimada; el repo completo ocupa 3,1 GB, pero la huella en ejecución depende de la variante (KVCache fp16 vs int4) y no está documentada.
-- GPU de escritorio (A100, H100, RTX 4090): no aplicable; el modelo está empaquetado para NPU Rockchip, no para CUDA.
-- Despliegue: RKNN Runtime v1.1.0; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Chip objetivo: Rockchip RK1828 con NPU; no se ejecuta en GPU convencional sin reconversion.
+- Runtime: RKNN Runtime v1.1.0 y driver correspondiente; verificar con `rknn-smi -v` antes de ejecutar.
+- Nucleos NPU: 8 para vision y 8 para LLM.
+- Memoria: el repo ocupa 3,1 GB; el perfil de 15k tokens usa KVCache fp16 y el de 36k usa KVCache int4, lo que reduce el consumo de memoria a cambio de precision.
+- Resolucion de vision fija: 392x392.
+- Despliegue: mediante RKNN Runtime en el dispositivo RK1828; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Compatibilidad con GPU consumer (RTX 4090, etc.): no disponible; el formato RKNN esta orientado al NPU Rockchip.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Hardware | Licencia |
+| Modelo | Parametros | Contexto | Formato | Licencia | Hardware objetivo |
 |---|---|---|---|---|---|
-| RK182X-VLM-Qwen2.5-VL-3B-Instruct (este) | 3B | 15k / 36k | RKNN | NPU RK1828 | Apache 2.0 |
-| Qwen/Qwen2.5-VL-3B-Instruct (base) | 3B | no disponible en esta ficha | safetensors | GPU/CPU | Apache 2.0 |
-| Otros VLM de ~3B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| RK182X-VLM-Qwen2.5-VL-3B-Instruct (este) | 3B | 15k / 36k tokens | RKNN | Apache-2.0 | NPU RK1828 |
+| Qwen/Qwen2.5-VL-3B-Instruct | 3B | no disponible en esta ficha | safetensors | Apache-2.0 | GPU / CPU |
+| Otros VLM de 3B en GGUF | no disponible | no disponible | GGUF | variable | CPU / GPU |
 
-La comparación directa con alternativas de la misma categoría (VLM de 3B para edge) no está disponible en la información proporcionada. El único punto de referencia fiable es el modelo base Qwen2.5-VL-3B-Instruct, del que esta conversión hereda arquitectura y capacidades, pero no se dispone de datos de rendimiento comparativo.
+La comparativa se limita al modelo base y a formatos genericos, ya que no se dispone de datos de benchmarks ni de otros repositorios RKNN comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo funciona en chips RK1828; no es portable a GPU, CPU genérica ni otros aceleradores sin reconversión.
-- Requiere RKNN Runtime v1.1.0 y driver compatible; una versión distinta puede provocar fallos de ejecución.
-- Resolución de visión fija de 392x392, lo que limita la lectura de textos pequeños o detalles finos en imágenes.
-- Cuantización w4a16 en visión y LLM: puede degradar la precisión respecto al modelo original en tareas sensibles.
-- La variante de contexto extendido usa KVCache int4, con posible pérdida adicional de calidad en conversaciones largas.
-- Idiomas soportados no documentados en esta conversión; no asumir el multilingüismo del modelo base sin verificación.
-- Riesgo de alucinación inherente al modelo base; no se documentan mitigaciones específicas.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Licencia Apache 2.0 para el modelo, pero se aplican además los términos de RKNN Toolkit y RKNN Runtime, que pueden restringir el uso comercial del artefacto empaquetado.
-- Verificar siempre los checksums SHA-256 antes de desplegar; la model card lo indica explícitamente.
+- Solo es ejecutable en chips RK1828 con RKNN Runtime v1.1.0; no es un checkpoint generico utilizable en PyTorch, vLLM o llama.cpp.
+- La resolucion de vision esta fijada en 392x392, lo que limita el detalle en imagenes de alta resolucion.
+- La cuantizacion w4a16 y, en el perfil de 36k, la KVCache int4 pueden degradar la precision frente al modelo base en fp16/bf16.
+- Los archivos de una configuracion deben usarse conjuntamente; mezclar configuraciones no esta soportado.
+- Verificar la integridad con SHA256SUMS antes de desplegar.
+- Riesgo de alucinacion inherente a los VLM de 3B, no cuantificado en la informacion disponible.
+- Sesgos conocidos e idiomas soportados: no disponibles.
+- Licencia Apache-2.0 para el modelo base, pero los terminos de RKNN Toolkit y RKNN Runtime tambien aplican y deben revisarse para uso comercial.
+- No hay datos de latencia, throughput ni benchmarks publicados para esta conversion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/UGREENDEV/RK182X-VLM-Qwen2.5-VL-3B-Instruct
+- Repositorio Hugging Face: https://huggingface.co/UGREENDEV/RK182X-VLM-Qwen2.5-VL-3B-Instruct
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-VL-3B-Instruct
-- Descarga vía ModelScope: `modelscope download --model UGREENDEV/RK182X-VLM-Qwen2.5-VL-3B-Instruct --revision master`
+- Documentacion de configuracion (ingles): Qwen2.5-VL-3B-Instruct-392x392-w4a16-8-15360/README.md y Qwen2.5-VL-3B-Instruct-392x392-w4a16-8-36864-kv-int4/README.md dentro del repositorio
+- Documentacion de configuracion (chino): README_CN.md en cada subdirectorio de configuracion

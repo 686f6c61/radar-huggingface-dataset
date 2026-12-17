@@ -2,100 +2,100 @@
 
 ## Resumen
 
-modernbert-ja-310m-sae-65k es un autoencoder disperso (SAE, *sparse autoencoder*) de tipo Top-K entrenado sobre los estados ocultos finales del encoder japonés sbintuitions/modernbert-ja-310m. Lo desarrolla tkhshtsh0917 y su propósito principal es doble: verificar que el conjunto de herramientas muscari reproduce de extremo a extremo un SAE publicado para este encoder, y servir como diccionario de características para recuperación dispersa (*sparse retrieval*) basada en SAE. No es un modelo generativo ni un encoder de recuperación entrenado, sino un componente que descompone las activaciones de 768 dimensiones del encoder en 65.536 latentes, de los cuales solo 16 están activos por token.
+`modernbert-ja-310m-sae-65k` es un autoencoder disperso (SAE, *sparse autoencoder*) de tipo Top-K entrenado sobre los estados ocultos finales del encoder japonés `sbintuitions/modernbert-ja-310m`. Lo desarrolla el autor `tkhshtsh0917` como parte del proyecto `muscari`, un toolkit para entrenamiento y evaluación de SAEs y recuperación dispersa aprendida (*learned sparse retrieval*). El modelo tiene 65.536 latentes con `k = 16` activos por token y se entrenó con aproximadamente mil millones de tokens de texto en japonés.
 
-El SAE se entrenó sobre aproximadamente mil millones de tokens de texto japonés (999.997.440), con textos truncados a 1.024 tokens y sin *prompts*: solo tokens de contenido. El repositorio ocupa 0,4 GB y se distribuye en el formato de exportación propio de muscari (versión 1), compuesto por `sae.safetensors` y `sae_config.json`. La licencia es Apache 2.0 y el idioma soportado es exclusivamente japonés.
+Su propósito es doble: validar que el toolkit `muscari` reproduce de extremo a extremo un SAE publicado de este encoder, y servir como diccionario de características para recuperación dispersa basada en SAE. No es un modelo generativo ni un retriever entrenado por sí mismo: es un componente intermedio que descompone las representaciones de 768 dimensiones del encoder en activaciones dispersas interpretables.
 
-Su relevancia actual reside en el interés creciente por la interpretabilidad mecánica y por la recuperación dispersa aprendida. El modelo incluye mediciones publicadas sobre JQaRA que muestran cómo ciertos latentes ubicuos (activos en más de la mitad de los documentos) concentran la mitad de los FLOPs y cómo enmascararlos mejora ligeramente el nDCG@10, un resultado útil para quien investigue cabezas de recuperación basadas en SAE.
+Es relevante para investigadores que trabajan en interpretabilidad mecanicista y en recuperación de información en japonés, ya que permite inspeccionar qué latentes explican que dos textos se consideren similares, y puede conectarse como cabeza de un `SparseEncoder` de Sentence Transformers.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Autoencoder disperso Top-K (SAE) sobre los estados ocultos finales de un encoder ModernBERT |
-| Parametros totales | no disponible (el SAE tiene 65.536 latentes sobre entradas de 768 dimensiones) |
-| Parametros activos | 16 latentes activos por token (Top-K, k = 16) |
-| Longitud de contexto | 1.024 tokens (truncado en entrenamiento) |
-| Tipos de cuantizacion | no disponible (pesos en float32 para el SAE; encoder en bfloat16 durante el entrenamiento) |
-| Idiomas soportados | japones (ja) |
+| Arquitectura | Autoencoder disperso Top-K sobre estados ocultos de ModernBERT japonés (768 dimensiones de entrada) |
+| Parametros totales | no disponible (65.536 latentes, `k = 16` activos por token) |
+| Parametros activos | no disponible (Top-K con 16 latentes activos por token) |
+| Longitud de contexto | 1.024 tokens (textos truncados a 1.024 en entrenamiento) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | japonés (ja) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | muscari export, version 1 (`sae.safetensors`, `sae_config.json`) |
+| Formato de pesos | `sae.safetensors` y `sae_config.json` (exportación muscari, versión de formato 1) |
 
 ## Arquitectura y entrenamiento
 
-El SAE opera sobre la última capa oculta del encoder sbintuitions/modernbert-ja-310m, que produce representaciones de 768 dimensiones. La capa dispersa proyecta esas activaciones a 65.536 latentes y aplica una selección Top-K con k = 16, de modo que cada token queda representado por exactamente 16 características no nulas. El entrenamiento se realizó con el *trainer* `topk` de muscari 0.1.0, con una tasa de aprendizaje de 5e-4, calentamiento del 5 %, coeficiente auxiliar de 0,03125 con aux-k de 256, umbral de latentes muertos tras 10 millones de tokens y un 5 % de filas reservadas para evaluación. El encoder se ejecutó con autocast en bfloat16 y el SAE en float32 sobre una única NVIDIA RTX 4090 durante 6,6 horas, a unos 42.000 tokens por segundo.
+El modelo es un autoencoder disperso Top-K que opera sobre la última capa oculta del encoder `sbintuitions/modernbert-ja-310m`, de 768 dimensiones. La capa dispersa tiene 65.536 latentes y mantiene exactamente `k = 16` activos por token. Las entradas son únicamente tokens de contenido, sin prompt, y los textos se truncan a 1.024 tokens.
 
-El corpus de entrenamiento consta de 8.953.217 filas construidas a partir de conjuntos públicos: pares de preguntas y respuestas web de mahiyama/mqa-ja (5,8 millones de filas, CC0-1.0), pares de QA de Wikipedia de mahiyama/auto-wiki-qa (2,4 millones, CC BY-SA 4.0), artículos de Wikipedia en japonés (123.103 filas), pasajes de Wikipedia de hpprc/emb (349.436 filas) y un conjunto de preguntas de varias fuentes (280.589 filas). Se excluyeron datos derivados de MS MARCO y datos solo de uso no comercial, y se eliminaron las filas cuya pregunta coincidía con JQaRA tras normalización NFKC, ya que ese conjunto se usó para evaluar los modelos de recuperación. El entrenamiento leyó el corpus en flujo barajado y alcanzó los mil millones de tokens al inicio de su segunda pasada: 735.557.255 tokens de documentos y 264.791.148 de consultas.
+El entrenamiento se realizó con 999.997.440 tokens de texto en japonés usando el toolkit `muscari`. El corpus consta de 8.953.217 filas construidas a partir de datasets públicos: pares FAQ web de `mahiyama/mqa-ja` (5.823.586 filas, CC0-1.0), pares QA de Wikipedia de `mahiyama/auto-wiki-qa` (2.376.503 filas, CC BY-SA 4.0), artículos de `wikimedia/wikipedia` `20231101.ja` (123.103 filas, CC BY-SA 3.0 y GFDL), pasajes de `hpprc/emb` `baobab-wiki-retrieval` (349.436 filas, Apache 2.0) y preguntas de varios subconjuntos de `hpprc/emb` (280.589 filas). No se incluyó datos derivados de MS MARCO ni datos de uso exclusivamente no comercial, y se eliminaron las filas cuya pregunta coincidía con alguna de JQaRA tras normalización NFKC para evitar contaminación en la evaluación.
 
 ## Capacidades
 
-- Descomposición interpretable de activaciones: convierte los estados ocultos del encoder en 65.536 características dispersas con 16 activos por token.
-- Reconstrucción de representaciones: la función `decode` permite recuperar una aproximación del estado oculto original a partir de las características.
-- Análisis de coincidencias entre textos: la utilidad `shared_latents` identifica qué latentes comparten dos textos, su peso en la puntuación y el token de cada texto donde el latente es más fuerte.
-- Recuperación dispersa: puede usarse como cabeza de un `SparseEncoder` de Sentence Transformers con el SAE congelado, generando representaciones dispersas para búsqueda.
-- Enmascaramiento de latentes: permite excluir latentes concretos (por ejemplo, el 43688) mediante `masked_latents` para analizar su impacto en el ranking.
-- Capacidades multilingües: no disponibles; el modelo está entrenado exclusivamente sobre japonés.
-- No soporta generación de texto, tool calling, agentes, visión ni audio: es un componente de análisis y recuperación, no un modelo generativo.
+- Descomposición dispersa de representaciones: transforma los estados ocultos de 768 dimensiones del encoder en vectores de 65.536 dimensiones con 16 entradas no nulas por token.
+- Reconstrucción de representaciones: permite decodificar las activaciones dispersas de vuelta al espacio del encoder.
+- Interpretabilidad de similitud: mediante `shared_latents` identifica qué latentes comparten dos textos, su peso en la puntuación y el token de cada texto donde cada latente es más fuerte.
+- Recuperación dispersa: puede usarse como cabeza de un `SparseEncoder` de Sentence Transformers con el SAE congelado, mediante `build_sparse_encoder`.
+- Análisis de latentes: permite identificar latentes activos en casi todos los textos (por ejemplo, el latente 43688, activo en todos los textos de una muestra de JQaRA) y enmascararlos con `masked_latents`.
+- No es un modelo generativo: no produce texto, no hace razonamiento ni tool calling, no soporta agentes ni capacidades multimodales.
+- Multilingüe: no; entrenado y orientado únicamente a japonés.
 
 ## Casos de uso
 
-- Interpretabilidad de encoders japoneses: inspeccionar qué características activa el encoder modernbert-ja-310m ante distintos textos, usando `shared_latents` para relacionar tokens y latentes concretos y estudiar el comportamiento interno del modelo.
-- Recuperación dispersa en japonés: construir un `SparseEncoder` con el SAE congelado para generar vectores dispersos de consultas y documentos y calcular similitudes, aprovechando que solo 16 de 65.536 dimensiones están activas por token.
-- Análisis de latentes ubicuos: identificar características activas en la mayoría de documentos (como el latente 43688) y evaluar su efecto en el ranking, aplicando `masked_latents` para medir cambios en nDCG@10.
-- Validación de herramientas de entrenamiento de SAE: servir como referencia reproducible para comprobar que muscari reproduce un SAE publicado de este encoder de extremo a extremo, comparando configuraciones y curvas de entrenamiento.
-- Estudio de eficiencia computacional: analizar la concentración de FLOPs en pocos latentes (los 72 latentes activos en más de la mitad de documentos concentran la mitad de los FLOPs) para diseñar cabezas de recuperación más económicas.
-- Investigación en recuperación learned sparse: usar el diccionario de 65.536 latentes como base para experimentos de *learned sparse retrieval* sobre corpus japoneses, partiendo de las mediciones publicadas sobre JQaRA.
+- Interpretabilidad de recuperación en japonés: analizar por qué un par consulta-documento se considera relevante, inspeccionando los latentes compartidos y los tokens que los activan, útil para depurar sistemas de búsqueda.
+- Recuperación dispersa experimental: usar el SAE como cabeza de un `SparseEncoder` con Sentence Transformers para construir un índice disperso sobre documentos japoneses, aunque sin entrenamiento de recuperación el rendimiento es limitado (alrededor de 0,47 nDCG@10 en JQaRA frente a 0,64 tras un entrenamiento corto).
+- Investigación en SAEs: servir como referencia reproducible para validar implementaciones de SAEs Top-K sobre encoders japoneses y comparar métricas de reconstrucción y dispersión.
+- Análisis de latentes frecuentes: detectar y enmascarar latentes activos en la mayoría de documentos (los 72 latentes activos en más de la mitad de los documentos de JQaRA concentran la mitad de los FLOPS) para reducir coste y mejorar ligeramente el ranking (nDCG@10 de 0,470 a 0,481 ± 0,005).
+- Estudio de polisemia y sinonimia a nivel de token: los latentes pueden unir tokens distintos con función similar (por ejemplo, `一番高い` y `高い`, o `日本で` y `日本一`), lo que permite estudiar relaciones léxicas en japonés.
+- Base para entrenar retrievers propios: punto de partida para entrenar cabezas de recuperación dispersa sobre el encoder `sbintuitions/modernbert-ja-310m` con el SAE congelado.
+- Evaluación de toolkits: verificar que una implementación de SAE reproduce resultados publicados de extremo a extremo sobre un encoder concreto.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados en la información disponible corresponden a las mediciones sobre JQaRA (100 consultas con 9.789 documentos candidatos):
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-| Metrica | Valor |
-|---|---|
-| nDCG@10 con todos los latentes | 0,470 |
-| nDCG@10 sin los 72 latentes activos en más de la mitad de documentos | 0,481 (+0,012 ± 0,005) |
-| FLOPs relativos sin esos 72 latentes | cae de 35,2 a 18,1 |
-| Latente 43688 | activo en todos los textos de la muestra; su exclusión no cambió el ranking |
-
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible. Cabe señalar que la cabeza de recuperación sin entrenamiento de recuperación ordena mal; las cifras anteriores provienen de un modelo cuyo encoder se entrenó con el SAE congelado.
+La model card menciona mediciones internas sobre JQaRA (100 consultas con 9.789 documentos candidatos): el modelo sin entrenamiento de recuperación alcanza aproximadamente 0,47 nDCG@10 frente a 0,64 tras un entrenamiento corto, y el enmascarado de los 72 latentes más frecuentes eleva el nDCG@10 de 0,470 a 0,481 (± 0,005). No se proporcionan tablas comparativas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 0,4 GB; el SAE en float32 requiere aproximadamente 0,4 GB, más la memoria del encoder modernbert-ja-310m (310 millones de parámetros) para generar los estados ocultos.
-- GPU recomendadas: el entrenamiento se realizó en una única NVIDIA RTX 4090, por lo que la inferencia cabe holgadamente en GPUs de consumo.
-- Cabe en GPU de consumo: sí, en cualquier GPU con al menos unos pocos GB de VRAM (por ejemplo, RTX 3060 en adelante) para ejecutar encoder y SAE juntos.
-- Opciones de despliegue: la librería muscari (con extra `retrieval`), instalable desde el repositorio Git en la versión v0.1.1; integración con Sentence Transformers mediante `build_sparse_encoder`. No se documentan opciones para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo.
-- Latencia y throughput: durante el entrenamiento se procesaron unos 42.000 tokens por segundo en una RTX 4090; no se publican cifras de latencia de inferencia.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 0,4 GB, por lo que el SAE cabe holgadamente en GPUs de consumo, pero el encoder base `modernbert-ja-310m` añade su propio coste de memoria.
+- GPU recomendadas: no disponibles; por el tamaño del repositorio (0,4 GB) y del encoder base (310M parámetros), es viable en GPUs de consumo como RTX 4090 o inferiores.
+- Cabe en GPU de consumo: sí, previsiblemente, dado el tamaño del SAE y del encoder base.
+- Opciones de despliegue: librería `muscari` (`pip install "muscari[retrieval]>=1.0,<2"`), con integración en Sentence Transformers mediante `build_sparse_encoder`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| modernbert-ja-310m-sae-65k | SAE Top-K sobre encoder japonés | 65.536 latentes, 16 activos | 1.024 tokens | Apache 2.0 | Hugging Face |
-| sbintuitions/modernbert-ja-310m | Encoder ModernBERT japonés | 310 millones | no disponible | no disponible | Hugging Face |
-| SAE publicados de otros encoders | SAE sobre estados ocultos | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks ni de especificaciones detalladas de alternativas en la información proporcionada. La model card menciona otros artefactos del mismo autor que podrían servir de comparación, pero sin cifras:
 
-No se dispone en la información proporcionada de otros SAE comparables con los que establecer una comparación cuantitativa de parámetros, contexto o rendimiento.
+| Modelo | Base | Tipo | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `tkhshtsh0917/modernbert-ja-310m-sae-65k` | `sbintuitions/modernbert-ja-310m` | SAE Top-K (65.536 latentes, k=16) | Apache 2.0 | Hugging Face |
+| `tkhshtsh0917/ruri-v3-pt-310m-sae-65k` | `cl-nagoya/ruri-v3-pt-310m` | SAE Top-K | no disponible | Hugging Face |
+| `tkhshtsh0917/muscari-ja-310m-sae` | `cl-nagoya/ruri-v3-pt-310m` | Retriever disperso entrenado | no disponible | Hugging Face |
+| `tkhshtsh0917/muscari-ja-310m-vocab` | `cl-nagoya/ruri-v3-pt-310m` | Retriever con cabeza de vocabulario | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El modelo es específico de japonés; no se ha entrenado ni evaluado en otros idiomas.
-- No es un modelo generativo ni un encoder de recuperación entrenado: la cabeza de recuperación sin entrenamiento ordena mal, y las cifras de nDCG@10 citadas corresponden a un modelo con el encoder entrenado con el SAE congelado.
-- Los textos se truncan a 1.024 tokens y el entrenamiento no usó *prompts*, solo tokens de contenido; introducir prompts puede alejar las activaciones de la distribución de entrenamiento.
-- Riesgo de interpretación errónea de latentes: la existencia de latentes ubicuos como el 43688, activo en todos los textos de la muestra, sugiere que parte de las características codifican información posicional o genérica más que semántica.
-- Las mediciones sobre JQaRA se basan en una muestra concreta (100 consultas, 9.789 documentos) y sus condiciones y límites están documentados en la página de mediciones del proyecto; no deben extrapolarse sin verificación.
-- Licencia Apache 2.0: permite uso comercial, pero los datos de entrenamiento incluyen fuentes con licencias CC BY-SA y GFDL (Wikipedia), cuyas obligaciones de atribución y compartir igual podrían afectar a obras derivadas.
-- El formato de pesos es propietario de muscari (versión 1), lo que limita su uso fuera de ese ecosistema sin conversión.
+- No es un modelo generativo ni un retriever entrenado: sin entrenamiento de recuperación, su rendimiento en ranking es bajo (aproximadamente 0,47 nDCG@10 en JQaRA frente a 0,64 tras entrenamiento).
+- Idioma: únicamente japonés; no se ha entrenado ni evaluado en otros idiomas.
+- Contexto: los textos se truncan a 1.024 tokens, lo que limita documentos largos.
+- Sesgos: no se documentan sesgos conocidos, pero el entrenamiento depende de datasets públicos de Wikipedia y FAQ web, con la composición y sesgos propios de esas fuentes.
+- Riesgo de alucinación: no aplica directamente al no ser generativo, aunque la reconstrucción del SAE es aproximada y puede perder información de los estados ocultos.
+- Licencia: Apache 2.0 para el SAE, pero los datos de entrenamiento incluyen fuentes con licencias CC BY-SA 3.0/4.0 y GFDL, lo que puede afectar a la redistribución de derivados.
+- Caveat de producción: el modelo está pensado como referencia de validación del toolkit y como diccionario para recuperación dispersa; para un retriever propio sobre el mismo encoder, la model card recomienda partir de `ruri-v3-pt-310m-sae-65k`.
+- Dependencia de la librería `muscari` (versión >=1.0,<2) para cargar y usar el SAE.
+- Latentes dominantes: el latente 43688 está activo en todos los textos de la muestra de JQaRA y conviene enmascararlo; los 72 latentes más frecuentes concentran la mitad de los FLOPS.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tkhshtsh0917/modernbert-ja-310m-sae-65k
-- Modelo base: https://huggingface.co/sbintuitions/modernbert-ja-310m
-- Repositorio de muscari: https://github.com/tkhshtsh0917/muscari
-- Guía de evaluación de SAE: https://tkhshtsh0917.github.io/muscari/guides/evaluate-sae/
-- Mediciones del SAE publicado: https://tkhshtsh0917.github.io/muscari/measurements/published-sae/
+- Hugging Face: https://huggingface.co/tkhshtsh0917/modernbert-ja-310m-sae-65k
+- Encoder base: https://huggingface.co/sbintuitions/modernbert-ja-310m
+- Repositorio muscari: https://github.com/tkhshtsh0917/muscari
+- Guía de evaluación de SAE: https://tkhshtsh0917.github.io/muscari/guides/evaluate-sae/#why-two-texts-match
+- Mediciones del SAE publicado: https://tkhshtsh0917.github.io/muscari/measurements/published-sae/#latents-that-are-active-in-most-texts
+- Retriever relacionado: https://huggingface.co/tkhshtsh0917/muscari-ja-310m-sae
+- Retriever con cabeza de vocabulario: https://huggingface.co/tkhshtsh0917/muscari-ja-310m-vocab
+- SAE de referencia para ruri-v3: https://huggingface.co/tkhshtsh0917/ruri-v3-pt-310m-sae-65k
 - Dataset JQaRA: https://huggingface.co/datasets/hotchpotch/JQaRA
-- Dataset mahiyama/mqa-ja: https://huggingface.co/datasets/mahiyama/mqa-ja
-- Dataset mahiyama/auto-wiki-qa: https://huggingface.co/datasets/mahiyama/auto-wiki-qa
-- Dataset wikimedia/wikipedia: https://huggingface.co/datasets/wikimedia/wikipedia
+- Dataset mqa-ja: https://huggingface.co/datasets/mahiyama/mqa-ja
+- Dataset auto-wiki-qa: https://huggingface.co/datasets/mahiyama/auto-wiki-qa
+- Dataset Wikipedia japonés: https://huggingface.co/datasets/wikimedia/wikipedia
 - Dataset hpprc/emb: https://huggingface.co/datasets/hpprc/emb

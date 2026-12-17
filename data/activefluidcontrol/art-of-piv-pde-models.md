@@ -2,86 +2,80 @@
 
 ## Resumen
 
-ART of PIV (Agentic Real-Time Particle Image Velocimetry) es un conjunto de modelos de estimacion de flujo optico desarrollado por el grupo activefluidcontrol (Antonio Terpin, Francesco Banelli, Alan Bonomi y Raffaello D'Andrea) para su uso en control activo de flujo en tiempo real. No se trata de un modelo de lenguaje, sino de una familia de estimadores de desplazamiento entre pares de imagenes de velocimetria por imagen de particulas (PIV), empaquetados con la libreria `flowgym` y construidos sobre JAX. El repositorio contiene 25 agentes neuronales de seleccion de estimadores junto con configuraciones de estimadores DIS (Dense Inverse Search) fijos, generados a lo largo de cinco repeticiones y seis indices de actualizacion (incluida la inicializacion).
+ART of PIV (Agentic Real-Time Particle Image Velocimetry) es un conjunto de modelos y configuraciones de estimación de flujo óptico desarrollado por el grupo activefluidcontrol (Antonio Terpin, Francesco Banelli, Alan Bonomi y Raffaello D'Andrea) para control activo de flujo en tiempo real mediante velocimetría de imágenes de partículas (PIV). El repositorio no contiene un modelo de lenguaje, sino una colección de estimadores de flujo óptico basados en JAX y en la librería `flowgym`, entrenados para un experimento concreto de canal de fluido conductor de 20 cm × 20 cm y 2 mm de profundidad, con 20 actuadores y un controlador PI compartido que sigue consignas de 15 mm/s y 1 mm/s.
 
-El problema que resuelve es la seleccion y el ajuste automatico de estimadores de flujo optico en un lazo de control cerrado: en lugar de fijar a mano una configuracion DIS, el sistema elige de forma codiciosa entre una biblioteca de hasta 10 configuraciones candidatas extraidas de un pool congelado de 50, aceptando una actualizacion solo si mejora la AEPE relativa de validacion. El escenario experimental es un canal de fluido conductor de 2 mm de profundidad con un area de observacion de 20 x 20 cm, 20 actuadores independientes y un controlador PI compartido que sigue consignas de 15 mm/s y 1 mm/s.
+El sistema compara tres procedimientos de ajuste de estimadores: reajuste iterativo de un DIS (Dense Inverse Search) fijo, selección greedy de una librería de estimadores y el procedimiento propuesto "ART of PIV". Cada actualización añade una grabación al conjunto de entrenamiento, retiene todos los datos previos y solo acepta el cambio si mejora el error relativo AEPE de validación. El repositorio publica 60 propuestas de actualización (cinco repeticiones, seis índices de actualización, dos procedimientos), de las cuales 25 corresponden a agentes de selección con pesos neuronales entrenados.
 
-Es relevante ahora porque documenta un procedimiento de aprendizaje en linea (cada actualizacion anade una grabacion y conserva todo el historial) aplicado a un dominio cientifico exigente, con imagenes de 2048 x 2048 pixeles, 0,04 particulas por pixel, 60 s de episodio a 20 actualizaciones de control por segundo, y una comparacion directa contra el reajuste iterativo de DIS fijo. El repositorio ocupa 0,0 GB y no registra descargas ni likes en el momento de la consulta.
+Su relevancia radica en que documenta un pipeline completo y reproducible de estimación de flujo óptico para control en lazo cerrado, con imágenes de 2048 × 2048 píxeles, 0,04 partículas por píxel, episodios de 60 s a 20 actualizaciones de control por segundo, y un índice `deployments.json` que resuelve qué modelo se usó realmente en cada paso de retroalimentación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Estimadores DIS (Dense Inverse Search) combinados con agentes neuronales de seleccion de estimador; implementacion en JAX |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; entrada de pares de imagenes de 2048 x 2048 pixeles |
-| Tipos de cuantizacion | no disponible (pesos en float32 segun el ejemplo de la model card) |
-| Idiomas soportados | en (documentacion y metadatos) |
+| Arquitectura | Estimadores de flujo óptico (DIS, Dense Inverse Search) y agentes de selección neuronales sobre `flowgym` en JAX; no es un transformer de lenguaje |
+| Parametros totales | No disponible (el repositorio ocupa 0,0 GB; no se publican recuentos de parámetros) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica; entrada por par de imágenes de 2048 × 2048 píxeles en escala de grises float32 (rango 0-255) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés (documentación y etiquetas); el modelo no procesa texto |
 | Licencia | other |
-| Formato de pesos | checkpoints propios de `flowgym` (directorio `checkpoint/`), no safetensors ni GGUF |
+| Formato de pesos | Checkpoints JAX (carpeta `checkpoint/` con `training.json`) y ficheros YAML/JSON de configuración (`estimator.yaml`, `estimators.yaml`, `selection.json`, `deployments.json`) |
 
 ## Arquitectura y entrenamiento
 
-El sistema no es un transformer generativo. Combina un pool congelado de 50 configuraciones DIS con un mecanismo de seleccion aprendido: cada agente neuronal recibe el par de imagenes y devuelve un indice dentro de una biblioteca ordenada de como maximo 10 configuraciones, que se aplica para producir el campo de flujo de forma `(2048, 2048, 2)` en unidades de desplazamiento en pixeles. La API `make_pair_estimator` con `return_choice=True` expone tanto el flujo como la eleccion; un estimador fijo devuelve siempre el indice 0.
+El sistema no es una red neuronal única, sino un marco de selección y ajuste de estimadores de flujo óptico. El grupo congelado de candidatos contiene 50 configuraciones de DIS y las librerías resultantes tienen como máximo 10 estimadores. Cada procedimiento añade una grabación por actualización, conserva todos los datos de entrenamiento anteriores y acepta la actualización solo si mejora el AEPE relativo de validación. El objetivo de estimación declarado usa `error_normalization: target_displacement`, de modo que los valores son AEPE relativo normalizado por el desplazamiento central solicitado en cada par de imágenes, no costes de control.
 
-El entrenamiento es iterativo y acumulativo: cada procedimiento anade una grabacion por actualizacion, retiene todos los datos previos y solo acepta la actualizacion si mejora la AEPE relativa de validacion. Se generan 60 propuestas de actualizacion (cinco repeticiones, seis indices incluyendo inicializacion, dos procedimientos: ART y DIS fijo). El objetivo declarado es la AEPE relativa con `error_normalization: target_displacement`, normalizada por par de imagenes segun el desplazamiento central solicitado. Ademas, se reajusta un DIS fijo complementario sobre cinco grabaciones de los agentes finales de ART of PIV y se evalua en cinco episodios adicionales. El fichero `deployments.json` resuelve que modelo se uso realmente en realimentacion tras cada actualizacion, de modo que una actualizacion rechazada apunta a un modelo anterior.
+El entrenamiento se estructura en cinco repeticiones y seis índices de actualización (incluida la inicialización) para dos procedimientos (`art` y `fixed`), lo que da 60 propuestas. De ellas, 25 corresponden a agentes de selección con pesos neuronales entrenados; los estimadores iniciales singleton y las configuraciones DIS fijas no tienen checkpoint neuronal. Además, se ajusta un DIS fijo complementario sobre cinco grabaciones de los agentes finales de ART of PIV y se evalúa en cinco episodios adicionales, documentado en `fixed-on-art.yaml` y `fixed-on-art-selection.json`. El repositorio raíz incluye parámetros físicos y de entrenamiento, el grupo de 50 candidatos, registros temporales y sumas de verificación.
 
 ## Capacidades
 
-- Estimacion de flujo optico denso entre pares de imagenes PIV de 2048 x 2048 pixeles en escala de grises float32 (rango 0-255).
-- Seleccion automatica de configuracion de estimador entre una biblioteca de hasta 10 candidatas DIS.
-- Ajuste iterativo en linea con validacion por AEPE relativa y rechazo de actualizaciones no beneficiosas.
-- Integracion con la libreria `flowgym` y el ecosistema `flowgames` para su uso en lazos de control de flujo.
-- Soporte de dos procedimientos comparables: ART of PIV (seleccion aprendida) y DIS fijo reajustado.
-- Trazabilidad completa: `selection.json`, `estimator.yaml`, `estimators.yaml`, `training.json` y checksums en la raiz del repositorio.
-- No soporta generacion de texto, codigo, vision general, tool calling ni razonamiento multi-paso.
+- Estimación de flujo óptico denso por par de imágenes: devuelve un campo de flujo de forma `(2048, 2048, 2)` en unidades de desplazamiento en píxeles de imagen.
+- Selección de estimador por agente neuronal: la API `make_pair_estimator(..., return_choice=True)` devuelve el flujo y el índice del estimador elegido dentro de la librería ordenada del modelo desplegado.
+- Resolución de modelo desplegado: `deployments.json` identifica el modelo realmente usado tras cada actualización, por método y repetición; una actualización rechazada apunta a un modelo anterior.
+- Soporte de configuración fija: un estimador fijo devuelve índice 0.
+- Integración con JAX: entrada de arrays JAX float32 en escala de grises, rango 0-255.
+- No dispone de generación de texto, razonamiento, código, tool calling, agentes multi-paso ni capacidades multilingües; es un componente de visión por computador para control de flujo.
 
 ## Casos de uso
 
-- Control activo de flujo en canal: el estimador alimenta en tiempo real al controlador PI que regula 20 actuadores contra un gradiente de presion constante, con 20 actualizaciones por segundo durante episodios de 60 s.
-- Investigacion en PIV: servir como referencia reproducible para comparar reajuste iterativo de DIS frente a seleccion aprendida de estimadores sobre las mismas grabaciones.
-- Benchmarking de estimadores de flujo optico: usar `deployments.json` y `selection.json` para auditar que configuracion se desplego en cada actualizacion y con que ganancia de AEPE relativa.
-- Reproduccion de experimentos: cargar un modelo desplegado concreto mediante `configuration(folder, method, repetition, update)` y evaluar el par de imagenes con la API estandar.
-- Transferencia a otros dominios de velocimetria: reutilizar el esquema de biblioteca de estimadores y validacion por AEPE en experimentos con condiciones de iluminacion o densidad de particulas distintas.
-- Formacion y docencia: estudiar un caso completo de aprendizaje en linea con acumulacion de datos y criterio de aceptacion explicito en un dominio fisico medible.
+- Control en lazo cerrado de flujo en canal: el estimador proporciona el campo de velocidad instantáneo a 20 actualizaciones por segundo, lo que permite al controlador PI seguir consignas de 15 mm/s y 1 mm/s con transición muestreada entre 25 y 35 s en episodios de 60 s.
+- Evaluación reproducible de métodos de ajuste de estimadores: el repositorio permite comparar reajuste iterativo de DIS fijo, selección greedy de librería y ART of PIV bajo el mismo protocolo de validación por AEPE relativo.
+- Selección automática de estimador en producción experimental: el agente neuronal elige entre hasta 10 configuraciones DIS según el par de imágenes, evitando reajustes manuales cuando cambian las condiciones de flujo.
+- Benchmark de PIV sintético o experimental: las imágenes de 2048 × 2048 con 0,04 partículas por píxel y los registros de validación sirven como referencia para comparar nuevos estimadores de flujo óptico.
+- Reproducción de experimentos de control activo: los parámetros físicos, el grupo de 50 candidatos, los registros temporales y las sumas de verificación permiten reconstruir el montaje de 20 cm × 20 cm con 20 actuadores.
+- Auditoría de despliegues: `deployments.json` y `selection.json` permiten rastrear qué modelo se usó en cada actualización y por qué se aceptó o rechazó un cambio, útil en entornos experimentales con trazabilidad exigida.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card describe el protocolo de evaluacion (AEPE relativa con `error_normalization: target_displacement`, cinco repeticiones, cinco episodios adicionales para el DIS fijo) pero no incluye cifras numericas en el material proporcionado.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card describe el protocolo de comparación (cinco repeticiones, cinco grabaciones de ajuste y cinco episodios de evaluación para el DIS fijo complementario) y remite a las tablas de evaluación del dataset `art-of-piv-pde-data` y al repositorio del paper, pero no incluye cifras numéricas de AEPE ni de coste de control en el texto proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el tamano del repositorio es 0,0 GB y los pesos son checkpoints de seleccion, no un modelo generativo de gran tamano.
-- GPU recomendadas: no disponible en la informacion proporcionada; el ejemplo de la model card usa arrays JAX float32 de 2048 x 2048, lo que sugiere aceleracion por GPU para el procesamiento de imagenes.
-- Compatibilidad con GPU de consumo: no confirmada; depende de la implementacion DIS y del backend JAX empleado.
-- Opciones de despliegue: libreria `flowgym` con dependencias fijadas del repositorio `flowgames`; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles; la model card menciona registros de tiempos (`timing records`) en la raiz del repositorio, pero no se incluyen valores.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 0,0 GB y no se publican recuentos de parámetros; los checkpoints JAX de los agentes de selección son presumiblemente pequeños, pero no hay cifras confirmadas.
+- GPU recomendadas: no disponible. El código usa JAX, por lo que es compatible con GPU NVIDIA (CUDA) y TPU, pero la model card no especifica modelos concretos.
+- Cabe en GPU de consumo: no confirmado; al no haber recuento de parámetros ni tamaño de checkpoint, no puede afirmarse.
+- Opciones de despliegue: clonar FlowGames en la revisión `36b4c8e2` (PR #411), instalar sus dependencias fijadas, descargar el repositorio con `snapshot_download` y usar la API `make_pair_estimator` de `flowgames.vision.estimators`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponible. El experimento opera a 20 actualizaciones de control por segundo sobre imágenes de 2048 × 2048, lo que da una cota inferior de rendimiento necesaria, pero no se publican tiempos medidos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto / entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ART of PIV (este) | Seleccion aprendida de estimadores DIS + JAX | no disponible | Pares de imagenes 2048 x 2048 | other | Hugging Face, 0 descargas |
-| DIS fijo reajustado | Estimador DIS clasico | no aplica | Pares de imagenes 2048 x 2048 | other | Incluido en el mismo repositorio (`fixed-on-art.yaml`) |
-| Estimadores de flujo optico genericos (p. ej. RAFT, FlowNet) | Redes neuronales de flujo optico | no disponible | Variable | variable | Publicos, pero no evaluados en este experimento |
-
-No se dispone de datos comparativos de rendimiento entre estas alternativas en la informacion proporcionada.
+No disponible. La model card no compara con otros modelos publicados de estimación de flujo óptico (como RAFT, PWC-Net o FlowNet) ni con otros sistemas de PIV; la comparación interna se limita a los tres procedimientos de ajuste (DIS fijo iterativo, selección greedy y ART of PIV) y al DIS fijo complementario ajustado sobre los agentes finales.
 
 ## Limitaciones y advertencias
 
-- Licencia "other": es necesario revisar los terminos exactos antes de cualquier uso comercial; la model card no detalla condiciones.
-- El modelo esta especializado en un montaje experimental concreto (canal de 2 mm, 20 x 20 cm, 0,04 particulas por pixel); su generalizacion a otras configuraciones no esta documentada.
-- Solo se declara idioma ingles en los metadatos, aunque esto afecta a la documentacion, no a la salida del modelo.
-- No es un modelo de lenguaje: no genera texto, codigo ni respuestas conversacionales; cualquier uso fuera de estimacion de flujo es inadecuado.
-- Riesgo de seleccion erronea de estimador: una actualizacion rechazada apunta a un modelo anterior, por lo que es imprescindible resolver `deployments.json` antes de cargar un modelo para evaluacion.
-- Los nombres de campo JSON heredados que contienen `epe` en `selection.json` se refieren a AEPE relativa, no a costes de control; interpretarlos mal puede llevar a conclusiones incorrectas.
-- El repositorio registra 0 descargas y 0 likes, por lo que no hay evidencia de validacion externa por parte de la comunidad.
-- Dependencia de versiones fijadas de `flowgames`; cambios en esas dependencias pueden romper la carga de los estimadores.
+- Dominio muy restringido: los estimadores están ajustados a un montaje concreto (canal de 20 cm × 20 cm, 2 mm de profundidad, fluido conductor, 20 actuadores, consignas de 15 mm/s y 1 mm/s); no hay evidencia de generalización a otras geometrías o fluidos.
+- Licencia "other": no se detallan los términos en la información disponible, por lo que el uso comercial requiere revisar el fichero de licencia del repositorio antes de adoptarlo.
+- Resolución de modelo obligatoria: es necesario consultar `deployments.json` antes de cargar un modelo para evaluación; cargar una propuesta rechazada daría resultados incorrectos.
+- Nomenclatura heredada: los campos JSON con `epe` en `selection.json` se refieren a AEPE relativo normalizado por el desplazamiento central solicitado, no a costes de control; interpretarlos como costes de control es un error.
+- Dependencia de una revisión concreta: el código requiere FlowGames en la revisión `36b4c8e2` (PR #411) y sus dependencias fijadas; otras revisiones pueden romper la API.
+- Sin checkpoint neuronal para estimadores singleton ni para configuraciones DIS fijas: solo 25 de las 60 propuestas tienen pesos entrenados.
+- Sesgo de alucinación y sesgos sociales: no aplican en el sentido habitual de modelos de lenguaje, pero sí existe riesgo de estimaciones de flujo erróneas en pares de imágenes fuera de la distribución de entrenamiento, sin métricas publicadas de robustez.
+- Idiomas: solo inglés en documentación; el modelo no procesa texto.
+- Sin datos de benchmarks ni de requisitos de hardware publicados, la evaluación previa a producción debe realizarse por cuenta del usuario con el protocolo descrito.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/activefluidcontrol/art-of-piv-pde-models
-- Dataset asociado: https://huggingface.co/datasets/activefluidcontrol/art-of-piv-pde-data
-- Repositorio de codigo FlowGames: https://github.com/antonioterpin/flowgames
-- Paper (repositorio): https://github.com/antonioterpin/paper-art-of-piv
+- Dataset y tablas de evaluación: https://huggingface.co/datasets/activefluidcontrol/art-of-piv-pde-data
+- Repositorio del paper: https://github.com/antonioterpin/paper-art-of-piv
+- Código FlowGames (revisión 36b4c8e2): https://github.com/antonioterpin/flowgames/tree/36b4c8e2

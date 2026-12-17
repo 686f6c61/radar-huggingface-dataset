@@ -2,101 +2,92 @@
 
 ## Resumen
 
-Inkling-2-Mini Self-Acting Context es un adaptador LoRA publicado por el usuario akhilaaa3 (equipo liderado por @adola700) sobre el modelo base `thinkingmachines/Inkling-2-Mini`, un transformer MoE con 24 capas y atencion de ventana deslizante en proporcion 5:1 con ventana de 1024 tokens. El adaptador se ha entrenado para que el modelo gestione de forma proactiva su propio contexto de KV-cache mediante cuatro herramientas que preservan el prefijo (`collapse_tail`, `fork_subtask`, `pin_ledger`, `reopen_or_grep`), en lugar de depender de mecanismos de auto-compactacion de emergencia.
+Inkling-2-Mini Self-Acting Context es un adaptador LoRA (PEFT) publicado por el usuario akhilaaa3 sobre el modelo base `thinkingmachines/Inkling-2-Mini`, un transformer MoE con atencion de ventana deslizante 5:1 de 1024 tokens y 24 capas en bucle. El adaptador se ha entrenado en el marco de la competicion White Circle Halo 1.3.0 (track `ft-inkling`) con un pipeline de SFT calibrado seguido de GRPO offline con DAPO, con el objetivo de que el modelo gestione de forma proactiva su propia cache KV mediante cuatro herramientas que preservan el prefijo: `collapse_tail`, `fork_subtask`, `pin_ledger` y `reopen_or_grep`.
 
-El entrenamiento se realizo con el framework White Circle Halo 1.3.0 en dos etapas secuenciales: un SFT calibrado por turnos de decision (78 pasos, `r=16`, `alpha=32`, perdida de evaluacion 0.5037, 89.2% de precision de tokens) y un GRPO offline con DAPO (178 pasos, `kl_beta=0.015`, KL final 0.0009). El adaptador raiz es la composicion exacta de rango (`max_abs_diff = 5.82e-11`) de ambas etapas, con `r=32` y `lora_alpha=64`, aplicada sobre las proyecciones de atencion de la torre de texto.
+El problema que aborda es la gestion reactiva del contexto: en lugar de esperar a que se dispare una auto-compactacion de emergencia al llenarse la ventana, el modelo decide por si mismo cuando colapsar la cola, bifurcar subtareas o reabrir informacion. Segun la model card, esto reduce el pico de contexto en un 39 % y el tiempo por episodio entre un 34,5 % y un 53,5 % en tareas de codigo, con una mejora de +8,0 puntos en el benchmark Disjoint Dev Code.
 
-La relevancia del trabajo radica en que demuestra que un modelo pequeno puede aprender a gestionar su propia memoria de trabajo en tareas de agente de codigo y matematicas, reduciendo el pico de contexto y el tiempo por episodio sin sacrificar —de hecho, mejorando— la precision. Fue creado para la competicion White Circle Halo (pista `ft-inkling`).
+El repositorio ocupa 0,1 GB y contiene unicamente los pesos del adaptador (no el modelo base). El adaptador raiz (`r=32, lora_alpha=64`) es la composicion exacta por suma de rangos de dos etapas secuenciales sobre las proyecciones de atencion del text tower (`q_proj`, `k_proj`, `v_proj`, `relative_position_bias`, `o_proj`).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE con 24 capas y atencion de ventana deslizante 5:1 (ventana 1024) sobre el modelo base; adaptador LoRA sobre proyecciones de atencion |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | hasta 36.864 tokens en el servidor vLLM de referencia; evaluado a 8K, 16K y 32K |
-| Tipos de cuantizacion | checkpoint nativo NVFP4/MXFP8; el adaptador se fusiona en dicho checkpoint |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer MoE con capas en bucle (24 capas) y atencion de ventana deslizante 5:1 de 1024 tokens (modelo base) |
+| Parametros totales | No disponible (el adaptador LoRA tiene rango 32; el modelo base no reporta cifra en la informacion disponible) |
+| Parametros activos | No disponible |
+| Longitud de contexto | 32K en evaluacion de codigo; 8K en evaluacion de matematicas; servido con `--max-model-len 36864` |
+| Tipos de cuantizacion | NVFP4, MXFP8 (checkpoint nativo del modelo base); el adaptador se fusiona en CPU sobre esos formatos |
+| Idiomas soportados | No disponible |
 | Licencia | other |
-| Formato de pesos | safetensors (PEFT/LoRA); checkpoint fusionado NVFP4 |
+| Formato de pesos | safetensors (PEFT LoRA); el modelo base se sirve en NVFP4/MXFP8 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE de 24 capas con atencion de ventana deslizante en proporcion 5:1 y ventana de 1024 tokens. El adaptador LoRA se aplica sobre las proyecciones de atencion de la torre de texto: `q_proj`, `k_proj`, `v_proj`, `relative_position_bias` y `o_proj`. El adaptador raiz (`r=32`, `lora_alpha=64`) es la suma de rangos matematicamente exacta de dos etapas: `stages/sft_v3_lora/` (`r=16`, `alpha=32`, 78 pasos, entrenamiento solo sobre el ultimo turno del asistente, perdida de evaluacion 0.5037, 89.2% de precision de tokens) y `stages/grpo_v1_lora/` (`r=16`, `alpha=32`, 178 pasos, GRPO offline con DAPO, `kl_beta=0.015`, KL final 0.0009).
+El adaptador se aplica sobre `thinkingmachines/Inkling-2-Mini`, descrito en la model card como un MoE con 24 capas en bucle y atencion de ventana deslizante con proporcion 5:1 de 1024 tokens. El adaptador raiz es una LoRA de rango 32 y alpha 64 que fusiona matematicamente (`max_abs_diff = 5.82e-11`) dos etapas de entrenamiento secuenciales sobre las mismas proyecciones de atencion: `stages/sft_v3_lora` (r=16, alpha=32, 78 pasos, `train_on_last_assistant_only: true`, loss de evaluacion 0,5037, 89,2 % de precision de tokens) y `stages/grpo_v1_lora` (r=16, alpha=32, 178 pasos, DAPO Offline GRPO con `kl_beta=0.015` y KL final de 0,0009).
 
-La innovacion central es el "self-acting context": el modelo aprende a invocar cuatro herramientas que preservan el prefijo de la KV-cache para gestionar su propia memoria (`collapse_tail` para colapsar la cola, `fork_subtask` para bifurcar subtareas, `pin_ledger` para fijar un registro y `reopen_or_grep` para reabrir o buscar). El objetivo del entrenamiento es que el modelo actue de forma proactiva antes de que el contexto se sature, en lugar de esperar a la auto-compactacion de emergencia. No se detalla la composicion del dataset de entrenamiento ni el numero de tokens utilizados.
+El entrenamiento se realizo con White Circle Halo 1.3.0, un pipeline de SFT calibrado seguido de GRPO offline con DAPO. La innovacion tecnica destacable es el uso de cuatro herramientas que preservan el prefijo de la cache KV para que el modelo gestione su contexto de forma proactiva. El merge del adaptador sobre el checkpoint nativo NVFP4/MXFP8 se realiza en CPU en aproximadamente 35 segundos mediante `scripts/after_training/merge_peft_adapters.py`.
 
 ## Capacidades
 
-- Gestion proactiva del contexto mediante cuatro herramientas que preservan el prefijo de la KV-cache.
-- Razonamiento matematico: 78.7% en el conjunto de desarrollo de matematicas (AIME 2018-2023) y 86.7-89.3% en los tests bloqueados AIME 2025 y 2026.
-- Generacion de codigo para agentes: 56.0% en el conjunto de desarrollo de codigo (25 repositorios SWE-smith a 32K) y 100% (30/30) en BigCodeBench-Hard.
-- Razonamiento multi-paso y agentico: media de 5.9 turnos en BigCodeBench-Hard.
-- Tool calling: el servidor de referencia activa `--enable-auto-tool-choice` con parser de herramientas `inkling`.
-- Modo de razonamiento: el servidor de referencia activa `--reasoning-parser inkling`, lo que implica etiquetas think.
-- Capacidades multilingues: no disponibles.
-- Vision y audio: no disponibles.
+- Generacion de texto y razonamiento matematico (evaluado en AIME 2018-2023, AIME 2025 y AIME 2026).
+- Generacion de codigo y resolucion de tareas de ingenieria de software (SWE-smith, BigCodeBench-Hard, SWE-bench_Verified).
+- Gestion proactiva del contexto mediante herramientas que preservan el prefijo: `collapse_tail`, `fork_subtask`, `pin_ledger`, `reopen_or_grep`.
+- Soporte de tool calling y function calling en el servidor vLLM (`--enable-auto-tool-choice --tool-call-parser inkling --reasoning-parser inkling`).
+- Capacidades de agente de codigo y razonamiento multi-paso (etiquetas think gestionadas por `--reasoning-parser inkling`).
+- Capacidades multilingues: no disponible.
+- Capacidades de vision o audio: no disponibles.
 
 ## Casos de uso
 
-- Agente de codigo en repositorios grandes: el modelo puede recorrer un repositorio de decenas de miles de tokens manteniendo el contexto bajo control mediante `collapse_tail` y `reopen_or_grep`, lo que reduce el pico de KV-cache hasta un 39% y acelera cada episodio entre un 34.5% y un 53.5%.
-- Resolucion de problemas matematicos de competicion: con 78.7% en el conjunto de desarrollo y 86.7-89.3% en AIME 2025/2026, es adecuado para pipelines de evaluacion y generacion de soluciones paso a paso con verificacion.
-- Atencion al cliente con conversaciones largas: la gestion proactiva del contexto permite mantener dialogos multi-turno sin que el historial sature la ventana, bifurcando subtareas (`fork_subtask`) cuando el usuario cambia de tema.
-- Analisis de documentos cientificos (OOD): 50% de precision y F1 de 0.495 en QASPER sin entrenamiento especifico en documentos, lo que lo hace util para resumen y extraccion sobre papers.
-- Automatizacion de tareas de ingenieria de software en CI/CD: integrado via API compatible con OpenAI en vLLM, puede ejecutarse como paso de evaluacion o generacion de parches con cache de prefijos activada.
-- Investigacion sobre gestion de contexto en agentes: sirve como referencia reproducible para estudiar el efecto del GRPO offline sobre politicas de gestion de memoria en modelos pequenos.
-- Despliegue en produccion con cuantizacion NVFP4: el checkpoint fusionado de aproximadamente 20 GB puede servirse con el backend Triton MoE y cache de prefijos para reducir latencia en cargas concurrentes.
+- Agente de codigo en produccion: el modelo puede resolver tareas de edicion de repositorios con un pico de contexto de 12,5k tokens frente a 20,6k del modelo base con auto-compactacion, lo que reduce el coste de atencion y el tiempo por episodio (45,8 s frente a 98,6 s).
+- Atencion al cliente automatizada multi-turno: la gestion proactiva de la cache KV permite mantener conversaciones largas sin disparar compactaciones de emergencia, reduciendo el contexto no cacheado en un 41 %.
+- Razonamiento matematico en entornos de evaluacion: con 8K de contexto alcanza 78,7 % en AIME 2018-2023 y 88,0 % combinado en AIME 2025/2026, adecuado para tutoria o resolucion automatica de problemas.
+- Pipelines de CI/CD con tool calling: el soporte de `--enable-auto-tool-choice` y el parser de tool calls de Inkling permiten integrar el modelo en flujos que invocan herramientas externas para pruebas y despliegue.
+- Analisis de documentos cientificos (OOD): con 50,0 % y F1 de 0,495 en QASPER Papers sin entrenamiento previo en documentos, sirve para extraccion de informacion en articulos.
+- Subtareas bifurcadas en agentes largos: la herramienta `fork_subtask` permite dividir el trabajo en ramas de contexto independientes, util en tareas de exploracion de repositorios o investigacion multi-fuente.
+- Servido con prefix caching en vLLM: con `--enable-prefix-caching` y 36.864 tokens maximos, adecuado para cargas con prefijos compartidos (system prompts largos, documentacion fija).
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en hardware verificado (NVIDIA B200):
+Resultados verificados en hardware coincidente (NVIDIA B200) segun la model card:
 
-| Benchmark | Base + auto-compact | GRPO + auto (control) | GRPO + self-acting | Delta |
+| Benchmark | Base + Auto-Compact | GRPO v1 + Auto (control) | GRPO v1 + Self-Acting | Delta |
 |---|---:|---:|---:|---:|
-| Disjoint Dev Code (25 repos SWE-smith @ 32K) | 48.0% (98.6 s/ep, 20.6k pico) | 48.0% (70.0 s/ep, 17.9k pico) | 56.0% (45.8 s/ep, 12.5k pico) | +8.0 pts, -39% pico, -41% sin cache |
-| Disjoint Dev Math (15 AIME 2018-2023 x 5 @ 8K) | 69.3 ± 6.0% (62.3 s/ep) | 70.7 ± 3.7% (61.6 s/ep) | 78.7 ± 5.6% (51.9 s/ep) | +9.4 pts vs base, +8.0 vs control |
-| Pooled Disjoint Dev (n=100, bootstrap pareado 10k) | 64.0% | 65.0% (701.8 s) | 73.0% (549.5 s) | +9.0 pts (p=0.0038), -21.7% tiempo |
-| Locked Test AIME 2025 (30 x 5 = 150 @ 8K) | no disponible | no disponible | 86.7 ± 3.3% (2.548 pico mediano) | test sin contaminacion |
-| Locked Test AIME 2026 (30 x 5 = 150 @ 8K) | no disponible | no disponible | 89.3 ± 3.7% (2.627 pico mediano) | combinado AIME 25/26: 88.0 ± 1.4% |
-| Locked Test BigCodeBench-Hard (30 @ 16K) | no disponible | no disponible | 100.0% (30/30, 5.9 turnos) | test sin contaminacion |
-| Locked Test OOD QASPER Papers (24 @ 8K) | no disponible | no disponible | 50.0% (F1 0.495, 6.8 s/ep) | transferencia OOD |
-| Locked Test SWE-bench_Verified (4 Py3.14 @ 32K) | no disponible | no disponible | 25.0% (1/4), 93.2% KV hit | test sin contaminacion |
+| Disjoint Dev Code (25 repos SWE-smith @ 32K) | 48,0 % (98,6 s/ep, 20,6k pico) | 48,0 % (70,0 s/ep, 17,9k pico) | 56,0 % (45,8 s/ep, 12,5k pico) | +8,0 pts, -39 % pico, -41 % no cacheado |
+| Disjoint Dev Math (15 AIME 2018-2023 x 5 @ 8K) | 69,3 ± 6,0 % (62,3 s/ep) | 70,7 ± 3,7 % (61,6 s/ep) | 78,7 ± 5,6 % (51,9 s/ep) | +9,4 pts vs base, +8,0 vs control |
+| Pooled Disjoint Dev (n=100, bootstrap emparejado 10k) | 64,0 % | 65,0 % (701,8 s wall) | 73,0 % (549,5 s wall) | +9,0 pts (p=0,0038), -21,7 % wall |
+| Locked Test AIME 2025 (30 x 5 = 150 @ 8K) | — | — | 86,7 ± 3,3 % (2.548 pico mediano) | Test sin contaminacion |
+| Locked Test AIME 2026 (30 x 5 = 150 @ 8K) | — | — | 89,3 ± 3,7 % (2.627 pico mediano) | Combinado AIME 25/26: 88,0 ± 1,4 % |
+| Locked Test BigCodeBench-Hard (30 @ 16K) | — | — | 100,0 % (30/30, 5,9 turnos) | Test sin contaminacion |
+| Locked Test OOD QASPER Papers (24 @ 8K) | — | — | 50,0 % (F1 0,495, 6,8 s/ep) | Transferencia OOD |
+| Locked Test SWE-bench_Verified (4 Py3.14 @ 32K) | — | — | 25,0 % (1/4), 93,2 % KV hit | Test sin contaminacion |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el checkpoint nativo fusionado ocupa aproximadamente 20 GB en NVFP4/MXFP8; el adaptador LoRA por si solo ocupa 0.1 GB.
-- GPU recomendadas: NVIDIA B200 para las mediciones publicadas; el checkpoint NVFP4 requiere GPU con soporte para ese formato (Blackwell o posterior).
-- GPU de consumo: no se confirma compatibilidad con RTX 4090 u otras GPU consumer; el formato NVFP4 y el backend Triton MoE limitan el despliegue a hardware mas reciente.
-- Despliegue: vLLM con la imagen de White Circle Halo, `--quantization inkling2`, `--moe-backend triton`, `--max-model-len 36864`, `--enable-prefix-caching`, `--enable-auto-tool-choice`, `--tool-call-parser inkling` y `--reasoning-parser inkling`. La fusion del adaptador se realiza en CPU en unos 35 segundos con `merge_peft_adapters.py --streaming`.
-- Latencia y throughput: medidos en B200 a nivel de episodio (45.8 s/ep en codigo, 51.9 s/ep en matematicas); no se publican cifras de throughput de tokens por segundo.
+- VRAM estimada: no disponible de forma explicita; el checkpoint nativo del modelo base ocupa aproximadamente 20 GB en NVFP4/MXFP8 segun la model card.
+- GPU recomendadas: NVIDIA B200 para los resultados reportados; el servidor vLLM usa `--quantization inkling2 --moe-backend triton`.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: vLLM con la imagen de White Circle Halo (`--enable-prefix-caching`, `--enable-auto-tool-choice`, `--tool-call-parser inkling`, `--reasoning-parser inkling`); merge del adaptador en CPU con `merge_peft_adapters.py`.
+- Latencia y throughput: 45,8 s por episodio en Disjoint Dev Code y 51,9 s por episodio en Disjoint Dev Math (B200); 549,5 s de wall time en el conjunto pooled de 100 tareas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento destacado | Licencia |
-|---|---|---|---|---|
-| Inkling-2-Mini Self-Acting Context | no disponible (base MoE 24 capas) | hasta 36.864 en servidor | 56.0% dev code, 78.7% dev math, 88.0% AIME 25/26 | other |
-| Inkling-2-Mini (base + auto-compact) | no disponible | no disponible | 48.0% dev code, 69.3% dev math | no disponible |
-| GRPO v1 + auto (control del mismo autor) | no disponible | no disponible | 48.0% dev code, 70.7% dev math | no disponible |
-
-No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
+No se dispone de datos de modelos comparables en la informacion proporcionada. La model card solo compara el adaptador con su propio modelo base (`thinkingmachines/Inkling-2-Mini`) y con un control intermedio (GRPO v1 + Auto-Compact).
 
 ## Limitaciones y advertencias
 
-- El autor no documenta sesgos conocidos; al ser un adaptador sobre un modelo base de terceros, hereda los sesgos de dicho modelo.
-- Riesgo de alucinacion inherente a los modelos generativos; los benchmarks de codigo y matematicas no garantizan correccion en dominios abiertos.
-- SWE-bench_Verified solo alcanza 25% (1/4) en el test bloqueado, lo que indica margen de mejora en tareas reales de ingenieria de software.
-- El rendimiento en QASPER (50%) sugiere transferencia limitada a dominios fuera de distribucion.
-- Idiomas soportados no documentados; no se garantiza calidad multilingue.
-- Licencia "other": es necesario revisar los terminos exactos antes de uso comercial; ademas, el modelo base tiene su propia licencia que puede imponer restricciones adicionales.
-- El despliegue de referencia depende del formato NVFP4 y del backend Triton MoE, lo que limita la portabilidad a hardware no Blackwell.
-- El adaptador se publica con 0 descargas y 0 likes; no hay validacion independiente de los resultados.
-- La fecha de creacion del repositorio (2026-12-14) y los tests AIME 2026 indican que el material puede requerir verificacion adicional por parte del lector.
+- El adaptador se ha entrenado especificamente para el track `ft-inkling` de la competicion White Circle Halo; su comportamiento fuera de ese marco no esta documentado.
+- La licencia es `other`: no se especifican los terminos exactos de uso comercial en la informacion disponible, por lo que debe revisarse la licencia del modelo base y del adaptador antes de usarlo en produccion.
+- Los resultados de SWE-bench_Verified son muy limitados (4 tareas, 25,0 %), por lo que no son representativos del rendimiento general en ingenieria de software.
+- El rendimiento en QASPER Papers (50,0 %) indica transferencia OOD moderada en documentos cientificos.
+- No se dispone de informacion sobre sesgos, idiomas soportados ni tasas de alucinacion.
+- El adaptador depende del modelo base `thinkingmachines/Inkling-2-Mini` y de la imagen vLLM de White Circle Halo con `--quantization inkling2`; no es un modelo autonomo.
+- El repositorio solo contiene el adaptador (0,1 GB); es necesario descargar el modelo base completo para la inferencia.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/akhilaaa3/inkling-2-mini-self-acting-context
+- Hugging Face del adaptador: https://huggingface.co/akhilaaa3/inkling-2-mini-self-acting-context
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - Space interactivo: https://huggingface.co/spaces/akhilaaa3/self-acting-context-inkling
 - Datasets de entrenamiento y evaluacion: https://huggingface.co/datasets/akhilaaa3/self-acting-context-inkling-data
-- Codigo: https://github.com/adola700/halo/tree/ft-inkling-self-acting
+- Codigo (rama `ft-inkling-self-acting`): https://github.com/adola700/halo/tree/ft-inkling-self-acting

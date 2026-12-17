@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "chen0430tw/APT-124M",
+  "slug": "chen0430tw-apt-124m",
+  "author": "chen0430tw",
+  "url": "https://huggingface.co/chen0430tw/APT-124M",
+  "created_at": "2026-12-17T11:52:03.000Z",
+  "updated_at": "2026-12-17T12:03:13.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "zh",
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "apt",
+    "fft",
+    "small-language-model",
+    "text-generation",
+    "zh",
+    "en",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 124766976,
+  "parameters_human": "124.8M",
+  "storage_bytes": 499092448,
+  "storage_human": "499 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

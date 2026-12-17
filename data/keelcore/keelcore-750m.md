@@ -2,59 +2,54 @@
 
 ## Resumen
 
-KeelCore-750M es un modelo base de tipo encoder-decoder (seq2seq) de 751.889.408 parámetros, publicado por el autor KeelCore. El repositorio de Hugging Face se presenta bajo el identificador `KeelCore/KeelCore-750M`, aunque la model card y los enlaces internos hacen referencia al proyecto con el nombre "Thelivu-750M" y a su autor, Saravanan Arjuna Ravi. El nombre "Thelivu" (தெளிவு) significa "claridad" en tamil.
+KeelCore-750M es un modelo base encoder-decoder de tipo Transformer, desarrollado por KeelCore (la model card lo denomina Thelivu-750M y atribuye su autoría a Saravanan Arjuna Ravi). Se trata de un modelo secuencia-a-secuencia preentrenado desde cero sobre prosa en inglés, código fuente y texto de línea de comandos, con un objetivo de entrenamiento UL2 que combina denoising, infilling y continuación de texto. No es un modelo de chat ni está ajustado por instrucciones: su propósito es servir de base sobre la que añadir capacidades mediante adaptadores LoRA.
 
-El modelo se ha preentrenado desde cero sobre prosa en inglés, código fuente y texto de línea de comandos, con una mezcla de denoisingadores UL2. Su propósito principal no es el uso directo como asistente, sino servir de base para adaptadores LoRA: cada capacidad nueva se añade mediante un adaptador pequeño en lugar de entrenar un modelo completo. Un adaptador de rango 16 sobre cada capa lineal entrena 18.287.616 parámetros, el 2,4% del total, manteniendo congelados los pesos base.
+Con 751.889.408 parámetros (embeddings de entrada y salida compartidos), 24 capas de encoder y 24 de decoder, una anchura de 1.024 y una ventana de contexto de 2.048 tokens de entrada y 2.048 de salida, el modelo está pensado para tareas de transformación de texto donde la fidelidad literal importa: el encoder bidireccional lee toda la entrada antes de generar y el decoder atiende a ella por cross-attention en cada paso, lo que permite copiar URLs, código, números y nombres sin alterarlos.
 
-La relevancia actual del modelo radica en su enfoque de eficiencia: 752M de parámetros, contexto de 2.048 tokens de entrada y 2.048 de salida, exportación ONNX en int8 para ejecución en dispositivo y navegador, y una arquitectura que permite copiar literalmente fragmentos del texto de entrada (URLs, código, números y nombres) gracias a la atención cruzada del decoder sobre el encoder bidireccional.
+Su relevancia actual radica en el enfoque: un único checkpoint preentrenado más adaptadores pequeños (un adaptador de rango 16 sobre cada capa lineal entrena 18.287.616 parámetros, el 2,4 % del total, manteniendo congelados los pesos base) y una exportación ONNX int8 para inferencia en dispositivo y en navegador. El repositorio ocupa 3,9 GB e incluye el checkpoint final (paso 90.000), el export ONNX y el tokenizador.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (seq2seq), base model |
-| Parámetros totales | 751.889.408 (embeddings de entrada y salida atados) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2.048 tokens de entrada, 2.048 tokens de salida |
-| Tipos de cuantización | int8 (exportación ONNX); checkpoint en fp32, entrenado en bf16 mixed precision |
-| Idiomas soportados | inglés, código fuente y texto de línea de comandos |
-| Licencia | Thelivu License, Version 1.0 (license:other) |
-| Formato de pesos | safetensors, ONNX (int8) |
-| Capas | 24 encoder + 24 decoder |
-| Dimensión del modelo (d_model) | 1.024 |
-| Cabezas de atención | 16 cabezas × 64 |
-| Feed-forward | 2.816 (GELU con compuerta) |
-| Normalización y posiciones | RMSNorm (pre-norm), sesgo de posición relativa con 32 buckets y distancia máxima 128 |
-| Vocabulario | 33.728 piezas SentencePiece con byte fallback |
-| Checkpoint | Paso 90.000 de 90.000 (el mejor de la ejecución) |
-| Fecha de publicación | Octubre de 2026 |
+| Arquitectura | Transformer encoder-decoder (secuencia a secuencia), modelo base |
+| Parametros totales | 751.889.408 (embeddings de entrada y salida compartidos) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 2.048 tokens de entrada y 2.048 tokens de salida |
+| Tipos de cuantizacion | int8 (export ONNX); checkpoint en fp32, entrenado en bf16 mixto |
+| Idiomas soportados | Inglés, código fuente y texto de línea de comandos |
+| Licencia | Thelivu License, Version 1.0 (etiquetada como `other` / `thelivu-license-1.0`) |
+| Formato de pesos | safetensors, ONNX |
+
+Datos adicionales de arquitectura: 24 capas de encoder y 24 de decoder; d_model 1.024; 16 cabezas de 64 dimensiones; feed-forward de 2.816 con GELU con compuerta; RMSNorm con pre-norm; sesgo de posición relativa con 32 buckets y distancia máxima 128; vocabulario de 33.728 piezas SentencePiece con byte fallback.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un Transformer encoder-decoder clásico. El encoder es bidireccional y lee toda la entrada antes de que empiece la generación; el decoder atiende al encoder mediante atención cruzada en cada paso, lo que permite que una tarea de transformación de texto copie un fragmento de forma literal y preserve URLs, código, números y nombres tal como aparecen escritos. La normalización es RMSNorm en configuración pre-norm, y las posiciones se codifican con sesgo relativo de 32 buckets y distancia máxima de 128.
+El modelo es un Transformer encoder-decoder clásico. El encoder es bidireccional y procesa la secuencia completa antes de que empiece la generación; el decoder, autorregresivo, atiende al encoder mediante cross-attention en cada paso. Esta separación es la que habilita la copia literal de fragmentos de la entrada, algo crítico en tareas de reescritura o transformación donde deben preservarse URLs, identificadores, números y código.
 
-El preentrenamiento se realizó una sola vez, desde cero, sobre prosa en inglés, código fuente y texto de línea de comandos, con una mezcla de denoisingadores UL2. El modelo se entrena con tres modos de entrada, seleccionados mediante un token de modo: `[S]` para continuar texto, `[R]` para rellenar fragmentos cortos y `[X]` para reconstruir fragmentos largos. En los modos `[R]` y `[X]`, los fragmentos rellenados se marcan con centinelas `<extra_id_N>`. El checkpoint final corresponde al paso 90.000 de 90.000. No se menciona en la información disponible el número total de tokens de entrenamiento, la composición exacta del dataset ni si hubo RLHF o DPO; al ser un modelo base, no se ha aplicado ajuste por instrucciones.
+El preentrenamiento se realizó desde cero con una mezcla de denoisers UL2, de modo que el modelo aprende a rellenar huecos, reconstruir texto y continuarlo. La entrada se prefija con un token de modo: `[S]` para continuación, `[R]` para rellenar spans cortos y `[X]` para reconstruir spans largos; en los modos `[R]` y `[X]` la salida marca los spans rellenados con centinelas `<extra_id_N>`. El checkpoint publicado corresponde al paso 90.000 de 90.000, descrito como el mejor de la ejecución. No se detalla en la información disponible el número de tokens de entrenamiento ni la composición exacta del dataset, más allá de la mención a prosa en inglés, código fuente y texto de línea de comandos. Tampoco se indica si hubo fases de RLHF o DPO; al ser un modelo base, no se le aplicó ajuste por instrucciones.
+
+La innovación destacable no es arquitectónica sino de flujo de trabajo: el modelo se concibe como base congelada más adaptadores LoRA de rango 16 en cada capa lineal, lo que permite añadir capacidades nuevas sin duplicar el modelo completo, junto con una exportación int8 a ONNX para ejecución en dispositivo y en navegador.
 
 ## Capacidades
 
-- Generación y continuación de texto en inglés mediante el modo `[S]`.
-- Relleno de fragmentos cortos (`[R]`) y reconstrucción de fragmentos largos (`[X]`) con centinelas `<extra_id_N>`.
-- Preservación literal de URLs, código, números y nombres en tareas de transformación de texto, gracias a la atención cruzada sobre el encoder bidireccional.
-- Procesamiento de código fuente y texto de línea de comandos como parte de su dominio de entrenamiento.
-- Base para adaptadores LoRA: un adaptador de rango 16 sobre cada capa lineal entrena 18.287.616 parámetros (2,4% del modelo) con los pesos base congelados.
-- Inferencia en dispositivo y en navegador mediante la exportación ONNX en int8.
-- No es un modelo de chat ni está ajustado por instrucciones; no soporta tool calling, agentes ni razonamiento multi-paso de forma nativa.
-- Capacidades multilingües limitadas al inglés (más código y línea de comandos); no se declaran otros idiomas.
+- Generación de texto en inglés mediante continuación (`[S]`), relleno de spans cortos (`[R]`) y reconstrucción de spans largos (`[X]`).
+- Transformación de texto con preservación literal de fragmentos: copia de URLs, código, números y nombres gracias al encoder bidireccional y la cross-attention.
+- Procesamiento de código fuente y texto de línea de comandos, presentes en el corpus de preentrenamiento.
+- Capacidad de denoising e infilling inherente al objetivo UL2.
+- Punto de partida para adaptadores LoRA: el modelo base no sigue instrucciones por sí mismo; el comportamiento de tarea se añade con adaptadores.
+- Exportación ONNX int8 para inferencia en dispositivo y en navegador.
+- No dispone de tool calling, function calling, modo de razonamiento explícito, visión, audio ni capacidades de agente multi-paso en la información disponible.
 
 ## Casos de uso
 
-- **Reescritura de texto en el navegador**: el modelo es la base de la extensión EchoMeBetter, que ejecuta adaptadores de reescritura de texto en el dispositivo del usuario mediante la exportación ONNX int8, sin enviar datos a un servidor.
-- **Relleno de plantillas y documentos**: con el modo `[R]` y centinelas `<extra_id_N>`, se pueden completar huecos cortos en contratos, formularios o textos técnicos preservando literalmente los datos ya presentes (números, nombres, referencias).
-- **Reconstrucción de fragmentos largos**: el modo `[X]` permite regenerar secciones extensas de un documento a partir del contexto, útil en tareas de limpieza o reparación de texto corrupto.
-- **Continuación de código y comandos**: al haberse entrenado con código fuente y texto de línea de comandos, puede continuar fragmentos de scripts o comandos de shell en flujos de documentación técnica.
-- **Investigación sobre modelos pequeños con adaptadores**: sirve como banco de pruebas para estudiar cómo distintas capacidades se añaden mediante LoRA sin reentrenar el modelo base, con un coste de entrenamiento de solo el 2,4% de los parámetros.
-- **Procesamiento por lotes en CPU o dispositivos de borde**: la exportación ONNX int8 y el tamaño de 752M permiten desplegar tareas de transformación de texto en entornos sin GPU dedicada, como servidores modestos o dispositivos integrados.
-- **Generación aumentada por recuperación con copia literal**: en pipelines donde se necesita que el modelo reproduzca pasajes recuperados sin alterarlos, la arquitectura encoder-decoder con atención cruzada reduce el riesgo de parafraseo no deseado de URLs o identificadores.
+- Reescritura de texto en el navegador: la extensión EchoMeBetter ejecuta los adaptadores de reescritura de Thelivu en el dispositivo del usuario usando el export ONNX int8, sin enviar el texto a un servidor. Es el primer producto construido sobre el modelo.
+- Relleno de plantillas y formularios: con el modo `[R]` el modelo completa spans cortos marcados con centinelas `<extra_id_N>`, útil para autocompletar campos o frases en herramientas de edición.
+- Limpieza y normalización de código o comandos: el encoder bidireccional permite reconstruir fragmentos de código o líneas de shell preservando identificadores y rutas exactamente como aparecen en la entrada.
+- Autocompletado en editores de texto o IDE: el modo `[S]` continúa texto en inglés hasta 2.048 tokens, adecuado para sugerencias locales en dispositivo con el modelo cuantizado a int8.
+- Investigación sobre modelos pequeños basados en adaptadores: el modelo sirve como banco de pruebas para estudiar LoRA de rango 16 (18,3 M de parámetros entrenables, 2,4 % del total) sobre una base congelada de 752 M.
+- Generación de datos sintéticos de texto: la combinación de continuación e infilling permite producir pares de texto transformado para entrenar otros modelos o adaptadores.
+- Inferencia en entornos con recursos limitados: el export ONNX int8 y el tamaño de 752 M permiten ejecutar el modelo en CPU y en navegador, donde un modelo de mayor tamaño no cabría.
 
 ## Benchmarks y rendimiento
 
@@ -62,38 +57,31 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia**: en fp32, el checkpoint de 751.889.408 parámetros ocupa aproximadamente 3 GB; en bf16, alrededor de 1,5 GB; la exportación ONNX int8 reduce el peso a menos de 1 GB.
-- **GPU recomendadas**: para inferencia en fp32, una GPU con al menos 4 GB de VRAM (por ejemplo, RTX 3050 o superior); en bf16 o int8, cabe en GPUs de gama media e incluso en iGPU con memoria compartida.
-- **Consumer GPU**: sí, cabe en cualquier GPU de consumo con 4 GB o más de VRAM; en int8 puede ejecutarse en CPU y en navegador.
-- **Opciones de despliegue**: transformers con `AutoModelForSeq2SeqLM`, ONNX Runtime para la exportación int8, y text-generation-inference según las etiquetas del repositorio. No se mencionan vLLM, llama.cpp u Ollama en la información disponible.
-- **Latencia y throughput**: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita. Como referencia orientativa basada en el tamaño del checkpoint (752 M de parámetros), en fp32 ocuparía aproximadamente 3 GB de pesos y en bf16/fp16 alrededor de 1,5 GB; el export int8 reduce los pesos a menos de 1 GB. Estas cifras son estimaciones y no proceden de la información proporcionada.
+- GPU recomendadas: no disponible. El modelo está diseñado para ejecutarse en dispositivo y en navegador mediante ONNX int8, lo que sugiere que no requiere GPU de datacenter.
+- Cabe en GPU de consumo: no se especifica, pero por tamaño (752 M) es plausible en tarjetas de consumo con suficiente memoria; no hay datos confirmados en la información disponible.
+- Opciones de despliegue: transformers (`AutoModelForSeq2SeqLM`), ONNX Runtime (export int8 incluido), text-generation-inference y endpoints compatibles según las etiquetas del repositorio.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Enfoque |
-|---|---|---|---|---|---|
-| KeelCore-750M (Thelivu-750M) | 751.889.408 | 2.048 entrada / 2.048 salida | Thelivu License 1.0 | Hugging Face, ONNX int8 | Base para adaptadores LoRA, seq2seq |
-| T5-base | 220M | 512 | Apache 2.0 | Hugging Face | Seq2seq generalista |
-| T5-large | 770M | 512 | Apache 2.0 | Hugging Face | Seq2seq generalista |
-| FLAN-T5-base | 220M | 512 | Apache 2.0 | Hugging Face | Seq2seq ajustado por instrucciones |
-
-La comparación con T5-large es la más directa por tamaño (770M frente a 752M), aunque KeelCore-750M ofrece el doble de contexto (2.048 frente a 512) y una licencia propia más restrictiva. No se dispone de datos de benchmarks que permitan comparar rendimiento entre estos modelos.
+No disponible. La información proporcionada no incluye modelos comparables ni datos de rendimiento frente a alternativas de la misma categoría (encoder-decoder de ~750 M con soporte de LoRA y export ONNX).
 
 ## Limitaciones y advertencias
 
-- **No es un asistente ni un modelo de chat**: no está ajustado por instrucciones; sin un adaptador LoRA, no sigue instrucciones ni mantiene conversaciones.
-- **Riesgo de bucles de repetición**: bajo decodificación greedy simple, un modelo base puede caer en bucles; la model card recomienda mantener `no_repeat_ngram_size` configurado.
-- **Idioma limitado**: solo inglés, código fuente y texto de línea de comandos; no se declaran capacidades en otros idiomas.
-- **Contexto limitado**: 2.048 tokens de entrada y 2.048 de salida, insuficiente para documentos largos o conversaciones multi-turno extensas.
-- **Riesgo de alucinación**: como modelo base sin ajuste, puede generar contenido plausible pero incorrecto, especialmente en continuaciones libres.
-- **Licencia restrictiva**: la Thelivu License, Version 1.0, es una licencia propia (license:other); es necesario revisar sus términos antes de cualquier uso comercial.
-- **No apto para decisiones críticas**: la model card excluye explícitamente su uso en decisiones sanitarias, legales o financieras y en cualquier aplicación fuera de los términos de la licencia.
-- **Sesgos**: no se documentan sesgos conocidos en la información disponible, pero al entrenarse sobre prosa en inglés y código, puede reflejar los sesgos de esas fuentes.
+- Es un modelo base sin ajuste por instrucciones: no debe usarse como asistente ni para seguir instrucciones sin un adaptador.
+- Bajo decodificación greedy simple puede entrar en bucles de repetición; la model card recomienda fijar `no_repeat_ngram_size` (por ejemplo, 3).
+- Solo soporta inglés, código fuente y texto de línea de comandos; no hay capacidades multilingües declaradas.
+- Ventana de contexto limitada a 2.048 tokens de entrada y 2.048 de salida.
+- No apto para decisiones críticas de seguridad, médicas, legales o financieras según la propia model card.
+- Licencia Thelivu License 1.0 (etiquetada como `other`): es necesario revisar sus términos antes de cualquier uso comercial, ya que no es una licencia estándar abierta.
+- Riesgo de alucinación y de generación de contenido incorrecto inherente a un modelo de lenguaje preentrenado sin ajuste; no se han publicado evaluaciones de sesgo ni de seguridad.
+- El recuento de parámetros del repositorio está marcado como no verificado por la plataforma; no deben inferirse tamaños de pesos ni requisitos de VRAM a partir de él.
 
 ## Enlaces
 
-- [Hugging Face: KeelCore/KeelCore-750M](https://huggingface.co/KeelCore/KeelCore-750M)
-- [Informe técnico](https://saravanan-a-r.github.io/Thelivu/)
-- [Repositorio GitHub](https://github.com/saravanan-a-r/Thelivu)
-- [Licencia Thelivu, Version 1.0](https://huggingface.co/Thelivu/Thelivu-750M/blob/main/LICENSE)
-- [Perfil del autor en LinkedIn](https://www.linkedin.com/in/saravanan-a-r/)
+- Hugging Face: https://huggingface.co/KeelCore/KeelCore-750M
+- Informe técnico: https://saravanan-a-r.github.io/Thelivu/
+- Repositorio GitHub: https://github.com/saravanan-a-r/Thelivu
+- Licencia: https://huggingface.co/Thelivu/Thelivu-750M/blob/main/LICENSE
+- Perfil del autor: https://www.linkedin.com/in/saravanan-a-r/

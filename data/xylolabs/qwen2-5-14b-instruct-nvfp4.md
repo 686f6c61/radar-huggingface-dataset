@@ -2,95 +2,92 @@
 
 ## Resumen
 
-Qwen2.5-14B-Instruct-NVFP4 es una version cuantizada en formato NVFP4 (punto flotante de 4 bits de NVIDIA, esquema W4A16) del modelo Qwen/Qwen2.5-14B-Instruct, publicada por Xylolabs. El modelo base, desarrollado por el equipo Qwen de Alibaba, es un transformer decoder-only denso de 14.770.033.664 parametros, entrenado para instrucciones y conversacion. Esta version reduce el peso de los pesos a 10,548 GB (frente a los aproximadamente 29,5 GB en BF16), manteniendo `embed_tokens`, `lm_head` y las layer norms en BF16.
+Xylolabs/Qwen2.5-14B-Instruct-NVFP4 es una versión cuantizada en formato NVFP4 (W4A16) del modelo Qwen/Qwen2.5-14B-Instruct, publicada por Xylolabs. El modelo base es un transformer decoder-only de Qwen con 14.000 millones de parámetros, orientado a generación de texto conversacional y tareas de instrucciones. La cuantización se ha realizado con ModelOpt en el esquema W4A16_NVFP4, manteniendo en BF16 las capas de embedding (`embed_tokens`), la cabeza de salida (`lm_head`) y las layer norms, con un peso total de 10,548 GB repartido en 3 shards.
 
-La relevancia de esta ficha es practica: permite ejecutar un modelo de 14B en GPUs con menos VRAM y con aceleracion nativa de FP4 en hardware Blackwell, con una perdida de fidelidad medida muy baja respecto al modelo original. El autor reporta una divergencia KL de 0,0627 en WikiText-2 y un 91,50 % de acuerdo top-1 con BF16, ademas de 32/33 respuestas correctas en una comprobacion de respuestas (identico a BF16, sin regresiones).
-
-La cuantizacion se ha realizado con ModelOpt en el formato `W4A16_NVFP4`, lo que implica que los pesos se almacenan en 4 bits pero las activaciones se computan en 16 bits. El modelo se distribuye en 3 shards safetensors y es compatible con transformers y text-generation-inference.
+La relevancia de esta ficha radica en que ofrece una alternativa de menor huella de memoria para desplegar Qwen2.5-14B-Instruct en hardware NVIDIA compatible con FP4, con métricas de degradación publicadas frente al modelo en BF16 (KL y top-1 en WikiText-2, chat y texto reservado). La licencia es Apache 2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (Qwen2) |
-| Parametros totales | 14.770.033.664 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen2.5-14B-Instruct soporta 131.072 tokens, pero esta ficha no lo confirma) |
-| Tipos de cuantizacion | NVFP4 (W4A16, ModelOpt); pesos en FP4, activaciones en 16 bits; `embed_tokens`, `lm_head` y layer norms en BF16 |
+| Arquitectura | Transformer decoder-only (Qwen2, base Qwen2.5-14B-Instruct) |
+| Parametros totales | 14B (modelo base; recuento sin verificar en el repo) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | NVFP4 W4A16 (ModelOpt), con `embed_tokens`, `lm_head` y layer norms en BF16; tag 8-bit |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
 | Formato de pesos | safetensors (3 shards, 10,548 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del Qwen2.5-14B-Instruct original: un transformer decoder-only denso con atencion por query/key/value agrupadas (GQA), normalizacion RMSNorm y activacion SwiGLU, con 14.770.033.664 parametros. No se trata de un modelo MoE ni hibrido. La innovacion de esta publicacion no esta en la arquitectura, sino en el proceso de cuantizacion: se aplica ModelOpt para producir pesos en NVFP4 con esquema W4A16, dejando en BF16 las capas sensibles (embedding de tokens, cabeza de salida y layer norms) para preservar la calidad.
+El modelo es una cuantización del checkpoint Qwen/Qwen2.5-14B-Instruct (revisión `cf98f3b3bbb457ad9e2bb7baf9a0125b6b88caa8`). La arquitectura subyacente es la de Qwen2.5, un transformer decoder-only con atención por grupos (GQA) y RoPE, entrenado por Qwen para instrucciones y conversación. No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
 
-No se detallan en la informacion proporcionada los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, si hubo RLHF o DPO). La model card unicamente referencia la model card upstream de Qwen para esos detalles. Tampoco se describe ninguna tecnica adicional como decodificacion especulativa o atencion lineal; el interes tecnico reside en la fidelidad de la cuantizacion medida frente a BF16.
+La innovación técnica de esta publicación es la cuantización NVFP4 con ModelOpt en el esquema W4A16_NVFP4: pesos en 4 bits con escalas de punto flotante y activaciones en 16 bits, dejando en BF16 las capas sensibles (embeddings, `lm_head` y layer norms). El autor publica métricas de fidelidad frente al modelo BF16 medidas en NVIDIA H200 con PyTorch y `transformers 5.27.0`: KL de 0,062670 y top-1 del 91,50 % en WikiText-2; KL de 0,069258 y top-1 del 92,63 % en chat; KL de 0,018111 y top-1 del 94,63 % en texto reservado; y una comprobación de respuestas de 32/33 frente a 32/33 en BF16.
 
 ## Capacidades
 
-- Generacion de texto conversacional y seguimiento de instrucciones, heredadas del modelo base Qwen2.5-14B-Instruct.
-- Razonamiento y matematicas de nivel medio-alto, segun las capacidades del modelo base (no verificadas de forma independiente en esta ficha).
-- Generacion de codigo, con soporte del modelo base para lenguajes habituales.
-- Soporte de tool calling / function calling, segun el modelo base.
-- Capacidades multilingues: el modelo base Qwen2.5 soporta varios idiomas, aunque la lista concreta no se detalla en la informacion disponible.
-- Formato de cuantizacion NVFP4 compatible con aceleracion en hardware NVIDIA Blackwell.
-- No se documentan capacidades de vision, audio ni modo thinking explicitas en esta publicacion.
+- Generación de texto y conversación multi-turno en el estilo instructivo de Qwen2.5.
+- Razonamiento y resolución de problemas de matemáticas y lógica (capacidades heredadas del modelo base).
+- Generación y comprensión de código (capacidades heredadas del modelo base).
+- Soporte de tool calling y function calling (heredado de Qwen2.5-Instruct).
+- Capacidades multilingües (heredadas del modelo base; el listado concreto de idiomas no está disponible en esta ficha).
+- No se documentan capacidades de visión, audio ni modo de razonamiento extendido en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue en produccion con VRAM limitada: al ocupar 10,548 GB en pesos, el modelo cabe en GPUs de 16 GB o 24 GB con margen para KV cache, lo que permite servir un 14B en tarjetas consumer de gama alta o en instancias cloud mas economicas.
-- Inferencia de baja latencia en hardware Blackwell: el formato NVFP4 aprovecha las unidades FP4 de las GPU de nueva generacion, reduciendo el coste por token en comparacion con BF16.
-- Atencion al cliente automatizada: el modelo base esta entrenado para instrucciones y conversacion multi-turno; la version cuantizada mantiene un 92,63 % de acuerdo top-1 en chat respecto a BF16, por lo que es apta para dialogos de soporte.
-- Asistente de codigo en pipelines de CI/CD: el modelo base soporta tool calling, lo que permite integrarlo en flujos de revision o generacion de codigo con llamadas a herramientas.
-- Prototipado rapido en investigacion: al ser un checkpoint pequeno (10,5 GB) y con licencia Apache 2.0, facilita experimentos de evaluacion de cuantizacion y comparativas de fidelidad.
-- Fine-tuning o adaptacion ligera sobre la version cuantizada: aunque el fine-tuning directo en NVFP4 es limitado, sirve como referencia para evaluar la degradacion antes de aplicar LoRA sobre el modelo BF16.
-- Evaluacion de calidad de cuantizacion: el autor publica metricas KL y top-1 frente a BF16, lo que lo convierte en un caso de estudio util para equipos que valoran NVFP4 frente a otras tecnicas (GPTQ, AWQ).
+- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con el estilo instructivo de Qwen2.5; la ventana de contexto concreta no está disponible en esta ficha y debe consultarse en la model card del modelo base.
+- Generación de código en producción: al heredar el soporte de tool calling de Qwen2.5-Instruct, puede integrarse en pipelines de CI/CD para revisión de código, generación de tests o documentación técnica.
+- Asistentes de razonamiento y matemáticas: el modelo base de 14B ofrece un equilibrio entre capacidad de razonamiento y coste de despliegue, adecuado para tutoría o resolución de problemas paso a paso.
+- Despliegue en infraestructura NVIDIA con FP4: al estar cuantizado en NVFP4 (W4A16), reduce la huella de memoria frente al BF16 y permite servir el modelo en GPUs con soporte de FP4, como H200, con las métricas de degradación publicadas.
+- Prototipado y evaluación de cuantizaciones: útil para equipos que comparan la fidelidad de NVFP4 frente a BF16 usando las métricas KL y top-1 publicadas en BENCHMARKS.md.
+- Servicio de generación de texto vía TGI o endpoints compatibles: el tag `text-generation-inference` y `endpoints_compatible` indica compatibilidad con infraestructura de serving estándar.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos disponibles son las metricas de fidelidad de cuantizacion publicadas por el autor, medidas en NVIDIA H200 con PyTorch y `transformers 5.27.0` en W4A16 frente a BF16:
+Métricas de fidelidad de la cuantización NVFP4 frente a BF16, medidas en NVIDIA H200 (PyTorch, `transformers 5.27.0`, W4A16):
 
-| Metrica | Valor NVFP4 | Referencia BF16 |
-|---|---|---|
+| Metrica | Xylolabs NVFP4 | BF16 (referencia) |
+|---|---:|---:|
 | Tamano | 10,548 GB | no disponible |
-| WikiText-2 KL | 0,062670 | 0 (referencia) |
-| WikiText-2 top-1 | 91,50 % | 100 % (referencia) |
-| Chat KL | 0,069258 | 0 (referencia) |
-| Chat top-1 | 92,63 % | 100 % (referencia) |
-| Held-out KL | 0,018111 | 0 (referencia) |
-| Held-out top-1 | 94,63 % | 100 % (referencia) |
-| Answer check | 32/33 | 32/33 (0 regresiones) |
+| WikiText-2 KL | 0,062670 | no disponible |
+| WikiText-2 top-1 | 91,50 % | no disponible |
+| Chat KL | 0,069258 | no disponible |
+| Chat top-1 | 92,63 % | no disponible |
+| Held-out KL | 0,018111 | no disponible |
+| Held-out top-1 | 94,63 % | no disponible |
+| Answer check | 32/33 | 32/33 |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible para esta version cuantizada.
+No se han publicado en la información disponible resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) para esta versión cuantizada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos ocupan 10,548 GB; con KV cache y overhead de runtime, se recomienda al menos 14-16 GB de VRAM para contextos moderados.
-- GPU recomendadas: NVIDIA H200 (usada por el autor para las mediciones), asi como GPUs Blackwell con soporte nativo de FP4 para aprovechar la aceleracion. En GPUs Ampere o Hopper el formato puede ejecutarse mediante de-cuantizacion, con menor ventaja de rendimiento.
-- Cabe en GPU consumer: si, en tarjetas con 16 GB o mas (por ejemplo RTX 4080/4090 de 16-24 GB), siempre que el runtime soporte NVFP4 o lo de-cuantice a 16 bits.
-- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag `text-generation-inference` y `endpoints_compatible`). No se confirma soporte de llama.cpp, Ollama o vLLM en la informacion proporcionada.
-- Latencia y throughput: no disponibles. El autor solo reporta mediciones de precision, no de velocidad.
+- VRAM estimada para inferencia: el repo pesa 10,548 GB en pesos NVFP4; a ello hay que sumar overhead de activaciones y KV cache, no cuantificado en la información disponible.
+- GPU recomendadas: NVIDIA H200 (donde se midieron las métricas de precisión); se requiere hardware con soporte de FP4 para aprovechar el formato NVFP4.
+- Compatibilidad con GPU de consumo: no disponible en la información proporcionada; el formato NVFP4 no es estándar en GPUs de consumo actuales.
+- Opciones de despliegue: `transformers` (librería declarada), text-generation-inference y endpoints compatibles según los tags del repo.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs/Qwen2.5-14B-Instruct-NVFP4 | 14,77 B | no disponible | NVFP4 (W4A16) | apache-2.0 | Hugging Face |
-| Qwen/Qwen2.5-14B-Instruct (BF16) | 14,77 B | 131.072 tokens (segun modelo base) | BF16 | apache-2.0 | Hugging Face |
-| Otras cuantizaciones del mismo base (GPTQ/AWQ) | 14,77 B | depende del checkpoint | 4-8 bits | apache-2.0 | Hugging Face |
+| Xylolabs/Qwen2.5-14B-Instruct-NVFP4 | 14B (base) | no disponible | NVFP4 W4A16 | apache-2.0 | Hugging Face |
+| Qwen/Qwen2.5-14B-Instruct | 14B | no disponible en esta ficha | BF16 (original) | apache-2.0 | Hugging Face |
+| Otras cuantizaciones de Qwen2.5-14B-Instruct (GGUF, AWQ, GPTQ) | 14B | no disponible | 4/8 bits | apache-2.0 | no disponible en la informacion proporcionada |
 
-La comparativa con alternativas de otros fabricantes no esta disponible en la informacion proporcionada. La diferencia principal frente al modelo BF16 es el tamano (10,548 GB frente a aproximadamente 29,5 GB) y el esquema de cuantizacion, con una perdida de fidelidad medida baja.
+La comparativa se limita al modelo base y a la versión cuantizada; no se dispone de datos de rendimiento de alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion introduce divergencia respecto a BF16: KL de 0,0627 en WikiText-2 y 8,5 % de desacuerdo top-1, lo que puede afectar a tareas sensibles a tokens concretos.
-- El modelo hereda los sesgos y riesgos de alucinacion del Qwen2.5-14B-Instruct original; no se han realizado evaluaciones de sesgo especificas para esta version.
-- La informacion sobre idiomas soportados no esta disponible en la ficha; conviene verificar el comportamiento multilingue antes de usarlo en produccion.
-- El rendimiento optimo de NVFP4 depende de hardware Blackwell; en GPUs anteriores puede requerir de-cuantizacion y perder la ventaja de velocidad.
-- No se confirma soporte en runtimes distintos de transformers y TGI; verificar compatibilidad con vLLM, llama.cpp u Ollama antes de desplegar.
-- Licencia Apache 2.0 permite uso comercial, pero se recomienda revisar el fichero NOTICE y la licencia del modelo base.
-- El modelo fue publicado el 2026-12-13 y no tiene descargas ni likes registrados; su madurez en produccion no esta contrastada.
+- La cuantización NVFP4 introduce una degradación medible frente a BF16: KL de 0,062670 en WikiText-2 y top-1 del 91,50 %, por lo que no es equivalente bit a bit al modelo original.
+- El formato NVFP4 requiere hardware NVIDIA con soporte de FP4; no es portable a GPUs sin esa capacidad.
+- El recuento de parámetros del repo no está verificado y no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
+- Riesgo de alucinación heredado del modelo base Qwen2.5-14B-Instruct; no se documentan mitigaciones específicas en esta versión.
+- Sesgos conocidos del modelo base no documentados en la información proporcionada.
+- La lista de idiomas soportados no está disponible en esta ficha; debe consultarse la model card del modelo base.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar LICENSE y NOTICE del repo.
+- El modelo tiene 70 descargas y 0 likes en el momento de la consulta; es una publicación reciente con poca validación comunitaria.
 
 ## Enlaces
 
@@ -98,5 +95,4 @@ La comparativa con alternativas de otros fabricantes no esta disponible en la in
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-14B-Instruct
 - BENCHMARKS.md: https://huggingface.co/Xylolabs/Qwen2.5-14B-Instruct-NVFP4/blob/main/BENCHMARKS.md
 - accuracy-by-size.csv: https://huggingface.co/Xylolabs/Qwen2.5-14B-Instruct-NVFP4/blob/main/accuracy-by-size.csv
-- Repositorio del autor (tensix-bfp-gptq): https://github.com/XylolabsInc/tensix-bfp-gptq
-- Revision del modelo base: cf98f3b3bbb457ad9e2bb7baf9a0125b6b88caa8
+- Repositorio del autor: https://github.com/XylolabsInc/tensix-bfp-gptq

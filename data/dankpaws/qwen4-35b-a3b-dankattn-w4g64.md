@@ -2,120 +2,101 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-DankAttn-w4g64 es un paquete de pesos cuantizados y repackados del modelo Qwen/Qwen4-35B-A3B (Alibaba Qwen Team), preparado por el usuario Dankpaws para su motor de inferencia DankAttn sobre Apple Silicon con Metal 4. No se trata de un modelo nuevo ni de un fine-tune: es una conversión de formato y precision (mixed-precision quantization) que permite ejecutar un MoE de 35B parametros totales en equipos con 32 GB de memoria unificada, manteniendo el trunk completo de 40 capas, el cabezal nativo de Multi-Token Prediction (MTP) y la tabla de embeddings n-gram Per-Layer Embedding (PLE) residente en SSD.
+Qwen4-35B-A3B-DankAttn-w4g64 es un paquete de pesos pre-cuantizados del modelo multimodal Qwen4-35B-A3B de Alibaba Qwen Team, publicado por Dankpaws para su motor de inferencia DankAttn sobre Apple Silicon con Metal 4. No es un modelo entrenado desde cero, sino una redistribución cuantizada en precisión mixta (W4-g64 para expertos MoE y W8-g128 para proyecciones densas) calibrada con búsqueda de clips ponderada por importancia, pensada para que el modelo completo junto con los borradores de decodificación especulativa quepa en 32 GB de memoria unificada.
 
-El modelo base es un transformer hibrido con 30 capas de atencion lineal Gated DeltaNet y 10 capas de Qwen Sparse Attention (`kv8`), 4-stream Hyper-Connections y una capa MoE de 256 expertos con top-8 mas experto compartido. La relevancia de este pack es practica: demuestra que un MoE de esta escala puede caber en un MacBook Pro de 32 GB con latencias de decodificacion de ~30 tok/s y, en un Mac Studio M5 Ultra de 96 GB, superar los 180 tok/s en servidor HTTP con decodificacion especulativa activada.
+El modelo base es un transformer híbrido MoE de 40 capas que combina 30 capas de atención lineal Gated DeltaNet con 10 capas de Qwen Sparse Attention (`kv8`), Hyper-Connections de 4 flujos, 256 expertos con top-8 y un experto compartido, además de una tabla de embeddings n-gram PLE de unos 20.5B parámetros en la capa 2. El pack incluye visión nativa (torre W8-g64 de 471 MB), drafter MTP, drafter DFlash2 y un sub-draft head W4 de 32K tokens.
 
-La licencia es Apache 2.0, heredada del modelo upstream, y el motor DankAttn es MIT. El pack no es compatible con Transformers, MLX ni llama.cpp: solo carga en el motor DankAttn, lo que limita su portabilidad pero habilita un rendimiento muy ajustado al hardware Apple.
+Su relevancia radica en hacer viable un modelo de 35B con contexto nativo de hasta 1M tokens en un MacBook Pro de 32 GB, con decodificación especulativa que alcanza 237.8 tok/s en un M5 Ultra y salidas idénticas token a token respecto a la decodificación plana.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido: 40 capas (30 Gated DeltaNet linear-attention + 10 Qwen Sparse Attention `kv8`), 4-stream Hyper-Connections, MoE 256 expertos top-8 + shared expert |
-| Parametros totales | 35B (modelo base); tabla PLE n-gram ~20.5B parametros adicionales |
-| Parametros activos | top-8 de 256 expertos + shared expert (ratio A3B del modelo base) |
-| Longitud de contexto | Hasta 131.072 tokens (`cap=131072` en benchmarks); runtime autoajustado a 64k-128k segun RAM |
-| Tipos de cuantizacion | W4-g64 (expertos MoE enrutados, int4 simetrico grupo 64, RTN con clip search calibrado); W8-g128 (proyecciones densas, GDN, QSA, routers, shared experts, Hyper-Connections, `lm_head`); W4-g128 (MTP draft `lm_head`); BF16/f32 (embeddings de tokens y normas); 4-bit g32 affine (tabla PLE n-gram) |
+| Arquitectura | Transformer híbrido MoE: 40 capas (30 Gated DeltaNet de atención lineal + 10 Qwen Sparse Attention `kv8`), Hyper-Connections de 4 flujos, 256 expertos top-8 + experto compartido |
+| Parametros totales | No disponible como cifra explícita; el nombre indica 35B (A3B activos) y la tabla PLE suma ~20.5B adicionales |
+| Parametros activos | 3B (según denominación A3B del modelo base) |
+| Longitud de contexto | Hasta 1,048,576 tokens nativos (1M) con 4 carriles de 32K en 96 GB; ~64K–128K en 32 GB |
+| Tipos de cuantizacion | W4-g64 (expertos MoE enrutados), W8-g128 (proyecciones densas, `hc.up` en g64), W4-g32 affine (tabla PLE n-gram), BF16/f32 (embeddings y normas), W8-g64 (torre de visión), W4 (sub-draft head) |
 | Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 (modelo base y pack); motor DankAttn MIT |
-| Formato de pesos | `pack-*.bin` (formato register-direct Metal 4 de DankAttn), `ngram.bin`, `ngram.json`, `manifest.json`, `tokenizer.json`, `chat_template.jinja` |
+| Licencia | Apache 2.0 (motor DankAttn: MIT) |
+| Formato de pesos | Pack propio de DankAttn (`pack-mtp-00.bin`, `pack-dh-00.bin`, `pack-df2-00.bin`, `ngram.bin`, `manifest.json`, `tokenizer.json`, `chat_template.jinja`); no safetensors ni GGUF estándar |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B combina atencion lineal y sparse: 30 capas usan Gated DeltaNet (linear attention con estado recurrente) y 10 capas usan Qwen Sparse Attention con cache `kv8` (solo 2 KV heads de 256 dimensiones, 10,75 KB por token). El bloque MoE tiene 256 expertos con enrutamiento top-8, `moe_inter=512`, mas un experto compartido. Las Hyper-Connections de 4 streams conectan las capas. El pack incluye el cabezal nativo de MTP (1 capa full-attention) como drafter para decodificacion especulativa.
+El modelo base, Qwen4-35B-A3B, emplea una arquitectura híbrida que alterna 30 capas de Gated DeltaNet (atención lineal con estado recurrente) y 10 capas de Qwen Sparse Attention con caché `kv8` (10.75 KB/token en las capas QSA), lo que reduce drásticamente el coste de memoria en contextos largos. Sobre esa columna se aplican Hyper-Connections de 4 flujos y un bloque MoE con 256 expertos enrutados top-8 más un experto compartido, con `moe_inter=512`. La capa 2 incorpora una tabla de embeddings n-gram PLE de aproximadamente 20.5B parámetros, almacenada en 4 bits g32 affine (11.9 GiB en SSD, mapeada con una caché de filas en RAM de 128 MB sin memoria GPU cableada).
 
-No se dispone de informacion sobre el dataset de entrenamiento, numero de tokens, composicion ni si hubo RLHF/DPO en el modelo base a partir de la informacion proporcionada. El autor del pack documenta el proceso de cuantizacion: calibracion con importance-weighted clip search sobre `calib-2048.pt`, con busqueda de clipping por grupo para minimizar la divergencia KL respecto a la referencia BF16. La tabla PLE n-gram (~20.5B parametros, capa 2) se almacena en SSD con mmap y una cache de filas de 128 MB en RAM, sin consumir VRAM cableada. La torre de vision se omite: el motor es solo texto.
+La cuantización del pack se calibró con búsqueda de clips ponderada por importancia sobre `calib-2048.pt`, y se midió frente a la referencia PyTorch f32/BF16: KL media de 0.065 en 5 documentos de 512 tokens con código (peor caso 2.3–2.9 frente a 8.3 sin calibrar), acuerdo top-1 del 90.7%, y en el test completo de wikitext-2 (24 × 512) KL media de 0.0986 con top-1 del 87.4%. La bit-exactitud se verificó con `vtest` (64/64 con diferencia máxima de logits 0.000e+00) y decodificación especulativa idéntica token a token. No se dispone de información sobre el entrenamiento del modelo base (tokens, composición del dataset, RLHF/DPO).
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno con plantilla de chat incluida (`chat_template.jinja`).
-- Razonamiento y codigo: los benchmarks del autor incluyen cargas de codigo de 800 tokens y secuencias de codigo (`code_low`), con calidad medida contra la referencia BF16.
-- Decodificacion especulativa nativa: cabezal MTP de 1 capa mas lookup de 3-gram, con coincidencia exacta 256/256 y 128/128 frente a greedy plano.
-- Especulacion conjunta en 4 carriles (`jtest`): 296,1 tok/s agregados, 132/132 exactos.
-- Contexto largo: hasta 131.072 tokens con cache `kv8` de 10,75 KB/token en las capas QSA.
-- Servidor compatible con la API de OpenAI (`dankattn run` / `dankattn serve`).
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Vision: no soportada (torre de vision omitida en el pack).
-- Tool calling / function calling: no documentado en la informacion disponible.
+- Generación de texto y razonamiento conversacional multi-turno con plantilla de chat incluida (`chat_template.jinja`).
+- Procesamiento multimodal imagen-texto a texto mediante torre de visión nativa W8-g64 (27 bloques, dimensión de salida 2048, 471 MB).
+- Decodificación especulativa con dos drafters: MTP nativo y DFlash2 (hasta 8 tokens por pasada de 5 capas), más un sub-draft head W4 de 32K tokens y una tabla de búsqueda n-gram de 3-gramos.
+- Contexto largo nativo de hasta 1M tokens con caché KV `kv8` en las capas QSA.
+- Capacidad de razonamiento y código implícita en el modelo base (no se detallan capacidades específicas de tool calling, agentes o matemáticas en la información disponible).
+- Idiomas: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente de codigo local en MacBook Pro de 32 GB: el pack arranca en 0,4-0,6 s y decodifica a ~30 tok/s en plano y 42,7-91,3 tok/s con especulacion, suficiente para autocompletado y revision de parches sin conexion a la nube.
-- Servidor de inferencia en Mac Studio M5 Ultra: con 96 GB de memoria unificada, el servidor HTTP en `:8343` entrega 183,9-185,6 tok/s de extremo a extremo en generacion de codigo de 800 tokens, con TTFT de ~24 ms, apto para equipos que ya trabajan sobre hardware Apple.
-- Procesamiento de documentos largos: la ventana de 131.072 tokens y el cache `kv8` de bajo coste permiten resumir, extraer y responder preguntas sobre contratos, informes o bases de codigo extensas en una sola pasada.
-- Generacion de codigo por lotes: la prefill a 2.328 tok/s (chunk 2048) y la especulacion a 412-425 tok/s en cargas CLI hacen viable procesar colas de tareas de generacion o refactorizacion en local.
-- Prototipado de agentes multi-paso: el servidor compatible con OpenAI permite conectar frameworks de agentes existentes; la decodificacion en 4 carriles (74 tok/s por carril) sirve para explorar varias trayectorias en paralelo.
-- Evaluacion comparativa de cuantizacion: con KL media de 0,065 y 90,7% de acuerdo top-1 frente a BF16, el pack es util como referencia reproducible (hash `ea150c2d649a20cd` identico en dos maquinas) para estudiar el impacto de W4/W8 en un MoE de 35B.
-- Despliegue de bajo consumo en portatil: 21,3 GB mapeados y ~2 GB de estado GPU a 64k-128k de contexto permiten ejecutar el modelo en un portatil de 32 GB sin ajustes de `sysctl` ni memoria cableada extra.
+- Asistente local en MacBook Pro de 32 GB: el pack cabe en ~21.7 GB de pesos mapeados más ~2 GB de estado GPU a 64K–128K de contexto, permitiendo un asistente multimodal privado sin conexión a la nube.
+- Análisis de documentos largos y repositorios de código: con contexto nativo de hasta 1M tokens en Mac Studio de 96 GB, se pueden procesar libros completos o bases de código extensas en una sola pasada sin troceado.
+- Atención al cliente automatizada multi-turno: la plantilla de chat y el soporte de contexto largo permiten mantener conversaciones extensas con historial completo; la decodificación especulativa a 237.8 tok/s reduce la latencia percibida.
+- Procesamiento de imágenes con consulta textual: la torre de visión integrada permite describir, clasificar o extraer información de imágenes en pipelines de documentación o accesibilidad.
+- Servidor OpenAI-compatible en red local: DankAttn expone un servidor compatible con la API de OpenAI (`dankattn run qwen4-35b`), útil para integrar el modelo en herramientas de desarrollo internas.
+- Generación de código asistida en el editor: el modelo base Qwen4-35B-A3B está orientado a código y la inferencia local con baja latencia (~124 tok/s en decodificación plana) permite autocompletado y revisión de código sin enviar datos a terceros.
+- Investigación en cuantización y decodificación especulativa: el pack incluye métricas de determinismo y bit-exactitud, y los drafters configurables (`DANKATTN_DRAFTER=auto|dflash2|mtp|none`) permiten experimentar con estrategias de especulación.
 
 ## Benchmarks y rendimiento
 
-Resultados del autor sobre `pack-qwen4-35b-w4g64-cal` con DankAttn Metal 4 (`DANKATTN_MTL4=1`, `OPUS_NG_CACHE_MB=128`, `kv8`, MTP + lookup 3-gram):
+Medidos en M5 Ultra 96 GB, protocolo v0.3, medianas sobre 110 prompts de SPEED-Bench a T=1.0, una petición a la vez:
 
-| Carga | M5 Ultra Mac Studio (96 GB) | M5 MacBook Pro (32 GB) |
+| Carga de trabajo | Resultado | Notas |
 |---|---|---|
-| Decodificacion plana `M=1` | 113,3 tok/s GPU (8,824 ms/paso) | 29,9-30,0 tok/s wall (17,73 ms/paso) |
-| Decodificacion plana `M=4` | 10,67 ms/paso | 28,03 ms/paso |
-| Decodificacion plana `M=8` | 11,80 ms/paso | No disponible |
-| Llamada MTP draft | 0,661 ms/draft | No disponible |
-| CLI especulativa `ids512` | 174,6 tok/s wall | 42,7 tok/s wall (128 tok) |
-| CLI especulativa `ids_e1` | 412,0 tok/s wall | No disponible |
-| CLI especulativa `code_low` | 425,0 tok/s wall | 91,3 tok/s wall (128 tok) |
-| Especulacion conjunta 4 carriles | 296,1 tok/s agregados (74,0/carril) | No disponible |
-| Prefill `ptest` chunk 2048 | 2.328 tok/s GPU | No disponible |
-| HTTP `:8343` 800 tok codigo | 183,9-185,6 tok/s wall, TTFT ~24 ms | No disponible |
-| Arranque en frio | 3 s (21,3 GB mapeados) | 0,4-0,6 s |
+| Decodificación especulativa (DFlash2 + lookup 3-gram) | 237.8 tok/s | 2.75 tokens por ronda de verificación; 110/110 idénticos a decodificación plana |
+| Decodificación plana | 123.8 tok/s | 122.5 a 1K de contexto, 112.0 a 100K |
+| Prefill 8K / 32K / 100K | 8,193 / 7,993 / 7,518 tok/s | |
+| 2 / 4 / 8 flujos concurrentes (agregado) | 225.8 / 220.4 / 211.9 tok/s | Un solo slot de decodificación; los flujos se encolan |
+| Contexto nativo 1M (`cap=1,048,576` + 4 × 32K lanes) | ~48 GiB cableados totales | `DANKATTN_KV8=1`; ~38 GiB libres en Mac Studio de 96 GB |
 
-Calidad frente a referencia PyTorch f32/BF16 (`8a7f6cc`) sobre 5 documentos de 512 tokens mas secuencias de codigo:
-
-| Metrica | Valor |
-|---|---|
-| KL media | 0,065 (0,054 / 0,075 / 0,092 / 0,041 / 0,063) |
-| Peor KL | 2,3-2,9 (frente a 8,3 sin calibrar) |
-| Acuerdo top-1 | 90,7% |
-| `vtest` (4 y 16 filas) | 0,000e+00 de diferencia maxima de logits |
-| `ptest` (chunk 16 vs 2048) | Bit-identico |
-| `spec` | 256/256 identico a greedy plano |
-| `jtest` 4 carriles | 132/132 exactos |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) del modelo base en la informacion disponible.
+Calidad frente a referencia BF16: KL media 0.065 en 5 × 512 tokens de documentos y código (acuerdo top-1 90.7%); KL media 0.0986 y top-1 87.4% en wikitext-2 completo (24 × 512).
 
 ## Requisitos de hardware
 
-- Memoria unificada: ~21,3 GB de pesos mapeados mas ~2 GB de estado GPU a 64k-128k de contexto; encaja en 32 GB.
-- Almacenamiento: ~32 GB en SSD local (~20 GB de trunk + MTP + 11,9 GiB de `ngram.bin`).
-- GPU: Apple Silicon con Metal 4 y `MetalPerformancePrimitives`; probado en M5 Ultra Mac Studio (96 GB) y M5 MacBook Pro (32 GB). No hay soporte para GPU NVIDIA ni AMD documentado.
-- Cabe en consumer: si, en Apple Silicon de 32 GB o mas; no es ejecutable en GPU consumer tipo RTX 4090 mediante este pack.
-- Despliegue: exclusivamente motor DankAttn (`dankattn pull`, `dankattn run`, `dankattn serve`); no carga en Transformers, MLX ni llama.cpp.
-- Latencia y throughput: ver tabla de benchmarks; TTFT ~24 ms en M5 Ultra, arranque en frio de 0,4-3 s, decodificacion de 30 a 425 tok/s segun maquina y modo especulativo.
+- Memoria unificada: ~21.7 GB de pesos mapeados más ~2 GB de estado GPU a 64K–128K de contexto; cabe en un MacBook Pro de 32 GB con `wired_limit_mb=0`.
+- Contexto de 1M nativo: ~48.3 GiB cableados totales en un Mac Studio de 96 GB con 4 carriles de 32K.
+- Almacenamiento: ~33.0 GB en SSD local (~20.6 GB de tronco + MTP + draft head + DFlash2 + 471 MB de visión + 11.9 GiB de `ngram.bin`).
+- GPU: exclusivamente Apple Silicon con Metal 4 / `MetalPerformancePrimitives` (probado en M5 MacBook Pro 32 GB y M5 Ultra Mac Studio 96 GB). No hay soporte documentado para GPUs NVIDIA ni AMD.
+- Despliegue: motor DankAttn v2026.12.06+ (`dankattn pull qwen4-35b`, `dankattn run qwen4-35b`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ver tabla de benchmarks (237.8 tok/s con especulación, prefill de ~8K tok/s).
+- Alternativa para 64/96 GB: existe el pack W8 (`Dankpaws/Qwen4-35B-A3B-DankAttn-w8`, 37.8 GB mapeados) con KL 2.6× menor (0.0254, top-1 93.4%).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / runtime | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-DankAttn-w4g64 (este pack) | 35B totales, top-8 MoE | Hasta 131.072 | Apache 2.0 | `pack-*.bin` / DankAttn Metal 4 | Hugging Face, solo Apple Silicon |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales, top-8 MoE | No disponible | Apache 2.0 | safetensors / Transformers, vLLM, etc. | Hugging Face |
-| Alternativas de mismo tamano (p. ej. otros MoE ~30-40B) | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Qwen4-35B-A3B-DankAttn-w4g64 (este) | 35B totales / 3B activos (MoE) | Hasta 1M en 96 GB; 64K–128K en 32 GB | KL 0.065 (docs+código), 237.8 tok/s especulativo en M5 Ultra | Apache 2.0 | Pack DankAttn para Apple Silicon |
+| Qwen4-35B-A3B-DankAttn-w8 | 35B totales / 3B activos | Igual que w4g64 | KL 0.0254, top-1 93.4% (2.6× mejor que w4g64) | Apache 2.0 | 37.8 GB mapeados; requiere 64/96 GB |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | No disponible | Referencia f32/BF16 | Apache 2.0 | Pesos originales; requiere mucha más memoria |
 
-No se dispone de datos de benchmarks comparativos frente a otros modelos en la informacion proporcionada; la comparacion con el modelo base se limita a la calidad de cuantizacion (KL 0,065, top-1 90,7%).
+No se dispone de datos de benchmarks del modelo base ni de otros packs comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Portabilidad nula: los pesos `pack-*.bin` solo cargan en DankAttn; no son utilizables en Transformers, MLX, llama.cpp, vLLM ni TGI.
-- Dependencia de hardware: requiere Apple Silicon con Metal 4; no hay soporte para GPU NVIDIA, AMD ni CPU generica.
-- Precision reducida: KL media de 0,065 y 90,7% de acuerdo top-1 frente a BF16 implican divergencias en generaciones largas; el peor caso de KL baja a 2,3-2,9 pero no es cero.
-- Vision omitida: la torre de vision del modelo base no esta incluida; el pack es solo texto.
-- Idiomas no documentados: la model card no declara cobertura linguistica; no se puede asumir un rendimiento multilingue concreto.
-- Sin datos de sesgos ni alineacion: no hay informacion sobre sesgos conocidos, RLHF/DPO ni evaluaciones de seguridad del modelo base en la informacion proporcionada.
-- Riesgo de alucinacion: inherente al modelo base; no hay evaluaciones de factualidad publicadas en este pack.
-- Tool calling no documentado: aunque el servidor es compatible con OpenAI, no se confirma soporte de function calling.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta; el mantenimiento depende de un unico autor.
-- Uso comercial: permitido por Apache 2.0, pero conviene verificar la licencia upstream del modelo base antes de desplegar en produccion.
+- Exclusivo de Apple Silicon con Metal 4: no funciona en GPUs NVIDIA, AMD ni CPU genéricas; requiere DankAttn v2026.12.06+ (las versiones anteriores ignoran `vision/` y solo procesan texto).
+- La cuantización W4 introduce degradación medible: KL media 0.065–0.0986 y top-1 del 87.4–90.7% frente a BF16; para tareas sensibles a precisión se recomienda el pack W8.
+- El pack W4 está calibrado para caber en 32 GB; en contextos superiores a ~128K se necesita hardware de 64/96 GB.
+- Riesgo de alucinación y sesgos del modelo base no documentados en la información disponible.
+- Idiomas soportados no especificados; no se garantiza cobertura multilingüe más allá de la del modelo base.
+- Licencia Apache 2.0 heredada del modelo base; el motor DankAttn es MIT. No se documentan restricciones adicionales de uso comercial.
+- La tabla PLE de 20.5B parámetros reside en SSD (11.9 GiB) con caché en RAM; el rendimiento puede degradarse con almacenamiento lento.
+- El repositorio tiene 0 descargas y 2 likes en el momento de la consulta: es un pack reciente con poca validación comunitaria.
+- No se documentan capacidades de tool calling, agentes o matemáticas, por lo que su idoneidad en esos escenarios no está verificada.
 
 ## Enlaces
 
-- Hugging Face del pack: https://huggingface.co/Dankpaws/Qwen4-35B-A3B-DankAttn-w4g64
+- Pack en Hugging Face: https://huggingface.co/Dankpaws/Qwen4-35B-A3B-DankAttn-w4g64
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio del motor DankAttn: https://github.com/Dankpaws/DankAttn
-- Script de instalacion: https://raw.githubusercontent.com/Dankpaws/DankAttn/main/install.sh
+- Pack W8 alternativo: https://huggingface.co/Dankpaws/Qwen4-35B-A3B-DankAttn-w8
+- Drafter DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Motor DankAttn (GitHub): https://github.com/Dankpaws/DankAttn
+- Benchmarks con logs crudos: https://bench.dankpaws.com/

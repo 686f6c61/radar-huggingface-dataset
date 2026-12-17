@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "akashkkotari/adaption_synaptiq_adaptive_intelligen",
+  "slug": "akashkkotari-adaption_synaptiq_adaptive_intelligen",
+  "author": "akashkkotari",
+  "url": "https://huggingface.co/akashkkotari/adaption_synaptiq_adaptive_intelligen",
+  "created_at": "2026-12-17T09:00:09.000Z",
+  "updated_at": "2026-12-17T09:00:17.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "mixtral",
+    "lora",
+    "adapter",
+    "adaption",
+    "autoscientist",
+    "en",
+    "base_model:mistralai/Mixtral-8x7B-Instruct-v0.1",
+    "base_model:adapter:mistralai/Mixtral-8x7B-Instruct-v0.1",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 109086416,
+  "storage_human": "109 MB",
+  "context_length": null,
+  "base_model": "mistralai/Mixtral-8x7B-Instruct-v0.1",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

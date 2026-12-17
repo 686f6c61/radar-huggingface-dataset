@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "jekunz/smollm-135m-fineweb-swedish-from-scratch",
+  "slug": "jekunz-smollm-135m-fineweb-swedish-from-scratch",
+  "author": "jekunz",
+  "url": "https://huggingface.co/jekunz/smollm-135m-fineweb-swedish-from-scratch",
+  "created_at": "2025-01-25T01:35:26.000Z",
+  "updated_at": "2026-12-17T07:39:27.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "sv"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "llama",
+    "text-generation",
+    "conversational",
+    "sv",
+    "dataset:HuggingFaceFW/fineweb-2",
+    "arxiv:2602.03484",
+    "license:apache-2.0",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 858,
+  "trending_score": 0,
+  "parameters": 134515008,
+  "parameters_human": "134.5M",
+  "storage_bytes": 37399243416,
+  "storage_human": "37.4 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

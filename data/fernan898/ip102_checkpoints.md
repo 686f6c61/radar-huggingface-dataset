@@ -2,97 +2,114 @@
 
 ## Resumen
 
-`fernan898/ip102_checkpoints` es un repositorio de checkpoints y resultados experimentales para clasificación de 102 especies de plagas agrícolas del dataset IP102, desarrollado por Fernando López Hernández. No es un modelo único listo para usar, sino un conjunto de pesos ConvNeXt (Tiny y Base) organizados en torno a un experimento de clasificación jerárquica en cascada: un router que predice el cultivo (8 clases) y ocho especialistas por cultivo, comparados contra un clasificador plano.
+Repositorio de checkpoints y resultados de un proyecto de clasificación jerárquica de plagas agrícolas sobre el dataset IP102, compuesto por 102 clases agrupadas en 8 cultivos (arroz, maíz, trigo, remolacha, alfalfa, vid, cítricos y mango). Lo desarrolla Fernando López Hernández (usuario `fernan898`) y compara un clasificador plano basado en ConvNeXt contra una cascada jerárquica con router implícito y especialistas por cultivo.
 
-El objetivo declarado es medir si una cascada jerárquica (cultivo → especie) supera a un clasificador plano sobre el mismo dataset, con especial atención al desbalance de clases (35 clases con menos de 200 imágenes de train) y a la similitud entre especies. El repositorio incluye el notebook (marimo) que reproduce el experimento, los pesos `*_best.pth`/`*_last.pth`, un `auditoria.json` con índices de test con fuga y sin fuga, y tablas de resultados en CSV.
+El modelo principal, `PLANO_FINAL`, es un ensamble de dos ConvNeXt-Base (`fb_in22k_ft_in1k`) a 384 px con 175,3 M de parámetros. El repositorio también incluye un clasificador de cultivo `H_super_reg` (ConvNeXt-Tiny, 27,9 M), ocho especialistas ConvNeXt-Base de 87,6 M cada uno y un HeadMoE de 112 750 parámetros. El objetivo declarado es medir si una cascada jerárquica supera a un clasificador plano, y la conclusión es que no: el plano empata o supera ligeramente a la cascada.
 
-La relevancia es acotada: se trata de un trabajo de investigación aplicada a visión por computador en agricultura, con resultados modestos (F1 macro de 0.720 en el mejor caso, cascada suave con router combinado) y un repositorio de 264 GB. La licencia no está declarada. Los resultados se reportan sobre el test completo y sobre un test sin fuga de 15 756 imágenes, dado que el 30.3% del test original tiene casi-copias en train con umbral de similitud 0.97.
+Es relevante por su rigor metodológico: documenta fuga de datos (6 967 imágenes de test con casi-copia en train, un 30,8 %), reporta métricas sobre un test sin fuga de 15 652 imágenes, incluye intervalos de confianza por bootstrap y analiza calibración (ECE = 0,078). El repositorio ocupa 273,6 GB y no tiene descargas ni likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ConvNeXt (Tiny y Base) con cascada jerárquica router + especialistas y head MoE lineal |
-| Parametros totales | 27.9 M (Tiny), 87.6 M (Base), 175.3 M (ensamble plano 2×Base); HeadMoE 112 750 |
-| Parametros activos | no disponible (no es MoE de cómputo condicional; el router selecciona especialista) |
-| Longitud de contexto | no disponible (modelo de visión, entrada 224/384/448 px) |
-| Tipos de cuantizacion | no disponible (pesos en `.pth` de PyTorch) |
-| Idiomas soportados | no disponible (clasificación de imágenes, sin texto) |
+| Arquitectura | ConvNeXt (CNN moderna basada en transformer) con ensamble y cascada jerárquica |
+| Parametros totales | 175,3 M (PLANO_FINAL); 27,9 M (H_super_reg); 87,6 M por especialista; 112 750 (HeadMoE); 700,6 M la cascada completa |
+| Parametros activos | no disponible (no es un MoE en el sentido de activación dispersa; el HeadMoE es un router con 8 heads lineales sobre embeddings de 1024-d) |
+| Longitud de contexto | no disponible (modelo de visión, entrada de imagen 224/384/448 px) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (clasificación de imágenes, sin componente textual) |
 | Licencia | no disponible |
-| Formato de pesos | `.pth` (PyTorch); librería `timm` |
+| Formato de pesos | checkpoints de timm (formato no especificado en la información disponible) |
 
 ## Arquitectura y entrenamiento
 
-El trabajo se apoya en ConvNeXt preentrenado en ImageNet: `convnext_tiny.in12k_ft_in1k` para el modelo pequeño (224 px) y `convnext_base.fb_in22k_ft_in1k` para el plano y los especialistas (384 px). El clasificador plano final es un ensamble de dos ConvNeXt-Base. La cascada añade un router ConvNeXt-Base inicializado desde el plano que predice el cultivo (8 clases), y ocho especialistas ConvNeXt-Base, uno por cultivo, con 8 a 19 clases cada uno. El HeadMoE es un router más ocho cabezas lineales sobre embeddings de 1024 dimensiones (112 750 parámetros entrenables).
+El proyecto parte de ConvNeXt preentrenado en ImageNet-12k/22k y lo ajusta fino sobre IP102. El clasificador plano es un ensamble de dos ConvNeXt-Base a 384 px; el clasificador de cultivo `H_super_reg` es un ConvNeXt-Tiny a 224 px; los ocho especialistas son ConvNeXt-Base entrenados sobre embeddings precomputados del backbone con destilación del modelo plano (`kd_lambda=0.3`). El HeadMoE combina un router y ocho heads lineales sobre embeddings de 1024 dimensiones.
 
-El entrenamiento usa AdamW (weight decay 0.05), EMA 0.999, mixup/cutmix, label smoothing, pérdida ponderada por clase para el desbalance, parada temprana, semilla 42, AMP y `torch.compile`. Los especialistas se entrenan con backbone congelado (`freeze_backbone=True`) según el notebook, aunque la tabla de parámetros del autor los cuenta como enteramente entrenables. Los hiperparámetros principales: lr 1e-4 con drop-path 0.3 y batch efectivo 256 para Tiny; lr 1e-4 con drop-path 0.4 y 40 épocas para Base a 384 px (mejor F1 de validación, 0.7127); 448 px con batch efectivo 32 da 0.7055; lr 2e-4 con drop-path 0.5 y label smoothing 0.2 da 0.7037. El tiempo de entrenamiento es una estimación del notebook (≈0.5 h en total en una RTX PRO 6000 Blackwell).
+Los hiperparámetros comunes son AdamW con weight decay 0,05, EMA 0,999, mixup/cutmix, label smoothing, pérdida ponderada por clase para compensar el desbalance, parada temprana con paciencia 6 y semilla 42. El entrenamiento usa AMP y `torch.compile` sobre una NVIDIA RTX PRO 6000 Blackwell, con un tiempo estimado de 0,3 h en total. El dataset consta de 45 095 imágenes de train (45 090 tras limpieza), 7 508 de validación, 22 619 de test y 15 652 de test sin fuga; los modelos finales se entrenan con un train auditado de 32 600 imágenes.
 
 ## Capacidades
 
-- Clasificación de imágenes en 102 clases de plagas agrícolas agrupadas en 8 cultivos (arroz, maíz, trigo, remolacha, alfalfa, vid, cítricos, mango).
-- Predicción jerárquica en dos niveles: cultivo (router) y especie (especialista por cultivo).
-- Modo plano alternativo: clasificación directa de las 102 clases con ensamble de dos ConvNeXt-Base.
-- Probabilidades calibradas de forma moderada (ECE 0.079 en la cascada suave), útiles para umbrales de confianza.
-- No soporta tool calling, function calling, agentes, texto, visión general, audio ni modo thinking: es un clasificador de imagen cerrado a un dominio.
-- Multilingüismo no aplicable (no procesa texto).
+- Clasificación de imágenes de plagas agrícolas en 102 especies.
+- Clasificación jerárquica en dos niveles: cultivo (8 clases) y especie dentro del cultivo.
+- Clasificación plana directa sobre las 102 clases (modelo `PLANO_FINAL`).
+- Enrutamiento implícito por suma de probabilidades del plano agrupadas por cultivo.
+- Especialistas por cultivo con destilación de conocimiento desde el modelo plano.
+- Inferencia con TTA (test-time augmentation).
+- Estimación de confianza utilizable para filtrar predicciones erróneas.
+- No soporta generación de texto, tool calling, agentes ni capacidades multilingües.
 
 ## Casos de uso
 
-- Monitorización de plagas en cultivos de arroz: el especialista de arroz clasifica entre sus clases asignadas a partir de imágenes de campo, con el router fijando el cultivo cuando se conoce de antemano.
-- Trampas de feromonas con cámara: el modelo Tiny (27.9 M, 15 s sobre 22 619 imágenes de test con TTA) permite inferencia de bajo coste en dispositivos con GPU modesta para conteo automatizado de capturas.
-- Triaje en aplicación móvil: el clasificador plano de dos ConvNeXt-Base ofrece F1 macro de 0.717 sobre las 102 clases, adecuado cuando no se conoce el cultivo y se quiere una primera predicción con probabilidad asociada.
-- Priorización de inspecciones: usando la confianza calibrada (ECE 0.079), las predicciones por debajo de un umbral se derivan a revisión humana, concentrando el esfuerzo en los casos dudosos.
-- Investigación en clasificación jerárquica: el repositorio sirve como banco de pruebas reproducible (notebook marimo, `auditoria.json`, `resultados/`) para comparar cascada dura, cascada suave y ensamble plano sobre IP102.
-- Detección de errores sistemáticos entre especies casi idénticas: útil para diseñar campañas de recogida de datos dirigidas a pares confundibles como *blister beetle* / *legume blister beetle* o *beet army worm* / *cabbage army worm*.
-- Evaluación con fuga controlada: los índices de test con y sin fuga permiten medir el efecto de casi-duplicados en la métrica, práctica útil para auditar otros clasificadores sobre IP102.
+- Monitorización de cultivos con trampas de insectos: el modelo clasifica la especie capturada en imagen y permite activar alertas por plaga; el ensamble plano a 384 px ofrece 0,764 de accuracy y 0,684 de F1 macro sobre el test completo.
+- Sistemas de diagnóstico en aplicación móvil para agricultores: `H_super_reg` (27,9 M de parámetros, 224 px) es lo bastante ligero para inferencia en dispositivo y clasifica el cultivo con 0,968 de precisión en validación.
+- Filtrado de falsos positivos en pipelines de visión: la calibración documentada (ECE = 0,078; los errores llegan con confianza media 0,587 frente a 0,757 en aciertos) permite descartar predicciones de baja confianza antes de escalar a revisión humana.
+- Investigación en clasificación con desbalance de clases: el repositorio documenta F1 macro sobre clases pequeñas (0,614 en el plano con TTA) y la correlación entre tamaño de clase y F1 (Spearman ρ = +0,34), útil como referencia metodológica.
+- Auditoría de fuga de datos en datasets de visión: el análisis de casi-copias (umbral de similitud 0,97) y la separación de un test sin fuga de 15 652 imágenes sirven como plantilla para evaluar otros datasets.
+- Clasificación con cultivo conocido: cuando el cultivo se determina por otros medios, los especialistas alcanzan 0,843 de accuracy y 0,758 de F1, frente a 0,839 y 0,748 del plano restringido, lo que resulta adecuado para escenarios con contexto agronómico previo.
+- Despliegue en producción con requisitos de latencia: el plano con TTA procesa 6,6 ms por imagen (149 s para 22 619 imágenes), adecuado para lotes grandes en GPU.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre el test completo (22 619 imágenes), según la model card:
+Resultados sobre el test completo (22 619 imágenes):
 
-| Modelo | Accuracy | F1 macro | F1 clases pequeñas |
+| Modelo | Accuracy | F1 macro | F1 clases pequeñas | F1 sin fuga |
+|---|---|---|---|---|
+| Plano (sin TTA) | 0,763 | 0,683 | 0,615 | no disponible |
+| Plano (con TTA) | 0,764 | 0,684 | 0,614 | 0,663 |
+| Cascada dura (router implícito) | 0,763 | 0,680 | 0,605 | 0,657 |
+| Cascada suave (router implícito) | 0,763 | 0,677 | 0,591 | no disponible |
+| Plano + Suave combinada | 0,764 | 0,684 | 0,614 | 0,662 |
+
+Comparación frente al plano con IC95 por bootstrap:
+
+| Variante | ΔF1 | IC95 | Veredicto |
 |---|---|---|---|
-| ConvNeXt-Tiny (`H_super_reg`) | 0.759 | 0.692 | — |
-| Plano 2×Base (`PLANO_FINAL`) | 0.782 | 0.717 | 0.667 |
-| Cascada dura (router) | 0.780 | 0.714 | 0.663 |
-| Cascada dura (router implícito) | 0.783 | 0.719 | 0.669 |
-| Cascada suave (router combinado) | 0.784 | 0.720 | 0.672 |
+| Dura (router implícito) | −0,0039 | [−0,0071, −0,0006] | empeora |
+| Suave (router implícito) | −0,0075 | [−0,0107, −0,0030] | empeora |
+| Plano + Suave | −0,0001 | [−0,0007, +0,0007] | sin diferencia |
 
-Validación F1 de los experimentos principales: `H_super_reg` 0.7003; `B1_384` 0.7127; `B2_448` 0.7055; `B3_384_var` 0.7037. El router alcanza precisión de cultivo 0.964 en validación y 0.874 en test. Con el cultivo conocido, los especialistas logran accuracy 0.863 frente a 0.858 del plano restringido. Calibración de la cascada suave: aciertos 17 730 (78.4%) con P media de la clase verdadera 0.757; errores 4 889 (21.6%) con P media 0.066 y confianza media 0.586; ECE 0.079. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, etc.) por tratarse de un clasificador de imagen de dominio específico.
+Validación F1 de los experimentos de ajuste:
+
+| Experimento | Configuración | Val F1 |
+|---|---|---|
+| `H_super_reg` | Tiny, 224 px, lr 1e-4, drop-path 0,3, batch efectivo 256, 25 épocas | 0,699 |
+| `B1_384` | Base, 384 px, lr 1e-4, drop-path 0,4, batch efectivo 64 | 0,684 |
+| `B2_448` | Base, 448 px | 0,670 |
+| `B3_384_var` | lr 2e-4, drop-path 0,5, label smoothing 0,2 | 0,678 |
+
+Precisión del router de cultivo: 0,968 en validación y 0,858 en test. Con el cultivo conocido, los especialistas alcanzan 0,843 de accuracy y 0,758 de F1.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; por tamaño, ConvNeXt-Tiny a 224 px cabe en GPUs de 4-6 GB en FP32 y menos en FP16; ConvNeXt-Base a 384 px requiere del orden de 8-12 GB en FP16 para inferencia con batch moderado; el ensamble de dos Base duplica el cómputo.
-- GPU usada en el experimento: NVIDIA RTX PRO 6000 Blackwell para entrenamiento e inferencia con TTA.
-- Cabe en GPU de consumo: sí para Tiny (p. ej. RTX 3060/4060); Base a 384 px es viable en RTX 3090/4090 con batch pequeño.
-- Despliegue: PyTorch + `timm` 1.0.31 (versión fijada por el autor); no se documentan exportaciones a ONNX, TensorRT, GGUF ni integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput: 10.2 ms/imagen para el ensamble plano 2×Base con TTA; 230 s para el test completo con el plano, 346 s con plano + router, 461 s con plano + router + un especialista y 1271 s con todos los modelos; ConvNeXt-Tiny procesa el test completo en 15 s.
+- VRAM estimada para inferencia: no disponible de forma explícita; el modelo plano tiene 175,3 M de parámetros, lo que en FP32 supone aproximadamente 0,7 GB de pesos, más activaciones.
+- GPU recomendadas: el entrenamiento e inferencia se realizaron en NVIDIA RTX PRO 6000 Blackwell; no se documentan otras GPU.
+- Cabe en GPU de consumo: sí, por tamaño de parámetros (175,3 M) es viable en GPU consumer, aunque no se han publicado mediciones específicas.
+- Opciones de despliegue: timm (librería declarada); no se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un clasificador de imágenes.
+- Latencia y throughput: 6,6 ms por imagen con el ensamble plano y TTA (149 s para 22 619 imágenes); plano + router 225 s; plano + router + 1 especialista 300 s; cascada completa 831 s.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia interna del propio repositorio, la comparación relevante es entre sus variantes:
+No se han publicado comparativas con otros modelos en la información disponible. El propio repositorio compara internamente variantes del mismo proyecto (plano frente a cascada dura, cascada suave y ensamble), pero no con modelos externos de clasificación de plagas.
 
-| Variante | Parámetros | F1 macro (test) | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| ConvNeXt-Tiny plano | 27.9 M | 0.692 | no disponible | pesos `.pth` en el repo |
-| Plano 2×Base | 175.3 M | 0.717 | no disponible | pesos `.pth` en el repo |
-| Cascada suave | 87.6 M por componente | 0.720 | no disponible | pesos `.pth` en el repo |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Plano (ensamble 2×ConvNeXt-Base) | 175,3 M | no disponible | Acc 0,764, F1 0,684 | no disponible | Hugging Face |
+| Cascada dura | 700,6 M | no disponible | Acc 0,763, F1 0,680 | no disponible | Hugging Face |
+| Cascada suave | 700,6 M | no disponible | Acc 0,763, F1 0,677 | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no hay garantía de uso comercial; conviene contactar con el autor antes de desplegar en producción.
-- El repositorio pesa 264.1 GB, lo que dificulta su descarga y almacenamiento; no está pensado como paquete ligero de inferencia.
-- Fuga de datos en el test: el 30.3% de las imágenes de test (6 863) tienen casi-copia en train con umbral 0.97; las métricas sobre el test completo están infladas respecto al test sin fuga (15 756 imágenes).
-- El cuello de botella es el router: su precisión de cultivo cae de 0.964 en validación a 0.874 en test, y los errores en cascada se propagan al especialista.
-- Confusión entre especies casi idénticas (*blister beetle* / *legume blister beetle*, *beet army worm* / *cabbage army worm*), que concentra buena parte de los fallos.
-- Calibración moderada (ECE 0.079) y confianza media de 0.586 en los errores: no conviene usar el modelo sin umbral de revisión humana.
-- Desbalance de clases: 35 clases con menos de 200 imágenes de train; el F1 de clases pequeñas (0.672 en el mejor caso) es notablemente inferior al global.
-- Dominio cerrado: solo 102 especies de 8 cultivos; no generaliza a otras plagas ni a otras condiciones de imagen no representadas en IP102.
-- El notebook entrena especialistas con backbone congelado, pero la tabla de parámetros los cuenta como entrenables; hay inconsistencia documental que conviene verificar al reproducir.
-- No hay información sobre sesgos demográficos o geográficos más allá de la composición del dataset IP102.
+- La cascada jerárquica no mejora al clasificador plano: empata o empeora ligeramente, con un coste de cómputo muy superior (700,6 M frente a 175,3 M de parámetros).
+- El cuello de botella es el router: su precisión de cultivo cae de 0,968 en validación a 0,858 en test, y el 60,6 % de los errores del plano caen en otro cultivo.
+- Fuga de datos en el dataset original: 6 967 imágenes de test (30,8 %) tienen casi-copia en train con umbral de similitud 0,97; las métricas sobre el test completo están infladas respecto al test sin fuga.
+- Clases pequeñas con rendimiento bajo: F1 de 0,24 en *therioaphis maculata*, 0,34 en *large cutworm* y 0,35 en *green bug*, confundidas con especies casi idénticas.
+- Licencia no disponible: no se puede asumir uso comercial sin consultar al autor.
+- El repositorio ocupa 273,6 GB, lo que dificulta su descarga completa; los checkpoints están pensados para inferencia con timm.
+- El dataset no se incluye en el repositorio y debe descargarse aparte desde Kaggle con `kagglehub`.
+- No se documentan sesgos demográficos ni de otro tipo, pero el modelo está restringido a 102 especies de plagas de 8 cultivos y no generaliza fuera de ese dominio.
+- Riesgo de alucinación no aplicable (clasificador), pero sí riesgo de clasificación errónea con confianza alta en clases visualmente similares.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/fernan898/ip102_checkpoints
-- Dataset de origen en Kaggle: https://www.kaggle.com/datasets/rtlmhjbn/ip02-dataset
-- No se han encontrado en la información proporcionada enlaces a paper, blog, demo, repositorio de código independiente ni página del autor.
+- Dataset IP102 en Kaggle: https://www.kaggle.com/datasets/rtlmhjbn/ip02-dataset

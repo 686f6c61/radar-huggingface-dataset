@@ -2,102 +2,94 @@
 
 ## Resumen
 
-gpt-oss-20b-qb2 es un paquete de despliegue publicado por jerrywangTT que sirve el modelo openai/gpt-oss-20b de OpenAI sobre hardware Tenstorrent p300x2. No se trata de un modelo entrenado desde cero, sino de una distribucion empaquetada con tt-model-manager 0.1.0 (esquema de manifiesto 5.1) que incluye pesos GPTQ-rounded de los expertos enrutados y de la decodificacion densa, obtenidos de jerrywangTT/gpt-oss-20b-qb2-kgptq en una revision fijada.
+gpt-oss-20b-qb2 es un paquete de despliegue publicado por jerrywangTT que sirve el modelo openai/gpt-oss-20b de OpenAI sobre hardware Tenstorrent p300x2 (dos aceleradores). No se trata de un modelo nuevo, sino de una distribucion empaquetada con tt-model-manager 0.1.0 que incluye pesos cuantizados con GPTQ (denominados "GPTQ-rounded") derivados del repositorio jerrywangTT/gpt-oss-20b-qb2-kgptq, junto con perfiles de servicio para vLLM sobre el stack de Tenstorrent.
 
-El modelo subyacente es un transformer de mezcla de expertos (MoE) de 21.000 millones de parametros totales, con 24 capas, 32 expertos y 4 activos por token, lo que resulta en 3.600 millones de parametros activos. Utiliza el formato de chat Harmony y se sirve mediante vLLM con un plugin para el backend Tenstorrent. Ofrece entrada y salida de texto, razonamiento y tool calling, con una ventana de contexto de 131.072 tokens y probado hasta con 32 usuarios concurrentes.
+El modelo subyacente es un transformer de mezcla de expertos (MoE) de 21.000 millones de parametros totales, 24 capas, 32 expertos con 4 activos por token y 3.600 millones de parametros activos. Soporta una longitud de contexto de 131.072 tokens, formato de chat Harmony, razonamiento, llamada a herramientas y hasta 32 usuarios concurrentes segun el perfil de servicio elegido.
 
-La relevancia de este paquete radica en que demuestra el despliegue de un modelo MoE de gran contexto sobre aceleradores Tenstorrent (no GPU convencionales), con tres perfiles de servicio diferenciados, incluida decodificacion especulativa DFlash para peticiones greedy. Es un artefacto de infraestructura mas que un modelo nuevo, orientado a entornos con hardware Tenstorrent p300x2.
+Su relevancia radica en que demuestra la ejecucion de un MoE de 21B con contexto de 128K sobre aceleradores Tenstorrent, con decodificacion especulativa DFlash (un drafter de difusion por bloques que propone 7 tokens por ronda) y cacheado de prefijos para trafico de agentes multi-turno, todo bajo licencia Apache 2.0 y con una API compatible con OpenAI.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (24 capas, 32 expertos, 4 activos por token) |
-| Parametros totales | 21.000 millones |
-| Parametros activos | 3.600 millones |
+| Arquitectura | Transformer MoE (mezcla de expertos), 24 capas, 32 expertos, 4 activos por token |
+| Parametros totales | 21.000 millones (21B) |
+| Parametros activos | 3.600 millones (3,6B) |
 | Longitud de contexto | 131.072 tokens |
-| Tipos de cuantizacion | GPTQ-rounded (pesos de expertos enrutados y decodificacion densa); no se detallan otros formatos |
-| Idiomas soportados | Ingles (uso previsto declarado) |
+| Tipos de cuantizacion | GPTQ (pesos "GPTQ-rounded" para expertos enrutados y decodificacion densa) |
+| Idiomas soportados | Ingles (uso previsto declarado: texto en ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Pesos GPTQ-rounded servidos via vLLM; tamano del repo 5,2 GB |
-| Hardware objetivo | Tenstorrent p300x2 |
-| Formato de chat | Harmony |
-| Servidor | vLLM con plugin Tenstorrent, API compatible con OpenAI en puerto 20000 |
+| Formato de pesos | No disponible (empaquetado en contenedor tt-model; pesos base en safetensors del modelo original) |
+
+Datos adicionales del paquete: tamano del repositorio de 42,0 GB; hardware objetivo Tenstorrent p300x2; requiere aproximadamente 100 GB libres entre la cache de Hugging Face y la cache de tt-model en el primer arranque (13 GB de pesos del modelo, 38 GB de pesos GPTQ-rounded y unos 41 GB de caches de tensores y kernels); el drafter DFlash ocupa 1,6 GB adicionales.
 
 ## Arquitectura y entrenamiento
 
-El modelo base openai/gpt-oss-20b es un transformer de mezcla de expertos con 24 capas, 32 expertos y 4 expertos activos por token, sumando 3.600 millones de parametros activos sobre 21.000 millones totales. Emplea el formato de chat Harmony para estructurar razonamiento, respuestas y llamadas a herramientas. Este paquete no entrena el modelo: toma los pesos de openai/gpt-oss-20b en la revision 6cee5e81ee83917806bbde320786a8fb61efebee y aplica redondeo GPTQ a los expertos enrutados y a los pesos de decodificacion densa, generando copias cuantizadas que se sirven con vLLM sobre el backend Tenstorrent.
+La arquitectura del modelo base es un transformer de mezcla de expertos con 24 capas, 32 expertos y 4 expertos activos por token, lo que da 3.600 millones de parametros activos sobre un total de 21.000 millones. Utiliza el formato de chat Harmony de OpenAI y esta disenado para generacion de texto con razonamiento y llamada a herramientas. El paquete qb2 no reentrena el modelo: sustituye los pesos de los expertos enrutados y de la decodificacion densa por copias redondeadas con GPTQ obtenidas de jerrywangTT/gpt-oss-20b-qb2-kgptq en una revision fijada.
 
-La innovacion tecnica del paquete reside en sus perfiles de servicio. El perfil p300x2-throughput usa decodificacion MoE densa por lotes (32 usuarios por tile) y prefill que lee la misma copia de expertos, con una cache KV de 133.120 tokens (2.080 bloques de 64). El perfil p300x2 usa decodificacion fusionada de lote 1 con una unica copia de pesos y cache KV de 131.136 tokens (2.049 bloques de 64). El perfil p300x2-dflash anade decodificacion especulativa con el drafter de difusion por bloques z-lab/gpt-oss-20b-DFlash, que propone 7 tokens por ronda y el modelo objetivo los verifica en una sola pasada, solo para peticiones greedy. Para el entrenamiento y la evaluacion del modelo base se remite a la model card original de OpenAI.
+La innovacion tecnica del paquete esta en el servicio: cinco perfiles sobre una misma imagen que cubren desde un unico usuario con decodificacion especulativa DFlash (el drafter z-lab/gpt-oss-20b-DFlash, de difusion por bloques, propone 7 tokens por ronda que el modelo objetivo verifica en una sola pasada) hasta 32 usuarios concurrentes con DFlash por lotes y cacheado de prefijos a granularidad de 256 tokens para trafico multi-turno de agentes. El muestreo especulativo es exacto: cada peticion usa su propia temperatura, top_k, top_p y semilla, aunque las penalizaciones se ignoran en los perfiles DFlash. Los detalles de entrenamiento del modelo base (tokens, composicion del dataset, RLHF/DPO) no estan disponibles en la informacion proporcionada y se remiten a la model card de openai/gpt-oss-20b.
 
 ## Capacidades
 
-- Generacion de texto en ingles con razonamiento explicito, devuelto en el campo reasoning_content del mensaje.
-- Tool calling habilitado mediante el parser openai en formato Harmony; las peticiones con tools devuelven tool_calls y finish_reason: tool_calls.
-- Soporte de tool_choice en modo auto.
-- Razonamiento multi-paso orientado a agentes gracias al formato Harmony y al contexto de 131.072 tokens.
-- Servicio concurrente de hasta 32 usuarios en el perfil p300x2-throughput.
-- Decodificacion especulativa DFlash para peticiones greedy (temperatura 0, sin penalizaciones, logprobs ni salida estructurada).
-- Muestreo por defecto con top_k 32; temperatura recomendada de 1.0.
-- No se declaran capacidades de vision ni audio en la informacion disponible.
+- Generacion de texto en ingles con razonamiento explicito (etiquetas think) y modo de chat Harmony.
+- Llamada a herramientas y funciones, con parser `--tool-call-parser openai` habilitado en el servidor.
+- Razonamiento multi-paso y flujos de agente, con cacheado de prefijos para conversaciones largas.
+- Contexto de 131.072 tokens, adecuado para documentos extensos e historiales largos.
+- Servicio concurrente de hasta 32 usuarios segun el perfil (`p300x2-throughput`, `p300x2-dflash-throughput`, `p300x2-dflash-agent`).
+- API compatible con OpenAI en `/v1` (chat completions, completions y `/v1/models`), con el identificador de modelo `openai/gpt-oss-20b`.
+- Decodificacion especulativa DFlash para peticiones codiciosas (temperatura 0) y por lotes para varios usuarios.
+- Capacidades multimodales (vision, audio): no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el servidor puede gestionar conversaciones multi-turno con contexto de 131.072 tokens y hasta 32 usuarios concurrentes en el perfil p300x2-throughput, adecuado para colas de soporte con historial largo.
-- Asistentes con razonamiento y herramientas: el tool calling en formato Harmony permite integrar busquedas, calculadoras o APIs internas y recibir tool_calls estructurados para orquestar flujos.
-- Generacion de codigo asistida: el modelo base esta orientado a razonamiento y codigo; el paquete lo sirve con API compatible con OpenAI, lo que facilita integrarlo en IDE o pipelines existentes sin cambiar el cliente.
-- Procesamiento de documentos largos: la ventana de 131.072 tokens permite resumir o extraer informacion de contratos, informes o expedientes completos en una sola peticion.
-- Despliegue en infraestructura Tenstorrent: organizaciones con hardware p300x2 pueden servir un MoE de 21.000 millones de parametros sin GPUs convencionales, usando tt serve o tt-model serve.
-- Evaluacion de decodificacion especulativa: el perfil p300x2-dflash permite medir el impacto del drafter DFlash en latencia para cargas greedy, con una concordancia por token del 97 al 99 por ciento frente a la decodificacion greedy simple.
-- Bancos de pruebas de agentes: el servidor OpenAI-compatible en el puerto 20000 permite conectar frameworks de agentes que esperan la API estandar de chat completions.
+- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno en ingles con hasta 131.072 tokens de contexto; el perfil `p300x2-dflash-agent` reutiliza la KV cache de prefijos compartidos, lo que reduce el coste de prefill en historiales largos.
+- Agentes autonomos con llamada a herramientas: el soporte de tool calling con parser OpenAI permite conectar el modelo a APIs externas en bucles de razonamiento multi-paso, con el perfil de agente optimizado para trafico multi-turno (unas 3 veces mas tokens por segundo por usuario que `p300x2-dflash-throughput` en trafico de 32 usuarios).
+- Asistentes de codigo y analisis tecnico: con 128K de contexto puede ingerir repositorios o ficheros extensos y responder con razonamiento intermedio; la licencia Apache 2.0 facilita su integracion en productos comerciales.
+- Procesamiento de documentos largos: resumen, extraccion de entidades y preguntas y respuestas sobre contratos o informes de hasta 131.072 tokens en una sola pasada.
+- Despliegue en entornos con hardware Tenstorrent: el paquete ofrece un comando unico (`tt serve jerrywangTT/gpt-oss-20b-qb2`) con perfiles preconfigurados para latencia (un usuario) o throughput (32 usuarios), util para equipos que evaluan alternativas a GPU.
+- Servicio de inferencia compatible con OpenAI: al exponer la API estandar en el puerto 20000, se puede sustituir un backend OpenAI por este servidor sin cambiar el codigo cliente.
+- Evaluacion de decodificacion especulativa: el perfil por defecto `p300x2-dflash` permite medir el impacto de DFlash con 7 borradores por ronda en peticiones codiciosas frente a la decodificacion batch-1 simple.
 
 ## Benchmarks y rendimiento
 
-| Evaluacion | Resultado | Referencia | Prompts |
-|---|---|---|---|
-| GSM8K (flexible-extract exact match, 5-shot chat, temperatura 0), perfil p300x2-throughput | 88,0 ± 0,9 | no publicada | 1.319 |
-| IFEval (prompt-level strict, temperatura 1.0), perfil p300x2-throughput | 79,3 ± 1,7 | no publicada | 541 |
-| IFEval (instruction-level strict, temperatura 1.0), perfil p300x2-throughput | 84,8 | no publicada | 541 |
-
-La informacion proporcionada no incluye resultados completos de IFEval prompt-level (el dato aparece truncado) ni benchmarks adicionales como MMLU o HumanEval. No se han publicado resultados de benchmarks comparativos en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la model card de openai/gpt-oss-20b para detalles de entrenamiento y evaluacion, y no incluye cifras de MMLU, HumanEval, GSM8K ni similares. Tampoco se publican cifras absolutas de latencia o throughput; solo se indica que el perfil `p300x2-dflash-agent` alcanza aproximadamente 3 veces mas tokens por segundo por usuario que `p300x2-dflash-throughput` en trafico de agentes multi-turno con 32 usuarios, y que el primer arranque tarda unos 15 minutos tras la descarga en un QuietBox 2.
 
 ## Requisitos de hardware
 
-- Hardware obligatorio: Tenstorrent p300x2 (no se contemplan GPUs convencionales en este paquete).
-- Espacio en disco: aproximadamente 100 GB libres entre la cache de Hugging Face y la cache de tt-model para el primer arranque (13 GB de pesos del modelo, 38 GB de pesos GPTQ-rounded y unos 41 GB de caches de tensores y kernels).
-- El perfil p300x2-dflash requiere ademas el drafter de 1,6 GB, que tt-model descarga junto con los pesos.
-- Software: Tenstorrent CLI (tt) instalable con uv tool install tenstorrent, Docker y acceso de red en el primer arranque.
-- Despliegue: tt serve jerrywangTT/gpt-oss-20b-qb2 o, sin tt-cli, tt-model serve jerrywangTT/gpt-oss-20b-qb2.
-- El primer arranque compila kernels para el dispositivo y tarda varios minutos; en un QuietBox 2, la descarga y construccion de caches suma unos 15 minutos tras la descarga. Los arranques posteriores reutilizan las caches.
-- No se proporcionan datos de latencia ni throughput en tokens por segundo en la informacion disponible.
+- Hardware objetivo: Tenstorrent p300x2 (dos aceleradores), con malla P300x2. No se contempla ejecucion en GPU en este paquete.
+- Almacenamiento: unos 100 GB libres en el primer arranque (13 GB de pesos del modelo, 38 GB de pesos GPTQ-rounded y unos 41 GB de caches de tensores y kernels); 1,6 GB adicionales para el drafter DFlash en los perfiles que lo usan.
+- Software: CLI de Tenstorrent (`tt`, instalable con `uv tool install tenstorrent`), Docker y acceso a red en el primer arranque para descargar los pesos redondeados.
+- Despliegue: `tt serve jerrywangTT/gpt-oss-20b-qb2` o, sin tt-cli, `tt-model serve jerrywangTT/gpt-oss-20b-qb2`; servidor compatible con OpenAI en el puerto 20000 (o el siguiente libre).
+- Perfiles: `p300x2-dflash` (por defecto, un usuario, DFlash para peticiones codiciosas), `p300x2` (un usuario, decodificacion batch-1 fusionada), `p300x2-throughput` (hasta 32 usuarios, KV cache de 133.120 tokens en 2.080 bloques de 64), `p300x2-dflash-throughput` (hasta 32 usuarios con DFlash por lotes) y `p300x2-dflash-agent` (igual que el anterior con cacheado de prefijos a 256 tokens).
+- Latencia y throughput: no disponibles cifras absolutas; el primer arranque compila kernels durante varios minutos y el servidor esta listo cuando registra `Application startup complete`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| gpt-oss-20b-qb2 (este paquete) | 21.000 M | 3.600 M | 131.072 | Apache 2.0 | Solo hardware Tenstorrent p300x2 |
-| openai/gpt-oss-20b (base) | 21.000 M | 3.600 M | 131.072 | Apache 2.0 | Pesos originales, despliegue en GPU convencional |
-| jerrywangTT/gpt-oss-20b-qb2-kgptq | 21.000 M | 3.600 M | no disponible | Apache 2.0 | Pesos GPTQ-rounded de origen para este paquete |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| gpt-oss-20b-qb2 (este paquete) | 21B totales / 3,6B activos (MoE) | 131.072 tokens | Apache 2.0 | Paquete Tenstorrent p300x2 via tt-model |
+| openai/gpt-oss-20b | 21B totales / 3,6B activos (MoE) | 131.072 tokens | Apache 2.0 | Pesos originales en Hugging Face, ejecutables en GPU con vLLM u otros motores |
+| jerrywangTT/gpt-oss-20b-qb2-kgptq | 21B totales / 3,6B activos (MoE) | No disponible | No disponible | Pesos GPTQ-rounded de origen para el paquete qb2 |
 
-No se dispone de datos de rendimiento comparativo con otras alternativas en la informacion proporcionada. Las diferencias principales frente al modelo base son el empaquetado para Tenstorrent, los perfiles de servicio y la decodificacion especulativa opcional.
+El paquete qb2 se distingue del modelo original por el formato de servicio (perfiles Tenstorrent, DFlash, cacheado de prefijos) y por los pesos GPTQ-rounded; el modelo base es el mismo. No se dispone de datos de rendimiento comparativo entre ambos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El paquete esta disenado exclusivamente para hardware Tenstorrent p300x2; no es desplegable en GPU convencionales sin adaptacion.
-- El uso previsto declarado es texto en ingles; no se confirman capacidades multilingues.
-- Con temperatura 0 el razonamiento puede repetirse hasta alcanzar el limite de tokens y dejar sin respuesta final; se recomienda temperatura 1.0.
-- El perfil p300x2-dflash solo acelera peticiones greedy y su verificacion usa una preseleccion de la LM-head en precision reducida, por lo que la respuesta greedy puede diferir de la decodificacion simple tras unos tokens (concordancia del 97 al 99 por ciento por token).
-- El servidor rechaza peticiones que soliciten logprobs.
-- El primer arranque requiere red, unos 100 GB de disco y varios minutos de compilacion de kernels.
-- No se detallan sesgos conocidos ni tasas de alucinacion en la informacion disponible; al ser un modelo de razonamiento y generacion abierta, persiste el riesgo habitual de alucinacion.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base openai/gpt-oss-20b y del drafter z-lab/gpt-oss-20b-DFlash.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que sugiere escasa validacion por parte de la comunidad.
+- Idioma: el uso previsto declarado es texto en ingles; el rendimiento en castellano u otros idiomas no esta documentado.
+- El paquete esta atado a hardware Tenstorrent p300x2; no es portable a GPU sin recurrir al modelo base openai/gpt-oss-20b.
+- Los pesos son copias redondeadas con GPTQ, lo que puede introducir degradacion de precision frente a los pesos originales; la model card no publica evaluaciones de accuracy comparativas.
+- En los perfiles DFlash las penalizaciones (penalties) se ignoran; solo se respetan temperatura, top_k, top_p y semilla.
+- El primer arranque requiere acceso a red, unos 100 GB de disco y varios minutos de compilacion de kernels; no es un despliegue instantaneo.
+- La decodificacion especulativa DFlash del perfil por defecto solo se aplica a peticiones codiciosas (temperatura 0); el resto usa decodificacion batch-1 simple.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion proporcionada; deben evaluarse antes de uso en produccion.
+- Licencia Apache 2.0: permite uso comercial, pero se recomienda revisar las condiciones del modelo base openai/gpt-oss-20b y del drafter z-lab/gpt-oss-20b-DFlash, cuyas licencias no se detallan aqui.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es un paquete reciente y poco validado por la comunidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/jerrywangTT/gpt-oss-20b-qb2
+- Repositorio del paquete: https://huggingface.co/jerrywangTT/gpt-oss-20b-qb2
 - Pesos GPTQ-rounded de origen: https://huggingface.co/jerrywangTT/gpt-oss-20b-qb2-kgptq
 - Modelo base: https://huggingface.co/openai/gpt-oss-20b
 - Drafter DFlash: https://huggingface.co/z-lab/gpt-oss-20b-DFlash
 - tt-model-manager: https://github.com/tenstorrent/tt-model-manager
-- Tenstorrent CLI (prerrequisitos): https://github.com/tenstorrent/tt-cli/blob/main/docs/prerequisites.md
+- Prerrequisitos de la CLI de Tenstorrent: https://github.com/tenstorrent/tt-cli/blob/main/docs/prerequisites.md

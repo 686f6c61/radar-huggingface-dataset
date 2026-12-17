@@ -5,7 +5,7 @@
   "author": "YouxAI-Labs",
   "url": "https://huggingface.co/YouxAI-Labs/youxai-apply-2b-webgpu-q4f16",
   "created_at": "2026-12-10T19:52:12.000Z",
-  "updated_at": "2026-12-10T19:54:44.000Z",
+  "updated_at": "2026-12-17T06:15:02.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 62,
+  "downloads_30d": 63,
   "trending_score": 0,
   "parameters": 297644928,
   "parameters_human": "297.6M",

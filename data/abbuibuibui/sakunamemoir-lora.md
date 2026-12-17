@@ -2,93 +2,103 @@
 
 ## Resumen
 
-SakunaMemoir-Lora es un LoRA de personaje para modelos de difusion SDXL, entrenado especificamente sobre el checkpoint waiIllustriousSDXL v17 (habitualmente guardado como `waiIllustriousSDXL_v170`). Reproduce a Sakuna Memoir, personaje de la serie *The Vexations of a Shut-In Vampire Princess* (Hikikomari), y esta pensado para integrarse en pipelines de generacion de imagenes anime con la libreria diffusers. El repositorio lo publica el usuario abbuibuibui como derivado no oficial y no esta afiliado a los titulares de derechos de la obra.
+SakunaMemoir-Lora es un LoRA de personaje para modelos de difusion SDXL de la familia Illustrious, entrenado por el usuario abbuibuibui sobre la base waiIllustriousSDXL v17. Reproduce a Sakuna Memoir, protagonista de la serie *The Vexations of a Shut-In Vampire Princess*, y esta pensado para generar imagenes anime coherentes del personaje con distintos vestuarios (uniforme militar, camiseta blanca, ropa de estar por casa, pijama y bano).
 
-El modelo resuelve un problema acotado pero muy concreto: la consistencia de identidad visual de un personaje concreto (pelo plateado corto, ojos azules) y de sus variantes de vestuario dentro de un modelo base Illustrious. Para ello define tokens de activacion especificos (`sakuna_memoir` para identidad y cinco tokens adicionales para conjuntos de ropa) y ofrece siete pesos formales correspondientes a otras tantas epocas de entrenamiento, con una recomendacion explicita de usar el epoch E6 a fuerza 0.8.
+El repositorio incluye siete checkpoints formales (E1-E7) del LoRA original, con E6 (`sakuna_memoir_rE6S1055-000006.safetensors`) recomendado por el autor como opcion por defecto a fuerza 0.8. Ademas, el directorio `moss/` contiene una variante independiente para la familia MOSS-Image que no debe mezclarse con la base WAI/Illustrious.
 
-Es relevante ahora por dos motivos. Primero, el ecosistema Illustrious/NoobAI se ha convertido en la base dominante para generacion anime en SDXL, y los LoRA de personaje con tokens de vestuario separados son el mecanismo habitual para controlar identidad y atuendo sin reentrenar el checkpoint completo. Segundo, el autor documenta de forma poco habitual un proceso de seleccion por evaluacion horizontal (matriz de 10 escenas x 4 fuerzas = 120 salidas directas) entre los epochs E5, E6 y E7, lo que permite reproducir la eleccion del peso recomendado en lugar de aceptarla a ciegas.
+Es relevante para desarrolladores e investigadores que necesitan incorporar un personaje concreto y consistente en pipelines de generacion de imagen con SDXL, con pesos publicados, dataset de entrenamiento abierto y evaluaciones comparativas documentadas entre epocas y fuerzas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre UNet y text encoders de SDXL (modelo base waiIllustriousSDXL v17) |
-| Parametros totales | no disponible (rango 32 / alpha 16; el repositorio ocupa 1.6 GB e incluye 7 pesos) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de difusion; resolucion de entrenamiento 1024 buckets) |
-| Tipos de cuantizacion | no disponible (pesos en bf16; no se documentan variantes GGUF ni fp8) |
-| Idiomas soportados | en, zh (prompts y documentacion) |
+| Arquitectura | LoRA (adaptadores de bajo rango) sobre SDXL / Illustrious; red UNet + text encoders |
+| Parametros totales | No disponible (LoRA de rango 32 / alpha 16; no se detalla el numero de parametros entrenables) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de difusion de imagen) |
+| Tipos de cuantizacion | No disponible; pesos en bf16 safetensors |
+| Idiomas soportados | en, zh |
 | Licencia | creativeml-openrail-m |
 | Formato de pesos | safetensors (compatible con diffusers) |
+| Modelo base | waiIllustriousSDXL-v17 (`waiIllustriousSDXL_v170`) |
+| Tamano del repositorio | 3.1 GB |
+| Dataset de entrenamiento | abbuibuibui/SakunaMemoir-Dataset (100 imagenes con captions) |
+| Epocas publicadas | E1-E7 (E6 recomendado) |
+| Trigger de identidad | `sakuna_memoir` |
+| Triggers de vestuario | `sakuna_memoir_crimson_lord_uniform`, `sakuna_memoir_white_t_shirt`, `sakuna_memoir_loungewear`, `sakuna_memoir_sleepwear`, `sakuna_memoir_swimsuit` |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un LoRA de rango 32 y alpha 16 aplicado tanto al UNet como a los text encoders del checkpoint SDXL waiIllustriousSDXL v17. El entrenamiento uso AdamW8bit en precision bf16, batch 1, latents cacheados y atencion sdpa, con buckets de 1024 y sin augmentacion de flip ni de color. El dataset consta de 100 imagenes curadas con sus ficheros `.txt` correspondientes, con captions que empiezan por `sakuna_memoir, <outfit>` y `keep_tokens = 2`. La distribucion de vestuario en el dataset es muy desequilibrada: 80 imagenes de uniforme crimson, 7 de camiseta blanca, 6 de ropa de dormir, 4 de loungewear y 3 de banador.
+Se trata de un LoRA de rango 32 y alpha 16 aplicado sobre UNet y text encoders de SDXL en la variante Illustrious. El entrenamiento se realizo con AdamW8bit en precision bf16, batch 1, latentes cacheados, atencion sdpa, buckets de 1024 y sin data augmentation (flip y color aug desactivados). Se usaron 100 imagenes curadas con sus `.txt` correspondientes, con captions que comienzan por `sakuna_memoir, <outfit>` y `keep_tokens = 2`. La distribucion de vestuarios es Crimson 80, Lounge 4, Sleep 6, Swim 3 y WhiteT 7. El regimen fue 100 imagenes x repeat 2 x 7 epocas, aproximadamente 1400 pasos de optimizador con reanudacion intermedia.
 
-El regimen de entrenamiento fue de 100 imagenes x repeat 2 x 7 epochs, aproximadamente 1400 pasos de optimizador, con una reanudacion a mitad de ejecucion que dio lugar a los pesos formales E1-E7 conservados en el repositorio. La innovacion metodologica destacable no esta en la arquitectura sino en el protocolo de seleccion: cribado de los siete epochs a fuerza 0.8 sobre retrato frontal, uniforme principal y vestuario alternativo; paso de E5, E6 y E7 a una matriz de pesos de 10 escenas x 4 fuerzas (0.4, 0.6, 0.8, 1.0) con 120 salidas directas; y eleccion de E6 como valor por defecto por consistencia de cara, uniforme y escenas nocturnas en el rango 0.6-0.8. E5 se conserva como alternativo por menor fidelidad de accesorios y uniforme, y E7 como alternativo archivado por no mostrar ganancia estable a fuerza 1.0.
+El autor documento una evaluacion comparativa entre epocas: E1-E7 se cribaron a fuerza 0.8, y E5, E6 y E7 pasaron a una matriz de 10 escenas x 4 fuerzas (120 salidas directas). E6 se selecciono como valor por defecto por su consistencia de rostro, vestuario y escenas nocturnas entre 0.6 y 0.8; E5 y E7 quedan como alternativas archivadas. Ajustes recomendados: Euler a, 28 pasos, CFG 4.5, CLIP skip 2 y resolucion 832x1216. El repositorio tambien incluye una variante MOSS-Image en `moss/`, incompatible con la base WAI/Illustrious.
 
 ## Capacidades
 
-- Generacion de imagenes anime de un personaje concreto con identidad consistente (pelo plateado corto, ojos azules) mediante el token `sakuna_memoir`.
-- Control de vestuario mediante tokens dedicados: `sakuna_memoir_crimson_lord_uniform`, `sakuna_memoir_white_t_shirt`, `sakuna_memoir_loungewear`, `sakuna_memoir_sleepwear` y `sakuna_memoir_swimsuit`.
-- Composición de escenas variadas: retrato frontal, tres cuartos, perfil, cuerpo completo, sentada, fondo simple y calle nocturna compleja, segun la evaluacion publicada.
-- Funciona sin token de vestuario y sin token de identidad, aunque el autor documenta ambas situaciones como casos de evaluacion (ficheros `10_no_outfit` y `11_no_trigger`), no como modo de uso recomendado.
-- Ajuste fino de fuerza de aplicacion (0.6 ya identifica al personaje; 0.8 es el valor recomendado; 1.0 produce resultados mas nitidos pero puede saturar).
-- Compatibilidad declarada con waiIllustriousSDXL v17 y con la familia Illustrious / NoobAI.
-- No dispone de tool calling, capacidades de agente, razonamiento multi-paso, vision de entrada ni audio: es exclusivamente un adaptador de generacion de imagenes texto-a-imagen.
+- Generacion de imagenes anime del personaje Sakuna Memoir con identidad consistente (pelo plateado corto, ojos azules).
+- Control de vestuario mediante tokens especificos: uniforme crimson lord, camiseta blanca, loungewear, sleepwear y swimsuit.
+- Composicion de escenas complejas (interiores, exteriores, escenas nocturnas) segun la evaluacion publicada.
+- Integracion en pipelines diffusers y en interfaces tipo Automatic1111/ComfyUI mediante la sintaxis `<lora:nombre:peso>`.
+- Soporte de prompts en ingles y chino (idiomas declarados en la model card).
+- Ajuste fino de fuerza del adaptador (0.6 identifica, 0.8 recomendado, 1.0 puede sobrecocer el resultado).
+- No dispone de tool calling, razonamiento multi-paso ni capacidades de agente: es un adaptador de generacion de imagen.
 
 ## Casos de uso
 
-- Generacion de ilustraciones de personaje para fan art: usar E6 a fuerza 0.8 con el prompt de ejemplo del autor (Euler a, 28 pasos, CFG 4.5, CLIP skip 2, 832x1216) para obtener retratos consistentes de Sakuna Memoir sin retoques posteriores.
-- Series de imagenes con vestuario controlado: al separar identidad y atuendo en tokens distintos, se puede generar el mismo personaje en uniforme crimson, camiseta blanca, loungewear, ropa de dormir o banador manteniendo la cara estable entre tomas.
-- Ilustracion de escenas nocturnas y fondos complejos: la evaluacion del autor incluye explicitamente una escena de calle nocturna, util para composiciones con iluminacion dificil donde los LoRA de personaje suelen perder fidelidad.
-- Prototipado rapido de personajes para proyectos de doujin o webcomic: el rango de fuerzas 0.6-0.8 permite iterar sobre bocetos y variantes sin reentrenar, y los siete epochs disponibles permiten comparar estilos de identidad (E1-E4 mas tempranos, E6/E7 mas maduros).
-- Integracion en pipelines diffusers automatizados: al ser un safetensors compatible con diffusers, se puede cargar como adaptador junto al checkpoint base en scripts de generacion por lotes para producir hojas de personaje o variaciones de vestuario de forma programatica.
-- Control negativo de deriva de identidad: el autor proporciona un negative prompt especifico que penaliza colores de pelo y ojos ajenos al personaje, util para reducir falsos positivos en produccion por lotes.
-- Evaluacion comparativa de epochs: los pesos E1-E7 y las hojas de evaluacion horizontal publicadas permiten auditar la eleccion de E6 frente a alternativas antes de adoptarlo en un flujo de trabajo.
+- Ilustracion de fan art: generar retratos y escenas del personaje con consistencia de identidad usando `sakuna_memoir` a fuerza 0.8 sobre waiIllustriousSDXL v17, ideal para comunidades de la serie.
+- Creacion de material promocional o thumbnails: producir variantes de vestuario (uniforme, casual, swimsuit) con los tokens especificos para portadas de videos o articulos.
+- Generacion de sprites y assets para proyectos derivados: combinar el LoRA con prompts de fondo simple (`simple background`) para obtener recortes limpios destinados a juegos o visual novels.
+- Prototipado rapido de personajes en pipelines de investigacion: usar el dataset abierto y las epocas publicadas para estudiar el efecto de la fuerza del LoRA y del numero de pasos en la fidelidad de identidad.
+- Automatizacion de batching con diffusers: integrar el safetensors de E6 en scripts que generen conjuntos de imagenes a 832x1216 con Euler a, 28 pasos y CFG 4.5 para evaluaciones comparativas.
+- Escenas narrativas o ilustraciones de ficcion: aprovechar la evaluacion publicada en escenas nocturnas y complejas para generar ilustraciones ambientadas en el universo de la obra.
+- Experimentos academicos sobre LoRA de personaje: reutilizar la matriz de evaluacion (epocas x fuerzas) como referencia para comparar metodos de entrenamiento o regularizacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks numericos (FID, CLIP score, similitud de identidad) en la informacion disponible. El autor documenta unicamente evaluaciones cualitativas mediante hojas comparativas: cribado de E1-E7 a fuerza 0.8, y matriz de 10 escenas x 4 fuerzas para E5, E6 y E7 (120 salidas directas). Los criterios registrados son consistencia de cara, fidelidad de accesorios y uniforme, y comportamiento en escenas nocturnas; la conclusion es que E6 ofrece el mejor equilibrio en el rango 0.6-0.8, E5 queda como alternativo y E7 no muestra ganancia estable a 1.0.
+No se han publicado resultados de benchmarks cuantitativos (FID, CLIP score, similitud de identidad) en la informacion disponible. El autor proporciona evaluaciones cualitativas mediante hojas comparativas de imagenes:
+
+| Candidato | Resultado observado | Decision |
+|---|---|---|
+| E5 | Identidad usable; fidelidad de accesorios y uniforme ligeramente inferior a E6 | Alternativa |
+| E6 | Rostro, vestuario y escenas nocturnas mas consistentes entre 0.6 y 0.8 | Recomendado por defecto a 0.8 |
+| E7 | Cercano a E6; sin ganancia estable a 1.0 | Alternativa archivada |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma especifica para el LoRA; depende del checkpoint base SDXL y de la precision. Como referencia general de SDXL en bf16, se necesitan del orden de 10-12 GB de VRAM para generar a 1024 px, y algo menos con cuantizacion o con offloading.
-- GPU recomendadas: no disponible en la informacion proporcionada. Para SDXL en general son adecuadas A100, H100, RTX 4090, RTX 3090 y RTX 4080; el LoRA anade una sobrecarga pequena frente al checkpoint base.
-- Cabe en GPU de consumo: si, en tarjetas con VRAM suficiente para SDXL (por ejemplo RTX 3090, RTX 4090, RTX 4080); no se documentan pruebas concretas en el repositorio.
-- Opciones de despliegue: diffusers (libreria declarada), y por compatibilidad de formato safetensors con el ecosistema SDXL, herramientas habituales como ComfyUI, Automatic1111/Forge o InvokeAI; no se confirma en la model card el soporte de llama.cpp, Ollama, vLLM ni TGI, que no aplican a modelos de difusion de este tipo.
-- Latencia y throughput: no disponibles. Los parametros de muestreo documentados son Euler a, 28 pasos, CFG 4.5, CLIP skip 2 y resolucion 832x1216, con Hires y ADetailer desactivados en las salidas de muestra.
+- VRAM estimada para inferencia: no disponible de forma explicita; al ser un LoRA sobre SDXL, la VRAM depende principalmente del modelo base (tipicamente 8-12 GB en fp16 con optimizaciones, mas si se usan Hires fix o ADetailer).
+- GPU recomendadas: RTX 3060 12 GB o superior para SDXL en fp16; RTX 4090 y A100/H100 para generacion por lotes a alta resolucion.
+- Cabe en GPU de consumo: si, en tarjetas con 8-12 GB o mas, usando el modelo base en fp16 o cuantizado.
+- Opciones de despliegue: diffusers (libreria declarada), Automatic1111/Forge, ComfyUI y otros frontends compatibles con LoRA SDXL; no se mencionan soportes para vLLM, llama.cpp ni Ollama (no aplican a modelos de difusion).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone en la informacion proporcionada de otros LoRA de personaje comparables con especificaciones verificables (parametros, contexto, benchmarks). La comparacion relevante es interna al propio repositorio, entre los siete epochs del mismo LoRA:
+| Modelo | Tipo | Base | Contexto / resolucion | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| SakunaMemoir-Lora (este) | LoRA de personaje | waiIllustriousSDXL v17 | 832x1216 recomendado | Evaluacion cualitativa E6 a 0.8 | creativeml-openrail-m | Hugging Face (335 descargas) |
+| Otros LoRA de personaje Illustrious | LoRA de personaje | Illustrious / NoobAI | Variable | No disponible | Variable (habitualmente CreativeML OpenRAIL-M) | Hugging Face / Civitai |
+| LoRA de personaje SDXL base (no Illustrious) | LoRA de personaje | SDXL 1.0 | 1024x1024 | No disponible | CreativeML OpenRAIL-M | Hugging Face / Civitai |
 
-| Candidato | Resultado observado | Decision del autor |
-|---|---|---|
-| E1-E4 | Identidad temprana; alternativos | Archivados como alternativos |
-| E5 | Identidad utilizable; fidelidad de accesorios y uniforme algo mas blanda que E6 | Alternativo |
-| E6 | Cara, uniforme y escenas nocturnas mas consistentes a 0.6-0.8 | Recomendado por defecto a 0.8 |
-| E7 | Cercano a E6; sin ganancia estable a 1.0 | Alternativo archivado |
-
-Frente a otros LoRA de personaje de la familia Illustrious/NoobAI, no hay datos publicados que permitan una comparacion cuantitativa; indicar "no disponible".
+No se dispone de datos cuantitativos que permitan una comparacion numerica con alternativas concretas; la comparativa se limita a categoria, base y licencia.
 
 ## Limitaciones y advertencias
 
-- Es un derivado no oficial: los derechos del personaje y de la obra original permanecen con sus titulares; no es un producto oficial ni cuenta con aval de los mismos.
-- Licencia CreativeML OpenRAIL-M: permite uso comercial con restricciones de uso (prohibicion de usos daninos y de redistribucion sin mantener las restricciones); conviene revisar los terminos completos antes de explotacion comercial.
-- Dataset muy desequilibrado por vestuario (80 de 100 imagenes en uniforme crimson frente a 3 de banador), lo que puede reducir la fidelidad de los atuendos menos representados.
-- Riesgo de sobreajuste a fuerza 1.0: el autor advierte que produce resultados mas nitidos pero puede saturar; el rango seguro documentado es 0.6-0.8.
-- Dependencia fuerte del checkpoint base: esta entrenado sobre waiIllustriousSDXL v17 y el autor lo recomienda con esa base o con la familia Illustrious/NoobAI; su comportamiento en otros checkpoints SDXL no esta documentado.
-- Deriva de identidad: el propio autor incluye en el negative prompt penalizaciones para colores de pelo y ojos ajenos, lo que indica que sin ellas el personaje puede desviarse.
-- Idiomas: la model card solo declara en y zh; no hay evidencia de calidad de prompts en otros idiomas.
-- No apto para tareas de texto, razonamiento, codigo o agentes: es exclusivamente un adaptador de generacion de imagenes.
-- No se documentan resultados de benchmarks numericos ni pruebas de latencia, por lo que las estimaciones de rendimiento en produccion deben validarse en el entorno de destino.
+- Es un derivado hecho por fans, no un producto oficial; los derechos del personaje y de la obra original pertenecen a sus titulares.
+- La licencia creativeml-openrail-m impone restricciones de uso (clausulas de uso aceptable de OpenRAIL) y requiere revisar compatibilidad para uso comercial.
+- El LoRA solo funciona correctamente sobre waiIllustriousSDXL v17 o familias Illustrious/NoobAI; mezclarlo con otras bases o con la variante `moss/` produce resultados degradados.
+- A fuerza 1.0 el resultado puede sobrecocerse; el rango recomendado es 0.6-0.8.
+- El dataset de entrenamiento es pequeno (100 imagenes) y esta muy desbalanceado hacia el uniforme crimson (80 de 100), lo que puede limitar la fidelidad en vestuarios minoritarios (swimsuit, loungewear, sleepwear).
+- No hay benchmarks cuantitativos publicados; la evaluacion es cualitativa y realizada por el propio autor.
+- No se especifican sesgos ni tasas de alucinacion del modelo base; al ser un modelo de difusion, los riesgos se refieren a artefactos visuales y a la representacion del personaje.
+- El repositorio ocupa 3.1 GB, por lo que conviene descargar solo el checkpoint E6 si no se necesita la comparativa completa.
+- SHA-256 de E6: `4D8FF3E487ED403AA338ED771415C1B54D91A8A1529C3DEB1343CB8FBB9520A0`.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/abbuibuibui/SakunaMemoir-Lora
-- Dataset de entrenamiento: https://huggingface.co/datasets/abbuibuibui/SakunaMemoir-Dataset
-- Modelo en ModelScope: https://www.modelscope.cn/models/abbuibuibui/SakunaMemoir-Lora
-- Notas de evaluacion en chino (referenciadas en la model card): `evaluation/横向测评记录.md` dentro del repositorio
-- README en chino: `README_zh.md` dentro del repositorio
-- No se han encontrado papers, blogs tecnicos ni demos adicionales en la informacion disponible.
+- Dataset: https://huggingface.co/datasets/abbuibuibui/SakunaMemoir-Dataset
+- Notas de evaluacion (chino): `./evaluation/横向测评记录.md` dentro del repositorio
+- README en chino: `./README_zh.md` dentro del repositorio
+- ModelScope: no disponible en la informacion proporcionada
+- Paper: no disponible
+- Demo: no disponible

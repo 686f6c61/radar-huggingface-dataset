@@ -2,78 +2,84 @@
 
 ## Resumen
 
-MyWorldTok es un modelo publicado en Hugging Face por el usuario MyWorld-AI bajo licencia Apache 2.0. La model card asociada está prácticamente vacía: solo contiene el bloque de metadatos con la licencia, sin descripción, sin arquitectura declarada, sin datos de entrenamiento ni documentación adicional. El repositorio no incluye pipeline declarado, no especifica idiomas soportados y no registra descargas ni interacciones en el momento de la consulta.
+MyWorldTok (identificador `MyWorld-AI/MyWorldTok`) es un tokenizador de tipo byte-level BPE entrenado desde cero por MyWorld-AI para la familia de modelos de lenguaje pequeños MyWorld. Convierte texto en identificadores de token y, al operar sobre bytes, garantiza que cualquier secuencia de bytes pueda codificarse sin tokens desconocidos.
 
-Por el nombre del repositorio ("Tok", abreviatura habitual de tokenizer o token) y la ausencia de cualquier documentación sobre pesos, es plausible que se trate de un artefacto relacionado con tokenización, pero esta interpretación no está confirmada por ninguna fuente del repositorio. No hay información verificable sobre arquitectura, tamaño, contexto ni proceso de entrenamiento.
+El recurso no es un modelo generativo, sino un componente de preprocesado: se compone de un script `byte_bpe.py` y un fichero JSON con el vocabulario y las fusiones aprendidas. El vocabulario final es de 8.192 tokens, resultado de 7.936 fusiones, y cubre cinco idiomas: inglés, francés, español, árabe y chino.
 
-Dado que la ficha se elabora exclusivamente a partir de los metadatos y la model card disponibles, la mayoría de apartados técnicos se marcarán como "no disponible". Se recomienda precaución: un repositorio sin documentación, sin benchmarks y sin historial de uso no permite evaluar su idoneidad para producción.
+Su relevancia es acotada pero clara para quien entrene o evalúe modelos pequeños multilingües: ofrece un tokenizador ligero, con licencia Apache 2.0, entrenado en CPU en menos de una hora y sin dependencias de tokenizadores propietarios. El entrenamiento se realizó sobre un corpus reducido de 6.000 documentos, lo que condiciona su cobertura léxica.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Tokenizador byte-level BPE (no es un modelo de lenguaje) |
+| Parametros totales | No aplica (vocabulario de 8.192 tokens, 7.936 fusiones) |
+| Parametros activos | No aplica |
+| Longitud de contexto | No disponible (depende del modelo que lo use) |
+| Tipos de cuantizacion | No aplica |
+| Idiomas soportados | Inglés, francés, español, árabe y chino |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | JSON de vocabulario y fusiones (`my_world_tok_multi.json`) más script Python `byte_bpe.py` |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. No se especifica si se trata de un transformer, un modelo de mezcla de expertos, un modelo de espacio de estados o un componente auxiliar como un tokenizer. Tampoco hay datos sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF, DPO u otras técnicas de alineación.
+Se trata de un tokenizador byte-level BPE, es decir, un algoritmo de compresión iterativa que parte de la representación en bytes del texto y aprende 7.936 fusiones sucesivas hasta alcanzar un vocabulario de 8.192 tokens. Al trabajar a nivel de byte, no existe token de desconocido: cualquier entrada, incluso texto fuera de dominio o secuencias binarias, se puede codificar.
 
-La única información técnica disponible es la licencia (Apache 2.0) y la etiqueta de región "us" en los metadatos de Hugging Face. Cualquier afirmación sobre innovaciones técnicas, decodificación especulativa o mecanismos de atención sería especulativa y no se incluye.
+El entrenamiento se realizó desde cero, sin partir de un tokenizador preexistente, sobre 6.000 documentos repartidos en cinco idiomas: 2.000 en inglés y 1.000 en cada uno de francés, español, árabe y chino. El proceso se ejecutó en CPU en una máquina local durante menos de una hora, con un impacto ambiental descrito como negligible. No se especifica el número total de tokens de entrenamiento ni la composición por dominio de los documentos.
 
 ## Capacidades
 
-- No se documenta ninguna capacidad específica en la model card.
-- No hay evidencia de soporte de generación de texto, razonamiento, código, matemáticas o visión.
-- No se declara soporte de tool calling ni function calling.
-- No se declara soporte de agentes ni razonamiento multi-paso.
-- No se especifican capacidades multilingües ni idiomas.
-- No se menciona ningún modo especial (thinking mode, visión, audio).
+- Codificación y decodificación de texto a identificadores de token y viceversa, sin tokens desconocidos para cualquier secuencia de bytes.
+- Cobertura multilingüe para inglés, francés, español, árabe y chino, con frecuencias de token que reflejan la mezcla de entrenamiento (el inglés tiene el doble de documentos que cada uno de los otros cuatro idiomas).
+- Funcionamiento independiente de bibliotecas externas de tokenización: la carga se hace con el script `byte_bpe.py` incluido en el repositorio.
+- No incluye manejo especial de código fuente ni de texto estructurado.
+- No es un modelo generativo: no ofrece generación de texto, razonamiento, tool calling, capacidades de agente ni multimodalidad.
 
 ## Casos de uso
 
-No es posible enumerar casos de uso concretos y realistas sin información sobre la naturaleza del artefacto, sus entradas y salidas, o su rendimiento. Cualquier escenario propuesto sería especulativo. Los únicos usos que pueden inferirse con cautela de un repositorio sin documentación son:
-
-- Evaluación exploratoria: descargar el repositorio y examinar su contenido (archivos de configuración, pesos, tokenizer) para determinar qué tipo de artefacto es antes de plantear cualquier integración.
-- Verificación de licencia: al estar bajo Apache 2.0, puede revisarse su compatibilidad con un proyecto concreto una vez confirmado el contenido real del repositorio.
-- Estudio de repositorios de Hugging Face: como ejemplo de publicación sin documentación, útil para analizar prácticas de publicación en el ecosistema.
-- Pruebas de carga de artefactos: si resultara ser un tokenizer, podría probarse en pipelines de preprocesado, pero esto requiere confirmación previa del contenido.
-- Análisis de metadatos: estudiar la estructura de tags y campos del repositorio para herramientas de catalogación.
-- Auditoría de seguridad de modelos: inspeccionar los archivos publicados antes de cualquier uso, dado que no hay garantías documentadas sobre su procedencia o entrenamiento.
+- Preprocesado de corpus multilingües para entrenar modelos pequeños: el tokenizador convierte documentos en inglés, francés, español, árabe y chino a secuencias de identificadores con un vocabulario compacto de 8.192 tokens, adecuado para modelos con presupuesto reducido de embeddings.
+- Tokenización de respaldo en pipelines de datos: al ser byte-level, permite procesar ficheros con caracteres inusuales o texto parcialmente corrupto sin perder información por tokens desconocidos.
+- Reproducción de experimentos de la familia MyWorld: cualquier evaluación que quiera replicar los resultados de los modelos MyWorld necesita usar exactamente este vocabulario y estas fusiones para que los identificadores coincidan.
+- Prototipado rápido en local: al cargarse con un script Python y un JSON, se puede integrar en notebooks o scripts de análisis sin instalar frameworks de tokenización pesados.
+- Análisis de eficiencia de tokenización por idioma: con la mezcla de entrenamiento conocida (2.000 documentos en inglés y 1.000 por cada otro idioma), sirve para medir la tasa de compresión por lengua y detectar desequilibrios antes de entrenar.
+- Base para tokenizadores derivados: al estar bajo Apache 2.0 y publicarse el código y el JSON, un equipo puede extender el vocabulario o reentrenar las fusiones con su propio corpus manteniendo la compatibilidad con el formato.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de compresión por idioma, tasas de fertilidad ni comparaciones con otros tokenizadores.
 
 ## Requisitos de hardware
 
-- No disponible: no se conoce el tamaño del modelo ni el formato de pesos, por lo que no puede estimarse la VRAM necesaria.
-- No disponible: no pueden recomendarse GPU concretas (A100, H100, RTX 4090 u otras) sin conocer los parámetros y la precisión de los pesos.
-- No disponible: se desconoce si cabe en GPU de consumo.
-- No disponible: no puede confirmarse compatibilidad con vLLM, llama.cpp, Ollama, TGI u otros motores de inferencia.
-- No disponible: no hay datos de latencia ni throughput.
+- Inferencia en CPU: el tokenizador se entrenó y se ejecuta en CPU; no requiere GPU.
+- VRAM estimada: 0 GB (no usa GPU).
+- GPU recomendadas: no aplica.
+- Cabe en cualquier equipo consumer: el repositorio contiene un JSON de vocabulario de 8.192 tokens y un script Python, con huella en disco y memoria muy reducida.
+- Opciones de despliegue: carga directa con `ByteBPE.load("my_world_tok_multi.json")` desde Python, descargando los ficheros con `huggingface_hub`. No se documenta integración con vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
+- Latencia y throughput: no disponibles; el entrenamiento completo llevó menos de una hora en CPU local.
 
 ## Comparativa con modelos similares
 
-No disponible. Sin información sobre categoría, tamaño o tarea del modelo, no es posible identificar alternativas comparables de forma rigurosa.
+| Tokenizador | Tipo | Vocabulario | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MyWorldTok | Byte-level BPE | 8.192 | Inglés, francés, español, árabe, chino | Apache 2.0 | Hugging Face y GitHub de MyWorld |
+| Tokenizadores de familias de modelos pequeños multilingües | BPE o SentencePiece | No disponible | No disponible | Variable | No disponible |
+| Tokenizadores de modelos grandes multilingües | BPE | No disponible | No disponible | Variable | No disponible |
+
+No se dispone de datos verificables de tokenizadores comparables en la informacion proporcionada; la comparativa anterior se limita a señalar la categoría. Cualquier comparación numérica de vocabulario, fertilidad o cobertura requeriría datos que no se han publicado.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación: la model card no describe el modelo, su entrenamiento ni sus datos, lo que impide evaluar sesgos, calidad o idoneidad.
-- Riesgo de alucinación: no evaluable, al no conocerse las capacidades ni el proceso de entrenamiento.
-- Sin información sobre idiomas: no puede confirmarse el soporte de castellano ni de ningún otro idioma.
-- Sin historial de uso: cero descargas y cero likes en el momento de la consulta, lo que indica que no ha sido validado por la comunidad.
-- Fecha de creación futura en los metadatos (2026-12-05): conviene verificar la autenticidad y procedencia del repositorio antes de cualquier uso.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero la licencia por sí sola no garantiza la calidad ni la legalidad de los datos de entrenamiento, que no se documentan.
-- No apto para producción sin auditoría previa del contenido real del repositorio.
+- Entrenado con solo 6.000 documentos: la cobertura de palabras poco frecuentes es limitada y puede fragmentar términos raros en muchos tokens.
+- Sin tratamiento especial de código ni de texto estructurado, por lo que su rendimiento en dominios técnicos o programación será peor que el de tokenizadores entrenados con esos datos.
+- Las frecuencias de token reflejan la mezcla de entrenamiento, con el inglés representado con el doble de documentos que cada uno de los otros idiomas; esto puede penalizar la eficiencia en árabe y chino.
+- No se documenta el número de tokens de entrenamiento ni la composición por dominio, lo que dificulta estimar su comportamiento fuera de los cinco idiomas declarados.
+- Licencia Apache 2.0: permite uso comercial con atribución y sin restricciones copyleft, pero conviene revisar el aviso de licencia del repositorio antes de redistribuir.
+- El identificador del repositorio aparece como `MyWorld-AI/MyWorldTok` en Hugging Face, mientras que la model card cita `MyWorld-AI/my-world-tok` y el ejemplo de código usa `MyWorld-AI/my-world-tok`; hay que verificar la ruta exacta antes de integrarlo en producción.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, y la fecha de creación es 2026-12-05: es un recurso muy reciente y sin validación externa conocida.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/MyWorld-AI/MyWorldTok
-- No se han encontrado papers, blogs, repositorios de código ni demos adicionales en la información disponible.
+- Hugging Face: https://huggingface.co/MyWorld-AI/MyWorldTok
+- Repositorio GitHub: https://github.com/bennasser-eng/MyWorld
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/ahmedeza/MyWorldTok
+- Página del autor: https://huggingface.co/MyWorld-AI

@@ -2,56 +2,50 @@
 
 ## Resumen
 
-groot-n17-str-pick-pnp-hammer-30k es un ajuste fino del modelo fundacional de robotica GR00T N1.7, desarrollado por el usuario mardex11 y publicado en Hugging Face. Se trata de un modelo de vision-lenguaje-accion (VLA) especializado en tres tareas de manipulacion robotica (pick, pick-and-place y manejo de martillo) dentro del entorno de simulacion SimToolReal. El modelo parte de la arquitectura GR00T N1.7 de NVIDIA y se reentrena para una nueva encarnacion (NEW_EMBODIMENT) compuesta por un brazo UR5 con mano diestra Tesollo DG5F.
+`groot-n17-str-pick-pnp-hammer-30k` es un ajuste fino del modelo fundacional de robotica GR00T N1.7, desarrollado por el usuario `mardex11` y publicado en Hugging Face. El modelo se entrena sobre 30 000 episodios de datos de co-entrenamiento del simulador SimToolReal, que cubren tres tareas de manipulacion: pick (recoger), pick-and-place (recoger y colocar) y martilleo (hammer). El objetivo es dotar a un brazo robotico UR5 con una mano diestra Tesollo DG5F de una politica visuomotora capaz de ejecutar estas tareas a partir de instrucciones en lenguaje natural y observaciones visuales.
 
-El modelo resuelve el problema de transferir politicas de control generalistas a un hardware robotico concreto y a un conjunto acotado de tareas, mediante co-entrenamiento sobre 30.000 episodios simulados repartidos en tres conjuntos de datos de 10.000 episodios cada uno. Cada episodio incorpora su propia instruccion en lenguaje natural, lo que permite condicionar la accion sobre el estado conjunto de 26 dimensiones y las imagenes de dos camaras (frontal de cabeza y muñeca derecha) a 20 Hz.
+El modelo sigue el paradigma VLA (Vision-Language-Action) de GR00T: recibe imagenes de dos camaras (frontal y de muneca), el estado articular de 26 grados de libertad y una instruccion textual, y produce acciones articulares a 20 Hz en fragmentos de 16 pasos. Es relevante porque demuestra la transferibilidad de GR00T N1.7 a un nuevo embodiment (robot y mano distintos de los originales) mediante co-entrenamiento con datos simulados, y porque publica checkpoints intermedios cada 5000 pasos hasta 300 000, lo que permite estudiar la dinamica de entrenamiento y seleccionar el punto de parada optimo.
 
-Es relevante ahora porque ejemplifica el flujo de trabajo de ajuste fino de modelos VLA fundacionales sobre encarnaciones personalizadas, un patron cada vez mas comun en investigacion de robotica. El repositorio pesa 285,8 GB e incluye exclusivamente pesos (sin estado del optimizador), con checkpoints intermedios cada 5.000 pasos desde el 5.000 hasta el 185.000, lo que facilita el analisis de la curva de entrenamiento y la seleccion de un checkpoint concreto.
+El repositorio ocupa 460,4 GB, lo que refleja el almacenamiento de decenas de checkpoints completos en formato safetensors. No se dispone de informacion sobre licencia, idiomas soportados ni resultados de benchmarks publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GR00T N1.7 (modelo vision-lenguaje-accion, VLA) ajustado fino |
+| Arquitectura | GR00T N1.7 (VLA, Vision-Language-Action), ajuste fino con nuevo embodiment |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
+| Longitud de contexto | no disponible (las instrucciones son por episodio; ventana de accion de 16 pasos a 20 Hz) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | no disponible (instrucciones en lenguaje natural, idioma no especificado) |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
-| Encarnacion | UR5 + Tesollo DG5F (mano derecha) |
-| Dimension estado/accion | 26-D |
-| Camaras | head_front + wrist_right |
-| Frecuencia de control | 20 Hz |
-| Horizonte de accion | chunks de 16 pasos |
-| Checkpoints | cada 5.000 pasos, de 5.000 a 185.000 |
-| Tamano del repo | 285,8 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en GR00T N1.7, un modelo fundacional de robotica de tipo vision-lenguaje-accion que combina percepcion visual, comprension de instrucciones en lenguaje natural y generacion de acciones motoras. El ajuste fino se realizo sobre una nueva encarnacion definida mediante el archivo `groot_modality_config.py` del propio conjunto de datos, lo que permite mapear las observaciones (estado conjunto de 26 dimensiones e imagenes de dos camaras) y las acciones al espacio esperado por el modelo base.
+El modelo es un ajuste fino de GR00T N1.7, un modelo fundacional de robotica de tipo VLA que combina un codificador visual, un modulo de lenguaje y un cabezal de accion que genera comandos motores. La configuracion de modalidades sigue el archivo `groot_modality_config.py` del dataset: dos camaras (`head_front` y `wrist_right`), estado articular de 26 dimensiones (UR5 + mano Tesollo DG5F derecha), acciones de 26 dimensiones, frecuencia de 20 Hz y fragmentos de 16 pasos. Cada episodio incluye su propia instruccion textual.
 
-El entrenamiento utilizo los 30.000 episodios de co-entrenamiento de SimToolReal, distribuidos en tres tareas: pick, pick-and-place y manejo de martillo, con 10.000 episodios cada una. Cada episodio incluye su propia instruccion en lenguaje natural, y los episodios reservados para evaluacion del modelo WAM (5 % por bloque) se excluyeron tambien de los datos de las lineas base VLA, garantizando que todos los modelos se entrenan sobre los mismos episodios. Los pesos se publicaron durante el entrenamiento mediante el script `vast_vla/hf_push.py`, y el codigo y la configuracion estan disponibles en la rama `data-vla-pick-isaac-render` del directorio `vast_vla/`. No se especifica en la informacion disponible si hubo RLHF, DPO ni el numero total de tokens de entrenamiento.
+El entrenamiento se realiza sobre 30 000 episodios procedentes de tres datasets de SimToolReal: `simtoolreal-pick-lmh-10k`, `simtoolreal-pnp-lmh-10k` y `simtoolreal-hammer-lmh-10k`. Los episodios de validacion del modelo WAM (5 % por fragmento) se excluyen tambien de los datos de los baselines VLA, de modo que todos los modelos se entrenan sobre los mismos episodios. El repositorio publica checkpoints cada 5000 pasos desde 5000 hasta 300 000, solo con pesos (sin estado del optimizador). El codigo y la configuracion se encuentran en la rama `data-vla-pick-isaac-render` del directorio `vast_vla/`, y el volcado a Hugging Face se realiza mediante `vast_vla/hf_push.py`. No se especifican el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplico RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de acciones motoras condicionadas por instrucciones en lenguaje natural para tareas de manipulacion robotica.
-- Control de un brazo UR5 con mano diestra Tesollo DG5F en un espacio de accion de 26 dimensiones.
-- Percepcion visual multimodal a partir de dos camaras (frontal de cabeza y muñeca derecha).
-- Ejecucion de tres tareas concretas: pick, pick-and-place y manejo de martillo.
-- Prediccion de acciones en chunks de 16 pasos a 20 Hz.
-- Condicionamiento por instruccion individual por episodio.
+- Generacion de acciones motores para un brazo UR5 con mano diestra Tesollo DG5F (26 grados de libertad) a partir de observaciones visuales y estado articular.
+- Ejecucion de tres tareas de manipulacion: pick, pick-and-place y martilleo.
+- Condicionamiento por instruccion textual por episodio (lenguaje natural).
+- Percepcion visual mediante dos camaras: frontal (`head_front`) y de muneca (`wrist_right`).
+- Control a 20 Hz con fragmentos de accion de 16 pasos.
+- Transferencia a un nuevo embodiment respecto al GR00T N1.7 original.
 - No se documentan capacidades de tool calling, agentes multi-paso, vision general, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Investigacion en manipulacion robotica simulada: el modelo sirve como politica de referencia para tareas de pick y pick-and-place en SimToolReal, permitiendo comparar variantes de ajuste fino sobre la misma encarnacion.
-- Ajuste fino de encarnaciones personalizadas: el flujo documentado (configuracion de modalidades, co-entrenamiento multi-tarea, publicacion de checkpoints) sirve de plantilla para adaptar GR00T N1.7 a otros brazos y manos.
-- Analisis de curvas de entrenamiento: los 37 checkpoints publicados cada 5.000 pasos permiten estudiar la evolucion del rendimiento y seleccionar el punto optimo para cada tarea.
-- Manipulacion con herramienta: la tarea de martillo entrena al modelo en el uso de un objeto herramienta, un escenario relevante para robotica de asistencia y montaje.
-- Transferencia sim-a-real: aunque el entrenamiento es puramente simulado, el modelo puede servir como punto de partida para ajuste fino con datos reales de un UR5 y una mano DG5F.
-- Evaluacion comparativa de lineas base VLA: al compartir episodios de evaluacion con otros modelos, permite comparaciones controladas entre arquitecturas VLA sobre las mismas tareas.
+- Manipulacion robotica en simulacion: el modelo puede ejecutar politicas de pick, pick-and-place y martilleo en el simulador SimToolReal para evaluar algoritmos de control antes de transferir a hardware real.
+- Transferencia a nuevo embodiment: sirve como referencia para ajustar GR00T N1.7 a configuraciones roboticas distintas (otro brazo, otra mano) reutilizando el pipeline de configuracion de modalidades.
+- Investigacion en co-entrenamiento VLA: al publicar checkpoints cada 5000 pasos hasta 300 000, permite estudiar curvas de aprendizaje y seleccionar el punto de parada optimo para cada tarea.
+- Benchmarking de baselines VLA: los episodios de validacion del WAM estan excluidos de los datos de entrenamiento, lo que facilita comparaciones justas entre modelos sobre el mismo conjunto de episodios.
+- Automatizacion de tareas de ensamblaje con martillo: la tarea hammer puede integrarse en flujos de manipulacion que requieran golpeo controlado con mano diestra.
+- Generacion de datos sinteticos de demostracion: las politicas entrenadas pueden generar trayectorias adicionales en simulacion para aumentar datasets de robotica.
+- Evaluacion de robustez ante instrucciones por episodio: el condicionamiento textual permite probar la generalizacion del modelo a variaciones de instruccion dentro de las tres tareas.
 
 ## Benchmarks y rendimiento
 
@@ -59,37 +53,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (el tamano del repositorio, 285,8 GB, incluye todos los checkpoints y no refleja el tamano de un unico modelo).
-- GPU recomendadas: no disponible en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible (depende del tamano de GR00T N1.7, que no se especifica en la informacion proporcionada).
+- GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no se documentan en la model card; el codigo de referencia esta en la rama `data-vla-pick-isaac-render` del directorio `vast_vla/`.
-- Latencia y throughput: no disponibles; la frecuencia de control del entorno es de 20 Hz con chunks de 16 pasos.
+- Opciones de despliegue: no se documentan (no se mencionan vLLM, llama.cpp, Ollama ni TGI; el modelo es de robotica y se usa con el stack de GR00T).
+- Latencia y throughput estimados: no disponible; la frecuencia de control objetivo es 20 Hz con fragmentos de 16 pasos.
+- Almacenamiento: el repositorio ocupa 460,4 GB, por lo que se requiere espacio en disco considerable para descargar todos los checkpoints.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Encarnacion | Tareas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| groot-n17-str-pick-pnp-hammer-30k | VLA (GR00T N1.7 fine-tune) | UR5 + Tesollo DG5F | pick, pick-and-place, martillo | no disponible | Hugging Face |
-| GR00T N1.7 (base) | VLA fundacional | multiple | generalista | no disponible en esta ficha | NVIDIA |
-| Lineas base VLA de SimToolReal | VLA | misma encarnacion | mismas tareas | no disponible | referenciadas en la model card sin detalle |
+| groot-n17-str-pick-pnp-hammer-30k | no disponible | no disponible | no disponible | no disponible | Hugging Face (mardex11) |
+| GR00T N1.7 (base) | no disponible | no disponible | no disponible | no disponible | no disponible en la informacion proporcionada |
+| Baselines VLA del estudio | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de parametros, contexto ni rendimiento de los modelos comparables en la informacion proporcionada.
+No se dispone de datos suficientes para una comparativa cuantitativa con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado exclusivamente en tres tareas de manipulacion simulada; no es un modelo de proposito general.
-- Entrenado unicamente en simulacion (SimToolReal); el rendimiento en hardware real no esta validado en la informacion disponible.
-- Encarnacion fija (UR5 + Tesollo DG5F, 26-D); no es directamente reutilizable en otro hardware sin reajuste.
-- Licencia no especificada: no se puede confirmar el uso comercial.
-- Idiomas soportados no documentados; las instrucciones de entrenamiento estan en el dataset, sin detalle de cobertura linguistica.
-- Riesgo de sobreajuste a la distribucion de simulacion y a las instrucciones concretas de los episodios.
-- Repositorio de 285,8 GB con 37 checkpoints; requiere planificacion de almacenamiento y descarga selectiva.
-- Publicado durante el entrenamiento y sin estado del optimizador; no esta pensado para reanudar el entrenamiento tal cual.
-- Sin resultados de benchmarks publicados que permitan avalar el rendimiento de forma independiente.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinacion: no disponible; al ser un modelo de accion, el riesgo se manifiesta como acciones incorrectas o inestables, no como texto inventado.
+- Limitaciones de contexto o idioma: no se especifica el idioma de las instrucciones ni la longitud maxima de estas.
+- Restricciones de licencia: la licencia no esta disponible, por lo que no puede confirmarse el uso comercial.
+- El modelo esta especializado en tres tareas concretas (pick, pick-and-place, hammer) y en un embodiment especifico (UR5 + Tesollo DG5F); no se garantiza su generalizacion a otras tareas o robots.
+- Los datos de entrenamiento son simulados (SimToolReal); el rendimiento en hardware real no esta documentado.
+- El repositorio incluye 60 checkpoints (cada 5000 pasos hasta 300 000) sin estado del optimizador, lo que dificulta reanudar el entrenamiento.
+- No se han publicado benchmarks, por lo que no es posible evaluar su rendimiento frente a alternativas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mardex11/groot-n17-str-pick-pnp-hammer-30k
+- Hugging Face: https://huggingface.co/mardex11/groot-n17-str-pick-pnp-hammer-30k
 - Dataset pick: https://huggingface.co/datasets/mardex11/simtoolreal-pick-lmh-10k
 - Dataset pick-and-place: https://huggingface.co/datasets/mardex11/simtoolreal-pnp-lmh-10k
-- Dataset martillo: https://huggingface.co/datasets/mardex11/simtoolreal-hammer-lmh-10k
+- Dataset hammer: https://huggingface.co/datasets/mardex11/simtoolreal-hammer-lmh-10k
+- Codigo y configuracion: rama `data-vla-pick-isaac-render`, directorio `vast_vla/` (repositorio no enlazado en la informacion disponible)

@@ -1,0 +1,83 @@
+{
+  "schema": 2,
+  "id": "benjamin/int-10",
+  "slug": "benjamin-int-10",
+  "author": "benjamin",
+  "url": "https://huggingface.co/benjamin/int-10",
+  "created_at": "2026-12-14T11:58:11.000Z",
+  "updated_at": "2026-12-17T11:24:35.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "feature-extraction",
+  "library": "transformers",
+  "languages": [
+    "multilingual"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "implicit_neural_tokenizer",
+    "feature-extraction",
+    "implicit-neural-tokenizer",
+    "tokenizer",
+    "tokenization",
+    "custom_code",
+    "pytorch",
+    "arxiv:2612.26601",
+    "multilingual",
+    "dataset:benjamin/int-tokenizers",
+    "dataset:HuggingFaceFW/fineweb-2",
+    "dataset:epfml/FineWeb-HQ",
+    "dataset:bigcode/the-stack-dedup",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 4,
+  "trending_score": 0,
+  "parameters": 6656896,
+  "parameters_human": "6.7M",
+  "storage_bytes": 32885077,
+  "storage_human": "33 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Benjamin — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Benjamin",
+      "snippet": "Prénom Benjamin est un prénom masculin, il était souvent donné au plus jeune des enfants d'une fratrie. Au Moyen Âge, il était …Read more"
+    },
+    {
+      "title": "Prénom Benjamin (garçon) : signification, origine, caractère, saint, avis",
+      "url": "https://www.journaldesfemmes.fr/prenoms/benjamin/prenom-636",
+      "snippet": "Quelle est la signification du prénom Benjamin ? Le prénom Benjamin, dont l'origine est hébraïque, dérive du prénom Benyamin qui …Read more"
+    },
+    {
+      "title": "Prénom Benjamin : Origine - Caractère - Signification - Etymologie",
+      "url": "https://www.parents.fr/prenoms/benjamin-36470",
+      "snippet": "Le prénom Benjamin est attribué aux petits garçons en France dès le Moyen-âge, en particulier dans les familles juives. Au XXe …Read more"
+    },
+    {
+      "title": "Benjamin - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Benjamin",
+      "snippet": "By allusion to the biblical Benjamin, in French, Polish and Spanish, \"Benjamin\" (benjamin / beniamin / benjamín, respectively) is a …Read more"
+    },
+    {
+      "title": "Benjamin (Bible) — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Benjamin_(Bible)",
+      "snippet": "Ce nom est à l'origine du nom commun benjamin, qui désigne le dernier enfant d'une fratrie. La tribu de Benjamin est l'une des …Read more"
+    }
+  ]
+}

@@ -2,95 +2,109 @@
 
 ## Resumen
 
-Release Witness: Ministral 3 8B es un ajuste fino de tipo LoRA fusionado sobre `mistralai/Ministral-3-8B-Instruct-2512-BF16`, desarrollado por el usuario niksapa (whitecircle) para la competicion White Circle Halo Competition, en la pista `ft-mistral` y con mencion especial a "Best use of Modal". El modelo no es un asistente general: esta especializado en una tarea muy concreta de ingenieria de software, la generacion de entradas de regresion para cambios de comportamiento entre dos versiones fijadas de un paquete Python.
+Release Witness: Ministral 3 8B es un ajuste fino (fine-tuning) del modelo Mistralai/Ministral-3-8B-Instruct-2512-BF16, desarrollado por el usuario niksapa para la competicion White Circle Halo (pista `ft-mistral`, categoria Best use of Modal). El modelo esta especializado en una tarea muy concreta: dado un cambio de comportamiento entre dos versiones fijadas de un paquete Python, un pequeno arnes de pruebas y una entrada neutra, devuelve una unica entrada literal que el evaluador ejecuta contra ambas versiones para verificar que reproduce el comportamiento antiguo y el nuevo.
 
-El problema que aborda es el de la verificacion de cambios de API entre releases. Dado un cambio de comportamiento descrito, un pequeno arnes de pruebas y una entrada neutra, el modelo devuelve una unica entrada literal que, ejecutada contra ambas releases, produce el resultado antiguo y el nuevo especificados. Se trata, por tanto, de un modelo de 8.918.026.240 parametros (8,9 B) orientado a la sintesis de casos de prueba verificables, no a la conversacion abierta.
+El modelo parte de los pesos fusionados de Ministral 3 8B Instruct (revision `fb3313d27dd71163eb24636a1845883489b542f2`) y aplica dos etapas de LoRA Halo fusionadas en orden: un SFT inicial sobre 12 ejemplos historicos verificados y una etapa de autoentrenamiento verificado (RFT) sobre 379 casos extraidos de 65 paquetes de PyPI. La relevancia practica es acotada pero clara: automatiza la generacion de tests de regresion para cambios de API en librerias Python, una tarea donde los modelos generalistas rinden muy por debajo (11 de 156 casos en el holdout minado frente a 22 del modelo ajustado).
 
-Su relevancia es acotada y experimental: procede de una competicion, tiene cero descargas y cero likes en el momento de la consulta, y su model card reconoce explicitamente que no supero la regla de promocion preinscrita sobre el conjunto de casos escritos a mano. Es util como referencia de metodologia (self-training verificado con ejecucion en sandbox) mas que como componente listo para produccion.
+El modelo tiene 8.918.026.240 parametros, se distribuye en formato safetensors bajo licencia Apache 2.0 y su repo ocupa 17,9 GB. No es un modelo de proposito general: es una herramienta de nicho para ingenieria de software, orientada a pipelines de CI y validacion de releases.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Mistral 3), ajuste fino LoRA fusionado sobre el modelo base |
-| Parametros totales | 8.918.026.240 (8,9 B) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer (derivada de Ministral 3 8B Instruct, familia Mistral 3); detalles internos de la arquitectura base no disponibles en la informacion proporcionada |
+| Parametros totales | 8.918.026.240 |
+| Parametros activos | no disponible (no es un modelo MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repositorio contiene safetensors en BF16; no se documentan GGUF ni otras variantes) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | no disponible (el repo contiene pesos en BF16/safetensors; no se documentan cuantizaciones GGUF ni GPTQ) |
+| Idiomas soportados | no disponibles |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (tamano del repositorio: 17,9 GB) |
+| Formato de pesos | safetensors (pesos fusionados de 17,9 GB en el repo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de los pesos completos fusionados de `mistralai/Ministral-3-8B-Instruct-2512-BF16` (revision `fb3313d27dd71163eb24636a1845883489b542f2`) y anade dos etapas de LoRA de Halo, fusionadas en orden. La primera etapa, `witness-pilot-v3`, es un SFT con LoRA de Halo sobre 12 ejemplos historicos verificados contra ambas releases. La segunda etapa es un self-training verificado (RFT, rejection fine-tuning): una factoria de casos comparo la API publica de releases consecutivas de PyPI de 65 paquetes y conservo 379 casos cuyos controles pasan en ambas wheels; el modelo de la etapa 1 genero 16 respuestas por caso y el backend de sandbox de Modal de Halo ejecuto las 6.064 respuestas contra ambas releases, tras lo cual un SFT con LoRA de Halo entreno sobre las 59 respuestas distintas verificadas (54 casos).
+El modelo hereda la arquitectura de Ministral 3 8B Instruct-2512-BF16, un transformer de 8,9 mil millones de parametros. Sobre esos pesos fusionados se aplicaron dos etapas de LoRA Halo, fusionadas secuencialmente:
 
-La innovacion tecnica destacable no esta en la arquitectura, que hereda intacta del modelo base, sino en el bucle de entrenamiento: la supervision no proviene de anotacion humana sino de la ejecucion real del codigo generado contra dos versiones del paquete, de modo que solo se conservan como positivos las entradas que efectivamente reproducen el cambio de comportamiento. El conjunto de datos final es muy pequeno (59 respuestas), lo que explica el caracter acotado del ajuste.
+1. **witness-pilot-v3**: SFT con LoRA Halo sobre 12 ejemplos historicos verificados contra ambas releases del paquete.
+2. **Autoentrenamiento verificado (RFT)**: una fabrica de casos comparo la API publica de releases consecutivas de PyPI de 65 paquetes y retuvo 379 casos cuyos controles pasaban en ambas wheels. El modelo de la etapa 1 genero 16 respuestas por caso (6.064 respuestas en total), que Halo ejecuto en un sandbox de Modal contra ambas releases. Finalmente, se entreno un LoRA Halo SFT sobre las 59 respuestas verificadas distintas (correspondientes a 54 casos).
+
+La innovacion tecnica no esta en la arquitectura del modelo sino en el bucle de entrenamiento: la verificacion ejecutada (el grader corre la entrada generada contra las dos releases y solo cuenta si produce los resultados antiguo y nuevo especificados) actua como filtro de recompensa, de modo que el modelo aprende a emitir entradas literales que efectivamente disparan el cambio de comportamiento. No se documenta en la informacion proporcionada el uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Generacion de entradas literales de regresion para cambios de comportamiento entre dos releases de un paquete Python.
-- Razonamiento sobre descripciones de cambios de API y sobre arneses de prueba pequenos.
-- Produccion de una unica entrada neutra que debe disparar resultados distintos en la version antigua y en la nueva.
-- Ajuste especifico a la tarea de verificacion diferencial (ejecucion contra ambas wheels y recuento de aciertos por un grader externo).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad declarada; el modelo es de un solo paso (entrada -> una entrada literal).
+- Generacion de texto orientada a una tarea unica: producir una entrada literal (input) que reproduzca un cambio de comportamiento entre dos releases de un paquete Python.
+- Razonamiento sobre descripciones de cambios de API y sobre arneses de prueba (harness) en Python.
+- Generacion de codigo y entradas de prueba en Python, condicionada a la descripcion del cambio y a una entrada neutra.
+- Capacidad de razonamiento multi-paso implicita en la tarea (interpretar el diff de comportamiento, elegir una entrada y formatearla como literal ejecutable).
+- No se documenta soporte de tool calling ni function calling en la informacion proporcionada.
+- No se documenta soporte de agentes ni de modo de razonamiento explicito (etiquetas think) en la informacion proporcionada.
 - Capacidades multilingues: no disponibles.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
-- Capacidad general de asistente conversacional: no declarada; el ajuste esta orientado a la tarea descrita.
+- Capacidades especiales (vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Pruebas de regresion entre versiones de dependencias: dado un cambio documentado en el changelog de un paquete, el modelo propone una entrada que reproduce el comportamiento antiguo y el nuevo, que luego se valida ejecutando ambas releases en CI.
-- Actualizacion de suites de pruebas tras un upgrade: al subir la version fijada de una dependencia en un proyecto, el modelo genera candidatos de caso que el pipeline ejecuta contra la version anterior y la nueva para confirmar que el cambio es real.
-- Deteccion de cambios de comportamiento no documentados: comparando la API publica de dos releases, el modelo ayuda a construir casos que exponen diferencias que el changelog no menciona.
-- Auditoria de compatibilidad en librerias mantenidas: el mantenedor de un paquete puede generar casos de regresion para documentar roturas de compatibilidad entre versiones menores.
-- Generacion de fixtures para pruebas diferenciales: el modelo produce entradas neutras que sirven como fixtures en un arnes de ejecucion doble (version antigua frente a nueva).
-- Investigacion sobre self-training verificado: sirve como referencia reproducible de un bucle RFT donde la recompensa es la ejecucion real del codigo, aplicable a otros dominios con verificador automatico.
+- **Generacion automatizada de tests de regresion en CI**: dado un cambio de comportamiento documentado entre dos versiones de una libreria Python, el modelo produce una entrada literal que el pipeline ejecuta contra ambas versiones para confirmar que el test falla en la antigua y pasa en la nueva. Es adecuado porque fue entrenado exactamente con ese bucle de verificacion (grader contra ambas releases).
+- **Validacion de releases en PyPI**: al publicar una nueva version de un paquete, un bot puede invocar al modelo con el diff de API y la descripcion del cambio para obtener un caso reproducible, reduciendo el trabajo manual de escribir tests de compatibilidad.
+- **Deteccion de cambios de comportamiento no documentados**: integrado en un sistema que compara la API publica de releases consecutivas (como la fabrica de casos del entrenamiento), el modelo ayuda a convertir diferencias detectadas en casos de prueba ejecutables.
+- **Revision de pull requests en librerias open source**: el modelo puede alimentar un revisor automatico que, ante un cambio de comportamiento descrito en el PR, propone una entrada minima que demuestra la diferencia entre versiones.
+- **Auditoria de compatibilidad hacia atras**: para equipos que mantienen paquetes con muchos usuarios, el modelo permite generar rapidamente casos que verifiquen que un cambio no rompe el comportamiento esperado.
+- **Construccion de suites de regresion para forks y parches**: al aplicar un parche a una dependencia, el modelo genera entradas que comparan el comportamiento antes y despues, util para decidir si el parche es seguro.
+- **Generacion de casos para benchmarks internos de ingenieria de software**: el modelo puede usarse para poblar un dataset de casos verificados de cambios de API, reutilizable como holdout de evaluacion de otros modelos.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (holdouts frescos, puntuados una sola vez, decodificacion greedy, vLLM 0.32.0, semilla 42):
+Los resultados publicados corresponden a holdouts congelados, decodificacion greedy y vLLM 0.32.0, identicos en las semillas de evaluacion 42, 43 y 44 salvo donde se indica:
 
-| Modelo | v10: 20 casos escritos a mano, 11 paquetes | m-holdout2: 156 casos minados, 45 paquetes |
-|---|---:|---:|
-| Ministral 3 8B BF16 sin ajustar | 9 | 11 |
-| witness-pilot-v3 | 10 | 12 |
-| Este modelo | 10 | 22 |
+| Modelo | v10: 20 casos escritos a mano | m-holdout2: 156 casos minados | v3: 10 casos de la era piloto |
+|---|---:|---:|---:|
+| Stock Ministral 3 8B BF16 | 9 | 11 | 1 |
+| witness-pilot-v3 | 10 | 12 | 4 |
+| Este modelo | 9-10 | 22 | 5 |
 
-Ninguno de los dos holdouts comparte paquete con el entrenamiento ni con divisiones anteriores. La mejora se concentra en los casos de cambio de API minados; en los casos escritos a mano el modelo empata con `witness-pilot-v3`. La regla de promocion preinscrita exigia una mejora de al menos tres casos en v10, que este modelo no alcanzo; se eligio para la submission por el resultado en m-holdout2, y la model card lo declara explicitamente. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generales en la informacion disponible.
+Notas sobre los resultados:
+
+- Ninguno de los holdouts frescos comparte paquete con el entrenamiento ni con splits anteriores.
+- La mejora se concentra en casos minados de cambios de API (22 de 156 frente a 11 del modelo base); en casos escritos a mano el modelo esta a la par del stock (9-10 de 20).
+- El rango 9-10 en v10 se debe a que la reproduccion sin tokens mide 9 de 20 y la evaluacion en Modal midio 10 de 20: una generacion greedy borderline cambia con el no determinismo de servicio de vLLM, y el resto de veredictos es identico.
+- En el split v3 de la era piloto, este modelo anade un caso resuelto a los cuatro del adaptador piloto, sin perdidas.
+- Una regla de promocion pre-registrada exigia una ganancia de al menos tres casos en v10, que este modelo no cumplio; se eligio para envio por el resultado en m-holdout2, y el writeup lo indica explicitamente.
+
+No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 18 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica requiere GPUs de 24 GB o superiores.
-- Cuantizacion: no se documentan variantes GGUF ni AWQ/GPTQ en el repositorio; no disponible.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para BF16; en consumer GPU de 24 GB cabe con margen ajustado.
-- Despliegue: los resultados se obtuvieron con vLLM 0.32.0; el modelo base es compatible con el ecosistema Mistral (vLLM, TGI, llama.cpp si se generan cuantizaciones propias).
-- Latencia y throughput: no disponibles.
+- **VRAM estimada para inferencia**: con 8,9 mil millones de parametros en BF16, los pesos ocupan aproximadamente 17,8 GB, por lo que se requiere al menos 18-20 GB de VRAM para inferencia sin cuantizar; con cuantizacion de 8 bits el requisito baja a unos 9-10 GB, y con 4 bits a unos 5-6 GB (estimaciones derivadas del tamano, no documentadas por el autor).
+- **GPU recomendadas**: A100 40/80 GB o H100 para BF16 sin problemas; RTX 4090 (24 GB) es suficiente para BF16 en inferencia con margen ajustado.
+- **Consumer GPU**: si cabe en RTX 4090 (24 GB) en BF16; en GPUs de 16 GB o menos seria necesario cuantizar, aunque no se documentan cuantizaciones oficiales en el repo.
+- **Opciones de despliegue**: el autor evaluo con vLLM 0.32.0; al ser un modelo de la familia Mistral 3 con pesos safetensors, es compatible con vLLM y TGI; llama.cpp y Ollama requeririan conversion a GGUF, no documentada en la informacion disponible.
+- **Latencia y throughput**: no disponibles. El modelo se evaluo con decodificacion greedy y no se reportan metricas de latencia.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Release Witness: Ministral 3 8B | 8,9 B | no disponible | 10/20 en v10; 22/156 en m-holdout2 | apache-2.0 | Hugging Face, 0 descargas |
-| witness-pilot-v3 (etapa intermedia del mismo autor) | 8,9 B | no disponible | 10/20 en v10; 12/156 en m-holdout2 | no disponible | no disponible publicamente |
-| Ministral 3 8B Instruct (modelo base) | 8,9 B | no disponible | 9/20 en v10; 11/156 en m-holdout2 | apache-2.0 | Hugging Face (mistralai) |
+| Release Witness: Ministral 3 8B (este modelo) | 8.918.026.240 | no disponible | 22/156 en m-holdout2; 9-10/20 en v10; 5/10 en v3 | apache-2.0 | Hugging Face (24 descargas) |
+| Ministral 3 8B Instruct-2512-BF16 (modelo base) | ~8,9 mil millones | no disponible | 11/156 en m-holdout2; 9/20 en v10; 1/10 en v3 | apache-2.0 (segun el modelo base) | Hugging Face (modelo oficial de Mistral AI) |
+| witness-pilot-v3 (etapa intermedia del mismo autor) | ~8,9 mil millones | no disponible | 12/156 en m-holdout2; 10/20 en v10; 4/10 en v3 | apache-2.0 | no disponible como repo independiente |
 
-No se conocen otros modelos publicos especializados en generacion de entradas de regresion diferencial para paquetes Python; la comparativa se limita al modelo base y a la etapa intermedia del mismo autor.
+La comparativa se limita a los tres modelos evaluados en la model card. No se dispone de datos de otros modelos comparables en la misma tarea (generacion de entradas de regresion para cambios de API en Python) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El ajuste se entreno sobre un conjunto muy pequeno (59 respuestas verificadas de 54 casos), lo que limita la generalizacion a paquetes y patrones de cambio no vistos.
-- No supero la regla de promocion preinscrita en el conjunto de casos escritos a mano (v10); la mejora se concentra en casos minados automaticamente.
-- Modelo experimental de competicion: cero descargas y cero likes en el momento de la consulta, sin validacion independiente por terceros.
-- Riesgo de alucinacion alto en la tarea: el modelo puede generar entradas que no reproducen el cambio especificado; por diseno, toda salida debe validarse ejecutandola contra ambas releases antes de aceptarse.
-- No se documentan sesgos conocidos, idiomas soportados ni limitaciones de contexto.
-- Licencia apache-2.0, que permite uso comercial, pero hereda las condiciones del modelo base Mistral; conviene revisar los terminos de `mistralai/Ministral-3-8B-Instruct-2512-BF16`.
-- No apto como asistente general ni para conversacion multi-turno; su uso previsto es la generacion de casos de prueba verificables.
-- El rendimiento se midio con vLLM 0.32.0 y decodificacion greedy; otros entornos de inferencia pueden alterar los resultados.
+- **Tarea muy acotada**: el modelo esta especializado en generar una unica entrada literal para un cambio de comportamiento entre releases de Python; no debe esperarse rendimiento de proposito general.
+- **Rendimiento en casos escritos a mano**: en el holdout v10 el modelo esta a la par del stock (9-10 de 20), por lo que la mejora no es universal y depende del tipo de caso (minado frente a manual).
+- **No determinismo en servicio**: una generacion greedy borderline cambia de veredicto segun el no determinismo de vLLM; en produccion conviene fijar semillas y validar con el grader.
+- **Regla de promocion no cumplida**: el autor indica que el modelo no alcanzo la ganancia minima pre-registrada en v10 y se selecciono por el resultado en m-holdout2; esto sugiere que la mejora es fragil y dependiente del split.
+- **Riesgo de alucinacion**: como cualquier modelo generativo, puede producir entradas que no reproducen el cambio descrito; el diseno exige un grader que ejecute la entrada contra ambas releases, por lo que nunca debe confiarse la salida sin verificacion.
+- **Idiomas y contexto**: no se documentan los idiomas soportados ni la longitud de contexto; no asumir capacidades multilingues ni ventanas largas.
+- **Restricciones de licencia**: Apache 2.0 permite uso comercial, pero conviene revisar la licencia del modelo base (Ministral 3 8B Instruct) para confirmar compatibilidad.
+- **Poca validacion externa**: el repo tiene 24 descargas y 0 likes en el momento de la consulta; no hay evaluacion independiente publicada.
+- **Caveat de produccion**: el modelo se entreno con 12 ejemplos iniciales y 59 respuestas verificadas en la etapa RFT; el volumen de datos es pequeno y puede limitar la generalizacion a paquetes o tipos de cambio no representados en el entrenamiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/niksapa/release-witness-ministral3-8b
+- Modelo en Hugging Face: https://huggingface.co/niksapa/release-witness-ministral3-8b
 - Modelo base: https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-BF16
-- Halo (framework de entrenamiento): https://github.com/whitecircle/halo
+- Repositorio de Halo: https://github.com/whitecircle/halo
+- Competicion White Circle Halo: no disponible como enlace en la informacion proporcionada
+- Paper o blog tecnico del modelo: no disponible en la informacion proporcionada

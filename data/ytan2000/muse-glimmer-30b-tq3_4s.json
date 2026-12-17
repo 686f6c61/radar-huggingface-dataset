@@ -5,7 +5,7 @@
   "author": "YTan2000",
   "url": "https://huggingface.co/YTan2000/Muse-Glimmer-30B-TQ3_4S",
   "created_at": "2026-08-11T00:42:52.000Z",
-  "updated_at": "2026-12-13T17:20:35.000Z",
+  "updated_at": "2026-12-16T08:48:21.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -31,7 +31,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 1302,
+  "downloads_30d": 1303,
   "trending_score": 0,
   "parameters": 27854794240,
   "parameters_human": "27.85B",

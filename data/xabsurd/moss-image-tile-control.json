@@ -5,9 +5,9 @@
   "author": "Xabsurd",
   "url": "https://huggingface.co/Xabsurd/MOSS-Image-Tile-Control",
   "created_at": "2026-11-12T05:25:56.000Z",
-  "updated_at": "2026-12-12T14:28:31.000Z",
-  "license": null,
-  "license_family": "unknown",
+  "updated_at": "2026-12-17T08:41:43.000Z",
+  "license": "non-commercial-research-only",
+  "license_family": "non-commercial",
   "pipeline_tag": "image-to-image",
   "library": "diffusion-single-file",
   "languages": [
@@ -22,20 +22,23 @@
     "lllite",
     "image-to-image",
     "image-restoration",
+    "super-resolution",
+    "upscaling",
     "comfyui",
     "adapter",
     "en",
     "base_model:OpenMOSS-Team/MOSS-Image-Base",
     "base_model:adapter:OpenMOSS-Team/MOSS-Image-Base",
+    "license:other",
     "region:us"
   ],
   "likes": 4,
-  "downloads_30d": 1490,
+  "downloads_30d": 1548,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 575835469,
-  "storage_human": "576 MB",
+  "storage_bytes": 594537619,
+  "storage_human": "595 MB",
   "context_length": null,
   "base_model": "OpenMOSS-Team/MOSS-Image-Base, OpenMOSS-Team/MOSS-Image-SFT",
   "formats": [
@@ -50,5 +53,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Control Azure spending and manage bills with Microsoft Cost Management ...",
+      "url": "https://learn.microsoft.com/en-us/training/paths/control-spending-manage-bills/",
+      "snippet": "Learn how to monitor and control your Azure spending and optimize the use of Azure resources."
+    }
+  ]
 }

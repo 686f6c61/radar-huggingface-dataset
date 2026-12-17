@@ -2,89 +2,78 @@
 
 ## Resumen
 
-`orcarouter-Inkling-2-Mini-abliterated-vision-loom` es un paquete de despliegue multimodal publicado por el usuario johnlockejrr en Hugging Face. No se trata de un modelo entrenado desde cero, sino de un empaquetado en formato Loom (librería `loom`, versión de referencia hrx-loom 0.3.0) que combina los pesos de texto del modelo `orcarouter-Inkling-2-Mini-abliterated-GGUF` en cuantización UD-Q4_K_XL con un proyector visual compartido `mmproj-F16.gguf` para habilitar entrada de imágenes. El paquete está orientado específicamente a hardware AMD Strix Halo con backend `amdgpu://` y decodificación especulativa mediante drafter (etiqueta `dflash`).
+`orcarouter-Inkling-2-Mini-abliterated-vision-loom` es un paquete de inferencia multimodal publicado por el usuario johnlockejrr que combina los pesos de texto en GGUF (cuantización UD-Q4_K_XL) del modelo Inkling-2-Mini abliterated con un proyector de visión compartido (`mmproj-F16.gguf`). No es un modelo entrenado desde cero, sino un empaquetado orientado al runtime Loom (`hrx-loom` 0.3.0) para ejecutar el modelo con capacidad de imagen en hardware AMD Strix Halo (APUs con memoria unificada).
 
-El modelo base es una variante "abliterated" de Inkling-2-Mini, es decir, una versión con los mecanismos de rechazo suavizados o eliminados, lo que la hace adecuada para investigación sobre alineamiento y para aplicaciones que requieren baja tasa de negativas, pero también incrementa los riesgos de contenido inapropiado. La ficha del paquete no documenta el tamaño en parámetros del modelo subyacente, la longitud de contexto ni la composición del dataset de entrenamiento.
+El paquete resuelve un problema de despliegue: ofrece una ruta de inferencia multimodal con decodificación especulativa (`dflash` + drafter) sobre un backend específico (Loom), con soporte de bloques `<|content_image|>` en el chat y una ruta de visión denominada `inkling2v` (ViT con CLS, pad-align, merge 2×2 de parches y proyector GELU-ERF). Su relevancia es acotada y práctica: permite ejecutar un modelo multimodal en local sobre Strix Halo sin depender de CUDA.
 
-La relevancia de este release es fundamentalmente operativa: demuestra un flujo de despliegue multimodal sobre GPU integrada AMD (Strix Halo) usando `loom-serve` con API compatible con OpenAI (`/v1/chat/completions`), incluyendo partes `image_url` y control de esfuerzo de razonamiento mediante `chat_template_kwargs.reasoning_effort`. El repositorio tiene 1367 descargas y 1 like en el momento de la consulta, con licencia MIT.
+La información pública disponible es escasa: no se detallan el número de parámetros, la longitud de contexto, los idiomas ni los datos de entrenamiento. La licencia declarada es MIT y el repositorio tiene un tamaño de 0.0 GB, lo que sugiere que los pesos se resuelven desde el repositorio base en tiempo de descarga.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (ViT CLS + proyector GELU-ERF + LM de texto); detalles del LM base no disponibles |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer multimodal (ViT + proyector GELU-ERF) según la model card; detalles de la arquitectura de texto no disponibles |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | UD-Q4_K_XL (pesos de texto); mmproj en F16 |
+| Tipos de cuantización | UD-Q4_K_XL (pesos de texto); mmproj-F16 (proyector de visión) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (texto + mmproj-F16.gguf), empaquetado Loom (`model.json`) |
+| Formato de pesos | GGUF (texto y mmproj); empaquetado Loom (`model.json`) |
 
 ## Arquitectura y entrenamiento
 
-El paquete ensambla tres componentes: (1) los pesos de texto GGUF del modelo base `orcarouter-Inkling-2-Mini-abliterated-GGUF` en cuantización UD-Q4_K_XL, (2) un drafter para decodificación especulativa (etiqueta `dflash`) que acelera la generación, y (3) un codificador visual `mmproj-F16.gguf` descrito como "inkling2v" con ViT de tipo CLS, alineamiento por padding y fusión de parches 2×2 en el orden externo que coincide con `build_patch_merge_permute` de llama.cpp, más un proyector GELU-ERF. La integración de imagen en el chat se realiza mediante bloques por parte `<|content_image|>` con inyección de esfuerzo de razonamiento.
+El paquete no documenta el entrenamiento del modelo base. La model card indica que los pesos de texto provienen de `johnlockejrr/orcarouter-Inkling-2-Mini-abliterated-GGUF` en cuantización UD-Q4_K_XL, y que el proyector de visión es `mmproj-F16.gguf` del mismo repositorio. La ruta de imagen se denomina `inkling2v` y se describe como un ViT con token CLS, alineación por padding, fusión 2×2 de parches en orden externo compatible con `build_patch_merge_permute` de llama.cpp y proyector GELU-ERF.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si el modelo base empleó RLHF, DPO u otras técnicas de alineamiento. La naturaleza "abliterated" implica que se han modificado direcciones de activación asociadas al rechazo, pero el procedimiento concreto no se documenta en esta ficha. El paquete está construido para hrx-loom 0.3.0 y el backend AMD `amdgpu://`, con `--pool_backing=fixed` y un parámetro `completion_spin_ns` elevado (4294967295) para sondeo de finalización.
+El sufijo "abliterated" indica que el modelo base ha sido sometido a una técnica de ablación de direcciones de rechazo, aunque no se aportan detalles del procedimiento ni del dataset utilizado. Tampoco se especifican el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO. La innovación técnica destacable del paquete es la integración de decodificación especulativa (`dflash` con un drafter del mismo repositorio base) y la inyección de `reasoning_effort` en la plantilla de chat.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno mediante API compatible con OpenAI.
-- Entrada de imágenes a través de partes `image_url` en `/v1/chat/completions`, con codificación ViT y proyección al espacio del LM.
-- Razonamiento con control de esfuerzo mediante `chat_template_kwargs.reasoning_effort` (valor `"none"` para respuestas cortas).
-- Decodificación especulativa con drafter (`dflash`) para reducir latencia en hardware AMD.
-- Comportamiento "abliterated": menor tasa de rechazos, orientado a investigación y aplicaciones que requieren respuestas directas.
-- Despliegue en GPU integrada AMD Strix Halo con `loom-serve` y backend `amdgpu://`.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente multi-paso: no disponible en la información proporcionada.
-- Idiomas: no disponible en la información proporcionada.
+- Generación de texto y razonamiento con modo de pensamiento configurable mediante `reasoning_effort` (etiquetas think internas).
+- Comprensión de imágenes: entrada multimodal con bloques `<|content_image|>` por parte y soporte de `image_url` en la API compatible con OpenAI.
+- Decodificación especulativa con drafter (`dflash`) para reducir latencia en el backend Loom.
+- Servidor HTTP compatible con `/v1/chat/completions`.
+- Capacidades multilingües: no disponibles en la documentación.
+- Tool calling, function calling y uso de agentes: no documentados en la información disponible.
 
 ## Casos de uso
 
-- **Asistente conversacional local con imágenes en equipos Strix Halo**: el paquete permite servir un chat multimodal en una GPU integrada AMD sin depender de CUDA, usando `loom-serve` y la API OpenAI. Adecuado para prototipos y demos en portátiles o mini-PC con este SoC.
-- **Análisis de capturas y diagramas en flujos de soporte técnico**: gracias a la entrada `image_url`, se pueden enviar capturas de pantalla junto con una pregunta de texto para obtener explicaciones o pasos de resolución, con `reasoning_effort: "none"` para respuestas breves.
-- **Investigación sobre alineamiento y rechazo**: al ser una variante abliterated, sirve para estudiar cómo cambia la tasa de negativas y el comportamiento ante prompts sensibles en comparación con el modelo original, en entornos controlados.
-- **Generación de descripciones de imágenes en pipelines de catalogación**: integrado en un servicio HTTP local, puede etiquetar o describir imágenes por lotes con bajo coste de infraestructura al ejecutarse en hardware consumer AMD.
-- **Prototipado de asistentes con control de razonamiento**: el parámetro `reasoning_effort` permite alternar entre respuestas rápidas y cadenas de razonamiento más largas según la tarea, útil para evaluar compensaciones latencia/calidad.
-- **Banco de pruebas de decodificación especulativa**: la inclusión del drafter `dflash` y del backend `amdgpu://` lo convierte en un caso práctico para medir aceleración por speculative decoding en Strix Halo frente a generación autorregresiva estándar.
-- **Evaluación de cuantización UD-Q4_K_XL en multimodal**: permite comparar la calidad de un LM cuantizado a 4 bits con un proyector visual en F16 en tareas de descripción de imágenes y VQA sencilla.
+- Asistente local con entrada de imágenes en Strix Halo: el paquete está diseñado para `hrx-loom` 0.3.0 sobre `amdgpu://`, de modo que permite consultar capturas, diagramas o documentos escaneados desde una APU AMD sin GPU dedicada.
+- Análisis de capturas de pantalla en flujos de soporte técnico: el modelo acepta `image_url` por parte y puede describir o interpretar la imagen dentro de una conversación multi-turno gestionada por el servidor Loom.
+- Prototipado de aplicaciones multimodales con API OpenAI-compatible: al exponer `/v1/chat/completions`, se puede integrar en clientes existentes que envían imágenes y texto sin adaptar el código cliente.
+- Evaluación de cuantizaciones Q4 en memoria unificada: UD-Q4_K_XL reduce el espacio de pesos para caber en la memoria compartida de Strix Halo, útil para comparar calidad frente a otras cuantizaciones del mismo modelo base.
+- Inferencia de baja latencia con decodificación especulativa: el drafter `dflash` incluido en el paquete permite medir la ganancia de throughput frente a decodificación autoregresiva estándar en el mismo hardware.
+- Despliegue de un servidor único en un equipo Strix Halo: la model card recomienda un solo servidor con acceso a GPU, lo que encaja en estaciones de trabajo locales dedicadas a experimentación con modelos abliterated.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K, MMMU ni cifras de throughput o latencia medidas.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: no disponible de forma explícita; al tratarse de pesos UD-Q4_K_XL más un `mmproj-F16.gguf`, el requisito depende del tamaño del modelo base, que no se documenta. El repositorio ocupa 0.0 GB según Hugging Face, lo que sugiere que los pesos se descargan desde el repositorio de origen mediante `loom-fetch`.
-- **GPU recomendadas**: AMD Strix Halo (APU con memoria unificada) es el objetivo declarado. No se mencionan GPU NVIDIA ni CUDA.
-- **Compatibilidad con GPU consumer**: sí, en el sentido de que Strix Halo es hardware de consumo; no se indica compatibilidad con RTX 4090 u otras GPU discretas.
-- **Opciones de despliegue**: `loom-serve` (hrx-loom >= 0.3.0) con backend `amdgpu://`, `--pool_backing=fixed` y `completion_spin_ns=4294967295`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en esta ficha, aunque el formato GGUF y el proyector compatible con `build_patch_merge_permute` de llama.cpp sugieren cierta interoperabilidad no garantizada.
-- **Latencia y throughput**: no disponibles. La model card recomienda ejecutar un único servidor ligado a GPU en Strix Halo para evitar contención de recursos.
-- **Instalación**: `pipx install "hrx-loom[hf]>=0.3.0"` y `loom-fetch huggingface:johnlockejrr/orcarouter-Inkling-2-Mini-abliterated-vision-loom`.
+- VRAM estimada: no disponible de forma explícita; al tratarse de una cuantización UD-Q4_K_XL con proyector F16, el consumo depende del tamaño del modelo base, que no se documenta.
+- GPU recomendadas: AMD Strix Halo (memoria unificada) es el objetivo declarado del paquete; no se mencionan A100, H100 ni RTX 4090.
+- Compatibilidad con GPU de consumo: el paquete está orientado a `amdgpu://` en Strix Halo; no se documenta soporte para GPUs NVIDIA de consumo.
+- Opciones de despliegue: `hrx-loom` >= 0.3.0 con `loom-fetch` y `loom-serve`; no se documenta vLLM, llama.cpp, Ollama ni TGI para este paquete concreto.
+- Latencia y throughput: no disponibles; se menciona decodificación especulativa (`dflash`) y el parámetro `completion_spin_ns` del backend, pero sin cifras.
+- Restricción operativa: ejecutar un único servidor con acceso a GPU en Strix Halo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Multimodal | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| orcarouter-Inkling-2-Mini-abliterated-vision-loom | no disponible | no disponible | Sí (ViT + mmproj) | MIT | Hugging Face, formato Loom/GGUF |
-| orcarouter-Inkling-2-Mini-abliterated-GGUF (modelo base) | no disponible | no disponible | No (solo texto) | MIT (según repositorio derivado) | Hugging Face, GGUF |
-| Alternativas multimodales GGUF de propósito general (p. ej. familias Llava o Qwen-VL en GGUF) | variable | variable | Sí | variable | Hugging Face, llama.cpp |
-
-No se dispone de datos de rendimiento comparativo entre estas opciones en la información proporcionada, por lo que la comparativa se limita a disponibilidad y formato.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría ni datos de rendimiento que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- **Naturaleza abliterated**: el modelo base ha sido modificado para reducir rechazos, lo que aumenta el riesgo de generar contenido inapropiado, sesgado o dañino. No es recomendable para producción orientada al público sin filtros adicionales.
-- **Riesgo de alucinación**: no se documentan evaluaciones de fidelidad; al ser un modelo pequeño y cuantizado a 4 bits, la tasa de alucinación puede ser elevada en tareas factuales.
-- **Contexto e idiomas desconocidos**: no se especifica la longitud de contexto ni los idiomas soportados, lo que impide garantizar un comportamiento multilingüe correcto.
-- **Dependencia de hardware específico**: el paquete está construido para hrx-loom 0.3.0 y AMD Strix Halo; no se garantiza su funcionamiento en otras GPU o backends.
-- **Un solo servidor por GPU**: la model card advierte de ejecutar un único servidor ligado a GPU en Strix Halo.
-- **Licencia MIT**: permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento del modelo ni sobre los derechos de los datos de entrenamiento del modelo base, que no se documentan.
-- **Repositorio sin pesos visibles**: el tamaño del repo es 0.0 GB, por lo que la descarga real depende de los orígenes referenciados; posibles fallos si esos orígenes cambian.
-- **Sin benchmarks**: no hay métricas publicadas que permitan estimar calidad frente a alternativas.
+- La model card no documenta sesgos conocidos, tasas de alucinación ni evaluación de calidad; el sufijo "abliterated" implica que se han reducido las direcciones de rechazo, lo que puede aumentar la probabilidad de respuestas no filtradas.
+- No se especifican idiomas soportados ni longitud de contexto, por lo que no se puede garantizar el comportamiento multilingüe ni conversaciones largas.
+- El paquete depende de `hrx-loom` 0.3.0 y de un backend AMD específico (`amdgpu://`); no es portable a otros runtimes sin conversión.
+- El repositorio tiene tamaño 0.0 GB y los pesos se resuelven desde el repositorio base; la disponibilidad del paquete depende de que ese repositorio base siga accesible.
+- La licencia MIT se declara en el paquete, pero no se detallan las condiciones del modelo base más allá de la referencia al repositorio GGUF.
+- La model card recomienda servir un solo proceso con acceso a GPU en Strix Halo, lo que limita el despliegue concurrente.
+- No hay benchmarks publicados que permitan validar la calidad de la cuantización UD-Q4_K_XL ni del proyector de visión.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/johnlockejrr/orcarouter-Inkling-2-Mini-abliterated-vision-loom
-- Modelo base (GGUF): https://huggingface.co/johnlockejrr/orcarouter-Inkling-2-Mini-abliterated-GGUF
+- Repositorio Hugging Face: https://huggingface.co/johnlockejrr/orcarouter-Inkling-2-Mini-abliterated-vision-loom
+- Repositorio base (GGUF): https://huggingface.co/johnlockejrr/orcarouter-Inkling-2-Mini-abliterated-GGUF
 - Ko-fi del autor: https://ko-fi.com/johnlockejrr

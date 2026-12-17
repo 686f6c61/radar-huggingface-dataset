@@ -2,97 +2,106 @@
 
 ## Resumen
 
-Inkling-2-Mini-Unbound-Fast-AntiOverthink-IQ3_M-GGUF es una cuantización GGUF de tipo IQ3_M (12,0 GiB) del modelo de 26.070.385.152 parámetros publicado por el usuario fritskarl, derivada de una reconstrucción de precisión de release del finetune de thiagovelsa sobre la base thinkingmachines/Inkling-2-Mini. El autor la describe como la mejor variante para tarjetas NVIDIA de 16 GB, ya que permite cargar el modelo completo en VRAM con 64K de contexto sin spill en una RTX 5060 Ti. Se distribuye en el layout `inkling2_loop`, compatible con llama.cpp, LM Studio y Splash, y es de solo texto.
+Inkling-2-Mini-Unbound-Fast-AntiOverthink-IQ3_M-GGUF es una cuantización en formato GGUF (tipo `IQ3_M`, 12,0 GiB) realizada por el usuario fritskarl sobre el modelo base `thinkingmachines/Inkling-2-Mini`, combinando tres derivados: el merge Unbound (que elimina la mayoría de rechazos), el ajuste LuceLoop Fast de Lucebox y un LoRA Anti-Overthinking. El resultado es un modelo de arquitectura MoE de 26.070.385.152 parámetros totales (unos 26B) orientado a generación de texto conversacional y uso como agente de código, con un layout de capas denominado `inkling2_loop` y soporte de decodificación especulativa mediante un drafter DSpark (`mtp.safetensors`).
 
-La relevancia de esta ficha es doble: por un lado, documenta un artefacto de cuantización con métricas de fidelidad explícitas (divergencia KL frente a la fuente de precisión completa); por otro, la propia model card marca el modelo como obsoleto ("superseded") tras fallar en pruebas de agente: en una de dos ejecuciones entró en un bucle de 286 llamadas idénticas a herramientas, y en la otra se detuvo a mitad de tarea. El autor redirige a builds posteriores (v3 + Fast + pi) que resolvieron esos fallos.
-
-Aunque la arquitectura subyacente es MoE (según los tags) y el modelo es "uncensored" (el merge Unbound elimina la mayoría de rechazos), no se dispone de datos publicados sobre tamaño activo, número de expertos ni composición del dataset. La licencia es Apache 2.0.
+Su relevancia práctica es acotada y muy específica: está diseñado para caber íntegro en una GPU NVIDIA de 16 GB (probado en RTX 5060 Ti) con 64K tokens de contexto sin spill, y para ser la variante más rápida en Mac con Splash (65,2 tok/s en un M3 Max). Sin embargo, el propio autor marca el repositorio como **superseded**: en una prueba con el agente de código pi el build AntiOverthink entró en un bucle de 286 llamadas idénticas a herramientas en una de sus dos ejecuciones y se detuvo a mitad de tarea en la otra. Recomienda sustituirlo por los builds Unbound v3 + Fast + pi.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts), según tags; detalles no disponibles |
-| Parametros totales | 26.070.385.152 |
+| Arquitectura | MoE (layout `inkling2_loop`, transformer con visitas de atención completa; el detalle de capas no está en la información disponible) |
+| Parametros totales | 26.070.385.152 (≈26B, según metadatos del Hub) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 64K recomendado para 16 GB VRAM (hasta 128K en Splash) |
-| Tipos de cuantizacion | IQ3_M (este repo); IQ4_NL e IQ4_NL-16GB en la familia |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | 64K sin spill en GPU de 16 GB con `-ub 128`; hasta 128K en Splash (Mac) |
+| Tipos de cuantizacion | IQ3_M (este repo); el autor referencia también IQ4_NL (16,4 GiB) e IQ4_NL-16GB (14,0 GiB) |
+| Idiomas soportados | no disponible en la información proporcionada (el repo no declara idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (layout `inkling2_loop`); incluye `mtp.safetensors` (drafter DSpark) |
+| Formato de pesos | GGUF (llama.cpp, LM Studio, Splash); incluye `mtp.safetensors` (DSpark drafter) e `imatrix-full-precision.gguf` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es thinkingmachines/Inkling-2-Mini, un MoE de aproximadamente 26.000 millones de parámetros. Sobre él se han aplicado varias capas de modificación encadenadas: el merge "Unbound" (v2.1 en esta build), el componente "Fast" de Lucebox y la modificación "Anti-Overthinking", que busca reducir la verbosidad del razonamiento. Los datos de entrenamiento, el número de tokens, la composición del dataset y el uso de RLHF/DPO no están disponibles en la información proporcionada.
+El modelo es un MoE de 26B parámetros totales con un layout de capas propio llamado `inkling2_loop`, que se describe como "8 visitas de atención completa" en el cálculo de la caché KV. No se dispone del número de parámetros activos, del número de expertos ni de la dimensión de las capas. El repo incluye un fichero de matriz de importancia (`imatrix-full-precision.gguf`, 86 MiB) calculado sobre el rebuild de precisión completa, lo que indica que la cuantización IQ3_M se generó con cuantización por importancia (imatrix) en lugar de una cuantización uniforme.
 
-La innovación técnica documentada es la cuantización con matriz de importancia (imatrix) calculada sobre la fuente de precisión completa. El autor reporta métricas de fidelidad medidas con `llama.cpp --kl-divergence` sobre 60 muestras de 512 tokens de código y documentación reservados: divergencia KL media de 0,0223, percentil 99 de 0,293, 96,5 % de coincidencia en top-1 y un incremento de perplejidad del 0,39 % frente a la referencia. El repo incluye además un drafter oficial DSpark (`mtp.safetensors`, 607 MiB), aunque llama.cpp no lo utiliza para este modelo; Splash sí permite decodificación especulativa con `--draft-model`.
+El entrenamiento original corresponde a `thinkingmachines/Inkling-2-Mini`, sobre el que se aplicaron sucesivamente el merge Unbound (eliminación de rechazos), el ajuste LuceLoop Fast de Lucebox y el LoRA Anti-Overthinking. No hay datos en la información disponible sobre número de tokens de entrenamiento, composición del dataset, RLHF ni DPO. La innovación técnica destacable es la decodificación especulativa mediante un drafter DSpark (`mtp.safetensors`, 607 MiB); no obstante, el autor advierte que llama.cpp no ejecuta drafter para este modelo, por lo que la aceleración especulativa solo está disponible en Splash.
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento con modo de esfuerzo configurable (bajo, alto).
-- Generación de código: la prueba HumanEval (subconjunto fijo de 40 problemas, código ejecutado contra tests) reporta 38/40 en una RTX 5060 Ti.
-- Tool calling y uso de agentes: la prueba "pi" completó 3/3 tareas, pero con fallos de bucle documentados en ejecuciones adicionales.
-- Capacidades multilingües: no disponibles.
-- Modelo "uncensored": el merge Unbound elimina la mayoría de rechazos.
-- Solo texto (no visión, no audio).
+- Generación de texto conversacional en modo multi-turno, con etiquetas think para razonamiento explícito y un parámetro de esfuerzo de razonamiento (`high` por defecto; `low` también funcionó en una prueba pequeña).
+- Generación de código: en el subconjunto fijo de 40 problemas de HumanEval el build obtiene 38/40 con ejecución real contra los tests.
+- Uso como agente de código con tool calling: en la tarea del agente pi obtuvo 3/3, aunque con el caveat documentado de bucles de llamadas repetidas.
+- Razonamiento multi-paso con caché persistente de estados (`--persistent-cache --cached-states exact` en Splash).
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Visión: no soportada; el repo es solo texto ("Text only").
+- Audio: no disponible.
+- Modo sin censura (uncensored): el merge Unbound elimina la mayoría de rechazos, lo que traslada al usuario la responsabilidad del filtrado.
 
 ## Casos de uso
 
-- Asistente de código local en GPU de 16 GB: con IQ3_M cabe completo en una RTX 5060 Ti con 64K de contexto, lo que permite autocompletado y refactorización en un entorno sin conexión.
-- Agente de codificación en pipelines de CI/CD: soporta tool calling y el layout es compatible con llama.cpp y LM Studio; conviene monitorizar bucles de llamadas repetidas.
-- Chat conversacional multiusuario: la ventana de 64K admite conversaciones largas con historial extenso en un solo servidor `llama-server`.
-- Prototipado en Apple Silicon: con Splash y decodificación especulativa alcanza 65,2 tok/s en un M3 Max, útil para desarrollo local.
-- Generación de documentación técnica y código auxiliar: el perfil de cuantización preserva el 96,5 % de coincidencia top-1, adecuado para tareas no críticas de fidelidad.
-- Investigación sobre alineación y rechazos: al ser "uncensored", sirve para estudiar comportamiento de modelos sin filtros, con la responsabilidad de aplicar filtrado propio.
-- Evaluación comparativa de cuantizaciones: el repo incluye imatrix y métricas KL, útil para reproducir estudios de compresión.
+- Agente de código en local sobre GPU de 16 GB: con `-ngl 99 -fa on -ctk q8_0 -ctv q8_0 -ub 128 -c 65536` el modelo cabe completo en una RTX 5060 Ti con 64K de contexto, lo que permite ejecutar tareas de edición de repositorios pequeños sin depender de la nube. Es el caso de uso principal declarado por el autor, aunque con la advertencia de bucles en el agente pi.
+- Autocompletado y generación de funciones en pipelines de CI/CD: el modelo obtiene 38/40 en HumanEval ejecutado, por lo que es adecuado para generar tests o parches cortos en un paso de verificación previo a la revisión humana.
+- Asistente conversacional sin filtros en entornos controlados: el merge Unbound suprime la mayoría de rechazos, útil para investigación sobre seguridad, red teaming o evaluación de sesgos, siempre que la aplicación añada su propia capa de filtrado.
+- Inferencia rápida en Mac Apple Silicon con Splash: 65,2 tok/s en un M3 Max con contexto hasta 128K y decodificación especulativa DSpark, adecuado para prototipado interactivo en portátil.
+- Servidor de desarrollo con llama.cpp (`llama-server`): compatible con endpoints y con LM Studio, sirve para montar una API local de chat con 64K de contexto en una máquina de 16 GB de VRAM.
+- Evaluación comparativa de cuantizaciones: el repo publica KL-divergence frente al rebuild de precisión completa (KL medio 0,0223, 96,5 % de mismo top-1, +0,39 % de perplejidad), lo que lo convierte en un punto de referencia útil para calibrar el impacto de IQ3_M frente a IQ4_NL.
+- Razonamiento con esfuerzo configurable: permite bajar a `low` para tareas cortas y subir a `high` para tareas de código, ajustando latencia y calidad en el mismo servidor.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Resultado | Condiciones |
+| Benchmark / metrica | Resultado | Contexto |
 |---|---|---|
-| HumanEval (subconjunto 40) | 38/40 | RTX 5060 Ti, greedy, effort high, máx. 8.192 tokens |
-| Tarea de agente pi | 3/3 | RTX 5060 Ti |
-| Throughput (llama.cpp) | ~58–60 tok/s | RTX 5060 Ti, prompt corto |
-| Throughput (Splash) | 65,2 tok/s | M3 Max, decodificación especulativa |
-| KL media vs. referencia | 0,0223 | 60 × 512 tokens, código y docs |
-| KL percentil 99 | 0,293 | ídem |
-| Coincidencia top-1 | 96,5 % | ídem |
-| PPL vs. referencia | +0,39 % | ídem |
+| HumanEval (subconjunto fijo de 40 problemas, ejecutado) | 38/40 | Greedy, reasoning effort `high`, máx. 8.192 tokens por problema |
+| Tarea del agente pi | 3/3 | Una sola tarea pequeña; en otra ejecución el build AntiOverthink entró en bucle (286 llamadas idénticas) |
+| KL-divergence medio vs rebuild de precisión completa | 0,0223 | 60 × 512 tokens de código y documentación held-out |
+| KL-divergence percentil 99 | 0,293 | Igual |
+| Mismo top-1 | 96,5 % | Igual |
+| Perplejidad vs referencia | +0,39 % | Igual |
+| Throughput en RTX 5060 Ti | ~58-60 tok/s | Prompt corto, llama.cpp b12776 CUDA 13.5 |
+| Throughput en M3 Max | 65,2 tok/s | Splash |
+
+Comparación de cuantizaciones del mismo finetune publicada por el autor: IQ4_NL (16,4 GiB) obtiene KL medio 0,0082 y 97,9 % de mismo top-1; IQ4_NL-16GB (14,0 GiB) obtiene 0,0145 y 97,1 %; IQ3_M (12,0 GiB, este repo) obtiene 0,0223 y 96,5 %. No se han publicado resultados de MMLU, GSM8K ni otros benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: 12,0 GiB de pesos; con KV cache q8_0 (~40 KB por token) caben 64K de contexto sin spill en 16 GB con `-ub 128`.
-- GPU recomendadas: RTX 5060 Ti (16 GB) probada; cualquier NVIDIA de 16 GB o más.
-- Consumer GPU: sí, en tarjetas de 16 GB; la variante IQ4_NL-16GB (14 GiB) solo admite ~24K de contexto.
-- Despliegue: llama.cpp (`llama-server`), LM Studio, Splash (Mac).
-- Latencia/throughput: ~58–60 tok/s en RTX 5060 Ti; 65,2 tok/s en M3 Max con Splash.
+- VRAM estimada: 12,0 GiB de pesos; con caché KV a q8_0 (unos 40 KB por token según el autor) el total cabe en 16 GB con 64K de contexto usando `-ub 128`. Con el `-ub 512` por defecto hay spill ya a 64K; a 80K con `-ub 128` se derraman unos 0,4 GB.
+- GPU recomendadas: RTX 5060 Ti de 16 GB (probada, sin spill a 64K); cualquier GPU NVIDIA de 16 GB o más; el build IQ4_NL-16GB (14 GiB) solo permite unos 24K de contexto en la misma tarjeta.
+- Consumer GPU: sí, en tarjetas de 16 GB. No cabe en GPUs de 8 o 12 GB sin offload a RAM.
+- Mac: M3 Max con Splash, hasta 128K de contexto con decodificación especulativa DSpark.
+- Opciones de despliegue: llama.cpp (`llama-server`), LM Studio, Splash (macOS con oMLX), PolyStrata (según la recomendación del autor para el build sustituto).
+- Latencia y throughput: ~58-60 tok/s en RTX 5060 Ti con prompt corto; 65,2 tok/s en M3 Max con Splash. llama.cpp no ejecuta drafter para este modelo.
+- Ajustes recomendados: `-ngl 99 -fa on -ctk q8_0 -ctv q8_0 -ub 128 -b 512 -c 65536 --jinja --temp 0.6 --top-p 0.95`. En Windows, configurar CUDA Sysmem Fallback Policy en "Prefer No Sysmem Fallback" para que el agotamiento de VRAM dé error en lugar de ralentizar silenciosamente.
 
 ## Comparativa con modelos similares
 
-| Variante | Tamano | Contexto (16 GB) | KL media | Top-1 | Licencia |
-|---|---|---:|---:|---:|---|
-| IQ3_M (esta) | 12,0 GiB | 64K | 0,0223 | 96,5 % | Apache 2.0 |
-| IQ4_NL-16GB | 14,0 GiB | ~24K | 0,0145 | 97,1 % | Apache 2.0 |
-| thiagovelsa IQ4_NL | 16,4 GiB | menor | 0,0082 | 97,9 % | Apache 2.0 |
+| Build | Tamano | KL medio | Mismo top-1 | PPL vs ref. | Contexto en 16 GB | Licencia |
+|---|---:|---:|---:|---:|---|---|
+| thiagovelsa IQ4_NL | 16,4 GiB | 0,0082 | 97,9 % | +0,29 % | no cabe completo en 16 GB | Apache 2.0 |
+| IQ4_NL-16GB | 14,0 GiB | 0,0145 | 97,1 % | +1,04 % | ~24K | Apache 2.0 |
+| IQ3_M (este repo) | 12,0 GiB | 0,0223 | 96,5 % | +0,39 % | 64K | Apache 2.0 |
+| Unbound v3 + Fast + pi (sustituto recomendado) | no disponible | no disponible | no disponible | no disponible | 128K (build 16GB-128K) | Apache 2.0 |
 
-No se dispone de comparación con modelos de otros autores en la información proporcionada.
+La comparación con modelos de otras familias (por ejemplo, otros MoE de ~26B cuantizados a IQ3_M) no está disponible en la información proporcionada. El sustituto recomendado por el autor, `fritskarl/Inkling-2-Mini-Unbound-v3-Fast-pi-final`, se probó en 8 ejecuciones con thinking off/high sin bucles (racha idéntica más larga de 1), 3,9 minutos de media y 38 llamadas a herramientas, frente al fallo de bucle del build AntiOverthink.
 
 ## Limitaciones y advertencias
 
-- Modelo marcado como obsoleto por el propio autor: falló con bucles de tool calling (286 llamadas idénticas) y paradas a mitad de tarea en pruebas de agente.
-- Modelo "uncensored": elimina la mayoría de rechazos; el usuario es responsable del filtrado en producción.
-- Pruebas limitadas: una M3 Max, una RTX 5060 Ti, 40 problemas de HumanEval y una tarea de agente pequeña.
-- Contexto efectivo de 64K en 16 GB; el KV cache es de ~40 KB/token, mayor de lo esperado.
-- Riesgo de alucinación y de instrucciones literales no cuantificado.
-- Idiomas soportados no documentados.
-- Licencia Apache 2.0 permite uso comercial, pero sin garantías del autor.
+- **Repositorio superseded**: el autor recomienda explícitamente no usar este build y migrar a Unbound v3 + Fast + pi. Los ficheros se mantienen solo por reproducibilidad.
+- **Bucles de llamadas a herramientas**: en una prueba con el agente pi se registraron 286 llamadas idénticas consecutivas antes de detenerlo; en la otra ejecución se detuvo a mitad de tarea. Usuarios reportaron además interpretación demasiado literal de instrucciones y repetición de llamadas.
+- **Modelo sin censura**: el merge Unbound elimina la mayoría de rechazos; la aplicación debe implementar su propio filtrado y el usuario asume la responsabilidad del uso.
+- **Pruebas muy limitadas**: un solo M3 Max, una sola RTX 5060 Ti, un subconjunto de 40 problemas de HumanEval y una única tarea de agente pequeña. No hay validación en producción ni en otros idiomas.
+- **Contexto efectivo**: la caché KV consume unos 40 KB por token a q8_0 (más de los 16 KB esperables de 8 visitas de atención completa), lo que limita el contexto real a 64K en 16 GB.
+- **Muestreo**: usar `temperature 0.6` y `top_p 0.95`; el autor desaconseja DRY sampling. El modo `low` de esfuerzo de razonamiento no se probó en sesiones largas.
+- **Solo texto**: no hay capacidades de visión ni audio.
+- **Idiomas**: no declarados; no hay garantía de calidad multilingüe.
+- **Licencia**: Apache 2.0 permite uso comercial, pero el modelo base y los derivados deben verificarse individualmente por si arrastran restricciones adicionales no reflejadas en la información disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/fritskarl/Inkling-2-Mini-Unbound-Fast-AntiOverthink-IQ3_M-GGUF
-- Modelo base (GGUF): https://huggingface.co/thiagovelsa/Inkling-2-Mini-Unbound-Fast-AntiOverthink-GGUF
-- Base original: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Reemplazo recomendado (GGUF IQ3_M): https://huggingface.co/fritskarl/Inkling-2-Mini-Unbound-v3-Fast-pi-final-IQ3_M-GGUF
-- Reemplazo recomendado (16 GB, 128K): https://huggingface.co/fritskarl/Inkling-2-Mini-Unbound-v3-Fast-pi-final-16GB-128K-GGUF
-- Reemplazo recomendado (Apple Silicon): https://huggingface.co/fritskarl/Inkling-2-Mini-Unbound-v3-Fast-pi-final-oQ4e
-- Drafter DSpark: incoai/Inkling-2-Mini-DFlash2
+- Repositorio Hugging Face: https://huggingface.co/fritskarl/Inkling-2-Mini-Unbound-Fast-AntiOverthink-IQ3_M-GGUF
+- Modelo base original: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Derivado Unbound: https://huggingface.co/nokeepai/Inkling-2-Mini-Unbound-GGUF
+- Ajuste LuceLoop Fast: https://huggingface.co/Lucebox/LuceLoop-26B-Fast-GGUF
+- Rebuild AntiOverthink de thiagovelsa: https://huggingface.co/thiagovelsa/Inkling-2-Mini-Unbound-Fast-AntiOverthink-GGUF
+- Sustituto recomendado (Apple Silicon, con visión): https://huggingface.co/fritskarl/Inkling-2-Mini-Unbound-v3-Fast-pi-final-oQ4e
+- Sustituto recomendado (16 GB, 128K, GGUF): https://huggingface.co/fritskarl/Inkling-2-Mini-Unbound-v3-Fast-pi-final-16GB-128K-GGUF
+- Sustituto recomendado (llama.cpp / LM Studio): https://huggingface.co/fritskarl/Inkling-2-Mini-Unbound-v3-Fast-pi-final-IQ3_M-GGUF
+- Drafter DSpark: https://huggingface.co/incoai/Inkling-2-Mini-DFlash2

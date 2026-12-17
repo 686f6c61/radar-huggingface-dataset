@@ -2,123 +2,119 @@
 
 ## Resumen
 
-`quocbao747/embedding-model-benchmark` no es un modelo de embedding, sino un repositorio de benchmark que evalua 13 modelos de embedding open source sobre recuperacion de informacion en vietnamita. Lo desarrolla el usuario quocbao747 y se publica bajo licencia Apache 2.0. El problema que resuelve es la falta de evaluaciones rigurosas y reproducibles de embeddings en vietnamita, un idioma con pocos recursos comparado con el ingles. El repositorio incluye el harness de evaluacion, los resultados en bruto y los informes.
+`quocbao747/embedding-model-benchmark` no es un modelo de lenguaje, sino un repositorio de benchmark que agrupa y evalua 64 modelos de embeddings (52 abiertos y 12 accesibles por API) en tareas de recuperacion de informacion en vietnamita. El autor, quocbao747, publica resultados sobre 9 conjuntos de datos escritos por humanos y 4 traducidos automaticamente (aproximadamente 320 000 documentos y 63 000 consultas), junto con una evaluacion de 39 rerankers y de todas las combinaciones embedding + reranker sobre una muestra de los mismos datos.
 
-El benchmark cubre 13 conjuntos de datos: 9 escritos por humanos en vietnamita (legal, tablas, FAQ web, QA de Wikipedia, salud publica) y 4 traducidos automaticamente del ingles (SciFact, NFCorpus, ArguAna, FiQA). En total, aproximadamente 340.000 documentos y 80.000 consultas, con busqueda exacta y sin reranker. Las metricas principales son nDCG@10, P@1 y MRR@10.
+La relevancia del repositorio radica en que cubre un hueco poco atendido: la mayoria de leaderboards (MTEB, por ejemplo) estan dominados por ingles, mientras que este benchmark mide calidad real en vietnamita con metricas como nDCG@10, P@1, throughput (documentos/segundo y consultas/segundo) y memoria pico en GiB. Ademas, incluye una frontera calidad-rendimiento que permite identificar que modelos ofrecen el mejor compromiso entre precision y coste computacional, y un analisis especifico de cuantizacion NVFP4 sobre hardware con soporte nativo de FP4.
 
-El resultado mas relevante es que `bge-m3` lidera la media en los cuatro conjuntos nativos grandes (72,4 nDCG@10), seguido de `qwen3-8b` (70,7) y `openembed-2b` (69,7). El repositorio esta marcado como "run in progress" a fecha de su ultima actualizacion, con tres modelos aun pendientes de terminar (octen-0.6b, octen-4b, octen-8b).
+El repositorio ocupa 2,5 GB e incluye un explorador interactivo en Hugging Face Spaces para filtrar por memoria, metrica y conjuntos de datos. Se distribuye bajo licencia Apache 2.0 y esta etiquetado para vietnamita e ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (repositorio de benchmark, no un modelo) |
-| Parametros totales | no disponible (agrega 13 modelos de 97M a 8B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (depende de cada modelo evaluado) |
-| Tipos de cuantizacion | no disponible (la metodologia no especifica cuantizacion) |
-| Idiomas soportados | vietnamita (vi) e ingles (en) |
+| Arquitectura | No aplica (repositorio de benchmark; agrega 64 modelos de embeddings y 39 rerankers) |
+| Parametros totales | No disponible (depende del modelo evaluado; los modelos del top van de 0,3B a 8B aproximadamente) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (la evaluacion usa ventana de 512 tokens para throughput) |
+| Tipos de cuantizacion | No disponible como dato del repo; se evaluan checkpoints en bf16, fp16 y NVFP4 W4A4 |
+| Idiomas soportados | Vietnamita (vi) e ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (el repo contiene resultados en CSV, HTML e imagenes; tamano 0,4 GB) |
+| Formato de pesos | No disponible (el repo contiene resultados en Markdown y datos en `results/`; los modelos evaluados se referencian por enlace) |
 
 ## Arquitectura y entrenamiento
 
-Este repositorio no entrena ni publica pesos de un modelo. Es un artefacto de evaluacion: contiene un harness de codigo (`code/`), resultados en bruto (`results/scores.csv`, `results/per_query/`, `results/top10/`, `results/speed/`) e informes HTML (`reports/`). La metodologia detallada esta en `docs/methodology.md`, que describe formatos de entrada, pooling, precision, busqueda y metricas por modelo.
+Este repositorio no entrena ni publica un modelo propio: es un marco de evaluacion. Los modelos evaluados son, en su mayoria, modelos de embeddings basados en transformers (familia BGE-M3, Nemotron Embed, Granite Embedding, entre otros), de los cuales se mide la calidad de recuperacion sobre cuatro conjuntos nativos (Zalo Legal, TVPL, Table-Markdown, WebFAQ) y cuatro traducidos (VN-MTEB SciFact, NFCorpus, ArguAna, FiQA).
 
-La evaluacion usa busqueda exacta sin reranker, con nDCG@10, P@1 y MRR@10 como metricas. Los conjuntos nativos se agregan en "Native-4" (Zalo Legal, TVPL, Table-Markdown, WebFAQ) y los traducidos en "Translated-4" (SciFact-VN, NFCorpus-VN, ArguAna-VN, FiQA-VN). Algunos modelos tienen puntuaciones de Zalo Legal y conjuntos traducidos procedentes de una primera ejecucion (run 1) y el resto de la segunda (run 2), con el mismo harness y metricas, segun la nota del autor.
+La metodologia destaca por medir simultaneamente calidad (nDCG@10 y P@1), throughput (documentos/segundo y consultas/segundo sobre una RTX 4090 con batch 32 y ventana de 512 tokens) y memoria pico (pesos + activaciones). Se marca con el simbolo † a los modelos con aproximadamente ±0,5 nDCG@10 de ruido de ranking, de modo que diferencias menores deben tratarse como empates. Tambien se excluye de la frontera calidad-rendimiento a los modelos cuya model card declara datos de entrenamiento procedentes de algun dataset del benchmark, para evitar contaminacion.
 
 ## Capacidades
 
-- Evaluacion comparativa de 13 modelos de embedding open source sobre recuperacion en vietnamita.
-- Cobertura de dominios: legal (articulos y QA), tablas en Markdown, FAQ web, QA de Wikipedia, salud publica, ciencia, medicina, argumentacion y finanzas.
-- Metricas de ranking: nDCG@10, P@1 y MRR@10.
-- Analisis complementarios: ganancias con contexto largo, truncamiento Matryoshka (MRL) y comparativa entre recuperacion densa e hibrida (modos de bge-m3).
-- Resultados por consulta y top-10 de documentos por consulta para analisis posterior.
-- Medicion de velocidad (`results/speed/`).
-- Datos en bruto en CSV y HTML para reproducibilidad.
+- Evaluacion de recuperacion de informacion (retrieval) en vietnamita e ingles mediante nDCG@10 y P@1.
+- Comparativa de 64 modelos de embeddings, incluidos 52 abiertos y 12 accesibles por API.
+- Evaluacion de 39 rerankers y de combinaciones embedding + reranker (hasta 8 primeros stages distintos).
+- Analisis de cuantizacion NVFP4 en hardware con soporte nativo FP4 (NVIDIA GB10).
+- Frontera calidad-rendimiento para seleccionar modelos segun restricciones de memoria y throughput.
+- Explorador interactivo para filtrar por memoria, metrica y conjuntos de datos.
+- Cobertura de conjuntos legales (Zalo Legal, TVPL), tabulares (Table-Markdown) y de preguntas frecuentes web (WebFAQ).
 
 ## Casos de uso
 
-- Seleccion de modelo de embedding para RAG en vietnamita: usar la tabla de leaderboard para elegir entre `bge-m3`, `qwen3-8b` u `openembed-2b` segun el equilibrio entre precision y coste de inferencia.
-- Sistemas de busqueda legal en vietnamita: los conjuntos Zalo Legal y TVPL permiten estimar el rendimiento en recuperacion de articulos y QA juridico antes de desplegar un buscador.
-- Recuperacion sobre tablas financieras y enciclopedicas: el conjunto Table-Markdown (44.678 documentos, 35.791 consultas) sirve para validar pipelines que indexan tablas convertidas a Markdown.
-- Atencion al cliente y FAQ: el conjunto WebFAQ (vie) con 123.972 documentos y 10.000 consultas permite evaluar la calidad de recuperacion en preguntas frecuentes web.
-- Investigacion en NLP de bajo recursos: el repositorio documenta la construccion de conjuntos traducidos y nativos, util para replicar evaluaciones en otros idiomas.
-- Ajuste de truncamiento de embeddings: los analisis de Matryoshka permiten decidir que dimension de embedding usar segun la perdida aceptable de nDCG.
-- Comparativa densa frente a hibrida: el analisis de modos de bge-m3 ayuda a decidir si combinar busqueda lexica y densa en produccion.
+- Seleccion de modelo de embeddings para un sistema RAG en vietnamita: el benchmark permite elegir el modelo con mejor nDCG@10 nativo bajo un limite de memoria (por ejemplo, bge-m3-all con 72,5 y 2,1 GiB, o aiteamvn-vn-v2 con 70,9 y 1,4 GiB) en lugar de asumir que un modelo optimizado para ingles funcionara igual.
+- Dimensionamiento de infraestructura: las cifras de memoria pico y throughput (documentos/segundo y consultas/segundo) permiten estimar cuantas GPUs y que tipo de GPU se necesitan para indexar 320 000 documentos y atender 63 000 consultas.
+- Eleccion de reranker en pipelines de busqueda: el benchmark muestra que 34 de 39 rerankers mejoran el primer stage, con ganancias de hasta +9,4 puntos (nemo-rr-8b) y un reranker rapido como mmarco-minilm-l12 con 70,5 a 1 060 pares/segundo.
+- Evaluacion de cuantizacion para despliegue en produccion: el caso NVFP4 de nemotron35-8b (76,8 a 5,7 GiB frente a 76,9 en bf16 a 16,8 GiB) sirve para decidir si merece la pena cuantizar a FP4 en hardware compatible.
+- Auditoria de contaminacion de benchmarks: la seccion de metodologia documenta que modelos declaran datos de entrenamiento procedentes de datasets del benchmark, util para investigadores que quieran evitar conclusiones sesgadas.
+- Investigacion academica sobre multilingue y bajo recursos: el conjunto de 13 datasets (9 humanos y 4 traducidos) con 320 000 documentos y 63 000 consultas sirve como base para estudiar el rendimiento de embeddings en vietnamita frente a otros idiomas.
+- Comparativa de modelos propietarios frente a abiertos: el ranking incluye API como gemini-embedding-2 (75,9, puesto 4) y pplx-embed-v2-context-0.6b (74,0, puesto 5), permitiendo contrastar el coste de API frente a modelos locales.
 
 ## Benchmarks y rendimiento
 
-| # | Modelo | Native-4 nDCG@10 | P@1 | MRR@10 | Zalo Legal | Translated-4 |
-|---:|---|---:|---:|---:|---:|---:|
-| 1 | bge-m3-all | 72,4 | — | 69,0 | 74,7 | 45,2 |
-| 2 | qwen3-8b | 70,7 | 59,5 | 67,3 | 75,1 | 54,2 |
-| 3 | openembed-2b | 69,7 | 57,8 | 66,2 | 71,8 | 47,3 |
-| 4 | bge-m3 | 69,3 | 57,6 | 65,6 | 71,6 | 44,4 |
-| 5 | qwen3-4b | 68,4 | 57,3 | 65,1 | 76,7 | 52,8 |
-| 6 | skill-venus-0.6b | 68,2 | 56,3 | 64,5 | 70,5 | 44,8 |
-| 7 | embeddinggemma-300m | 66,8 | 54,1 | 63,1 | 67,9 | 47,1 |
-| 8 | openembed-0.8b | 66,6 | 54,5 | 62,9 | 69,6 | 43,3 |
-| 9 | embeddinggemma-2 | 65,1 | 53,2 | 61,5 | 69,6 | 45,9 |
-| 10 | qwen3-0.6b | 62,9 | 51,3 | 59,3 | 67,1 | 46,9 |
-| 11 | granite-97m-multi-r2 | 61,9 | 50,4 | 58,3 | 62,8 | 37,7 |
-| 12 | mistral-embed-1b | 39,9 | 27,6 | 35,8 | 35,2 | 28,2 |
-| 13 | para-multi-minilm-l12 | 39,4 | 28,6 | 35,7 | 41,3 | 28,1 |
+Top 5 de modelos de embeddings por calidad (nDCG@10 nativo-4):
 
-Metricas multiplicadas por 100. Native-4 es la media de Zalo Legal, TVPL, Table-Markdown y WebFAQ.
+| # | Modelo | nDCG@10 | P@1 | Traducido-4 | Docs/s | Queries/s | Memoria pico (GiB) | Precision |
+|---:|---|---:|---:|---:|---:|---:|---:|---|
+| 1 | nemotron35-8b | 76,9 | 66,6 | 55,8 | 29 | 315 | 16,8 | bf16 |
+| 2 | nemotron3-8b † | 76,9 | 66,5 | 55,7 | 26 | 254 | 16,8 | bf16 |
+| 3 | nemotron35-8b-nvfp4 | 76,8 | 66,3 | 55,7 | — | — | 5,7 | NVFP4 W4A4 |
+| 4 | gemini-embedding-2 | 75,9 | 66,0 | 59,2 | — | — | API | API |
+| 5 | pplx-embed-v2-context-0.6b | 74,0 | 63,4 | 50,2 | — | — | API | API |
+
+Top 5 en la frontera calidad-rendimiento:
+
+| # | Modelo | nDCG@10 | P@1 | Traducido-4 | Docs/s | Queries/s | Memoria pico (GiB) | Precision |
+|---:|---|---:|---:|---:|---:|---:|---:|---|
+| 1 | nemotron35-8b | 76,9 | 66,6 | 55,8 | 29 | 315 | 16,8 | bf16 |
+| 11 | bge-m3-all † | 72,5 | 61,3 | 45,2 | 468 | 2 794 | 2,1 | fp16 |
+| 18 | aiteamvn-vn-v2 † | 70,9 | 60,9 | 39,9 | 504 | 2 843 | 1,4 | bf16 |
+| 27 | bge-m3 † | 69,3 | 57,6 | 44,4 | 504 | 3 056 | 1,4 | fp16 |
+| 43 | granite-311m-multi-r2 | 67,1 | 55,9 | 43,0 | 601 | 2 531 | 1,0 | bf16 |
+
+Resultados de rerankers: el mejor es nemo-rr-8b con 81,2 nDCG@10 nativo-4 (+9,4 sobre el primer stage sin reranker), empatado con mongodb-rerank-3. La mejor combinacion es bm25 + nemotron35-8b → nemo-rr-8b con 83,8 ± 1,7. El reranker mas rapido de la frontera es mmarco-minilm-l12 (70,5 a 1 060 pares/segundo). 34 de 39 rerankers mejoran el primer stage, con ganancias entre −13,4 (tyuanbao-rr-0.4b) y +9,4 puntos.
 
 ## Requisitos de hardware
 
-- No disponible: el repositorio no publica requisitos de hardware propios, ya que agrega resultados de 13 modelos distintos.
-- Los modelos evaluados van de 97M parametros (granite-97m-multi-r2) a 8B (qwen3-8b), por lo que los requisitos de VRAM dependen del modelo elegido, no del benchmark.
-- Opciones de despliegue: no disponibles en la informacion proporcionada.
-- Latencia y throughput: el repositorio incluye `results/speed/`, pero no se detallan cifras en la model card.
+- Memoria pico medida en los modelos del top: 16,8 GiB para nemotron35-8b y nemotron3-8b en bf16; 5,7 GiB para nemotron35-8b-nvfp4 (medido en NVIDIA GB10 con kernels FP4 nativos); 2,1 GiB para bge-m3-all en fp16; 1,4 GiB para aiteamvn-vn-v2 y bge-m3; 1,0 GiB para granite-311m-multi-r2.
+- GPU de referencia para throughput: NVIDIA GeForce RTX 4090 (24 GB), un modelo a la vez, batch 32, ventana de 512 tokens, 2 048 documentos de Zalo Legal y 818 consultas.
+- Cabe en GPU de consumo: si, los modelos de la frontera calidad-rendimiento caben en tarjetas de 2-3 GiB de VRAM (bge-m3-all, aiteamvn-vn-v2, bge-m3, granite-311m-multi-r2). Los modelos de 8B en bf16 requieren al menos 16,8 GiB, por encima de una RTX 4090 de 24 GB solo con margen limitado; en NVFP4 bajan a 5,7 GiB en hardware GB10.
+- Opciones de despliegue: no disponible en la informacion proporcionada (el repo no documenta backends de inferencia; los modelos enlazados se pueden desplegar con sus propios repos).
+- Latencia y throughput: los modelos de la frontera alcanzan entre 468 y 601 documentos/segundo y entre 2 531 y 3 056 consultas/segundo; nemotron35-8b alcanza 29 documentos/segundo y 315 consultas/segundo. Los modelos API y los checkpoints NVFP4 no tienen cifra de throughput.
 
 ## Comparativa con modelos similares
 
-El propio repositorio es la comparativa. Alternativas de benchmark de embeddings:
+| Modelo | Tipo | nDCG@10 | Memoria pico | Licencia | Disponibilidad |
+|---|---|---:|---:|---|---|
+| quocbao747/embedding-model-benchmark | Benchmark (agrega 64 modelos) | No aplica | No aplica | Apache 2.0 | Hugging Face |
+| MTEB (Massive Text Embedding Benchmark) | Benchmark multilingue | No disponible | No disponible | No disponible | Publico |
+| VN-MTEB | Benchmark vietnamita | No disponible | No disponible | No disponible | Publico |
+| BEIR | Benchmark de recuperacion en ingles | No disponible | No disponible | No disponible | Publico |
 
-| Benchmark | Idiomas | Modelos evaluados | Datasets | Licencia |
-|---|---|---|---|---|
-| Este repositorio | vi, en | 13 | 13 (9 nativos vi + 4 traducidos) | Apache 2.0 |
-| MTEB | multilingue | cientos | decenas | Apache 2.0 |
-| VN-MTEB | vi | no disponible | subconjunto traducido | no disponible |
+La comparativa anterior es cualitativa: no se dispone de cifras homogeneas de MTEB, VN-MTEB o BEIR en la informacion proporcionada, por lo que no se pueden contrastar numericamente con este benchmark.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no se puede descargar ni usar para generar embeddings; es un conjunto de resultados y codigo de evaluacion.
-- Ejecucion en curso: tres modelos (octen-0.6b, octen-4b, octen-8b) aun no tienen resultados; las conclusiones pueden cambiar.
-- Mezcla de ejecuciones: algunas puntuaciones de Zalo Legal y conjuntos traducidos provienen de la run 1 y el resto de la run 2, lo que puede introducir inconsistencias menores.
-- Sin reranker: los resultados reflejan recuperacion de primera fase; el rendimiento en produccion con reranking puede diferir.
-- Conjuntos traducidos: los cuatro conjuntos traducidos automaticamente pueden no reflejar la distribucion real del vietnamita y penalizan a algunos modelos (bge-m3 obtiene 45,2 frente a 54,2 de qwen3-8b).
-- Cobertura limitada a vietnamita e ingles: no extrapolable a otros idiomas.
-- Fecha de creacion futura (2026-12-03): conviene verificar la vigencia de los datos antes de citarlos.
-- Uso comercial: la licencia Apache 2.0 cubre el repositorio, pero cada modelo evaluado tiene su propia licencia, que debe revisarse por separado.
+- El repositorio es un benchmark, no un modelo desplegable: no genera texto, no hace tool calling ni razonamiento; solo agrega y publica resultados de terceros.
+- La evaluacion se centra en vietnamita e ingles; los resultados no son extrapolables a otros idiomas.
+- Cuatro de los trece datasets son traducciones automaticas (VN-MTEB SciFact, NFCorpus, ArguAna, FiQA), lo que introduce sesgo de traduccion frente a los nueve conjuntos humanos.
+- Los resultados de rerankers se calculan sobre una muestra de hasta 300 consultas por dataset (3 370 consultas en 13 datasets) y top-50 candidatos, y el propio autor advierte que no son comparables con el leaderboard completo de embeddings.
+- Los modelos marcados con † tienen aproximadamente ±0,5 nDCG@10 de ruido de ranking; diferencias menores deben tratarse como empates.
+- La memoria NVFP4 se midio en una NVIDIA GB10 con kernels FP4 nativos, no en la misma maquina que el resto de modelos, por lo que las cifras de memoria no son directamente comparables.
+- El throughput se midio en una RTX 4090 con batch 32 y ventana de 512 tokens; otros entornos y longitudes de contexto daran cifras distintas.
+- La fecha de actualizacion indicada en la model card (2026-12-06) es posterior a la fecha de creacion del repo (2026-12-03); conviene verificar la vigencia de los datos antes de citarlos.
+- El repo tiene 0 descargas y 1 like en el momento de la consulta, por lo que su adopcion y validacion externa son limitadas.
+- Licencia Apache 2.0 permite uso comercial del contenido del repositorio, pero cada modelo evaluado tiene su propia licencia que debe revisarse por separado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/quocbao747/embedding-model-benchmark
-- bge-m3: https://huggingface.co/BAAI/bge-m3
-- Qwen3-Embedding-8B: https://huggingface.co/Qwen/Qwen3-Embedding-8B
-- Qwen3-Embedding-4B: https://huggingface.co/Qwen/Qwen3-Embedding-4B
-- Qwen3-Embedding-0.6B: https://huggingface.co/Qwen/Qwen3-Embedding-0.6B
-- OpenEmbed-2B: https://huggingface.co/UCSC-VLAA/OpenEmbed-2B
-- OpenEmbed-0.8B: https://huggingface.co/UCSC-VLAA/OpenEmbed-0.8B
-- Skill-Venus-Embedding-0.6B: https://huggingface.co/inclusionAI/Skill-Venus-Embedding-0.6B
-- embeddinggemma-300m: https://huggingface.co/google/embeddinggemma-300m
-- granite-embedding-97m-multilingual-r2: https://huggingface.co/ibm-granite/granite-embedding-97m-multilingual-r2
-- Mistral-Multimodal-Embed-1B: https://huggingface.co/mistralai/Mistral-Multimodal-Embed-1B
-- paraphrase-multilingual-MiniLM-L12-v2: https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
-- Dataset Zalo AI Legal: https://huggingface.co/datasets/GreenNode/zalo-ai-legal-text-retrieval-vn
-- Dataset TVPL-Retrieval-VN: https://huggingface.co/datasets/GreenNode/TVPL-Retrieval-VN
-- Dataset Table-Markdown-Retrieval-VN: https://huggingface.co/datasets/GreenNode/GreenNode-Table-Markdown-Retrieval-VN
-- Dataset WebFAQRetrieval: https://huggingface.co/datasets/mteb/WebFAQRetrieval
-- Dataset UIT-ViQuAD2.0: https://huggingface.co/datasets/taidng/UIT-ViQuAD2.0
-- Dataset MLQARetrieval: https://huggingface.co/datasets/mteb/MLQARetrieval
-- Dataset XQuADRetrieval: https://huggingface.co/datasets/mteb/XQuADRetrieval
-- Dataset belebele: https://huggingface.co/datasets/mteb/belebele
-- Dataset publichealth-qa: https://huggingface.co/datasets/xhluca/publichealth-qa
-- Dataset scifact-vn: https://huggingface.co/datasets/GreenNode/scifact-vn
-- Dataset nfcorpus-vn: https://huggingface.co/datasets/GreenNode/nfcorpus-vn
-- Dataset arguana-vn: https://huggingface.co/datasets/GreenNode/arguana-vn
-- Dataset fiqa-vn: https://huggingface.co/datasets/GreenNode/fiqa-vn
+- Repositorio en Hugging Face: https://huggingface.co/quocbao747/embedding-model-benchmark
+- Explorador interactivo: https://huggingface.co/spaces/quocbao747/embedding-model-benchmark
+- Resultados completos de embeddings: https://huggingface.co/quocbao747/embedding-model-benchmark/blob/main/results/embedding.md
+- Resultados completos de rerankers: https://huggingface.co/quocbao747/embedding-model-benchmark/blob/main/results/rerankers.md
+- Metodologia: https://huggingface.co/quocbao747/embedding-model-benchmark/blob/main/docs/methodology.md
+- Modelo nemotron35-8b: https://huggingface.co/nvidia/Nemotron-3.5-Embed-8B-BF16
+- Modelo nemotron3-8b: https://huggingface.co/nvidia/Nemotron-3-Embed-8B-BF16
+- Modelo nemotron35-8b-nvfp4: https://huggingface.co/nvidia/Nemotron-3.5-Embed-8B-NVFP4
+- Modelo bge-m3: https://huggingface.co/BAAI/bge-m3
+- Modelo aiteamvn-vn-v2: https://huggingface.co/AITeamVN/Vietnamese_Embedding_v2
+- Modelo granite-311m-multi-r2: https://huggingface.co/ibm-granite/granite-embedding-311m-multilingual-r2
+- API gemini-embedding-2: https://openrouter.ai/google/gemini-embedding-2
+- API pplx-embed-v2-context-0.6b: https://openrouter.ai/perplexity/pplx-embed-v2-context-0.6b

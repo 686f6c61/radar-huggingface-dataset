@@ -2,110 +2,95 @@
 
 ## Resumen
 
-Este paquete es una conversión cuantizada del modelo Qwen4-35B-A3B en su variante "abliterated" (alineamiento de seguridad reducido) publicada por el usuario johnlockejrr. El modelo base es orcarouter/Qwen4-35B-A3B-abliterated, sobre el que se ha integrado el adaptador Multilingual Fix v3.1 de LPFchan en la capa de salida (lm_head) para reducir fugas de caracteres chinos y errores de mezcla de alfabetos en más de 60 idiomas.
+`johnlockejrr/orcarouter-Qwen4-35B-A3B-abliterated-MLfix-v3.1-Basalt` es un empaquetado cuantizado y autocontenido del modelo MoE Qwen4-35B-A3B en su variante "abliterated" (alineamiento de seguridad reducido), al que se ha fusionado la LoRA `LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA` v3.1 sobre la cabeza de salida (`lm_head.weight`). Lo publica el usuario `johnlockejrr` y está pensado para ejecutarse con Basalt, un motor de inferencia local para GPU NVIDIA Blackwell (sm_120) con API compatible con OpenAI y Anthropic.
 
-Arquitectónicamente es un transformer de tipo mezcla de expertos (MoE) con 35.000 millones de parámetros totales y 3.000 millones activos por token, con capacidades de visión y texto (pipeline image-text-to-text). Soporta una ventana de contexto de hasta 1.048.576 tokens y está empaquetado en un único fichero del motor de inferencia Basalt, diseñado para GPUs NVIDIA Blackwell (sm_120) con API compatible con OpenAI y Anthropic.
+El paquete integra en un único archivo de 34,4 GB (32,0 GiB) los pesos cuantizados, el tokenizador, el protocolo de chat `qwen4`, la torre de visión y dos drafters de decodificación especulativa (el MTP propio del modelo y DFlash 2 de RadixArk). La cuantización es heterogénea: expertos en NVFP4, tabla n-gram en IQ4_NL, proyecciones densas en int8, cabeza de salida en int8 y filas de hiperconexión en FP8. Declara una ventana de contexto de hasta 1.048.576 tokens y soporte de imagen y vídeo.
 
-Su relevancia actual radica en tres factores: la cuantización NVFP4 de los expertos que permite ejecutarlo en una sola tarjeta Blackwell de 32 GB, la inclusión de dos drafters de decodificación especulativa (MTP propio y DFlash 2 de RadixArk) que aceleran la generación sin alterar la salida, y la corrección multilingüe integrada que mitiga uno de los problemas conocidos de la familia Qwen en idiomas no chinos.
+Su relevancia radica en que permite desplegar un MoE de 35B con visión y contexto de un millón de tokens en una sola tarjeta Blackwell de 32 GB, o incluso de 16 GB manteniendo en RAM del sistema los expertos que no caben, con hasta 64 peticiones concurrentes. La fusión multilingüe v3.1 corrige fugas de chino simplificado y mezclas de alfabetos en más de 60 idiomas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) con torre de visión; decodificación especulativa con MTP y DFlash 2 |
-| Parámetros totales | 35.000 millones (35B) |
-| Parámetros activos | 3.000 millones (3B) |
-| Longitud de contexto | Hasta 1.048.576 tokens (por defecto 8.192; configurable con `--max-context`) |
-| Tipos de cuantización | Expertos NVFP4; proyecciones densas int8; cabeza de salida int8; hiperconexiones FP8; tabla n-gram IQ4_NL; drafter Q8_0 |
-| Idiomas soportados | en, zh, ko, ja, de, fr, es, pt, it, nl, pl, ru, uk, el, ar, he, th, vi (18 declarados; el adaptador multilingüe cubre más de 60) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `.basalt` (fichero único autocontenido, 34,4 GB / 32,0 GiB) |
+| Arquitectura | Transformer MoE (mezcla de expertos) con torre de visión y drafters de decodificación especulativa |
+| Parametros totales | 35B (según nombre del modelo; desglose exacto no disponible) |
+| Parametros activos | 3B (según nombre del modelo, sufijo A3B) |
+| Longitud de contexto | Hasta 1.048.576 tokens (`--max-context`, por defecto 8.192) |
+| Tipos de cuantizacion | NVFP4 (expertos), IQ4_NL (tabla n-gram), int8 (proyecciones densas y cabeza de salida), FP8 (filas de hiperconexión), Q8_0 (proyecciones del drafter DFlash 2) |
+| Idiomas soportados | en, zh, ko, ja, de, fr, es, pt, it, nl, pl, ru, uk, el, ar, he, th, vi (18 declarados; la LoRA multilingüe actúa sobre 60+) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | `.basalt` (archivo único autocontenido de 34,4 GB / 32,0 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 35.000 millones de parámetros totales y 3.000 millones activos, lo que permite un cómputo por token relativamente bajo a cambio de un footprint de memoria elevado. Incluye una torre de visión que procesa imágenes de hasta 16.384 tokens fusionados y vídeo de hasta 12.288 tokens por defecto (ampliable a 262.144). El proceso de "abliteration" del modelo fuente proyecta fuera del espacio residual un subespacio de rechazo tridimensional, reduciendo sustancialmente el alineamiento de seguridad original.
+Se trata de un modelo de arquitectura MoE derivado de Qwen4-35B-A3B, con 35B parámetros totales y 3B activos por token. Incluye torre de visión para entrada de imagen y vídeo, y una cabeza de salida (`lm_head.weight`) que ha sido reescrita al fusionar la LoRA multilingüe. El paquete incorpora además dos mecanismos de decodificación especulativa: el drafter MTP propio del modelo y el drafter DFlash 2 de RadixArk (`RadixArk/Qwen4-35B-A3B-Dflash2`, Apache-2.0, 0,8 GB en BF16 originalmente, almacenado aquí con proyecciones Q8_0), que redacta bloques de 7 tokens por pasada a partir de las capas 19, 23, 27, 31 y 35 del modelo objetivo. Los tokens redactados se verifican, de modo que la salida codiciosa es idéntica bit a bit con o sin drafting.
 
-Sobre esa base, el autor aplicó el adaptador Multilingual Fix v3.1 (LoRA de rango 37, alpha 37, escala 1.0) exclusivamente sobre `lm_head.weight`, fusionándolo en el shard `model-00032-of-00033.safetensors`. El adaptador es un ajuste sin entrenamiento adicional del modelo completo cuyo objetivo es amortiguar las fugas de hanzi simplificado, las mezclas de alfabetos y las apariciones injustificadas de palabras en inglés en idiomas no ingleses. La conversión final a formato Basalt sigue la receta Qwen4 en cuatro pasos: expertos NVFP4 sin estadísticas de experto, proyecciones densas en int8, cabeza de salida int8 con hiperconexiones FP8, y empaquetado en una sola copia. El paquete integra además el drafter DFlash 2 de RadixArk (0,8 GB en BF16, almacenado con proyecciones Q8_0), que propone bloques de 7 tokens por pasada a partir de las capas 19, 23, 27, 31 y 35 del modelo objetivo.
+El proceso de construcción parte del BF16 local `orcarouter/Qwen4-35B-A3B-abliterated`, al que se fusiona la LoRA `LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA` v3.1 (rango 37, alpha 37, escala 1,0, objetivo `lm_head` únicamente) mediante `merge_lora_lmhead.py`, reescribiendo solo el shard que contiene `lm_head.weight`. Después se convierte con la receta Basalt para Qwen4-35B-A3B: expertos NVFP4 sin `--expert-stats`, `--dense-i8 only`, `--head-i8 --hc-fp8` con el drafter DFlash 2 y `--one-copy`. Basalt no carga adaptadores PEFT en tiempo de ejecución, por lo que la corrección queda horneada en el paquete. No se dispone de datos sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO en el modelo base.
+
+La LoRA multilingüe es un adaptador de rango 37 entrenado sin reentrenamiento completo ("training-free" en el sentido de no modificar el resto de pesos) que amortigua fugas de chino simplificado (Hanzi), mezclas entre alfabetos y apariciones injustificadas de palabras en inglés en más de 60 idiomas, preservando inglés, código, chino simplificado y préstamos intencionales. La versión 3.1 refuerza la supresión de inglés en ruso, ucraniano, búlgaro, kazajo y griego, elimina caracteres arcaicos de eslavo eclesiástico del detector cirílico y bloquea tokens de glifo roto `U+FFFD`.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-turno con contexto de hasta 1.048.576 tokens.
-- Procesamiento de imagen y texto (image-text-to-text): descripción de imágenes, respuesta a preguntas visuales y análisis de contenido gráfico.
-- Procesamiento de vídeo con ventana de tokens configurable (12.288 por defecto, hasta 262.144).
-- Capacidades multilingües en 18 idiomas declarados, con corrección específica de fugas de hanzi y mezclas de alfabeto en más de 60 lenguas.
-- Decodificación especulativa integrada: drafter MTP propio y DFlash 2, con verificación de tokens que garantiza salida bit a bit idéntica a la decodificación sin drafting en modo greedy.
-- Modo de cuantización de caché KV en int8 (`--kv int8`) para reducir el consumo de memoria del contexto.
-- Compatibilidad con las API de OpenAI y Anthropic a través del motor Basalt, lo que facilita la integración en herramientas existentes.
-- Hasta 64 peticiones concurrentes por tarjeta según el motor Basalt.
+- Generación de texto multilingüe en 18 idiomas declarados, con corrección específica de fugas de escritura y mezclas de alfabetos en más de 60 idiomas.
+- Razonamiento y matemáticas (capacidades esperables en la familia Qwen4; no hay benchmarks publicados en la información disponible).
+- Generación de código y soporte de protocolo de chat `qwen4`.
+- Visión y vídeo: pipeline `image-text-to-text`, con hasta 16.384 tokens fusionados por imagen y 12.288 tokens de vídeo por defecto (`--video-max-tokens` hasta 262.144).
+- Decodificación especulativa integrada con dos drafters (MTP y DFlash 2), con verificación que garantiza salida idéntica a la decodificación sin drafting en modo codicioso.
+- Contexto largo de hasta 1.048.576 tokens, con caché KV opcional en int8 (`--kv int8`).
+- Servidor con API compatible con OpenAI y Anthropic y hasta 64 peticiones concurrentes.
+- Modo "abliterated": el alineamiento de seguridad está sustancialmente reducido, por lo que el modelo acepta peticiones que el Qwen4-35B-A3B original rechazaría.
+- Soporte de tool calling y agentes: no disponible de forma explícita en la información proporcionada.
 
 ## Casos de uso
 
-- Investigación de mecanismos de rechazo y red-teaming: el modelo, al tener el alineamiento de seguridad reducido mediante abliteration, sirve para estudiar qué peticiones acepta o rechaza un modelo alineado frente a uno no alineado, y para analizar los patrones de refusal en entornos controlados de laboratorio.
-- Atención al cliente multilingüe: con 18 idiomas declarados y el fix multilingüe integrado, puede gestionar conversaciones multi-turno en ruso, árabe, tailandés o griego sin las fugas de caracteres chinos típicas de la familia Qwen, manteniendo contexto largo gracias a la ventana de hasta 1M tokens.
-- Análisis de documentos e imágenes en pipelines de extracción: la torre de visión permite procesar capturas, diagramas o formularios escaneados junto a texto, útil en digitalización de archivos o verificación documental.
-- Procesamiento de vídeo para moderación o resumen: con `--video-max-tokens` ampliable a 262.144, puede analizar secuencias largas y generar descripciones o resúmenes de contenido audiovisual.
-- Despliegue local en estación de trabajo con GPU Blackwell: al caber en una tarjeta de 32 GB (o en una de 16 GB manteniendo expertos en RAM del sistema), permite prototipar asistentes privados sin depender de la nube.
-- Generación asistida en entornos de investigación lingüística: el adaptador multilingüe, con métricas de reducción de fugas (de 69 a 4 palabras inglesas sueltas en cirílico; de 48/271 a 0/269 grupos de hanzi en 24 grupos asiáticos), lo hace adecuado para experimentos de calidad lingüística comparada.
-- Servicio de inferencia compatible con OpenAI/Anthropic: al exponer una API estándar, puede sustituir a proveedores cloud en aplicaciones existentes sin reescribir el cliente, con hasta 64 peticiones concurrentes.
+- Investigación de mecanismos de rechazo y red-teaming: el modelo está diseñado explícitamente para estudiar por qué un LLM rechaza ciertas peticiones y cómo se comporta sin alineamiento, gracias a que la variante abliterated elimina buena parte de las capas de negativa.
+- Atención al cliente multilingüe en producción: con 18 idiomas declarados y la corrección v3.1 de fugas de Hanzi y mezclas de alfabetos, puede gestionar conversaciones multi-turno en español, alemán, árabe, tailandés o vietnamita sin degradación por contaminación de escritura.
+- Análisis de documentos largos: la ventana de hasta 1.048.576 tokens permite procesar contratos, expedientes o bases de código completas en una sola pasada, con caché KV en int8 para reducir memoria.
+- Procesamiento de imagen y vídeo: el pipeline `image-text-to-text` con hasta 16.384 tokens fusionados por imagen y 12.288 por vídeo sirve para descripción de contenido, extracción de información de capturas o revisión de material audiovisual.
+- Despliegue local en estación de trabajo: en una tarjeta Blackwell de 32 GB caben todos los expertos; en una de 16 GB los expertos que no caben permanecen en RAM del sistema, lo que permite servir el modelo en equipos de gama alta consumer.
+- Servicio de inferencia compatible con OpenAI/Anthropic: al exponer una API compatible, puede sustituir a un endpoint en la nube en pipelines internos que ya usen esos SDK, con hasta 64 peticiones concurrentes.
+- Generación de código asistida en entornos aislados: el modelo conserva el soporte de código del Qwen4 base y puede ejecutarse sin conexión en una máquina local con Basalt.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados en la información disponible corresponden al adaptador Multilingual Fix, medidos por su autora sobre `Qwen4-35B-A3B-UD-IQ3_S` en llama.cpp, no sobre el paquete Basalt ni sobre el modelo abliterated en BF16. Se incluyen como referencia del efecto del adaptador, no como rendimiento de este fichero.
-
-| Medida | Stock UD-IQ3_S | + Multilingual Fix |
-|---|---:|---:|
-| Fugas de inglés en alemán / 1.000 palabras (v3.0) | 1,79 | 0,64 |
-| Otras fugas de inglés en latín UE (v3.0) | 5/13 | 0/14 |
-| Palabras inglesas sueltas en cirílico (v3.1) | 69 | 4 |
-| Empalmes de alfabetos mixtos (v3.1 cirílico/griego) | 6 | 1 |
-| Términos ingleses justificados en prompts difíciles DE/FR | — | 38/38 |
-| Fugas de hanzi en tailandés, tradicional TW, coreano, japonés y griego | altas | 0 en esos held-outs |
-| Todos los 24 grupos asiáticos · hanzi | 48/271 | 0/269 |
-| MMLU (300) | 79,0 % | 78,7 % |
-| GSM8K (150) | 98,0 % | 97,3 % |
-| MMLU-Pro (250) | 82,4 % | 84,8 % |
-| Cambio de perplejidad en inglés/código (v3.1) | — | +0,75 % |
-
-No se han publicado resultados de benchmarks del paquete Basalt completo ni del modelo abliterated en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona "paired runs" del autor del adaptador sobre `Qwen4-35B-A3B-UD-IQ3_S` en llama.cpp, pero los números concretos no aparecen en el texto proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 32 GB para cargar todos los expertos en una sola tarjeta Blackwell; en tarjetas de 16 GB los expertos que no caben se mantienen en RAM del sistema (con la consiguiente penalización de latencia).
-- GPU recomendadas: NVIDIA Blackwell (sm_120), es decir, RTX 50xx, RTX PRO Blackwell o B200. El motor Basalt está diseñado específicamente para esta arquitectura.
-- Cabe en GPU de consumo: sí, en tarjetas Blackwell de 16 GB o 32 GB; no está soportado en arquitecturas anteriores (no se menciona compatibilidad con Ampere o Ada).
-- Opciones de despliegue: motor Basalt 0.7.0 o superior, con API compatible con OpenAI y Anthropic. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato `.basalt`.
-- Concurrencia: hasta 64 peticiones simultáneas por tarjeta según el motor.
-- Latencia y throughput: no disponibles. La decodificación especulativa (DFlash 2 por defecto en una tarjeta, MTP en multi-tarjeta) está pensada para acelerar la generación, pero no se publican cifras de tokens por segundo.
+- VRAM estimada: 32 GB para cargar todos los expertos en una sola tarjeta Blackwell; en tarjetas de 16 GB los expertos que no caben se mantienen en RAM del sistema.
+- GPU recomendadas: NVIDIA Blackwell (sm_120) de 32 GB (por ejemplo, RTX 5090) para carga completa; Blackwell de 16 GB con descarga parcial de expertos a RAM.
+- Compatibilidad consumer: sí, en GPU Blackwell; no se indica soporte para generaciones anteriores (Ampere, Ada) ni para GPU no NVIDIA.
+- Opciones de despliegue: Basalt 0.7.0 o superior, con API compatible con OpenAI y Anthropic; no se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato `.basalt`.
+- Latencia y throughput: no disponibles. Se conoce el mecanismo de aceleración (drafting con DFlash 2, bloques de 7 tokens por pasada, o MTP en modo multi-tarjeta) y el límite de concurrencia de 64 peticiones, pero no cifras medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato / despliegue | Notas |
 |---|---|---|---|---|---|
-| Este paquete (Basalt) | 35B totales / 3B activos | 1.048.576 | Apache 2.0 | Fichero `.basalt`, motor Basalt | Cuantización NVFP4, visión, abliterated, fix multilingüe |
-| orcarouter/Qwen4-35B-A3B-abliterated | 35B totales / 3B activos | no disponible | no disponible | Hugging Face | Modelo base en BF16, sin fix multilingüe ni cuantización |
-| Qwen/Qwen4-35B-A3B | 35B totales / 3B activos | no disponible | no disponible | Hugging Face | Modelo original con alineamiento de seguridad completo |
-| LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA | Adaptador LoRA (rango 37) | no aplica | no disponible | Hugging Face | Solo adaptador; requiere fusión con el modelo base |
+| Este paquete (`orcarouter-Qwen4-35B-A3B-abliterated-MLfix-v3.1-Basalt`) | 35B totales / 3B activos | Hasta 1.048.576 | Apache-2.0 | `.basalt`, Basalt 0.7.0+ en Blackwell | Abliterated + LoRA multilingüe v3.1 fusionada, visión y vídeo, dos drafters |
+| `orcarouter/Qwen4-35B-A3B-abliterated` | 35B / 3B | No disponible | No disponible | BF16 safetensors (origen del paquete) | Modelo base sin la corrección multilingüe |
+| `Qwen4-35B-A3B` (original) | 35B / 3B | No disponible | No disponible | No disponible | Con alineamiento de seguridad completo; rechaza peticiones que la variante abliterated acepta |
+| `RadixArk/Qwen4-35B-A3B-Dflash2` | Drafter (0,8 GB BF16) | No aplica | Apache-2.0 | BF16 / Q8_0 en este paquete | No es un modelo completo, sino el drafter de decodificación especulativa incluido |
 
-No se dispone de datos de benchmarks comparativos entre estos modelos en la información proporcionada.
+No se dispone de datos de rendimiento comparado entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Alineamiento de seguridad sustancialmente reducido: el modelo aceptará muchas peticiones que el Qwen4-35B-A3B original rechazaría. Está pensado para investigación, red-teaming y estudio de mecanismos de rechazo, no para despliegue directo sin capas de seguridad adicionales.
-- Riesgo de alucinación: no se han publicado evaluaciones específicas de fidelidad factual para este paquete; como todo modelo generativo, puede producir información incorrecta con aparente seguridad.
-- Dependencia de hardware: el formato `.basalt` y el motor Basalt solo funcionan en GPUs NVIDIA Blackwell (sm_120). No es portable a otras arquitecturas ni a otros motores de inferencia sin reconversión.
-- En tarjetas de 16 GB, la parte de expertos que no cabe en VRAM se aloja en RAM del sistema, lo que degrada la latencia de forma significativa.
-- El fix multilingüe se aplicó solo sobre `lm_head.weight`; no corrige problemas de razonamiento o conocimiento en esos idiomas, únicamente las fugas de script y las apariciones injustificadas de inglés.
-- Los benchmarks del adaptador se midieron sobre una cuantización distinta (UD-IQ3_S en llama.cpp) y no sobre este paquete, por lo que no son trasladables directamente.
-- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre el contenido generado recae en el usuario; los autores declinan responsabilidad sobre las salidas.
-- El modelo declara 18 idiomas, pero la calidad fuera de inglés, chino y los principales idiomas europeos y asiáticos no está cuantificada en la información disponible.
+- El modelo base abliterated tiene el alineamiento de seguridad sustancialmente reducido: cumplirá muchas peticiones que el Qwen4-35B-A3B original rechazaría. Está declarado para investigación, red-team y estudio de mecanismos de rechazo; cualquier despliegue requiere capas de seguridad propias.
+- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad ni benchmarks que permitan cuantificarlo.
+- La corrección multilingüe se aplica solo sobre `lm_head.weight`; no corrige posibles problemas de representación interna en capas intermedias.
+- El formato `.basalt` y el motor Basalt son específicos: no hay conversión documentada a GGUF, safetensors ni otros formatos en la información disponible, lo que limita la portabilidad fuera de GPU Blackwell.
+- La licencia Apache-2.0 permite uso comercial, pero el autor declara explícitamente que el usuario es responsable del uso y de las salidas generadas, y recomienda añadir capas de seguridad antes de desplegar.
+- Los parámetros de muestreo por defecto del checkpoint son temperatura 1,0, top-p 0,95 y top-k 20; usarlos sin ajuste en producción puede aumentar la variabilidad de las respuestas.
+- No hay datos sobre sesgos conocidos, número de tokens de entrenamiento ni composición del dataset del modelo base.
+- El tamaño del repositorio (34,4 GB) y la dependencia de Basalt 0.7.0 o superior implican requisitos de almacenamiento y de versión de software que deben verificarse antes de integrar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/johnlockejrr/orcarouter-Qwen4-35B-A3B-abliterated-MLfix-v3.1-Basalt
-- Modelo base abliterated: https://huggingface.co/orcarouter/Qwen4-35B-A3B-abliterated
-- Modelo original Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Adaptador Multilingual Fix LoRA: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
-- Artículo y demos del adaptador: https://lost.plus/qwen4-lora?lang=en
+- Modelo base: https://huggingface.co/orcarouter/Qwen4-35B-A3B-abliterated
+- LoRA multilingüe: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
+- Artículo del adaptador multilingüe: https://lost.plus/qwen4-lora?lang=en
 - Drafter DFlash 2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
 - Motor Basalt: https://github.com/jesdga95/basalt
-- Discusión del adaptador (créditos): https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA/discussions/4
+- Apoyo al autor (Ko-fi): https://ko-fi.com/johnlockejrr

@@ -2,94 +2,90 @@
 
 ## Resumen
 
-Sulphur 2 distilled GGUF es una redistribución cuantizada en formato GGUF (Q4_K_M) del transformer de difusión destilado de SulphurAI/Sulphur-2-base, un modelo de generación de vídeo (y vídeo con audio) construido sobre la familia LTX-2/LTX-2.3 de Lightricks. El paquete lo publica el usuario Ziyaad30 y no constituye una release oficial ni de SulphurAI ni de Lightricks: se trata de una conversión de pesos con componentes auxiliares de texto y audio en BF16, el VAE de vídeo completo de LTX y un flujo de trabajo validado para la API de ComfyUI.
+Sulphur 2 Distilled GGUF es un repositorio que reúne, en un único paquete, los componentes cuantizados necesarios para ejecutar el modelo de generación de vídeo LTX-2.3 Distilled con el LoRA experimental Sulphur. Lo publica el usuario Ziyaad30 y no es una versión oficial de Lightricks ni de SulphurAI, sino una colección ensamblada a partir de repositorios de terceros (QuantStack, Unsloth y woctordho) para facilitar la descarga y la puesta en marcha.
 
-El objetivo declarado del paquete es habilitar la inferencia en GPUs NVIDIA antiguas que carecen de tensor cores nativos para NVFP4, en particular la arquitectura Turing. Según la model card, en una RTX 2080 Ti modificada a 22 GB resultó 2,68 veces más rápido y consumió 3,65 GiB menos de VRAM en pico que el checkpoint NVFP4 de Sulphur en el mismo flujo de trabajo controlado. El repositorio ocupa 22,1 GB y el GGUF principal pesa 14,2 GiB.
+El componente principal es un diffusion transformer LTX-2.3 en formato GGUF Q4_K_M, acompañado de un codificador de texto Gemma 3 12B instruction-tuned en Q3_K_M, conectores de embeddings, VAEs de vídeo y audio, y un adaptador LoRA opcional. El pipeline declarado es text-to-video, con soporte también para image-to-video y generación de audio-vídeo conjunto.
 
-La relevancia actual es práctica: permite ejecutar un modelo de vídeo-audio de la familia LTX-2.3 en hardware de consumo de gama alta con 22 GB de VRAM, algo que las versiones en precisión completa o en NVFP4 no permiten en esas GPUs. La licencia es la LTX-2 Community License Agreement, con la etiqueta adicional not-for-all-audiences.
+Su relevancia actual reside en que permite desplegar un modelo de vídeo con audio en hardware de consumo mediante cuantización GGUF, algo poco habitual en esta categoría, aunque el repositorio ocupa 50,6 GB y el autor no publica requisitos de memoria verificados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusión destilado (familia LTX-2.3), con componentes auxiliares de texto y audio |
-| Parametros totales | 21.005.004.544 (metadatos del Hub) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (GGUF) para el transformer de difusión; componentes de texto y audio en BF16; VAE de vídeo completo |
-| Idiomas soportados | no disponible |
-| Licencia | LTX-2 Community License Agreement (license: other) |
-| Formato de pesos | GGUF (sulphur-2-distilled-Q4_K_M.gguf, 14,2 GiB) más componentes BF16 y VAE |
+| Arquitectura | Diffusion transformer (LTX-2.3) con VAE de vídeo y audio, más codificador de texto Gemma 3 12B |
+| Parametros totales | No disponible (el autor no verifica el recuento; los nombres de fichero sugieren 22B para el transformer, dato no confirmado) |
+| Parametros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF Q4_K_M (transformer) y Q3_K_M (text encoder); resto de componentes en safetensors sin cuantizar |
+| Idiomas soportados | No disponible |
+| Licencia | ltx-2-community-license-agreement |
+| Formato de pesos | GGUF (transformer y text encoder), safetensors (conectores, VAEs y LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de difusión destilado perteneciente a la familia LTX-2/LTX-2.3 de Lightricks, orientado a generación de vídeo a partir de texto, imagen o texto más audio. La variante aquí publicada es una destilación, lo que reduce el número de pasos de muestreo necesarios respecto al modelo no destilado. El paquete incluye además el VAE de vídeo de LTX completo y los componentes auxiliares de texto y audio en BF16, necesarios para el pipeline de generación.
+El repositorio no contiene un modelo único, sino seis componentes que deben cargarse de forma coordinada: el diffusion transformer LTX-2.3 distilled cuantizado a Q4_K_M, el codificador de texto Gemma 3 12B instruction-tuned en Q3_K_M, los conectores de embeddings que enlazan la condición de texto con el transformer, los VAEs de vídeo y audio que decodifican los latentes generados, y un adaptador LoRA experimental de rango 1024 con factor de fuerza 0,9.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. La model card únicamente describe la conversión a GGUF Q4_K_M y su empaquetado con un flujo de trabajo de ComfyUI validado, sin detallar el proceso de entrenamiento del modelo base. Tampoco se documentan innovaciones técnicas específicas más allá de la propia destilación y del soporte de audio y vídeo conjunto implícito en la etiqueta text-to-audio-video.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF, DPO o destilación específicas más allá de la denominación "distilled" del modelo base. Tampoco se documentan innovaciones técnicas del pipeline de difusión ni detalles del mecanismo de atención. El LoRA es opcional, se carga por separado del GGUF base y su intensidad puede ajustarse en tiempo de ejecución.
 
 ## Capacidades
 
-- Generación de vídeo a partir de texto (text-to-video).
-- Generación de vídeo a partir de imagen (image-to-video).
-- Generación conjunta de vídeo y audio a partir de texto (text-to-audio-video).
-- Integración con ComfyUI mediante un flujo de trabajo de API validado incluido en el paquete.
-- Inferencia en GPUs Turing sin tensor cores NVFP4, gracias a la cuantización Q4_K_M.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
+- Generación de vídeo a partir de texto (text-to-video), el pipeline declarado en el repositorio.
+- Generación de vídeo a partir de imagen (image-to-video), según la model card.
+- Generación conjunta de vídeo y audio, gracias al VAE de audio incluido.
+- Aplicación opcional de un adaptador LoRA experimental (Sulphur) durante la inferencia del transformer.
+- Carga del transformer y del codificador de texto en formato GGUF, compatible con runtimes que soporten cuantización GGUF para difusión.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingüismo.
 
 ## Casos de uso
 
-- Generación de clips de vídeo en estaciones de trabajo con RTX 2080 Ti de 22 GB: el paquete está optimizado para esta GPU concreta, con una mejora medida de 2,68 veces en velocidad y 3,65 GiB menos de VRAM pico frente al checkpoint NVFP4, lo que permite iterar sobre prompts sin cambiar de hardware.
-- Creación de vídeo con audio sincronizado para prototipos de contenido: la etiqueta text-to-audio-video indica que el pipeline puede producir vídeo y audio conjuntamente, útil para maquetas de anuncios o vídeos explicativos antes de una producción final.
-- Animación de imágenes fijas en flujos de previsualización: mediante image-to-video se pueden animar storyboards o fotografías para validar una idea de guion sin recurrir a renderizado tradicional.
-- Automatización de pipelines creativos en ComfyUI: el flujo de trabajo de API incluido permite encadenar la generación con otros nodos (postprocesado, upscaling, composición) y lanzarlo por lotes desde scripts.
-- Investigación sobre cuantización de modelos de difusión: al ser una conversión Q4_K_M de un transformer de difusión de 21 000 millones de parámetros, sirve para estudiar la degradación de calidad frente a BF16 y NVFP4 en tareas de vídeo.
-- Despliegue en entornos con restricciones de VRAM: con 14,2 GiB de pesos en Q4_K_M más los componentes BF16 y el VAE, el paquete encaja en GPUs de 22 GB donde las versiones completas no caben, lo que facilita pruebas locales sin clúster.
+- Generación de clips de vídeo para prototipado creativo: el modelo puede producir vídeos cortos a partir de prompts de texto en un entorno local, útil para equipos que quieren explorar ideas sin depender de servicios en la nube.
+- Vídeo con audio sincronizado: al incluir un VAE de audio, permite generar clips con pista sonora asociada, adecuado para demos, animáticas o contenido para redes sociales.
+- Animación de imágenes fijas: el soporte image-to-video permite dar movimiento a ilustraciones o fotografías, un caso habitual en marketing y previsualización de producto.
+- Experimentación con adaptadores LoRA: investigadores pueden aplicar el LoRA Sulphur con distinta intensidad para estudiar el efecto de la adaptación sobre el estilo o la calidad del vídeo generado.
+- Evaluación de cuantización en modelos de difusión: el repositorio sirve para comparar el impacto de Q4_K_M en el transformer y Q3_K_M en el codificador de texto frente a los pesos originales en safetensors.
+- Integración en pipelines de creación de contenido: al estar todos los componentes en un mismo repositorio, facilita la automatización de descargas y el despliegue en entornos con runtimes compatibles con GGUF.
+- Investigación académica sobre generación de vídeo: permite reproducir experimentos con LTX-2.3 en hardware más modesto que el requerido por los pesos sin cuantizar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo aporta una comparación de eficiencia frente al checkpoint NVFP4 de Sulphur en el mismo flujo de trabajo:
-
-| Metrica | Resultado declarado |
-|---|---|
-| Aceleracion frente a NVFP4 (RTX 2080 Ti 22 GB) | 2,68x mas rapido |
-| Reduccion de VRAM pico frente a NVFP4 | 3,65 GiB menos |
-
-No se aportan métricas de calidad (FVD, CLIP score, etc.) ni comparaciones con otros modelos de vídeo.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el GGUF principal ocupa 14,2 GiB; sumando componentes BF16 y VAE, el requisito práctico se sitúa en torno a 22 GB, que es la configuración en la que el autor validó el paquete.
-- GPU recomendadas: RTX 2080 Ti modificada a 22 GB (plataforma de referencia); en general, GPUs Turing con 22 GB o más. No se documenta comportamiento en Ampere, Ada o Hopper.
-- Cabe en GPU de consumo: sí, en el caso concreto de la RTX 2080 Ti de 22 GB; no se indica compatibilidad con GPUs de 16 GB o menos.
-- Opciones de despliegue: ComfyUI con el flujo de trabajo de API incluido; el formato GGUF sugiere compatibilidad con runners basados en llama.cpp/ggml para difusión, aunque no se detalla en la model card.
-- Latencia y throughput: no disponibles más allá de la aceleración relativa de 2,68 veces frente al checkpoint NVFP4 en la misma máquina.
+- El repositorio ocupa 50,6 GB, por lo que el almacenamiento disponible debe superar esa cifra con margen para el runtime y los ficheros temporales.
+- El autor indica explícitamente que los requisitos de memoria y las resoluciones alcanzables dependen del runtime, la implementación de cuantización, la estrategia de offloading y el hardware; no se publican cifras de VRAM.
+- No se especifican GPU recomendadas ni si el modelo cabe en tarjetas de consumo; el uso de GGUF Q4_K_M y Q3_K_M sugiere que el objetivo es reducir la huella frente a los pesos completos, pero no hay datos confirmados.
+- No se documentan opciones de despliegue concretas (vLLM, llama.cpp, Ollama, TGI u otras); la model card solo indica que se requiere un runtime compatible con carga de GGUF para difusión, conectores LTX-2.3, VAEs y aplicación opcional de LoRA.
+- No hay datos de latencia ni throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Sulphur 2 distilled GGUF Q4_K_M (este) | 21,0 B | no disponible | GGUF Q4_K_M | LTX-2 Community License | Hugging Face, 0 descargas |
-| Sulphur-2-base (NVFP4) | 21,0 B (base) | no disponible | NVFP4 | LTX-2 Community License | Referenciado en la model card |
-| SulphurAI/Sulphur-2-base (BF16) | 21,0 B | no disponible | safetensors (presumible) | LTX-2 Community License | Hugging Face |
+| Sulphur 2 Distilled GGUF | No disponible | No disponible | Sin benchmarks publicados | ltx-2-community-license-agreement | Hugging Face, 1069 descargas |
+| LTX-2.3-GGUF (QuantStack) | No disponible | No disponible | No disponible | No disponible | Hugging Face |
+| LTX-2.3-GGUF (Unsloth) | No disponible | No disponible | No disponible | No disponible | Hugging Face |
+| Sulphur-2-base (SulphurAI) | No disponible | No disponible | No disponible | No disponible | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo con otros modelos de vídeo de la misma categoría en la información proporcionada.
+La comparativa se limita a los repositorios de origen citados en la model card, ya que no se dispone de datos de rendimiento ni de especificaciones verificadas para ninguno de ellos.
 
 ## Limitaciones y advertencias
 
-- Es una redistribución no oficial: no procede de SulphurAI ni de Lightricks, por lo que no cuenta con soporte de los autores originales.
-- Etiquetado como not-for-all-audiences: puede generar contenido no apto para todos los públicos; se recomienda moderación en producción.
-- La licencia LTX-2 Community License Agreement impone condiciones específicas para uso comercial; es imprescindible revisar el texto completo antes de desplegar.
-- La cuantización Q4_K_M puede degradar la calidad visual y de audio respecto a BF16; no se aportan métricas de calidad que cuantifiquen esa pérdida.
-- Validación limitada a una única GPU (RTX 2080 Ti de 22 GB); el rendimiento en otras arquitecturas no está documentado.
-- Riesgo de alucinación visual y artefactos propios de los modelos de difusión de vídeo; no se documentan sesgos específicos.
-- No se dispone de información sobre idiomas soportados ni sobre el comportamiento del modelo con prompts en castellano.
-- Sin descargas ni likes en el momento de la consulta, lo que limita la validación comunitaria del paquete.
+- El repositorio es una colección ensamblada de forma independiente y no es una versión oficial de Lightricks, SulphurAI, Unsloth ni QuantStack.
+- Los componentes provienen de repositorios distintos y pueden estar sujetos a licencias y requisitos de redistribución diferentes; la model card recomienda consultar los repositorios originales antes de usar, redistribuir o desplegar comercialmente.
+- La licencia declarada es ltx-2-community-license-agreement, cuyos términos concretos no se detallan en la información disponible; conviene revisarla antes de cualquier uso comercial.
+- El LoRA Sulphur es experimental y opcional; su calidad y estabilidad no están documentadas.
+- No se publican requisitos de memoria, resoluciones alcanzables ni rendimiento, por lo que el despliegue en producción requiere validación propia.
+- No hay información sobre sesgos, riesgo de alucinación, idiomas soportados ni limitaciones de contexto.
+- El recuento de parámetros no está verificado por el autor y no debe inferirse el tamaño de los pesos ni la VRAM a partir de él.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Ziyaad30/sulphur-2-distilled-gguf
+- Repositorio en Hugging Face: https://huggingface.co/Ziyaad30/sulphur-2-distilled-gguf
 - Modelo base: https://huggingface.co/SulphurAI/Sulphur-2-base
-- Licencia LTX-2: https://github.com/Lightricks/LTX-2/blob/main/LICENSE
-- Repositorio LTX-2 de Lightricks: https://github.com/Lightricks/LTX-2
+- Diffusion transformer (QuantStack): https://huggingface.co/QuantStack/LTX-2.3-GGUF
+- Codificador de texto Gemma 3 (Unsloth): https://huggingface.co/unsloth/gemma-3-12b-it-GGUF
+- Componentes LTX-2.3 (Unsloth): https://huggingface.co/unsloth/LTX-2.3-GGUF
+- LoRA Sulphur (woctordho): https://huggingface.co/woctordho/ltx-lora-pruned
+- Organización Lightricks: https://huggingface.co/Lightricks
+- Organización SulphurAI: https://huggingface.co/SulphurAI

@@ -5,7 +5,7 @@
   "author": "claudeisnotgod",
   "url": "https://huggingface.co/claudeisnotgod/chinese-macbert-base-cluener2020",
   "created_at": "2026-12-16T12:31:21.000Z",
-  "updated_at": "2026-12-16T12:31:31.000Z",
+  "updated_at": "2026-12-16T12:52:01.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "token-classification",

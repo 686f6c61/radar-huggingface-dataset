@@ -2,105 +2,98 @@
 
 ## Resumen
 
-Qwen3.5-4B OpenCode Agent (Round 5) es un fine-tune QLoRA del modelo base Qwen/Qwen3.5-4B, desarrollado por el usuario jamesedit y distribuido en formato GGUF de 4 bits (Q4_K_M). El modelo está diseñado específicamente para dos tareas: actuar como agente de programación fiable con el conjunto de 8 herramientas de OpenCode (read, glob, grep, edit, write, bash, websearch, webfetch) y generar código Remotion/React/TypeScript (.tsx) de forma rápida y concisa. Es un modelo bilingüe inglés-tailandés que conserva intactas las capacidades de visión (proyector mmproj) y el bloque de decodificación especulativa MTP del modelo original.
+Qwen3.5-4B OpenCode Agent (Round 5) es un ajuste fino QLoRA bilingue (ingles y tailandes) del modelo base Qwen/Qwen3.5-4B, empaquetado en formato GGUF cuantizado en 4 bits (Q4_K_M, 2,62 GiB) por el autor jamesedit. El modelo esta disenado especificamente para actuar como agente de programacion sobre el entorno OpenCode, con soporte de 8 herramientas (read, glob, grep, edit, write, bash, websearch, webfetch), y para generar codigo Remotion/React/TypeScript (.tsx) de forma concisa y rapida.
 
-El modelo resuelve el problema de la fiabilidad en agentes de código de pequeño tamaño: el Qwen3.5-4B original tiende a desperdiciar llamadas redundantes a herramientas, no verifica sus propias ediciones y falla al generar código TSX válido. Este fine-tune corrige esos comportamientos mediante entrenamiento supervisado sobre 86 trayectorias reales de OpenCode (48 en inglés, 38 en tailandés) y 69 composiciones Remotion.
+Su relevancia actual radica en que demuestra que un modelo de 4.326 millones de parametros, cuantizado en 4 bits, puede ejecutar tareas de agente multi-turno con tool calling de forma fiable en una GPU de portatil con 6 GB de VRAM (RTX 4050 Laptop) a contextos de 8k-16k tokens. Ademas, conserva intactos el proyector de vision (mmproj, F16, 641,27 MiB) y el bloque de decodificacion especulativa MTP de 15 tensores, lo que permite decodificacion especulativa local a 58-69 tok/s.
 
-Con 4.326.350.848 parámetros totales y un empaquetado de 2,62 GiB en Q4_K_M (más 641,27 MiB del proyector de visión), está pensado para ejecutarse en portátiles con 6 GB de VRAM, como una RTX 4050 Laptop, a contextos de 8k-16k. Su relevancia radica en demostrar que un modelo de 4B puede igualar la tasa de éxito de un modelo mayor en tareas de agente estructurado, con un 60,8% menos de tokens generados.
+El modelo combina dos capacidades en un unico checkpoint de 4B: un agente de codigo OpenCode con 14/14 tareas superadas en la suite de evaluacion, y generacion de codigo TSX con una puntuacion de 0,733 (greedy) o 0,867 (Preset B) frente a 0,467 del modelo base sin ajustar.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (base Qwen3.5-4B) con proyector de visión y bloque MTP de decodificación especulativa (15 tensores, block_count=33, nextn_predict_layers=1) |
-| Parámetros totales | 4.326.350.848 |
-| Parámetros activos | no disponible |
-| Longitud de contexto | 16.384 tokens (configuración de evaluación); contexto nativo del modelo base no disponible |
-| Tipos de cuantización | Q4_K_M (GGUF de 4 bits); proyector mmproj en F16 |
-| Idiomas soportados | Inglés (en), tailandés (th) |
+| Arquitectura | Transformer con vision projector (qwen3vl_merger) y bloque MTP de decodificacion especulativa (block_count = 33, nextn_predict_layers = 1) |
+| Parametros totales | 4.326.350.848 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 16.384 tokens (configuracion de evaluacion; contexto nativo del base no disponible) |
+| Tipos de cuantizacion | Q4_K_M (GGUF, 2,62 GiB); mmproj en F16 (641,27 MiB) |
+| Idiomas soportados | Ingles (en) y tailandes (th) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); pesos base en safetensors |
+| Formato de pesos | GGUF (llama.cpp), 393 tensores incluyendo MTP |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-4B, un transformer multimodal con capacidad de procesamiento de imagen y texto (pipeline image-text-to-text). Sobre esa base se aplicó un fine-tune QLoRA con inicialización limpia de lora_B (desde cero), entrenado sobre 86 trayectorias multi-turno reales de OpenCode (48 en inglés y 38 en tailandés), 69 composiciones Remotion en formato .tsx y 4 muestras de comportamiento de agente de código. El objetivo fue doble: reforzar el uso correcto del esquema de 8 herramientas de OpenCode y mejorar la generación de código TSX conciso y válido.
+El modelo parte de Qwen/Qwen3.5-4B, un transformer multimodal (pipeline image-text-to-text) con proyector de vision qwen3vl_merger. Sobre el se aplico un ajuste fino QLoRA desde una inicializacion limpia con lora_B a cero (Round 5), entrenado con 86 trayectorias reales multi-turno de OpenCode (48 en ingles y 38 en tailandes), 69 composiciones Remotion .tsx y 4 muestras de comportamiento de agente de programacion. El checkpoint resultante se cuantizo a Q4_K_M conservando el proyector de vision en F16 y los 15 tensores mtp.* del bloque de decodificacion especulativa.
 
-La innovación técnica principal es la preservación intacta de dos componentes del modelo base: el proyector de visión (mmproj, qwen3vl_merger, en F16) y el bloque MTP de decodificación especulativa de 15 tensores. Esto permite mantener capacidades multimodales y acelerar la decodificación local (58,4-61,4 tok/s, hasta 68,7 tok/s con el preset C) sin sacrificar el rendimiento del agente. No se dispone de información sobre el número total de tokens de entrenamiento ni sobre si se aplicaron técnicas de RLHF o DPO.
+La innovacion tecnica principal es la preservacion del bloque MTP (multi-token prediction) tras la cuantizacion, que permite decodificacion especulativa local con una mejora de throughput medible (58,4 tok/s en modo greedy, 61,4 tok/s con Preset B y hasta 68,7 tok/s con Preset C en RTX 4050 Laptop 6 GB). No se dispone de datos sobre el numero total de tokens de entrenamiento del modelo base, la composicion completa del dataset ni si se aplico RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general, heredados del modelo base Qwen3.5-4B.
-- Generación de código Remotion/React/TypeScript (.tsx) con exportaciones válidas y estructura cerrada correctamente.
-- Uso fiable de las 8 herramientas de OpenCode: read, glob, grep, edit, write, bash, websearch y webfetch.
-- Lectura directa de archivos en rutas conocidas sin búsquedas glob redundantes.
-- Bucles de verificación posteriores a edición/escritura mediante read.
-- Búsqueda y obtención web con respuestas fundamentadas en el contenido real.
-- Rechazo honesto cuando archivos o símbolos no existen (anti-alucinación).
-- Capacidades de visión conservadas mediante el proyector mmproj intacto.
-- Soporte bilingüe inglés-tailandés, con respuestas en tailandés en parte de las tareas.
-- Decodificación especulativa mediante el bloque MTP de 15 tensores.
-- Soporte de tool calling / function calling estructurado.
-- Razonamiento multi-paso dentro de flujos de agente.
+- Generacion de texto y razonamiento en ingles y tailandes.
+- Generacion de codigo Remotion, React y TypeScript (.tsx) con exportaciones validas (100% en la suite de evaluacion).
+- Tool calling / function calling con 8 herramientas de OpenCode: read, glob, grep, edit, write, bash, websearch y webfetch.
+- Comportamiento de agente multi-turno con verificacion post-mutacion (lectura de verificacion tras edit/write en 3 de 4 casos).
+- Anti-alucinacion: rechazo honesto cuando archivos o simbolos no existen.
+- Busqueda web y fetch con respuestas fundamentadas en resultados.
+- Capacidades de vision (proyector mmproj F16 intacto, pipeline image-text-to-text).
+- Decodificacion especulativa mediante bloque MTP de 15 tensores.
+- Modo thinking desactivable (enable_thinking = false en evaluacion).
+- Repuestas bilingues: 3 de 5 prompts en tailandes respondidos en tailandes.
 
 ## Casos de uso
 
-- Agente de programación en OpenCode: el modelo ejecuta tareas multi-turno usando las 8 herramientas con una tasa de éxito del 100% (14/14) en la suite de evaluación, leyendo archivos directamente y verificando sus ediciones, lo que lo hace adecuado para asistentes de código integrados en el IDE.
-- Generación de vídeos programáticos con Remotion: produce composiciones .tsx válidas (100% de exportaciones válidas en la suite de 5 prompts) con un 60,8% menos de tokens que el modelo base, ideal para pipelines de generación de vídeo automatizada.
-- Asistencia de código en portátiles de gama media: con 2,62 GiB en Q4_K_M y 6 GB de VRAM, se puede desplegar en una RTX 4050 Laptop a contextos de 8k-16k, permitiendo desarrollo local sin GPU de datacenter.
-- Automatización de tareas de refactorización con verificación: el modelo realiza ediciones y luego las verifica con read (3/4 en la suite), lo que encaja en pipelines de CI/CD donde se requiere confirmación de cambios en disco.
-- Búsqueda web fundamentada para agentes: usa websearch y webfetch con respuestas basadas en el contenido real (corrige el fallo del modelo base en example.com), útil en asistentes que necesitan información actualizada.
-- Atención bilingüe inglés-tailandés: responde en tailandés en tareas seleccionadas (3/5 en la suite), adecuado para equipos de desarrollo en Tailandia o productos con usuarios tailandeses.
-- Procesamiento de imágenes en flujos de agente: al conservar el proyector de visión, puede integrarse en tareas que combinen capturas de pantalla o diagramas con acciones de código.
+- Agente de programacion en OpenCode: el modelo ejecuta tareas multi-turno con las 8 herramientas (read, glob, grep, edit, write, bash, websearch, webfetch), con 14/14 tareas superadas y verificacion post-edicion, adecuado para asistentes de codigo integrados en el IDE.
+- Generacion de codigo Remotion/React/TypeScript: produce composiciones .tsx concisas y con exportaciones validas (100% en evaluacion), util para pipelines de generacion de video programatico con Remotion.
+- Automatizacion de edicion de archivos en repositorios: el modelo lee directamente rutas conocidas sin globs redundantes (4/4) y verifica sus mutaciones, lo que reduce pasos y latencia en tareas de refactorizacion.
+- Atencion al cliente bilingue en tailandes e ingles: soporta conversaciones multi-turno con contexto de 16.384 tokens y respuestas en tailandes en 3 de 5 prompts evaluados.
+- Busqueda y extraccion de informacion web: combina websearch y webfetch con respuestas fundamentadas, util para agentes de investigacion que necesitan citar fuentes.
+- Despliegue local en portatiles con GPU de 6 GB: el GGUF Q4_K_M de 2,62 GiB cabe en RTX 4050 Laptop 6 GB a contextos de 8k-16k con 58-69 tok/s, adecuado para entornos sin acceso a la nube.
+- Procesamiento de imagenes con texto: el proyector de vision F16 permite tareas image-text-to-text, como describir capturas o extraer texto de imagenes en flujos de agente.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Métrica | Qwen/Qwen3.5-4B stock (Q4_K_M) | qwen3.5-4b-remotion-tooluse (Q4_K_M) | Round 5 (este build, Q4_K_M) |
+Evaluacion en Q4_K_M GGUF, LM Studio OpenAI-compatible server, context_length = 16384, --gpu max en RTX 4050 Laptop 6 GB.
+
+| Benchmark | Metrica | Stock Qwen3.5-4B | Remotion-tooluse (previo) | Round 5 (este) |
 |---|---|---|---|---|
-| Suite de agente OpenCode (14 tareas) | Tasa de éxito | 14/14 (100%) | 9/14 (64,3%) | 14/14 (100%) |
+| 14-Task OpenCode Agent | Pass rate | 14/14 (100%) | 9/14 (64,3%) | 14/14 (100%) |
 | | Tiempo total | 137,9 s | 181,3 s | 141,2 s |
-| | Pasos / llamadas a herramientas | 34 / 20 | 56 / 42 | 38 / 24 |
-| | Timeouts / errores | 0 / 0 | 0 / 0 | 0 / 0 |
-| | Lectura directa en rutas conocidas (t01, t02, t06, t07) | 1/4 | 4/4 | 4/4 |
-| | Verificación read post-mutación (t06-t09) | 0/4 | 1/4 | 3/4 |
-| | Respuesta en tailandés en 5 prompts TH | 5/5 | 0/5 | 3/5 |
-| Suite Remotion TSX (5 prompts) | Puntuación global (15 checks) | 0,467 (7/15) | 0,800 (12/15) | 0,733 (11/15) |
+| | Pasos / tool calls | 34 / 20 | 56 / 42 | 38 / 24 |
+| | Direct read en rutas conocidas | 1/4 | 4/4 | 4/4 |
+| | Verificacion post-mutacion | 0/4 | 1/4 | 3/4 |
+| | Respuesta en tailandes (5 prompts) | 5/5 | 0/5 | 3/5 |
+| Held-Out Remotion TSX | Score global (15 checks) | 0,467 (7/15) | 0,800 (12/15) | 0,733 (11/15) |
 | | exports | 0,20 (1/5) | 1,00 (5/5) | 1,00 (5/5) |
 | | closes | 0,20 (1/5) | 0,40 (2/5) | 0,40 (2/5) |
 | | no_loop | 1,00 (5/5) | 1,00 (5/5) | 0,80 (4/5) |
-| | Prompts que alcanzan el límite de 3072 tokens | 4/5 | 1/5 | 1/5 |
-| | Tokens totales / tiempo / velocidad | 14.240 tok / 209,6 s / 67,9 tok/s | 7.019 tok / 112,7 s / 62,3 tok/s | 5.588 tok / 95,7 s / 58,4 tok/s |
+| | Prompts que alcanzan cap de 3072 tokens | 4/5 | 1/5 | 1/5 |
+| | Tokens / tiempo / velocidad | 14.240 tok / 209,6 s / 67,9 tok/s | 7.019 tok / 112,7 s / 62,3 tok/s | 5.588 tok / 95,7 s / 58,4 tok/s |
 
-Con el preset B de muestreo anti-bucle recomendado, el modelo alcanza 60,3 s / 3.702 tokens (puntuación 0,867, 0/5 límites de longitud). La decodificación local medida es de 58,4 tok/s (greedy), 61,4 tok/s (preset B) y hasta 68,7 tok/s (preset C).
+Con Preset B anti-loop: 60,3 s / 3.702 tokens / score 0,867 / 0/5 length caps. Velocidad de decodificacion local: 58,4 tok/s (greedy), 61,4 tok/s (Preset B), hasta 68,7 tok/s (Preset C).
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 3,3-4 GB para el modelo Q4_K_M (2,62 GiB) más el proyector de visión (641,27 MiB) y la caché KV a contexto de 8k-16k.
-- GPU recomendadas: RTX 4050 Laptop 6 GB (medido), RTX 4060, RTX 3060 12 GB, RTX 4090; en datacenter, A100 o H100 para mayor throughput.
-- Cabe en GPU de consumo: sí, en GPUs con 6 GB o más de VRAM; el autor lo valida en una RTX 4050 Laptop 6 GB a 8k-16k de contexto.
-- Opciones de despliegue: llama.cpp, LM Studio (servidor compatible con OpenAI, configuración usada en la evaluación con context_length=16384 y --gpu max), Ollama y otros runners compatibles con GGUF.
-- Latencia y throughput: 58,4 tok/s en decodificación greedy, 61,4 tok/s con preset B y 68,7 tok/s con preset C en RTX 4050 Laptop 6 GB; 95,7 s para generar 5.588 tokens en la suite Remotion.
+- VRAM estimada: 2,62 GiB para el GGUF Q4_K_M mas 641,27 MiB del proyector mmproj F16; cabe en 6 GB de VRAM con contexto de 8k-16k.
+- GPU recomendadas: RTX 4050 Laptop 6 GB (medido), y por extension cualquier GPU consumer con 6 GB o mas (RTX 3060, RTX 4060, RTX 4070, etc.).
+- Cabe en GPU consumer: si, en GPUs de 6 GB o superiores.
+- Opciones de despliegue: llama.cpp, LM Studio (OpenAI-compatible server), y por compatibilidad GGUF con Ollama y vLLM.
+- Latencia y throughput: 58,4 tok/s greedy, 61,4 tok/s Preset B, 68,7 tok/s Preset C en RTX 4050 Laptop 6 GB; 141,2 s para 14 tareas de agente; 95,7 s para 5 prompts TSX (greedy).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Rendimiento destacado |
-|---|---|---|---|---|---|
-| Qwen3.5-4B OpenCode Agent Round 5 (este) | 4,33 B | 16.384 (evaluado) | Apache 2.0 | GGUF Q4_K_M | 14/14 en agente OpenCode; 0,733 en Remotion TSX; 58,4 tok/s |
-| Qwen/Qwen3.5-4B (stock) | 4,33 B | no disponible | Apache 2.0 | safetensors / GGUF | 14/14 en agente OpenCode; 0,467 en Remotion TSX; 67,9 tok/s |
-| qwen3.5-4b-remotion-tooluse (build previo) | 4,33 B | no disponible | Apache 2.0 | GGUF Q4_K_M | 9/14 en agente OpenCode; 0,800 en Remotion TSX; 62,3 tok/s |
-
-La comparativa se limita a las variantes del mismo modelo base documentadas en la información disponible; no se dispone de datos de benchmarks frente a modelos de otros desarrolladores.
+| Modelo | Parametros | Contexto | Rendimiento OpenCode | Rendimiento TSX | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Qwen3.5-4B OpenCode Agent Round 5 (este) | 4,326B | 16.384 | 14/14 (100%) | 0,733 greedy / 0,867 Preset B | Apache 2.0 | GGUF en HF |
+| Qwen/Qwen3.5-4B (stock) | 4,326B | 16.384 | 14/14 (100%) | 0,467 | Apache 2.0 | HF |
+| qwen3.5-4b-remotion-tooluse (previo) | 4,326B | 16.384 | 9/14 (64,3%) | 0,800 | Apache 2.0 | HF |
 
 ## Limitaciones y advertencias
 
-- El fine-tune se centra en inglés y tailandés; el rendimiento en castellano u otros idiomas no está evaluado y podría degradarse respecto al modelo base.
-- La verificación post-mutación es parcial: 3/4 en la suite (2/2 en ediciones, 1/2 en escrituras); una escritura (t08) ejecutó glob en lugar de read.
-- La respuesta en tailandés no es consistente: 3/5 prompts tailandeses obtuvieron respuesta en tailandés, y 2/5 respondieron en inglés.
-- La puntuación en Remotion TSX (0,733) es inferior a la del build previo (0,800), aunque superior a la del modelo stock (0,467); el criterio closes solo alcanza 0,40.
-- Un prompt de la suite Remotion alcanza el límite de 3.072 tokens, lo que puede indicar riesgo de respuestas truncadas o bucles en casos complejos.
-- Riesgo de alucinación en tareas de agente: aunque el modelo rechaza archivos o símbolos inexistentes, el modelo base fallaba en la lectura de example.com y el build previo fabricó un código de salida; conviene validar las salidas en producción.
-- No se dispone de información sobre sesgos específicos del fine-tune; hereda los del modelo base Qwen3.5-4B.
-- Licencia Apache 2.0 permite uso comercial, pero se recomienda revisar los términos del modelo base y de los datasets de entrenamiento.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria independiente de los resultados reportados por el autor.
+- Sesgos conocidos: no se han documentado sesgos especificos en la informacion disponible; al ser un ajuste sobre Qwen3.5-4B hereda los del modelo base.
+- Riesgo de alucinacion: el modelo base stock misinterpreto example.com en la tarea t14 (afirmo falsamente que no habia etiqueta h1); Round 5 corrige este caso pero no hay garantia general.
+- Limitaciones de contexto o idioma: el tailandes solo se respondio en 3 de 5 prompts (t07 y t09 respondieron en ingles); el soporte bilingue no es completo.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero es necesario verificar las condiciones del modelo base Qwen3.5-4B.
+- Caveats para produccion: el modelo esta especializado en el esquema de 8 herramientas de OpenCode y en Remotion TSX; su rendimiento fuera de esos dominios no esta evaluado. La evaluacion se realizo con temperature = 0, repeat_penalty = 1,15 y enable_thinking = false; otros parametros pueden alterar los resultados. El bloque MTP requiere soporte de decodificacion especulativa en el runtime (llama.cpp/LM Studio) para aprovecharse.
 
 ## Enlaces
 

@@ -2,115 +2,117 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Trellis-3.8bit-Cuda es una cuantización del modelo Qwen/Qwen4-35B-A3B, un transformer de mezcla de expertos (MoE) de la familia Qwen4, publicada por el usuario Micrinf. La cuantización reduce los pesos de los expertos a una media de aproximadamente 3,8 bits mediante codificación trellis, escalonada por importancia según criterios de coreano, inglés y código, mientras que el resto de capas se mantienen en INT8. El objetivo es hacer viable la inferencia de un modelo MoE de 35 000 millones de parámetros en hardware modesto: desde 10 GB de VRAM en una RTX 30xx hasta memoria unificada en una NVIDIA Jetson Thor.
+Qwen4-35B-A3B-Trellis-3.8bit-Cuda es una cuantizacion de 3,8 bits del modelo Qwen4-35B-A3B (arquitectura MoE de 35.000 millones de parametros totales y 3.000 millones activos), publicada por Micrinf el 10 de diciembre de 2026. El modelo base lo desarrolla Qwen (Alibaba) y esta cuantizacion emplea el formato propietario Trellis con codebook «mul1», escalado α por tasa de bits y trellis tail-biting, disenado para su motor de inferencia local Micrinf.
 
-El paquete no es un modelo autónomo: requiere el motor propietario Micrinf v0.1.2 o superior sobre Linux y CUDA, que expone una API compatible con OpenAI y Anthropic. No funciona con vLLM, llama.cpp ni otras herramientas estándar. El modelo es exclusivamente de texto, con soporte declarado para coreano e inglés, y bloquea la generación de tokens en chino y japonés.
+La relevancia de esta publicacion radica en que consigue un tamano de pesos base de 20,2 GB (44,0 GB totales con tabla n-gram y cabezas lm_head) con una fidelidad al modelo BF16 muy superior a cuantizaciones GGUF de tamano similar: KLD-11 de 0,0875 y 91,0 % de acuerdo top-1, frente a 0,0978 y 89,9 % de Unsloth UD-IQ4_XS (20,5 GB). Ademas, el runtime permite ejecutar el modelo completo en memoria (modo Resident) en NVIDIA Jetson AGX Thor o con offload de expertos a RAM del sistema en GPUs RTX 30xx o superiores con solo 10 GB de VRAM.
 
-La relevancia de esta ficha radica en su enfoque de despliegue en el borde: demuestra que una cuantización agresiva (3,8 bits) puede mantener la calidad del original BF16 dentro del margen de error en tareas de conocimiento, matemáticas y código, a costa de atarse a un runtime concreto y de un ecosistema cerrado.
+Los idiomas declarados son coreano e ingles, y la licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de mezcla de expertos (MoE), según el modelo base Qwen4-35B-A3B |
-| Parametros totales | 35 000 millones (35B), según el nombre del modelo base |
-| Parametros activos | A3B (aproximadamente 3000 millones activos), según el nombre del modelo base |
-| Longitud de contexto | Hasta 256K tokens en configuraciones residentes; 64K–128K en configuraciones con offload |
-| Tipos de cuantizacion | Expertos en trellis de ~3,8 bits de media; resto de capas en INT8. Existen variantes 5.2bit y 6bit |
-| Idiomas soportados | Coreano (ko) e inglés (en) |
+| Arquitectura | Transformer MoE (mixture of experts) con MTP (multi-token prediction) y hyper-connection projections |
+| Parametros totales | 35B (nombre del modelo base: Qwen4-35B-A3B) |
+| Parametros activos | 3B |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Trellis 3,8 bits: codebook mul1 con escalado α por tasa de bits, trellis tail-biting, pasos de 7 y 8 bits; expertos 16,55 GB, dense/lm_head/MTP trellis (mul1, 8 bits) 3,63 GB, n-gram table 8-bit trellis (registros de 132 bytes) 21,1 GB |
+| Idiomas soportados | coreano (ko), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Propietario del motor Micrinf (librería `trellis`); no compatible con safetensors, GGUF ni otros formatos estándar |
+| Formato de pesos | safetensors (Trellis), con ficheros dense-remote.safetensors; requiere motor Micrinf v0.3.3 o superior |
+| Tamano en disco | 44,0 GB totales (20,2 GB pesos base + 21,1 GB tabla n-gram + 0,46 GB MTP + 2,2 GB tier residente) |
+| Motor requerido | Micrinf v0.3.3+ (no compatible con v0.3.2 o anteriores) |
+| Cabezas lm_head | dos cabezas en un fichero: `korean` y `global` |
+| Revision anterior | tag git `legacy-pre-mul1c` (INT8 dense, FP8 n-gram) para Micrinf v0.2.6-v0.3.2 |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen4-35B-A3B, un transformer MoE con 35 000 millones de parámetros totales y aproximadamente 3000 millones activos por token. La model card de esta cuantización no aporta detalles sobre el entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO), por lo que esos datos deben consultarse en la ficha original de Qwen.
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 35.000 millones de parametros totales y 3.000 millones activos por token. La cuantizacion de Micrinf no modifica la arquitectura, sino que reempaqueta los pesos: los expertos se almacenan en formato Trellis (16,55 GB) con codebook mul1, escalado α por tasa de bits y trellis tail-biting de pasos de 7 y 8 bits; los pesos no expertos (dense, lm_head y MTP) se almacenan tambien en Trellis mul1 de 8 bits (3,63 GB) y se ejecutan directamente desde sus codigos en GPU mediante kernels dense directos, sin copia FP16. Las proyecciones hyper-connection se convierten a INT8 (grupo 128) en tiempo de carga y la tabla de embeddings reside en `dense-remote.safetensors`.
 
-La innovación técnica de esta publicación es el esquema de cuantización: los pesos de los expertos se codifican con trellis a una media de ~3,8 bits, con asignación de bits escalonada según la importancia de cada peso para coreano, inglés y código. Las capas restantes se reducen a INT8. El motor Micrinf incorpora además offload automático de expertos (mantiene el almacén completo en RAM y sube a VRAM solo los expertos frecuentes), selección automática de longitud de contexto (64K, 128K o 256K) según la VRAM disponible y decodificación especulativa MTP (multi-token prediction) cuando hay memoria suficiente. El repositorio ocupa 43,5 GB.
+La edicion incluye una tabla n-gram de 21,1 GB (registros de 132 bytes, 8-bit trellis, con un tier residente de 2,2 GB), que presumiblemente sirve para decodificacion especulativa (el tag `speculative-decoding` aparece en la model card). El modulo MTP ocupa 0,46 GB. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base uso RLHF o DPO, ya que la model card de esta cuantizacion no los detalla.
 
 ## Capacidades
 
-- Generación de texto en coreano e inglés, con bloqueo explícito de tokens en chino y japonés.
-- Razonamiento con modo de pensamiento (thinking mode) activable o desactivable; la model card reporta mejoras notables en matemáticas y código al activarlo.
-- Razonamiento matemático: GSM8K y MATH-500 evaluados con resultados próximos al modelo original.
-- Generación y predicción de ejecución de código: evaluación CRUXEval-O con resultados equivalentes al BF16.
-- Seguimiento de instrucciones (IFEval) con rendimiento prácticamente idéntico al original.
-- Conocimiento general y profesional en inglés (MMLU-Pro) y coreano (KMMLU-Pro).
-- API compatible con OpenAI y Anthropic a través del servidor `micrinf serve`, lo que facilita la integración con clientes existentes.
-- No se declara soporte de tool calling, function calling, agentes multi-paso, visión ni audio en la información disponible.
+- Generacion de texto y razonamiento en coreano e ingles.
+- Arquitectura MoE con 3B parametros activos, lo que reduce el coste computacional por token frente a un modelo denso de 35B.
+- Decodificacion especulativa soportada via tabla n-gram y modulo MTP (tag `speculative-decoding`).
+- Dos cabezas lm_head (`korean` y `global`) en un mismo fichero, orientadas a sesgar la generacion hacia coreano o hacia un uso global/multilingue.
+- API local compatible con OpenAI y Anthropic a traves del motor Micrinf, lo que permite conectar herramientas de programacion.
+- Ejecucion en NVIDIA Jetson AGX Thor (modo Resident, modelo completo en memoria) y en RTX 30xx o superiores (modo Offload, expertos en RAM del sistema y expertos mas usados en VRAM).
+- No se declaran capacidades de vision, audio ni tool calling en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente de código en estación de trabajo con GPU de consumo: con 24 GB de VRAM el modelo cabe residente con 128K de contexto y MTP activo, permitiendo autocompletado y revisión de código en inglés sin depender de la nube.
-- Procesamiento de documentación técnica en coreano: el modelo mantiene un 66,0 % en KMMLU-Pro (frente al 67,8 % del BF16), suficiente para resumen, extracción y clasificación de textos profesionales coreanos.
-- Despliegue en el borde con NVIDIA Jetson Thor: con 128 GB de memoria unificada el modelo cabe completamente residente con 256K de contexto, habilitando asistentes locales en dispositivos sin conexión.
-- Razonamiento matemático asistido: con el modo de pensamiento activado alcanza un 97,3 % en GSM8K y un 91,3 % en MATH-500, útil para tutoría o verificación de cálculos en pipelines internos.
-- Predicción de resultados de ejecución de código (CRUXEval-O al 96,7 % con pensamiento): sirve para validar fragmentos de código en herramientas de análisis estático o CI, anticipando la salida antes de ejecutarla.
-- Prototipado rápido con API compatible con OpenAI: al exponer endpoints compatibles, se puede sustituir un backend en la nube por este modelo local sin reescribir el cliente, útil para entornos con requisitos de privacidad.
-- Evaluación de instrucciones en entornos controlados: IFEval estricto del 78,8 % permite usar el modelo para generar respuestas estructuradas y validar el cumplimiento de formatos en sistemas de extracción.
+- Asistente de programacion local en estacion de trabajo: con la API compatible con OpenAI y Anthropic de Micrinf, se puede conectar un IDE o herramienta CLI de codigo y ejecutar el modelo en una RTX 3080 de 10 GB con 32 GB de RAM en modo Offload, manteniendo los datos en local.
+- Despliegue en dispositivo edge con NVIDIA Jetson AGX Thor: el modo Resident carga los 44,0 GB completos en memoria, adecuado para robots o equipos industriales que requieren inferencia sin conexion.
+- Generacion de texto en coreano para atencion al cliente: la cabeza `korean` y el soporte declarado de coreano permiten servir conversaciones en ese idioma con un modelo de 3B activos, con coste por token reducido.
+- Evaluacion de cuantizaciones en investigacion: al publicar KLD-11 y acuerdo top-1 frente a vLLM BF16, este repositorio sirve como referencia para comparar formatos Trellis frente a GGUF (IQ1, IQ2, IQ3, IQ4) en el mismo modelo base.
+- Prototipado de pipelines de decodificacion especulativa: la tabla n-gram de 21,1 GB y el modulo MTP de 0,46 GB permiten experimentar con aceleracion de generacion en el runtime Micrinf.
+- Servicio de inferencia con requisitos de memoria ajustados: con 20,2 GB de pesos base y offload de expertos, se puede servir el modelo en GPUs consumer de gama alta (RTX 3090/4090) con RAM del sistema suficiente, sin necesidad de A100/H100.
+- Traduccion y generacion bilingue coreano-ingles: las dos cabezas lm_head permiten alternar el sesgo linguistico segun la tarea.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card, comparando el original BF16 (vLLM) con esta cuantización 3.8bit bajo el mismo muestreo oficial de Qwen:
+La model card publica una evaluacion propia de calidad de cuantizacion, KLD-11, que compara la distribucion del siguiente token frente a vLLM BF16 usando 382 documentos de 11 dominios, el vocabulario completo, los 63 tokens mas probables de la referencia y un bucket para el resto de la probabilidad. KLD mas bajo y acuerdo top-1 mas alto indican mayor fidelidad al BF16.
 
-| Benchmark | Original BF16 | 3.8bit |
-|---|---|---|
-| KMMLU-Pro (coreano, 500 preguntas) | 67,8 % | 66,0 % |
-| MMLU-Pro (inglés, 500 preguntas) | 81,2 % | 82,0 % |
-| IFEval (strict / loose) | 79,0 / 81,7 % | 78,8 / 83,3 % |
-| CRUXEval-O (temp 0) | 61,8 % | 63,3 % |
+| Modelo | Pesos base | KLD-11 `global` (menor es mejor) | Acuerdo top-1 (mayor es mejor) |
+|---|---:|---:|---:|
+| Unsloth UD-IQ1_S | 9,8 GB | 0,4079 | 77,8 % |
+| Unsloth UD-IQ1_M | 10,8 GB | 0,3543 | 79,8 % |
+| Unsloth UD-IQ2_XXS | 11,9 GB | 0,2834 | 81,8 % |
+| Micrinf 2.5bit-Cuda | 12,6 GB | 0,1943 | 85,1 % |
+| Micrinf 2.5bit-Mac | 12,6 GB | 0,1991 | 85,1 % |
+| ISTA GSQ-RCO IQ2_S | 12,90 GB | 0,2837 | 81,5 % |
+| Unsloth UD-IQ2_XS | 13,0 GB | 0,2410 | 83,4 % |
+| ISTA GSQ-RCO IQ3_XXS | 15,05 GB | 0,1883 | 85,6 % |
+| Unsloth UD-Q2_K_XL | 16,2 GB | 0,1474 | 87,0 % |
+| **Micrinf 3.8bit-Cuda** | **20,2 GB** | **0,0875** | **91,0 %** |
+| Micrinf 3.8bit-Mac | 20,2 GB | 0,0915 | 90,8 % |
+| Unsloth UD-IQ4_XS | 20,5 GB | 0,0978 | 89,9 % |
+| Micrinf 5.2bit-Cuda | 25,8 GB | 0,0655 | 92,5 % |
 
-Con modo de pensamiento activado (75 preguntas × 4 repeticiones por ítem):
-
-| Benchmark | Original BF16 | 3.8bit |
-|---|---|---|
-| GSM8K | 96,7 % | 97,3 % |
-| MATH-500 | 90,7 % | 91,3 % |
-| CRUXEval-O | 96,7 % | 96,7 % |
-| MMLU-Pro | 83,0 % | 84,3 % |
-| Media | 91,8 % | 92,4 % (diferencia +0,7 ± 1,1) |
-| CRUXEval-O (hasta 32K tokens de pensamiento) | 93,0 % | 92,1 % (diferencia −0,9 ± 2,2) |
-
-Métricas de divergencia respecto al original: KL de la distribución del siguiente token de 0,048 en coreano, 0,028 en inglés y 0,012 en código (12 documentos). Perplejidad en WikiText-2 (2K tokens × 16 tramos): 7,176 en BF16 frente a 7,218 en 3.8bit (+0,6 %), con una coincidencia del 91,5 % en el token más probable. En 45 preguntas que inducen caracteres chinos, la salida no contiene ningún carácter hanzi ni kana.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM mínima: 6 GB con offload y 64K de contexto (32 GB de RAM); 10–12 GB con offload y 128K de contexto.
-- Configuración residente (modelo completo en VRAM): a partir de 24 GB para 128K de contexto con MTP; 32 GB para 256K; 40 GB para 256K con holgura.
-- GPU recomendadas: RTX 30xx o superior (los valores de 6, 8 y 10 GB están verificados en una RTX 3080); NVIDIA Jetson Thor con 128 GB de memoria unificada soporta el modelo completo residente con 256K y MTP.
-- RAM necesaria en modo offload: 32 GB para la variante 3.8bit; las variantes 5.2bit y 6bit requieren 48 GB. El almacén de expertos ocupa 16,5 GB (3.8bit), 22,2 GB (5.2bit) y 25,4 GB (6bit).
-- Opciones de despliegue: exclusivamente el motor Micrinf v0.1.2 o superior sobre Linux y CUDA, con `micrinf serve`. No es compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: la model card remite a docs/cuda.md para datos de velocidad; no se proporcionan cifras concretas en la información disponible.
+- VRAM estimada: en modo Resident (Jetson AGX Thor) el modelo completo requiere aproximadamente 44,0 GB de memoria; en modo Offload (RTX 30xx o superior) solo los expertos mas usados y las estructuras activas residen en VRAM, y la model card indica ejecucion funcional en una RTX 3080 de 10 GB con 32 GB de RAM del sistema.
+- GPU recomendadas: NVIDIA Jetson AGX Thor (modo Resident) y GPUs RTX 30xx o superiores (modo Offload). No se mencionan A100 ni H100 en la informacion disponible.
+- Cabe en GPU consumer: si, en RTX 3080 10 GB (Offload) con 32 GB de RAM; en RTX 3090/4090 se dispone de mas VRAM para cachear mas expertos.
+- Opciones de despliegue: exclusivamente el runtime Micrinf v0.3.3 o superior (Linux CUDA engine), con API local compatible con OpenAI y Anthropic. No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI para este formato Trellis.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen4-35B-A3B (BF16) | 35B totales / 3B activos | No disponible en la información | Apache 2.0 | Hugging Face, compatible con vLLM y otros runtimes estándar |
-| Qwen4-35B-A3B-Trellis-3.8bit-Cuda (este) | 35B totales / 3B activos, cuantizado a ~3,8 bits | Hasta 256K según VRAM | Apache 2.0 | Solo motor Micrinf (Linux, CUDA) |
-| Qwen4-35B-A3B-Trellis-5.2bit-Cuda | 35B totales / 3B activos | Hasta 256K según VRAM | Apache 2.0 | Solo motor Micrinf; mayor fidelidad (KL coreano 0,035, inglés 0,018, código 0,007) |
-| Qwen4-35B-A3B-Trellis-6bit-Cuda | 35B totales / 3B activos | Hasta 256K según VRAM | Apache 2.0 | Solo motor Micrinf; KL coreano 0,034, inglés 0,018, código 0,008 |
+| Modelo | Parametros | Contexto | Calidad de cuantizacion (KLD-11 / top-1) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Micrinf 3.8bit-Cuda (este) | 35B totales / 3B activos | no disponible | 0,0875 / 91,0 % | Apache 2.0 | Hugging Face, motor Micrinf v0.3.3+ |
+| Unsloth UD-Q2_K_XL | 35B totales / 3B activos | no disponible | 0,1474 / 87,0 % | Apache 2.0 (base) | Hugging Face, GGUF (llama.cpp y derivados) |
+| Unsloth UD-IQ4_XS | 35B totales / 3B activos | no disponible | 0,0978 / 89,9 % | Apache 2.0 (base) | Hugging Face, GGUF |
+| ISTA GSQ-RCO IQ3_XXS | 35B totales / 3B activos | no disponible | 0,1883 / 85,6 % | Apache 2.0 (base) | Hugging Face, GGUF |
+| Micrinf 5.2bit-Cuda | 35B totales / 3B activos | no disponible | 0,0655 / 92,5 % | Apache 2.0 | Hugging Face, motor Micrinf |
 
-No se dispone de datos de benchmarks de las variantes 5.2bit y 6bit en la información proporcionada, solo de sus métricas de divergencia KL.
+La ventaja de esta edicion frente a las GGUF de tamano comparable (UD-IQ4_XS, 20,5 GB) es una menor KLD y mayor acuerdo top-1 con un tamano de pesos base ligeramente inferior, a cambio de requerir el runtime Micrinf en lugar de llama.cpp. Frente a la edicion Micrinf 5.2bit-Cuda (25,8 GB) pierde algo de fidelidad pero ahorra 5,6 GB de pesos base.
 
 ## Limitaciones y advertencias
 
-- Dependencia total del motor Micrinf: los pesos no se abren con vLLM, llama.cpp ni otras herramientas estándar, lo que limita la portabilidad y ata el despliegue a un proyecto mantenido por un único autor.
-- Solo texto: no hay soporte de visión, audio ni otras modalidades.
-- Solo coreano e inglés: los tokens en chino y japonés se bloquean en la salida, y no se declara soporte de español ni de otros idiomas.
-- La model card no documenta sesgos conocidos del modelo base ni del proceso de cuantización; deben evaluarse empíricamente antes de usarlo en producción.
-- Riesgo de alucinación inherente a los modelos de lenguaje; la cuantización añade una divergencia medible (KL de hasta 0,048 en coreano) que puede afectar a tareas de alta precisión.
-- La calidad se ha validado con muestras limitadas (500 preguntas en KMMLU-Pro y MMLU-Pro; 75 × 4 en los benchmarks con pensamiento); los intervalos de confianza reportados (±1,1 y ±2,2) implican que las diferencias individuales pueden no ser significativas.
-- Los valores de VRAM para 16 GB y superiores se basan en las reglas de reparto del motor, no en mediciones directas, salvo los casos de 6, 8 y 10 GB verificados en RTX 3080.
-- Si la GPU se usa también para mostrar pantalla, la VRAM disponible se reduce en consecuencia.
-- La licencia Apache 2.0 del modelo base se mantiene, pero el uso comercial está condicionado por la disponibilidad y el soporte del motor Micrinf.
+- Solo se declaran coreano e ingles; el rendimiento en castellano u otros idiomas no esta documentado.
+- Es una cuantizacion de 3,8 bits: aunque la fidelidad medida es alta (91,0 % top-1), persiste una degradacion respecto al BF16 que puede notarse en tareas sensibles a la precision.
+- Dependencia estricta del runtime Micrinf v0.3.3 o superior; las versiones v0.3.2 y anteriores no pueden abrir este formato (codebook mul1, `max_rate_code -1`, kernels dense directos). No hay soporte declarado en vLLM, llama.cpp, Ollama ni TGI.
+- El repositorio ocupa 44,0 GB en disco, de los cuales 21,1 GB corresponden a la tabla n-gram; el modo Offload exige al menos 32 GB de RAM del sistema segun la model card.
+- La revision se actualizo in place; quien necesite la edicion anterior (INT8 dense, FP8 n-gram) debe usar el tag git `legacy-pre-mul1c`.
+- No se publican datos de sesgos, tasas de alucinacion ni evaluaciones de tareas estandar, por lo que no hay evidencia independiente de su comportamiento en produccion.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen4-35B-A3B y del runtime Micrinf antes de desplegar.
+- El modelo no declara soporte de vision, audio ni tool calling en la informacion disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Micrinf/Qwen4-35B-A3B-Trellis-3.8bit-Cuda
+- Hugging Face: https://huggingface.co/Micrinf/Qwen4-35B-A3B-Trellis-3.8bit-Cuda
+- Repositorio del runtime Micrinf: https://github.com/Micrinf/micrinf
+- Documentacion CUDA de Micrinf: https://github.com/Micrinf/micrinf/blob/main/docs/cuda.md
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Variante para Mac: https://huggingface.co/Micrinf/Qwen4-35B-A3B-Trellis-3.8bit-Mac
-- Variante 5.2bit: https://huggingface.co/Micrinf/Qwen4-35B-A3B-Trellis-5.2bit-Cuda
-- Variante 6bit: https://huggingface.co/Micrinf/Qwen4-35B-A3B-Trellis-6bit-Cuda
-- Repositorio del motor: https://github.com/Micrinf/micrinf
-- Documentación CUDA: https://github.com/Micrinf/micrinf/blob/main/docs/cuda.md
-- Perfil del autor: https://github.com/guswns531
+- Edicion Mac equivalente: https://huggingface.co/Micrinf/Qwen4-35B-A3B-Trellis-3.8bit-Mac
+- Edicion 2.5bit-Cuda: https://huggingface.co/Micrinf/Qwen4-35B-A3B-Trellis-2.5bit-Cuda
+- Edicion 2.5bit-Mac: https://huggingface.co/Micrinf/Qwen4-35B-A3B-Trellis-2.5bit-Mac
+- Edicion 5.2bit-Cuda: https://huggingface.co/Micrinf/Qwen4-35B-A3B-Trellis-5.2bit-Cuda
+- Cuantizaciones GGUF de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Cuantizaciones GGUF de ISTA-DASLab: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF#available-files

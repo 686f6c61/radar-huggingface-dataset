@@ -2,100 +2,86 @@
 
 ## Resumen
 
-`OpenRAL/rskill-playbook-preflight_reach` es un artefacto del proyecto OpenRAL, un harness de codigo abierto para agentes roboticos (Robot Agentic Layer). No se trata de un modelo neuronal: es un *rSkill* de tipo `playbook`, es decir, un procedimiento de decision simbolico escrito en Markdown (`PLAYBOOK.md`) que el razonador del sistema inyecta en su prompt de sistema y ejecuta paso a paso. Su funcion concreta es actuar como comprobacion previa (*preflight*) antes de despachar una habilidad de manipulacion: verificar que el objeto objetivo esta dentro del espacio de trabajo alcanzable del robot y, si no lo esta, preparar un desplazamiento de la base o ceder la tarea a un humano.
+`rskill-playbook-preflight_reach` es un artefacto de la familia OpenRAL, publicado por el autor OpenRAL, que no es un modelo neuronal sino un "playbook": un procedimiento de decisión simbólico de tipo S2 que el Reasoner de un sistema robótico lee e inyecta en su prompt de sistema. Su función concreta es comprobar, antes de despachar una habilidad de manipulación, que el objetivo está dentro del espacio de trabajo alcanzable del robot, usando el autoconocimiento del robot y la pose del objeto.
 
-El playbook se declara con `role: s2` (razonamiento lento) y `kind: playbook`, con `actions: [plan]`, `chunk_size: 1` y sin actuadores requeridos (`actuators_required: []`). No tiene pesos, no se entrena y no produce salidas evaluables con benchmarks; su "ejecucion" consiste en la secuencia de llamadas a herramientas que el razonador realiza siguiendo el procedimiento, acotada por `playbook.max_steps: 8`. Compone herramientas ya existentes en OpenRAL: `recall_object`, `resolve_place`, `query_scene`, `execute_rskill` y `emit_prompt`.
+No tiene pesos, no se entrena y no produce acciones: su "runtime" es el fichero `PLAYBOOK.md`, que describe una secuencia de pasos y ramas que el razonador sigue componiendo herramientas ya existentes (`recall_object`, `resolve_place`, `query_scene`, `execute_rskill`, `emit_prompt`). Es relevante porque aborda un fallo clásico en robótica de manipulación —intentar alcanzar un objeto fuera del alcance del brazo o por encima del límite de carga— mediante una puerta de seguridad declarativa, agnóstica al embodiment y sin autoridad de actuación.
 
-Su relevancia es de infraestructura mas que de modelado: ejemplifica el patron de OpenRAL de separar politicas rapidas (neurales) de razonamiento lento (simbolico y trazable), con el playbook como contenido versionado y editable en lugar de codigo. Es agnostico al embodiment (`embodiment_tags: ["any"]`) y solo exige la capacidad `has_vision: true` en el robot, por lo que el cargador lo descarta en plataformas sin camara.
+El repositorio ocupa 0.0 GB, no registra descargas ni "likes", y se distribuye bajo licencia Apache-2.0 con el pipeline declarado como `robotics`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica: procedimiento de decision simbolico (`kind: playbook`, `role: s2`) en Markdown; sin red neuronal |
-| Parametros totales | 0 (sin pesos) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (depende del razonador que inyecta `PLAYBOOK.md` en su prompt de sistema) |
-| Tipos de cuantizacion | No aplica (sin pesos); `dtype: fp32` declarado en metadatos |
-| Idiomas soportados | Ingles (`en`) |
-| Licencia | Apache-2.0 (contenido y codigo; sin pesos) |
-| Formato de pesos | No aplica; el artefacto es `rskill.yaml` (manifiesto) + `PLAYBOOK.md` |
-| Runtime declarado | pytorch (segun metadatos del manifiesto) |
-| VRAM minima | No disponible (`min_vram_gb: null`) |
-| Latencia declarada | 5000 ms |
-| Acciones | `[plan]` |
-| Chunk size | 1 |
-| Actuadores requeridos | Ninguno (`actuators_required: []`) |
-| Capacidades requeridas | `has_vision: true` |
-| Embodiment | `["any"]` (comodin explicito, agnostico al robot) |
-| Pasos maximos del playbook | 8 |
-| Herramientas compuestas | `recall_object`, `resolve_place`, `query_scene`, `execute_rskill`, `emit_prompt` |
+| Arquitectura | No aplica: procedimiento de decisión simbólico (playbook), sin red neuronal ni pesos |
+| Parametros totales | No disponible (sin pesos) |
+| Parametros activos | No aplica |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (no hay pesos que cuantizar) |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | No disponible (el runtime es `PLAYBOOK.md`; manifiesto en `rskill.yaml`) |
+
+Datos adicionales del manifiesto: `kind: playbook`, `role: s2`, `actions: [plan]`, `chunk_size: 1`, `actuators_required: []`, `playbook.max_steps: 8`, `runtime: pytorch`, `dtype: fp32`, `latency_ms: 5000.0`, `min_vram_gb: null`, `embodiment_tags: ["any"]`, `capabilities_required` con `has_vision: true`.
 
 ## Arquitectura y entrenamiento
 
-No hay arquitectura neuronal ni entrenamiento. El artefacto es un *playbook* escrito a mano: un procedimiento operativo estandar (SOP) en Markdown que el razonador de OpenRAL lee e interpreta. El autor lo describe explicitamente como "contenido, no codigo": al instalarse, el razonador inyecta `PLAYBOOK.md` en su prompt de sistema y sigue sus pasos, componiendo herramientas que ya posee. Para cambiar el comportamiento se edita el Markdown y se incrementa la `version` del manifiesto; no existe destilado, RLHF, DPO ni ajuste fino alguno.
+No hay arquitectura de red ni entrenamiento: el artefacto es contenido escrito a mano, no un modelo entrenado, y por tanto no tiene modelo upstream ni procedencia de pesos. El autor indica que la procedencia es el registro de decisión de autoría (enlazado mediante `paper_url`) y que para cambiar el comportamiento basta con editar `PLAYBOOK.md` e incrementar la `version`.
 
-La logica del procedimiento es: (1) leer el automodelo `## ROBOT` del razonador (locomocion, alcance, carga util); (2) localizar el objetivo mediante memoria espacial o deteccion; (3) ejecutar una comprobacion de alcance; (4) si es alcanzable, permitir la manipulacion; si no lo es y existe base movil, preparar una pose de aproximacion y revalidar; si el brazo es fijo o el objetivo supera el limite de carga util, no despachar y ceder a un humano. La innovacion tecnica relevante es de seguridad y trazabilidad: el playbook no tiene autoridad de actuacion, y todo movimiento que dispara pasa por `execute_rskill` → chunk de accion → kernel de seguridad en C++ (referenciado como CLAUDE.md §1.1). Ademas, nunca se despacha a traves de `ExecuteRskill` por su rol `s2`.
+El mecanismo de funcionamiento es una inyección en el prompt de sistema: al instalarse, el razonador recibe `PLAYBOOK.md` y sigue el procedimiento operativo estándar, componiendo las herramientas que ya posee. El playbook es de `role: s2` y nunca se despacha a través de `ExecuteRskill`; todo movimiento que desencadena pasa por `execute_rskill`, un chunk de acción y el kernel de seguridad en C++, de modo que el playbook no tiene autoridad de actuación. La lógica descrita lee el autoconocimiento `## ROBOT` del razonador (locomoción, alcance, carga útil), localiza el objetivo mediante memoria espacial o detección y ejecuta una comprobación de alcance: si el objetivo es alcanzable, permite la manipulación; si está fuera de alcance y existe base móvil, prepara una pose de aproximación y vuelve a comprobar; si el brazo es fijo o el objetivo supera el límite de carga, no despacha y cede el control a un humano. El contrato observación-acción es nulo: no emite chunks de acción y su salida es la secuencia de llamadas a herramientas acotada por `playbook.max_steps` (8).
 
 ## Capacidades
 
-- Razonamiento simbolico de planificacion: decide si una habilidad de manipulacion puede despacharse segun alcanzabilidad del objetivo.
-- Comprobacion de alcance (*reach check*) combinando automodelo del robot (locomocion, alcance, carga util) y pose del objeto.
-- Composicion de herramientas: invoca `recall_object`, `resolve_place`, `query_scene`, `execute_rskill` y `emit_prompt`.
-- Escalado de base movil: prepara una pose de aproximacion y revalida el alcance cuando el objetivo esta fuera de rango.
-- Cesion a humano (*handoff*): no despacha y deriva cuando el brazo es fijo o se supera el limite de carga util.
-- Agnostico al embodiment: funciona con cualquier robot que declare `has_vision: true`.
-- Trazabilidad: cada paso queda acotado por `max_steps: 8` y cada movimiento pasa por el kernel de seguridad.
-- Sin soporte de tool calling generico fuera del ecosistema OpenRAL, sin capacidades multimodales propias, sin generacion de texto libre ni codigo.
+- Decisión simbólica de pre-vuelo: verifica alcanzabilidad del objetivo antes de despachar una habilidad de manipulación.
+- Lectura del autoconocimiento del robot (`## ROBOT`) para obtener parámetros de locomoción, alcance y carga útil.
+- Localización del objetivo mediante memoria espacial o detección, componiendo `recall_object` y `query_scene`.
+- Resolución de destinos mediante la herramienta `resolve_place`.
+- Preparación de base móvil: cálculo de una pose de aproximación cuando el objetivo está fuera de alcance y hay base disponible.
+- Ceder el control a un humano (`emit_prompt`) cuando el brazo es fijo o se supera el límite de carga.
+- Composición de habilidades de navegación (`NAVIGATE`) para el desplazamiento previo.
+- Agnóstico al embodiment: declara el comodín explícito `embodiment_tags: ["any"]` y se filtra en robots sin cámara mediante `capabilities_required` (`has_vision: true`).
+- Sin capacidades de generación de texto libre, código, matemáticas, visión propia ni tool calling genérico fuera del ecosistema OpenRAL.
 
 ## Casos de uso
 
-- Manipulacion segura en brazos fijos: antes de intentar coger un objeto, el playbook comprueba el alcance con el automodelo del robot y bloquea el despacho si el objetivo esta fuera del espacio de trabajo, evitando comandos invalidos o colisiones.
-- Robots moviles con base y brazo: si el objetivo esta fuera de alcance, el playbook prepara una pose de aproximacion, revalida y solo entonces permite la manipulacion, lo que simplifica la logica de navegacion previa a la tarea.
-- Control de carga util: cuando el objeto detectado supera el limite de payload declarado en `## ROBOT`, el playbook no despacha y deriva a un operador humano, reduciendo riesgos mecanicos.
-- Orquestacion de tareas de picking en almacen: integrado en el razonador de OpenRAL, filtra solicitudes de manipulacion antes de llegar a la politica rapida, lo que reduce ejecuciones fallidas en entornos con objetos en estanterias de distinta altura.
-- Validacion en simulacion y CI: el manifiesto se carga en las pruebas unitarias del proyecto (`test_rskill_manifest_kinds.py`), de modo que sirve como caso de prueba del contrato `kind: playbook` y de la inyeccion de playbooks en el razonador.
-- Asistencia teleoperada con escalado: en robots con camara pero sin base movil, el playbook detecta la situacion de inalcanzabilidad y emite un aviso al operador mediante `emit_prompt`, habilitando intervencion humana rapida.
-- Estandarizacion de procedimientos entre flotas: al ser un artefacto de contenido versionado y agnostico al embodiment, permite desplegar la misma politica de preflight en distintos modelos de robot editando un unico Markdown.
+- Manipulación de objetos en robots con brazo fijo: antes de intentar coger un objeto, el playbook comprueba el alcance contra el autoconocimiento del robot y, si no es alcanzable, cede a un humano en lugar de ejecutar un movimiento fallido o inseguro.
+- Robots móviles con base y brazo: cuando el objetivo está fuera del espacio de trabajo, el playbook prepara una pose de aproximación y vuelve a comprobar el alcance antes de permitir la manipulación.
+- Manipulación con límite de carga útil: si el objeto detectado supera el payload declarado en `## ROBOT`, el playbook bloquea el despacho y emite un aviso al operador.
+- Integración en un pipeline de razonamiento robótico: el playbook se instala como contenido y el razonador lo inyecta en su prompt de sistema, de modo que cualquier habilidad de manipulación queda precedida por la comprobación de alcance sin modificar el código de las habilidades.
+- Flotas heterogéneas: al declarar `embodiment:any` y filtrarse solo por la capacidad `has_vision`, el mismo playbook sirve para distintos modelos de robot sin reescritura.
+- Auditoría y depuración de fallos de alcance: al ser un documento legible (`PLAYBOOK.md`) con un flujo de pasos y ramas, permite revisar y versionar la política de seguridad de alcance como si fuera documentación.
+- Control de seguridad en entornos colaborativos: la ausencia de autoridad de actuación y el paso obligado por el kernel de seguridad en C++ lo hacen adecuado como capa de verificación previa en celdas con presencia humana.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente `Evaluation: N/A` y que un playbook no produce salida de politica evaluable. El unico dato de rendimiento declarado es `latency_ms: 5000.0` en los metadatos del manifiesto.
+No se han publicado resultados de benchmarks en la informacion disponible. La propia model card indica que no hay `eval/*.json` y que un playbook no produce salida de política evaluable con benchmarks. El único dato de rendimiento declarado en el manifiesto es `latency_ms: 5000.0`.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica al playbook (sin pesos); la VRAM depende del razonador y de las politicas que componga el sistema OpenRAL. `min_vram_gb` es `null`.
-- GPU recomendadas: no disponibles para este artefacto; vienen determinadas por el razonador y los modelos desplegados en el harness.
-- GPU de consumo: el playbook en si no requiere GPU; su viabilidad en GPUs de consumo depende del razonador elegido.
-- Despliegue: se instala como rSkill dentro de OpenRAL mediante su manifiesto `rskill.yaml`; no se sirve con vLLM, llama.cpp, Ollama ni TGI, al no existir pesos.
-- Latencia y throughput: latencia declarada de 5000 ms; throughput no disponible. El coste real por invocacion corresponde a las llamadas a herramientas y a los pasos del razonador, con un maximo de 8 pasos.
-- Requisito de plataforma: robot con `has_vision: true`; el cargador descarta el playbook en robots sin camara.
+- VRAM estimada para inferencia: no disponible; `min_vram_gb` es `null` y el artefacto no tiene pesos.
+- GPU recomendadas: no aplica al playbook en sí; los requisitos vendrán del razonador y de las habilidades que compone.
+- Cabe en GPU de consumo: sí, en la medida en que el artefacto no consume memoria de GPU por sí mismo; el consumo real depende del razonador anfitrión.
+- Opciones de despliegue: carga mediante `openral_core.schemas.RSkillManifest.from_yaml("rskills/preflight-reach/rskill.yaml")`; el manifiesto declara `runtime: pytorch` y `dtype: fp32`, aunque el playbook no ejecuta tensores propios.
+- Latencia y throughput estimados: latencia declarada de 5000 ms; throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Artefacto | Tipo | Parametros | Contexto | Entrenamiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| `OpenRAL/rskill-playbook-preflight_reach` | Playbook simbolico (`role: s2`) | 0 (sin pesos) | No disponible (depende del razonador) | Ninguno (escrito a mano) | Apache-2.0 | Hugging Face, 0 descargas |
-| `rskills/find-object` (interno en OpenRAL) | Playbook simbolico | 0 (sin pesos) | No disponible | Ninguno | Apache-2.0 (repo OpenRAL) | Repositorio GitHub de OpenRAL |
-| Politicas neurales de manipulacion en OpenRAL | Politica rapida neural | No disponible | No disponible | Entrenadas (no detallado) | No disponible | Ecosistema OpenRAL |
-
-No se dispone de datos publicos de benchmarks ni de especificaciones completas de las alternativas neurales del ecosistema, por lo que la comparacion cuantitativa de rendimiento no esta disponible.
+No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (playbooks simbólicos de decisión para robótica) con los que establecer una comparación de parámetros, contexto, rendimiento o licencia.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no genera texto, no razona por si mismo ni produce acciones; su calidad depende por completo del razonador que interpreta el Markdown.
-- Solo en ingles: el procedimiento esta redactado en `en`, lo que puede afectar a equipos y despliegues en otros idiomas.
-- Dependencia del automodelo: si la seccion `## ROBOT` del razonador (alcance, payload, locomocion) es incorrecta o esta desactualizada, la comprobacion de alcance puede dar falsos positivos o falsos negativos.
-- Dependencia de percepcion: requiere `has_vision: true` y una localizacion fiable del objetivo via `recall_object` o `query_scene`; errores de deteccion o de pose del objeto degradan la decision.
-- Alcance funcional acotado: cubre unicamente el preflight de alcanzabilidad antes de manipulacion; no planifica trayectorias, no ejecuta control y no sustituye a las politicas de accion.
-- Sin datos de evaluacion: no hay benchmarks ni `eval/*.json`, por lo que no puede acreditarse su eficacia frente a alternativas.
-- Madurez y adopcion nulas: 0 descargas y 0 likes en Hugging Face; el ecosistema OpenRAL esta en desarrollo y las referencias internas (por ejemplo, CLAUDE.md §1.1) no son documentacion publica estable.
-- Licencia permisiva: Apache-2.0 permite uso comercial y modificacion, pero no se ofrece garantia alguna; al no haber pesos, no hay restricciones adicionales de modelo.
-- Riesgo de deriva entre versiones: al ser contenido editable, cambios en `PLAYBOOK.md` sin incrementar `version` pueden producir comportamientos divergentes entre despliegues.
+- No es un modelo neuronal: no genera texto, código ni razonamiento libre; cualquier expectativa de inferencia lingüística es incorrecta.
+- Depende por completo del razonador anfitrión y de las herramientas que compone (`recall_object`, `resolve_place`, `query_scene`, `execute_rskill`, `emit_prompt`); sin ellas el playbook no opera.
+- Requiere que el robot tenga cámara (`has_vision: true`); el cargador lo filtra en robots sin visión.
+- La calidad de la comprobación de alcance depende de la exactitud del autoconocimiento `## ROBOT` y de la pose estimada del objeto; errores en esos datos producen falsos positivos o falsos negativos.
+- Solo está redactado en inglés (`en`), lo que puede afectar a su integración en sistemas cuyo prompt de sistema esté en otro idioma.
+- El límite de pasos es de 8 (`playbook.max_steps`), por lo que escenarios de aproximación complejos pueden agotar el presupuesto de pasos y requerir cesión a un humano.
+- Licencia Apache-2.0 para código y contenido; no hay pesos, por lo que no existen restricciones adicionales de pesos.
+- No se han publicado evaluaciones ni métricas de éxito; el comportamiento debe validarse en el robot concreto antes de usarlo en producción.
+- El repositorio no registra descargas ni "likes" y su tamaño es de 0.0 GB, lo que sugiere un artefacto de nicho sin validación comunitaria amplia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/OpenRAL/rskill-playbook-preflight_reach
-- Repositorio OpenRAL en GitHub: https://github.com/OpenRAL/openral
-- PLAYBOOK.md del skill: https://huggingface.co/OpenRAL/rskill-playbook-preflight_reach/blob/main/PLAYBOOK.md
-- Manifiesto rskill.yaml: https://huggingface.co/OpenRAL/rskill-playbook-preflight_reach/blob/main/rskill.yaml
+- `PLAYBOOK.md` (procedimiento de decisión): https://huggingface.co/OpenRAL/rskill-playbook-preflight_reach/blob/main/PLAYBOOK.md
+- Diagrama de flujo (`media/preview.png`): https://huggingface.co/OpenRAL/rskill-playbook-preflight_reach/blob/main/media/preview.png
+- Manifiesto `rskill.yaml` (referenciado en la model card): https://huggingface.co/OpenRAL/rskill-playbook-preflight_reach/blob/main/rskill.yaml

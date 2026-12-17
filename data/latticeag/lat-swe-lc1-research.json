@@ -13,10 +13,11 @@
   "languages": [],
   "tags": [
     "safetensors",
+    "gguf",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 9,
+  "downloads_30d": 11,
   "trending_score": 0,
   "parameters": 8350921088,
   "parameters_human": "8.35B",
@@ -25,6 +26,7 @@
   "context_length": 1048576,
   "base_model": null,
   "formats": [
+    "gguf",
     "safetensors"
   ],
   "is_conversational": false,

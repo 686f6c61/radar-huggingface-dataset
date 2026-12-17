@@ -25,12 +25,12 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 564,
+  "downloads_30d": 4793,
   "trending_score": 0,
   "parameters": 55518065792,
   "parameters_human": "55.52B",
-  "storage_bytes": 256476713984,
-  "storage_human": "256.5 GB",
+  "storage_bytes": 216535204384,
+  "storage_human": "216.5 GB",
   "context_length": 1048576,
   "base_model": "Cloudflare/clef-2",
   "formats": [

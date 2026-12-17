@@ -2,108 +2,134 @@
 
 ## Resumen
 
-Pravega Streaming ASR v1 es un modelo de reconocimiento automático del habla (ASR) de tipo Zipformer transducer desarrollado por DheeYantra Research Labs. Su rasgo diferencial es que combina decodificación en streaming (el texto aparece en bloques de 320 ms mientras se habla) y decodificación con contexto completo usando exactamente los mismos pesos, gracias a un encoder chunk-causal. Cubre 32 idiomas, 18 de ellos indios, con salida en el alfabeto propio de cada idioma.
+Pravega Streaming ASR v1 es un modelo de reconocimiento automático del habla (ASR) en streaming desarrollado por DheeYantra Research Labs. Se trata de un transductor Zipformer de 298 millones de parámetros entrenado con icefall, diseñado para transcribir audio en tiempo real en bloques de 320 ms mientras la persona habla, y que también puede decodificar grabaciones completas con contexto completo para obtener mayor precisión.
 
-Con 297,6 millones de parámetros, un vocabulario SentencePiece unigram de 20.000 piezas compartido entre todos los idiomas y un tamaño de repositorio de 1,2 GB, el modelo está pensado para despliegue en producción con requisitos modestos: el autor reporta unos 700× tiempo real en batch sobre una RTX 4090 y unos 55 ms de cómputo por bloque de 320 ms en un flujo en vivo. Se distribuye como paquete PyTorch autocontenido, sin dependencias de k2, icefall ni Kaldi en inferencia.
+Su rasgo diferencial es el enfoque "Indic-first": cubre 32 idiomas, 18 de ellos indios (assamés, bengalí, guyaratí, hindi, canarés, cachemir, konkani, maithili, malabar, manipuri, maratí, nepalí, odia, panyabí, sánscrito, tamil, telugu y urdu), más 14 idiomas adicionales como inglés, alemán, francés, español, portugués, italiano, ruso, japonés, chino, árabe, malayo, tailandés, indonesio y vietnamita. Cada idioma se escribe en su propio alfabeto (devanagari para hindi, latino para inglés, etc.), lo que facilita su uso en aplicaciones reales multilingües.
 
-Su relevancia actual radica en la cobertura amplia de idiomas indios (incluidos idiomas de bajos recursos como cachemir, konkani, maithili, manipuri y sánscrito) con licencia CC-BY-4.0, lo que facilita su uso comercial con atribución.
+El modelo se distribuye con un paquete PyTorch autocontenido y una demo web, sin necesidad de instalar k2, icefall, KenLM ni Kaldi. Incluye modelos de lenguaje n-gram (5-gram) por idioma fusionados en la búsqueda por haces, que reducen los errores en un 10 % en modo contexto completo y un 12 % en streaming.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Zipformer2 transducer (encoder chunk-causal + decoder transducer sin estado + joiner) |
-| Parametros totales | 297.621.798 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Contexto izquierdo de 1,28 s en modo streaming (bloques de 320 ms); contexto completo en modo full |
-| Tipos de cuantizacion | No disponible |
+| Arquitectura | Zipformer transducer (end-to-end, entrenado con icefall) |
+| Parametros totales | 297.621.798 (~298M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (streaming en bloques de 320 ms con 1,28 s de contexto izquierdo; decodificación full-context sobre audio completo) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | 32: as, bn, gu, hi, kn, ks, kok, mai, ml, mni, mr, ne, or, pa, sa, ta, te, ur, en, de, fr, es, pt, it, ru, ja, zh, ar, ms, th, id, vi |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | safetensors (model.safetensors), config.json y bpe.model |
+| Formato de pesos | safetensors (repo PyTorch; tamaño del repo 8,5 GB, incluye 6,8 GB de modelos de lenguaje n-gram) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transducer extremo a extremo con encoder Zipformer2 de 6 stacks y dimensiones entre 256 y 1024, decoder transducer sin estado con contexto de 2 tokens y joiner. El encoder es chunk-causal, lo que permite que un único conjunto de pesos sirva tanto para decodificación en streaming (con 320 ms de bloque y 1,28 s de contexto izquierdo) como para decodificación con contexto completo, que resulta más precisa. La condicionamiento de idioma se realiza mediante un token de idioma como primer contexto del decoder, de modo que el modelo no tiene que detectar el idioma: el llamador lo indica explícitamente.
+El modelo es un transductor Zipformer end-to-end entrenado con icefall (el framework de k2-fsa). El transductor combina un codificador acústico, un predictor y una red conjunta, lo que permite decodificación incremental en streaming sin necesidad de un modelo de alineamiento separado. El modo streaming procesa fragmentos de 320 ms con 1,28 s de contexto izquierdo, mientras que el modo full-context decodifica el audio completo con atención completa para maximizar la precisión.
 
-El vocabulario es un único modelo SentencePiece unigram de 20.000 piezas compartido por los 32 idiomas y sus distintos alfabetos. Se entrenó con aproximadamente 16.200 horas de datos procedentes de corpus públicos, muestreando cada idioma con el mismo número de horas por época (unas 507 h), de forma que los 18 idiomas indios concentran más de la mitad de la señal de entrenamiento. El entrenamiento se realizó en una única RTX 4090 y el checkpoint publicado es la media móvil de los pesos de las dos últimas épocas (pasos 27.000–40.400), seleccionada sobre validación. En decodificación se aplica una restricción de alfabeto: cada idioma solo puede emitir su propio alfabeto más latino, lo que garantiza salida con ortografía correcta y soporta habla con mezcla de códigos (code-mixed).
+El entrenamiento se realizó con datos multilingües que cubren 32 idiomas; la model card no detalla el número total de horas de entrenamiento ni la composición exacta del dataset. Como innovación destacable, el paquete incluye modelos de lenguaje n-gram de 5-gram por idioma (construidos a partir de texto web público y filtrados contra todas las referencias de test) que se fusionan en la búsqueda por haces con 4 hipótesis. Estos modelos reducen el CER en un 10 % en modo full-context y un 12 % en streaming, y siguen siendo viables en tiempo real. El modelo no realiza detección automática de idioma: el idioma debe pasarse explícitamente en la llamada.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en 32 idiomas, con 18 idiomas indios y 14 adicionales (inglés, alemán, francés, español, portugués, italiano, ruso, japonés, chino, árabe, malayo, tailandés, indonesio y vietnamita).
-- Decodificación en streaming con salida parcial cada 320 ms y decodificación con contexto completo sobre audio ya grabado, usando los mismos pesos.
-- Salida en el alfabeto correcto de cada idioma (por ejemplo, hindi en devanagari, inglés en latino) más latino para habla con mezcla de códigos.
-- Condicionamiento explícito de idioma mediante token de idioma; no realiza detección automática de idioma.
-- API Python con `Recognizer`, modo `transcribe` (full y streaming) y modo `stream` con `accept`/`finish` para audio en vivo.
-- Demo web local con micrófono en vivo, grabación y subida de ficheros, con opción de CPU o GPU.
-- No dispone de capacidades de visión, audio aparte de ASR, tool calling ni razonamiento multi-paso: es un modelo puramente de transcripción.
+- Reconocimiento automático del habla multilingüe en 32 idiomas, con 18 idiomas indios.
+- Decodificación en streaming en tiempo real (bloques de 320 ms) y decodificación full-context sobre audio completo.
+- Salida en el alfabeto correcto por idioma (devanagari para hindi, latino para inglés, etc.), incluyendo soporte para habla con mezcla de códigos (code-mixed).
+- Búsqueda por haces con modelos de lenguaje n-gram por idioma, con opción de decodificación greedy para menor latencia.
+- API Python (`Recognizer`) con modos `transcribe` y `stream`, y demo web con micrófono en vivo, grabación y subida de ficheros.
+- Entrada de audio mono a 16 kHz en float32; acepta fragmentos de cualquier tamaño en modo streaming.
+- No incluye detección de idioma, tool calling, visión, audio generativo ni capacidades de razonamiento textual: es un modelo exclusivamente ASR.
 
 ## Casos de uso
 
-- Subtitulado y transcripción en vivo de reuniones o clases: el modo streaming entrega texto parcial cada 320 ms con 1,28 s de contexto izquierdo, lo que permite mostrar subtítulos casi en tiempo real en videoconferencias y webinars.
-- Atención al cliente telefónica en India: al cubrir 18 idiomas indios con salida en alfabeto nativo, permite transcribir llamadas en hindi, tamil, bengala, maratí o urdu y alimentar sistemas de análisis de calidad o búsqueda sobre las transcripciones.
-- Transcripción de archivos de audio de forma batch: el modo full-context sobre una RTX 4090 decodifica aproximadamente 700× tiempo real, adecuado para procesar grandes volúmenes de grabaciones (podcasts, archivos de radio, entrevistas) con CER agregado del 11,4 % sobre el conjunto de evaluación.
-- Asistentes de voz para dispositivos con recursos limitados: con 298 M de parámetros y opción de ejecución en CPU, el modelo puede integrarse en aplicaciones de dictado o asistentes locales sin depender de la nube.
-- Accesibilidad y documentación para idiomas de bajos recursos: incluye cachemir, konkani, maithili, manipuri y sánscrito, lo que permite transcribir contenido en idiomas con poca oferta de ASR comercial.
-- Análisis de habla con mezcla de códigos (hinglish, spanglish y similares): la restricción de alfabeto a idioma propio más latino permite transcribir correctamente enunciados que alternan entre idioma indio e inglés.
-- Generación de datos para entrenamiento de modelos de lenguaje: transcripciones masivas en 32 idiomas con marcas de tiempo por bloque para construir corpus de texto o pares audio-texto.
+- Transcripción en vivo de reuniones y llamadas: el modo streaming entrega transcripciones parciales cada 320 ms, adecuado para subtitulado en directo y actas automáticas en entornos multilingües.
+- Atención al cliente en centros de contacto indios: cubre 18 idiomas indios con salida en el alfabeto nativo, lo que permite transcribir llamadas en hindi, tamil, bengalí o telugu sin modelos separados por idioma.
+- Subtitulado y doblaje de vídeo: el modo full-context ofrece la máxima precisión para transcripciones offline de grabaciones, con CER pooled del 10,2 % en el conjunto de test de 596 horas.
+- Asistentes de voz y comandos por voz en dispositivos: con 298M de parámetros y ~55 ms de cómputo por bloque de 320 ms en una RTX 4090, el modelo cabe en despliegues con GPU de gama media y permite interacción en tiempo real.
+- Documentación clínica y legal dictada: la combinación de full-context y modelos de lenguaje n-gram reduce errores en dictados largos, útil para transcribir informes en inglés, español, francés o alemán.
+- Accesibilidad y subtitulado educativo: la demo web con micrófono en vivo y subida de ficheros permite integrar transcripción en plataformas de formación sin infraestructura adicional de Kaldi/KenLM.
+- Análisis de contenido audiovisual multilingüe: el soporte de 32 idiomas con un único conjunto de pesos simplifica pipelines de indexación y búsqueda sobre archivos de audio en distintos idiomas.
 
 ## Benchmarks y rendimiento
 
-CER (%) con decodificación greedy y sin modelo de lenguaje. *Full* = contexto completo; *streaming* = bloques de 320 ms con 1,28 s de contexto izquierdo. Sobre 596 horas y 347.000 enunciados de test, el CER agregado es 11,4 % en full y 13,9 % en streaming.
+CER (%) pooled sobre 596 horas / 347k enunciados de test (todos los conjuntos held-out):
 
-**FLEURS (test), CER %**
-
-| | as | bn | gu | hi | kn | ml | mr | ne | or | pa | ta | te | ur |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| full | 8,6 | 7,3 | 7,6 | 8,6 | 7,7 | 7,1 | 8,4 | 10,2 | 8,1 | 10,1 | 11,9 | 10,1 | 8,7 |
-| streaming | 10,2 | 8,7 | 9,1 | 10,0 | 9,6 | 7,9 | 10,1 | 12,2 | 9,8 | 12,2 | 13,5 | 11,4 | 10,1 |
-
-| | en | de | fr | es | pt | it | ru | ar | ms | id | th | vi | ja | zh |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| full | 12,5 | 7,2 | 10,4 | 5,6 | 6,8 | 5,0 | 10,6 | 17,3 | 6,5 | 7,1 | 14,9 | 13,0 | 19,0 | 27,5 |
-| streaming | 16,3 | 9,5 | 13,3 | 7,9 | 8,5 | 6,1 | 12,1 | 19,8 | 9,9 | 10,8 | 21,4 | 17,3 | 24,2 | 29,8 |
-
-**Otros benchmarks (full / streaming)**
-
-| Conjunto de test | CER | WER |
+| Modo | Full-context | Streaming |
 |---|---|---|
-| LibriSpeech test-clean (en) | 3,3 / 4,1 | 8,7 / 10,5 |
-| LibriSpeech test-other (en) | 7,6 / 9,8 | 16,7 / 20,6 |
-| AISHELL-1 test (zh) | 13,7 / 14,7 | – |
-| MLS test (es / it / pt), contexto completo | 3,1 / 3,4 / 4,8 | 11,2 / 16,8 / 15,7 |
-| Common Voice 17 test (bn / mr / ta / ur), contexto completo | 6,4 / 5,6 / 6,7 / 8,8 | – |
-| SPRING-INX test, 10 idiomas indios (conversacional), contexto completo | 15–26 | – |
-| Golos crowd (ru) | 7,6 / 9,9 | – |
+| Greedy | 11,4 | 13,9 |
+| Beam + LM | 10,2 | 12,2 |
 
-Nota del autor: el WER se calcula de forma estricta (minúsculas, sin puntuación, sin normalización de números ni abreviaturas); en idiomas indios aglutinantes un sufijo erróneo penaliza una palabra completa, por lo que el CER es la métrica principal.
+FLEURS (test), CER (%) en modo full-context y streaming con beam + LM:
+
+| Idioma | Full, beam + LM | Streaming, beam + LM |
+|---|---|---|
+| as | 7,5 | 8,8 |
+| bn | 6,4 | 7,4 |
+| gu | 6,7 | 7,8 |
+| hi | 7,0 | 8,0 |
+| kn | 7,0 | 7,9 |
+| ml | 6,4 | 7,0 |
+| mr | 7,5 | 8,6 |
+| ne | 9,3 | 10,8 |
+| or | 7,2 | 8,4 |
+| pa | 8,4 | 10,2 |
+| ta | 11,0 | 12,0 |
+| te | 9,2 | 10,1 |
+| ur | 7,6 | 8,6 |
+| en | 10,9 | 14,4 |
+| de | 5,8 | 7,8 |
+| fr | 8,9 | 11,4 |
+| es | 4,7 | 6,3 |
+| pt | 5,8 | 7,2 |
+| it | 4,2 | 5,0 |
+| ru | 8,7 | 9,7 |
+| ar | 15,4 | 17,0 |
+| ms | 5,2 | 8,0 |
+| id | 6,3 | 9,6 |
+| th | 13,3 | 17,3 |
+| vi | 11,5 | 15,5 |
+| ja | 15,8 | 20,0 |
+| zh | 25,4 | 26,9 |
+
+Otros benchmarks (full / streaming), greedy → beam + LM:
+
+| Conjunto de test | CER (%) | WER (%) |
+|---|---|---|
+| LibriSpeech test-clean (en) | 3,3 / 4,1 → 2,6 / 3,2 | 8,7 / 10,5 → 6,8 / 8,0 |
+| LibriSpeech test-other (en) | 7,6 / 9,8 → 6,5 / 8,2 | 16,7 / 20,6 → 13,8 / 17,0 |
+| AISHELL-1 test (zh) | 13,7 / 14,7 → 12,4 / 13,1 | no disponible |
+| MLS test (es / it / pt), full-context | 3,1 / 3,4 / 4,8 | no disponible |
+
+No se han publicado en la información disponible comparativas directas con otros modelos ASR concretos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; con 297,6 M de parámetros en fp32 serían unos 1,2 GB de pesos, y en fp16/bf16 aproximadamente 0,6 GB más overhead de activaciones.
-- GPU recomendada: el autor reporta entrenamiento y evaluación en una única RTX 4090, con unos 700× tiempo real en batch y unos 55 ms de cómputo por bloque de 320 ms en un flujo en vivo.
-- Cabe en GPU de consumo: sí, el modelo está diseñado para ejecutarse en una RTX 4090 y, por su tamaño, también en GPUs de gama media con suficiente VRAM; la demo admite `--device cpu` si no hay GPU.
-- Opciones de despliegue: paquete PyTorch autocontenido (`pravega_asr`), servidor de demo (`demo/server.py` con interfaz en el puerto 7860) y ejecución directa desde Python con `Recognizer`. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 55 ms de cómputo por bloque de 320 ms en streaming sobre RTX 4090; 700× tiempo real en batch. No se reportan cifras para CPU.
+- VRAM estimada para inferencia: no se indica cifra exacta; con 298M de parámetros en float32 serían ~1,2 GB de pesos, más overhead de activaciones y los modelos de lenguaje n-gram (50–400 MB por idioma cargado). El repo completo ocupa 8,5 GB por los 6,8 GB de n-gram.
+- GPU recomendadas: el autor reporta ~700× tiempo real en batch y ~55 ms de cómputo por bloque de 320 ms en una RTX 4090 para un stream en vivo. No se detallan otras GPU.
+- Cabe en GPU de consumo: sí, el modelo está pensado para ejecutarse en una RTX 4090; también admite `--device cpu` en la demo, aunque la latencia en CPU no se especifica.
+- Opciones de despliegue: paquete PyTorch propio (`pravega_asr`) con API `Recognizer`, demo web en `demo/server.py` (puerto 7860), decodificación greedy o beam + LM, y descarga selectiva de idiomas vía `snapshot_download`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo ASR de este tipo).
+- Latencia y throughput: ~55 ms de cómputo por bloque de 320 ms en RTX 4090 para streaming; ~700× tiempo real en batch.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas directas con otros modelos en la información disponible. Como referencia cualitativa de la categoría, el modelo se posiciona frente a otros ASR multilingües de tamaño similar (por ejemplo, Whisper small/medium de OpenAI, aproximadamente 244 M y 769 M de parámetros respectivamente), pero no hay datos de benchmarks cruzados en la información proporcionada para establecer una comparación numérica. Tampoco se dispone de datos de otros modelos Zipformer multilingües de icefall para comparar. Por tanto, la comparativa cuantitativa se indica como no disponible.
+No se han publicado en la información disponible comparativas con modelos ASR alternativos (por ejemplo, Whisper, MMS o SeamlessM4T). Los datos disponibles se limitan a los resultados propios del modelo en FLEURS, LibriSpeech, AISHELL-1 y MLS recogidos en la sección de benchmarks.
+
+| Modelo | Parametros | Contexto | Streaming | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Pravega Streaming ASR v1 | ~298M | bloques de 320 ms / full-context | Sí | CC-BY-4.0 | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo no detecta el idioma: el llamador debe pasar el código de idioma correcto; un código erróneo degradará la transcripción.
-- La restricción de alfabeto por idioma más latino puede limitar la transcripción de préstamos o nombres en alfabetos distintos al del idioma seleccionado.
-- Riesgo de alucinación en audio ruidoso, con música o con silencios largos, propio de los transducers sin modelo de lenguaje externo; no se reportan mecanismos de detección de voz o filtrado.
-- Los resultados en streaming son sistemáticamente peores que en full-context (CER agregado 13,9 % frente a 11,4 %), con degradaciones notables en chino (29,8 % frente a 27,5 %), tailandés (21,4 % frente a 14,9 %) y japonés (24,2 % frente a 19,0 %).
-- Idiomas con CER alto en FLEURS: chino (27,5 % full), japonés (19,0 %) y árabe (17,3 %), lo que exige revisión humana en aplicaciones sensibles.
-- No hay datos publicados de sesgos por acento, género o variedad dialectal; el conjunto de entrenamiento son corpus públicos y el modelo puede heredar sus sesgos.
-- Licencia CC-BY-4.0: permite uso comercial con atribución; es necesario citar al autor y mantener el aviso de licencia.
-- El modelo se publicó con 0 descargas y 0 likes en el momento de la consulta, sin historial de uso en producción que permita validar su robustez a largo plazo.
-- No se especifican tipos de cuantización soportados ni rendimiento en CPU, lo que dificulta planificar despliegues en hardware sin GPU.
+- No realiza detección de idioma: el llamante debe indicar el código de idioma; una elección incorrecta degrada la transcripción.
+- El rendimiento varía mucho por idioma: en FLEURS, el CER en chino (25,4 % full-context con beam + LM) y japonés (15,8 %) es notablemente peor que en español (4,7 %) o italiano (4,2 %).
+- El modo streaming es menos preciso que el full-context (12,2 % frente a 10,2 % pooled); para grabaciones offline conviene usar full-context.
+- Los modelos de lenguaje n-gram añaden 6,8 GB al repo y deben descargarse por idioma; sin el fichero `lm/<lang>` correspondiente, la búsqueda por haces funciona sin LM para ese idioma.
+- Riesgo de alucinación y errores en audio ruidoso, con acentos marcados o con mezcla de códigos no contemplada; no se documentan sesgos específicos.
+- Licencia CC-BY-4.0: permite uso comercial con atribución; no se indican restricciones adicionales.
+- El modelo es exclusivamente ASR: no genera texto libre, no hace razonamiento ni tool calling.
+- No se especifican requisitos mínimos de VRAM ni latencias en CPU, lo que dificulta planificar despliegues sin GPU.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/dheeyantra/pravega-streaming-asr-v1
-- Resultados completos de benchmarks (referenciado en la model card): benchmark/RESULTS.md dentro del repositorio
 - icefall (framework de entrenamiento): https://github.com/k2-fsa/icefall
-- No se han encontrado otros enlaces (paper, blog, demo público) en la información disponible.
+- k2-fsa (proyecto base): https://github.com/k2-fsa
+- No se han encontrado en la información disponible enlaces adicionales a papers, blogs, repositorios propios ni demos online.

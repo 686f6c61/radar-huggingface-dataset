@@ -2,98 +2,95 @@
 
 ## Resumen
 
-Goedel-Prover-V3 Halo Lean RL es un ajuste fino del modelo PrincetonPLI/Goedel-Prover-V3, orientado a la demostración automática de teoremas en Lean 4 y a la verificación de programas. Lo desarrolla el usuario hencreve y se ha entrenado con GRPO en línea (implementación de Halo) dentro de un entorno multi-turno: el modelo escribe un fichero Lean 4, lee los errores del compilador y reintenta. El resultado es un modelo que mejora la tasa de demostración de su base en un conjunto de 92 teoremas reservados.
+`hencreve/goedel-prover-v3-halo-lean-rl` es un ajuste fino del modelo PrincetonPLI/Goedel-Prover-V3, especializado en demostracion automatica de teoremas y verificacion de programas en Lean 4. Lo desarrolla el usuario hencreve en el contexto de la competicion White Circle Halo y se distribuye bajo licencia Apache 2.0 con pesos en formato safetensors para la libreria transformers.
 
-El ajuste se realizó con LoRA de rango 32 y alpha 64 sobre el checkpoint del paso 40 (semilla 42), y los pesos publicados tienen el adaptador fusionado; el adaptador aislado está en el subdirectorio `adapter/`. El modelo trabaja solo con Lean 4 básico, sin Mathlib, lo que acota tanto el dominio como las dependencias necesarias en producción.
+El modelo parte de la arquitectura `qwen3_5` del modelo base y se ha entrenado mediante GRPO (Group Relative Policy Optimization) en linea sobre el conjunto de datos `hencreve/halo-lean-core-tasks`, con el objetivo de mejorar la generacion de pruebas formales multi-turno en Lean. Su relevancia actual radica en que aplica tecnicas de RL sobre un prover ya existente para tareas de verificacion formal, un nicho donde los modelos generalistas rinden de forma insuficiente.
 
-La relevancia actual radica en que el entrenamiento con recompensa verificable (el compilador como oráculo) y el bucle multi-turno de corrección de errores son un patrón cada vez más extendido para tareas de razonamiento formal. El modelo se publica para la competición White Circle Halo (pista ft-hf) bajo licencia Apache 2.0, con un tamaño de repositorio de 55,1 GB.
+No se dispone de informacion publica sobre el numero de parametros, la longitud de contexto, los idiomas soportados ni resultados de benchmarks en la informacion proporcionada. El tamano del repositorio es de 55,1 GB, lo que sugiere pesos de gran tamano, pero no debe inferirse el numero de parametros ni los requisitos de VRAM a partir de ese dato.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5; etiqueta `qwen3_5`), ajuste LoRA fusionado |
-| Parametros totales | no disponible (recuento sin verificar; no inferible del tamaño del repo) |
+| Arquitectura | qwen3_5 (segun tag del repositorio); detalles internos no disponibles |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (en entrenamiento, hasta 16.000 tokens por intento y 6.000 por turno) |
-| Tipos de cuantizacion | no disponible (pesos publicados en bf16) |
-| Idiomas soportados | no disponible (orientado a Lean 4 y texto técnico en inglés) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers); adaptador LoRA en `adapter/` |
+| Formato de pesos | safetensors |
+| Modelo base | PrincetonPLI/Goedel-Prover-V3 |
+| Metodo de ajuste | GRPO en linea (online GRPO) |
+| Dataset de entrenamiento | hencreve/halo-lean-core-tasks |
+| Pipeline | text-generation (tags: image-text-to-text, text-generation) |
+| Tamano del repositorio | 55,1 GB |
+| Descargas | 70 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de PrincetonPLI/Goedel-Prover-V3 (commit a3c768ef80fa584bee63777bc68eecaf6c0858ca), un transformer con pipeline image-text-to-text según las etiquetas del repositorio, aunque el uso declarado es generación de texto. Sobre esa base se aplicó un ajuste LoRA de rango 32 y alpha 64, entrenado con GRPO en línea de Halo en un entorno multi-turno de hasta 8 turnos. En cada turno el modelo emite un fichero Lean 4 completo, el compilador devuelve los errores y el modelo reintenta, con un presupuesto de 6.000 tokens de salida por turno y 16.000 por intento.
+El modelo hereda la arquitectura del modelo base PrincetonPLI/Goedel-Prover-V3, etiquetada en el repositorio como `qwen3_5`. No se detallan en la informacion disponible el numero de capas, la dimension del modelo, el tipo de atencion ni si emplea mecanismos MoE. El pipeline declarado es `text-generation`, aunque los tags incluyen tambien `image-text-to-text`, lo que sugiere que el modelo base podria soportar entradas multimodales, si bien no hay confirmacion en la model card sobre el uso efectivo de vision en este ajuste.
 
-Los datos de entrenamiento proceden del conjunto hencreve/halo-lean-core-tasks, restringido a Lean 4 básico sin Mathlib. Los teoremas de entrenamiento y los de evaluación provienen de la misma colección de programas, separados por fichero, y las puntuaciones del conjunto reservado guiaron la elección de la tasa de aprendizaje. El checkpoint publicado corresponde al paso 40 con semilla 42. La evaluación se realizó con vLLM 0.32.0 en bf16 sobre H200, con temperatura 1.0, top_p 0.95 y top_k 20.
+El entrenamiento se realizo con GRPO en linea (online GRPO) sobre el dataset `hencreve/halo-lean-core-tasks`, orientado a tareas de prueba formal en Lean 4. El objetivo declarado es el ajuste multi-turno para demostraciones de programas en Lean, en el marco de la White Circle Halo Competition. No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron fases adicionales de RLHF o DPO. El autor publica un documento de descripcion (writeup.pdf) y un espacio asociado con el analisis del entrenamiento.
 
 ## Capacidades
 
-- Generación de demostraciones formales en Lean 4 básico (sin Mathlib), incluyendo la construcción completa del fichero de prueba.
-- Corrección iterativa de errores de compilación: interpreta la salida del compilador y reescribe la prueba en turnos sucesivos.
-- Razonamiento multi-paso orientado a objetivos de verificación, con hasta 8 turnos por intento en el entorno de entrenamiento.
-- Generación de texto técnico y conversacional en el pipeline declarado (`text-generation`, `conversational`).
-- Entrada image-text-to-text según las etiquetas del repositorio; no se documenta el uso práctico de esta capacidad.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte multilingüe; el dominio es Lean 4 y terminología técnica en inglés.
+- Generacion de demostraciones formales en Lean 4 (theorem proving).
+- Verificacion de programas y pruebas formales en el ecosistema Lean.
+- Razonamiento multi-turno orientado a la construccion incremental de pruebas.
+- Generacion de texto conversacional (pipeline `text-generation`, tag `conversational`).
+- Ajuste especifico mediante RL para mejorar la tasa de exito en tareas de prueba formal.
+- Soporte multimodal potencial por los tags `image-text-to-text` del modelo base (no confirmado en la model card).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad declarada, aunque el entrenamiento multi-turno sugiere cierto soporte.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Demostración automática de lemmas en proyectos Lean 4 básicos: el modelo recibe el enunciado y el contexto del fichero y genera una prueba completa que se valida con el compilador, sin depender de Mathlib.
-- Asistente de corrección en el IDE: integrado en un bucle que captura los errores de `lean` y los reinyecta como turno de conversación, el modelo reescribe la prueba hasta que compila, aprovechando su entrenamiento multi-turno.
-- Verificación de programas y especificaciones: al trabajar sobre Lean 4 puro, encaja en tareas de verificación de código donde las precondiciones y postcondiciones se expresan como teoremas.
-- Generación de ejercicios y material docente de Lean 4: produce pruebas completas y compilables que sirven como soluciones de referencia para cursos de lógica y verificación formal.
-- Evaluación comparativa de pipelines de RL con recompensa verificable: el checkpoint y el adaptador publicados permiten reproducir el bucle GRPO multi-turno y medir el efecto del ajuste frente a la base.
-- Filtrado y aumento de datasets formales: dado un conjunto de teoremas, el modelo genera varios intentos por teorema y el compilador filtra los válidos, generando pares (enunciado, prueba) para entrenamiento posterior.
-- Investigación en corrección de errores guiada por compilador: el modelo sirve como caso de estudio de cómo la realimentación del compilador mejora la tasa de éxito en intentos múltiples (de 48,2% a 59,4% por intento).
+- Demostracion automatica de teoremas en Lean 4: el modelo genera pruebas formales a partir de enunciados, aprovechando el ajuste con GRPO sobre tareas Lean para aumentar la tasa de pruebas verificables por el compilador.
+- Verificacion formal de programas: integrado en pipelines que traducen especificaciones a Lean y comprueban correccion, el modelo produce las pruebas intermedias necesarias para cerrar los objetivos de verificacion.
+- Asistencia a matematicos e investigadores: generacion de borradores de pruebas formales que el investigador revisa y completa, reduciendo el tiempo de formalizacion en proyectos de matematicas formalizadas.
+- Competiciones y benchmarks de theorem proving: participacion en retos como White Circle Halo, donde el modelo compite en la resolucion de problemas Lean bajo restricciones de tiempo y verificacion automatica.
+- Generacion de pruebas para bibliotecas de software verificado: creacion de lemas auxiliares y pruebas de correccion en proyectos que usan Lean como lenguaje de especificacion.
+- Investigacion en RL para razonamiento formal: el modelo y su writeup sirven como referencia reproducible para estudiar GRPO en linea aplicado a dominios de verificacion.
+- Educacion en logica y demostracion formal: generacion de pruebas comentadas y explicaciones de pasos de demostracion para estudiantes de Lean.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre 92 teoremas reservados, 3 intentos por teorema, hasta 8 turnos, 6.000 tokens de salida por turno y 16.000 por intento, temperatura 1.0, top_p 0.95, top_k 20, vLLM 0.32.0, bf16, H200:
-
-| Metrica | Base (Goedel-Prover-V3) | Este modelo |
-|---|---|---|
-| Intentos demostrados (3 por teorema) | 48,2% (133/276) | 59,4% (164/276) |
-| Teoremas demostrados al menos una vez (3 intentos) | 53 | 63 |
-| Intentos demostrados con 4 por teorema | no disponible | 60,1% (221/368) |
-
-No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el recuento de parámetros no está verificado y no debe inferirse del tamaño del repositorio (55,1 GB, que incluye pesos fusionados y adaptador).
-- GPU utilizadas en la evaluación del autor: NVIDIA H200 en bf16 con vLLM 0.32.0.
-- Encaje en GPU de consumo: no disponible, al no conocerse el número de parámetros ni las cuantizaciones publicadas.
-- Opciones de despliegue: vLLM (versión validada 0.32.0) y transformers; no se documenta soporte de llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; la carga de trabajo es intensiva en generación (hasta 16.000 tokens por intento y 8 turnos).
+- VRAM estimada para inferencia: no disponible. El tamano del repositorio (55,1 GB en safetensors) sugiere pesos de gran tamano, pero no se debe inferir el numero de parametros ni la VRAM a partir de ese dato.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: el repositorio declara compatibilidad con `transformers` y `endpoints_compatible`. No se confirma soporte de vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Este modelo (Goedel-Prover-V3 Halo Lean RL) | no disponible | no disponible | 59,4% de intentos demostrados (3 por teorema, 92 teoremas) | Apache 2.0 | Hugging Face |
-| PrincetonPLI/Goedel-Prover-V3 (base) | no disponible | no disponible | 48,2% de intentos demostrados en el mismo conjunto | no disponible en la información | Hugging Face |
-| Otros demostradores Lean 4 | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| hencreve/goedel-prover-v3-halo-lean-rl | no disponible | no disponible | Apache 2.0 | Lean 4, GRPO online |
+| PrincetonPLI/Goedel-Prover-V3 (modelo base) | no disponible | no disponible | no disponible | Theorem proving general |
+| Otros provers Lean de la comunidad | no disponible | no disponible | no disponible | Theorem proving |
 
-La única comparación cuantitativa disponible es frente a su modelo base en el conjunto reservado del autor; no hay datos de terceros en la información proporcionada.
+No se dispone de datos suficientes para una comparativa cuantitativa con alternativas concretas. La unica comparacion directa posible es con el modelo base PrincetonPLI/Goedel-Prover-V3, del que este ajuste deriva, pero no se publican metricas comparativas en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Dominio restringido: solo Lean 4 básico, sin Mathlib; no puede resolver teoremas que requieran bibliotecas matemáticas externas.
-- El conjunto de evaluación y el de entrenamiento proceden de la misma colección de programas separados por fichero, por lo que la mejora medida puede no generalizar a teoremas de otras fuentes.
-- Los resultados se obtuvieron con una configuración concreta de muestreo y múltiples intentos; con un solo intento la tasa de éxito será sensiblemente menor.
-- Riesgo de alucinación en la salida: pruebas sintácticamente plausibles que no compilan; el compilador debe actuar siempre como filtro final.
-- Sesgos conocidos: no documentados.
-- Idiomas: no se declaran idiomas soportados; el uso fuera de Lean 4 y texto técnico en inglés no está validado.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y de los datos de entrenamiento (hencreve/halo-lean-core-tasks) antes de desplegar en producción.
-- Recuento de parámetros sin verificar: no debe inferirse el tamaño ni la VRAM a partir del tamaño del repositorio.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta; no hay validación independiente de los resultados por parte de terceros.
+- Sesgos conocidos: no disponibles.
+- Riesgo de alucinacion: inherente a los modelos generativos; en el dominio Lean, las pruebas generadas deben verificarse con el compilador, ya que el modelo puede producir pasos sintacticamente validos pero logicamente incorrectos.
+- Limitaciones de contexto o idioma: no disponibles.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion; no obstante, conviene revisar la licencia del modelo base PrincetonPLI/Goedel-Prover-V3, que no se detalla en la informacion proporcionada.
+- Alcance de uso: el ajuste esta orientado especificamente a Lean 4 y tareas de la competicion Halo; su rendimiento fuera de ese dominio no esta documentado.
+- El recuento de parametros no esta verificado y no debe inferirse el tamano de pesos ni la VRAM a partir del tamano del repositorio.
+- El modelo tiene un uso muy bajo (70 descargas, 0 likes) y fue creado en diciembre de 2026, por lo que la validacion comunitaria es practicamente inexistente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/hencreve/goedel-prover-v3-halo-lean-rl
-- Modelo base: https://huggingface.co/PrincetonPLI/Goedel-Prover-V3
+- Hugging Face: https://huggingface.co/hencreve/goedel-prover-v3-halo-lean-rl
+- Write-up (espacio): https://huggingface.co/spaces/hencreve/halo-lean-proofs-writeup
 - Dataset de entrenamiento: https://huggingface.co/datasets/hencreve/halo-lean-core-tasks
-- Competición White Circle Halo: no disponible
-- Paper o blog del ajuste: no disponible
-- Repositorio de código: no disponible
+- Modelo base: https://huggingface.co/PrincetonPLI/Goedel-Prover-V3

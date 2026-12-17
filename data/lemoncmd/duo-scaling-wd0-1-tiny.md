@@ -2,98 +2,103 @@
 
 ## Resumen
 
-Duo-scaling-wd0.1-tiny es un conjunto de cinco modelos de difusión discreta de estado uniforme (uniform-state discrete diffusion) de tipo Duo (`duo_base`), desarrollados por el usuario lemoncmd como parte de un estudio de leyes de escalado (scaling laws) centrado en la fracción de datos de entrenamiento. Los cinco modelos comparten exactamente la misma arquitectura y configuración de entrenamiento (backbone DiT `tiny` de 33.789.010 parámetros, contexto de 1.024 tokens, tokenizador GPT-2 con vocabulario de 50.258) y solo difieren en el tamaño de su conjunto de entrenamiento: subconjuntos anidados de OpenWebText que contienen el 10%, 25%, 50%, 75% y 100% de los bloques disponibles.
+`lemoncmd/duo-scaling-wd0.1-tiny` es un repositorio de checkpoints de un estudio de leyes de escalado (scaling laws) sobre modelos de difusion discreta de lenguaje. El autor, `lemoncmd`, entrena cinco modelos de difusion discreta de estado uniforme ("Duo", algoritmo `duo_base`) con backbone DiT de configuracion `tiny` (33.789.010 parametros en el backbone), identicos salvo por la fraccion del conjunto de entrenamiento utilizada: subconjuntos anidados de OpenWebText con el 10%, 25%, 50%, 75% y 100% de los bloques de entrenamiento.
 
-El objetivo del estudio no es ofrecer un modelo listo para producción, sino publicar la trayectoria completa de entrenamiento para analizar el sesgo implícito y las curvas de escalado, en la línea del trabajo de D'Amico, Bocchi y Negri sobre leyes de escalado neuronales. El repositorio almacena checkpoints completos (pesos crudos, pesos EMA, estado del optimizador y del sampler) en una rejilla fija de pasos, lo que permite reanudar el entrenamiento de forma exacta y estudiar la evolución de la pérdida frente a la norma de los pesos.
+El objetivo no es publicar un modelo listo para produccion, sino permitir el analisis de la trayectoria completa de entrenamiento: perdida de validacion frente a norma de pesos, complejidad espectral de Bartlett, etc. El entrenamiento sigue en curso (objetivo de 1.000.000 de pasos) y el repositorio es una copia de seguridad de los checkpoints de la rejilla alcanzados hasta la fecha, con 35 checkpoints por modelo a 1M de pasos.
 
-Es relevante ahora porque el entrenamiento sigue en curso (objetivo de 1.000.000 de pasos) y el repositorio se actualiza conforme avanza, ofreciendo un recurso poco habitual: una cuadrícula de modelos idénticos salvo por la fracción de datos, con métricas de validación NELBO registradas cada 5.000 pasos y estadísticas de normas por matriz en float64. No obstante, conviene subrayar que no es un modelo generativo listo para uso: es material de investigación.
+Es relevante para investigadores que estudian scaling laws, difusion discreta para texto y el efecto del weight decay en la dinamica de entrenamiento. No es un modelo de chat ni de instrucciones: es un artefacto de investigacion con checkpoints completos (pesos crudos, pesos EMA, estado del optimizador y estado del sampler).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | DiT (Diffusion Transformer) con difusión discreta de estado uniforme (Duo, `duo_base`) |
-| Parámetros totales | 33.789.010 (solo backbone) |
-| Parámetros activos | no disponible (no es MoE) |
+| Arquitectura | DiT (Diffusion Transformer), difusion discreta de estado uniforme (`duo_base`) |
+| Parametros totales | 33.789.010 (backbone, config `tiny`) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 1.024 tokens |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible (entrenado sobre OpenWebText, mayoritariamente inglés) |
+| Tipos de cuantizacion | No disponible (checkpoints en PyTorch, sin versiones cuantizadas publicadas) |
+| Idiomas soportados | No disponible (entrenado sobre OpenWebText, principalmente ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch Lightning checkpoints (`.ckpt`) con pesos crudos, EMA y estado del optimizador |
+| Formato de pesos | Checkpoints de PyTorch Lightning (`.ckpt`), con pesos crudos, EMA, estado del optimizador y estado del sampler |
+| Tokenizador | GPT-2 (vocabulario 50.258), embeddings no atados |
+| Tamano del repositorio | 90,5 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea un backbone DiT (Diffusion Transformer) de configuración `tiny` con 33.789.010 parámetros, contexto de 1.024 tokens, tokenizador GPT-2 (vocabulario de 50.258) y embeddings no atados (untied). El algoritmo es `duo_base`: difusión discreta de estado uniforme entrenada sobre el NELBO exacto, con un schedule de ruido log-lineal, sin curriculum ni destilación. La innovación metodológica no reside en la arquitectura sino en el diseño experimental: cinco ejecuciones idénticas salvo por la fracción de datos (10%, 25%, 50%, 75% y 100% de los bloques de OpenWebText), usando subconjuntos anidados de una misma permutación fija (seed 20250927), de modo que las curvas de escalado son directamente comparables.
+El modelo usa un backbone DiT (Diffusion Transformer) de configuracion `tiny`, con 33.789.010 parametros, contexto de 1.024 tokens, tokenizador GPT-2 de 50.258 entradas y embeddings no atados. El algoritmo es `duo_base`: difusion discreta de estado uniforme entrenada con el NELBO exacto y un schedule de ruido log-lineal, sin curriculum ni destilacion.
 
-Los datos proceden de OpenWebText (`Skylion007/openwebtext`, revisión `79d93d7`), tokenizados con GPT-2 y agrupados en bloques de 1.024 tokens: 8.730.942 bloques de entrenamiento y una validación de 100.000 documentos. La optimización usa AdamW con learning rate 3e-4 constante tras 2.500 pasos de calentamiento, weight decay 0.1 desacoplado (un solo grupo de parámetros, por lo que también decae sesgos, pesos de LayerNorm y embeddings), clipping de gradiente 1.0, EMA con decaimiento 0.9999, precisión mixta bf16, batch global de 512 secuencias × 1.024 tokens y seed 1. El objetivo es de 1.000.000 de pasos. El código es una versión modificada de `s-sahoo/duo` (rama scaling-study, commit `7ac5b2294c36`).
+El entrenamiento usa AdamW con learning rate 3e-4 constante tras 2.500 pasos de warm-up, weight decay 0.1 desacoplado en un unico grupo de parametros (por lo que tambien se aplica a sesgos, pesos de LayerNorm y embeddings), clipping de gradiente 1.0, EMA con decaimiento 0.9999, precision mixta bf16, batch global de 512 secuencias de 1.024 tokens, 1.000.000 de pasos objetivo y semilla 1. Los datos son OpenWebText (`Skylion007/openwebtext`, revision `79d93d7`), tokenizado con GPT-2 y empaquetado en bloques de 1.024 tokens: 8.730.942 bloques de entrenamiento y 100.000 documentos como split de validacion. Cada fraccion usa el prefijo de una permutacion fija (semilla 20250927), de modo que los subconjuntos son anidados y comparables con el estudio de weight decay 0 (`duo-scaling-tiny`).
+
+El codigo es una version modificada de `s-sahoo/duo` (rama de scaling-study, commit `7ac5b2294c36`). El repositorio incluye, por cada fraccion, checkpoints en los pasos 0, 100, 200, 400, 700, 1k, 1.5k, 2.5k, 4k, 6k, 10k, 15k, 20k, 25k, 50k, 75k, 100k y cada 50k hasta 1M (35 checkpoints a 1M), ademas de metricas de entrenamiento y validacion, normas de pesos cada 500 pasos (crudas y EMA) y metadatos de ejecucion.
 
 ## Capacidades
 
-- Generación de texto mediante difusión discreta (no autorregresiva), con decodificación basada en el proceso de difusión de estado uniforme.
-- Modelado de lenguaje: el NELBO de validación (en nats/token) es la métrica principal; los valores reportados oscilan entre 3.9524 y 4.0084 según la fracción de datos.
-- No dispone de soporte documentado de tool calling ni function calling.
-- No dispone de soporte documentado de agentes ni de razonamiento multi-paso.
-- Capacidades multilingües no documentadas; el corpus de entrenamiento (OpenWebText) es predominantemente en inglés.
-- No incluye modo thinking, visión ni audio.
-- El valor del artefacto es analítico: checkpoints completos con pesos crudos y EMA, métricas por paso y estadísticas de normas (espectral, Frobenius, L1, normas (2,1) por fila y columna, y complejidad espectral de Bartlett `log_R`) cada 500 pasos.
+- Generacion de texto mediante muestreo por difusion discreta (no es un modelo autorregresivo).
+- Modelado de lenguaje y calculo del NELBO exacto, util para evaluacion de perdida por token.
+- No dispone de modo de instrucciones, chat ni ajuste por RLHF/DPO.
+- No hay soporte documentado de tool calling ni function calling.
+- No hay soporte documentado de agentes ni razonamiento multi-paso.
+- Capacidades multilingues no documentadas; el entrenamiento se realizo sobre OpenWebText, mayoritariamente en ingles.
+- No hay capacidades de vision, audio ni modo de razonamiento extendido.
+- Los checkpoints permiten reanudar el entrenamiento de forma exacta (orden de datos, ruido y learning rate dependen solo del paso).
 
 ## Casos de uso
 
-- Investigación sobre leyes de escalado: comparar la pérdida de validación (NELBO) frente al tamaño del conjunto de datos en cinco regímenes (10%–100%) con todo lo demás constante, aislando el efecto de la fracción de datos.
-- Estudio del sesgo implícito y la norma de pesos: los ficheros `norms/*.jsonl` permiten relacionar la evolución de las normas por matriz con la curva de pérdida, en la línea de D'Amico et al.
-- Análisis de trayectorias de entrenamiento: los 53 checkpoints de la rejilla (0, 100, 200, 400, 700, 1k, 1.5k, 2.5k, 4k, 6k, 10k, 15k, 20k y cada 25k hasta 1M) permiten estudiar la dinámica intermedia, no solo el punto final.
-- Reproducción exacta de experimentos: cada checkpoint incluye pesos crudos, EMA, estado del optimizador y estado del sampler; el orden de datos, el ruido y el learning rate dependen solo del paso, por lo que la reanudación es determinista.
-- Desarrollo y depuración de algoritmos de difusión discreta: servir de base para probar variantes de schedule de ruido, decodificación o inicialización sobre un backbone pequeño (33,8 M de parámetros) y barato de iterar.
-- Comparación con el estudio gemelo sin weight decay (`duo-scaling-tiny`, misma cuenta): los subconjuntos anidados de ambos estudios comparten permutación, lo que permite aislar el efecto del weight decay 0.1 frente a 0.
+- Investigacion de scaling laws: comparar la perdida de validacion (NELBO) frente al tamano del conjunto de datos entre las cinco fracciones (10%, 25%, 50%, 75%, 100%) para ajustar leyes de escalado en modelos de difusion discreta.
+- Analisis de la dinamica de pesos: usar los ficheros `norms/*.jsonl` (normas espectrales, Frobenius, L1, normas (2,1) por fila y columna, complejidad espectral de Bartlett `log_R`) para estudiar la relacion entre norma de pesos y perdida de test, en la linea de D'Amico, Bocchi y Negri.
+- Estudio del efecto del weight decay: comparar este repositorio (wd 0.1) con `duo-scaling-tiny` (wd 0), que comparte permutacion de datos, para aislar el efecto del weight decay en la trayectoria de entrenamiento.
+- Reproduccion y extension de experimentos: reanudar desde cualquier checkpoint (incluye estado del optimizador y del sampler) para continuar el entrenamiento o lanzar variantes con cambios controlados.
+- Evaluacion de metodos de difusion discreta: usar los modelos como linea base `duo_base` con NELBO exacto para comparar con variantes con curriculum, destilacion u otros schedules de ruido.
+- Analisis de eficiencia de entrenamiento: los ficheros `segments.jsonl` y `index.csv` registran horas de reloj por segmento y tipo de GPU (H100 y H200), utiles para estudiar coste computacional por paso y por fraccion de datos.
+- Docencia y experimentacion en difusion discreta: el modelo `tiny` de 33,8M de parametros y contexto de 1.024 tokens es manejable para estudiar el funcionamiento interno de la difusion discreta en texto.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados son los NELBO de validación (nats/token) con pesos EMA sobre el split completo de OpenWebText (110.464 bloques), con ruido fijo, evaluados cada 5.000 pasos:
+Los unicos resultados publicados son los valores de NELBO de validacion (nats/token) con pesos EMA sobre el split completo de validacion de OpenWebText (110.464 bloques), con ruido fijo, evaluados cada 5.000 pasos:
 
-| Fracción | Bloques de entrenamiento (1.024 tokens) | Paso | Épocas | NELBO val (nats/token) | Horas de entrenamiento |
+| Fraccion | Bloques de entrenamiento | Paso | Epocas | Val NELBO (nats/token) | Horas de entrenamiento |
 |---|---|---|---|---|---|
-| 0.10 | 873.094 | 800.000 | 469 | 3.9984 | 118 |
-| 0.25 | 2.182.736 | 800.000 | 188 | 4.0077 | 117 |
-| 0.50 | 4.365.471 | 1.000.000 | 117 | 3.9860 | 156 |
-| 0.75 | 6.548.207 | 1.000.000 | 78 | 3.9524 | 129 |
-| 1.00 | 8.730.942 | 1.000.000 | 59 | 4.0084 | 129 |
+| 0.1 | 873.094 | 800.000 | 469 | 3,9984 | 118 |
+| 0.25 | 2.182.736 | 800.000 | 188 | 4,0077 | 117 |
+| 0.5 | 4.365.471 | 1.000.000 | 117 | 3,9860 | 156 |
+| 0.75 | 6.548.207 | 1.000.000 | 78 | 3,9524 | 129 |
+| 1.0 | 8.730.942 | 1.000.000 | 59 | 4,0084 | 129 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Las horas de reloj mezclan segmentos en H100 y H200, por lo que no son directamente comparables entre ejecuciones sin normalizar por tipo de GPU.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Con 33,8 M de parámetros en el backbone, los pesos en fp32 ocupan aproximadamente 135 MB y en bf16 unos 68 MB; el grueso del repositorio (135 GB) corresponde a los checkpoints con estado del optimizador, no a los pesos de inferencia.
-- GPU recomendadas: el entrenamiento se ejecutó en H100 y H200 (según `segments.jsonl`). Para inferencia, cualquier GPU con al menos 1–2 GB de VRAM libre debería bastar para los pesos, aunque no se han publicado requisitos oficiales.
-- Compatibilidad con GPU de consumo: previsiblemente sí en cualquier GPU consumer moderna (RTX 3060 en adelante), dado el tamaño del backbone, aunque esta afirmación no está verificada en la documentación del autor.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI. El formato es PyTorch Lightning (`.ckpt`) y la carga se realiza con `torch.load`; el código de referencia es la rama scaling-study de `s-sahoo/duo`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita. Con 33,8M de parametros en el backbone, la inferencia en precision completa (fp32) requeriria aproximadamente 135 MB solo para pesos; en bf16, unos 68 MB, mas el estado de activaciones y del sampler de difusion.
+- GPU recomendadas: no disponible. El entrenamiento se realizo en H100 y H200 (segun `segments.jsonl`).
+- Compatibilidad con GPU de consumo: previsiblemente si en cualquier GPU moderna con al menos unos pocos GB de VRAM, dado el tamano del modelo, aunque no hay datos publicados de despliegue.
+- Opciones de despliegue: no disponible. Los checkpoints son de PyTorch Lightning y no se han publicado conversiones a GGUF, vLLM, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible. El repositorio no publica mediciones de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Paradigma | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| duo-scaling-wd0.1-tiny (este) | 33,8 M (backbone) | 1.024 | Difusión discreta (Duo) | Apache 2.0 | Checkpoints en HF |
-| duo-scaling-tiny (estudio gemelo, weight decay 0) | 33,8 M (backbone) | 1.024 | Difusión discreta (Duo) | Apache 2.0 | Checkpoints en HF |
-| GPT-2 small (referencia autorregresiva) | 124 M | 1.024 | Transformer autorregresivo | MIT | Pesos públicos |
+| `lemoncmd/duo-scaling-wd0.1-tiny` | 33,8M (backbone) | 1.024 | Difusion discreta (DiT, `duo_base`) | Apache 2.0 | Hugging Face, checkpoints de investigacion |
+| `duo-scaling-tiny` (mismo autor, wd 0) | 33,8M (backbone, presumiblemente) | 1.024 | Difusion discreta (DiT, `duo_base`) | No disponible | Hugging Face, mismo estudio con weight decay 0 |
+| Modelos autorregresivos tipo GPT-2 small | ~124M | 1.024 | Transformer autorregresivo | MIT (GPT-2) | Ampliamente disponible |
 
-La comparación con GPT-2 small es solo orientativa por tamaño y contexto; no se dispone de datos de rendimiento comparables entre ambos paradigmas en la información proporcionada. No se han identificado otros modelos de difusión discreta de escala similar con métricas publicadas en la información disponible.
+La comparativa con modelos de produccion no es directa: este repositorio contiene checkpoints de investigacion sin ajuste de instrucciones, y su proposito es el analisis de scaling laws, no la inferencia en aplicaciones. No se dispone de datos de benchmarks comparativos publicados.
 
 ## Limitaciones y advertencias
 
-- No es un modelo listo para producción: es un artefacto de investigación con entrenamiento en curso (objetivo de 1.000.000 de pasos; algunas fracciones aún no han alcanzado el objetivo).
-- El NELBO de validación no es directamente comparable con la perplejidad de modelos autorregresivos; no debe interpretarse como calidad generativa equiparable.
-- Riesgo de alucinación y de texto incoherente no evaluado; no se han publicado evaluaciones cualitativas de generación.
-- Sesgos conocidos: no documentados, pero el corpus OpenWebText (texto web en inglés) arrastra los sesgos habituales de ese tipo de datos.
-- Limitación idiomática: entrenamiento exclusivamente sobre OpenWebText, predominantemente en inglés; no hay soporte multilingüe documentado.
-- Las horas de reloj mezclan H100 y H200, por lo que las comparaciones temporales entre ejecuciones requieren normalización por tipo de GPU.
-- `trainer/loss` en las métricas depende del layout de GPU (un micro-batch en una GPU); para comparar ejecuciones debe usarse `val/nll`.
-- La ejecución `frac_0.10` comenzó como piloto y se adoptó sin cambios; su configuración resuelta coincide con las demás salvo en los nombres de wandb.
-- Licencia Apache 2.0: permite uso comercial, pero al tratarse de un modelo de investigación sin garantías de calidad, su uso en producción no está recomendado.
+- Es un artefacto de investigacion: no es un modelo de chat ni de instrucciones, y no se ha ajustado con RLHF/DPO.
+- El entrenamiento esta en curso (objetivo de 1.000.000 de pasos); los resultados pueden cambiar en futuras actualizaciones del repositorio.
+- El tiempo de reloj (`train_hours`) mezcla segmentos en H100 y H200; para comparaciones temporales conviene usar pasos o normalizar por tipo de GPU.
+- `trainer/loss` en las metricas corresponde a un micro-batch en una GPU y depende del reparto de GPU; para comparar ejecuciones debe usarse `val/nll`.
+- `frac_0.10` comenzo como piloto y se incorporo al estudio sin cambios; su configuracion resuelta coincide con el resto salvo los nombres de wandb.
+- El modelo esta entrenado sobre OpenWebText, mayoritariamente en ingles; el rendimiento en otros idiomas no esta documentado.
+- Riesgo de sesgos y de alucinacion: no evaluado en la informacion disponible; al ser un modelo de difusion discreta sin ajuste, la calidad de generacion de texto libre no esta caracterizada.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo no esta pensado ni validado para produccion.
+- El repositorio ocupa 90,5 GB debido a los checkpoints completos con estado del optimizador; el almacenamiento y la descarga son costosos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/lemoncmd/duo-scaling-wd0.1-tiny
-- Estudio gemelo sin weight decay: https://huggingface.co/lemoncmd/duo-scaling-tiny
-- Repositorio de código base: https://github.com/s-sahoo/duo
-- Dataset OpenWebText: https://huggingface.co/datasets/Skylion007/openwebtext
-- Referencia citada (D'Amico, Bocchi & Negri, *Implicit bias produces neural scaling laws in learning curves*): no disponible enlace directo en la información proporcionada.
+- Hugging Face: https://huggingface.co/lemoncmd/duo-scaling-wd0.1-tiny
+- Codigo base (version modificada): https://github.com/s-sahoo/duo
+- Dataset: https://huggingface.co/datasets/Skylion007/openwebtext
+- Estudio relacionado (weight decay 0): `duo-scaling-tiny` en la misma cuenta de Hugging Face

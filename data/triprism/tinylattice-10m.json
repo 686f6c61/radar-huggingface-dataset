@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "TriPrism/TinyLattice-10M",
+  "slug": "triprism-tinylattice-10m",
+  "author": "TriPrism",
+  "url": "https://huggingface.co/TriPrism/TinyLattice-10M",
+  "created_at": "2026-12-16T17:27:04.000Z",
+  "updated_at": "2026-12-17T12:53:10.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3",
+    "text-generation",
+    "10M",
+    "Fast",
+    "en",
+    "license:apache-2.0",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 10362624,
+  "parameters_human": "10.4M",
+  "storage_bytes": 42174797,
+  "storage_human": "42 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

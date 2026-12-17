@@ -2,48 +2,49 @@
 
 ## Resumen
 
-Yogurt Whisper q4_0 es un repositorio de pesos cuantizados en formato GGML para whisper.cpp, derivados de tres modelos Whisper ajustados para japones y traduccion japones-chino. Lo publica el usuario yzk9 como parte del ecosistema de la aplicacion Yogurt, un reproductor con soporte de subtitulos sin conexion. No es un modelo entrenado desde cero, sino una distribucion de conversiones y cuantizaciones de modelos de terceros: efwkjn/whisper-ja-51M, efwkjn/whisper-ja-760M y chickenrice0721/whisper-large-v2-translate-zh-v0.2-st.
+yogurt-whisper-q4_0 es una cuantizacion GGML en formato Q4_0 del modelo efwkjn/whisper-ja-51M, un fine-tuning de Whisper de 51 millones de parametros especializado en transcripcion automatica de voz (ASR) en japones. Lo publica el usuario yzk9 en Hugging Face y esta disenado para ejecutarse en el dispositivo mediante whisper.cpp, sin necesidad de conexion a internet ni de GPU dedicada.
 
-El repositorio ofrece cuatro archivos binarios: transcripcion japonesa en 51M con cuantizacion Q4_0 (44,8 MiB) y Q6_K (62,2 MiB), transcripcion japonesa en 760M con Q4_0 (452 MiB) y traduccion directa de japones a chino basada en Whisper large-v2 con Q4_0 (848 MiB). La relevancia practica esta en el tamano: permite ejecutar reconocimiento de voz y traduccion en dispositivos moviles o equipos sin GPU dedicada, algo inviable con los pesos originales en F16.
+El modelo forma parte del ecosistema de la aplicacion Android Yogurt, un reproductor de audio doujin que integra subtitulos offline generados localmente. La cuantizacion Q4_0 reduce el peso del modelo a 44,8 MiB, lo que permite desplegarlo en telefonos moviles con recursos limitados. La relevancia actual radica en su enfoque de ASR privado y local para japones, un caso de uso con poca oferta de modelos pequenos y cuantizados listos para whisper.cpp.
 
-La ficha describe el paquete tal como esta publicado. Los datos de arquitectura, entrenamiento y benchmarks corresponden a los modelos base de OpenAI Whisper y a los ajustes finos de los autores originales, no a un entrenamiento propio de yzk9.
+El modelo base es un Whisper de 51M de parametros fine-tuneado para japones por efwkjn. Esta version concreta es una conversion a GGML con cuantizacion Q4_0, orientada a inferencia en CPU y dispositivos moviles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper de OpenAI), pesos convertidos a GGML para whisper.cpp |
-| Parametros totales | 51M (variante japonesa pequena), 760M (variante japonesa por defecto), 1550M aprox. (variante de traduccion basada en large-v2) |
+| Arquitectura | Whisper (transformer encoder-decoder) |
+| Parametros totales | 51M (modelo base whisper-ja-51M) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 30 segundos de audio por ventana (ventana nativa de Whisper) |
-| Tipos de cuantizacion | Q4_0 y Q6_K (Q6_K solo para el modelo de 51M) |
-| Idiomas soportados | japones (ja) para transcripcion; chino (zh) como salida de traduccion desde japones |
-| Licencia | Apache 2.0 para el modelo de 760M y el de traduccion; el de 51M no declara licencia propia en su repositorio original; los pesos de OpenAI Whisper subyacentes son MIT |
-| Formato de pesos | GGML binario (.bin) para whisper.cpp |
+| Longitud de contexto | no disponible (ventana de audio estandar de Whisper, 30 s) |
+| Tipos de cuantizacion | Q4_0 (esta version); Q6_K disponible en el repo hermano |
+| Idiomas soportados | ja, zh (segun metadatos de Hugging Face) |
+| Licencia | no disponible explicitamente; se comparte para uso no comercial en Yogurt; el modelo original OpenAI Whisper es MIT |
+| Formato de pesos | GGML (.bin) para whisper.cpp |
 
 ## Arquitectura y entrenamiento
 
-Los modelos subyacentes son variantes de la arquitectura Whisper de OpenAI: un transformer encoder-decoder con atencion completa, entrenado originalmente para transcripcion y traduccion de voz a texto sobre 680.000 horas de audio etiquetado. Los ajustes finos de efwkjn (51M y 760M) especializan el modelo en japones, y el de chickenrice0721 parte de large-v2 para traducir directamente de japones a chino. El repositorio de yzk9 no aporta entrenamiento nuevo: convierte esos pesos a formato whisper.cpp, restaura las posiciones del vocabulario recortado segun el mapping.txt de los autores originales y aplica cuantizacion Q4_0 o Q6_K.
+El modelo se basa en la arquitectura Whisper de OpenAI, un transformer encoder-decoder disenado para reconocimiento de voz. La variante base tiene 51M de parametros, lo que la situa en la gama mas ligera de la familia Whisper (tiny/base). El fine-tuning para japones fue realizado por efwkjn sobre el checkpoint original.
 
-La innovacion tecnica del paquete es la propia cuantizacion: los dos modelos de 51M se cuantizan directamente desde los mismos pesos F16, y el decodificador de Yogurt enmascara los tokens eliminados del vocabulario recortado. Cada archivo incluye hash SHA-256 para verificacion de integridad. No hay informacion sobre RLHF, DPO ni composicion detallada del dataset de los ajustes finos en la informacion disponible.
+La conversion a GGML para whisper.cpp restaura las posiciones originales de los tokens usando el archivo `mapping.txt` upstream, y la aplicacion Yogurt enmascara los tokens podados durante la decodificacion. Tanto Q4_0 como Q6_K se generaron a partir de los mismos pesos F16. No se dispone de informacion sobre el volumen de datos de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Transcripcion de voz a texto en japones con los modelos de 51M y 760M.
-- Traduccion directa de voz en japones a texto en chino con el modelo basado en large-v2.
-- Generacion de subtitulos sin conexion integrada en la aplicacion Yogurt, con verificacion de tamano y SHA-256 del archivo importado.
-- Ejecucion en dispositivos moviles gracias a los tamanos reducidos de las cuantizaciones (desde 44,8 MiB).
-- Soporte de la ventana estandar de 30 segundos de audio por inferencia propia de Whisper.
-- No se documentan capacidades de tool calling, agentes, vision ni audio mas alla de la transcripcion y traduccion de voz.
+- Transcripcion automatica de voz (ASR) en japones a texto en japones.
+- Generacion de subtitulos offline en el dispositivo mediante whisper.cpp.
+- Ejecucion en CPU sin GPU dedicada gracias a la cuantizacion GGML Q4_0.
+- Soporte de idioma japones como idioma principal; los metadatos tambien listan chino (zh).
+- Integracion con la aplicacion Android Yogurt para reproduccion de audio con subtitulos sincronizados.
+- Verificacion de integridad mediante SHA-256 y comprobacion de tamano de archivo en Yogurt.
+- No se documentan capacidades de tool calling, agentes, vision ni modo thinking.
 
 ## Casos de uso
 
-- Subtitulado sin conexion en reproductores moviles: el modelo de 51M Q4_0 (44,8 MiB) se carga en memoria de un telefono y genera subtitulos japoneses mientras se reproduce video, sin depender de red.
-- Transcripcion de reuniones o clases en japones: el modelo de 760M Q4_0 (452 MiB) ofrece mayor precision que el de 51M y cabe en equipos de escritorio modestos, procesando audio en ventanas de 30 segundos.
-- Traduccion de contenido audiovisual japones a chino: el modelo basado en large-v2 traduce directamente la voz a texto chino, util para localizacion rapida de videos sin pasar por una etapa intermedia de transcripcion.
-- Archivado y busqueda de audio: transcribir grabaciones japonesas para indexarlas y permitir busqueda textual sobre el contenido hablado.
-- Prototipado de asistentes de voz en japones: el modelo de 51M permite iterar rapidamente en entornos con recursos limitados antes de escalar a un modelo mayor.
-- Integracion en pipelines de whisper.cpp: los archivos .bin se cargan directamente con la CLI o la libreria de whisper.cpp, lo que facilita incorporarlos a scripts de procesamiento por lotes en servidores sin GPU.
+- Subtitulado offline de audio en japones en Android: la aplicacion Yogurt usa el modelo para generar subtitulos locales de obras de audio doujin, permitiendo al usuario pulsar una linea para repetir el fragmento. El tamano de 44,8 MiB y la ejecucion en CPU lo hacen viable en moviles de gama media.
+- Transcripcion privada sin conexion: al ejecutarse integramente en el dispositivo con whisper.cpp, no envia audio a servidores externos, lo que resulta adecuado para contenido sensible o para usuarios sin conectividad.
+- Archivado y busqueda de contenido en japones: transcripcion de grabaciones para generar indices de texto buscables en bibliotecas personales de audio.
+- Aplicaciones de aprendizaje de idiomas: generacion de transcripciones de material auditivo en japones para practica de comprension, con la ventaja de funcionar sin red.
+- Prototipado de pipelines ASR ligeros: desarrolladores que necesitan un modelo Whisper pequeno y cuantizado para probar integraciones con whisper.cpp en entornos con recursos limitados.
+- Investigacion sobre ASR de bajo coste en japones: punto de partida para experimentos de fine-tuning o comparativas de cuantizacion en modelos de 51M de parametros.
 
 ## Benchmarks y rendimiento
 
@@ -51,40 +52,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo de 51M Q4_0 ocupa 44,8 MiB en disco y una cantidad similar en memoria; el de 760M Q4_0, 452 MiB; el de traduccion large-v2 Q4_0, 848 MiB. La memoria de trabajo durante la inferencia es mayor que el tamano del archivo, pero no se documenta una cifra concreta.
-- GPU recomendadas: no es necesario GPU dedicada; whisper.cpp esta disenado para CPU. Cualquier GPU consumer (RTX 3060 o superior) acelera la inferencia, pero no se aportan datos de rendimiento.
-- Cabe en GPU consumer: si, todas las variantes, incluidas las integradas en portatiles y telefonos (el autor indica que el 51M Q6_K se probo en un motor de inferencia movil).
-- Opciones de despliegue: whisper.cpp (formato nativo), aplicacion Yogurt mediante importacion del .bin; Ollama, vLLM y TGI no soportan directamente este formato GGML de Whisper.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no aplica en el caso principal (inferencia en CPU); el archivo Q4_0 ocupa 44,8 MiB en disco y en memoria.
+- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU. Si se usa GPU, cualquier GPU con soporte whisper.cpp es suficiente dado el tamano reducido.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer (RTX 4090, RTX 3060, etc.), aunque el modelo esta pensado para CPU y dispositivos moviles.
+- Opciones de despliegue: whisper.cpp (formato GGML), aplicacion Yogurt en Android. No se documenta soporte para vLLM, TGI, Ollama ni llama.cpp.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Formato | Licencia | Contexto de audio |
+| Modelo | Parametros | Contexto audio | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| Yogurt Whisper 51M Q4_0 | 51M | ja | GGML | no declarada en el original | 30 s |
-| Yogurt Whisper 760M Q4_0 | 760M | ja | GGML | Apache 2.0 | 30 s |
-| Yogurt Whisper translate-zh Q4_0 | 1550M aprox. | ja a zh | GGML | Apache 2.0 | 30 s |
-| OpenAI Whisper large-v3 (F16) | 1550M | multilingue | safetensors / GGML | MIT | 30 s |
+| yogurt-whisper-q4_0 | 51M | 30 s (Whisper) | ja, zh | no disponible (no comercial en Yogurt) | GGML Q4_0 |
+| whisper-ja-51M (base) | 51M | 30 s (Whisper) | ja | no disponible | safetensors (original) |
+| whisper-ja-760M (Yogurt) | 760M | 30 s (Whisper) | ja | no disponible | GGML |
+| whisper-large-v2-translate-zh-v0.2-st | large-v2 | 30 s (Whisper) | zh | no disponible | GGML |
 
-La ventaja de este paquete frente a los pesos originales de Whisper es el tamano reducido y la especializacion en japones y chino; la desventaja es que solo cubre esos dos idiomas y depende del ecosistema whisper.cpp, sin soporte en frameworks de servidor como vLLM.
+La comparativa se limita a los modelos del mismo autor y ecosistema encontrados en la informacion disponible. No hay datos de rendimiento comparativo publicados.
 
 ## Limitaciones y advertencias
 
-- Cubre unicamente japones (transcripcion) y chino (traduccion); no sirve para otros idiomas.
-- La ventana de audio es de 30 segundos por inferencia, propia de Whisper; audios mas largos requieren segmentacion.
-- La cuantizacion Q4_0 introduce perdida de precision respecto a los pesos F16 originales; no se documenta la magnitud de esa perdida.
-- El modelo de 51M no declara licencia propia en su repositorio original, por lo que el uso comercial requiere revisar las condiciones del autor y de Hugging Face.
-- Riesgo de alucinacion tipico de Whisper en audio con ruido, silencios largos o habla no japonesa.
-- El repositorio tiene cero descargas y cero likes en el momento de la consulta, sin validacion externa de calidad.
-- No se documentan sesgos especificos ni evaluaciones de robustez.
-- La fecha de creacion indicada (2026-12-04) es futura respecto a la redaccion habitual de fichas; conviene verificar la vigencia del repositorio.
+- Licencia: la model card indica que las cuantizaciones se comparten para transcripcion no comercial en el dispositivo con Yogurt; el modelo base no especifica una licencia separada para los pesos fine-tuneados. El modelo original OpenAI Whisper es MIT. Para uso comercial habria que verificar la licencia del modelo base con su autor.
+- Tamano reducido (51M): los modelos Whisper de esta gama tienen menor precision que variantes base/small/medium/large, especialmente en audio con ruido, acentos o vocabulario tecnico.
+- Ventana de audio estandar de Whisper (30 s): los audios mas largos requieren segmentacion previa.
+- Idioma: principal soporte para japones; el soporte de chino aparece en metadatos pero no esta documentado en la model card.
+- Riesgo de alucinacion: como todo modelo ASR generativo, puede producir transcripciones plausibles pero incorrectas en segmentos con silencio, musica o ruido.
+- Dependencia de whisper.cpp y de la aplicacion Yogurt para el uso previsto; la conversion depende del archivo mapping.txt upstream para restaurar posiciones de tokens.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia publica de validacion por la comunidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/yzk9/yogurt-whisper-q4_0
-- Modelo base japones 51M: https://huggingface.co/efwkjn/whisper-ja-51M
-- Modelo base japones 760M: https://huggingface.co/efwkjn/whisper-ja-760M
-- Modelo base de traduccion: https://huggingface.co/chickenrice0721/whisper-large-v2-translate-zh-v0.2-st
-- Licencia Apache 2.0 del 760M: https://huggingface.co/efwkjn/whisper-ja-760M/blob/c20dcc99c561d20f2fa20986bb82f3fbc1dde16c/LICENSE
-- Repositorio whisper.cpp: https://github.com/ggerganov/whisper.cpp
-- Paper de Whisper (OpenAI): https://arxiv.org/abs/2212.04356
+- Hugging Face: https://huggingface.co/yzk9/yogurt-whisper-q4_0
+- Modelo base: https://huggingface.co/efwkjn/whisper-ja-51M
+- Repositorio hermano Q6_K/GGML: https://huggingface.co/yzk9/whisper-ja-51M-ggml
+- whisper-ja-760M: https://huggingface.co/yzk9/whisper-ja-760M-ggml
+- whisper-large-v2-translate-zh-v0.2-st: https://huggingface.co/yzk9/whisper-large-v2-translate-zh-v0.2-st-ggml
+- Aplicacion Yogurt: https://github.com/ribeye0/yogurt-player
+- Descarga Q4_0: https://huggingface.co/yzk9/whisper-ja-51M-ggml/resolve/main/whisper-ja-51M-q4_0.bin
+- Descarga Q6_K: https://huggingface.co/yzk9/whisper-ja-51M-ggml/resolve/main/whisper-ja-51M-q6_k.bin
+- Checksums SHA-256: https://huggingface.co/yzk9/yogurt-whisper-q4_0/blob/main/SHA256SUMS
+- Licencia original OpenAI Whisper (MIT): https://huggingface.co/yzk9/yogurt-whisper-q4_0/blob/main/licenses/OpenAI-Whisper-MIT.txt

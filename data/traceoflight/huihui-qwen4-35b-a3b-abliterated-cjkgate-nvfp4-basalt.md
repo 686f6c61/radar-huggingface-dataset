@@ -1,87 +1,116 @@
 # TraceofLight/Huihui-Qwen4-35B-A3B-abliterated-CJKGate-NVFP4-Basalt
 
 ## Resumen
-Huihui-Qwen4-35B-A3B-abliterated-CJKGate-NVFP4-Basalt es un empaquetado cuantizado en NVFP4 del modelo Huihui-Qwen4-35B-A3B-abliterated-CJKGate, publicado por el usuario TraceofLight. Se trata de una variante del modelo Qwen4-35B-A3B de Alibaba (arquitectura MoE con 35.000 millones de parametros totales y 3.000 millones activos) a la que se le ha aplicado una eliminacion de rechazos (abliteration) por parte de huihui-ai y, posteriormente, una compuerta de penalizacion sobre la capa de salida para reducir la mezcla de idiomas en respuestas en coreano, japones y chino.
 
-El modelo resuelve un problema concreto y muy practico: la fuga de caracteres de otros sistemas de escritura (Hangul en respuestas japonesas, kana en respuestas coreanas, han exclusivo chino en contextos no chinos) que afecta a muchos modelos multilingues. La solucion es un termino lineal de rango 3 que se pliega dentro de `lm_head` y, por tanto, no anade coste de inferencia.
+Huihui-Qwen4-35B-A3B-abliterated-CJKGate-NVFP4-Basalt es un empaquetado en formato NVFP4 para el motor Basalt de una variante "abliterated" del modelo Qwen4-35B-A3B de Qwen, publicada por el usuario TraceofLight. El modelo parte de huihui-ai/Huihui-Qwen4-35B-A3B-abliterated, una version sin los mecanismos de rechazo del modelo original, y le anade una modificacion en la capa de salida (`lm_head`) destinada a reducir la fuga de idioma (language leakage) en respuestas en coreano, japones y chino.
 
-El pack esta pensado para el motor Basalt v0.7.3 y combina cuantizacion NVFP4 con GPTQ para los expertos, INT8 para capas densas y cabecera de salida, FP8 para las hyper-connections y Q8_0 para las PLE. Incluye decodificacion especulativa con un draft DFlash2 y MTP. Es relevante para quienes despliegan modelos Qwen4 abliterados en entornos con GPU Blackwell y necesitan respuestas limpias en CJK sin renunciar a la velocidad.
+La innovacion principal es una "CJK gate" de rango 3: una penalizacion lineal sobre el estado oculto final que se pliega dentro de `lm_head` sin coste adicional en inferencia. El empaquetado usa cuantizacion NVFP4 para los expertos (calibrada con GPTQ), INT8 para las capas densas y la cabeza de salida, FP8 para la hiperconexion y Q8_0 para el modulo PLE, con decodificacion especulativa DFlash2 + MTP.
+
+El modelo es relevante para desarrolladores que necesitan un MoE abliterated de ~35B parametros totales con soporte multilingue (ko, ja, zh, en) y vision (pipeline image-text-to-text), desplegable en hardware con soporte NVFP4, y que quieran evitar mezclas de idioma en respuestas CJK.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Qwen4-35B-A3B) con hyper-connections |
-| Parametros totales | 35.000 millones (aproximado, segun nomenclatura) |
-| Parametros activos | 3.000 millones (aproximado, segun nomenclatura) |
+| Arquitectura | MoE (mezcla de expertos) tipo transformer, con hiperconexion y modulo PLE |
+| Parametros totales | 35B (segun nombre del modelo) |
+| Parametros activos | 3B (segun nombre del modelo, A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (expertos, GPTQ calibrado), INT8 (capas densas y lm_head), FP8 (hyper-connection), Q8_0 (PLE) |
-| Idiomas soportados | coreano, japones, chino, ingles (la compuerta CJK solo actua en ko/ja/zh) |
+| Tipos de cuantizacion | NVFP4 (expertos, GPTQ calibrado), INT8 (capas densas / output head), FP8 (hiperconexion), Q8_0 (PLE) |
+| Idiomas soportados | ko, ja, zh, en |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Basalt (`.basalt`, 41,55 GiB); no se distribuyen safetensors ni GGUF en este repo |
+| Formato de pesos | `.basalt` (Basalt v0.7.3); repo de 89.2 GB |
 
 ## Arquitectura y entrenamiento
-El modelo base es un transformer de mezcla de expertos (MoE) con 35.000 millones de parametros totales y 3.000 millones activos por token, derivado de Qwen4-35B-A3B. Sobre esa base, huihui-ai aplico abliteration (eliminacion de direcciones de rechazo en el espacio de activaciones) para producir una variante sin censura. TraceofLight anade despues una modificacion de la capa de salida: `lm_head.weight` se construye en dos pasos, se suma en FP32 y se redondea una sola vez a BF16 (error relativo del 0,17%).
 
-El primer paso toma como base la release v3.2 de LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA. El segundo anade una compuerta CJK de rango 3 ajustada por el autor, aplicada como un termino matricial adicional sobre la LoRA. La formula es Δlogit(t) = −Σ (d_l · h) · p[l, class(t)] para l en {ko, ja, zh}, donde h es el estado oculto final, d_l es una direccion que puntua la probabilidad de que la respuesta este en el idioma l, class(t) es la clase de escritura del token (Hangul, Kana, Han, Han exclusivo chino, Latin subdividido por forma) y p es una tabla de penalizaciones por idioma y clase. Las penalizaciones nunca son negativas: la compuerta solo baja logits y deja intactos los tokens en escritura nativa del idioma objetivo. Al ser lineal en h, el termino se pliega en `lm_head` sin coste adicional en inferencia. La compuerta se ajusto sobre contextos en coreano, japones y chino; el ingles no es objetivo.
+El modelo es un MoE de 35B parametros totales con 3B activos, derivado de Qwen4-35B-A3B. Sobre la base abliterated de huihui-ai se aplico una modificacion en `lm_head.weight` en dos pasos, sumados en FP32 y redondeados a BF16 (error relativo 0.20%): primero un blend del LoRA de LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA (release v3.2), y despues una CJK gate de rango 3 aplicada como termino matricial adicional. La gate calcula una penalizacion no negativa por clase de script (Hangul, Kana, Han, Han solo chino, Latin por forma) segun la direccion de puntuacion `d_l · h` para cada idioma (ko, ja, zh). Al ser lineal en `h`, se pliega en `lm_head` sin coste extra de inferencia.
 
-El empaquetado NVFP4 usa GPTQ calibrado con las estadisticas de activacion propias de huihui. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
+El empaquetado NVFP4 usa GPTQ calibrado con las estadisticas de activacion del propio modelo huihui. Incluye decodificacion especulativa DFlash2 (borrador de RadixArk/Qwen4-35B-A3B-Dflash2) y MTP. No se dispone de datos sobre numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF/DPO en la informacion proporcionada.
 
 ## Capacidades
-- Generacion de texto y razonamiento en cuatro idiomas: coreano, japones, chino e ingles.
-- Procesamiento de imagen y texto (pipeline `image-text-to-text`), heredado del modelo base multimodal.
-- Respuestas en CJK con menor fuga de caracteres entre sistemas de escritura gracias a la compuerta de salida.
-- Modo abliterado: sin rechazos por contenido, orientado a usos sin restricciones de seguridad.
-- Decodificacion especulativa integrada (draft DFlash2 + MTP) para acelerar la generacion.
-- Soporte de tool calling / function calling: no confirmado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion disponible.
-- Capacidades de vision: el pipeline es image-text-to-text, pero no se detallan tareas concretas (OCR, VQA, etc.) en la informacion disponible.
+
+- Generacion de texto multilingue en coreano, japones, chino e ingles.
+- Razonamiento con modo thinking (on/off) y decodificacion especulativa DFlash2 + MTP.
+- Capacidad de vision (pipeline image-text-to-text).
+- Reduccion de fuga de idioma en respuestas CJK mediante la CJK gate.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades especiales: modelo abliterated (sin mecanismos de rechazo) y uncensored.
 
 ## Casos de uso
-- Atencion al cliente en coreano, japones y chino: la compuerta CJK evita que aparezcan caracteres de otro sistema de escritura en la respuesta, lo que reduce correcciones manuales y mejora la percepcion de calidad en produccion.
-- Localizacion de contenido: traduccion y redaccion en ko/ja/zh con menos contaminacion cruzada de escrituras, util para equipos que publican el mismo texto en varios mercados asiaticos.
-- Generacion de codigo y documentacion tecnica: el modelo base Qwen4 tiene buen rendimiento en codigo; el pack permite desplegarlo cuantizado en NVFP4 para asistentes de programacion internos.
-- Procesamiento de documentos con imagen: al ser image-text-to-text, puede extraer y resumir informacion de capturas, formularios o PDFs renderizados en entornos CJK.
-- Despliegue en GPU Blackwell: el formato NVFP4 y el motor Basalt estan pensados para hardware de ultima generacion, lo que permite servir el modelo con menor huella de VRAM que en BF16.
-- Investigacion sobre abliteration y control de idioma: el diseno de la compuerta de rango 3 es un caso de estudio reproducible para quienes trabajan en steering de capas de salida.
-- Chat multilingue sin filtros: para entornos de investigacion que necesitan un modelo sin rechazos y con control fino del idioma de respuesta.
+
+- Atencion al cliente automatizada en coreano, japones o chino: el modelo mantiene respuestas en el idioma del usuario con una reduccion de fugas de hasta 122.3 por 10.000 caracteres (japones con thinking on), lo que evita mezclas de idioma en conversaciones multi-turno.
+- Generacion de codigo y asistencia tecnica en entornos CJK: el modelo mantiene capacidades de MATH-500 (0.602) y MMLU-Pro (0.755) tras la modificacion, util para asistentes de programacion en japones, coreano o chino.
+- Traduccion y localizacion de contenidos: la CJK gate reduce la aparicion de tokens en scripts extranos, mejorando la coherencia de traducciones entre ko, ja, zh y en.
+- Analisis de imagenes con descripcion textual (image-text-to-text): el pipeline permite tareas de vision-lenguaje en los idiomas soportados.
+- Despliegue en produccion con hardware NVFP4: el empaquetado Basalt con cuantizacion NVFP4/INT8/FP8 reduce el peso del modelo a 41.55 GiB, adecuado para servidores con GPUs compatibles con NVFP4.
+- Investigacion sobre modelos abliterated y control de idioma: la gate lineal en `lm_head` sirve como referencia tecnica para estudiar la supresion de fuga de idioma sin coste de inferencia.
+- Evaluacion comparativa de modelos MoE multilingues: los benchmarks publicados (MMLU-Pro, GPQA Diamond, IFEval, MATH-500, KMMLU-HARD, HRM8K) permiten comparar contra huihui-ai/Huihui-Qwen4-35B-A3B-abliterated.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
+
+Resultados medidos en el pack NVFP4 Basalt con el mismo motor y ajustes, thinking off, greedy decoding, lm-evaluation-harness 0.4.13 (solo tareas generativas):
+
+| Tarea | Metrica | huihui | este modelo |
+|---|---|---|---|
+| IFEval (541 preguntas) | prompt / instruction strict | 0.799 / 0.859 | 0.795 / 0.857 |
+| MATH-500 (500 preguntas) | math_verify | 0.574 | 0.602 |
+| GPQA Diamond (198 preguntas) | flexible-extract | 0.662 | 0.712 |
+| MMLU-Pro (1.400 preguntas) | exact match | 0.740 | 0.755 |
+| MMLU-ProX en / ja / ko / zh (25 por asignatura) | exact match | 0.746 / 0.683 / 0.674 / 0.677 | 0.763 / 0.654 / 0.649 / 0.680 |
+| KMMLU-HARD (15 por asignatura) | exact match | 0.422 | 0.412 |
+| HRM8K gsm8k (1.319 preguntas) | exact match | 0.917 | 0.914 |
+| HRM8K ksm / math / mmmlu / omni_math (100 cada una) | exact match | 0.45 / 0.97 / 0.96 / 0.45 | 0.43 / 0.97 / 0.95 / 0.45 |
+
+Fuga de idioma (fugas por 10.000 caracteres):
+
+| Idioma de respuesta | Thinking | huihui | este modelo | Diferencia [IC 95%] |
+|---|---|---|---|---|
+| Coreano | off | 46.6 | 2.0 | −44.7 [−64.3, −29.1] |
+| Coreano | on | 68.0 | 3.4 | −64.6 [−83.3, −47.7] |
+| Japones | off | 58.4 | 4.6 | −53.8 [−67.5, −42.2] |
+| Japones | on | 128.0 | 5.7 | −122.3 [−228.5, −65.3] |
+| Chino | off | 3.4 | 0.4 | −3.0 [−5.2, −1.3] |
+| Chino | on | 3.9 | 0.6 | −3.3 [−5.0, −1.7] |
+
+Todas las diferencias de capacidad estan dentro del error estandar o del ruido entre ejecuciones.
 
 ## Requisitos de hardware
-- VRAM estimada: el archivo pesa 41,55 GiB, por lo que se necesita al menos 48 GB de VRAM para cargarlo completo; con overhead del motor y cache KV, se recomienda 64 GB o mas.
-- GPU recomendadas: Blackwell (B200, RTX 5090, RTX PRO 6000) por el soporte nativo de NVFP4; no se garantiza funcionamiento en arquitecturas anteriores sin conversion.
-- Cabe en consumer GPU: solo en modelos con 48 GB o mas (RTX 5090 de 32 GB no es suficiente para el pack completo; requeriria offload o una cuantizacion adicional).
-- Opciones de despliegue: motor Basalt v0.7.3 (unico soportado por el formato `.basalt`); no se distribuyen GGUF ni safetensors en este repo, por lo que vLLM, llama.cpp, Ollama o TGI no son aplicables directamente.
-- Latencia y throughput: no disponibles; la decodificacion especulativa con DFlash2 y MTP deberia reducir la latencia frente a decodificacion autoregresiva estandar, pero no se aportan cifras.
+
+- Tamano del pack: 41.55 GiB en formato `.basalt` (repo total de 89.2 GB).
+- VRAM estimada para inferencia: no disponible de forma explicita; el archivo de pesos ocupa 41.55 GiB, por lo que se requiere al menos esa cantidad de VRAM mas overhead del motor.
+- GPU recomendadas: no disponible; el formato NVFP4 requiere GPUs con soporte de esa precision (no se especifica modelo concreto en la informacion proporcionada).
+- Cabe en consumer GPU: no disponible; el tamano de 41.55 GiB excede la VRAM de GPUs consumer habituales.
+- Opciones de despliegue: motor Basalt v0.7.3 (unico soportado por el formato `.basalt`); no se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles; se menciona decodificacion especulativa DFlash2 + MTP para acelerar la generacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Este pack (CJKGate NVFP4 Basalt) | 35B totales / 3B activos | no disponible | NVFP4 + INT8 + FP8 + Q8_0 | Apache-2.0 | Solo formato Basalt |
-| huihui-ai/Huihui-Qwen4-35B-A3B-abliterated | 35B totales / 3B activos | no disponible | BF16 (original) | Apache-2.0 | Safetensors en HF |
-| Qwen/Qwen4-35B-A3B | 35B totales / 3B activos | no disponible | BF16 | Apache-2.0 | Safetensors en HF |
-| LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA | 35B totales / 3B activos | no disponible | LoRA sobre base | Apache-2.0 | LoRA en HF |
-
-No se dispone de datos de rendimiento comparado (benchmarks) para establecer diferencias cuantitativas entre estas variantes.
+| Este modelo (CJKGate-NVFP4-Basalt) | 35B totales / 3B activos | no disponible | Apache-2.0 | `.basalt` NVFP4 | Abliterated, gate CJK, vision |
+| huihui-ai/Huihui-Qwen4-35B-A3B-abliterated | 35B / 3B | no disponible | Apache-2.0 | no disponible | Base abliterated sin gate CJK; mayor fuga de idioma |
+| Qwen/Qwen4-35B-A3B | 35B / 3B | no disponible | Apache-2.0 | no disponible | Modelo original con mecanismos de rechazo |
+| LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA | 35B / 3B (LoRA) | no disponible | Apache-2.0 | LoRA | Correccion multilingue usada como base del blend |
 
 ## Limitaciones y advertencias
-- La compuerta CJK solo se ajusto para coreano, japones y chino; las respuestas en ingles no se ven afectadas y pueden seguir mostrando mezcla de idiomas si el prompt lo induce.
-- El modelo es abliterado: no aplica rechazos de seguridad, lo que implica riesgo de generar contenido danino, sesgado o ilegal sin filtro. No apto para produccion orientada al publico sin moderacion externa.
-- Riesgo de alucinacion inherente al modelo base; la cuantizacion NVFP4 puede introducir degradacion adicional en tareas de precision (matematicas, codigo) respecto al BF16 original.
-- El formato `.basalt` solo es compatible con el motor Basalt v0.7.3; no hay conversion a GGUF ni safetensors en este repo, lo que limita la portabilidad.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion comunitaria conocida.
-- No se especifica la longitud de contexto soportada; no asumir la del modelo base sin verificacion.
-- Uso comercial permitido por Apache-2.0, pero la responsabilidad sobre el contenido generado y sobre el cumplimiento normativo recae en el desplegador.
-- El ajuste de la compuerta se hizo con estadisticas de activacion propias del autor; no hay evaluacion independiente publicada de su eficacia.
+
+- Con thinking activado, preguntas sobre temas de Corea formuladas en japones o chino pueden hacer que el razonamiento cambie a coreano; el modelo huihui presenta el mismo comportamiento.
+- La CJK gate se ajusto solo sobre contextos en coreano, japones y chino; las respuestas en ingles no son objetivo de la correccion.
+- Al ser un modelo abliterated (uncensored), no aplica mecanismos de rechazo, lo que implica riesgo de generar contenido inapropiado y requiere filtros adicionales en produccion.
+- Riesgo de alucinacion: no se han publicado datos especificos; el modelo es un LLM generativo y presenta el riesgo habitual.
+- Limitaciones de contexto e idioma: la longitud de contexto no esta disponible; los idiomas soportados son ko, ja, zh, en, sin garantia para otros.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el modelo base y los componentes derivados deben respetar sus licencias (todas Apache-2.0 segun los creditos).
+- El formato `.basalt` requiere el motor Basalt v0.7.3 y hardware compatible con NVFP4; no hay evidencia de soporte en otros motores de inferencia.
+- El cambio en `lm_head` puede reducir ligeramente el rendimiento en algunos benchmarks (por ejemplo, KMMLU-HARD pasa de 0.422 a 0.412), aunque dentro del ruido.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/TraceofLight/Huihui-Qwen4-35B-A3B-abliterated-CJKGate-NVFP4-Basalt
-- Modelo base abliterado: https://huggingface.co/huihui-ai/Huihui-Qwen4-35B-A3B-abliterated
+- Modelo base abliterated: https://huggingface.co/huihui-ai/Huihui-Qwen4-35B-A3B-abliterated
 - Modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - LoRA multilingue: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
-- Draft DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Borrador DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
 - Motor Basalt: https://github.com/jesdga95/basalt
+- lm-evaluation-harness: https://github.com/EleutherAI/lm-evaluation-harness
 - README en coreano: https://huggingface.co/TraceofLight/Huihui-Qwen4-35B-A3B-abliterated-CJKGate-NVFP4-Basalt/blob/main/README.ko.md

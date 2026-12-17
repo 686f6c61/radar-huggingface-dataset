@@ -1,0 +1,114 @@
+{
+  "schema": 2,
+  "id": "strangelab/Qwen-Image-2.1-Text-Encoder-sd.cpp-GGUF",
+  "slug": "strangelab-qwen-image-2-1-text-encoder-sd-cpp-gguf",
+  "author": "strangelab",
+  "url": "https://huggingface.co/strangelab/Qwen-Image-2.1-Text-Encoder-sd.cpp-GGUF",
+  "created_at": "2026-12-17T12:28:16.000Z",
+  "updated_at": "2026-12-17T12:36:46.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-image",
+  "library": "gguf",
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "gguf",
+    "stable-diffusion.cpp",
+    "sd-cpp",
+    "qwen-image",
+    "qwen-image-2.1",
+    "text-encoder",
+    "prompt-encoder",
+    "qwen3-vl",
+    "metal",
+    "text-to-image",
+    "en",
+    "zh",
+    "base_model:Qwen/Qwen3-VL-8B-Instruct-GGUF",
+    "base_model:quantized:Qwen/Qwen3-VL-8B-Instruct-GGUF",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 7568405504,
+  "parameters_human": "7.57B",
+  "storage_bytes": 9034554528,
+  "storage_human": "9.0 GB",
+  "context_length": 262144,
+  "base_model": "Qwen/Qwen3-VL-8B-Instruct-GGUF",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Three fixed prompts, two English and one Chinese, 512 x 512, Qwen Image 2.1 Turbo, Apple M4 Metal, sd-cli 25168e5. Agreement only.",
+      "metric": "Original Qwen Q4_K_M encoder (bytes)",
+      "value": 5027784800
+    },
+    {
+      "task": null,
+      "dataset": "Three fixed prompts, two English and one Chinese, 512 x 512, Qwen Image 2.1 Turbo, Apple M4 Metal, sd-cli 25168e5. Agreement only.",
+      "metric": "Encoder only Q4_K_M (bytes)",
+      "value": 4517274592
+    },
+    {
+      "task": null,
+      "dataset": "Three fixed prompts, two English and one Chinese, 512 x 512, Qwen Image 2.1 Turbo, Apple M4 Metal, sd-cli 25168e5. Agreement only.",
+      "metric": "Download reduction (bytes)",
+      "value": 510510208
+    },
+    {
+      "task": null,
+      "dataset": "Three fixed prompts, two English and one Chinese, 512 x 512, Qwen Image 2.1 Turbo, Apple M4 Metal, sd-cli 25168e5. Agreement only.",
+      "metric": "Encoder download reduction (%)",
+      "value": 10.2
+    },
+    {
+      "task": null,
+      "dataset": "Three fixed prompts, two English and one Chinese, 512 x 512, Qwen Image 2.1 Turbo, Apple M4 Metal, sd-cli 25168e5. Agreement only.",
+      "metric": "With Q4_K_M denoiser and BF16 VAE (bytes)",
+      "value": 9392349400
+    },
+    {
+      "task": null,
+      "dataset": "Three fixed prompts, two English and one Chinese, 512 x 512, Qwen Image 2.1 Turbo, Apple M4 Metal, sd-cli 25168e5. Agreement only.",
+      "metric": "Combined reduction (%)",
+      "value": 5.2
+    },
+    {
+      "task": null,
+      "dataset": "Three fixed prompts, two English and one Chinese, 512 x 512, Qwen Image 2.1 Turbo, Apple M4 Metal, sd-cli 25168e5. Agreement only.",
+      "metric": "Fixed text prompts (count)",
+      "value": 3
+    },
+    {
+      "task": null,
+      "dataset": "Three fixed prompts, two English and one Chinese, 512 x 512, Qwen Image 2.1 Turbo, Apple M4 Metal, sd-cli 25168e5. Agreement only.",
+      "metric": "Exact RGB matches with original Q4_K_M (count)",
+      "value": 3
+    },
+    {
+      "task": null,
+      "dataset": "Three fixed prompts, two English and one Chinese, 512 x 512, Qwen Image 2.1 Turbo, Apple M4 Metal, sd-cli 25168e5. Agreement only.",
+      "metric": "Maximum absolute RGB channel difference (0 to 255)",
+      "value": 0
+    }
+  ],
+  "sources": []
+}

@@ -1,99 +1,86 @@
 # Xylolabs/Qwen2.5-3B-Instruct-NVFP4
 
 ## Resumen
+Xylolabs/Qwen2.5-3B-Instruct-NVFP4 es una version cuantizada en NVFP4 (formato de punto flotante de 4 bits de NVIDIA) del modelo Qwen/Qwen2.5-3B-Instruct, desarrollado por Xylolabs. El objetivo es reducir el tamano de los pesos a 2,184 GB (un solo shard) manteniendo una fidelidad numerica alta respecto al modelo original en BF16, lo que facilita el despliegue en GPU con soporte para NVFP4 y reduce los requisitos de memoria.
 
-Xylolabs/Qwen2.5-3B-Instruct-NVFP4 es una versión cuantizada en formato NVFP4 (W4A16) del modelo Qwen/Qwen2.5-3B-Instruct, desarrollada por Xylolabs. El modelo conserva la arquitectura transformer decoder-only del original Qwen2.5-3B-Instruct (3.085.938.688 parámetros totales) pero reduce el peso de los checkpoints a 2.184 GB mediante cuantización de pesos a 4 bits con activaciones en 16 bits, manteniendo `embed_tokens`/`lm_head` atados y las layer norms en BF16.
+La cuantizacion se ha realizado con ModelOpt en el esquema W4A16_NVFP4: los pesos se almacenan en 4 bits mientras que las activaciones permanecen en 16 bits. Los `embed_tokens` y `lm_head` estan atados (tied) y las layer norms se mantienen en BF16. Segun el autor, la divergencia KL media frente a BF16 es de aproximadamente 0,03-0,07 en distintos conjuntos de evaluacion, con una tasa de coincidencia top-1 superior al 90 %.
 
-La relevancia de esta ficha radica en que ofrece una alternativa de despliegue de bajo coste para el modelo instruct de 3B de Qwen, pensada para entornos con GPUs NVIDIA que soporten NVFP4 (arquitecturas Blackwell y posteriores) o para pipelines que usen ModelOpt. El autor publica métricas de fidelidad frente al modelo BF16 original, con una divergencia KL media de 0.029930 en WikiText-2 y una tasa de acuerdo top-1 del 91,85%, lo que permite evaluar el coste de precisión de la cuantización antes de adoptarla en producción.
-
-El modelo está etiquetado como `text-generation` y es compatible con `transformers` y `text-generation-inference`. La licencia es `other`, heredada del modelo base, por lo que las condiciones de uso comercial deben consultarse en el LICENSE y NOTICE del repositorio, así como en la licencia original de Qwen2.5-3B-Instruct.
+El modelo base Qwen2.5-3B-Instruct es un transformer autoregresivo de 3.000 millones de parametros orientado a generacion de texto conversacional. Esta ficha describe la variante cuantizada; para detalles del entrenamiento original conviene consultar la model card de Qwen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2), cuantizado NVFP4 W4A16 con ModelOpt |
-| Parametros totales | 3.085.938.688 |
+| Arquitectura | Transformer decoder-only (Qwen2) |
+| Parametros totales | 3B (modelo base Qwen2.5-3B-Instruct) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen2.5-3B-Instruct) |
-| Tipos de cuantizacion | NVFP4 W4A16 (pesos a 4 bits, activaciones a 16 bits); layer norms y `embed_tokens`/`lm_head` en BF16 |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | NVFP4 (W4A16_NVFP4, ModelOpt); pesos en 4 bits, activaciones en 16 bits |
 | Idiomas soportados | no disponible |
-| Licencia | other (ver LICENSE y NOTICE del repositorio; sujeta a la licencia del modelo base) |
-| Formato de pesos | safetensors (1 shard, 2.184 GB) |
+| Licencia | other (ver LICENSE y NOTICE del repo) |
+| Formato de pesos | safetensors (1 shard, 2,184 GB) |
 
 ## Arquitectura y entrenamiento
+El modelo hereda la arquitectura Qwen2 del Qwen2.5-3B-Instruct: un transformer decoder-only con atencion por grupos (GQA), normalizacion RMSNorm y embeddings atados entre `embed_tokens` y `lm_head`. Sobre esa base, Xylolabs aplica cuantizacion post-entrenamiento con ModelOpt en formato NVFP4 (W4A16): los pesos lineales se comprimen a 4 bits en punto flotante, mientras que las activaciones se mantienen en 16 bits y las layer norms en BF16. Esto reduce el peso del checkpoint a 2,184 GB en un unico shard safetensors.
 
-La arquitectura subyacente es la del modelo Qwen2.5-3B-Instruct: un transformer decoder-only con atención causal estándar, sin mezcla de expertos. Esta versión no reentrena el modelo, sino que aplica cuantización post-entrenamiento con ModelOpt en el esquema `W4A16_NVFP4`, es decir, pesos en formato NVFP4 (punto flotante de 4 bits con escalas por bloque) y activaciones en 16 bits. Los embeddings de entrada y la cabeza de salida (`lm_head`) permanecen atados y en BF16, al igual que las layer norms, para preservar estabilidad numérica.
-
-No se dispone de información sobre el dataset de entrenamiento original, el número de tokens, ni sobre si hubo RLHF o DPO; esos detalles corresponden a la model card del modelo base Qwen2.5-3B-Instruct, no incluida en la información proporcionada. La innovación técnica destacable de esta ficha es precisamente el esquema de cuantización NVFP4 con validación de fidelidad publicada (KL divergence y top-1 agreement frente a BF16) en tres conjuntos: WikiText-2, chat y texto held-out.
+No se dispone de informacion sobre el dataset de entrenamiento original, el numero de tokens, ni si hubo fases de RLHF o DPO en el modelo base. La revision del modelo base citada por el autor es `aa8e72537993ba99e69dfaafa59ed015b17504d1`. La cuantizacion se valido en una NVIDIA H200 con PyTorch y `transformers 5.27.0`, comparando frente a BF16 en WikiText-2, conversacion y texto held-out.
 
 ## Capacidades
-
-- Generación de texto conversacional y de instrucciones, heredadas del modelo base Qwen2.5-3B-Instruct.
-- Razonamiento de propósito general y respuesta a instrucciones en formato chat.
-- Generación de código y matemáticas a nivel del modelo base de 3B (no se detallan capacidades específicas en la información disponible).
-- Soporte de tool calling / function calling: no confirmado en la información proporcionada para esta versión cuantizada.
-- Soporte de agentes y razonamiento multi-paso: no confirmado en la información proporcionada.
-- Capacidades multilingües: no disponibles (los idiomas no están listados en la ficha).
-- Capacidades especiales (thinking mode, visión, audio): no disponibles.
+- Generacion de texto conversacional en ingles y otros idiomas (segun el modelo base Qwen2.5-3B-Instruct; la lista concreta de idiomas no esta disponible en esta ficha).
+- Razonamiento y respuesta a instrucciones, heredados del modelo base Instruct.
+- Generacion de codigo y matematicas basicas, segun las capacidades del modelo base.
+- Soporte de conversaciones multi-turno mediante plantilla de chat de Qwen2.5.
+- Compatible con `text-generation-inference` y `endpoints_compatible` segun los tags del repo.
+- No se documentan capacidades de vision, audio, tool calling ni modo thinking en la informacion proporcionada.
 
 ## Casos de uso
-
-- Despliegue de bajo coste en GPUs NVIDIA Blackwell: al ocupar 2.184 GB en disco y pesos de 4 bits, permite servir el modelo instruct de 3B con menor huella de memoria que la versión BF16, adecuado para entornos con soporte NVFP4.
-- Prototipado rápido de asistentes conversacionales: el modelo puede gestionar diálogos multi-turno en formato chat, útil para validar prompts y flujos antes de escalar a modelos mayores.
-- Generación de texto en pipelines de CI/CD: su tamaño reducido permite integrarlo en tests automatizados de generación o en tareas de resumen y extracción dentro de flujos de integración.
-- Evaluación de impacto de cuantización: las métricas de KL y top-1 publicadas permiten comparar el comportamiento frente al BF16 en tareas de chat y texto general antes de adoptar NVFP4 en producción.
-- Servicio de inferencia con text-generation-inference: el modelo es compatible con TGI y `transformers`, lo que facilita su integración en stacks de serving existentes.
-- Tareas de clasificación y etiquetado ligero: para volúmenes moderados de texto donde no se requiere un modelo de mayor tamaño, el 3B cuantizado puede ejecutarse con latencia contenida en hardware con soporte NVFP4.
-- Experimentación académica con cuantización de 4 bits: sirve como referencia reproducible para estudiar la degradación de precisión en modelos instruct pequeños.
+- Despliegue en GPU con soporte NVFP4: el checkpoint de 2,184 GB permite cargar el modelo en GPUs con memoria limitada o servir varias instancias en paralelo en una misma GPU, aprovechando el ahorro de memoria frente a BF16.
+- Prototipado de asistentes conversacionales: el modelo base Instruct responde a instrucciones en formato chat, adecuado para pruebas rapidas de chatbots y asistentes de proposito general.
+- Generacion de texto en entornos con restricciones de VRAM: al ocupar menos de 2,2 GB en pesos, cabe en GPUs consumer con soporte para NVFP4 o en configuraciones con cuantizacion adicional.
+- Evaluacion de cuantizacion: util como referencia para medir el impacto de NVFP4 frente a BF16 en tareas de generacion y chat, gracias a las metricas KL y top-1 publicadas.
+- Integracion en pipelines de `transformers`: al usar la libreria estandar y safetensors, se puede cargar con `AutoModelForCausalLM` en flujos existentes.
+- Experimentacion en investigacion: modelo pequeno (3B) y cuantizado para estudios de eficiencia, comparativas de cuantizacion o ablations sin requerir hardware de gran escala.
 
 ## Benchmarks y rendimiento
+El autor publica metricas de fidelidad de la cuantizacion frente a BF16, medidas en NVIDIA H200 con PyTorch y `transformers 5.27.0` (W4A16):
 
-Datos publicados por el autor en la model card, medidos en NVIDIA H200 con PyTorch y `transformers 5.27.0` en W4A16 frente a BF16:
+| Conjunto | KL | Top-1 |
+|---|---:|---:|
+| WikiText-2 | 0,029930 | 91,85 % |
+| Chat | 0,065291 | 90,68 % |
+| Held-out | 0,026886 | 92,25 % |
+| Answer check | — | 27/33 (BF16: 27/33) |
 
-| Conjunto | KL | Top-1 | Answer check |
-|---|---:|---:|---:|
-| WikiText-2 | 0.029930 | 91.85% | — |
-| Chat | 0.065291 | 90.68% | — |
-| Held-out text | 0.026886 | 92.25% | — |
-| Answer check (global) | — | — | 27/33 (BF16 27/33; 0 regresiones) |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: aproximadamente 2.2 GB solo para pesos en NVFP4; el consumo real depende del runtime y del tamaño de contexto.
-- GPU recomendadas: NVIDIA H200 (usada por el autor para las mediciones) y GPUs con soporte NVFP4 (arquitectura Blackwell y posteriores).
-- Cabe en GPU consumer: no confirmado; requiere hardware con soporte nativo de NVFP4, por lo que muchas GPUs consumer actuales podrían no ser compatibles.
-- Opciones de despliegue: `transformers`, text-generation-inference (TGI) y ecosistema ModelOpt.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 2,2 GB solo para pesos; el total depende del contexto y del overhead de activaciones y KV cache. El autor no publica cifras de VRAM total.
+- GPU recomendadas: NVIDIA H200 (usada por el autor para las mediciones); se requiere soporte de NVFP4 para aprovechar el formato, por lo que GPUs sin esa capacidad pueden no ejecutar el checkpoint directamente.
+- GPU consumer: no se confirma compatibilidad con GPUs consumer en la informacion disponible.
+- Opciones de despliegue: `transformers` (libreria declarada), `text-generation-inference` y endpoints compatibles segun los tags. No se mencionan llama.cpp, Ollama ni vLLM.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs/Qwen2.5-3B-Instruct-NVFP4 | 3.085.938.688 | no disponible | NVFP4 W4A16 | other | Hugging Face |
-| Qwen/Qwen2.5-3B-Instruct (BF16) | 3.085.938.688 | no disponible | BF16 | Qwen license (ver original) | Hugging Face |
-| Otras cuantizaciones de Qwen2.5-3B-Instruct (GPTQ/AWQ/GGUF) | 3.085.938.688 | no disponible | 4-8 bits | según autor | Hugging Face |
+| Xylolabs/Qwen2.5-3B-Instruct-NVFP4 | 3B | no disponible | NVFP4 (W4A16) | other | Hugging Face |
+| Qwen/Qwen2.5-3B-Instruct (BF16) | 3B | no disponible | ninguna (BF16) | Qwen license (segun modelo base) | Hugging Face |
+| Qwen2.5-1.5B-Instruct | 1,5B | no disponible | ninguna | Qwen license | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo frente a otras cuantizaciones en la información proporcionada.
+La comparativa se limita a variantes del mismo modelo base; no se dispone de datos de otros modelos cuantizados en NVFP4 comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- La cuantización NVFP4 introduce divergencia respecto a BF16: KL de 0.065291 en chat y top-1 del 90.68%, lo que implica un porcentaje no despreciable de discrepancias en la siguiente token.
-- Requiere hardware con soporte NVFP4; en GPUs sin soporte nativo el modelo puede no ser desplegable o rendir por debajo de lo esperado.
-- Licencia `other`: es imprescindible revisar LICENSE y NOTICE del repositorio, así como la licencia del modelo base Qwen2.5-3B-Instruct, antes de uso comercial.
-- Riesgo de alucinación inherente a los modelos de 3B, no mitigado por la cuantización.
-- Idiomas soportados no declarados en la ficha; no asumir cobertura multilingüe sin verificar el modelo base.
-- No se confirman capacidades de tool calling ni de agentes en esta versión cuantizada.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria independiente.
+- La licencia es `other`; es necesario revisar LICENSE y NOTICE del repositorio antes de cualquier uso comercial.
+- La cuantizacion NVFP4 introduce divergencia respecto a BF16 (KL de hasta 0,065 en chat), lo que puede afectar a tareas sensibles a la precision.
+- El formato NVFP4 requiere hardware y software compatibles; no se garantiza su ejecucion en GPUs sin soporte.
+- No se documentan sesgos conocidos, riesgos de alucinacion ni limitaciones de idioma especificas de esta variante; deben evaluarse a partir del modelo base.
+- El recuento de descargas (74) y likes (0) indica un modelo poco validado por la comunidad.
+- La longitud de contexto no esta indicada en la informacion disponible; conviene consultar la model card del modelo base.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/Xylolabs/Qwen2.5-3B-Instruct-NVFP4
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
 - BENCHMARKS.md: https://huggingface.co/Xylolabs/Qwen2.5-3B-Instruct-NVFP4/blob/main/BENCHMARKS.md
 - accuracy-by-size.csv: https://huggingface.co/Xylolabs/Qwen2.5-3B-Instruct-NVFP4/blob/main/accuracy-by-size.csv
-- LICENSE: https://huggingface.co/Xylolabs/Qwen2.5-3B-Instruct-NVFP4/blob/main/LICENSE
-- NOTICE: https://huggingface.co/Xylolabs/Qwen2.5-3B-Instruct-NVFP4/blob/main/NOTICE
-- Repositorio del autor (referenciado en la model card): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Repositorio del autor: https://github.com/XylolabsInc/tensix-bfp-gptq

@@ -2,87 +2,105 @@
 
 ## Resumen
 
-`Abhi-yadav1/gan-mnist` es una implementación educativa de una GAN vanilla (Goodfellow et al., 2014) entrenada desde cero en Python puro, usando exclusivamente la biblioteca estándar (sin NumPy ni PyTorch). Forma parte del proyecto personal `build-your-own-neural-network` del autor y su propósito es demostrar la viabilidad de implementar y entrenar una red generativa adversarial sin dependencias de frameworks de deep learning.
+`Abhi-yadav1/gan-mnist` es un repositorio de GAN condicionales entrenados desde cero sobre el conjunto MNIST, desarrollado por el usuario Abhi-yadav1 como parte del proyecto educativo "build-your-own-neural-network". Su rasgo distintivo no es el rendimiento, sino la implementación: todo el entrenamiento se ha realizado en Python puro usando únicamente la biblioteca estándar, sin NumPy ni PyTorch, lo que lo convierte en una pieza didáctica para entender el funcionamiento interno de una GAN.
 
-El modelo consta de un generador de 227.344 parámetros (100 → 256 → 784) y un discriminador de 201.217 parámetros (784 → 256 → 1), con un total de 428.561 parámetros. Se entrenó durante 12 épocas sobre un subconjunto de 2.000 imágenes de MNIST, con un batch de 32 y semilla 42, empleando técnicas de estabilización como label smoothing (0,1), ratio 3:1 de pasos generador/discriminador y tasas de aprendizaje diferenciadas (3e-4 para G, 1e-4 para D). El entrenamiento completo requirió aproximadamente 2 horas y 40 minutos en un único hilo de CPU.
+El repositorio contiene tres generaciones del modelo. La versión v1 (vanilla, 428.561 parámetros totales) sufrió colapso de modos y produjo ruido sin dígitos reconocibles. La v2 introdujo minibatch discrimination como corrección arquitectónica, sin éxito. La versión v6, la más reciente, añade feature matching contra una CNN de dígitos congelada y logra muestras legibles con una precisión condicional del 96,2 %–97,0 % medida con clasificadores independientes.
 
-Es relevante como pieza didáctica y como referencia de reproducibilidad: el autor documenta honestamente un fallo de mode collapse, incluye los resultados completos en JSON y proporciona un script de verificación. No es un modelo de propósito general ni apto para producción: no genera dígitos reconocibles.
+No es un modelo de lenguaje ni un modelo de difusión: es una GAN condicional de 100 dimensiones latentes más un one-hot de dígito objetivo, entrenada sobre las 60.000 imágenes de MNIST durante 10 épocas. Su relevancia es exclusivamente pedagógica y de investigación básica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GAN vanilla (MLP): generador 100→256→784, discriminador 784→256→1 |
-| Parametros totales | 428.561 (227.344 generador + 201.217 discriminador) |
+| Arquitectura | GAN condicional (MLP generador y discriminador); v6 con feature matching |
+| Parametros totales | 428.561 en v1 (generador 227.344, discriminador 201.217); no disponible para v6 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible (pesos en JSON en coma flotante) |
-| Idiomas soportados | no disponible (genera imágenes de 28×28, no texto) |
+| Longitud de contexto | no aplica (modelo generativo de imágenes, no de texto) |
+| Tipos de cuantizacion | no disponible (pesos en JSON de texto plano) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | JSON (`gan_model.json` con arquitectura, configuración y pesos) |
+| Formato de pesos | JSON (`gan_v6_full_model.json` de 4,0 MB; `gan_model.json` de 9,4 MB en v1) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una GAN clásica con dos perceptrones multicapa. El generador proyecta un vector latente de dimensión 100 a 256 unidades con activación LeakyReLU y luego a 784 salidas con activación tanh (imagen de 28×28 aplanada). El discriminador toma los 784 píxeles, pasa por 256 unidades LeakyReLU y produce una salida escalar con sigmoide que representa la probabilidad de que la entrada sea real.
+La v1 emplea un generador MLP de 100 (latente) → 256 (LeakyReLU) → 784 (tanh) y un discriminador de 784 → 256 (LeakyReLU) → 1 (sigmoid), con 428.561 parámetros en total. Se entrenó durante 12 épocas sobre 2.000 imágenes de MNIST (seed 42, batch 32), con 3 pasos de generador por paso de discriminador, label smoothing de 0,1 y tasas de aprendizaje de 3e-4 para el generador y 1e-4 para el discriminador. El entrenamiento tardó aproximadamente 2 h 40 min en un único hilo de CPU.
 
-El entrenamiento se realizó sobre 2.000 imágenes de MNIST (no el dataset completo de 60.000), durante 12 épocas, con batch de 32 y semilla 42. Para corregir un colapso inicial del generador se aplicaron tres ajustes: tres pasos de generador por cada paso de discriminador, label smoothing de 0,1 y tasas de aprendizaje asimétricas (lr_g = 3e-4, lr_d = 1e-4). El autor documenta una búsqueda de tres configuraciones para seleccionar estos hiperparámetros. No se emplearon técnicas de regularización arquitectónica como minibatch discrimination ni feature matching, lo que el propio autor identifica como causa del mode collapse observado.
+La v2 añadió minibatch discrimination como corrección arquitectónica, pero el discriminador dominó (pérdida D de 1,03 a 0,44, pérdida G de 0,82 a 1,73) y la ejecución se detuvo en la época 6 de 12. La v6, la versión vigente, introduce feature matching por clase contra una CNN de dígitos preentrenada y congelada: la pérdida del generador es BCE(fool D) + 0,25 × MSE entre las características ocultas de 64 dimensiones de la imagen falsa y el centroide medio de características de la clase de dígito objetivo. El generador es condicional (z=100 más one-hot del dígito). Se entrenó sobre las 60.000 imágenes de MNIST durante 10 épocas, con batch 32 y seed 42, en aproximadamente 22 h 47 min en una sola CPU con Python puro.
 
 ## Capacidades
 
-- Generación de imágenes sintéticas de 28×28 píxeles a partir de ruido latente gaussiano de dimensión 100.
-- Discriminación binaria real/falso sobre imágenes de 28×28.
-- Entrenamiento e inferencia en Python puro, sin dependencias externas de deep learning.
-- Verificación reproducible de métricas mediante el script `tools/verify_gan.py`.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingües ni de texto: no es un modelo de lenguaje.
-- No dispone de modo thinking, visión general, audio ni otras capacidades especiales.
+- Generación condicional de imágenes de dígitos manuscritos de 28×28 píxeles (MNIST), controlando la clase mediante un vector one-hot.
+- Generación de muestras legibles por ojo humano en la v6 (20/20 muestras legibles según el autor).
+- Evaluación de fidelidad condicional mediante clasificadores independientes (MLP y CNN) no usados en entrenamiento.
+- Inspección de muestras en formato ASCII art (`gan_v6_full_samples.txt`).
+- Ejecución de la inferencia en el navegador mediante una demo web que carga los pesos desde el repositorio.
+- No soporta tool calling, agentes, razonamiento multi-paso, visión, audio ni capacidades multilingües: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Docencia de fundamentos de GANs: sirve para ilustrar el equilibrio minimax, el colapso de modos y las técnicas de estabilización (label smoothing, ratios de paso, learning rates asimétricos) sin la complejidad de un framework.
-- Estudio de mode collapse: el propio autor documenta el fallo y sugiere mitigaciones arquitectónicas, lo que convierte el modelo en un caso práctico de diagnóstico.
-- Referencia de implementación desde cero: útil para quienes quieran replicar una GAN en entornos restringidos donde no se pueden instalar NumPy o PyTorch.
-- Verificación de reproducibilidad: el script de verificación permite comprobar que las métricas reportadas se sostienen con los pesos guardados, un ejercicio útil en auditoría de resultados de investigación.
-- Pruebas de pipelines de serialización de pesos: el formato JSON plano con arquitectura y pesos embebidos sirve para validar herramientas de carga y validación de modelos.
-- Base para extensiones didácticas: punto de partida para añadir minibatch discrimination, feature matching o entrenar sobre el dataset MNIST completo como ejercicio práctico.
+- Docencia de redes generativas adversariales: el código en Python puro permite leer y ejecutar cada operación (multiplicaciones matriciales, retropropagación) sin capas de abstracción, ideal para asignaturas de aprendizaje profundo.
+- Estudio de colapso de modos y estrategias de mitigación: el repositorio documenta honestamente tres intentos (v1 vanilla, v2 con minibatch discrimination, v6 con feature matching) y sus métricas, lo que sirve como caso práctico de depuración de GAN.
+- Experimentos de feature matching contra un clasificador congelado: la v6 ejemplifica cómo una pérdida auxiliar basada en características intermedias puede rescatar un generador cuando la señal adversarial se colapsa.
+- Demostración interactiva en navegador: la demo HTML carga los pesos JSON y genera muestras en el cliente, útil para talleres y charlas sin necesidad de instalar dependencias.
+- Verificación reproducible de resultados: el script `tools/verify_gan.py` vuelve a puntuar D(real), D(fake) y la tasa de engaño desde los pesos guardados, lo que permite auditar las cifras publicadas.
+- Prototipado educativo de generación condicional: sirve como base mínima para quien quiera extender una GAN condicional a otros conjuntos de datos pequeños sin depender de frameworks.
 
 ## Benchmarks y rendimiento
 
+Resultados medidos de la v6 (según la model card):
+
 | Metrica | Valor |
 |---|---|
-| D loss / G loss final | 0,7329 / 0,6973 (cerca del equilibrio, ln 2 ≈ 0,693) |
-| D(real) P(real) media | 0,816 (99% de imágenes reales clasificadas como reales) |
-| D(fake) P(real) media | 0,685 |
-| Imágenes generadas que engañan a D | 85% (86% con una nueva muestra de ruido) |
+| Precisión condicional, crítico de entrenamiento congelado | 198/200 = 99,0 % |
+| Precisión condicional, MLP independiente (1.000 muestras nuevas) | 97,0 % |
+| Precisión condicional, CNN independiente (1.000 muestras nuevas) | 96,2 % |
+| Precisión condicional por dígito (crítico) | 0,95–1,00 en todos los dígitos |
+| MSE de feature matching | 0,973 → 0,444 |
+| Muestras legibles a ojo | 20/20 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, FID, IS) en la información disponible. Las métricas anteriores miden el equilibrio adversarial, no la calidad de las muestras; el autor advierte explícitamente que las muestras son texturas de ruido brillante sin dígitos reconocibles.
+Resultados de la v1 (según la model card):
+
+| Metrica | Valor |
+|---|---|
+| Pérdida final D / G | 0,7329 / 0,6973 (cerca del equilibrio, ln 2 ≈ 0,693) |
+| D(real) media P(real) | 0,816 (99 % de imágenes reales clasificadas como reales) |
+| D(fake) media P(real) | 0,685 |
+| Imágenes generadas que engañan a D | 85 % (86 % con nuevo sorteo de ruido) |
+
+No se han publicado resultados de benchmarks estándar (FID, IS) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: despreciable; el modelo cabe en memoria RAM de cualquier equipo (menos de 2 MB de pesos en JSON).
-- GPU recomendadas: ninguna; el entrenamiento se realizó en un único hilo de CPU.
-- Cabe en cualquier GPU consumer y en CPU sin problema.
-- Opciones de despliegue: ejecución directa con Python 3 estándar; no es compatible con vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
-- Latencia y throughput: el entrenamiento completo (12 épocas, 2.000 imágenes) requirió aproximadamente 2 horas y 40 minutos en un hilo de CPU; la inferencia de una imagen es prácticamente instantánea.
+- VRAM: no aplica; el modelo es una GAN de 428.561 parámetros en v1 y pesos de 4,0 MB en v6, ejecutable en CPU.
+- GPU recomendadas: no se requiere GPU; el entrenamiento se realizó íntegramente en CPU (2 h 40 min en v1, 22 h 47 min en v6).
+- Cabe en cualquier GPU consumer e incluso en CPU de gama baja; la inferencia es trivial en memoria.
+- Opciones de despliegue: ejecución directa con Python estándar (sin dependencias), o en navegador mediante la demo HTML que carga los pesos JSON.
+- Latencia y throughput: no disponibles de forma explícita; el coste dominante es el entrenamiento, no la inferencia.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han proporcionado datos de modelos comparables en la información disponible. Como referencia cualitativa, las GAN de MNIST habituales (DCGAN, Radford et al., 2015) emplean arquitecturas convolucionales, el dataset completo de 60.000 imágenes y frameworks como PyTorch o TensorFlow; este modelo es un MLP entrenado sobre 2.000 imágenes en Python puro, por lo que la comparación directa de rendimiento no es significativa.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Abhi-yadav1/gan-mnist (v6) | no disponible (v1: 428.561) | no aplica | 96,2–97,0 % precisión condicional (clasificadores independientes) | no disponible | Hugging Face, demo web |
+| DCGAN sobre MNIST (referencia clásica) | ~3–4 M | no aplica | muestras nítidas de dígitos | código abierto (referencia) | implementaciones múltiples |
+| cGAN MLP estándar sobre MNIST | ~0,4–1 M | no aplica | variable según entrenamiento | variable | implementaciones múltiples |
+
+La comparativa con modelos de lenguaje no procede: este repositorio es una GAN de imágenes de juguete, no un modelo fundacional. Frente a implementaciones estándar de DCGAN o cGAN en PyTorch, su interés no es el rendimiento sino la ausencia total de dependencias y la documentación honesta de fracasos.
 
 ## Limitaciones y advertencias
 
-- Mode collapse documentado: las muestras generadas son texturas de ruido brillante sin dígitos reconocibles; engañar al discriminador no equivale a aprender la distribución de dígitos.
-- Entrenado sobre solo 2.000 imágenes de MNIST (frente a las 60.000 del dataset completo), lo que limita la diversidad aprendida.
-- Sin licencia declarada: no se especifican condiciones de uso comercial ni de redistribución; debe contactarse con el autor antes de cualquier uso.
-- Sin información sobre sesgos: al operar sobre MNIST, los sesgos potenciales se limitan a la distribución de estilos de escritura del subconjunto, no evaluados.
-- No es un modelo de lenguaje: no admite prompts, contexto, tool calling ni generación de texto; cualquier uso en esos escenarios es inválido.
-- Formato de pesos JSON no estándar: no es directamente compatible con herramientas de inferencia convencionales; requiere el script del autor.
-- Reproducibilidad dependiente de la semilla 42 y de la implementación exacta en Python puro; pequeñas variaciones en el orden de operaciones pueden alterar los resultados.
+- La cifra del 99,0 % se mide sobre el mismo crítico congelado cuyas características optimiza la pérdida de feature matching, por lo que sobreestima la calidad real; los clasificadores independientes la sitúan en ~96–97 %.
+- Las muestras son dígitos legibles, pero con trazos más gruesos y ruidosos que MNIST real; no alcanzan la calidad de MNIST limpio.
+- El discriminador colapsó en la v6 (P(real) ≈ 0,455 para reales y 0,431 para falsas); la señal de dígito proviene del término de feature matching, no del realismo adversarial.
+- La v1 y la v2 son resultados negativos honestos: la v1 produce ruido brillante con colapso de modos y la v2, aunque mejora la diversidad, sigue generando manchas sin dígito reconocible.
+- No hay licencia declarada en el repositorio, lo que impide asumir permisos de uso comercial o redistribución.
+- El campo de idiomas y el pipeline no están disponibles; el modelo no procesa texto ni tiene capacidades multilingües.
+- Es un artefacto educativo: no debe usarse como componente de producción ni como generador de imágenes de calidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Abhi-yadav1/gan-mnist
-- Repositorio del proyecto: https://github.com/abhiyadavj2006-del/build-your-own-neural-network
-- Paper original de la GAN (Goodfellow et al., 2014): no disponible en la información proporcionada
-- Paper de DCGAN (Radford et al., 2015): no disponible en la información proporcionada
-- Demo o espacio interactivo: no disponible
+- Hugging Face: https://huggingface.co/Abhi-yadav1/gan-mnist
+- Repositorio GitHub del proyecto: https://github.com/abhiyadavj2006-del/build-your-own-neural-network
+- Demo del proyecto: https://abhiyadavj2006-del.github.io/build-your-own-neural-network/
+- Demo de la GAN en navegador: https://abhiyadavj2006-del.github.io/build-your-own-neural-network/demo/gan.html
+- Sitio alternativo: http://abhiyadav.cv/

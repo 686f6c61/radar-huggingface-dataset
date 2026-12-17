@@ -2,123 +2,126 @@
 
 ## Resumen
 
-GLM-5.3-Flash Dense EXL3 K6 TensorFold es un paquete de cuantización complementario (add-on) para el modelo zai-org/GLM-5.3-Flash, publicado por el usuario BobAIDigger. No se trata de un modelo completo, sino de un conjunto de 316 proyecciones lineales densas (attention y shared experts) cuantizadas en EXL3 a 5-6 bits por peso, empaquetadas específicamente para el cargador optativo `TF_GLM_DENSE_EXL3` de TensorFold. El paquete se superpone sobre el checkpoint Mia-AiLab/GLM-5.3-Flash-EXL3-4bpw-TensorFold para sustituir la cuantización RTN en tiempo de ejecución por pesos calibrados.
+GLM-5.3-Flash-Dense-EXL3-K6-TensorFold es un paquete de cuantización complementario (add-on) para el modelo GLM-5.3-Flash de zai-org, publicado por el usuario BobAIDigger. No se trata de un modelo completo, sino de un conjunto de pesos cuantizados de 6,26 GiB que mejora las proyecciones densas y la cabeza de salida (`lm_head`) del checkpoint cuantizado Mia-AiLab/GLM-5.3-Flash-EXL3-4bpw-TensorFold, manteniendo intactos los expertos enrutados de 164 GiB.
 
-El problema que resuelve es concreto: en hardware DGX Spark (sm_121), la cuantización densa RTN q4 falla los controles de calidad (NLL de 0.80052, 9/10 preguntas correctas) y q8 penaliza el ancho de banda. Este pack recupera un NLL indistinguible de BF16 y Q8 con mayor throughput de decodificación que q6/q8 y la mitad del espacio de memoria densa. El repositorio ocupa 5.8 GB y contiene únicamente los pesos densos calibrados y el `lm_head`, sin duplicar los expertos MoE enrutados.
+El paquete cuantiza 316 módulos (1.264 tensores) a una media de 6,87 bpw mediante EXL3 (EAQ Dense v3), con calibración secuencial capa por capa sobre 327.680 tokens reales. Su propósito es servir al cargador opt-in `TF_GLM_DENSE_EXL3` de TensorFold, una implementación en Zig para despliegue en 2x NVIDIA DGX Spark (GB10, TP=2 sobre ConnectX-7 RoCE).
 
-El modelo base GLM-5.3-Flash emplea una arquitectura híbrida con capas KDA (atención lineal) y DSA/MLA, con expertos compartidos y enrutados. El pack está pensado para despliegue en 2x DGX Spark con TP=2 sobre ConnectX-7 RoCE, con un pool KV paginado FP8 E4M3 de 512K de contexto.
+Es relevante porque demuestra paridad con BF16 en HumanEval (96,0% frente a 95,9%) con un tamaño de solo 6,26 GiB adicionales, y porque permite servir contexto de 512K con pool KV paginado FP8 en hardware de escritorio de gama alta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Add-on de cuantización EXL3 (trellis + mul1) sobre GLM-5.3-Flash (híbrido KDA + DSA/MLA, MoE con shared experts) |
-| Parametros totales | no disponible (el pack contiene 1.264 tensores en 316 módulos; no representa el modelo completo) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 512K (según la configuración de despliegue reportada con pool KV paginado FP8) |
-| Tipos de cuantizacion | EXL3 K5/K6 (5–6 bpw, codebook `mul1`), media ~5.97 bpw |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer con expertos enrutados (MoE) y proyecciones densas cuantizadas EXL3; detalles completos del modelo base no disponibles |
+| Parametros totales | No disponible (el paquete add-on cubre 316 módulos densos; el modelo base no reporta total) |
+| Parametros activos | No disponible |
+| Longitud de contexto | 512K (servido con pool KV paginado FP8 en la verificación del autor) |
+| Tipos de cuantizacion | EXL3 con codebook `mul1`, K=8 (8 bpw) para 119 proyecciones y K=6 (6 bpw) para 197 proyecciones; media 6,87 bpw |
+| Idiomas soportados | No disponible (calibración multilingüe: código, wiki, C4, técnico y multilingüe) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (EXL3) |
+| Formato de pesos | safetensors (`dense-exl3-eaq-v3.safetensors` 5,67 GiB y `dense-exl3-lmhead-eaq-v3.safetensors` 605,3 MiB) |
 
 ## Arquitectura y entrenamiento
 
-El paquete no entrena un modelo, sino que extrae y calibra las proyecciones lineales no-expertas del checkpoint turboderp/GLM-5.3-Flash-exl3 (rama 4.05bpw, codebook `mul1`, licencia MIT). Se cubren 316 módulos: 9 proyecciones de MLP denso en capas 0–2 a 5 bpw, 126 proyecciones de shared experts en capas 3–44 a 6 bpw, 136 proyecciones de atención KDA (q/k/v/o) en 34 capas a 6 bpw, 44 proyecciones de atención DSA/MLA (q_a/q_b/kv_a_proj_with_mqa/o) en 11 capas a 6 bpw, y el `lm_head` a 6 bpw. La `qkv_proj` fusionada de KDA se divide en `q_proj`/`k_proj`/`v_proj` para encajar con el loader de TensorFold.
+El paquete es un add-on secuencial y alineado con expertos que cuantiza todas las proyecciones densas y el `lm_head` directamente desde los tensores BF16 del checkpoint `Mia-AiLab/GLM-5.3-Flash-EXL3-4bpw-TensorFold`. La captura de Hessian se realiza capa por capa a través de los expertos enrutados EXL3 de 4 bpw de Mia, con enrutamiento top-8 normal y texto de calibración real (160 × 2.048 = 327.680 tokens procedentes de código, wiki, C4, técnico y multilingüe, sin ruido sintético).
 
-La innovación técnica clave es el uso de cuantización EXL3 calibrada (trellis + `suh`/`svh`/`mul1` por módulo) en lugar de RTN en tiempo de ejecución, preservando la ejecución byte-exacta y la verificación especulativa de TensorFold. El pack es reproducible mediante `tools/dense_exl3_pack.py` con lecturas HTTP por rangos de bytes sobre el checkpoint original, sin necesidad de descargar el checkpoint completo. No se dispone de información sobre el dataset de entrenamiento del modelo base ni sobre el proceso de calibración más allá de la referencia al checkpoint de turboderp.
+La cuantización emplea codebook `mul1`, reajuste conjunto de escalas `su`/`sv` (`refit_scales`) y preserva el camino de decodificación agrupado `tf_exl3_group5` de TensorFold, así como el prefill nativo en Tensor Cores `dsv41_pfdense_k{12,16}`. El paquete no duplica los expertos enrutados de 164 GiB ni introduce pesos densos de terceros: los 316 módulos (1.264 tensores con `trellis`, `suh`, `svh`, `mul1`) se reproducen íntegramente con `tools/quantize_dense_eaq_v3.py`.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: hereda las capacidades del modelo base GLM-5.3-Flash (no detalladas en la información disponible).
-- Generación de código: validada en HumanEval (164 tareas) con 95.5% de acierto en ejecución real y 100% en 8 tareas de código en francés.
-- Recuperación en contexto largo: 5/5 aciertos exactos en prueba de 5 agujas sobre 458.7K tokens.
-- Razonamiento multi-paso: soportado por el modelo base; el pack preserva la verificación especulativa de TensorFold.
-- Capacidades multilingües: el benchmark incluye dominios en inglés, chino y francés, pero no se detalla la cobertura de idiomas del modelo base.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Modo thinking: el benchmark de código se ejecutó con thinking desactivado, lo que sugiere que el modelo base dispone de él.
+- Generación de texto y razonamiento en el modelo base GLM-5.3-Flash (capacidades detalladas del base no disponibles en la información proporcionada).
+- Generación de código verificada en ejecución: HumanEval 96,0% (N=5, T=0,7) y 95,1% greedy (T=0).
+- Razonamiento multi-paso con modo thinking (la verificación de benchmarks se ejecutó con thinking desactivado).
+- Soporte multilingüe en calibración y evaluación (tareas de código en francés con 100% de acierto).
+- Ejecución con contexto largo: 512K tokens con pool KV paginado FP8 (3.411 páginas, 3 streams concurrentes de 524K y 10 GiB de caché de prompt).
+- Integración con TensorFold mediante el cargador opt-in `TF_GLM_DENSE_EXL3` y verificación especulativa byte-exacta.
+- Tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades de visión y audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue en 2x DGX Spark con TP=2: el pack está diseñado específicamente para este hardware (GB10 sm_121) con TensorFold Zig v1.3.8+, ofreciendo 104.6 tok/s en decodificación estructurada y 54.7 tok/s en prosa inglesa.
-- Sustitución de cuantización RTN en producción: reemplaza los pesos densos q4/q6/q8 generados al vuelo por pesos EXL3 calibrados, recuperando calidad BF16/Q8 sin penalización de ancho de banda.
-- Recuperación de contexto largo (RAG y análisis documental): con 512K de contexto y 5/5 de recall en la prueba de agujas a 458.7K tokens, es adecuado para resumir o consultar corpus extensos.
-- Generación de código en pipelines de CI/CD: 95.5% en HumanEval con ejecución aislada (`--network none`) y throughput sostenido de 101.5 tok/s con concurrencia c=4.
-- Evaluación de calidad de cuantizaciones: el pack incluye scripts de verificación (`nllpaired.py`, `quality.py`) y checksums SHA256, útil para equipos que auditan cuantizaciones antes de desplegar.
-- Reproducción y auditoría de pesos: el script `dense_exl3_pack.py` permite reconstruir los tensores densos exactos desde el checkpoint original mediante lecturas HTTP por rangos, sin descargar el modelo completo.
-- Servicio de inferencia con KV cache paginado FP8: la combinación con pool KV E4M3 permite servir contexto de 512K en hardware con memoria limitada.
+- Despliegue de GLM-5.3-Flash en 2x DGX Spark: el add-on permite servir el modelo completo con expertos de 4 bpw más proyecciones densas de 6,87 bpw en un clúster de dos GB10 con TP=2 sobre ConnectX-7 RoCE, alcanzando 101 tok/s en decodificación estructurada y 50,1 tok/s en prosa en inglés.
+- Asistentes de código en producción: con HumanEval al 96,0% (paridad BF16) y 65,1 tok/s en código francés, es adecuado para autocompletado y generación de funciones en pipelines de CI/CD donde se requiere fidelidad de código sin perder velocidad.
+- Atención al cliente con contexto largo: el pool KV paginado FP8 permite 3 streams concurrentes de 524K tokens, útil para conversaciones multi-turno con historiales extensos o documentos adjuntos de gran tamaño.
+- Procesamiento de documentación técnica multilingüe: la calibración incluye corpus wiki, C4 y técnico en varios idiomas, y la evaluación en francés alcanza 100%, lo que lo hace apto para resúmenes y extracción de información en entornos europeos.
+- Investigación en cuantización: el paquete es reproducible con `tools/quantize_dense_eaq_v3.py` y publica métricas de error proxy por módulo (`proxy_err` medio 0,000052), lo que permite estudiar el impacto de K8 frente a K6 en proyecciones densas.
+- Servido con caché de prompt de 10 GiB: útil para aplicaciones con system prompts largos y repetidos, donde la caché reduce la latencia de prefill en flujos de agentes o RAG.
+- Evaluación comparativa de cuantizaciones: el autor publica NLL emparejado por token frente a baselines BF16/Q8/Q6, lo que permite reutilizar el paquete como referencia en estudios de degradación por cuantización.
 
 ## Benchmarks y rendimiento
 
-NLL emparejado por token (1.051 tokens, 12 dominios):
+Ejecución verificada en contenedor aislado `--network none`, thinking off, c=4:
 
-| Referencia | NLL referencia | NLL de este pack | ΔNLL ± SE | ΔPPL |
-|---|---:|---:|---:|---:|
-| BF16 dense | 1.50609 | 1.50505 | -0.00104 ± 0.00563 | -0.10% |
-| Q8 dense + head | 1.50609 | 1.50505 | -0.00104 ± 0.00563 | -0.10% |
-| Q8 head only | 1.50659 | 1.50505 | -0.00154 ± 0.00558 | -0.15% |
-| Q6 RTN dense | 1.50565 | 1.50505 | -0.00060 ± 0.00568 | -0.06% |
+| Benchmark | Muestras | EAQ Dense v3 (119× K8 / 197× K6) | Referencia (mismos expertos Mia 4bpw) | Delta (IC bootstrap 95%) |
+|---|---:|---:|---:|---|
+| HumanEval (N=5, T=0,7) | 820 | 96,0% | 95,9% (TensorFold BF16 dense) | +0,1 pts [-1,2, +1,5] |
+| Código en francés (N=5, T=0,7) | 40 | 100,0% | 100,0% (TensorFold BF16 dense) | +0,0 pts [+0,0, +0,0] |
+| Combinado 172 tareas (N=5) | 860 | 96,2% (857/860 stop, 96,6 tok/s agg) | 96,0% (TensorFold BF16 dense) | +0,1 pts [-1,2, +1,4] |
+| HumanEval greedy (T=0) | 164 | 95,1% (100% FR, 95,3% all, 172/172 stop) | 95,7% (MiaAI HF card) | varianza de muestra única |
 
-Puerta de calidad `quality.py` (4 pasajes + 10 preguntas greedy):
+NLL emparejado por token frente a baselines MiaAI (`nllpaired.py`, 1.051 tokens, 12 dominios):
 
-| Configuración densa | NLL 4 pasajes | Δ vs Q8 | Greedy 10 preguntas |
+| Configuración vs MiaAI `baser7` (BF16/Q8) | NLL medio | Delta NLL emparejado ± SE | MAE por token | RMSE por token | Max abs(Delta NLL) |
+|---|---:|---:|---:|---:|---:|
+| MiaAI `baser7` (BF16/Q8) | 1,50609 | 0,00000 | 0,00000 | 0,00000 | 0,0000 |
+| MiaAI `denseq6` (RTN Q6) | 1,50565 | -0,00043 ± 0,00550 | 0,08749 | 0,17812 | 1,8320 |
+| EAQ Dense v2 (9× K8 + 307× K6) | 1,50926 | +0,00317 ± 0,00553 | 0,07856 | 0,17935 | 2,0582 |
+| EAQ Dense v3 (119× K8 + 197× K6) | 1,50665 | +0,00056 ± 0,00470 (0,12 sigma) | 0,07150 (-18,3% vs Q6) | 0,15229 (-15,1% vs v2) | 1,3939 (-32,3% vs v2) |
+
+Gate `quality.py` y `end_of_turn.py` en francés:
+
+| Configuración | NLL 4 pasajes `quality.py` | 10 preguntas greedy | `end_of_turn` francés (48 ejecuciones) |
+|---|---:|---:|---|
+| MiaAI `1104` Q8 referencia | 0,75353 | 10/10 | BF16 ref: 1/48, P = 0,76; FP8: 1/48, P = 0,82 |
+| MiaAI Q4 RTN (rechazado) | 0,80052 (+0,04699) | 9/10 (falla Q7) | 12/48, P = 0,55 |
+| EAQ Dense v3 (K8/K6 + FP8 paged) | 0,74507 (mejora Q8) | 10/10 (stop limpio en 10) | 2/48, P medio 0,86 |
+
+Throughput en 2x DGX Spark (TP=2 sobre ConnectX-7 RoCE):
+
+| Métrica | EAQ Dense v3 (512K FP8 paged) | EAQ Dense v2 | MiaAI `1104` late-Nov TF 1.3.0 (q8) |
 |---|---:|---:|---:|
-| Q8 referencia | 0.75353 | 0.00000 | 10/10 |
-| Este pack | 0.75513 | +0.00160 | 10/10 |
-| Q4 RTN (rechazado) | 0.80052 | +0.04699 | 9/10 |
-
-Benchmark de código verificado por ejecución (860 muestras):
-
-| Suite | Muestras | Este pack | BF16 baseline | Δ (IC 95%) |
-|---|---:|---:|---:|---:|
-| HumanEval | 820 | 95.5% | 96.3% | -0.9 pts [-2.0, +0.1] |
-| Código francés | 40 | 100.0% | 100.0% | +0.0 pts |
-| Combinado | 860 | 95.7% | 96.5% | -0.8 pts [-1.9, +0.1] |
-
-Throughput en 2x DGX Spark (TP=2, ConnectX-7 RoCE):
-
-| Métrica | Este pack (512K FP8 paged) | MiaAI 1104 (q8) |
-|---|---:|---:|
-| Decode estructurado | 104.6 tok/s | ~89.7 tok/s |
-| Decode prosa EN | 54.7 tok/s | ~34.5–39.5 tok/s |
-| Decode código FR | 67.1 tok/s | ~62.0 tok/s |
-| Prefill frío 64K | 1.683 tok/s | 1.333–1.396 tok/s |
-| Prefill frío 458.7K | 1.576 tok/s (5/5 agujas) | ~1.1 (dato truncado) |
+| Decode estructurado (mediana de 3) | 101,0 tok/s | 104,5 tok/s | ~89,7 tok/s |
+| Decode prosa EN (mediana de 3) | 50,1 tok/s | 52,4 tok/s | ~34,5-39,5 tok/s |
+| Decode código FR (mediana de 3) | 65,1 tok/s | 66,4 tok/s | ~62,0 tok/s |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el pack denso ocupa 5.45 GiB (5.0 GiB de proyecciones + 455 MiB de `lm_head`); el modelo completo requiere además los expertos MoE enrutados del checkpoint Mia-AiLab, cuyo tamaño no se detalla.
-- GPU recomendadas: 2x NVIDIA DGX Spark (GB10, sm_121) con TP=2 sobre ConnectX-7 RoCE, configuración validada por el autor.
-- GPU de consumo: no se reporta compatibilidad con GPUs de consumo; el hardware objetivo es DGX Spark.
-- Opciones de despliegue: TensorFold Zig v1.3.8+ con el loader `TF_GLM_DENSE_EXL3` (PR #6249), sobre el checkpoint Mia-AiLab/GLM-5.3-Flash-EXL3-4bpw-TensorFold y con pool KV paginado FP8 E4M3.
-- Latencia y throughput: decodificación de 54.7–104.6 tok/s según el tipo de contenido; prefill de 1.683 tok/s a 64K y 1.576 tok/s a 458.7K; throughput agregado sostenido de 101.5 tok/s con concurrencia c=4.
+- VRAM adicional para el add-on: 6,26 GiB en total (5,67 GiB proyecciones densas + 605,3 MiB `lm_head`).
+- VRAM total del sistema: el checkpoint de expertos de Mia ocupa 164 GiB, por lo que el conjunto completo no cabe en una GPU consumer.
+- Hardware verificado: 2x NVIDIA DGX Spark (GB10, `sm_121`), TP=2 sobre ConnectX-7 RoCE.
+- GPU recomendadas: 2x DGX Spark (configuración del autor); no se han publicado requisitos para A100, H100 o RTX 4090.
+- Cabe en consumer GPU: no disponible (los expertos de 164 GiB lo impiden en una sola GPU).
+- Opciones de despliegue: TensorFold (Zig v1.3.8+) con el cargador opt-in `TF_GLM_DENSE_EXL3`, receta Zig para 2x DGX Spark; vLLM, llama.cpp, Ollama y TGI no disponibles en la información proporcionada.
+- Latencia y throughput: 101,0 tok/s en decodificación estructurada, 50,1 tok/s en prosa EN y 65,1 tok/s en código FR (medianas de 3, TP=2 sobre ConnectX-7).
+- Contexto servido: 512K con pool KV paginado FP8 (3.411 páginas, 3 streams concurrentes de 524K, 10 GiB de caché de prompt).
 
 ## Comparativa con modelos similares
 
-| Configuración densa | Calidad (NLL 4 pasajes) | Greedy 10 preguntas | Throughput decode estructurado | Memoria densa |
-|---|---:|---:|---:|---:|
-| Este pack (EXL3 K5/K6) | 0.75513 | 10/10 | 104.6 tok/s | 5.45 GiB |
-| Q8 RTN (MiaAI 1104) | 0.75353 | 10/10 | ~89.7 tok/s | mayor (penalización de ancho de banda) |
-| Q6 RTN | 1.50565 (NLL por token) | no disponible | no disponible | intermedia |
-| Q4 RTN | 0.80052 | 9/10 | no disponible | menor |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| GLM-5.3-Flash-Dense-EXL3-K6-TensorFold (este) | Add-on de 316 módulos densos; base no disponible | 512K | HumanEval 96,0% (N=5), 95,1% greedy | MIT | Hugging Face (0 descargas, 0 likes) |
+| Mia-AiLab/GLM-5.3-Flash-EXL3-4bpw-TensorFold | Expertos 164 GiB a 4 bpw | No disponible | HumanEval 95,7% greedy (según card MiaAI) | No disponible | Hugging Face |
+| TensorFold BF16 dense (referencia interna) | Base en BF16 | No disponible | HumanEval 95,9% (N=5) | No disponible | Referencia del autor |
+| MiaAI `denseq6` (RTN Q6) | Cuantización RTN Q6 | No disponible | NLL 1,50565; MAE 0,08749 | No disponible | Referencia del autor |
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: requiere el checkpoint base Mia-AiLab/GLM-5.3-Flash-EXL3-4bpw-TensorFold y el cargador específico de TensorFold; no funciona con vLLM, llama.cpp u Ollama.
-- Dependencia de hardware: validado únicamente en 2x DGX Spark (sm_121); el rendimiento en otras GPUs no está documentado.
-- Sesgos y alucinaciones del modelo base: no se documentan en la información disponible; deben evaluarse sobre GLM-5.3-Flash.
-- Cobertura de idiomas no declarada: la model card no especifica los idiomas soportados más allá de los dominios de benchmark (inglés, chino, francés).
-- Sin datos de entrenamiento ni calibración detallados: no se indica el corpus de calibración de EXL3 ni el proceso de selección.
-- Licencia MIT declarada, pero los pesos derivan de zai-org/GLM-5.3-Flash y turboderp/GLM-5.3-Flash-exl3; conviene verificar las condiciones de los modelos base antes de uso comercial.
-- Repositorio sin descargas ni likes en el momento de la consulta: no hay validación independiente de la comunidad.
-- El benchmark de prefill a 458.7K en la referencia MiaAI aparece truncado en la información disponible; no se puede comparar con precisión.
+- El paquete es un add-on: no funciona de forma autónoma y requiere el checkpoint `Mia-AiLab/GLM-5.3-Flash-EXL3-4bpw-TensorFold` y el cargador `TF_GLM_DENSE_EXL3` de TensorFold (PR #6249).
+- El repositorio tiene 0 descargas y 0 likes, creado el 5 de diciembre de 2026: no existe validación comunitaria independiente.
+- La evaluación se realizó con thinking desactivado; el rendimiento con modo thinking activado no está reportado.
+- Los benchmarks se ejecutaron en un único entorno (2x DGX Spark, TP=2 sobre ConnectX-7); no hay datos para otras configuraciones de hardware.
+- El delta de HumanEval (N=5) tiene un intervalo de confianza de [-1,2, +1,5] puntos, por lo que la paridad BF16 está dentro de la varianza estadística.
+- La evaluación en francés `end_of_turn` muestra 2/48 fallos (P medio 0,86), frente a 1/48 en BF16 y FP8 de referencia.
+- El modelo base GLM-5.3-Flash no tiene idiomas soportados documentados en la información disponible, lo que limita las garantías multilingües.
+- La licencia MIT del add-on no especifica necesariamente las condiciones de uso del modelo base `zai-org/GLM-5.3-Flash`, cuyos términos no están disponibles en la información proporcionada.
+- No se reportan sesgos conocidos ni tasas de alucinación en la información disponible.
+- El despliegue está acoplado a TensorFold Zig v1.3.8+; no hay soporte documentado para vLLM, llama.cpp, Ollama o TGI.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/BobAIDigger/GLM-5.3-Flash-Dense-EXL3-K6-TensorFold
+- Hugging Face: https://huggingface.co/BobAIDigger/GLM-5.3-Flash-Dense-EXL3-K6-TensorFold
 - Modelo base: https://huggingface.co/zai-org/GLM-5.3-Flash
-- Checkpoint EXL3 de referencia: https://huggingface.co/turboderp/GLM-5.3-Flash-exl3
-- Checkpoint sobre el que se superpone: https://huggingface.co/Mia-AiLab/GLM-5.3-Flash-EXL3-4bpw-TensorFold
+- Checkpoint cuantizado base: https://huggingface.co/Mia-AiLab/GLM-5.3-Flash-EXL3-4bpw-TensorFold
 - TensorFold: https://github.com/ashhart/TensorFold
-- PR del loader `TF_GLM_DENSE_EXL3`: https://github.com/ashhart/TensorFold/pull/6249
-- Receta 2x DGX Spark Zig: https://github.com/Alexbob0/glm53-flash-tensorfold-zig-2x-dgx-spark
-- Script de verificación NLL: https://github.com/MiaAI-Lab/GLM-5.3-Flash-DGX-Sparks-1104/blob/main/docs/nllpaired.py
+- PR de TensorFold: https://github.com/ashhart/TensorFold/pull/6249
+- Receta Zig 2x DGX Spark: https://github.com/Alexbob0/glm53-flash-tensorfold-zig-2x-dgx-spark

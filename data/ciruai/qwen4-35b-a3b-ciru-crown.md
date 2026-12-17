@@ -2,119 +2,131 @@
 
 ## Resumen
 
-Ciru CROWN (nombre interno `Sovereign-78`) es una cuantización de alta fidelidad del modelo multimodal `Qwen4-35B-A3B` de Alibaba Qwen, publicada por Ciru Labs (usuario `ciruai` en Hugging Face). No es un modelo nuevo entrenado desde cero, sino una reconstrucción de pesos de tipo Q8 con esquemas de cuantización mixtos y kernels específicos para el hardware AMD Strix Halo (arquitectura `gfx1151` con 128 GB de memoria unificada), ejecutada sobre el runtime propietario HRX / Loom 0.3.0.
+Ciru CROWN (`Sovereign-78`) es una cuantizacion Q8-class del modelo multimodal Qwen4-35B-A3B, desarrollada por Ciru Labs y publicada en Hugging Face bajo el identificador `ciruai/Qwen4-35B-A3B-Ciru-CROWN`. Se trata de una build GGUF especializada para AMD Strix Halo (`gfx1151`, 128 GB de memoria unificada) que se ejecuta sobre el runtime HRX / Loom 0.3.0. El modelo base es Qwen/Qwen4-35B-A3B, una arquitectura Mixture-of-Experts con aproximadamente 35.000 millones de parametros totales y unos 3.000 millones activos por token, segun la nomenclatura A3B.
 
-El modelo base es un transformer de tipo mezcla de expertos (MoE) con 35B parámetros totales y aproximadamente 3B activos por token (indicado por el sufijo A3B), con capacidades de texto y visión (pipeline `image-text-to-text`). Ciru CROWN reduce el peso del núcleo a 31,55 GiB, un 6,15 GiB menos que la cuantización de referencia de Unsloth `UD-Q8_K_XL`, manteniendo una divergencia KL frente a BF16 baja (0,0168 en WikiText-2 4K) y un rendimiento de generación de código de 94,31% en HumanEval de tres pasadas.
+El problema que resuelve es la perdida de fidelidad asociada a la cuantizacion uniforme `Q8_0` con redondeo RTN en modelos MoE grandes sobre hardware de memoria unificada. Ciru CROWN combina una espina densa/atencion/hiperconexion en `Q8_0` con cuantizacion mixta por componente: gate y up del MoE en 7,25 bits (`G7U_Fscale`), down del MoE en `Q8_0` puro de 16K, y LM head en 6,25 bits (`G6U_Fscale`), logrando 31,55 GiB de pesos principales frente a los 37,7 GiB de Unsloth `UD-Q8_K_XL` o los 35,4 GiB de `CiruHaloUltra`.
 
-La relevancia actual reside en su enfoque: demuestra que es posible ejecutar un modelo MoE multimodal de 35B en hardware de consumo de gama alta (AMD Ryzen AI Max+ 395 con GPU integrada Radeon 8060S) con velocidades de prefill superiores a 3.300 tok/s y decodificación de 114–151 tok/s, mediante kernels personalizados de atención y decodificación especulativa bit-exacta. La licencia Apache 2.0 del modelo base se mantiene.
+Es relevante ahora porque demuestra que es posible mantener fidelidad cercana a BF16 en un modelo MoE de 35B con vision sobre una APU de consumo profesional (Ryzen AI Max+ 395 con 128 GB LPDDR5X), con velocidades de prefill de 3.400-3.500 tok/s y decodificacion de 114-152 tok/s en un solo stream, algo que hasta hace poco requeria GPUs de centro de datos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (texto + visión), base Qwen4-35B-A3B |
-| Parametros totales | 35B (aproximado por el nombre; recuento de pesos en metadatos del Hub: 395.158.784 tensores de pesos completos) |
-| Parametros activos | Aproximadamente 3B (sufijo A3B del modelo base) |
-| Longitud de contexto | Hasta 32K verificado en pruebas de recuperación (needle a 32K); contexto máximo del modelo base no disponible |
-| Tipos de cuantizacion | Mixta: Q8_0 en columna densa/atención/hiperconexión, 7,25 bits Wave32-SoA `G7U_Fscale` en gate+up del MoE, Q8_0 puro de 16K en down del MoE, 6,25 bits `G6U_Fscale` en LM head, `Q4_K` en drafter DFlash2 |
-| Idiomas soportados | No disponible en la informacion proporcionada (la model card menciona pruebas multilingües en el holdout, sin listar idiomas) |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) multimodal, base Qwen4-35B-A3B |
+| Parametros totales | ~35B (395.158.784 segun metadatos de pesos del Hub, probablemente parciales o de un shard) |
+| Parametros activos | ~3B (denominacion A3B del modelo base) |
+| Longitud de contexto | Hasta 32K verificado en pruebas de needle; contexto nativo del base no disponible en la informacion |
+| Tipos de cuantizacion | GGUF: `Q8_0` (espina densa/atencion), `G7U_Fscale` 7,25 bits (MoE gate+up), `Q8_0` 16K (MoE down), `G6U_Fscale` 6,25 bits (LM head), `Q4_K` hybrid (DFlash2 drafter) |
+| Idiomas soportados | No disponible (la model card menciona pruebas multilingues en holdout pero no lista idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizacion propia compatible con runtime Loom/HRX) |
+| Formato de pesos | GGUF |
+| Tamano de pesos principales | 31,55 GiB |
+| Tamano del repositorio | 57,9 GB |
+| Pipeline | image-text-to-text (texto y vision) |
+| Runtime objetivo | HRX / Loom 0.3.0 sobre AMD Strix Halo (`gfx1151`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `Qwen4-35B-A3B` es un transformer de mezcla de expertos con capacidades multimodales (entrada de imagen y texto), del que esta ficha no dispone de detalles de entrenamiento (número de tokens, composición del dataset, uso de RLHF/DPO) en la información proporcionada. Ciru CROWN no reentrena el modelo: aplica una cuantización post-entrenamiento con esquemas diferenciados por componente. La columna densa, la atención y las hiperconexiones se mantienen en `Q8_0`; las proyecciones gate y up del MoE se cuantizan a 7,25 bits con `G7U_Fscale` mediante GPTQ por columna por experto (80K) y descenso de coordenadas con Hessiano; la proyección down del MoE se mantiene en `Q8_0` puro de 16K para preservar la fidelidad en código; y el LM head se reduce a 6,25 bits con `G6U_Fscale`, ahorrando 142 MB por token de tráfico de memoria.
+El modelo base Qwen4-35B-A3B es un transformer Mixture-of-Experts con aproximadamente 35.000 millones de parametros totales y unos 3.000 millones activos por token. Ciru CROWN no reentrena el modelo: es una cuantizacion post-entrenamiento (PTQ) que aplica tecnicas avanzadas de compresion por componente en lugar del redondeo uniforme `Q8_0` RTN. En concreto, la espina densa, atencion e hiperconexiones se mantienen en `Q8_0`; el gate y up del MoE se cuantizan a 7,25 bits usando `G7U_Fscale` con Col-GPTQ por cono enrutado por experto (80K) y descenso de coordenadas con Hessiano; el down del MoE se mantiene en `Q8_0` puro de 16K; y el LM head se comprime a 6,25 bits con `G6U_Fscale`, lo que reduce el trafico de memoria en 142 MB por token frente a `Q8_0`.
 
-La innovación técnica destacable es el kernel de prefill QSA con máscara exacta y unión completa (`B_q = 4`, hasta 2.048 bloques), que elimina el límite de truncamiento de 640 bloques presente en versiones anteriores de Loom y recupera la fidelidad de prefill en el rango 2K–4K. Además, incorpora un drafter DFlash2 híbrido `B=8 -> B=16` con `Q4_K` bit-exacto (0 ULP) para decodificación especulativa, y soporte de MTP (multi-token prediction). El resultado es un conjunto de pesos de 31,55 GiB con fidelidad cercana a Q8 en prompts cortos y largos.
+La innovacion tecnica mas destacable es el kernel de prefill QSA con mascara exacta y union completa `B_q = 4`, que elimina el limite de truncamiento de 640 bloques presente en builds anteriores de Loom y recupera la fidelidad de prefill en el rango 2K-4K sin penalizacion de velocidad. Ademas, incorpora un drafter DFlash2 hybrido `Q4_K` con decodificacion especulativa bit-exacta de 0 ULP (`B=8 -> B=16`), y soporte de MTP (multi-token prediction). La cuantizacion se ha calibrado y validado contra logits BF16 exactos en WikiText-2 4K (4.094 posiciones puntuadas) y un holdout de 12 secuencias de 384 tokens (codigo, matematicas, JSON, sistemas, SQL, multilingue y prosa).
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-turno con contexto largo (hasta 32K verificado).
-- Generación de código de alta fidelidad: 94,31% en HumanEval de tres pasadas con 0/492 fences incompletos.
-- Capacidades matemáticas y de razonamiento evaluadas en el holdout de 384 secuencias (código, matemáticas, JSON, sistemas, SQL, multilingüe y prosa).
-- Procesamiento de imagen y texto (pipeline `image-text-to-text`), heredado del modelo base multimodal.
-- Soporte de decodificación especulativa con drafter DFlash2 integrado.
-- Soporte de MTP (multi-token prediction) para acelerar la decodificación.
-- Tool calling y function calling: no confirmado explícitamente en la información proporcionada; se heredaría del modelo base.
-- Capacidades de agente y razonamiento multi-paso: no confirmado explícitamente en la información proporcionada.
-- Capacidades multilingües: evaluadas parcialmente en el holdout, sin lista de idiomas disponible.
+- Generacion de texto multimodal: el pipeline es image-text-to-text, por lo que acepta imagenes y texto como entrada.
+- Razonamiento y generacion de codigo: validado con HumanEval en 3 pasadas sobre 492 tareas, con 154,67/164 (94,31%) y 0/492 fences incompletos.
+- Matematicas y tareas estructuradas: el holdout incluye math, JSON y SQL, con 96,61% Top-1 frente a BF16.
+- Soporte de tool calling y function calling: la model card referencia un recibo de "Strict tools & composable context", lo que indica soporte verificado de herramientas estrictas y contexto composable.
+- Capacidades agenticas y razonamiento multi-paso: existe un recibo de cualificacion "Agentic & Italian" que sugiere evaluacion en escenarios agenticos y en italiano.
+- Recuperacion de aguja en contexto largo: 100% de acierto exacto en passkey retrieval a 32K de contexto y 50% de profundidad.
+- Decodificacion especulativa con DFlash2 y multi-token prediction (MTP) para acelerar la generacion.
+- Cache de prefijo en NVMe: la model card referencia un recibo de "NVMe prefix cache", util para reutilizar prefijos largos entre peticiones.
+- Capacidades multilingues: parcialmente evidenciadas por el holdout multilingue y el recibo en italiano, aunque no se detalla la lista de idiomas.
 
 ## Casos de uso
 
-- Asistencia de código en local sobre hardware AMD Strix Halo: el modelo mantiene Q8 en la proyección down del MoE y logra 94,31% en HumanEval, por lo que es adecuado para autocompletado y generación de funciones en entornos de desarrollo sin GPU dedicada, aprovechando los 31,55 GiB de pesos que caben en 128 GB de memoria unificada.
-- Análisis de documentos largos con entrada de imagen: al soportar image-text-to-text y contexto de 32K, puede procesar capturas, diagramas o PDFs renderizados junto con texto extenso en una sola pasada, con prefill de 3.393 tok/s a 32K.
-- Procesamiento por lotes de prompts largos en servidor único: el modo prefill de 8K libera unos 11 GB de memoria de trabajo y reduce a la mitad las pausas de otros flujos durante la lectura de prompts largos, útil para pipelines que alternan peticiones cortas y largas.
-- Recuperación aumentada (RAG) con contexto extenso: la ventana de 32K verificada con 100% de recuperación exacta de passkey a 50% de profundidad permite inyectar varios fragmentos documentales sin degradación significativa.
-- Evaluación de fidelidad de cuantizaciones: el repositorio incluye recibos de calibración (KLD, Top-1, PPL frente a BF16) y checksums SHA-256, lo que lo convierte en referencia para investigadores que comparan esquemas de cuantización mixta.
-- Despliegue en estaciones de trabajo con memoria unificada: al estar optimizado para `gfx1151` y el runtime Loom, encaja en equipos AMD Ryzen AI Max+ 395 para inferencia local de un MoE de 35B con decodificación de 114–151 tok/s.
-- Generación de JSON y SQL estructurado: el holdout incluye pruebas específicas de JSON y SQL con Top-1 del 96,61%, adecuado para extracción de datos y consultas generadas.
+- Asistencia de codigo en local sobre estacion de trabajo: con 94,31% en HumanEval y soporte de tool calling, el modelo puede integrarse en un IDE o pipeline de CI/CD para autocompletado, generacion de tests y revision de codigo, ejecutandose integramente en una APU Strix Halo sin depender de la nube.
+- Atencion al cliente multimodal: al aceptar imagen y texto, puede gestionar conversaciones multi-turno donde el usuario adjunta capturas o documentos, con ventana de hasta 32K tokens verificada para mantener historial largo.
+- Analisis de documentos largos con cache de prefijo: el soporte de cache de prefijo en NVMe permite reutilizar el contexto de manuales o contratos entre consultas, reduciendo el coste de prefill en flujos de preguntas y respuestas sobre el mismo documento.
+- Agentes autonomos con herramientas: el soporte verificado de tool calling estricto y contexto composable lo hace adecuado para agentes que encadenan llamadas a APIs, consultas SQL y operaciones de fichero en varios pasos.
+- Procesamiento de datos estructurados: su rendimiento en JSON y SQL del holdout (96,61% Top-1) lo hace util para extraccion de campos, generacion de consultas y validacion de esquemas en pipelines ETL.
+- Despliegue soberano en hardware de consumo profesional: para organizaciones que requieren inferencia local por privacidad o cumplimiento, el modelo cabe en 128 GB de memoria unificada de una APU Ryzen AI Max+ 395 con velocidades de 3.400-3.500 tok/s en prefill y 114-152 tok/s en decodificacion.
+- Razonamiento sobre imagenes tecnicas: diagramas, capturas de error o tablas escaneadas pueden procesarse junto con instrucciones de texto para diagnostico o documentacion.
 
 ## Benchmarks y rendimiento
 
-Fidelidad frente a BF16 (WikiText-2 4K y holdout de 384 secuencias):
+Fidelidad frente a BF16 en WikiText-2 4K (4.094 posiciones) y Holdout-384 (384 posiciones finales):
 
-| Build | Pesos principales | KLD Wiki-4K | Top-1 Wiki-4K | KLD Holdout-384 | Top-1 Holdout-384 | HumanEval 3 pasadas |
+| Build | Pesos principales | Wiki-4K KLD ↓ | Wiki-4K Top-1 ↑ | Holdout-384 KLD ↓ | Holdout-384 Top-1 ↑ | HumanEval 3-Pass |
 |---|---:|---:|---:|---:|---:|---:|
 | Unsloth `UD-Q8_K_XL` | 37,7 GiB | 0,0142 | 94,72% | 0,0157 | 96,09% (369/384) | — |
-| Ciru CROWN (este) | 31,55 GiB | 0,0168 (4K completo) / 0,0155 (prefill 2K–4K) | 94,24% / 94,12% (prefill) | 0,0182 | 96,61% (371/384) | 154,67/164 (94,31%, 0/492 fences) |
-| CiruHaloUltra (`Q8_0` RTN) | 35,4 GiB | 0,0171 | 94,36% | 0,0182 | 95,83% (368/384) | — |
+| Ciru CROWN (esta release) | 31,55 GiB | 0,0168 (full 4K) / 0,0155 (prefill 2K-4K) | 94,24% / 94,12% | 0,0182 | 96,61% (371/384) | 154,67/164 (94,31%, 0/492 fences) |
+| `CiruHaloUltra` (`Q8_0` RTN) | 35,4 GiB | 0,0171 | 94,36% | 0,0182 | 95,83% (368/384) | — |
 | AtomicChat `Q8_0` | 35,0 GiB | 0,0262 | 91,70% | 0,0197 | 96,09% (369/384) | — |
 | Unsloth `UD-Q4_K_XL` | 23,0 GiB | 0,0321 | 91,96% | 0,0331 | 95,05% (365/384) | — |
-| Ciru MASTERCLASS v6.0 (`G4`) | 17,59 GiB | 0,0759 | 87,32% | 0,0484 | 93,49% (359/384) | 154,33/164 (94,11%, 0/492 fences) |
+| `Ciru MASTERCLASS v6.0` (`G4`) | 17,59 GiB | 0,0759 | 87,32% | 0,0484 | 93,49% (359/384) | 154,33/164 (94,11%, 0/492 fences) |
 
-Verificación de prefill en prompts largos (WikiText-2, 510 posiciones por corte):
+Verificacion de prefill en contexto largo (WikiText-2, 255 posiciones x 2 chunks = 510 posiciones por corte):
 
-| Corte de prefill | KLD medio | Top-1 | PPL (ref. BF16) |
+| Corte de prefill | KLD medio ↓ | Top-1 ↑ | PPL (ref BF16) |
 |---|---:|---:|---:|
-| 2048 | 0,0209 | 93,33% (476/510) | 9,31 (BF16 9,04) |
-| 3072 | 0,0142 | 94,12% (480/510) | 6,11 (BF16 6,05) |
-| 3840 | 0,0113 | 94,90% | 8,66 (BF16 8,65) |
-| Pool de 6 cortes (1.530 posiciones) | 0,0155 | 94,12% (1.440/1.530) | 7,90 (BF16 7,79) |
+| Cut 2048 | 0,0209 | 93,33% (476/510) | 9,31 (BF16 9,04) |
+| Cut 3072 | 0,0142 | 94,12% (480/510) | 6,11 (BF16 6,05) |
+| Cut 3840 | 0,0113 | 94,90% | 8,66 (BF16 8,65) |
+| Pool 6 cortes (1.530 posiciones) | 0,0155 (mediana 0,0066, p95 0,0598) | 94,12% (1.440/1.530) | 7,90 (BF16 7,79) |
 
-Rendimiento en AMD Strix Halo (`gfx1151`, 128 GB unificada, Loom 0.3.0):
+Rendimiento en AMD Strix Halo (Ryzen AI Max+ 395, Radeon 8060S, 128 GB LPDDR5X, Loom 0.3.0, `--pool_backing=elastic`):
 
 | Contexto | Tokens de prompt | TTFT | Velocidad de prefill | Notas |
 |---|---:|---:|---:|---|
-| 4K | 4.094 | 1,22 s | 3.359 tok/s | QSA con máscara exacta |
-| 16K | 16.387 | 4,72 s | 3.474 tok/s | Media de 2 ejecuciones sin caché |
-| 32K needle | 31.996 | 9,43 s | 3.393 tok/s | 100% recuperación de passkey a 50% de profundidad, 90,5 tok/s TG |
+| 4K | 4.094 | 1,22 s (1,21 s warm) | 3.359 tok/s (3.381 warm) | Prefill QSA con mascara exacta |
+| 16K | 16.387 | 4,72 s (4,70 s best) | 3.474 tok/s (3.484 best) | Media de 2 ejecuciones sin cache |
+| 32K Needle | 31.996 | 9,43 s | 3.393 tok/s | 100% passkey exacto a 50% de profundidad (90,5 tok/s TG) |
 
-Modo prefill 8K (comparativa de velocidad): 3.257 frente a 3.353 tok/s en 17,5K tokens; 3.229 frente a 3.316 tok/s en 35,8K; 3.168 frente a 3.262 tok/s en 67,8K. Decodificación de un solo flujo con DFlash2: 114,5–151,7 tok/s.
+Opcion de prefill en bloques de 8K (`vision-dflash-1m-c8-prefill8k`): libera unos 11 GB de memoria de trabajo y reduce a la mitad la pausa de otros streams durante la lectura de un prompt largo (2,8 s frente a 5,4 s en un prefill de 100K tokens), con un coste aproximado del 3% en velocidad de prefill masivo.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: 31,55 GiB de pesos principales más overhead de trabajo; en modo prefill de 8K se liberan unos 11 GB de memoria de trabajo.
-- GPU recomendadas: AMD Strix Halo `gfx1151` (Ryzen AI Max+ 395, Radeon 8060S, 128 GB LPDDR5X) es el objetivo principal y verificado. Otras GPU no están validadas en la información proporcionada.
-- Cabe en GPU de consumo: sí, en equipos con memoria unificada de 128 GB como Strix Halo; no se dispone de datos para GPU discretas de consumo (RTX 4090 de 24 GB no podría alojar los 31,55 GiB completos).
-- Opciones de despliegue: runtime HRX / Loom 0.3.0 con `--pool_backing=elastic`; variantes de perfil `vision-dflash-1m-c8` y `vision-dflash-1m-c8-prefill8k`. Soporte de vLLM, llama.cpp, Ollama o TGI no confirmado en la información proporcionada.
-- Latencia y throughput: TTFT de 1,22 s a 4K, 4,72 s a 16K y 9,43 s a 32K; prefill de 3.359–3.474 tok/s; decodificación de 114,5–151,7 tok/s en un solo flujo.
+- VRAM/memoria estimada: 31,55 GiB de pesos principales, mas overhead de runtime y cache KV; el repo completo ocupa 57,9 GB en disco. El hardware de referencia dispone de 128 GB de memoria unificada.
+- GPU objetivo principal: AMD Strix Halo (`gfx1151`), es decir, APU Ryzen AI Max+ 395 con Radeon 8060S y 128 GB LPDDR5X.
+- GPU de centro de datos: no es el objetivo de esta build, que esta cuantizada y optimizada para el runtime HRX / Loom 0.3.0 sobre `gfx1151`; no se han publicado resultados en A100, H100 u otras GPU.
+- GPU de consumo: no cabe en tarjetas consumer convencionales de 24 GB (RTX 4090) por el tamano de pesos de 31,55 GiB; si cabe en configuraciones con 48 GB o mas de memoria, o en el hardware Strix Halo de 128 GB.
+- Opciones de despliegue: HRX / Loom 0.3.0 (runtime objetivo declarado). El formato es GGUF, por lo que en teoria podria cargarse en otros runtimes compatibles con GGUF, pero no se ha validado su rendimiento fuera de Loom.
+- Latencia y throughput: TTFT de 1,22 s para 4K, 4,72 s para 16K y 9,43 s para 32K; prefill de 3.359-3.474 tok/s; decodificacion de 114,5-151,7 tok/s en un solo stream con DFlash2 de 0 ULP; 90,5 tok/s en la prueba de 32K.
+- Cache de prefijo en NVMe disponible para reutilizar prefijos largos entre peticiones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | KLD Wiki-4K | Top-1 Holdout | Licencia | Disponibilidad |
-|---|---|---:|---:|---:|---|---|
-| Ciru CROWN (este) | 35B MoE (~3B activos) | 32K verificado | 0,0168 | 96,61% | Apache 2.0 | Hugging Face (GGUF, runtime Loom) |
-| Unsloth `UD-Q8_K_XL` | 35B MoE (~3B activos) | No disponible | 0,0142 | 96,09% | Apache 2.0 (base) | Hugging Face |
-| CiruHaloUltra (`Q8_0` RTN) | 35B MoE (~3B activos) | No disponible | 0,0171 | 95,83% | Apache 2.0 (base) | Hugging Face |
-| Ciru MASTERCLASS v6.0 (`G4`) | 35B MoE (~3B activos) | No disponible | 0,0759 | 93,49% | Apache 2.0 (base) | Hugging Face |
+| Modelo | Parametros | Contexto | Fidelidad Wiki-4K Top-1 | Pesos principales | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Ciru CROWN (esta release) | ~35B MoE (~3B activos) | 32K verificado | 94,24% | 31,55 GiB | Apache 2.0 | Hugging Face (GGUF, Loom) |
+| Unsloth `UD-Q8_K_XL` | ~35B MoE | No disponible | 94,72% | 37,7 GiB | Apache 2.0 (heredada del base) | Hugging Face |
+| `CiruHaloUltra` (`Q8_0` RTN) | ~35B MoE | No disponible | 94,36% | 35,4 GiB | Apache 2.0 | Hugging Face |
+| AtomicChat `Q8_0` | ~35B MoE | No disponible | 91,70% | 35,0 GiB | Apache 2.0 | Hugging Face |
+| `Ciru MASTERCLASS v6.0` (`G4`) | ~35B MoE | No disponible | 87,32% | 17,59 GiB | Apache 2.0 | Hugging Face |
+
+La ventaja diferencial de Ciru CROWN es el equilibrio entre tamano y fidelidad: 31,55 GiB con 94,24% Top-1, frente a 37,7 GiB con 94,72% en Unsloth `UD-Q8_K_XL` (6,15 GiB mas) y 35,4 GiB con 94,36% en `CiruHaloUltra`. Frente a la build de 4 bits `Ciru MASTERCLASS v6.0` (17,59 GiB, 87,32% Top-1), CROWN sacrifica 14 GiB adicionales a cambio de unos 7 puntos de Top-1 y una KLD de 0,0168 frente a 0,0759.
 
 ## Limitaciones y advertencias
 
-- La cuantización introduce divergencia respecto a BF16: KLD de 0,0168 en WikiText-2 4K y 0,0182 en el holdout, con Top-1 ligeramente inferior al de Unsloth en Wiki-4K (94,24% frente a 94,72%).
-- El rendimiento está validado exclusivamente en AMD Strix Halo (`gfx1151`) con el runtime Loom 0.3.0; no hay datos de funcionamiento en otras GPU o runtimes, y el formato GGUF propio puede no ser portable a llama.cpp u otros motores estándar.
-- Riesgo de alucinación inherente al modelo base, no cuantificado en la información proporcionada.
-- Sesgos conocidos del modelo base no documentados en la información proporcionada.
-- Idiomas soportados no listados; el holdout incluye pruebas multilingües pero sin especificar cobertura.
-- El límite de contexto máximo del modelo base no está confirmado; las pruebas verifican hasta 32K.
-- La licencia Apache 2.0 permite uso comercial, pero el runtime Loom/HRX es software propietario de Ciru Labs y puede tener sus propias restricciones no detalladas aquí.
-- El repositorio ocupa 57,9 GB, lo que requiere espacio de almacenamiento considerable y memoria unificada de 128 GB para el perfil completo.
-- Los benchmarks de velocidad son de un único equipo (Sozo) y pueden no reproducirse en configuraciones distintas.
+- La cuantizacion introduce una perdida de fidelidad medible: KLD de 0,0168 en WikiText-2 4K frente a BF16, con p95 de 0,0626 en posiciones individuales; en el holdout de codigo, matematicas y SQL la KLD es de 0,0182. No es equivalente a BF16 en tareas sensibles a logits finos.
+- El modelo esta optimizado y validado exclusivamente para AMD Strix Halo (`gfx1151`) sobre HRX / Loom 0.3.0; el rendimiento en otras GPU o runtimes GGUF no esta documentado y puede degradarse.
+- Riesgo de alucinacion inherente a modelos de lenguaje de 35B con 3B activos; no se han publicado tasas de alucinacion especificas.
+- La lista de idiomas soportados no esta disponible; aunque hay evidencia de evaluacion en italiano y en un holdout multilingue, no se garantiza cobertura de idiomas concretos.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar el fichero NOTICE.md del repositorio por creditos y licencias de terceros (kernel QSA, DFlash2, runtime Loom).
+- El contexto nativo del modelo base Qwen4-35B-A3B no se detalla en la informacion; las pruebas de 32K son verificaciones de recuperacion, no necesariamente el limite maximo.
+- El repositorio ocupa 57,9 GB en disco, por encima de los 31,55 GiB de pesos principales, por la inclusion de ficheros auxiliares, drafter y artefactos de benchmarks.
+- La decodificacion especulativa DFlash2 y el MTP requieren el runtime Loom; en otros motores de inferencia estas aceleraciones no estaran disponibles.
+- El modelo es multimodal (image-text-to-text), pero no se detallan resoluciones de imagen soportadas ni capacidades de vision especificas (OCR, grounding, etc.).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ciruai/Qwen4-35B-A3B-Ciru-CROWN
+- Hugging Face: https://huggingface.co/ciruai/Qwen4-35B-A3B-Ciru-CROWN
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Hermano de 4 bits (Ciru MASTERCLASS v6.0): https://huggingface.co/ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS
-- Recibo de calibración Sozo: benchmarks/sovereign78-sozo-qualification.json (dentro del repositorio)
-- Checksums SHA-256: SHA256SUMS (dentro del repositorio)
-- Créditos y licencias: NOTICE.md (dentro del repositorio)
+- Recibo de cualificacion Sozo: benchmarks/sovereign78-sozo-qualification.json (relativo al repositorio)
+- Recibo agentico e italiano: benchmarks/subproject1-crown-sozo-qualification.json
+- Recibo de cache de prefijo NVMe: benchmarks/subproject2-nvme-prefix-cache-sozo-qualification.json
+- Recibo de herramientas estrictas y contexto composable: benchmarks/subproject3-strict-tools-composable-context-sozo-qualification.json
+- Checksums SHA-256: SHA256SUMS (relativo al repositorio)
+- Creditos y licencias: NOTICE.md (relativo al repositorio)

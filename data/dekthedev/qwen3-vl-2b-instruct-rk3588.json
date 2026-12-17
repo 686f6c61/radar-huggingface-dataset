@@ -5,7 +5,7 @@
   "author": "dekthedev",
   "url": "https://huggingface.co/dekthedev/Qwen3-VL-2B-Instruct-RK3588",
   "created_at": "2026-12-14T17:11:18.000Z",
-  "updated_at": "2026-12-14T17:11:37.000Z",
+  "updated_at": "2026-12-16T21:38:03.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

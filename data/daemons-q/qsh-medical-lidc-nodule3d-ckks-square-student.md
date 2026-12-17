@@ -2,104 +2,104 @@
 
 ## Resumen
 
-El modelo `qsh-medical-lidc-nodule3d-ckks-square-student` es una red neuronal convolucional 3D de muy pequeño tamaño (22.066 parámetros) desarrollada por Daemons-Q como parte del proyecto QSMPC-QKD-QHE-AI-Hybrid, una demostración de orquestación cuánticamente segura. Su propósito es clasificar nódulos pulmonares (maligno frente a benigno) a partir de recortes de tomografía computarizada torácica de 28 mm cúbicos a resolución de 1 mm, y está diseñada específicamente para ser evaluada de extremo a extremo bajo cifrado homomórfico CKKS sin descifrar ninguna capa intermedia.
+El modelo `qsh-medical-lidc-nodule3d-ckks-square-student` es una red neuronal convolucional 3D muy pequena (22 066 parametros) disenada para clasificar nodulos pulmonares malignos frente a benignos a partir de tomografias toracicas del conjunto LIDC-IDRI. Lo desarrolla el proyecto Daemons-Q (Quantum-Daemons) como parte de la demo de orquestacion cuantica segura QSMPC-QKD-QHE-AI-Hybrid, y su rasgo distintivo es que toda la inferencia esta pensada para ejecutarse extremo a extremo bajo cifrado homomorfico CKKS, sin descifrar ninguna capa intermedia.
 
-La relevancia del modelo reside en su planteamiento de privacidad: el cliente cifra los 27 taps de convolución de un recorte, el evaluador aplica convolución, elevación al cuadrado y la capa densa directamente sobre los cifrados, y el cliente descifra únicamente dos logits. Esto lo convierte en una pieza demostrativa de inferencia sobre datos médicos sin exponerlos en claro al servidor de cómputo. La arquitectura es deliberadamente mínima para mantener la profundidad multiplicativa en 3, requisito para encajar en los parámetros CKKS declarados.
+La arquitectura es deliberadamente minima: un bloque convolucional 3D (1 a 4 canales, kernel 3x3x3, batch norm plegada), activacion cuadratica x^2, un average pooling 2x2x2 y una capa densa de 4*14^3 a 2 salidas sobre recortes de 28x28x28 voxeles (un cubo de 28 mm a 1 mm de resolucion). Se destila con etiquetas suaves de un profesor 3D ResNet-18 no publicado.
 
-Se trata de un artefacto de investigación y demostración, no de un sistema clínico. El propio autor lo etiqueta como prueba de concepto, con métricas medidas sobre una partición concreta de LIDC-IDRI y sin comparación directa contra baselines en esa misma partición.
+Su relevancia actual radica en demostrar que un modelo de diagnostico asistido puede evaluarse sobre datos cifrados con profundidad multiplicativa 3 y parametros CKKS conformes al limite post-cuantico de 128 bits del estandar de HomomorphicEncryption.org, lo que abre la puerta a inferencia privada en escenarios federados y sanitarios. No obstante, es un proof of concept de investigacion, no un sistema clinico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN 3D (1 bloque convolucional, activación cuadrática x^2, avg-pool 2x2x2, capa densa) |
-| Parametros totales | 22.066 |
+| Arquitectura | CNN 3D (1 bloque conv 1->4 canales, 3x3x3, batch norm plegada, activacion x^2, avg-pool 2x2x2, densa 4*14^3->2) |
+| Parametros totales | 22 066 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (entrada de imagen 28x28x28 vóxeles) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de imagen, no lingüístico) |
+| Longitud de contexto | no aplica (modelo de vision 3D, entrada 28x28x28 voxeles) |
+| Tipos de cuantizacion | no disponible (pesos pensados para evaluacion CKKS en punto fijo/escala, sin esquemas de cuantizacion publicados) |
+| Idiomas soportados | no disponible (modelo de imagen, sin capacidades linguisticas) |
 | Licencia | CC-BY-3.0 |
-| Formato de pesos | no disponible en la información proporcionada |
+| Formato de pesos | no disponible (no se especifica en la informacion; el pipeline es image-classification) |
 
 ## Arquitectura y entrenamiento
 
-La red consta de un único bloque convolucional (1 a 4 canales, kernel 3x3x3, batch norm plegada), seguido de una activación cuadrática x^2, un average pooling 2x2x2 y una capa densa de 4·14^3 a 2 salidas. La entrada es un cubo de 28x28x28 vóxeles (28 mm a 1 mm de resolución). La elección de la activación cuadrática, en lugar de ReLU, responde a la necesidad de mantener una profundidad multiplicativa de 3 bajo CKKS, compatible con los conjuntos de parámetros A2 (N=8192, 48+34+34+34+52 bits) y B (N=16384, 60+40+40+40+60 bits), ambos dentro del límite post-cuántico de 128 bits del estándar HomomorphicEncryption.org.
+La red es un estudiante convolucional 3D de un solo bloque: una convolucion 3D de 1 a 4 canales con kernel 3x3x3 y batch norm plegada en los pesos, seguida de una activacion cuadratica x^2, un average pooling 2x2x2 y una capa densa que proyecta los 4*14^3 = 10 976 valores a 2 logits. La eleccion de x^2 en lugar de ReLU responde a la necesidad de mantener la profundidad multiplicativa baja bajo CKKS; en la comparacion pre-registrada de cinco semillas, la variante cuadratica obtuvo un AUC de test de 0,907 (sd 0,009) frente a 0,882 (sd 0,027) de la misma red con ReLU.
 
-El entrenamiento emplea destilación con etiquetas suaves desde el mejor de tres candidatos docentes puntuados fuera de pliegue sobre los pacientes de entrenamiento: un ResNet-18 3D entrenado desde cero (AUC 0,874), el tamaño de nódulo de TotalSegmentator (0,786) y una sonda lineal de CT-FM (0,641). El docente seleccionado fue el ResNet-18, que no se publica. Los datos provienen de LIDC-IDRI (TCIA), con 883 series de TC de 875 pacientes que contienen al menos un conglomerado de nódulos (215.912 archivos), verificados contra MD5 e recuento de imágenes de TCIA. Se extrajo un recorte de 28 mm por conglomerado de pylidc, con etiqueta basada en la mediana de malignidad de los radiólogos (mayor que 3 maligno, menor que 3 benigno, exactamente 3 excluido). La partición es por paciente y se fijó antes de descargar imagen alguna. Se pre-registraron cinco semillas y criterios de comparación frente a una variante con ReLU.
+El entrenamiento usa datos de LIDC-IDRI (The Cancer Imaging Archive, 1 010 pacientes, 883 series CT de 875 pacientes con al menos un cluster de nodulo, 215 912 archivos verificados por MD5 e imagen). Se extrajo un recorte de 28 mm a 1 mm por cada cluster de marcas de los radiologos (pylidc), y la etiqueta es la mediana de las valoraciones de malignidad de los lectores: mayor que 3 maligno, menor que 3 benigno, exactamente 3 descartado. La particion es por paciente y se sorteo antes de descargar imagenes. El estudiante se destilo con etiquetas suaves del mejor de tres profesores candidatos pre-registrados, evaluados fuera de pliegue sobre los pacientes de entrenamiento: un 3D ResNet-18 entrenado desde cero (0,874), el tamano de nodulo de TotalSegmentator (0,786) y una sonda lineal de CT-FM (0,641). Gano el ResNet-18, que no se publica. La semilla exportada (5) se eligio por AUC de validacion segun el protocolo pre-registrado.
 
 ## Capacidades
 
-- Clasificación binaria de nódulos pulmonares (maligno frente a benigno) a partir de recortes de TC 3D de 28x28x28 vóxeles.
-- Inferencia sobre datos cifrados de extremo a extremo bajo CKKS, sin descifrado de capas intermedias.
-- Evaluación en navegador dentro de un Web Worker sobre recortes de prueba incluidos en el sitio de demostración.
-- Compatibilidad con dos conjuntos de parámetros CKKS (A2 y B) dentro del límite post-cuántico de 128 bits.
-- No dispone de tool calling, capacidades de agente, generación de texto, razonamiento multi-paso ni capacidades multilingües.
-- No dispone de modo de pensamiento, visión general, audio ni otras modalidades fuera de la imagen volumétrica.
+- Clasificacion binaria de nodulos pulmonares 3D (maligno frente a benigno) sobre recortes de 28x28x28 voxeles a 1 mm.
+- Inferencia extremo a extremo bajo cifrado homomorfico CKKS con profundidad multiplicativa 3, sin descifrar capas intermedias: el cliente cifra los 27 taps de convolucion, el evaluador convoluciona, eleva al cuadrado y aplica la capa densa sobre los cifrados, y el cliente descifra dos logits.
+- Parametros CKKS conformes al limite post-cuantico de 128 bits: N=8192 con 48+34+34+34+52 bits (conjunto A2) o N=16384 con 60+40+40+40+60 bits (conjunto B).
+- Ejecucion en navegador mediante Web Worker en la pagina de demostracion, con doce recortes de test reservados.
+- No dispone de generacion de texto, razonamiento simbolico, codigo, tool calling, capacidades de agente ni soporte multilingue.
 
 ## Casos de uso
 
-- Demostración de inferencia médica con privacidad preservada: el modelo permite mostrar un flujo completo en el que un cliente cifra un recorte de TC, un evaluador no confiable aplica la red sobre el cifrado y el cliente descifra solo dos logits, ilustrando el patrón de computación segura sobre datos sanitarios.
-- Investigación en cifrado homomórfico aplicado a imagen médica: sirve como banco de pruebas reproducible para medir la fidelidad de logits descifrados frente a logits en claro (diferencias de 3,2e-5 en A2 y 1,6e-5 en B) y validar decisiones de clasificación sin cambios.
-- Evaluación educativa de arquitecturas mínimas compatibles con CKKS: su reducido tamaño (22.066 parámetros) y profundidad multiplicativa 3 lo hacen adecuado para cursos y tutoriales sobre diseño de redes adaptadas a cifrado homomórfico.
-- Prueba de concepto en federated learning médico: al formar parte del caso de uso `medical_fl`, puede integrarse en demostraciones de orquestación cuánticamente segura con agregación de modelos entre participantes.
-- Validación de pipelines de preprocesado de LIDC-IDRI: el modelo y sus scripts permiten verificar extracción de recortes de 28 mm, etiquetado por mediana de malignidad y partición por paciente antes de escalar a arquitecturas mayores.
-- Demostración web interactiva: el sitio del proyecto lo ejecuta en un Web Worker sobre doce recortes de prueba, mostrando cada recorte como tres planos ortogonales, lo que sirve para comunicar conceptos de privacidad a audiencias no técnicas.
+- Clasificacion privada de nodulos en entornos sanitarios: el modelo permite que un evaluador procese recortes CT cifrados con CKKS y devuelva solo dos logits al cliente, de modo que los datos del paciente nunca se descifran en el servidor. Es adecuado por su baja profundidad multiplicativa y su reducido numero de parametros.
+- Aprendizaje federado con agregacion segura: al ser un estudiante de 22 066 parametros, encaja en protocolos de federated learning medico donde los pesos se agregan bajo esquemas de computo multipartito o cifrado homomorfico, tal como plantea el caso `medical_fl` del proyecto.
+- Demostracion de orquestacion post-cuantica: sirve como pieza de la demo QSMPC-QKD-QHE-AI-Hybrid para ilustrar un flujo completo de QKD, MPC y QHE sobre una tarea medica realista.
+- Prototipado de inferencia cifrada en navegador: la ejecucion en Web Worker sobre recortes de test permite validar en el cliente la fidelidad de los logits descifrados (diferencias de 3,2e-5 con A2 y 1,6e-5 con B respecto a los logits en claro, sin cambios de decision).
+- Investigacion en destilacion de conocimiento para redes compatibles con CKKS: el par profesor 3D ResNet-18 / estudiante cuadratico sirve de referencia para estudiar el compromiso entre precision y profundidad multiplicativa.
+- Evaluacion academica de privacidad en imagen medica: util para comparar el coste de fidelidad de CKKS frente a inferencia en claro sobre un conjunto de 347 recortes de test de 148 pacientes reservados.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Valor |
 |---|---|
 | AUC (test) | 0,892568 |
-| AUC IC95 % bajo | 0,847758 |
-| AUC IC95 % alto | 0,933242 |
+| AUC IC 95 % (inferior) | 0,847758 |
+| AUC IC 95 % (superior) | 0,933242 |
 | Balanced accuracy | 0,846003 |
-| AUC de validación | 0,838577 |
+| AUC de validacion | 0,838577 |
+| n de evaluacion | 347 |
+| Remuestreos bootstrap | 2 000 |
 | Tasa de clase mayoritaria | 0,685879 |
-| n de evaluación | 347 |
-| Remuestreos bootstrap | 2000 |
-| Semilla exportada | 5 |
+| Semilla de exportacion | 5 |
 
-El autor cita como contexto, sin comparación directa, los AUC de test de la partición oficial de NoduleMNIST3D (MedMNIST v2, Yang et al., Scientific Data 10:41, 2023): ResNet-18 3D 0,863, ResNet-50 3D 0,875 y auto-sklearn 0,914. Esa partición comparte escáneres entre sus partes y etiqueta de forma distinta, por lo que no se compara. En la comparación pre-registrada de cinco semillas, la variante cuadrática obtuvo AUC de test 0,907 (sd 0,009) frente a 0,882 (sd 0,027) de la misma red con ReLU; la semilla exportada, la 5, elegida por AUC de validación, puntúa 0,893 en test, la más baja de las cinco semillas cuadráticas.
+Comparacion pre-registrada de cinco semillas: la variante cuadratica alcanzo un AUC de test de 0,907 (sd 0,009) frente a 0,882 (sd 0,027) de la misma red con ReLU. La semilla exportada (5) obtuvo 0,893, la mas baja de las cinco semillas cuadraticas en test.
+
+Como contexto, la model card cita los AUC de test de la particion oficial de NoduleMNIST3D (MedMNIST v2, Yang et al., Scientific Data 10:41, 2023): ResNet-18 3D 0,863, ResNet-50 3D 0,875 y auto-sklearn 0,914. El autor aclara que no son comparables directamente porque esa particion contiene otros nodulos (1 633, reparto 7:1:2 por paciente) y etiqueta por nivel de malignidad (1 y 2 frente a 4 y 5, descartando 3) sin especificar como se combinan las valoraciones de los lectores, mientras que aqui se usa su mediana.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; con 22.066 parámetros y entrada de 28x28x28, el modelo en claro ocupa del orden de decenas de kilobytes, pero la evaluación CKKS requiere los parámetros polinomiales (N=8192 o N=16384) y sus cadenas de módulos.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Compatibilidad con GPU de consumo: no disponible; el tamaño del modelo en claro es trivial, pero el coste dominante es el cifrado homomórfico, no la red.
-- Opciones de despliegue: evaluación bajo CKKS mediante node-seal (módulo del sitio del proyecto); ejecución en navegador dentro de un Web Worker; los scripts de entrenamiento están en `scripts/train/`.
+- VRAM para inferencia en claro: practicamente despreciable; con 22 066 parametros, el modelo cabe en cualquier GPU consumer y tambien en CPU.
+- VRAM para inferencia bajo CKKS: no disponible en la informacion; depende del conjunto de parametros (N=8192 o N=16384) y del motor (por ejemplo node-seal/SEAL), no del tamano del modelo.
+- GPU recomendadas: no disponible; no se especifican requisitos de GPU para la evaluacion CKKS.
+- Cabe en GPU consumer: si, por tamano de pesos; la viabilidad de CKKS en GPU consumer no se detalla.
+- Opciones de despliegue: evaluacion CKKS con node-seal (usado en la medicion offline del autor) y ejecucion en Web Worker en la pagina de demostracion; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/entrada | AUC test | Licencia | Disponibilidad |
+| Modelo | Parametros | Entrada | AUC de test | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| qsh-medical-lidc-nodule3d-ckks-square-student | 22.066 | 28x28x28 vóxeles | 0,893 (partición propia) | CC-BY-3.0 | Hugging Face |
-| ResNet-18 3D (referencia MedMNIST v2) | no disponible | volumétrica | 0,863 (partición oficial NoduleMNIST3D) | no disponible | referencia bibliográfica |
-| ResNet-50 3D (referencia MedMNIST v2) | no disponible | volumétrica | 0,875 (partición oficial NoduleMNIST3D) | no disponible | referencia bibliográfica |
-| auto-sklearn (referencia MedMNIST v2) | no disponible | volumétrica | 0,914 (partición oficial NoduleMNIST3D) | no disponible | referencia bibliográfica |
+| qsh-medical-lidc-nodule3d-ckks-square-student | 22 066 | 28x28x28 (1 mm) | 0,893 (IC 95 % 0,848-0,933) | CC-BY-3.0 | Hugging Face |
+| ResNet-18 3D (NoduleMNIST3D, MedMNIST v2) | no disponible | 28x28x28 | 0,863 (particion oficial, no comparable) | no disponible | MedMNIST v2 |
+| ResNet-50 3D (NoduleMNIST3D, MedMNIST v2) | no disponible | 28x28x28 | 0,875 (particion oficial, no comparable) | no disponible | MedMNIST v2 |
+| auto-sklearn (NoduleMNIST3D, MedMNIST v2) | no disponible | 28x28x28 | 0,914 (particion oficial, no comparable) | no disponible | MedMNIST v2 |
+| Profesor 3D ResNet-18 (destilacion, no publicado) | no disponible | no disponible | 0,874 (fuera de pliegue, entrenamiento) | no disponible | no publicado |
 
-Las cifras de las alternativas proceden de la literatura citada y no son directamente comparables: la partición oficial de NoduleMNIST3D comparte escáneres entre sus partes y usa un etiquetado distinto, según advierte el propio autor.
+Las cifras de MedMNIST v2 corresponden a una particion distinta y a un criterio de etiquetado distinto, por lo que el autor las cita solo como contexto y no como comparacion valida.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación y demostración; no apto para uso clínico ni para toma de decisiones diagnósticas.
-- Las etiquetas son la mediana de malignidad de los radiólogos, no un diagnóstico confirmado.
-- El docente que generó las etiquetas suaves (ResNet-18 3D) no se publica, lo que limita la reproducibilidad completa del proceso de destilación.
-- No existe baseline medido en la misma partición; las comparaciones con MedMNIST v2 son solo contextuales.
-- La semilla exportada (5) es la de menor AUC de test entre las cinco semillas cuadráticas pre-registradas (0,893 frente a una media de 0,907).
-- El conjunto de evaluación es pequeño (347 nódulos de 148 pacientes), con intervalos de confianza amplios (0,848 a 0,933).
-- La activación cuadrática y la arquitectura mínima limitan la capacidad de representación frente a redes mayores; la ventaja medida sobre ReLU es modesta y con solapamiento de intervalos entre semillas.
-- No se dispone de información sobre sesgos demográficos, de adquisición o de centro en los datos de LIDC-IDRI más allá de lo declarado.
-- Licencia CC-BY-3.0: permite uso comercial con atribución, pero debe respetarse la atribución a LIDC-IDRI, TCIA, Armato et al. y el reconocimiento al NCI y la FNIH indicados en la model card.
-- La fidelidad bajo CKKS se midió con los conjuntos de parámetros A2 y B; otros parámetros pueden degradar los resultados.
+- Las etiquetas son la mediana de las valoraciones de malignidad de los radiologos, no un diagnostico clinico; el modelo es solo para investigacion y demostracion, no para uso clinico.
+- El profesor que genero las etiquetas suaves (3D ResNet-18 entrenado desde cero) no se publica, lo que limita la reproducibilidad completa de la destilacion.
+- La semilla exportada (5) es la de menor AUC en test de las cinco semillas cuadraticas, aunque se eligio por AUC de validacion segun el protocolo pre-registrado.
+- El conjunto de evaluacion es pequeno (347 recortes de test de 148 pacientes) y la tasa de clase mayoritaria es alta (0,686), por lo que las metricas agregadas pueden parecer mejores de lo que reflejan para la clase minoritaria; de ahi que se informe tambien balanced accuracy.
+- No hay linea base en esta misma particion; las comparaciones con MedMNIST v2 no son directas.
+- La fidelidad bajo CKKS se midio offline con node-seal sobre los 347 recortes de test; no se detallan tiempos ni coste computacional de la evaluacion cifrada.
+- Licencia CC-BY-3.0: permite uso comercial con atribucion, pero el propio autor restringe el uso a investigacion y demostracion.
+- No se especifican sesgos conocidos ni limitaciones de idioma (no aplica, es un modelo de imagen).
+- El formato de pesos y los esquemas de cuantizacion no estan documentados en la informacion disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Daemons-Q/qsh-medical-lidc-nodule3d-ckks-square-student
+- Hugging Face: https://huggingface.co/Daemons-Q/qsh-medical-lidc-nodule3d-ckks-square-student
 - Repositorio del proyecto: https://github.com/Quantum-Daemons/QSMPC-QKD-QHE-AI-Hybrid
-- Dataset LIDC-IDRI (TCIA): https://www.cancerimagingarchive.net/collection/lidc-idri/
-- DOI de LIDC-IDRI: doi:10.7937/K9/TCIA.2015.LO9QL9SX
-- Publicación LIDC/IDRI (Armato et al., Medical Physics 38(2), 915-931, 2011): doi:10.1118/1.3528204
-- pylidc (Hancock y Magnan, Journal of Medical Imaging 3(4), 044504, 2016): doi:10.1117/1.JMI.3.4.044504
-- MedMNIST v2 (Yang et al., Scientific Data 10:41, 2023): doi:10.1038/s41597-022-01721-8
-- Estándar HomomorphicEncryption.org: https://homomorphicencryption.org/
+- Conjunto de datos LIDC-IDRI (TCIA): https://www.cancerimagingarchive.net/collection/lidc-idri/
+- Referencia de NoduleMNIST3D (MedMNIST v2): Yang et al., Scientific Data 10:41, 2023 (no se proporciona URL directa en la informacion)
+- Referencia de pylidc: Hancock y Magnan, Journal of Medical Imaging 3(4), 044504, 2016 (no se proporciona URL directa en la informacion)
+- Cita de LIDC-IDRI: Armato III et al., Medical Physics 38(2), 915-931 (2011), doi:10.1118/1.3528204; doi:10.7937/K9/TCIA.2015.LO9QL9SX

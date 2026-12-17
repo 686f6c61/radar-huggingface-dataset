@@ -2,92 +2,89 @@
 
 ## Resumen
 
-RK1828-LLM-Qwen2.5-7B-Instruct es una conversión al formato RKNN del modelo Qwen2.5-7B-Instruct de Alibaba Qwen, publicada por UGREENDEV para su ejecución sobre la NPU del chip Rockchip RK1828. No se trata de un modelo nuevo ni de un fine-tuning: es un derivado cuantizado del checkpoint original, empaquetado con el runtime RKNN v1.1.0 y orientado a despliegue en dispositivos con aceleración NPU de Rockchip. El repositorio ocupa 5,4 GB e incluye una única configuración publicada.
+Este repositorio contiene una conversión a formato RKNN del modelo Qwen2.5-7B-Instruct de Alibaba, preparada por UGREENDEV para ejecutarse sobre el acelerador de IA RK1828 de Rockchip. No es un modelo nuevo: es una versión cuantizada (w4a16) y empaquetada para el runtime RKNN v1.1.0, orientada a despliegue en hardware embebido con NPU en lugar de GPU.
 
-La relevancia de esta ficha es acotada y muy específica: sirve a desarrolladores que quieran ejecutar un modelo de 7B en hardware embebido RK1828 sin pasar por el proceso de conversión y cuantización con RKNN Toolkit. El modelo hereda la arquitectura transformer decoder-only de Qwen2.5 y su licencia Apache 2.0, pero pierde parte de las capacidades del original por las limitaciones del runtime y del contexto reducido.
+El modelo base, Qwen2.5-7B-Instruct, es un transformer denso de 7.000 millones de parámetros con capacidades de generación de texto, razonamiento, código y soporte multilingüe. La conversión limita la longitud de contexto a 5120 tokens (5k) y utiliza 8 núcleos NPU con KVCache en fp16. El interés de esta ficha radica en que documenta una ruta de despliegue alternativa para modelos de 7B fuera del ecosistema CUDA, algo poco habitual en el ecosistema open source.
 
-Conviene subrayar que el contexto declarado en esta conversión es de 5120 tokens, muy inferior a los 32768 tokens del Qwen2.5-7B-Instruct original, y que la cuantización aplicada es w4a16 (pesos en 4 bits, activaciones en 16 bits) distribuida sobre 8 núcleos NPU con KVCache en fp16. El modelo está pensado exclusivamente para inferencia en el chip RK1828.
+La relevancia es acotada: el repositorio tiene 170 descargas y 0 likes, y su utilidad está estrictamente ligada a disponer de hardware RK1828. Para cualquier otro entorno, conviene usar el modelo base original.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-7B-Instruct), convertida a RKNN |
-| Parámetros totales | 7B (modelo base Qwen2.5-7B-Instruct) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 5120 tokens en esta configuración RKNN |
-| Tipos de cuantización | w4a16 (pesos 4 bits, activaciones 16 bits); KVCache en fp16 |
-| Idiomas soportados | no disponible (heredados del modelo base, sin listado explícito en el repo) |
-| Licencia | Apache 2.0 (modelo base); se aplican además los términos de licencia de RKNN Toolkit y RKNN Runtime |
-| Formato de pesos | RKNN (runtime v1.1.0); no se publican safetensors ni GGUF en esta conversión |
-| Núcleos NPU | 8 |
-| Chip soportado | RK1828 |
-| Versión de runtime | RKNN Runtime v1.1.0 |
+| Arquitectura | Transformer denso (heredada de Qwen2.5-7B-Instruct); empaquetado RKNN |
+| Parametros totales | 7B (modelo base) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 5120 tokens (5k) en la configuracion RKNN |
+| Tipos de cuantizacion | w4a16 (pesos 4 bits, activaciones 16 bits); KVCache en fp16 |
+| Idiomas soportados | No disponible en la informacion proporcionada |
+| Licencia | Apache 2.0 (modelo base); aplicar tambien terminos de RKNN Toolkit y RKNN Runtime |
+| Formato de pesos | RKNN (runtime v1.1.0); el repo incluye config.json, SHA256SUMS y directorio de configuracion `Qwen2.5-7B-Instruct-w4a16-8-5120` |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen2.5-7B-Instruct, un transformer decoder-only denso de 7 mil millones de parámetros desarrollado por Alibaba Qwen. Esta publicación no aporta información sobre el entrenamiento original: no se detallan tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO. Toda esa información debe consultarse en la model card del modelo base.
+La arquitectura subyacente es la de Qwen2.5-7B-Instruct: un transformer decoder-only denso de 7B parámetros entrenado por Alibaba. La información proporcionada no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO sobre el modelo base; esos datos corresponden a la model card original de Qwen y no se reproducen aquí.
 
-La contribución de este repositorio es exclusivamente de despliegue: conversión del checkpoint a RKNN, cuantización w4a16 con reparto en 8 núcleos NPU y empaquetado con checksums SHA-256 para verificación de integridad. No se documentan innovaciones arquitectónicas propias ni cambios en el grafo más allá de los necesarios para la compilación con RKNN Toolkit. El repositorio incluye un directorio de configuración (`Qwen2.5-7B-Instruct-w4a16-8-5120`) con `config.json`, manifiesto de ficheros y `SHA256SUMS`.
+La innovación técnica de este repositorio no está en el entrenamiento sino en la conversión: el modelo se ha cuantizado a w4a16 y compilado para el runtime RKNN v1.1.0, con 8 núcleos NPU y KVCache en fp16. El repositorio incluye sumas SHA-256 para verificar la integridad de los ficheros antes del despliegue, y requiere usar conjuntamente todos los ficheros del directorio de configuración seleccionado. No se mencionan técnicas como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, heredada de Qwen2.5-7B-Instruct.
-- Razonamiento y respuesta a instrucciones en formato chat (el checkpoint base es Instruct).
-- Generación de código y matemáticas, en la medida en que el modelo base las soporta; no hay evaluación específica publicada para esta conversión.
-- Soporte multilingüe heredado del modelo base; el repositorio no enumera idiomas.
-- Tool calling y function calling: capacidad del modelo base, pero no verificada ni documentada en esta conversión RKNN.
-- Modo thinking: no disponible.
-- Visión y audio: no disponibles (el modelo base es solo texto).
+- Generación de texto conversacional (pipeline text-generation, etiqueta conversational).
+- Razonamiento y matemáticas heredados del modelo base Qwen2.5-7B-Instruct.
+- Generación de código, también heredada del modelo base.
+- Capacidades multilingües: no disponibles en la información proporcionada (la model card no lista idiomas).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Modo thinking: no disponible en la información proporcionada.
+- Visión y audio: no soportados (el pipeline es text-generation).
 
 ## Casos de uso
 
-- Inferencia en dispositivos embebidos con NPU RK1828: el caso principal y prácticamente el único documentado. Permite ejecutar un 7B cuantizado en hardware Rockchip sin montar una GPU.
-- Asistentes conversacionales locales en electrónica de consumo: el modelo cabe en 5,4 GB de repositorio y usa KVCache fp16, lo que lo hace viable en dispositivos con memoria limitada y contexto de hasta 5120 tokens.
-- Procesamiento de lenguaje natural en el borde (edge): clasificación, resumen y extracción de información sobre textos de hasta 5k tokens sin salir del dispositivo.
-- Prototipado de pipelines de generación de texto sobre RKNN Runtime: útil para validar latencia y throughput antes de comprometerse con hardware.
-- Sustitución de modelos más pequeños en productos UGREEN/Rockchip que ya integren RK1828 y quieran subir de calidad manteniendo el mismo runtime.
-- Verificación de integridad en despliegues: el repositorio incluye `SHA256SUMS` para validar los ficheros antes de desplegar en producción.
+- Inferencia en dispositivos embebidos con RK1828: el caso principal. El modelo se ejecuta sobre la NPU del chip RK1828 con 8 núcleos y contexto de 5k tokens, adecuado para asistentes locales en dispositivos UGREEN con ese SoC.
+- Asistente conversacional offline en hardware de borde: con 5120 tokens de contexto y cuantización w4a16, cabe en memoria del dispositivo y permite conversaciones multi-turno sin conexión a la nube.
+- Generación de texto en aplicaciones de domótica o paneles de control: el modelo puede redactar respuestas y resúmenes en local sobre el dispositivo, evitando enviar datos a servidores externos.
+- Prototipado de pipelines de IA en hardware Rockchip: útil para validar flujos de inferencia RKNN antes de portar modelos propios, gracias a los ficheros de configuración y las sumas SHA-256 incluidas.
+- Evaluación de cuantización w4a16 en NPU: el repositorio permite medir la degradación de calidad frente al Qwen2.5-7B-Instruct original en un entorno de 4 bits.
+- Despliegue de un LLM de 7B sin GPU: para equipos con RK1828 pero sin CUDA, esta conversión es una de las pocas vías documentadas para ejecutar un modelo de ese tamaño.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio no incluye métricas de MMLU, HumanEval, GSM8K ni comparativas de latencia o throughput. Tampoco se documenta el impacto de la cuantización w4a16 en la calidad respecto al modelo base.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Chip: exclusivamente RK1828 (NPU de Rockchip). No hay soporte documentado para GPU, CPU genérica ni otros aceleradores.
-- Runtime: RKNN Runtime v1.1.0 y driver correspondiente; verificar con `rknn-smi -v` en el dispositivo antes de ejecutar.
-- VRAM: no aplica; el modelo se ejecuta sobre la NPU y la memoria del SoC. El repositorio ocupa 5,4 GB.
-- GPU recomendadas: no aplica; este paquete no está pensado para A100, H100 ni RTX 4090.
-- Consumer GPU: no; no es desplegable en GPUs de consumo con este formato.
-- Opciones de despliegue: RKNN Runtime v1.1.0 sobre RK1828. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM/RAM estimada: el repo ocupa 5,4 GB; con cuantización w4a16 y KVCache fp16 para 5120 tokens, el modelo requiere del orden de 4-6 GB de memoria en el dispositivo (estimación a partir del tamaño del repo, no confirmada en la model card).
+- GPU recomendadas: no aplica; el modelo está compilado para NPU RK1828, no para GPU.
+- Compatibilidad con GPU consumer: no; requiere el chip RK1828 y el runtime RKNN v1.1.0 con el driver correspondiente.
+- Opciones de despliegue: runtime RKNN v1.1.0 sobre RK1828; verificar la versión en el dispositivo con `rknn-smi -v` antes de ejecutar. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
+- Verificación de integridad: ejecutar `sha256sum -c SHA256SUMS` en el directorio de configuración y desplegar solo si todas las entradas muestran `OK`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Hardware |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RK1828-LLM-Qwen2.5-7B-Instruct (esta ficha) | 7B | 5120 | RKNN (w4a16) | Apache 2.0 | NPU RK1828 |
-| Qwen/Qwen2.5-7B-Instruct | 7B | 32768 | safetensors | Apache 2.0 | GPU/CPU |
-| Conversiones GGUF de Qwen2.5-7B-Instruct | 7B | 32768 (según quant) | GGUF | Apache 2.0 | CPU/GPU (llama.cpp) |
+| UGREENDEV/RK1828-LLM-Qwen2.5-7B-Instruct | 7B | 5120 tokens | RKNN (w4a16) | Apache 2.0 | Hugging Face, 170 descargas |
+| Qwen/Qwen2.5-7B-Instruct | 7B | No disponible en esta ficha (modelo base) | safetensors | Apache 2.0 | Hugging Face (modelo oficial) |
+| Otras conversiones RKNN de Qwen2.5-7B | 7B | No disponible | RKNN | Apache 2.0 | No disponible en la información proporcionada |
 
-La comparación relevante es contra el modelo base: esta conversión reduce el contexto de 32768 a 5120 tokens y restringe el hardware a RK1828, a cambio de permitir inferencia en NPU embebida. Frente a conversiones GGUF, la diferencia es el backend: GGUF apunta a llama.cpp sobre CPU/GPU, mientras que este paquete solo funciona con RKNN Runtime.
+La comparación relevante es con el modelo base: esta versión sacrifica contexto (5120 tokens frente al contexto nativo de Qwen2.5-7B-Instruct, que no se detalla aquí) y precisión (w4a16) a cambio de ejecutarse en NPU RK1828. Para cualquier entorno con GPU, el modelo base oficial es la opción preferible.
 
 ## Limitaciones y advertencias
 
-- Hardware cerrado: solo funciona en RK1828 con RKNN Runtime v1.1.0; no es portable a otras plataformas.
-- Contexto reducido: 5120 tokens frente a los 32768 del modelo base, lo que limita casos de contexto largo.
-- Calidad tras cuantización w4a16 no evaluada: no hay benchmarks que cuantifiquen la degradación respecto al modelo original.
-- Idiomas no documentados en el repositorio; deben inferirse del modelo base.
-- Riesgo de alucinación: inherente al modelo base, no mitigado ni evaluado en esta conversión.
-- Licencia: Apache 2.0 en el modelo base, pero se aplican además los términos de RKNN Toolkit y RKNN Runtime, que pueden imponer restricciones adicionales al despliegue comercial.
-- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validación comunitaria.
-- Requiere verificación SHA-256 antes del despliegue; el autor lo indica explícitamente.
-- No se documentan capacidades de tool calling ni agentes verificadas en esta conversión.
+- Hardware exclusivo: solo funciona en chips RK1828 con runtime RKNN v1.1.0 y driver compatible; no es portable a GPU ni a otros aceleradores.
+- Contexto reducido: 5120 tokens, muy por debajo del contexto nativo del modelo base, lo que limita tareas de documento largo.
+- Cuantización agresiva: w4a16 puede degradar la calidad frente al modelo original, especialmente en razonamiento y código; no hay benchmarks publicados que cuantifiquen esa pérdida.
+- Idiomas no documentados: la model card no lista idiomas soportados; no asumir multilingüismo sin verificación.
+- Licencia compuesta: además de Apache 2.0 del modelo base, aplican los términos de licencia de RKNN Toolkit y RKNN Runtime; revisar `LICENSE` y `Notice` antes de uso comercial.
+- Riesgo de alucinación: inherente al modelo base Qwen2.5-7B-Instruct; no se han publicado evaluaciones específicas para esta conversión.
+- Repositorio con poca tracción: 170 descargas y 0 likes; sin evidencia comunitaria de uso en producción.
+- Integridad de ficheros: es obligatorio verificar SHA-256 y usar todos los ficheros del directorio de configuración juntos; mezclar versiones puede provocar fallos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/UGREENDEV/RK1828-LLM-Qwen2.5-7B-Instruct
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
-- Descarga vía ModelScope: `modelscope download --model UGREENDEV/RK1828-LLM-Qwen2.5-7B-Instruct --revision master`
-- Descarga vía Hugging Face CLI: `hf download UGREENDEV/RK1828-LLM-Qwen2.5-7B-Instruct --revision v1.1.0`
+- Repositorio en Hugging Face: https://huggingface.co/UGREENDEV/RK1828-LLM-Qwen2.5-7B-Instruct
+- Modelo base Qwen2.5-7B-Instruct: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
+- Documentación de configuración (inglés): `Qwen2.5-7B-Instruct-w4a16-8-5120/README.md` dentro del repositorio
+- Documentación de configuración (chino): `Qwen2.5-7B-Instruct-w4a16-8-5120/README_CN.md` dentro del repositorio
+- Licencia y atribución: ficheros `LICENSE` y `Notice` en la raíz del repositorio

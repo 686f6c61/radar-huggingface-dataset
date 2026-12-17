@@ -38,8 +38,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "Phoonnx/vocos-ar-nipponjo",
-  "renamed_at": "2026-11-16T03:58:25.558Z",
+  "renamed_to": "OpenVoiceOS-Model-Exports/vocos-ar-nipponjo",
+  "renamed_at": "2026-12-17T06:46:30.105Z",
   "benchmarks": [],
   "sources": []
 }

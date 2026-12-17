@@ -2,84 +2,85 @@
 
 ## Resumen
 
-El modelo `pi05-uavflow-full`, publicado por el usuario anhadhv en Hugging Face bajo licencia MIT, es un artefacto del que no se dispone de informacion tecnica sustantiva en la model card. El repositorio no incluye pipeline declarado, idiomas soportados, arquitectura, numero de parametros ni descripcion funcional, y en el momento de redactar esta ficha acumula 0 descargas y 0 likes. El nombre sugiere una posible relacion con la familia de modelos pi0 (vision-language-action para robotica) y con un flujo de trabajo orientado a vehiculos aereos no tripulados (UAV), pero esta interpretacion es especulativa y no esta respaldada por documentacion en el repositorio.
+UAV-Flow π0.5 es un modelo de robótica basado en el modelo fundacional OpenPI π0.5, ajustado a parámetros completos (full-parameter fine-tune) sobre el conjunto de datos UAV-Flow. Lo publica el usuario anhadhv en Hugging Face bajo licencia MIT, con el identificador `anhadhv/pi05-uavflow-full`. El modelo está orientado a la generación de acciones de control para vehículos aéreos no tripulados (UAV), tomando como entrada una imagen RGB de cámara frontal, el estado actual del dron y una instrucción en lenguaje natural.
 
-La relevancia actual del modelo es, por tanto, muy limitada: sin model card tecnica, sin benchmarks publicados y sin ejemplos de uso, no es posible evaluar su calidad, su comportamiento ni su idoneidad para tareas concretas. Se trata de un repositorio practicamente vacio desde el punto de vista documental, lo que impide cualquier recomendacion de adopcion en produccion o en investigacion.
+La relevancia de este modelo radica en que aplica un modelo fundacional de robótica (π0.5) a un dominio específico como es la navegación de drones guiada por instrucciones. El repositorio contiene parámetros de inferencia en formato JAX/Orbax y los activos de normalización asociados, con un tamaño total de 12,4 GB. La inferencia se ejecuta a 5 Hz y produce incrementos de posición y yaw en el marco de referencia actual del dron.
 
-Esta ficha se redacta con la informacion disponible y marca explicitamente como "no disponible" todos aquellos datos que el autor no ha publicado.
+El modelo se distribuye como un checkpoint de inferencia listo para usar con la librería OpenPI (revisión 215abfb217dbac7d5f1273282331b9b1866c0479), sin que el autor haya publicado métricas de rendimiento en datos de validación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | Modelo fundacional de robótica OpenPI π0.5 (detalles internos no disponibles) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | no disponible (parámetros en formato JAX/Orbax) |
+| Idiomas soportados | no disponible (instrucciones en lenguaje natural, idioma no especificado) |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | JAX/Orbax (parámetros de inferencia) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card disponible. No consta si se trata de un transformer denso, de una arquitectura de mezcla de expertos (MoE), de un modelo hibrido o de un sistema vision-language-action. Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset, la existencia de fases de RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal.
+El modelo se inicializa a partir del checkpoint base OpenPI π0.5 y se somete a un ajuste de parámetros completos sobre el conjunto de datos `wangxiangyu0814/UAV-Flow`. La arquitectura interna concreta (tipo de transformer, número de capas, dimensión de las representaciones) no se detalla en la información disponible; el autor remite a la documentación de OpenPI para los detalles del modelo base.
 
-El unico metadato tecnico verificable es la licencia MIT y la etiqueta de region `us` en los tags del repositorio. Cualquier afirmacion adicional sobre el proceso de entrenamiento seria especulativa.
+El repositorio incluye un archivo `run_config.json` con la procedencia del entrenamiento y el horizonte de acciones, aunque sus valores concretos no están disponibles en la información proporcionada. No se especifica el número de tokens o episodios de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. El autor advierte explícitamente de que este pipeline no mide rendimiento en datos reservados (held-out).
 
 ## Capacidades
 
-- No se documentan capacidades especificas en la model card.
-- No consta soporte de generacion de texto, razonamiento, codigo, matematicas o vision.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni de razonamiento multi-paso.
-- No consta informacion sobre capacidades multilingues.
-- No consta la existencia de modos especiales (thinking mode, vision, audio).
-- El nombre del repositorio sugiere una posible orientacion a flujos UAV, pero no hay evidencia documental que lo confirme.
+- Generación de acciones de control para UAV: produce incrementos de posición (dx, dy, dz en metros) y de yaw (en radianes, con envoltura) en el marco de referencia actual del dron.
+- Control a 5 Hz: las acciones generadas corresponden a pasos sucesivos a una frecuencia de 5 Hz.
+- Entrada multimodal: acepta una imagen RGB uint8 en formato HWC como observación frontal (`observation.images.front`), un estado de cuatro flotantes (`observation.state`: posición x/y/z relativa a la pose inicial en metros y yaw en grados) y una instrucción en lenguaje natural (`prompt`).
+- Navegación guiada por instrucciones: interpreta el prompt como una instrucción que condiciona la secuencia de acciones.
+- Inferencia mediante OpenPI: se integra con la función `create_trained_policy` de la librería OpenPI.
+- No se documentan capacidades de tool calling, agentes multi-paso, visión general, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y realistas sin informacion sobre las capacidades del modelo. Los siguientes escenarios son hipoteticos y quedan sujetos a verificacion por parte del autor:
-
-- Investigacion en robotica aerea: si el modelo implementa un esquema vision-language-action, podria emplearse en experimentos de control de drones, pero no hay documentacion que lo respalde.
-- Reproduccion de experimentos: dado que el repositorio esta practicamente vacio, su unico uso verificable seria la inspeccion de los archivos publicados, si los hubiera.
-- Evaluacion comparativa: no procede sin benchmarks ni especificaciones.
-- Despliegue en produccion: desaconsejado por ausencia total de documentacion tecnica.
-- Integracion en pipelines: no evaluable.
-- Fine-tuning sobre dominio propio: no evaluable sin conocer arquitectura y formato de pesos.
+- Navegación autónoma de drones guiada por lenguaje: el modelo recibe una instrucción (por ejemplo, "avanza hacia la puerta") junto con la imagen frontal y el estado actual, y genera las acciones de movimiento necesarias a 5 Hz. Es adecuado porque el ajuste sobre UAV-Flow especializa el modelo base en este dominio.
+- Control de vuelo en interiores: con la imagen frontal y la pose relativa a la posición inicial, el modelo puede generar trayectorias de corto horizonte para desplazamientos en espacios acotados.
+- Investigación en modelos fundacionales de robótica: sirve como punto de partida para experimentos de ajuste fino adicional o para comparar el comportamiento de π0.5 en el dominio aéreo frente al terrestre.
+- Integración en simuladores de UAV: las acciones generadas (dx/dy/dz y yaw a 5 Hz) pueden aplicarse directamente en un simulador que consuma incrementos en el marco actual del dron.
+- Evaluación de políticas de imitación: el checkpoint permite reproducir la política entrenada sobre UAV-Flow para analizar su comportamiento cualitativo en episodios de prueba.
+- Prototipado de interfaces lenguaje-acción para robótica aérea: útil para validar pipelines de observación (imagen + estado + prompt) antes de desplegar en hardware real.
+- Base para despliegue en JAX: al estar en formato JAX/Orbax, puede integrarse en infraestructura de inferencia JAX existente sin conversión de pesos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explícitamente que el pipeline no mide rendimiento en datos reservados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (se desconoce el tamano del modelo).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible; el repositorio ocupa 12,4 GB en disco en formato JAX/Orbax, por lo que se requiere al menos esa cantidad de memoria para cargar los pesos, más el overhead de inferencia.
+- GPU recomendadas: no disponibles en la información proporcionada; al tratarse de pesos JAX, se requiere hardware compatible con JAX (GPU NVIDIA con CUDA o TPU).
+- Compatibilidad con GPU de consumo: no confirmada; el tamaño de 12,4 GB sugiere que podría cargar en GPUs con 16 GB o más de VRAM, pero no hay datos oficiales.
+- Opciones de despliegue: inferencia mediante la librería OpenPI (revisión 215abfb217dbac7d5f1273282331b9b1866c0479) usando `create_trained_policy` y `policy.infer`. No se documentan soportes para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; la frecuencia de control objetivo es de 5 Hz (200 ms por paso).
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable sin conocer la categoria, el tamano y las capacidades del modelo. La siguiente tabla recoge la comparacion con alternativas genericas de la familia pi0 unicamente a titulo orientativo, marcando los datos del modelo evaluado como no disponibles:
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| anhadhv/pi05-uavflow-full | Política robótica UAV (fine-tune de π0.5) | no disponible | no disponible | MIT | Hugging Face |
+| OpenPI π0.5 base | Modelo fundacional de robótica | no disponible | no disponible | no disponible en la información | Checkpoint base de OpenPI |
+| Otros fine-tunes de UAV-Flow | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Documentacion |
-|---|---|---|---|---|
-| pi05-uavflow-full | no disponible | no disponible | MIT | Practicamente inexistente |
-| pi0 (Physical Intelligence) | no disponible en esta ficha | no disponible | no disponible | Model card publica |
-| Alternativas VLA open source | no disponible | no disponible | variable | variable |
+No se dispone de datos suficientes para establecer una comparativa cuantitativa con alternativas; la única referencia clara es el checkpoint base OpenPI π0.5 del que deriva este modelo.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no se documentan arquitectura, parametros, contexto ni datos de entrenamiento.
-- Imposibilidad de evaluar sesgos, alucinacion o comportamiento en produccion.
-- Riesgo elevado de que el repositorio no contenga pesos utilizables o que estos no esten documentados.
-- La licencia MIT permite uso comercial, pero la falta de documentacion impide verificar el cumplimiento de posibles licencias de datos subyacentes.
-- El nombre del repositorio puede inducir a confundirlo con modelos de la familia pi0 de Physical Intelligence; no hay evidencia de vinculacion oficial.
-- No recomendado para entornos de produccion ni para investigacion que requiera trazabilidad hasta el momento de redactar esta ficha.
+- Sin métricas de rendimiento: el autor advierte de que no se ha medido el rendimiento en datos reservados, por lo que no hay evidencia publicada de generalización.
+- Dominio restringido: el modelo está ajustado específicamente sobre UAV-Flow; su comportamiento fuera de ese dominio (otros entornos, cámaras o instrucciones) no está garantizado.
+- Dependencia de versión: la inferencia requiere una revisión concreta de OpenPI (215abfb217dbac7d5f1273282331b9b1866c0479); otras versiones pueden romper la compatibilidad.
+- Formato de entrada estricto: la imagen debe ser RGB uint8 en formato HWC, el estado cuatro flotantes (x/y/z en metros relativos a la pose inicial y yaw en grados) y el prompt una instrucción; desviaciones pueden degradar el comportamiento.
+- Marco de referencia de las acciones: las acciones se expresan en el marco de yaw actual del dron, no en un marco global; su aplicación incorrecta en un controlador puede producir movimientos erróneos.
+- Licencia MIT: permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento ni sobre la idoneidad para aplicaciones críticas.
+- Sin información sobre sesgos, alucinación o cobertura lingüística: no disponible.
+- Riesgo de seguridad en robótica aérea: no se documentan mecanismos de seguridad ni límites de acción; su uso en drones reales requiere capas de protección externas.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/anhadhv/pi05-uavflow-full
-- No se han encontrado en la busqueda web papers, blogs, repositorios de codigo ni demos asociados a este modelo.
+- Hugging Face: https://huggingface.co/anhadhv/pi05-uavflow-full
+- Dataset UAV-Flow: https://huggingface.co/datasets/wangxiangyu0814/UAV-Flow
+- Librería OpenPI (requerida para inferencia, revisión 215abfb217dbac7d5f1273282331b9b1866c0479): no se proporciona URL en la información disponible.

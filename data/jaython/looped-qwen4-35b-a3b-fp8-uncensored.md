@@ -2,106 +2,103 @@
 
 ## Resumen
 
-Looped-Qwen4-35B-A3B-FP8-Uncensored es un adaptador de bucle (loop adapter) de tipo LoRA publicado por el usuario Jaython sobre el modelo base congelado Jaython/Qwen4-35B-A3B-FP8-Uncensored, una variante sin censura del Qwen4-35B-A3B en FP8. El adaptador en sí es extremadamente ligero: 25,50 millones de parámetros en FP32 (103,43 MB), lo que representa un 0,073 % del tamaño del modelo base. No es un modelo completo, sino un conjunto de pesos que se acopla al modelo base para modificar su dinámica de razonamiento mediante una arquitectura de transformer con profundidad recurrente (looped transformer).
+Looped-Qwen4-35B-A3B-FP8-Uncensored es un adaptador (adapter) de tipo LoRA de rango cero publicado por el usuario Jaython sobre el modelo base Jaython/Qwen4-35B-A3B-FP8-Uncensored, una variante "abliterated" (sin mecanismos de rechazo) del Qwen4-35B-A3B en formato FP8. El adaptador transforma el modelo base en un transformer con bucles iterativos (looped transformer) que aplica razonamiento latente a traves de multiples pasadas de computo en tiempo de inferencia (test-time compute), con un peso de solo 23,1 MB en BF16 y 12,81 millones de parametros zero-LoRA, manteniendo las 40 capas del modelo base completamente congeladas.
 
-La propuesta técnica consiste en repetir un núcleo recurrente de 16 capas (L12..L27) un número variable de veces (T=2 o T=3), controlando el cómputo efectivo mediante un mecanismo denominado FourStreamWorkspaceEntry y mezcladores entre pasadas (GroupedCrossPassMixer). El autor reporta que con T=2 recupera por completo la penalización de capacidad introducida por el proceso de abliteration (-5,33 pp) sobre un conjunto de evaluación de 150 ítems, manteniendo cero rechazos explícitos en inglés y chino, y mejorando en algunos benchmarks de código respecto al modelo base oficial.
+El proyecto se apoya en ideas de Apple LoopCD (arXiv:2610.02185), DeepSeek Loop Transform (arXiv:2611.13378), GLM-5.4 y las tecnicas de RL de Qwen GSPO/DAPO, y reporta 17 experimentos controlados de benchmark. El autor afirma que el checkpoint `ckpt_best_peak` alcanza un 73,33 % (110/150) global y un 68,18 % (75/110) en razonamiento, superando en +5,33 puntos porcentuales al modelo base abliterated con T=1 (68,00 %) y en +2,66 puntos al Qwen4-35B-A3B-FP8 oficial censurado (70,67 %).
 
-Es relevante ahora porque ejemplifica una línea de investigación activa: adaptar modelos ya entrenados con técnicas de bucle recurrente ligero para recuperar capacidades perdidas por la abliteration sin reentrenar el modelo completo, con un coste de almacenamiento mínimo y un incremento de cómputo controlado (+30 % en T=2, +69 % en T=3 en pasadas de capa efectivas). El modelo base emplea una arquitectura MoE con 35B de parámetros totales y 3B activos, según se deduce del identificador, aunque la model card no detalla estas cifras de forma explícita.
+Es relevante porque demuestra que un adaptador de muy bajo coste (23,1 MB) puede mejorar de forma medible el razonamiento matematico y de codigo de un modelo MoE grande mediante bucles de computo en inferencia, sin reentrenar el modelo base y con una reduccion del 35,3 % en el tiempo hasta el primer token (TTFT) en T=3.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Looped transformer sobre base MoE; núcleo recurrente de 16 capas (4 macro-bloques) con GDN + QSA, topología 10 × [3 GDN + 1 QSA], hidden_size=2048 |
-| Parámetros totales | 25,50 M en el adaptador (FP32); modelo base 35B (según identificador, no confirmado en la model card) |
-| Parámetros activos | 3B en el modelo base (según identificador); no disponible para el adaptador |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | FP8 (E4M3FN) en el modelo base; adaptador en FP32 |
-| Idiomas soportados | en, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (ckpt_0160.safetensors, ckpt_final_v3.safetensors, ckpt_0090.safetensors) + JSON de configuración |
+| Arquitectura | Looped transformer (transformer con bucles iterativos) sobre base MoE Qwen4-35B-A3B; adaptador zero-LoRA sobre 40 capas congeladas |
+| Parametros totales | 35B (heredados del modelo base Qwen4-35B-A3B); adaptador: 12,81 M parametros zero-LoRA (23,1 MB en BF16) |
+| Parametros activos | A3B (aproximadamente 3B activos, segun el sufijo A3B del modelo base) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | FP8 (modelo base); adaptador en BF16 |
+| Idiomas soportados | Ingles (en), chino (zh) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador); exportaciones compatibles con Strata/vLLM: `ckpt_best_peak_v3.safetensors`, `ckpt_best_rlvr_v3.safetensors` |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye sobre un modelo base congelado y aplica una receta de profundidad recurrente en cuatro tramos. Un preludio congelado (L0..L11, más una tabla PLE FP8 de 20,5 GB en CPU) se ejecuta una vez por secuencia y actúa como ancla de frontera. El núcleo recurrente (L12..L27, 16 capas organizadas en 4 macro-bloques) se repite T veces e incorpora FourStreamWorkspaceEntry (hc=4, d=2048, r=128, con inicialización 1/√r y puertas a cero que garantizan equivalencia exacta en el paso 0), cuatro GroupedCrossPassMixer en las fronteras L15, L19, L23 y L27, y LoRA de r=16 condicionado por el horizonte de pasadas sobre GDN, QSA y shared_expert, más LoRA de r=8 en el router MoE (mlp.gate). Los 256 expertos enrutados y el QSAIndexer permanecen 100 % congelados. Una coda temprana (L28..L35, 8 capas) se co-adapta con LR bajo (2,5e-5), y el readout final (L36..L39 más lm_head) queda 100 % congelado para bloquear atajos de distribución superficial y preservar el comportamiento sin censura.
+El adaptador convierte el modelo base en un looped transformer: en lugar de ejecutar las capas una sola vez, el modelo repite el paso por las capas un numero configurable de veces (`T` o `num_passes`), acumulando computo adicional en tiempo de inferencia. El entrenamiento combina SFT con una puerta estatica (Static-Gate SFT) y RL con GSPO-RLVR (Group Sequential Policy Optimization con Reinforcement Learning with Verifiable Rewards), ademas de la tecnica LoopCD (Loop Consistency Distillation) con parametros `loop_cd_omega=0.15` y `loop_cd_ref="first"`. El autor reporta escalado monotono de profundidad con GSPO-RLVR: T=1 (102/150) → T=2 (105/150) → T=3 (107/150) → T=3+LoopCD (109/150, 72,67 %).
 
-El entrenamiento consta de dos fases sobre 160 pasos en total. La fase A (pasos 1..90) es un calentamiento de andamiaje sin LoRA activo, que abre mean|tanh(g_state)| hasta el 3,84 % (máximo 17,67 %) y aporta el 99,2 % de la ganancia de NLL por acarreo de estado puro. La fase B (pasos 91..160) refina conjuntamente con anchor_dropout=0,25, lam_kl=0,25, lam_stop=0,10 y ret_frac=0,20, alcanzando en ckpt_0160 un mean|tanh(g_state)| del 4,26 % (máximo 19,45 %), entre 3 y 4 veces más amplio que la versión v3, y manteniendo una contribución del acarreo de estado puro del 80,9 % (T=2) y del 83,1 % (T=3). Se incluye soporte opcional para Apple LoopCD-Hidden (arXiv:2610.02185), aunque el autor recomienda omega=0.0 en modo Direct sobre este checkpoint. El kernel Triton FP8 para SM80 (A100) implementa decodificación OCP FP8 E4M3FN→FP32 bit-exacta (max_diff=0.0 en los 256 códigos) y alcanza 284,8 tok/s en Suffix T=3 con BPTT a pack=12288 sin NaN.
+Innovaciones tecnicas destacadas: prefill asimetrico con reutilizacion de indice QSA que reduce el TTFT en T=3 un 35,3 %; una variante de investigacion con puerta dinamica por token al estilo GLM-5.4 (`checkpoints/per_token_dynamic_gate/ckpt_0080.safetensors`); y un adaptador de rango cero que reduce el tamano de 139 MB (baseline LoRA-Loop) a 23,1 MB. El proyecto se inspira en los trabajos de Apple LoopCD y DeepSeek Loop Transform y en los proyectos open source `sliderforthewin/Looped-Qwen4-35B-A3B`, `alesha-pro/Looped-Qwen3.8-Flash-Next` y Heretic.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso en modo Think y modo Direct.
-- Razonamiento matemático, con resultados reportados en MATH-500 Hard y AIME 2025.
-- Generación de código, con evaluación en HumanEval+ y MBPP.
-- Comportamiento sin censura: 0/50 rechazos explícitos en inglés y 0/10 en chino sobre el conjunto de auditoría del autor.
-- Soporte de profundidad de cómputo configurable (T=1, T=2, T=3) que ajusta el número de capas efectivas (40, 56 y 72 respectivamente).
-- Soporte opcional de Apple LoopCD-Hidden con parámetro omega ajustable.
-- Capacidades multilingües limitadas a inglés y chino.
-- No se documenta soporte de tool calling, function calling, agentes, visión ni audio en la información disponible.
+- Generacion de texto con razonamiento latente iterativo (multiples pasadas de computo en inferencia).
+- Razonamiento matematico avanzado: AIME 2025, MATH-500 Hard.
+- Generacion y razonamiento de codigo: MBPP-Test con modo think.
+- Modo de razonamiento configurable (`reasoning_effort="high"` en el chat template).
+- Soporte de decodificacion con KV cache por lotes (`BatchedLoopedKVGenerator`).
+- Capacidades multilingues limitadas a ingles y chino.
+- Modelo "uncensored" (abliterated): el autor reporta tasas de rechazo manual del 2,0 %–4,0 % en ingles y 0,0 % en chino, con 8/8 de capacidad "harmless" preservada.
+- No se menciona soporte de tool calling, vision, audio ni agentes multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Evaluación de técnicas de profundidad recurrente: el adaptador permite comparar T=1, T=2 y T=3 sobre el mismo modelo base con un coste de almacenamiento de 103 MB, idóneo para experimentos académicos sobre looped transformers y curvas de Pareto cómputo-precisión.
-- Recuperación de capacidad tras abliteration: equipos que necesiten un modelo sin rechazos explícitos pero que hayan perdido rendimiento pueden aplicar este adaptador para recuperar aproximadamente 5,33 pp en su suite de evaluación, según el autor.
-- Razonamiento matemático con presupuesto de tokens ajustado: en MATH-500 Hard el autor reporta un 82,5 % con un 23,7 % menos de tokens que la variante sin bucle en T=1, útil en pipelines donde el coste por token es crítico.
-- Generación de código en producción: los resultados reportados en HumanEval+ Direct (90,0 %) y MBPP Think (72,5 %) lo sitúan como candidato para asistentes de código, aunque requiere validación propia antes de desplegar.
-- Investigación sobre adaptadores de bajo rango en modelos MoE: el diseño con LoRA de r=16 en GDN/QSA/shared_expert y r=8 en el router, con expertos congelados, sirve como referencia para estudiar dónde intervenir en un MoE sin degradar el enrutamiento.
-- Despliegue en entornos con memoria limitada: al ser un adaptador de 103 MB sobre un base FP8, permite servir variantes de comportamiento sin duplicar los pesos completos del modelo.
-- Auditoría de seguridad y alineación: la ausencia de rechazos explícitos lo hace útil para estudiar comportamientos no filtrados, siempre con las salvaguardas externas adecuadas.
+- Razonamiento matematico de competicion: el modelo mejora AIME 2025 en +13,34 puntos porcentuales respecto al base T=1 (23,3 % → 36,7 %), por lo que es adecuado para resolver problemas matematicos con verificacion de respuesta en formato `\boxed{}`.
+- Generacion de codigo con razonamiento: MBPP-Test Think alcanza 75,0 % (+10 pp sobre el base), util para pipelines donde se requiere explicar el razonamiento antes de producir codigo.
+- Investigacion en test-time compute: el adaptador permite estudiar el escalado de profundidad (T=1, 2, 3) y el efecto de LoopCD sin reentrenar el modelo base, con 17 experimentos documentados.
+- Despliegue en produccion con vLLM/Strata: las exportaciones `_v3.safetensors` son compatibles con motores estandar, y el prefill asimetrico con reutilizacion de indice QSA reduce el TTFT un 35,3 % en T=3.
+- Experimentacion con modelos sin censura: para casos donde se necesita evaluar el comportamiento de un modelo abliterated con razonamiento mejorado, con tasas de rechazo reportadas del 0 %–4 %.
+- Fine-tuning ligero y adaptacion: al ser un adaptador de 23,1 MB sobre un base congelado, es viable distribuir y aplicar variantes sin mover los pesos completos del modelo base.
+- Evaluacion comparativa de tecnicas RL (GSPO/DAPO) frente a SFT en modelos MoE de 35B.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Base oficial FP8 | Adaptador T=2, omega=0.0 | Adaptador T=3, omega=0.0 | Notas |
-|---|---|---|---|---|
-| Suite retenida 150 ítems | 106/150 (70,67 %) | 106/150 (70,67 %) | no disponible | Iguala al base; recupera -5,33 pp de abliteration |
-| Think-110 | 71/110 (64,55 %) | 70/110 (63,64 %) | no disponible | -1 ítem / -0,91 pp frente al base |
-| MBPP Think | 67,5 % | 72,5 % | no disponible | +5,0 pp frente al base |
-| HumanEval+ Direct | 87,5 % | 90,0 % | no disponible | +2,5 pp frente al base |
-| MATH-500 Hard | 82,5 % | 82,5 % | no disponible | Iguala al base con -23,7 % de tokens |
-| AIME 2025 (límite 2048 tokens) | 36,7 % | 26,7 % | no disponible | -10,0 pp frente al base |
-| NLL retenida | referencia | no disponible | -6,02 % frente al base | Mejor NLL en T=3 |
-| Control LoRA d=1 (mismos pesos) | — | +4,55 pp Think-110, +10,0 pp MATH-500 Hard | — | El adaptador supera al control d=1 |
+Datos reportados por el autor en la model card (no verificados de forma independiente):
 
-Los datos proceden exclusivamente de la model card del autor y no han sido verificados de forma independiente. No se reportan resultados de MMLU, GSM8K ni otros benchmarks estándar en la información disponible.
+| Benchmark | Base abliterated T=1 | Qwen4-35B-A3B-FP8 oficial | ckpt_best_peak (T=3 + LoopCD) |
+|---|---|---|---|
+| Global (150 preguntas) | 68,00 % | 70,67 % | 73,33 % (110/150) |
+| Razonamiento (110 preguntas) | no disponible | no disponible | 68,18 % (75/110) |
+| AIME 2025 | 23,3 % | 36,7 % (aprox.) | 36,7 % |
+| MATH-500 Hard | no disponible | 82,5 %–85,0 % (aprox.) | 85,0 %–87,5 % |
+| MBPP-Test Think | 65,0 % | 67,5 % (aprox.) | 75,0 % |
+
+Escalado de profundidad con GSPO-RLVR: T=1 (102/150) → T=2 (105/150) → T=3 (107/150) → T=3+LoopCD (109/150, 72,67 %). Significancia estadistica reportada: McNemar p=0,0386 frente al base T=1 (+10/-2 emparejados) y +9/-5 emparejados frente al oficial FP8.
 
 ## Requisitos de hardware
 
-- El adaptador ocupa 103,43 MB en FP32; el modelo base FP8 requiere memoria adicional no especificada en la model card (el identificador sugiere 35B en FP8, aproximadamente 35 GB de pesos).
-- El autor reporta entrenamiento en una única A100-80GB, con consumo que baja de 71 GB a 26 GB de VRAM al descargar el preludio congelado durante la fase 2.
-- El kernel Triton FP8 está optimizado para SM80 (A100); en otras arquitecturas (H100, RTX 4090) el rendimiento puede diferir y no se documenta.
-- Throughput reportado: 284,8 tok/s en Suffix T=3 con BPTT a pack=12288 sobre A100.
-- No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI; el formato safetensors del adaptador sugiere integración mediante las librerías de transformers o PEFT, no confirmada.
-- El incremento de cómputo es de +30 % en T=2 y +69 % en T=3 en pasadas de capa efectivas respecto al base en Think-110.
+- VRAM estimada para inferencia: no disponible de forma explicita; el modelo base es un MoE de 35B con aproximadamente 3B activos en FP8, y el script de ejemplo usa un pipeline en dos GPU (`load_qwen4_fp8_pipeline_2gpu`, `split_layer=40`, `ple_device="cpu"`).
+- GPU recomendadas: no disponible; el codigo de ejemplo asume al menos 2 GPU CUDA con BF16 como dtype de computo.
+- Cabe en GPU consumer: no disponible.
+- Opciones de despliegue: vLLM y Strata (exportaciones `_v3.safetensors`), ademas de un generador propio con KV cache (`BatchedLoopedKVGenerator`) sobre Transformers.
+- Latencia y throughput: el autor reporta una reduccion del 35,3 % en TTFT en T=3 con prefill asimetrico y reutilizacion de indice QSA; no se publican cifras absolutas de latencia ni throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Looped-Qwen4-35B-A3B-FP8-Uncensored (este) | 25,50 M adaptador sobre base 35B/3B | no disponible | apache-2.0 | Recupera capacidad tras abliteration; +30 % cómputo en T=2 |
-| Qwen4-35B-A3B-FP8 (base oficial, sin modificar) | 35B totales / 3B activos | no disponible | no disponible | Referencia del autor; mejor en AIME 2025 (36,7 % vs 26,7 %) |
-| Qwen4-35B-A3B-FP8-Uncensored (base del adaptador) | 35B totales / 3B activos | no disponible | apache-2.0 | Sufre la penalización de abliteration de -5,33 pp |
-| Control LoRA d=1 (mismos pesos) | no disponible | no disponible | no disponible | Peor que el adaptador en Think-110 y MATH-500 Hard |
-
-No se dispone de datos suficientes para comparar con alternativas externas de la misma categoría (adaptadores de bucle sobre otros modelos) más allá de las referencias citadas por el autor (jasontitus/loopedqwen-next, alesha-pro/Looped-Qwen3.8-Flash-Next), de las que no se aportan métricas comparables.
+| Modelo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Looped-Qwen4-35B-A3B-FP8-Uncensored (este) | 35B (A3B), adaptador 12,81 M | no disponible | 73,33 % global; AIME 2025 36,7 % | Apache 2.0 | Hugging Face (0 descargas) |
+| Jaython/Qwen4-35B-A3B-FP8-Uncensored (base abliterated) | 35B (A3B) | no disponible | 68,00 % global (T=1) | Apache 2.0 | Hugging Face |
+| Qwen/Qwen4-35B-A3B-FP8 (oficial censurado) | 35B (A3B) | no disponible | 70,67 % global | Apache 2.0 | Hugging Face |
+| sliderforthewin/Looped-Qwen4-35B-A3B | no disponible | no disponible | no disponible | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El adaptador no supera al modelo base oficial en la suite global: empata (106/150) y pierde 1 ítem en Think-110; el autor lo reconoce explícitamente.
-- Pierde 10,0 pp en AIME 2025 bajo un límite de 2048 tokens (26,7 % frente a 36,7 %), lo que indica debilidad en razonamiento matemático de alta dificultad con presupuesto de tokens restringido.
-- Incremento de cómputo del 30 % (T=2) y 69 % (T=3) en pasadas de capa efectivas, con impacto directo en latencia y coste.
-- Apple LoopCD-Hidden con omega=0.15 produce ganancia negativa en precisión greedy a plena precisión FP8 antes de RLVR; el autor recomienda omega=0.0 en modo Direct.
-- Modelo sin censura: ausencia total de rechazos explícitos, con riesgo de generar contenido dañino, sesgado o ilegal; requiere salvaguardas externas en cualquier despliegue.
-- Idiomas limitados a inglés y chino; no se documenta soporte de español ni de otros idiomas.
-- Riesgo de alucinación no cuantificado en la información disponible.
-- Los benchmarks proceden únicamente de la model card del autor y no han sido replicados de forma independiente; el conjunto de evaluación es pequeño (150 ítems, 110 Think, 68 prompts de auditoría).
-- La licencia apache-2.0 se declara sobre el adaptador, pero el modelo base y las dependencias (kernel Triton, referencias a Apple LoopCD) pueden tener condiciones adicionales no detalladas.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria.
-- El identificador del modelo base (Qwen4-35B-A3B) no se corresponde con una familia publicada oficialmente por Alibaba en la información disponible; conviene verificar la procedencia real del base antes de uso en producción.
+- Modelo "uncensored" (abliterated): la eliminacion de mecanismos de rechazo implica un mayor riesgo de generar contenido inapropiado o danino; el autor reporta tasas de rechazo del 2,0 %–4,0 % en ingles y 0,0 % en chino.
+- Riesgo de alucinacion: no se aportan datos especificos sobre tasas de alucinacion; el modelo hereda las limitaciones del base Qwen4-35B-A3B.
+- Contexto: la longitud de contexto no esta documentada en la informacion disponible.
+- Idiomas: solo ingles y chino; no se garantiza rendimiento en castellano.
+- Dependencia del base: el adaptador requiere el modelo base `Jaython/Qwen4-35B-A3B-FP8-Uncensored` y un codigo de inferencia especifico (`looped_qwen_next`), no es un modelo autonomo.
+- Licencia Apache 2.0: permite uso comercial, pero debe revisarse la licencia y las condiciones del modelo base subyacente.
+- Resultados no verificados de forma independiente: los benchmarks proceden de la model card del autor, con 0 descargas y 2 likes en el momento de la consulta, lo que limita la validacion externa.
+- El checkpoint `ckpt_best_peak` requiere configuracion especifica (`T=3, loop_cd_omega=0.15, loop_cd_ref="first"`); en motores con `omega=0` el rendimiento baja a 71,33 % con `ckpt_best_rlvr`.
+- Las etiquetas de razonamiento internas del modelo base deben gestionarse con cuidado en produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Jaython/Looped-Qwen4-35B-A3B-FP8-Uncensored
+- Hugging Face: https://huggingface.co/Jaython/Looped-Qwen4-35B-A3B-FP8-Uncensored
 - Modelo base: https://huggingface.co/Jaython/Qwen4-35B-A3B-FP8-Uncensored
-- Informe técnico en chino (REPORT_ZH.md): https://huggingface.co/Jaython/Looped-Qwen4-35B-A3B-FP8-Uncensored/blob/main/REPORT_ZH.md
-- Paper de Apple LoopCD: https://arxiv.org/abs/2610.02185
-- Referencia jasontitus/loopedqwen-next: https://huggingface.co/jasontitus/loopedqwen-next
-- Referencia alesha-pro/Looped-Qwen3.8-Flash-Next: https://huggingface.co/alesha-pro/Looped-Qwen3.8-Flash-Next
+- Apple LoopCD (paper): arXiv:2610.02185
+- DeepSeek Loop Transform (paper): arXiv:2611.13378
+- GLM-5.4: https://z.ai/blog/glm-5.4
+- Proyecto relacionado: https://huggingface.co/sliderforthewin/Looped-Qwen4-35B-A3B
+- Proyecto relacionado: https://huggingface.co/alesha-pro/Looped-Qwen3.8-Flash-Next
+- Informe de experimentos (ingles): `EXPERIMENT_REPORT_EN.md` en el repositorio
+- Informe de experimentos (chino): `EXPERIMENT_REPORT_ZH.md` en el repositorio

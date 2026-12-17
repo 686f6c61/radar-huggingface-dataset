@@ -1,91 +1,100 @@
 # gogamza/kotag-0.8b
 
 ## Resumen
-kotag-0.8B es un modelo de etiquetado de secuencias (token classification) especializado en coreano, desarrollado por el usuario gogamza. Se trata de un ajuste fino de todos los parametros de Qwen/Qwen3.5-0.8B con una cabeza de lectura compartida de 255 opciones que permite etiquetar cada caracter o palabra y puntuar candidatos de texto completo en una sola pasada hacia adelante, sin generacion autoregresiva de texto. Esta disenado para alimentar la version 2 de PyKoSpacing (KoSpacing v2), enmascarado de datos personales (PII) en coreano y mas de 15 tareas de PLN guiadas por instrucciones.
 
-La relevancia del modelo radica en su enfoque: en lugar de generar texto para corregir espacios o faltas de ortografia, realiza una unica pasada de inferencia que produce etiquetas directamente. Segun la model card, esto se traduce en una latencia de 18 ms por frase en una GPU NVIDIA GB10, unas 33 veces mas rapido que el modelo generativo base (586 ms) con una calidad muy superior en tareas de espaciado. Con 853 millones de parametros, es un modelo compacto que puede desplegarse en hardware modesto.
+kotag-0.8B es un modelo de etiquetado de secuencias (token classification) en coreano, desarrollado por gogamza y publicado en Hugging Face bajo licencia Apache 2.0. Se trata de un ajuste fino de parámetros completos (full-parameter fine-tuning) sobre el modelo base Qwen/Qwen3.5-0.8B, con 752.393.024 parámetros de pesos y una arquitectura derivada de Qwen3.5 de tipo transformer con atención lineal (el modelo base emplea kernels de flash-linear-attention).
 
-El modelo esta publicado bajo licencia Apache 2.0, soporta exclusivamente el idioma coreano y se distribuye en formato safetensors con un repositorio de 12 GB que incluye pesos, cabeza de lectura, configuracion de decision y vocabulario de correccion ortografica.
+Su rasgo diferencial es que no genera texto: en una sola pasada hacia adelante (forward pass) aplica una cabeza de lectura compartida de 255 opciones que etiqueta cada carácter o palabra y puntúa candidatos de texto completo. Esta cabeza permite resolver tareas de espaciado de palabras (word spacing), corrección de espaciado, corrección ortográfica, enmascaramiento de datos personales (PII) y más de 15 tareas NLP guiadas por instrucciones. Es la base de PyKoSpacing KoSpacing v2 (`Spacing`, `fix()`, `spell()`).
+
+El modelo es relevante porque demuestra un enfoque alternativo a la generación autoregresiva para tareas de etiquetado estructurado: consigue 18 ms por frase en GPU NVIDIA GB10 (0 tokens generados) frente a 586 ms del Qwen3.5-0.8B generativo, con una mejora sustancial en F1 de espaciado (0.849 frente a 0.326). El repositorio ocupa 13.5 GB e incluye pesos en safetensors, una cabeza de lectura (`readout.safetensors`), configuración de decisión (`decision_config.json`) y scripts auxiliares (`kotag.py`, `spell.py`).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5), ajuste fino completo con cabeza de lectura lineal de 255 opciones |
-| Parametros totales | 852.985.920 |
+| Arquitectura | Transformer derivada de Qwen3.5 (Qwen3_5TextModel), con atención lineal y cabeza de lectura compartida de 255 opciones |
+| Parametros totales | 752.393.024 (pesos completos segun metadatos del Hub) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; la model card menciona bfloat16 y float32 para CPU) |
+| Tipos de cuantizacion | no disponible (el repositorio distribuye pesos en safetensors; se menciona `dtype='bfloat16'` en CPU y float32/bfloat16 en GPU) |
 | Idiomas soportados | coreano (ko) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (modelo + readout.safetensors), configuracion JSON auxiliar |
+| Formato de pesos | safetensors (incluye `readout.safetensors` y `decision_config.json`) |
 
 ## Arquitectura y entrenamiento
-kotag-0.8B parte de Qwen/Qwen3.5-0.8B, un transformer de 853 millones de parametros, y se somete a un ajuste fino de todos los parametros. La innovacion principal es una cabeza de lectura compartida de 255 opciones que se aplica sobre las representaciones del modelo: cada opcion corresponde a una etiqueta posible (por ejemplo, "0: siguiente caracter pegado" o "1: espacio despues de este caracter"), y el modelo puntua cada unidad del texto (caracter o palabra) en una sola pasada. Ademas, la misma cabeza permite puntuar candidatos de texto completo mediante el modo `choose`, lo que habilita tareas como correccion ortografica o enmascarado de PII sin generar tokens.
 
-El entrenamiento utiliza instrucciones y criterios definidos en el prompt (instrucciones, unidad de etiquetado y descripcion de cada opcion), lo que permite reutilizar el modelo para tareas de etiquetado arbitrarias en zero-shot mediante preguntas personalizadas. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. El modelo se distribuye con un `decision_config.json` que incluye los codigos de opcion, una temperatura de calibracion y parametros de decision, asi como un `spell_vocab.json.gz` para el corrector ortografico.
+kotag-0.8B parte de Qwen/Qwen3.5-0.8B, un modelo transformer de 0.8B parámetros con atención lineal (el README recomienda instalar `flash-linear-attention` para kernels rápidos en GPU NVIDIA). El ajuste fino es de parámetros completos y sustituye la generación autoregresiva por una cabeza de lectura lineal compartida de 255 opciones, sin sesgo, que se aplica sobre el estado oculto del modelo. Esta cabeza etiqueta cada unidad (carácter o palabra) con un código de opción y puntúa candidatos de texto completo, todo en una única pasada hacia adelante.
+
+El empaquetado de la rama `main` elimina los pesos multimodales de visión no utilizados (`visual.*`, -201.21 MB) y conserva el vocabulario completo de 248.077 tokens y los pesos de lenguaje de forma declarada sin pérdida (`max|Δprob| = 0.000000e+00`). Incluye además una caché de prefijos LRU multi-tarea (`prefix_cache_size=8` en `kotag.py`). Para cargadores antiguos sin parchear se ofrece la revisión `v1.6`, con la configuración multimodal original de 1.71 GB. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
 
 ## Capacidades
-- Etiquetado de secuencias a nivel de caracter y de palabra en una sola pasada, sin generacion de texto.
-- Espaciado de palabras en coreano (word spacing) y reparacion de espaciado ruidoso (`fix()`), preservando espacios validos.
-- Correccion ortografica y deteccion de errores (`spell()`), con modos de seguridad para minimizar cambios innecesarios.
-- Enmascarado de informacion personal identificable (PII) en dialogos coreanos, con 7 tipos de entidad.
-- Reconocimiento de entidades nombradas (NER) configurable mediante instrucciones y criterios (por ejemplo, personas, lugares y fechas).
-- Mas de 15 tareas de PLN guiadas por instrucciones, incluyendo preguntas zero-shot personalizadas y mapas de calor de sentimiento.
-- Soporte de etiquetado arbitrario mediante la definicion de instrucciones, unidad y criterios en el prompt.
-- No soporta tool calling ni function calling de forma nativa; su naturaleza es de clasificacion, no de agente generativo.
-- Capacidades multilingues limitadas al coreano.
+
+- Etiquetado de secuencias a nivel de carácter o palabra en coreano mediante una única pasada, sin generación de texto.
+- Espaciado de palabras (word spacing): inserción de espacios en texto sin separadores.
+- Reparación de espaciado (`fix()`): corrección de espaciado ruidoso conservando los espacios válidos.
+- Corrección ortográfica (`spell()`): detección y corrección de errores de escritura, con modos seguro y general.
+- Enmascaramiento de PII: detección de 7 tipos de datos personales en diálogos.
+- Reconocimiento de entidades nombradas (NER): nombres de persona, lugares, fechas y períodos mediante criterios configurables.
+- Más de 15 tareas NLP guiadas por instrucciones (instruction-steered) con preguntas zero-shot personalizadas.
+- Soporte de análisis de sentimiento mediante mapas de calor (heatmaps) en la demo web.
+- Integración con PyKoSpacing v2 (`Spacing`, `fix()`, `spell()`) y API directa mediante `kotag.py` y `spell.py`.
+- Caché de prefijos LRU multi-tarea para acelerar peticiones repetidas.
 
 ## Casos de uso
-- Normalizacion de texto coreano en pipelines de NLP: el modelo puede insertar espacios correctos en texto sin espaciado (por ejemplo, procedente de OCR o de mensajes de chat) con un Word F1 de 0.849, integrándose como paso previo a tokenizacion o analisis morfologico.
-- Reparacion de espaciado en produccion editorial: la funcion `fix()` corrige espaciado ruidoso manteniendo los espacios validos (Word F1 0.917, precision de edicion 0.949), adecuada para preprocesar articulos o transcripciones antes de su publicacion.
-- Correccion ortografica en asistentes de escritura: `spell()` corrige errores tipicos con un Edit F1 de 0.722 en tests sinteticos y 0.907 en erratas reales no vistas, por lo que puede integrarse en editores o correctores en linea para usuarios coreanos.
-- Enmascarado de PII en atencion al cliente: el modelo detecta y enmascara 7 tipos de datos personales en dialogos (recall de caracteres 99.0%, fila completa 94.8%), util para cumplir requisitos de privacidad antes de almacenar o analizar conversaciones.
-- Extraccion de entidades en documentos: mediante instrucciones personalizadas, puede etiquetar nombres de personas, lugares y fechas (Span F1 0.857 en KLUE-NER), lo que sirve para indexar o anonimizar documentos legales y administrativos.
-- Procesamiento de bajo coste en CPU o GPU modesta: al requerir una sola pasada y 18 ms por frase en GPU, es viable para servicios de alto volumen que no pueden asumir el coste de un modelo generativo.
-- Demos interactivas y prototipado: los ejemplos incluidos (`demo.py`, `demo_spell.py`, `demo_writer.py`) permiten levantar interfaces web locales para probar etiquetado, correccion y escritura asistida sin infraestructura adicional.
+
+- Normalización de texto coreano en pipelines de preprocesado: el modelo inserta espacios en texto sin separadores (Word F1 0.849 en Wikipedia) en una sola pasada de 18 ms, lo que lo hace adecuado para procesar grandes volúmenes de texto antes de tareas de tokenización o análisis.
+- Corrección ortográfica en editores y correctores: `spell()` corrige errores de escritura con Edit F1 0.955 en datos curados y 0.907 en errores reales no vistos, manteniendo el 98.5% del texto limpio sin cambios (99.2% en modo seguro), lo que permite integrarlo en correctores de texto sin degradar el contenido válido.
+- Enmascaramiento de PII en atención al cliente: con un 94.8% de filas completas correctas en diálogos KDPII y un recall de caracteres del 99.0%, el modelo puede anonimizar conversaciones antes de almacenarlas o enviarlas a sistemas externos.
+- Extracción de entidades en documentos: el ejemplo del README etiqueta nombres de persona, lugares y fechas en una frase coreana mediante criterios B-/I- configurables, útil para indexación y extracción de metadatos.
+- Reparación de espaciado en texto OCR o transcripciones: `fix()` alcanza Word F1 0.917 y precisión de edición 0.949 en texto con espaciado ruidoso, por lo que es adecuado para limpiar salidas de OCR o ASR.
+- Clasificación y etiquetado zero-shot personalizado: la cabeza de 255 opciones permite definir criterios propios por instrucciones, lo que habilita tareas de etiquetado ad hoc sin reentrenamiento.
+- Análisis de sentimiento y visualización: la demo web incluye mapas de calor de sentimiento, útil para revisión cualitativa de reseñas o comentarios.
+- Integración en aplicaciones de escritura: la demo `demo_writer.py` expone una interfaz asíncrona de procesador de textos con API en el puerto 7870, pensada para asistencia de escritura en tiempo real.
 
 ## Benchmarks y rendimiento
 
-| Capacidad | Benchmark | Puntuacion v1.6 | Comparacion |
+| Capacidad | Benchmark | Resultado v1.6 | Comparación / notas |
 |---|---|---|---|
-| Espaciado de palabras | Wikipedia (espacios eliminados) | Word F1 0.849 | KoSpacing v1: 0.824 |
-| Reparacion de espaciado (`fix()`) | Wikipedia (espaciado ruidoso) | Word F1 0.917; precision de edicion 0.949 | KoSpacing v1: 0.820 |
-| Ortografia (general) | Test sintetico (1.000 frases) | Edit F1 0.722; precision 0.843; texto limpio conservado 98.5% (modo seguro 99.2%) | no disponible |
-| Ortografia (real y curada) | Curado (45) / erratas reales no vistas (380) | Edit F1 0.955 / 0.907 | Ediciones en dominio formal -37.0% frente a v1.5 |
-| Enmascarado de PII | Dialogos KDPII (7 tipos) | Fila completa 94.8%; recall de caracteres 99.0% | KLUE-NER nombres Span F1 0.857 |
-| Velocidad en GPU | Frase unica (NVIDIA GB10) | 18 ms (0 tokens generados) | 33x mas rapido que Qwen/Qwen3.5-0.8B generativo (586 ms, F1 0.326) |
+| Espaciado de palabras | Wikipedia (sin espacios) | Word F1 0.849 | KoSpacing v1: 0.824 |
+| Reparación de espaciado (`fix()`) | Wikipedia (espaciado ruidoso) | Word F1 0.917 | Precisión de edición 0.949; KoSpacing v1: 0.820 |
+| Ortografía (general) | Test sintético (1.000 frases) | Edit F1 0.722 | Precisión 0.843; texto limpio conservado 98.5% (modo seguro 99.2%) |
+| Ortografía (real y curado) | Curado (45) / errores reales no vistos (380) | Edit F1 0.955 / 0.907 | Ediciones en dominio formal -37.0% frente a v1.5 (sin reglas heurísticas) |
+| Enmascaramiento de PII | Diálogos KDPII (7 tipos) | Fila completa 94.8% | Recall de caracteres 99.0%; KLUE-NER nombres Span F1 0.857 |
+| Velocidad en GPU | Frase individual (NVIDIA GB10) | 18 ms (0 tokens) | 33× más rápido que el Qwen/Qwen3.5-0.8B generativo (586 ms, F1 0.326) |
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: con 853 millones de parametros, en bfloat16 requiere aproximadamente 1,7 GB para los pesos, mas overhead de activaciones y la cabeza de lectura; en float32, unos 3,4 GB.
-- GPU recomendadas: NVIDIA GB10 (usada en los benchmarks), asi como cualquier GPU con al menos 4 GB de VRAM; la model card menciona soporte de kernels rapidos mediante `flash-linear-attention` en GPU NVIDIA.
-- Cabe en GPU de consumo: si, en tarjetas como RTX 3060, RTX 4060, RTX 4090 y similares con 4 GB o mas de VRAM; tambien puede ejecutarse en CPU con dtype float32 (la model card indica `--device cpu` para las demos).
-- Opciones de despliegue: el modelo se usa principalmente mediante las librerias `kotag.py` y `spell.py` incluidas en el repositorio, o mediante PyKoSpacing v2 (`pip install "pykospacing[v2]"`). Tambien puede cargarse con `transformers` puro (`AutoModel`, `AutoTokenizer`) y safetensors. No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: 18 ms por frase en NVIDIA GB10; no se proporcionan datos de throughput agregado.
+
+- VRAM estimada para inferencia: no disponible de forma explícita; con 752M parámetros, en bfloat16 los pesos ocupan aproximadamente 1.5 GB (el README indica 1,504.82 MB para el modelo de texto empaquetado), por lo que cabe holgadamente en GPU de consumo.
+- GPU recomendadas: NVIDIA GB10 (medida de referencia del autor, 18 ms por frase); el README menciona ejecución en CPU con `dtype='bfloat16'` o `float32`, y `--device cpu` en las demos.
+- Cabe en GPU de consumo: sí, por el tamaño de los pesos (aproximadamente 1.5 GB en bfloat16).
+- Opciones de despliegue: `transformers>=5.17` con `AutoModel` y `AutoTokenizer`, scripts `kotag.py` y `spell.py`, PyKoSpacing v2 (`backend='v2'`), y demos web con la biblioteca estándar (`examples/demo.py` en el puerto 7880, `demo_spell.py` en el 7860, `demo_writer.py` en el 7870). Para kernels rápidos en GPU NVIDIA se recomienda `flash-linear-attention` (requiere `Python.h`; omitir en CPU).
+- Latencia y throughput estimados: 18 ms por frase individual en NVIDIA GB10; no se proporcionan cifras de throughput por lotes.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea principal | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento relevante | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| kotag-0.8B | 853 M | no disponible | Etiquetado de secuencias coreano (espaciado, PII, ortografia) | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3.5-0.8B | 853 M | no disponible | Generacion de texto multilingue | no disponible | Hugging Face |
-| KoSpacing v1 | no disponible | no disponible | Espaciado de palabras coreano | no disponible | GitHub (haven-jeon/PyKoSpacing) |
-
-La comparacion directa con KoSpacing v1 muestra mejoras en espaciado (F1 0.849 frente a 0.824) y en reparacion de espaciado (0.917 frente a 0.820). Frente a Qwen3.5-0.8B generativo, kotag-0.8B es 33 veces mas rapido y obtiene un F1 muy superior en la tarea de espaciado (0.849 frente a 0.326). No se dispone de datos de otros modelos especializados en etiquetado coreano para una comparacion mas amplia.
+| kotag-0.8B | 752.393.024 | no disponible | Espaciado Word F1 0.849; PII 94.8%; 18 ms/frase | Apache 2.0 | Hugging Face (`gogamza/kotag-0.8b`) |
+| Qwen/Qwen3.5-0.8B (generativo) | 0.8B | no disponible | Espaciado F1 0.326; 586 ms/frase | no disponible en la información | Hugging Face |
+| KoSpacing v1 | no disponible | no disponible | Espaciado Word F1 0.824; reparación 0.820 | no disponible en la información | PyKoSpacing (GitHub) |
 
 ## Limitaciones y advertencias
-- El modelo esta especializado exclusivamente en coreano; no es adecuado para otros idiomas.
-- No es un modelo generativo: no puede producir texto libre ni mantener conversaciones; su salida son etiquetas y puntuaciones.
-- No soporta tool calling ni function calling, lo que limita su uso en arquitecturas de agentes.
-- La model card no detalla sesgos conocidos, composicion del dataset de entrenamiento ni riesgos de alucinacion; al ser un clasificador, el riesgo de alucinacion textual es bajo, pero puede producir etiquetas erroneas en dominios alejados de los datos de entrenamiento.
-- La correccion ortografica en texto limpio conserva el 98.5% de los casos (99.2% en modo seguro), por lo que existe un pequeno porcentaje de ediciones no deseadas; se recomienda usar el modo seguro en produccion.
-- La licencia Apache 2.0 permite uso comercial, pero se debe verificar el cumplimiento de las licencias de las dependencias (PyKoSpacing, flash-linear-attention) y del modelo base Qwen3.5-0.8B.
-- El repositorio ocupa 12 GB, un tamano considerable para un modelo de 853 millones de parametros, probablemente por incluir multiples artefactos y versiones; conviene revisar el contenido antes de descargarlo.
-- No se han publicado datos sobre la longitud de contexto soportada, lo que impide garantizar el rendimiento en textos muy largos.
+
+- El modelo está especializado exclusivamente en coreano (`language: ko`); no se declara soporte para otros idiomas.
+- Al no generar texto, no sirve para tareas generativas (resúmenes, diálogo abierto, código); su salida son etiquetas y puntuaciones sobre opciones predefinidas.
+- La corrección ortográfica en test sintético general obtiene Edit F1 0.722, inferior a los resultados en dominio curado (0.955) y errores reales no vistos (0.907); conviene usar el modo seguro (`detect_threshold=0.35`, `keep_bias=0.5`) en producción.
+- El enmascaramiento de PII alcanza 94.8% de filas completas, por lo que existe un margen de error del 5.2% que debe contemplarse en flujos con requisitos regulatorios estrictos.
+- La rama `main` ha eliminado los pesos de visión; los cargadores antiguos sin parchear requieren la revisión `v1.6` (configuración multimodal de 1.71 GB).
+- El repositorio ocupa 13.5 GB, muy por encima del tamaño de los pesos, lo que implica coste de almacenamiento y descarga.
+- No se dispone de información sobre sesgos, datos de entrenamiento ni evaluación de alucinación (el modelo no genera texto, por lo que el riesgo de alucinación se traslada a falsos positivos o negativos en el etiquetado).
+- La licencia Apache 2.0 permite uso comercial, pero se deben respetar las condiciones de atribución y las del modelo base Qwen/Qwen3.5-0.8B.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/gogamza/kotag-0.8b
+
+- Hugging Face: https://huggingface.co/gogamza/kotag-0.8b
+- README en coreano: README_ko.md (en el repositorio de Hugging Face)
+- PyKoSpacing (GitHub): https://github.com/haven-jeon/PyKoSpacing
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Repositorio PyKoSpacing: https://github.com/haven-jeon/PyKoSpacing
-- Documentacion de instrucciones del modelo (PROMPT.md): incluida en el repositorio del modelo
-- Demos interactivas: `examples/demo.py`, `examples/demo_spell.py`, `examples/demo_writer.py` en el repositorio del modelo
+- Documentación de prompts del proyecto: PROMPT.md (en el repositorio)
+- Demos web incluidas en el repositorio: `examples/demo.py`, `examples/demo_spell.py`, `examples/demo_writer.py`
+- Ejemplo de uso con transformers puro: `examples/transformers_only.py`

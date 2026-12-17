@@ -2,92 +2,109 @@
 
 ## Resumen
 
-Chatterbox Persian Expressive Desktop es una distribucion empaquetada de un modelo de sintesis de voz (TTS) para persa, basado en el modelo Chatterbox de Resemble AI y adaptado al persa por Ramin Mahmoodi. El paquete, mantenido por mehdilindows, no entrena pesos nuevos: anade una interfaz de escritorio en persa con direccion RTL, correcciones en tiempo de ejecucion y un entorno portable para Windows x64 con Python, librerias y modelos incluidos.
+Chatterbox Persian Expressive Desktop es una distribucion portable para Windows x64 del modelo de sintesis de voz Chatterbox Persian Expressive, una adaptacion al persa (farsi) del modelo Chatterbox de Resemble AI realizada por Ramin Mahmoodi. El paquete, mantenido por mehdilindows, no entrena pesos nuevos: empaqueta los pesos existentes junto con un entorno Python, las dependencias y una interfaz web local en persa con direccion de texto derecha-a-izquierda (RTL).
 
-El modelo resuelve la generacion de voz en persa con clonacion de voz zero-shot: el usuario aporta una grabacion de referencia y el sistema sintetiza texto con ese timbre, permitiendo control de tono, velocidad y pausas. El paquete incluye un diccionario de pronunciacion persistente en el navegador y salida en WAV y MP3 a 24 kHz.
+El objetivo es facilitar la generacion local de voz en persa con control de pronunciacion, seleccion de voz de referencia (subida o grabada desde la propia aplicacion) y herramientas de salida (WAV y MP3). La version 1.0.1 anade correcciones de runtime, generacion de candidato unico, modelo residente en memoria tras la primera inferencia y optimizaciones de atencion con SDPA, aunque el autor no reclama ninguna mejora numerica de velocidad.
 
-Es relevante porque elimina la friccion de instalacion (no requiere Python, pip ni CUDA Toolkit) y ofrece inferencia totalmente local sin conexion tras la extraccion, aunque con requisitos estrictos de hardware NVIDIA y una licencia mixta por componentes que exige revision antes de uso comercial.
+Es relevante porque cubre un nicho poco atendido: TTS expresivo en persa ejecutado completamente en local sobre GPU NVIDIA en Windows, sin necesidad de instalar Python, pip ni CUDA Toolkit, y con una interfaz utilizable por usuarios no tecnicos. El repositorio ocupa 5,9 GB y el paquete extraido aproximadamente 8,5 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo TTS base Chatterbox; detalles de arquitectura no especificados en la informacion proporcionada) |
+| Arquitectura | no disponible (modelo base Chatterbox de Resemble AI; detalles de arquitectura no publicados en la informacion disponible) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (modelo TTS; no aplica ventana de contexto de texto) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | persa (fa) |
-| Licencia | mixta por componentes (mixed-component-licenses), con documento LICENSING.md propio |
-| Formato de pesos | no disponible (distribucion como ZIP portable de Windows; tamano del repo 5.9 GB, extraido ~8.5 GB) |
+| Idiomas soportados | persa (fa); interfaz bilingue persa/ingles |
+| Licencia | other (mixed-component-licenses, con enlace a LICENSING.md) |
+| Formato de pesos | no disponible (pesos incluidos en el paquete ZIP portable; no se detalla el formato) |
+
+Otros datos tecnicos relevantes:
+
+| Parametro | Valor |
+|---|---|
+| Frecuencia de muestreo de salida | 24 kHz (WAV) |
+| Formato de salida | WAV y MP3 |
+| Plataforma soportada | Windows 10/11 x64, GPU NVIDIA con CUDA 12.4 |
+| Libreria | chatterbox |
+| Modelo base | ramin-mahmoodi/Chatterbox-Persian-Expressive |
+| Tamano del repo | 5,9 GB |
+| Tamano extraido | ~8,5 GB |
+| Descargas / likes | 0 / 0 |
 
 ## Arquitectura y entrenamiento
 
-La informacion proporcionada no detalla la arquitectura interna del modelo de voz. Se sabe que el modelo base es Chatterbox, desarrollado por Resemble AI, y que la adaptacion al persa (Persian Expressive) la realizo Ramin Mahmoodi. El autor del paquete de escritorio, mehdilindows, declara explicitamente que no ha entrenado el modelo y que los pesos de sintesis no se han modificado.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo en la documentacion proporcionada. El modelo base es Chatterbox, desarrollado por Resemble AI, y la adaptacion al persa Persian Expressive fue realizada por Ramin Mahmoodi. El trabajo de mehdilindows se limita a la interfaz de usuario, las correcciones de runtime y el empaquetado de escritorio; segun la model card, los pesos del modelo de voz no han sido modificados y este lanzamiento no es resultado de un entrenamiento nuevo.
 
-Las mejoras aportadas por esta edicion son de ingenieria de despliegue: correcciones en tiempo de ejecucion para reducir artefactos sonoros, validacion de tokens y de la salida generada, generacion de un unico candidato, persistencia del modelo en memoria tras la primera generacion y optimizacion de la ruta de atencion mediante SDPA para evitar trabajo redundante. El autor no reclama ninguna mejora numerica de velocidad. No se especifican en la informacion disponible el volumen de datos de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO.
+Las mejoras tecnicas documentadas son de runtime, no de arquitectura: generacion de candidato unico, mantenimiento del modelo en memoria tras la primera generacion, optimizacion de la ruta de atencion con SDPA para reducir trabajo repetido, y validacion de tokens y de la salida generada para reducir audio no deseado. El autor indica explicitamente que no se reclama ninguna mejora numerica de velocidad y que la calidad del resultado depende del texto de entrada y de la grabacion de referencia. No se aportan datos sobre numero de tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Sintesis de voz (text-to-speech) en persa con salida a 24 kHz.
-- Clonacion de voz zero-shot: carga de un fichero de audio de referencia o grabacion directa dentro de la aplicacion.
-- Control de tono y de velocidad de lectura.
+- Sintesis de voz (text-to-speech) en persa a partir de texto con escritura persa.
+- Clonacion de voz mediante audio de referencia: carga de un archivo de muestra o grabacion directa dentro de la aplicacion, seleccion del hablante y generacion con esa voz.
+- Control de tono y velocidad de lectura.
 - Diccionario de pronunciacion personal con persistencia en el navegador.
-- Division del texto en fragmentos y configuracion de pausas.
-- Detencion segura y reanudacion del procesamiento.
-- Reproductor integrado y exportacion en WAV y MP3.
-- Interfaz en persa con direccion RTL, adaptada a escritorio y movil.
-- Inferencia local sin conexion a internet tras la extraccion.
-- No se documentan en la informacion disponible capacidades de tool calling, agentes, vision ni audio de entrada distinto de la referencia de voz.
+- Division del texto en fragmentos y configuracion de pausas entre ellos.
+- Interfaz RTL en persa, con diseno adaptable a escritorio y movil.
+- Reproduccion integrada y exportacion a WAV y MP3.
+- Parada segura y reanudacion del procesamiento.
+- Ejecucion completamente local: la generacion no requiere internet tras la extraccion; la aplicacion sirve en 127.0.0.1.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision ni audio de entrada mas alla de la voz de referencia.
 
 ## Casos de uso
 
-- Doblaje y locucion de contenido en persa: el modelo permite generar narraciones con una voz de referencia concreta, util para videos, audiolibros y podcasts donde se necesita consistencia de timbre entre fragmentos.
-- Accesibilidad para hablantes de persa: conversion de articulos, documentos o avisos a audio con control de velocidad, adecuado para usuarios con dificultades de lectura.
-- Prototipado de asistentes de voz en persa: el paquete portable permite validar la calidad de la sintesis en local antes de integrar el modelo en un producto mayor.
-- Aprendizaje de pronunciacion: el diccionario personal y el control de velocidad permiten generar ejemplos auditivos ajustados a la variante de pronunciacion del usuario.
-- Generacion de audios para interfaces y sistemas de megafonia: exportacion directa a WAV o MP3 a 24 kHz para su insercion en entornos de reproduccion.
-- Evaluacion de modelos TTS open source: al ser una distribucion autocontenida, sirve para comparar la calidad de la adaptacion persa de Chatterbox frente a otras alternativas sin montar un entorno Python.
-- Creacion de contenido localizado: generacion de voces en persa para trailers, demos o material formativo con un flujo de trabajo que no requiere conexion externa.
+- Locucion de contenidos en persa para medios y creadores: el modelo permite generar narraciones con una voz de referencia propia, ajustando tono y velocidad, y exportar directamente a WAV o MP3 para su publicacion.
+- Audiolibros y lectura de documentos: el diccionario de pronunciacion personal y la division en fragmentos con pausas configurables permiten corregir terminos concretos y mantener un ritmo consistente en textos largos.
+- Accesibilidad para personas con discapacidad visual: conversion de textos persas en voz local sin depender de servicios en la nube, lo que preserva la privacidad del contenido.
+- Prototipado de asistentes de voz en persa: el paquete ofrece un backend TTS local y reproducible sobre el que construir interfaces conversacionales o integrar sintesis en aplicaciones de escritorio.
+- Doblaje y preproduccion audiovisual: generacion de borradores de voz en off con distintas voces de referencia para evaluar guiones antes de la grabacion definitiva.
+- Educacion y aprendizaje de idiomas: produccion de materiales de escucha en persa con pronunciacion controlada mediante el diccionario personal.
+- Pruebas de calidad de TTS en investigacion: al ser un paquete autocontenido con pesos fijos, sirve como referencia reproducible para comparar variantes del modelo base o de las correcciones de runtime.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor unicamente reporta una validacion funcional de la version 1.0.1 en el sistema anfitrion, con la funcion de kasra automatica activada y desactivada, y produccion correcta de WAV a 24 kHz; tambien indica que se han probado la interfaz de escritorio y movil, la grabacion y carga de voz, la exportacion MP3, el cambio de velocidad y el traslado de carpeta.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que la conversion real de la version 1.0.1 se verifico con la insercion automatica de kasra activada y desactivada en el sistema anfitrion, con salida WAV a 24 kHz, y que se probaron la interfaz de escritorio y movil, la grabacion y carga de voz, MP3, el cambio de velocidad y el cambio de carpeta. No se aportan cifras de latencia, throughput ni metricas subjetivas de calidad (MOS).
 
 ## Requisitos de hardware
 
-- Sistema operativo: Windows 10/11 x64 exclusivamente; no se soportan macOS, CPU ni GPU AMD en este paquete.
-- GPU: NVIDIA con driver compatible con CUDA 12.4.
-- VRAM: minimo 7 GiB libres para cargar el modelo; se recomienda una GPU de 12 GB.
-- Espacio en disco: aproximadamente 8.5 GB extraidos, mas al menos 12 GB libres adicionales para la extraccion y las salidas.
-- Despliegue: paquete portable autocontenido (Python, librerias y modelos incluidos); se lanza con Start.cmd y sirve la interfaz en 127.0.0.1. No se documentan opciones de despliegue con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles; el autor no aporta cifras de rendimiento.
+- VRAM: minimo 7 GiB de memoria de GPU libre para cargar el modelo; se recomienda una tarjeta de 12 GB.
+- GPU: NVIDIA con driver compatible con CUDA 12.4. No se especifican modelos concretos (A100, H100, RTX 4090, etc.) en la informacion disponible.
+- GPU de consumo: el requisito de 12 GB recomendados apunta a tarjetas de gama alta de consumo (por ejemplo, RTX 3060 de 12 GB o superiores), aunque el autor no cita modelos exactos.
+- CPU, AMD y macOS: no soportados en este paquete.
+- Almacenamiento: ~8,5 GB extraidos, mas al menos 12 GB libres para extraccion y salidas, adicionales al espacio del ZIP.
+- Despliegue: aplicacion portable para Windows x64. Se ejecuta Start.cmd, que levanta una interfaz web local en 127.0.0.1. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el autor no reclama ninguna mejora numerica de velocidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Licencia | Distribucion | Requisitos |
-|---|---|---|---|---|---|
-| Chatterbox Persian Expressive Desktop | TTS con clonacion de voz | Persa | Mixta por componentes | ZIP portable Windows x64 | GPU NVIDIA, 7 GiB VRAM minimo |
-| Chatterbox (Resemble AI) | TTS con clonacion de voz | No disponible en la informacion | No disponible en la informacion | Pesos en repositorio | No disponible en la informacion |
-| Chatterbox Persian Expressive (Ramin Mahmoodi) | TTS con clonacion de voz | Persa | No disponible en la informacion | Pesos en repositorio | No disponible en la informacion |
+No se dispone en la informacion proporcionada de datos sobre modelos comparables (parametros, contexto, benchmarks o licencias de alternativas). La unica referencia disponible es el modelo base ramin-mahmoodi/Chatterbox-Persian-Expressive, del que esta distribucion hereda los pesos sin cambios y al que anade la capa de aplicacion de escritorio.
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de los modelos comparables en la informacion proporcionada, por lo que la comparacion cuantitativa no esta disponible.
+| Modelo | Relacion | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| mehdilindows/Chatterbox-Persian-Expressive-Desktop | Distribucion de escritorio (este modelo) | no disponible | no aplica (TTS) | other (mixed-component-licenses) | Hugging Face, ZIP portable Windows x64 |
+| ramin-mahmoodi/Chatterbox-Persian-Expressive | Modelo base adaptado al persa | no disponible | no aplica (TTS) | no disponible | Hugging Face |
+| Chatterbox (Resemble AI) | Modelo original | no disponible | no aplica (TTS) | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La calidad del audio depende del texto de entrada y de la grabacion de referencia; el autor lo indica explicitamente.
-- Solo se soporta persa como idioma de sintesis; no hay capacidades multilingues documentadas.
-- Requiere Windows x64 y GPU NVIDIA; no funciona en CPU, AMD ni macOS.
-- La licencia es mixta por componentes y remite a un documento LICENSING.md; es obligatorio revisarlo antes de cualquier uso comercial, ya que las condiciones pueden variar segun el componente (modelo base, adaptacion persa, empaquetado).
-- Solo se deben cargar voces de referencia sobre las que se tenga permiso de uso; el riesgo de suplantacion de voz es inherente a la clonacion zero-shot.
-- El modelo puede producir artefactos sonoros pese a las correcciones de tiempo de ejecucion; no se garantiza una calidad uniforme.
-- Los ajustes y el diccionario de pronunciacion se guardan en el navegador y dependen del origen y del puerto local, por lo que cambiar de puerto puede hacer que se pierdan las preferencias guardadas.
-- El paquete no ha sido entrenado por el autor de la distribucion; los pesos son los del modelo base adaptado, sin modificaciones declaradas.
-- No se han publicado benchmarks, por lo que no es posible estimar su calidad objetiva frente a otras alternativas.
+- Licencia mixta: la licencia es "other" con nombre mixed-component-licenses y un archivo LICENSING.md aparte. Es imprescindible revisar ese documento antes de cualquier uso comercial, ya que los componentes empaquetados pueden tener condiciones distintas.
+- Solo persa: el modelo esta orientado al persa (fa); no se documenta soporte de otros idiomas de sintesis.
+- Solo Windows x64 con GPU NVIDIA: no hay soporte para CPU, AMD ni macOS en este paquete.
+- Requisito de VRAM elevado para ser un modelo TTS: minimo 7 GiB libres y 12 GB recomendados, lo que excluye muchas GPU de consumo de gama media.
+- Calidad dependiente de la entrada: el autor advierte que la calidad del resultado depende del texto y de la grabacion de referencia; no se ofrecen garantias ni metricas objetivas.
+- Riesgo de audio no deseado: aunque se aplican correcciones de runtime y validacion de tokens y salida, la model card no afirma que el problema este eliminado.
+- Uso de voces de referencia: solo deben cargarse audios para los que se tenga permiso de uso; la responsabilidad recae en el usuario.
+- Persistencia de configuracion en el navegador: los ajustes y el diccionario de pronunciacion se guardan en el navegador; cambiar el puerto o el origen puede hacer que se pierda el acceso a esa configuracion.
+- Proyecto sin traccion publica: 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validacion comunitaria.
+- No es un modelo nuevo: no debe citarse como un entrenamiento o fine-tuning original; los pesos son los del modelo base.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/mehdilindows/Chatterbox-Persian-Expressive-Desktop
-- Descarga del paquete 1.0.1 para Windows x64: https://huggingface.co/mehdilindows/Chatterbox-Persian-Expressive-Desktop/resolve/main/ChatterboxPersianDesktop-1.0.1-Windows-x64.zip?download=true
+- Descarga del paquete portable 1.0.1 (Windows x64): https://huggingface.co/mehdilindows/Chatterbox-Persian-Expressive-Desktop/resolve/main/ChatterboxPersianDesktop-1.0.1-Windows-x64.zip?download=true
 - Documento de licencias: https://huggingface.co/mehdilindows/Chatterbox-Persian-Expressive-Desktop/blob/main/LICENSING.md
-- Modelo base de la adaptacion persa: https://huggingface.co/ramin-mahmoodi/Chatterbox-Persian-Expressive
+- Modelo base: https://huggingface.co/ramin-mahmoodi/Chatterbox-Persian-Expressive
+- Muestra de audio 1: https://huggingface.co/mehdilindows/Chatterbox-Persian-Expressive-Desktop/resolve/main/sample-01.wav?download=true
+- Muestra de audio 2: https://huggingface.co/mehdilindows/Chatterbox-Persian-Expressive-Desktop/resolve/main/sample-02.wav?download=true

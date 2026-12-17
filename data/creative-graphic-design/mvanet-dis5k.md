@@ -2,95 +2,96 @@
 
 ## Resumen
 
-MVANet (Multi-view Aggregation Network) es una red neuronal para segmentación dicotómica de imágenes (DIS, *dichotomous image segmentation*), una tarea que consiste en separar con precisión de píxel el sujeto en primer plano del fondo en imágenes de alta resolución. El modelo original fue desarrollado por Qian Yu, Xiaoqi Zhao, Youwei Pang, Lihe Zhang y Huchuan Lu, y se presentó en CVPR 2024 con el artículo "Multi-view Aggregation Network for Dichotomous Image Segmentation". Esta ficha corresponde a un port del checkpoint `Model_80.pth` a la librería `transformers`, publicado por el usuario creative-graphic-design.
+MVANet (Multi-View Aggregation Network) es un modelo de segmentación de primer plano (saliency detection / dichotomous image segmentation) que predice máscaras binarias de alta resolución a partir de imágenes RGB. Fue desarrollado por Qian Yu, Xiaoqi Zhao, Youwei Pang, Lihe Zhang y Huchuan Lu, y presentado en CVPR 2024 bajo el título "Multi-view Aggregation Network for Dichotomous Image Segmentation" (arXiv:2404.07445). Esta ficha corresponde a la publicación en Hugging Face de `creative-graphic-design/mvanet-dis5k`, un checkpoint convertido a `transformers` a partir de los pesos `Model_80.pth` entrenados sobre el conjunto DIS5K.
 
-El modelo combina vistas lejanas y cercanas de la imagen en un único encoder-decoder para predecir una máscara binaria de primer plano. Por defecto redimensiona la entrada a 1024 × 1024 y aplica test-time augmentation con volteo horizontal y tres escalas, promediando los logits antes de la sigmoide. El resultado se devuelve a las dimensiones originales de la imagen de entrada.
+La arquitectura combina vistas de la imagen a distancia y en primer plano dentro de un único encoder-decoder, lo que permite capturar simultáneamente el contexto global y los detalles finos del contorno del objeto. La inferencia redimensiona por defecto a 1024 × 1024, aplica test-time augmentation con flip horizontal y tres escalas, promedia los logits, aplica sigmoide y devuelve la máscara con las dimensiones originales de la entrada. El tamaño del repositorio es de 0,4 GB y la licencia declarada en el Hub es MIT.
 
-Es relevante para flujos de edición de imagen y diseño gráfico donde se necesita aislar el sujeto de una fotografía sin depender de modelos generativos pesados. El repositorio ocupa 0,4 GB y la licencia declarada en el Hub es MIT, aunque la model card advierte que los pesos originales `Model_80.pth` no tienen licencia explícita.
+Es relevante porque cubre una tarea específica de segmentación de alta precisión orientada a flujos de edición de imagen y diseño gráfico, con una implementación lista para usar en `transformers` (modelo, procesador de imagen y pipeline de segmentación), a diferencia de los repositorios de investigación que solo distribuyen pesos sin integración con el ecosistema.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MVANet (Multi-view Aggregation Network), encoder-decoder para segmentación |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no aplica (NLP); etiqueta de idioma `en` en el Hub |
-| Licencia | MIT (código original); licencia de los pesos `Model_80.pth` no declarada |
-| Formato de pesos | safetensors (vía `transformers`) |
+| Arquitectura | MVANet (Multi-View Aggregation Network), encoder-decoder con agregación de vistas distante y cercana |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión); tamaño de entrada por defecto 1024 × 1024, configurable con `MVANetConfig.input_size` (mínimo 128, divisible por 32) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no aplica (NLP no aplicable); etiqueta de idioma del repositorio: en |
+| Licencia | MIT (código fuente upstream); la licencia de los pesos originales `Model_80.pth` no está declarada por los autores |
+| Formato de pesos | safetensors (librería `transformers`) |
 
 ## Arquitectura y entrenamiento
 
-MVANet es una red de segmentación con arquitectura encoder-decoder que agrega información de dos vistas de la misma imagen: una vista lejana (imagen completa) y una vista cercana (recortes o regiones ampliadas). Según la model card, la inferencia por defecto redimensiona a 1024 × 1024, aplica volteo horizontal y tres escalas como test-time augmentation, promedia los logits, aplica sigmoide y devuelve la máscara a las dimensiones de entrada. El parámetro `MVANetConfig.input_size` permite fijar otro tamaño cuadrado, siempre que sea al menos 128 y divisible por 32.
+MVANet es una red de segmentación binaria de primer plano que combina dos vistas de la misma imagen —una distante, de menor resolución, y otra cercana, de mayor detalle— en un único encoder-decoder. Esta agregación multi-vista permite conservar tanto la información semántica global como los bordes finos, algo crítico en segmentación dicotómica de alta resolución. La salida es una máscara binaria de primer plano con las dimensiones originales de la imagen de entrada.
 
-El entrenamiento original se realizó sobre el dataset DIS5K, que incluye los subconjuntos de test DIS-TE1 a DIS-TE4 y DIS-VD. La model card no identifica qué subconjunto concreto de entrenamiento se usó para `Model_80.pth`. Este paquete no entrena el modelo: solo convierte los pesos publicados por los autores a un formato compatible con `transformers`, con un modelo, un image processor y un pipeline de segmentación.
+El checkpoint publicado deriva de `Model_80.pth`, liberado por los autores originales y entrenado sobre el conjunto DIS5K. La model card indica que el repositorio fuente reporta entrenamiento y evaluación sobre DIS5K, incluyendo los subconjuntos DIS-TE1 a DIS-TE4 y DIS-VD, pero **no identifica qué subconjunto concreto se usó para este checkpoint**. El paquete de `transformers` realiza la conversión de pesos y no entrena el modelo. No se dispone de información sobre el número de tokens, composición del dataset ni si hubo etapas de refinamiento posteriores.
 
 ## Capacidades
 
-- Segmentación de primer plano: genera una máscara binaria dicotómica a partir de una imagen RGB.
-- Procesamiento de imágenes de alta resolución: admite entradas de gran tamaño (se cita una fotografía de 4160 × 3120 en la evaluación de paridad) redimensionando internamente a 1024 × 1024.
-- Test-time augmentation integrado: volteo horizontal y tres escalas con promedio de logits.
-- Salida a resolución original: la máscara se devuelve con las dimensiones de la imagen de entrada.
-- Configuración flexible del tamaño de entrada mediante `MVANetConfig.input_size` (múltiplo de 32, mínimo 128).
-- Integración con `transformers`: clases `MVANetModel`, `MVANetImageProcessor` y `MVANetPipeline`.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües; es un modelo puramente visual.
+- Segmentación binaria de primer plano (foreground mask) a partir de imágenes RGB.
+- Predicción de máscaras a la resolución original de la imagen de entrada (por ejemplo, 517 × 381 o 4160 × 3120).
+- Test-time augmentation integrada: flip horizontal y tres escalas, con promedio de logits y sigmoide final.
+- Tamaño de entrada configurable mediante `MVANetConfig.input_size` (cuadrado, ≥ 128 y divisible por 32).
+- Integración con `transformers`: `MVANetModel`, `MVANetImageProcessor` y `MVANetPipeline`.
+- No realiza clasificación de categorías de objeto, comprensión semántica de la imagen ni generación de texto.
+- No dispone de tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (NLP no aplicable).
 
 ## Casos de uso
 
-- Aislamiento de sujeto para edición fotográfica: el modelo genera una máscara de primer plano que se puede usar como canal alfa para recortar un producto o una persona antes de componerla en un diseño.
-- Composición gráfica automatizada: en flujos de diseño generativo, la máscara permite colocar el sujeto sobre fondos nuevos sin intervención manual, aprovechando la salida a resolución original.
-- Preprocesado para pipelines de segmentación semántica: la máscara dicotómica sirve como paso previo para modelos que sí clasifican categorías de objeto.
-- Extracción de recortes para catálogos de e-commerce: se puede procesar lotes de fotografías de producto para obtener fondos transparentes de forma consistente.
-- Herramientas de edición tipo "quitar fondo": integrable en una aplicación de escritorio o web que ofrezca sustitución de fondo en un clic.
-- Investigación en segmentación dicotómica: sirve como referencia reproducible del checkpoint `Model_80.pth` en formato `transformers` para comparar con otras implementaciones.
-- Generación de datasets de máscaras: útil para etiquetar automáticamente imágenes de un dominio concreto antes de una revisión humana.
+- **Edición de imagen y diseño gráfico**: aislar el sujeto principal de una fotografía para recomponerlo sobre un fondo nuevo. La máscara de alta resolución a tamaño original permite recortes con bordes finos sin perder resolución.
+- **Automatización de recorte en pipelines de diseño**: integrar `MVANetPipeline` en un flujo que procesa lotes de imágenes y genera máscaras para composición posterior, aprovechando la API de `transformers`.
+- **Preprocesado para modelos generativos**: usar la máscara como condicionamiento de inpainting o composición, delimitando qué región conservar y qué región regenerar.
+- **Catálogos de producto**: segmentar automáticamente el producto sobre fondo neutro antes de aplicar plantillas de marketing, reduciendo el trabajo manual de recorte.
+- **Procesado de imágenes de alta resolución**: el modelo devuelve máscaras a las dimensiones originales (se ha probado con una fotografía de 4160 × 3120), lo que lo hace apto para material fotográfico de gran tamaño.
+- **Investigación en segmentación dicotómica**: servir como línea base reproducible para comparar métodos sobre DIS5K, con verificación de paridad de máscaras frente a la implementación del vendedor.
+- **Verificación de paridad en integraciones**: la model card documenta pruebas de paridad de máscara (error máximo y acuerdo binario) sobre entradas sintéticas y una fotografía natural, útil para validar conversiones de pesos.
 
 ## Benchmarks y rendimiento
 
-La model card declara un único resultado en el `model-index`, que no es una métrica de calidad de segmentación sino una comprobación de paridad con el proveedor:
+Los únicos datos declarados en el `model-index` de la model card son de verificación de paridad, no métricas de calidad sobre el dataset:
 
-| Tarea | Dataset | Métrica | Valor | Verificado |
-|---|---|---|---|---|
-| Detección de saliencia | DIS5K (MVANet fixed-image fixture, split test) | Mask parity (maximum error and binary agreement) | not-verified | No |
+| Tarea | Dataset | Split | Metrica | Valor | Verificado |
+|---|---|---|---|---|---|
+| Saliency detection | DIS5K (MVANet fixed-image fixture) | test | Mask parity (maximum error and binary agreement), tipo `vendor-parity` | tolerance-verified | false |
 
-La evaluación de paridad se realizó sobre tres entradas: una imagen sintética determinista de 1024 × 1024, una imagen sintética determinista de 517 × 381 y una fotografía natural de bosque de 4160 × 3120 de Wikimedia Commons (CC0 1.0). La model card indica explícitamente que no se reclaman métricas a nivel de dataset. No se han publicado resultados de benchmarks de calidad (IoU, F-measure, MAE) en la información disponible.
+La model card indica explícitamente que **no se reclaman métricas a nivel de dataset**. Las entradas de paridad son una imagen sintética 1024 × 1024, una imagen sintética 517 × 381 y una fotografía natural de bosque de 4160 × 3120 procedente de Wikimedia Commons (CC0 1.0). No se han publicado resultados de benchmarks estándar (por ejemplo, métricas de DIS5K como HCE, F-measure o MAE) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la información proporcionada; el repositorio pesa 0,4 GB, lo que sugiere que los pesos caben holgadamente en GPUs de consumo, pero no se confirma el pico de memoria en inferencia a 1024 × 1024.
-- GPU recomendadas: no disponible. El código de ejemplo usa `.to("cuda")` sin especificar modelo de GPU.
-- GPU de consumo: probablemente viable en tarjetas con suficiente VRAM para una entrada de 1024 × 1024, pero el dato no está confirmado.
-- Opciones de despliegue: `transformers` con `MVANetModel`, `MVANetImageProcessor` y `MVANetPipeline`; el paquete se instala desde el repositorio `design-generators` (extra `mvanet`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles.
+- **VRAM estimada**: no disponible de forma explícita. El repositorio ocupa 0,4 GB, lo que da una cota inferior del peso de los parámetros; la inferencia a 1024 × 1024 con test-time augmentation (flip y tres escalas) incrementa el consumo de memoria respecto a una pasada simple.
+- **GPU recomendadas**: no disponible en la información proporcionada. La model card muestra inferencia en `cuda` sin especificar modelo de GPU.
+- **Consumer GPU**: no confirmado; por el tamaño del repositorio (0,4 GB) es plausible que quepa en GPUs de consumo, pero no hay datos verificados en la información disponible.
+- **Opciones de despliegue**: `transformers` con `MVANetModel`, `MVANetImageProcessor` y `MVANetPipeline`; instalación vía `pip` desde el repositorio `creative-graphic-design/design-generators` o con `uv sync --package mvanet`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de visión de segmentación).
+- **Latencia y throughput**: no disponible.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos de modelos comparables en la información disponible. Como referencia cualitativa, MVANet pertenece a la familia de modelos de segmentación dicotómica evaluados sobre DIS5K, pero esta ficha no dispone de cifras de otros modelos para establecer una comparación rigurosa de parámetros, contexto o rendimiento.
+No se han publicado en la información disponible datos comparativos con otros modelos de segmentación dicotómica (por ejemplo, variantes de IS-Net, BiRefNet o U2-Net). La model card no incluye tabla comparativa ni referencias a alternativas.
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MVANet (este port) | no disponible | no aplica | paridad no verificada | MIT (código) / pesos sin licencia declarada | Hugging Face |
+| MVANet (este) | no disponible | 1024 × 1024 configurable | solo paridad de máscara verificada | MIT (código); pesos originales sin licencia declarada | Hugging Face + repo GitHub |
 | Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No identifica categorías de objeto ni comprende la semántica de la imagen; solo produce una máscara binaria de primer plano.
-- No garantiza máscaras precisas en todos los dominios; el rendimiento fuera del dominio de imágenes reportado es desconocido.
-- La model card no identifica el subconjunto de entrenamiento usado para `Model_80.pth`, lo que dificulta reproducir el protocolo de evaluación.
-- La licencia de los pesos originales `Model_80.pth` no está declarada por los autores; la licencia MIT del Hub aplica al código, no necesariamente a los pesos.
-- La paridad con el checkpoint original está marcada como `not-verified`; conviene validar las máscaras en el dominio de producción antes de usarlas.
-- Riesgo de sesgos: no documentado en la información disponible; al entrenarse sobre DIS5K, puede heredar los sesgos de composición de ese dataset.
-- No hay métricas de calidad publicadas (IoU, MAE) en esta ficha; no se deben asumir resultados de segmentación a partir del `model-index`.
-- El pipeline requiere convertir los pesos manualmente siguiendo `REPRODUCING.md`; no es un `from_pretrained` directo desde el Hub en el momento de la publicación.
+- **Licencia de los pesos**: el código upstream es MIT, pero la model card advierte de que la licencia de `Model_80.pth` no está declarada por los autores. Conviene revisar el uso comercial de los pesos antes de desplegar en producción.
+- **Subconjunto de entrenamiento desconocido**: la model card no identifica qué subconjunto de DIS5K se usó para este checkpoint (DIS-TE1 a DIS-TE4 o DIS-VD), lo que dificulta interpretar su rendimiento real.
+- **Rendimiento fuera de dominio desconocido**: no hay evaluación más allá de las pruebas de paridad; el comportamiento sobre dominios distintos al de DIS5K no está caracterizado.
+- **Sin métricas de calidad**: no se reclaman métricas a nivel de dataset; la única verificación es de paridad de máscara con tolerancia, marcada como no verificada (`verified: false`).
+- **Sin comprensión semántica**: el modelo no identifica categorías de objeto ni entiende la imagen; solo predice una máscara de primer plano.
+- **Riesgo de máscaras imprecisas**: la model card recomienda revisar las máscaras sobre el dominio de imagen previsto antes de usarlas en un flujo de producción.
+- **Sesgos**: no se documentan sesgos específicos, pero al estar entrenado sobre DIS5K su comportamiento puede degradarse en tipos de imagen no representados en ese dataset.
+- **Idioma**: no aplica (modelo de visión); la etiqueta `en` del repositorio no implica capacidades lingüísticas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/creative-graphic-design/mvanet-dis5k
-- Repositorio MVANet: https://github.com/qianyu-dlut/MVANet
-- Artículo (arXiv 2404.07445): https://arxiv.org/abs/2404.07445
+- Modelo en Hugging Face: https://huggingface.co/creative-graphic-design/mvanet-dis5k
+- Paper (arXiv:2404.07445): https://arxiv.org/abs/2404.07445
+- Repositorio original MVANet: https://github.com/qianyu-dlut/MVANet
 - Pesos originales `Model_80.pth`: https://drive.google.com/file/d/1_gabQXOF03MfXnf3EWDK1d_8wKiOemOv/view?usp=sharing
-- Instrucciones de reproducción: https://github.com/creative-graphic-design/design-generators/blob/main/models/mvanet/REPRODUCING.md
-- Repositorio de conversión: https://github.com/creative-graphic-design/design-generators
-- Imagen de evaluación (Wikimedia Commons, CC0): https://commons.wikimedia.org/wiki/File:Image_of_a_forest.jpg
+- Instrucciones de reproducción y conversión: https://github.com/creative-graphic-design/design-generators/blob/main/models/mvanet/REPRODUCING.md
+- Repositorio de integración `design-generators`: https://github.com/creative-graphic-design/design-generators
+- Documentación de `transformers`: https://huggingface.co/docs/transformers/index
+- Imagen de prueba (Wikimedia Commons, CC0): https://commons.wikimedia.org/wiki/File:Image_of_a_forest.jpg

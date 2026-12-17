@@ -5,7 +5,7 @@
   "author": "Tsotchke-Corporation",
   "url": "https://huggingface.co/Tsotchke-Corporation/Selenite-Qwen4-35B-A3B-Abliterated-Facet",
   "created_at": "2026-12-15T22:57:02.000Z",
-  "updated_at": "2026-12-15T23:03:07.000Z",
+  "updated_at": "2026-12-17T01:09:52.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -17,7 +17,6 @@
   ],
   "tags": [
     "transformers",
-    "safetensors",
     "qwen4_moe",
     "image-text-to-text",
     "selenite",
@@ -66,13 +65,12 @@
   "trending_score": 0,
   "parameters": 11314599747,
   "parameters_human": "11.31B",
-  "storage_bytes": 55278045346,
-  "storage_human": "55.3 GB",
+  "storage_bytes": 107150839299,
+  "storage_human": "107.2 GB",
   "context_length": null,
   "base_model": "Tsotchke-Corporation/Selenite-Qwen4-35B-A3B-Abliterated-Clear",
   "formats": [
-    "mlx",
-    "safetensors"
+    "mlx"
   ],
   "is_conversational": true,
   "gated": false,

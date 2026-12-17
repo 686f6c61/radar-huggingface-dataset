@@ -2,50 +2,51 @@
 
 ## Resumen
 
-Shibasuke · SmolLM3-3B Short-Reasoner (V1) es un adaptador LoRA PEFT publicado por el equipo de Tsuin AI bajo el identificador `debisoft/shibasuke-smollm3-3B-short-reasoner-V1`. Se construye sobre el modelo base `HuggingFaceTB/SmolLM3-3B` y constituye el adaptador por defecto de "AI Twin" que se distribuye con el proyecto de código abierto Tsuin "Shibasuke" Cognitive AI Twin. El concepto de AI Twin busca capturar el proceso de pensamiento de un desarrollador (el razonamiento detrás de su código y sus decisiones) para que ese conocimiento sobreviva a la rotación de personal.
+Shibasuke · SmolLM3-3B Short-Reasoner (V1) es un adaptador LoRA de PEFT publicado por debisoft sobre el modelo base HuggingFaceTB/SmolLM3-3B. Forma parte del proyecto de codigo abierto Tsuin "Shibasuke" Cognitive AI Twin, una iniciativa que busca capturar el proceso de razonamiento de un desarrollador de software para que su conocimiento sobreviva a la rotacion de personal. El adaptador se distribuye como punto de partida ("seed") que cada usuario bifurca y personaliza mediante el bucle de retroalimentacion de su propio gemelo digital.
 
-Tecnicamente no es un modelo completo, sino un adaptador LoRA de rango 32 y alpha 64 aplicado únicamente a las capas 12 a 15 del transformer de SmolLM3-3B. Su comportamiento distintivo es el de un "short-reasoner" adaptativo al contexto: en turnos de llamada a herramienta emite etiquetas think vacías junto con el envelope de la herramienta, mientras que en turnos en prosa responde de forma concisa. Además incorpora una frontera de honestidad: cuando se le pregunta algo que no ha aprendido de su desarrollador, difiere la respuesta en lugar de fabricarla.
+Tecnicamente es un "short-reasoner" adaptativo al contexto: en turnos de llamada a herramienta emite un bloque think vacio y el envelope de la herramienta; en turnos de prosa responde de forma concisa. Su rasgo diferencial es que aplaza la respuesta en lugar de fabricar contenido: cuando se le pregunta algo que no ha aprendido de su desarrollador, lo declara explicitamente en vez de inventar. El adaptador viene sembrado con conocimiento general sobre el proyecto Tsuin AI y se entrena con LoRA de rango 32 sobre las capas 12-15 del modelo base.
 
-Es relevante ahora porque ejemplifica un patrón emergente de personalización de LLM pequeños para uso individual, con un recetario de entrenamiento continuo (SFT, DPO y GRPO escalonado con referencia KL) sobre un corpus semilla reducido de unas 226 filas. El adaptador se distribuye como punto de partida que cada usuario bifurca y personaliza mediante el bucle de feedback de su propio twin.
+El modelo es relevante para quienes exploran la personalizacion ligera de LLM de 3B parametros con recetas de aprendizaje continuo (SFT, DPO y GRPO) y para proyectos de "gemelos digitales" de desarrolladores que necesitan un comportamiento honesto ante el desconocimiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer SmolLM3-3B; rango 32, alpha 64, aplicado a capas 12-15 |
-| Parametros totales | No disponible (adaptador LoRA; el modelo base SmolLM3-3B tiene 3B) |
+| Arquitectura | LoRA (PEFT) sobre transformer SmolLM3-3B |
+| Parametros totales | No disponible (adaptador LoRA; el base SmolLM3-3B tiene 3B) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base) |
-| Tipos de cuantizacion | No disponible (el adaptador se publica en safetensors; la cuantizacion depende del despliegue del modelo base) |
-| Idiomas soportados | No disponible |
-| Licencia | BSD-4-Clause (modelo base SmolLM3-3B bajo Apache-2.0) |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); libreria peft |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada del base SmolLM3-3B) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponibles |
+| Licencia | BSD-4-Clause (adaptador); base Apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se monta sobre SmolLM3-3B, un transformer de 3B parametros, mediante PEFT LoRA con rango 32 y alpha 64, aplicado exclusivamente a las capas 12 a 15. No se modifica la arquitectura del modelo base ni se publican pesos completos: el repositorio contiene unicamente el adaptador, con formato safetensors y libreria `peft`.
+El adaptador se aplica sobre SmolLM3-3B, un transformer decoder-only de 3.000 millones de parametros. El LoRA tiene rango 32 y alfa 64, y se aplica a las capas 12-15 del modelo base. El pipeline de entrenamiento es de aprendizaje continuo en tres fases: primero SFT supervisado, despues DPO con una instantanea de estilo como referencia, y finalmente GRPO escalonado para llamadas a herramienta con una referencia KL que combina base y estilo. El corpus semilla tiene aproximadamente 226 filas de conocimiento y restriccion, e incluye ejemplos positivos de aplazamiento ("defer-positive") que instalan el limite de honestidad.
 
-El recetario de entrenamiento es de aprendizaje continuo en varias fases: primero supervised fine-tuning (SFT), despues DPO con un "style snapshot" como referencia de estilo, y finalmente GRPO escalonado para llamadas a herramienta con una referencia KL basada en base+style. El corpus semilla contiene aproximadamente 226 filas de conocimiento y restraint, incluyendo ejemplos "defer-positive" que instalan la frontera de honestidad. El adaptador se inicializa con conocimiento general sobre el proyecto Tsuin AI (fundadores, licencia, requisitos de hardware, plan Solo autoalojado gratuito y procedencia del proyecto); todo lo demas debe ensenarse mediante el bucle de feedback de Shibasuke.
+La innovacion principal es el comportamiento de "aplazamiento honesto": el adaptador aprende a decir "no tengo suficiente informacion tuya sobre esto todavia" cuando la pregunta cae fuera de lo aprendido, y esa frontera generaliza a preguntas no vistas durante el entrenamiento. Ademas, el modelo alterna entre modo razonamiento corto (bloque think vacio en turnos de herramienta) y modo prosa conciso segun el tipo de turno.
 
 ## Capacidades
 
-- Generacion de texto en prosa con voz concisa ("short-reasoner").
-- Emision de envelope de llamada a herramienta con etiquetas think vacias en turnos de tool-call.
-- Razonamiento breve adaptado al contexto del turno.
-- Defiere respuestas cuando no dispone de conocimiento aprendido del desarrollador, en lugar de fabricar.
-- Conocimiento semilla sobre el proyecto Tsuin AI (fundadores, licencia, requisitos de hardware, plan Solo).
-- Personalizacion posterior mediante el bucle de feedback del twin.
-- Hereda las capacidades del modelo base SmolLM3-3B (no detalladas en la informacion proporcionada).
+- Generacion de texto en prosa concisa para turnos conversacionales.
+- Razonamiento corto adaptativo al contexto: bloque think vacio en turnos de llamada a herramienta.
+- Soporte de tool calling mediante envelope de herramienta y formato de turno `tool`.
+- Comportamiento de aplazamiento ante desconocimiento (honesty boundary), en lugar de alucinar.
+- Conocimiento sembrado sobre el proyecto Tsuin AI: fundadores, licencia open source, requisitos de hardware, plan Solo autoalojado y procedencia del proyecto.
+- Capacidad de personalizacion mediante el bucle de Personal-Feedback del gemelo digital.
+- Capacidades multilingues: no disponibles (heredadas del base, no documentadas en la informacion proporcionada).
+- Capacidades de vision o audio: no disponibles.
 
 ## Casos de uso
 
-- Captura de conocimiento de desarrollador: el adaptador actua como semilla de un AI Twin que registra el razonamiento detras del codigo y las decisiones de un ingeniero, de modo que ese contexto sobreviva a la rotacion de personal. Es adecuado porque su comportamiento de deferral evita inventar contexto personal que no ha aprendido.
-- Onboarding de nuevos miembros del equipo: un twin personalizado con el adaptador puede responder preguntas sobre el proyecto Tsuin AI (fundadores, licencia, plan Solo) sin necesidad de consultar documentacion externa, gracias al conocimiento semilla incluido.
-- Asistente interno con llamada a herramientas: en turnos de tool-call emite el envelope correspondiente con etiquetas think vacias, lo que permite integrarlo en pipelines que orquestan herramientas sin coste de razonamiento innecesario.
-- Despliegue autoalojado en el plan Solo: al ser un adaptador LoRA sobre un modelo de 3B, puede ejecutarse en hardware modesto dentro del plan gratuito autoalojado del proyecto, reduciendo costes frente a modelos mayores.
-- Base para personalizacion por desarrollador: sirve como punto de partida que cada usuario bifurca y afina con su propio corpus mediante el bucle de feedback, instalando progresivamente conocimiento episodico y de estilo.
-- Respuestas concisas en interfaces conversacionales: su modo prosa breve encaja en asistentes donde se prioriza la concision sobre la exhaustividad, como resumenes de decisiones tecnicas o respuestas rapidas en un IDE.
-- Evaluacion de fronteras de honestidad: util como banco de pruebas para estudiar el comportamiento de deferral en modelos pequenos, ya que la model card documenta que la honestidad generaliza a preguntas no vistas en entrenamiento.
+- Gemelo digital de desarrollador: el adaptador actua como semilla que cada ingeniero bifurca y entrena con su propio feedback, capturando decisiones de codigo y razonamiento para que el conocimiento permanezca tras una baja.
+- Asistente interno de preguntas sobre un proyecto: responde con fiabilidad a preguntas factuales sobre Tsuin AI (fundadores, licencia, requisitos) gracias al conocimiento sembrado.
+- Chatbot con frontera de honestidad: en atencion interna o soporte, el modelo declina preguntas fuera de su dominio en lugar de inventar respuestas, reduciendo el riesgo de alucinacion en produccion.
+- Agente de llamadas a herramienta: en turnos con tool calling emite el envelope de herramienta con bloque think vacio, adecuado para pipelines automatizados que requieren respuestas deterministas.
+- Base para investigacion en aprendizaje continuo: sirve como referencia reproducible de una receta SFT + DPO + GRPO sobre un modelo de 3B con LoRA de rango 32.
+- Prototipado de asistentes personales autoalojados: al ser un adaptador ligero sobre un base de 3B, se puede desplegar en hardware modesto para experimentar con personalizacion por usuario.
+- Evaluacion de tecnicas de restriccion (restraint) en LLM: el corpus de 226 filas con ejemplos defer-positive es util para estudiar como instalar limites de honestidad en modelos pequenos.
 
 ## Benchmarks y rendimiento
 
@@ -53,30 +54,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; al ser un adaptador LoRA sobre un modelo de 3B, la VRAM depende del modelo base y de su cuantizacion, no del adaptador.
-- GPU recomendadas: no disponibles en la informacion proporcionada.
-- Cabe en GPU de consumo: no confirmado en la informacion proporcionada; depende de la cuantizacion del modelo base SmolLM3-3B.
-- Opciones de despliegue: la model card muestra uso con `transformers` + `peft` (`PeftModel.from_pretrained`), `torch.bfloat16` y `device_map="auto"`. No se documentan otras opciones (vLLM, llama.cpp, Ollama, TGI) en la informacion disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita; al tratarse de un adaptador LoRA sobre SmolLM3-3B, los requisitos son los del modelo base en bfloat16 (aproximadamente 6-7 GB de VRAM para los pesos de 3B, sin contar overhead de activaciones ni cache KV).
+- GPU recomendadas: no disponibles en la informacion proporcionada; por tamano del base, cabria en GPUs consumer de gama alta (por ejemplo RTX 4090) y en A100/H100 para despliegue con mayor concurrencia.
+- Cabe en consumer GPU: previsiblemente si, al ser un base de 3B, aunque no se documenta en la informacion proporcionada.
+- Opciones de despliegue: el ejemplo de la model card usa `transformers` con `AutoModelForCausalLM`, `PeftModel` y `device_map="auto"`. No se documentan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (adaptadores LoRA de AI Twin sobre SmolLM3-3B) ni datos de rendimiento que permitan una comparacion rigurosa.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| debisoft/shibasuke-smollm3-3B-short-reasoner-V1 | Adaptador LoRA sobre 3B | No disponible | BSD-4-Clause | safetensors (PEFT) | Short-reasoner con aplazamiento honesto; semilla de gemelo digital |
+| HuggingFaceTB/SmolLM3-3B | 3B | No disponible en la informacion proporcionada | Apache-2.0 | safetensors | Modelo base sobre el que se aplica el adaptador |
+| Alternativas de 3B comparables | No disponible | No disponible | No disponible | No disponible | No se proporcionan datos de otros modelos en la informacion disponible |
 
 ## Limitaciones y advertencias
 
-- Es una semilla, no un twin personalizado terminado: requiere afinado por desarrollador tras el despliegue mediante el bucle de feedback.
-- El deferral es intencionado: por defecto rechazara preguntas personales o episodicas que no pueda conocer; esto es comportamiento correcto, no un fallo.
-- Residuales conocidos: un numero reducido de casos limite de recall composicional multi-entidad y ocasional sobre-generacion leve sobre una respuesta por lo demas correcta.
-- Las preguntas factuales directas sobre el proyecto Tsuin AI son fiables segun la model card; el resto depende del entrenamiento del usuario.
+- Esta pensado como semilla, no como gemelo personalizado terminado: requiere fine-tuning por desarrollador tras el despliegue mediante el bucle de Personal-Feedback.
+- El aplazamiento es una caracteristica, no un fallo: por defecto declinara preguntas personales o episodicas que no pueda conocer.
+- Residuales conocidos (menores): algunos casos limite de recuperacion composicional multi-entidad y sobre-generacion leve ocasional sobre una respuesta por lo demas correcta. Las preguntas factuales directas sobre el proyecto son fiables.
 - Hereda las capacidades y limitaciones del modelo base SmolLM3-3B.
-- Licencia BSD-4-Clause para el adaptador; el modelo base SmolLM3-3B se distribuye bajo Apache-2.0, por lo que deben respetarse ambas condiciones.
-- Riesgo de alucinacion: mitigado por el comportamiento de deferral, pero no eliminado; no se documentan sesgos conocidos en la informacion disponible.
-- Idiomas soportados no especificados; no se garantiza cobertura multilingue mas alla de la del modelo base.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema de validacion practicamente inexistente.
+- Licencia BSD-4-Clause para el adaptador; el base se distribuye bajo Apache-2.0. Verificar compatibilidad para uso comercial.
+- Riesgo de alucinacion reducido por diseno en el dominio sembrado, pero no eliminado fuera de el.
+- Idiomas soportados no documentados: no asumir cobertura multilingue sin verificar con el base.
+- Contexto maximo no documentado en la informacion proporcionada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/debisoft/shibasuke-smollm3-3B-short-reasoner-V1
-- Modelo base SmolLM3-3B: https://huggingface.co/HuggingFaceTB/SmolLM3-3B
-- Repositorio del proyecto Tsuin AI: https://github.com/Tsuin-AI
+- Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM3-3B
+- Repositorio Tsuin AI: https://github.com/Tsuin-AI
+- White paper de Shibasuke: https://github.com/Tsuin-AI/shibasuke/blob/main/docs/whitepaper.md

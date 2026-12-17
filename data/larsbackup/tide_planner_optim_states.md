@@ -2,89 +2,85 @@
 
 ## Resumen
 
-TIDE_planner_optim_states es un repositorio de artefactos de entrenamiento, no un modelo con pesos para inferencia. Contiene los estados del optimizador AdamW (`optim.pt`) de 492 checkpoints pertenecientes a 188 ejecuciones de entrenamiento de las cabezas de planificacion (planner heads) del proyecto TIDE, un sistema de conduccion autonoma basado en un modelo de video. Lo publica el usuario `larsbackup` como copia de seguridad del proyecto.
+TIDE_planner_optim_states es un repositorio de artefactos de entrenamiento publicado por el usuario larsbackup dentro del proyecto TIDE, un sistema de conduccion autonoma basado en un modelo de mundo de video (Wan2.1-T2V-1.3B continuado en preentrenamiento) mas cabezas de planificacion. Este repositorio concreto no contiene pesos de inferencia, sino los estados del optimizador AdamW (`optim.pt`) de 504 checkpoints pertenecientes a 188 ejecuciones de entrenamiento de cabezas de planificador.
 
-El proyecto TIDE combina un modelo de video Wan2.1-T2V-1.3B sometido a preentrenamiento continuado con cabezas de planificacion especificas para conduccion. Este repositorio concreto solo es util para reanudar o ramificar el entrenamiento de dichas cabezas: la inferencia se realiza exclusivamente con los ficheros `heads.pt` del repositorio hermano `TIDE_planner_heads`. Los estados del optimizador no contienen pesos del modelo ni permiten generar predicciones por si solos.
+Su relevancia es puramente operativa para reproducibilidad: permite reanudar o ramificar el entrenamiento de una cabeza de planificacion desde un checkpoint intermedio, algo que no es posible solo con los pesos (`heads.pt`) del repositorio hermano `TIDE_planner_heads`. Para inferencia no se necesita este repositorio; basta con los ficheros de cabezas.
 
-El repositorio ocupa 49,5 GB y se subio el 3 de diciembre de 2026. Incluye 188 ejecuciones con nombres que reflejan configuraciones de hiperparametros y variantes experimentales (por ejemplo `ae_S1a_s85_pdm0`, `gj_spd05`, `grpo_anchor_kl10`, `ip_pre_ovo_ft`). La licencia figura como "other" y no se especifican idiomas ni pipeline.
+El repositorio ocupa 50,5 GB y se publica como snapshot final tras el cierre del proyecto (4 de diciembre de 2026), con todas las ejecuciones completadas, incluidas las de menos etiquetas (`ip_lf*`).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica (artefacto de entrenamiento: estados del optimizador AdamW de cabezas de planificacion sobre Wan2.1-T2V-1.3B) |
-| Parametros totales | No disponible (el modelo base es Wan2.1-T2V-1.3B, 1.300 millones de parametros; las cabezas de planificacion no declaran tamano) |
-| Parametros activos | No aplica |
+| Arquitectura | No disponible (artefactos de estado del optimizador; el proyecto asociado usa Wan2.1-T2V-1.3B como modelo de mundo de video) |
+| Parametros totales | No disponible (depende de la cabeza de planificador y del modelo base Wan2.1-T2V-1.3B) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (ficheros `optim.pt` en precision de entrenamiento) |
-| Idiomas soportados | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponibles |
 | Licencia | other |
-| Formato de pesos | `optim.pt` (estados del optimizador); los pesos del modelo estan en `model.safetensors` en repositorios hermanos |
+| Formato de pesos | `optim.pt` (estados AdamW en PyTorch); los pesos de inferencia estan en `heads.pt` del repositorio `TIDE_planner_heads` |
 
 ## Arquitectura y entrenamiento
 
-El contenido son estados del optimizador AdamW correspondientes a 492 checkpoints de 188 ejecuciones de entrenamiento de cabezas de planificacion. Cada checkpoint se almacena en la ruta `<run>/<step>/` y se corresponde con los ficheros `heads.pt` del repositorio `TIDE_planner_heads`, que comparte la misma estructura de directorios. El fichero `state.json` (alojado en `TIDE_planner_heads`) contiene el estado original de entrenamiento con los hiperparametros completos de cada ejecucion, y `manifest.json` incluye los bytes y el sha256 de cada fichero de pesos para verificar la integridad.
+El contenido del repositorio son estados de optimizador AdamW (`optim.pt`) generados durante el entrenamiento de 188 ejecuciones de cabezas de planificacion, con 504 checkpoints en total. Cada ejecucion aparece con un numero variable de checkpoints (entre 1 y 6 segun la lista del README). El modelo base del proyecto TIDE es Wan2.1-T2V-1.3B, un modelo de generacion de video texto-a-video de 1,3 mil millones de parametros, sometido a preentrenamiento continuado para la tarea de conduccion, sobre el que se entrenan las cabezas de planificacion.
 
-Las ejecuciones cubren varias familias de experimentos: ajuste de cabezas sobre el modelo de video (`ae_*`), variantes con funciones de recompensa o regularizacion (`gj_*`), entrenamiento con GRPO (`grpo_*`), planificacion con distintas ventanas de contexto y estrategias de pooling (`ip_*`), y experimentos conjuntos o de lectura (`joint_*`, `readout_*`, `un_*`, `xr_*`). Para reanudar o ramificar un entrenamiento con el codigo `tide`, los ficheros deben recolocarse en `runs/<run>/ckpt/<step>/`; una ramificacion se inicia con `--init_from runs/<trunk>/ckpt/<step>`, que requiere tanto `model.safetensors` como `optim.pt`.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre el uso de tecnicas de alineacion como RLHF o DPO. La nomenclatura de las ejecuciones sugiere distintos regimenes de entrenamiento (por ejemplo, prefijos `grpo_` para optimizacion de politica con recompensa, `ae_` para variantes de autoencoder o ajuste, `ip_` para planificacion interactiva, `gj_` para una familia de experimentos), pero el README no detalla los hiperparametros ni los datos; estos se encuentran en el fichero `state.json` de cada ejecucion, que reside en el repositorio `TIDE_planner_heads`.
+
+La estructura de ficheros es `<run>/<step>/<file>`, correspondiente a `runs/<run>/ckpt/<step>/` en el servidor original. Para reanudar o ramificar con el codigo `tide` es necesario tanto `model.safetensors` como `optim.pt`, y se puede iniciar una rama con `--init_from runs/<trunk>/ckpt/<step>`. El repositorio incluye un `manifest.json` con bytes y hashes SHA-256 de cada fichero de pesos para verificar integridad.
 
 ## Capacidades
 
-- No es un modelo inferible: no genera texto, codigo, imagenes ni predicciones de conduccion por si mismo.
-- Permite reanudar entrenamientos interrumpidos de cabezas de planificacion sin perder el estado del optimizador.
-- Permite ramificar un entrenamiento desde cualquier checkpoint intermedio mediante `--init_from`.
-- Conserva los hiperparametros completos de cada ejecucion en `state.json` (alojado en el repositorio hermano).
-- Incluye verificacion de integridad mediante sha256 en `manifest.json`.
-- Compatible con el codigo de entrenamiento `tide` del proyecto TIDE.
-- No soporta tool calling, agentes, vision ni ninguna capacidad de inferencia.
+- No es un modelo de inferencia: no genera texto, codigo ni imagenes por si mismo.
+- Permite reanudar el entrenamiento de cabezas de planificador desde cualquiera de los 504 checkpoints almacenados.
+- Permite ramificar entrenamientos (`--init_from`) conservando el estado completo del optimizador AdamW.
+- Sirve como archivo de reproducibilidad de 188 ejecuciones de experimentos del proyecto TIDE.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues por si mismo.
+- No incluye modo de pensamiento, vision ni audio como capacidades propias.
 
 ## Casos de uso
 
-- Reanudacion de entrenamiento tras un fallo: si una ejecucion de cabezas de planificacion se interrumpio, descargar el `optim.pt` del ultimo checkpoint y colocarlo en `runs/<run>/ckpt/<step>/` permite continuar el entrenamiento con el estado de AdamW intacto, evitando el coste de recalcular momentos.
-- Ramificacion de experimentos: iniciar una nueva variante desde un checkpoint intermedio con `--init_from`, util para explorar hiperparametros alternativos (por ejemplo, tasas de aprendizaje o coeficientes KL) sin repetir el preentrenamiento.
-- Reproducibilidad de resultados: los estados del optimizador junto con los hiperparametros de `state.json` permiten reproducir exactamente las condiciones de una ejecucion publicada.
-- Auditoria de experimentos: comparar los estados del optimizador entre ejecuciones de la misma familia (por ejemplo `gj_spd05` frente a `gj_spd10`) para analizar la dinamica de entrenamiento.
-- Verificacion de integridad de copias de seguridad: usar `manifest.json` para comprobar que los ficheros descargados coinciden con los originales mediante sha256.
-- Migracion de infraestructura: trasladar ejecuciones a un servidor nuevo sustituyendo las rutas absolutas del `state.json` por las variables `$TIDE_BIG`, `$WS` y `$DS`.
+- Reproduccion de experimentos: un investigador puede descargar este repositorio junto con `TIDE_planner_heads` en un mismo directorio y reconstruir el estado exacto de entrenamiento de cualquiera de las 188 ejecuciones para verificar resultados publicados.
+- Reanudacion de entrenamientos interrumpidos: si un entrenamiento de cabeza de planificador se detuvo en un paso intermedio, cargar `optim.pt` y `model.safetensors` del mismo `<run>/<step>/` permite continuar sin perder el estado de los momentos de AdamW.
+- Ramificacion de experimentos: usando `--init_from runs/<trunk>/ckpt/<step>` se puede iniciar una nueva ejecucion desde un checkpoint concreto, comparando variantes de hiperparametros sin partir de cero.
+- Analisis de dinamica de entrenamiento: los estados del optimizador a lo largo de 504 checkpoints permiten estudiar la evolucion de momentos y varianzas durante el ajuste de las cabezas de planificacion.
+- Auditoria de integridad: el `manifest.json` con SHA-256 permite verificar que los ficheros descargados coinciden con los originales antes de reutilizarlos en produccion o investigacion.
+- Archivado a largo plazo del proyecto TIDE: el snapshot final agrupa todas las ejecuciones completadas, incluidas las de menos etiquetas (`ip_lf*`), como referencia historica del proyecto.
+- Comparativa de regimenes de entrenamiento: la nomenclatura de ejecuciones (familias `grpo_`, `ae_`, `ip_`, `gj_`, `un_`, `xr_`) facilita seleccionar checkpoints de distintos regimenes para estudios comparativos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. Este repositorio contiene estados de optimizador, no un modelo evaluable; los resultados, si existen, corresponderian a los repositorios hermanos del proyecto TIDE.
 
 ## Requisitos de hardware
 
-- Almacenamiento: 49,5 GB para el repositorio completo; cada checkpoint individual ocupa una fraccion proporcional al tamano de las cabezas de planificacion.
-- VRAM: no disponible; depende del modelo base Wan2.1-T2V-1.3B y del tamano de las cabezas, no declarados en esta ficha.
-- GPU recomendadas: no disponible.
-- No cabe en GPU de consumo para inferencia porque el repositorio no contiene un modelo inferible.
-- Despliegue: no aplica (no es compatible con vLLM, llama.cpp, Ollama ni TGI); se usa con el codigo de entrenamiento `tide`.
+- VRAM estimada para inferencia: no aplica; el repositorio no contiene pesos de inferencia.
+- VRAM estimada para reanudar entrenamiento: no disponible en la informacion proporcionada; depende del modelo base (Wan2.1-T2V-1.3B) y de las cabezas de planificador, y tipicamente requiere GPU de centro de datos.
+- GPU recomendadas: no disponible; para el modelo base Wan2.1-T2V-1.3B se suele requerir al menos una GPU con memoria suficiente para el modelo y los estados del optimizador, pero no se especifica en la informacion.
+- Cabe en GPU de consumo: no disponible.
+- Opciones de despliegue: no aplica para inferencia (usar `heads.pt` del repositorio `TIDE_planner_heads`). Para entrenamiento se usa el codigo `tide` del proyecto.
 - Latencia y throughput: no disponibles.
+- Almacenamiento: el repositorio ocupa 50,5 GB, por lo que se necesita espacio en disco equivalente mas el de los repositorios hermanos si se descargan conjuntamente.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| TIDE_planner_optim_states | Estados de optimizador (entrenamiento) | No disponible | No disponible | other | Hugging Face (larsbackup) |
-| TIDE_planner_heads | Cabezas de planificacion (pesos) | No disponible | No disponible | other | Hugging Face (larsbackup) |
-| TIDE_wan_pretrain | Modelos de video preentrenados (11) | Base Wan2.1-T2V-1.3B | No disponible | other | Hugging Face (larsbackup) |
-| Wan2.1-T2V-1.3B | Modelo de generacion de video texto-a-video | 1.300 millones | No disponible | no disponible | Hugging Face (Wan-AI) |
-
-No se dispone de datos de rendimiento para establecer una comparativa cuantitativa con alternativas de la misma categoria.
+No disponible. Este repositorio no es un modelo comparable a otros modelos de lenguaje o de vision; es un archivo de estados de optimizador de un proyecto de investigacion especifico. Como referencia del proyecto, el modelo base asociado es Wan2.1-T2V-1.3B (1,3 mil millones de parametros, generacion de video texto-a-video), pero no se dispone de datos comparativos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo utilizable para inferencia: sin los ficheros `heads.pt` y `model.safetensors` de los repositorios hermanos no produce ninguna salida.
-- La licencia "other" no especifica condiciones de uso comercial; es necesario consultar los terminos del proyecto TIDE y de Wan2.1 antes de cualquier uso.
-- Las ejecuciones que seguian entrenando en el momento de la subida (3 de diciembre de 2026) solo contienen los checkpoints existentes en esa fecha; pueden faltar estados posteriores.
-- El `state.json` contiene rutas absolutas del servidor original sustituidas por variables de entorno (`$TIDE_BIG`, `$WS`, `$DS`); es necesario reconfigurarlas para reanudar el entrenamiento.
-- La estructura de directorios debe respetarse (`<run>/<step>/`) y recolocarse en `runs/<run>/ckpt/<step>/` para que el codigo `tide` los encuentre.
-- No se declaran idiomas soportados ni sesgos conocidos; al no ser un modelo de lenguaje, estas categorias no aplican directamente.
-- El repositorio no incluye documentacion sobre el significado de los sufijos de cada ejecucion (`pdm0`, `rank`, `ctx4`, `safe_gate`, etc.); su interpretacion requiere consultar el codigo o la documentacion del proyecto TIDE.
+- No es un modelo utilizable para inferencia: sin `heads.pt` y `model.safetensors` del repositorio `TIDE_planner_heads`, los ficheros `optim.pt` no producen predicciones.
+- Licencia "other": no se especifican los terminos exactos; es necesario consultar la licencia del proyecto TIDE y de Wan2.1 antes de cualquier uso comercial.
+- Los estados del optimizador estan ligados a la version exacta del codigo `tide` y a la configuracion de cada ejecucion; cargarlos con otra version puede fallar o producir resultados incorrectos.
+- Los ficheros `state.json` contienen rutas absolutas del servidor original sustituidas por variables (`$TIDE_BIG`, `$WS`, `$DS`); es necesario definir esas variables o reescribir las rutas para reanudar.
+- El repositorio ocupa 50,5 GB; la descarga completa puede ser costosa y no es necesaria si solo se quiere inferencia.
+- No se dispone de informacion sobre sesgos, alucinacion o limitaciones de idioma porque no es un modelo generativo de texto.
+- Las ejecuciones con menos etiquetas (`ip_lf*`) pueden tener un rendimiento inferior en la tarea de planificacion; el README indica que estan completas, pero no aporta metricas.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/larsbackup/TIDE_planner_optim_states
-- Repositorio hermano de cabezas de planificacion: https://huggingface.co/larsbackup/TIDE_planner_heads
-- Repositorio hermano de modelos de video preentrenados: https://huggingface.co/larsbackup/TIDE_wan_pretrain
-- Repositorio hermano de snapshots adicionales: https://huggingface.co/larsbackup/TIDE_wan_snapshots_extra
-- Repositorios de estados del optimizador del modelo de video: https://huggingface.co/larsbackup/TIDE_wan_optim_states_part1, https://huggingface.co/larsbackup/TIDE_wan_optim_states_part2, https://huggingface.co/larsbackup/TIDE_wan_optim_states_part3
-- Modelo base Wan2.1-T2V-1.3B: https://huggingface.co/Wan-AI
+- Repositorio en Hugging Face: https://huggingface.co/larsbackup/TIDE_planner_optim_states
+- Repositorio de cabezas de planificador (necesario para inferencia y para `state.json`): https://huggingface.co/larsbackup/TIDE_planner_heads
+- Repositorio de modelos de video preentrenados: https://huggingface.co/larsbackup/TIDE_wan_pretrain
+- Repositorio de snapshots extra: https://huggingface.co/larsbackup/TIDE_wan_snapshots_extra
+- Repositorios de estados de optimizador del modelo de video (partes 1 a 3): https://huggingface.co/larsbackup/TIDE_wan_optim_states_part1 , https://huggingface.co/larsbackup/TIDE_wan_optim_states_part2 , https://huggingface.co/larsbackup/TIDE_wan_optim_states_part3
+- Modelo base Wan2.1-T2V-1.3B: no se proporciona enlace en la informacion disponible.

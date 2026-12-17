@@ -2,96 +2,85 @@
 
 ## Resumen
 
-Qwen2.5-7B-Instruct-V-CORE-L1-E8 es una cuantizacion experimental del modelo Qwen2.5-7B-Instruct de Alibaba, publicada por el autor independiente E. S. Markov bajo el perfil UniversalMetricMismatch. El modelo aplica una tecnica propia denominada V-CORE (L1)-Certified, que el autor describe como respaldada por 100 modulos Lean 4 sin `sorry`, junto con un metodo de micro-clipping llamado Optimus v6. El resultado declarado es una compresion de 3,56x respecto a BF16, reduciendo el peso a 4,28 GB frente a los 15,23 GB del original.
+Qwen2.5-7B-Instruct-V-CORE-L1-E8 es una version cuantizada del modelo Qwen2.5-7B-Instruct publicada por el usuario UniversalMetricMismatch (autor identificado en la model card como E. S. Markov). El modelo aplica un esquema de cuantizacion propio denominado V-CORE (L1), que el autor describe como "certificado" mediante 100 modulos Lean 4 sin pasos `sorry`, junto con una tecnica de micro-recorte llamada Optimus v6. El resultado declarado es una huella de 4,28 GB frente a los 15,23 GB en BF16 del modelo base, es decir, una compresion de 3,56x (7,12x frente a FP32).
 
-El modelo base Qwen2.5-7B-Instruct es un transformer denso de 7.000 millones de parametros con 32.000 tokens de contexto, orientado a generacion de texto, codigo y matematicas, y afinado con tecnicas de RLHF. Esta version cuantizada conserva la arquitectura y el tokenizador del original, pero reduce la precision de los pesos a un esquema mixto que el autor etiqueta como int4 y 1.58-bit. Los metadatos del Hub indican 4.045.953.304 parametros de pesos completos y un tamano de repositorio de 7,1 GB.
+Se trata, por tanto, de una variante de bajo peso orientada a reducir los requisitos de memoria del Qwen2.5-7B-Instruct original manteniendo la arquitectura transformer densa y la funcionalidad conversacional del modelo base. La relevancia de esta ficha es limitada pero informativa: el modelo tiene un uso muy bajo (88 descargas, 0 likes), no publica resultados de benchmarks y depende de codigo personalizado (`trust_remote_code=True`), por lo que debe evaluarse con cautela antes de cualquier uso en produccion.
 
-La relevancia de esta ficha es limitada y debe interpretarse con cautela: se trata de una publicacion con cero descargas y cero likes, sin resultados de benchmarks declarados (el model-index esta vacio) y con afirmaciones de rendimiento que no van acompanadas de metodologia reproducible. Es util como ejemplo de cuantizacion agresiva certificada formalmente, pero no como sustituto validado del modelo base en produccion.
+La informacion disponible procede unicamente de los metadatos del Hub y de la model card del autor; no se han encontrado articulos, papers ni repositorios adicionales en la busqueda web.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Qwen2.5-7B-Instruct), pesos cuantizados |
-| Parametros totales | 7.000 millones (modelo base); 4.045.953.304 parametros de pesos completos segun metadatos del Hub |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen2.5-7B-Instruct soporta 32.000 tokens) |
-| Tipos de cuantizacion | int4, 1.58-bit, 8-bit (etiquetas del Hub); esquema mixto V-CORE con micro-clipping Optimus v6 |
-| Idiomas soportados | ru, en (segun model card; el base soporta mas idiomas) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Arquitectura | Transformer denso (Qwen2), con codigo personalizado (`custom_code`) para la capa de cuantizacion V-CORE |
+| Parametros totales | 4.045.953.304 (pesos almacenados en el Hub); el modelo base Qwen2.5-7B-Instruct tiene aproximadamente 7,6 mil millones |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base Qwen2.5-7B-Instruct soporta hasta 128K tokens, pero la model card no lo confirma para esta variante) |
+| Tipos de cuantizacion | Int4 y 1.58-bit segun las etiquetas del Hub; el autor cita "Optimus v6 micro-clipping" y certificacion L1 |
+| Idiomas soportados | Ruso (ru) e ingles (en) declarados en la model card; el modelo base es multilingue |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen2.5-7B-Instruct: un transformer decoder-only denso con atencion por cabezas agrupadas (GQA), RoPE y normalizacion RMSNorm, entrenado por Alibaba sobre un corpus multilingue de varios billones de tokens y posteriormente afinado con instrucciones y RLHF. Esta publicacion no reentrena el modelo, sino que cuantiza sus pesos.
+El modelo parte de Qwen2.5-7B-Instruct, un transformer denso con atencion por grupos (GQA) y RoPE, entrenado originalmente por Alibaba Qwen con datos multilingues y ajuste por instrucciones. Sobre esa base, el autor aplica una cuantizacion post-entrenamiento propia denominada V-CORE (L1), que segun la model card esta "certificada" mediante 100 modulos Lean 4 sin pasos `sorry`, y un esquema de micro-recorte de pesos llamado Optimus v6 con un valor declarado `Le0 = 0.024`.
 
-La innovacion declarada por el autor es el pipeline V-CORE (L1)-Certified, que segun la model card incluye 100 modulos Lean 4 sin `sorry` como supuesta garantia formal de correccion del proceso de cuantizacion, junto con el algoritmo de micro-clipping Optimus v6, del que se reporta un valor `Le0 = 0.024`. No se detalla en la informacion disponible la composicion del dataset de calibracion, el numero de tokens usados para la cuantizacion ni si hubo ajuste fino posterior (QAT) o solo cuantizacion post-entrenamiento (PTQ). Tampoco se especifica la granularidad del esquema mixto int4/1.58-bit ni que capas quedan en 8 bits.
+No se proporcionan detalles sobre el numero de tokens de calibracion, la composicion del dataset de cuantizacion, ni si hubo ajuste fino adicional tras la cuantizacion. Tampoco se especifica si el proceso incluyo RLHF o DPO (heredados del modelo base, presumiblemente, pero no confirmado). La innovacion tecnica destacable es la propia metodologia de cuantizacion y su supuesta verificacion formal en Lean 4, aunque no se aportan artefactos publicos que permitan reproducirla.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, heredada del afinado de instrucciones del modelo base.
-- Razonamiento y matematicas de nivel medio, segun las capacidades del Qwen2.5-7B-Instruct original.
-- Generacion de codigo en lenguajes habituales (Python, JavaScript, etc.), sujeta a la degradacion propia de la cuantizacion agresiva.
-- Soporte multilingue limitado a ruso e ingles segun la model card (el base cubre mas idiomas, pero esta version no los declara).
-- Compatibilidad con text-generation-inference y endpoints compatibles, segun las etiquetas del Hub.
-- No se declara soporte explicito de tool calling, function calling, agentes, vision, audio ni modo thinking en la informacion disponible.
+- Generacion de texto conversacional en ruso e ingles, heredada del modelo base Qwen2.5-7B-Instruct.
+- Razonamiento y resolucion de problemas de complejidad media, limitado por la cuantizacion agresiva (int4 / 1.58-bit).
+- Generacion de codigo y matematicas basicas, segun las capacidades del modelo base.
+- Soporte de plantilla de chat (`apply_chat_template`) y formato conversacional multi-turno.
+- No se declara soporte explicito de tool calling, function calling ni modo agente en la model card; el modelo base Qwen2.5-7B-Instruct si lo soporta, pero no hay confirmacion de que se preserve tras la cuantizacion.
+- No se declara soporte de vision, audio ni modo de razonamiento extendido (etiquetas think).
+- Capacidad multilingue limitada a los idiomas declarados (ru, en).
 
 ## Casos de uso
 
-- Despliegue en CPU sin GPU: el autor reporta 92,5 tok/s en prefill y 1,15 tok/s en generacion sobre CPU, lo que permite servir el modelo en entornos sin acelerador para tareas de baja concurrencia, como resumen de documentos o clasificacion de texto.
-- Prototipado rapido en portatiles: con 4,28 GB de peso, cabe en memoria unificada de equipos modestos, util para validar prompts e integraciones antes de pasar al modelo base en BF16.
-- Generacion de texto en ruso e ingles: adecuado para pipelines bilingues de redaccion asistida o traduccion informal donde no se requiera precision certificada.
-- Experimentacion con cuantizacion extrema: sirve como referencia para investigadores que estudien el impacto de esquemas int4/1.58-bit en la calidad de salida de un 7B.
-- Chat de soporte de baja criticidad: conversaciones multi-turno con contexto moderado, siempre que se validen las respuestas antes de exponerlas a usuarios finales.
-- Educacion y demos: ejecucion local en talleres o entornos docentes donde el coste de GPU es un factor limitante.
+- Inferencia en CPU sin GPU: la model card reporta 92,5 tok/s en prefill y 1,15 tok/s en generacion sobre CPU, lo que permite desplegar el modelo en entornos sin acelerador para tareas de baja concurrencia, como prototipos o demos internas.
+- Despliegue en equipos con VRAM limitada: con 4,28 GB de huella, el modelo cabe en GPUs consumer de gama media (8-12 GB) donde el Qwen2.5-7B-Instruct en BF16 no cabria con comodidad, habilitando asistentes conversacionales locales.
+- Evaluacion de tecnicas de cuantizacion: investigadores interesados en metodos de compresion extrema (int4, 1.58-bit) pueden usar este checkpoint como caso de estudio para medir la degradacion de perplejidad frente al modelo base.
+- Generacion de texto en ruso: el modelo declara soporte de ruso, por lo que puede emplearse en tareas de redaccion o traduccion asistida en ese idioma, siempre que se valide la calidad tras la cuantizacion.
+- Prototipado de chatbots conversacionales: la plantilla de chat y el pipeline de text-generation permiten integrarlo rapidamente en aplicaciones de demostracion con transformers y TGI.
+- Experimentacion con codigo personalizado: el requisito de `trust_remote_code=True` lo hace adecuado para entornos de investigacion controlados donde se audita el codigo antes de ejecutarlo, no para produccion sin revision.
 
 ## Benchmarks y rendimiento
 
-El model-index oficial del autor no contiene resultados (`results: []`). La model card unicamente declara metricas internas de eficiencia, no de calidad:
-
-| Metrica | Valor declarado por el autor |
-|---|---|
-| Huella del modelo | 4,28 GB frente a 15,23 GB en BF16 (3,56x de compresion; 7,12x frente a FP32) |
-| Throughput en CPU (prefill) | 92,5 tok/s (99 tokens en 1,07 s) |
-| Throughput en CPU (generacion) | 1,15 tok/s |
-| Perplejidad cold-start (QCD de 99 tokens) | 17,25 |
-| Modulos Lean 4 | 100, sin `sorry` |
-| Micro-clipping Optimus v6 | Le0 = 0,024 |
-
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Los datos de la tabla anterior son declaraciones del autor sin verificacion independiente.
+No se han publicado resultados de benchmarks en la informacion disponible. El campo `model-index` de la model card declara una entrada vacia (`results: []`). El unico dato de rendimiento publicado por el autor es la perplejidad de dominio en arranque en frio sobre un prompt de 99 tokens (QCD): 17,25, junto con las cifras de throughput en CPU ya citadas (92,5 tok/s prefill, 1,15 tok/s generacion).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 4,3-5 GB con los pesos cuantizados en el esquema mixto declarado; el repo completo ocupa 7,1 GB, por lo que conviene reservar algo mas durante la carga.
-- GPU recomendadas: cualquier GPU consumer con 8 GB o mas (RTX 3060, RTX 4060, RTX 4070) puede alojar los pesos; para mayor throughput, RTX 4090 o A100/H100 con mayor ancho de banda.
-- Cabe en GPU consumer: si, en tarjetas de 8 GB o superiores.
-- Opciones de despliegue: transformers (libreria declarada), text-generation-inference segun etiquetas, y potencialmente llama.cpp/Ollama si se generan pesos GGUF (no se proporcionan en el repo).
-- Latencia y throughput: el autor reporta 92,5 tok/s en prefill y 1,15 tok/s en generacion sobre CPU; no hay datos de throughput en GPU.
+- VRAM estimada para inferencia: aproximadamente 4,3 GB en el formato cuantizado publicado (4,28 GB declarados); el modelo base en BF16 requiere unos 15,2 GB.
+- GPU recomendadas: cualquier GPU con 6-8 GB de VRAM o mas (RTX 3060 12 GB, RTX 4070, RTX 4090, A10, L4). No se han publicado mediciones especificas por GPU.
+- Cabe en GPU consumer: si, en tarjetas de 8 GB o superiores con el checkpoint cuantizado; en BF16 necesitaria al menos 16 GB.
+- Opciones de despliegue: transformers con `trust_remote_code=True` (metodo documentado por el autor), text-generation-inference (etiqueta `text-generation-inference` y `endpoints_compatible` en el Hub). No se menciona soporte de llama.cpp, Ollama ni vLLM, y el codigo personalizado puede impedir su uso directo.
+- Latencia y throughput: en CPU, 92,5 tok/s de prefill (99 tokens en 1,07 s) y 1,15 tok/s de generacion. No hay datos de latencia en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen2.5-7B-Instruct-V-CORE-L1-E8 | 7B (4,05B en pesos cuantizados) | no disponible | apache-2.0 | Hugging Face, 0 descargas | Cuantizacion experimental sin benchmarks de calidad |
-| Qwen/Qwen2.5-7B-Instruct | 7B | 32.000 tokens | apache-2.0 | Hugging Face, ampliamente usado | Modelo base en BF16, referencia de calidad |
-| Qwen/Qwen2.5-7B-Instruct-GGUF (cuantizaciones oficiales) | 7B | 32.000 tokens | apache-2.0 | Hugging Face | Cuantizaciones Q4_K_M, Q5_K_M, etc., con soporte en llama.cpp |
-| Mistral-7B-Instruct-v0.3 | 7B | 32.000 tokens | apache-2.0 | Hugging Face | Alternativa europea de tamano similar |
+| Qwen2.5-7B-Instruct-V-CORE-L1-E8 | 4,05B almacenados (base ~7,6B) | No disponible | Sin benchmarks publicados; PPL 17,25 en QCD | Apache 2.0 | Hugging Face (88 descargas) |
+| Qwen2.5-7B-Instruct (base) | ~7,6B | 128K tokens | Benchmarks publicados por Alibaba (MMLU, HumanEval, GSM8K) | Apache 2.0 | Hugging Face, ampliamente usado |
+| Qwen2.5-7B-Instruct-GPTQ-Int4 | ~7,6B (int4) | 128K tokens | Degradacion minima reportada por la comunidad | Apache 2.0 | Hugging Face, multiples mirrors |
+| Qwen2.5-7B-Instruct-AWQ | ~7,6B (int4 AWQ) | 128K tokens | Degradacion minima reportada por la comunidad | Apache 2.0 | Hugging Face, multiples mirrors |
 
-La comparacion directa con el base en BF16 es la mas informativa: esta version reduce el peso a un 28 % del original, pero no aporta evidencia de que la calidad se mantenga. Las cuantizaciones GGUF oficiales de Qwen ofrecen un compromiso conocido y soporte amplio en herramientas, lo que las hace mas fiables para produccion.
+La comparativa se limita a variantes del mismo modelo base porque no se dispone de datos de rendimiento de esta cuantizacion concreta frente a alternativas de otros fabricantes. Las variantes GPTQ y AWQ son opciones mas estandarizadas y con soporte en vLLM y llama.cpp, mientras que V-CORE depende de codigo personalizado.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks de calidad: el model-index esta vacio y no hay evaluacion de MMLU, HumanEval ni GSM8K, por lo que se desconoce la degradacion real frente al base.
-- Afirmaciones no verificables: la "certificacion Lean 4" y el valor `Le0 = 0,024` no van acompanados de repositorio, paper ni metodologia reproducible en la informacion disponible.
-- Cero adopcion: 0 descargas y 0 likes en el Hub, sin issues ni discusion que permitan contrastar el comportamiento.
-- Idiomas limitados: solo se declaran ruso e ingles; el rendimiento en castellano no esta garantizado y probablemente sea inferior al del base.
-- Riesgo de alucinacion: la cuantizacion agresiva a int4/1.58-bit puede amplificar errores en tareas de razonamiento y matematicas.
-- Licencia apache-2.0: permite uso comercial, pero el autor no ofrece garantias sobre la calidad ni sobre la procedencia del proceso de cuantizacion.
-- Contexto no declarado: no se especifica si se conservan los 32.000 tokens del base; conviene asumir un contexto efectivo menor hasta verificarlo.
-- No apto para produccion sin validacion previa: se recomienda comparar perplejidad y tareas concretas frente al Qwen2.5-7B-Instruct original antes de cualquier despliegue.
+- Sesgos conocidos: no se documentan sesgos especificos; al heredar el modelo base Qwen2.5-7B-Instruct, arrastra los sesgos de sus datos de entrenamiento, potencialmente amplificados por la cuantizacion.
+- Riesgo de alucinacion: la cuantizacion agresiva (int4 / 1.58-bit) puede incrementar la degradacion de coherencia y la tasa de alucinacion frente al modelo base; no hay evaluaciones publicadas que lo cuantifiquen.
+- Limitaciones de contexto e idioma: solo se declaran ruso e ingles; no se confirma la longitud de contexto soportada tras la cuantizacion.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el requisito de `trust_remote_code=True` implica ejecutar codigo del autor, lo que supone un riesgo de seguridad que debe auditarse antes de cualquier despliegue.
+- Caveats para produccion: el modelo tiene 88 descargas y 0 likes, no publica benchmarks y la certificacion Lean 4 no es verificable con los artefactos disponibles; no se recomienda su uso en produccion sin una evaluacion independiente frente al modelo base.
+- El autor declara metricas propias (compresion 3,56x, `Le0 = 0.024`, PPL 17,25) que no han sido reproducidas por terceros.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/UniversalMetricMismatch/Qwen2.5-7B-Instruct-V-CORE-L1-E8
+- Hugging Face: https://huggingface.co/UniversalMetricMismatch/Qwen2.5-7B-Instruct-V-CORE-L1-E8
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
 - ORCID del autor: https://orcid.org/0009-0005-2235-5464
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la busqueda web.

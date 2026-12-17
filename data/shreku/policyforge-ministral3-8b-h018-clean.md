@@ -2,108 +2,106 @@
 
 ## Resumen
 
-PolicyForge (`ft-mistral`) es un ajuste fino del modelo base `mistralai/Ministral-3-8B-Instruct-2512-BF16` (licencia Apache 2.0) desarrollado por el equipo liderado por `@shrreku` en el marco de la competicion denominada "White Circle Halo Competition". El objetivo declarado del ajuste es la compilacion verificada de politicas: transformar especificaciones normativas (estatutos, enmiendas, contratos) en programas ejecutables y validables en un entorno tipo sandbox. El modelo se distribuye con pesos en formato safetensors y un tamano de repositorio de 0,7 GB.
+PolicyForge · Ministral-3-8B `H-018` Clean Mirror (`ft-mistral`) es un adaptador LoRA de PEFT publicado por el usuario `shreku` para el modelo base `mistralai/Ministral-3-8B-Instruct-2512-BF16`. El adaptador está orientado a compilación de políticas ("policy compilation") y ejecución verificada, dentro de la pista de post-entrenamiento `ft-mistral` de la competición "White Circle Halo Competition 2026". El repositorio se presenta como un espejo bit a bit idéntico del adaptador canónico `shreku/policyforge-ministral-3-8b-h018`, con los mismos pesos y tokenizer.
 
-La relevancia del trabajo no reside tanto en el modelo final como en la metodologia experimental que documenta: el autor compara el ajuste de pesos (candidato `H-018 s303`) con el prompting explicito (`Base + H-020`) sobre el mismo modelo base, y reporta que el ajuste de pesos supera al prompting en `+5,97 pp` en la tarea sellada `fresh_blind_v5`. Asimismo, el autor declara honestamente una perdida de rendimiento en esa misma tarea (`-4,81 pp` frente al base) y en Tool-Use-80 (`-2,50 pp`), lo que convierte la model card en un ejercicio de divulgacion de resultados negativos poco habitual.
+El adaptador se entrena sobre un LoRA de rango 64 aplicado únicamente a la torre de lenguaje del modelo base, con el dataset `shreku/policyforge-h018-control`. El objetivo declarado es mejorar la capacidad del modelo para transformar y compilar reglas normativas (estatutos eCFR y Catala) en representaciones ejecutables verificadas, manteniendo además un rendimiento razonable en tareas generales de instrucción.
 
-No se dispone de informacion sobre la arquitectura interna mas alla de que hereda la del modelo base Ministral-3-8B, ni sobre el numero total de parametros, la longitud de contexto o los idiomas soportados, mas alla de lo que se pueda inferir del modelo original. La model card no incluye esos datos de forma explicita.
+Su relevancia radica en que documenta resultados de evaluación reproducibles con métricas específicas de compilación de políticas (`real_statutes`, `dev-hard`, `screen_v2`) y con divulgación explícita de resultados adversos en conjuntos ciegos, lo que lo convierte en un caso de estudio útil sobre post-entrenamiento especializado con LoRA sobre un modelo de 8B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (heredada de Ministral-3-8B-Instruct-2512-BF16) |
-| Parametros totales | no disponible (el nombre del modelo sugiere 8B) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en BF16) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible en el repo (el modelo base es Apache 2.0) |
-| Formato de pesos | safetensors |
-| Tamano del repositorio | 0,7 GB |
-| Modelo base | `mistralai/Ministral-3-8B-Instruct-2512-BF16` @ `fb3313d27dd71163eb24636a1845883489b542f2` |
-| Dataset de entrenamiento | `h018_control.jsonl` (593 filas, SHA-256 `c1fdd696...`) |
-| Descargas / likes | 0 / 0 |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder-only (modelo base Ministral-3-8B-Instruct) |
+| Parametros totales | No disponible para el adaptador; el modelo base tiene 8B (según nombre del modelo) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible en la información proporcionada |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; el modelo base en BF16) |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA, `adapter_model.safetensors`, ~0.7 GB de repo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino del checkpoint `Ministral-3-8B-Instruct-2512-BF16` de Mistral AI. La model card no detalla la arquitectura interna del modelo base (tipo de transformer, atencion, contexto) ni el numero exacto de parametros; unicamente se infiere el orden de magnitud (8B) por el nombre del checkpoint. Los pesos se publican en BF16 y el repositorio ocupa 0,7 GB, lo que es coherente con un ajuste de bajo rango o una publicacion parcial de pesos, aunque este extremo no se explicita.
+El artefacto es un adaptador LoRA de rango 64 (`r=64`) aplicado exclusivamente a la torre de lenguaje del modelo base `mistralai/Ministral-3-8B-Instruct-2512-BF16` (revisión fijada `fb3313d27dd71163eb24636a1845883489b542f2`). El repositorio incluye `adapter_model.safetensors` y `adapter_config.json` con hashes SHA-256 declarados como bit-idénticos a los del adaptador canónico `shreku/policyforge-ministral-3-8b-h018`, y una revisión fijada pre-cutoff (`66602d6d47e1728b7bbad64fcb4b99b30f734fcc`).
 
-El entrenamiento se realizo sobre un dataset propio de 593 filas (`h018_control.jsonl`) con cero conflictos canonicos declarados en el "firewall" del pipeline. El autor no especifica el numero de tokens, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. La innovacion metodologica destacable es el protocolo de evaluacion: verificacion en sandbox con programas AST, comparacion multi-semilla (`303/101/202`), validacion de merge BF16 (`cos=0.8382, proj=0.8448, ret_err=0.5626`) y una evaluacion ciega prospectiva (`fresh_blind_v5`) sobre 24 programas AST. Tambien se documenta un ablation con Ministral-3-14B (`v9_4_r32`) que paso la verificacion estricta BF16 pero colapso GSM8K de 188 a 28/200, y fue rechazado antes de la evaluacion ciega.
+El entrenamiento se realizó sobre el dataset `shreku/policyforge-h018-control`, con técnicas etiquetadas como `smpo` y `policy-compilation` / `execution-verified`. No se detalla en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon métodos de alineación como RLHF o DPO. Los resultados reportados se obtuvieron en una `RTX 6000 PRO` con el entorno `halo:vllm-0.32.0-1.3.0`.
 
 ## Capacidades
 
-- Compilacion de politicas: transformacion de especificaciones normativas (estatutos, enmiendas, contratos) en programas ejecutables verificables en sandbox.
-- Razonamiento multi-paso sobre documentacion normativa y contractual.
-- Generacion de codigo orientada a contratos ejecutables y validacion AST.
-- Tool calling: la evaluacion `Tool-Use-80` reporta una tasa de llamada del 100 % (aunque con un aumento de falsos positivos del 3,1 % al 9,4 %).
-- Capacidades heredadas del modelo base Ministral-3-8B-Instruct (generacion de texto, matematicas e instrucciones), con mejoras reportadas en IFEval, GSM8K y MMLU-Pro.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Modo thinking: no disponible en la informacion proporcionada.
+- Generación de texto en inglés con el modelo base Ministral-3-8B-Instruct.
+- Compilación de políticas: transformación de estatutos (eCFR, Catala) en representaciones ejecutables verificadas.
+- Razonamiento de varios pasos y seguimiento de instrucciones (evaluado con IFEval).
+- Razonamiento matemático (evaluado con GSM8K).
+- Conocimiento general y razonamiento (evaluado con MMLU-Pro).
+- Uso de herramientas (evaluado con `Tool-Use-80`, con 100% de llamadas válidas reportadas).
+- Capacidades multilingües: no disponibles; el modelo declara únicamente inglés.
+- Modo de razonamiento extendido, visión o audio: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Compilacion de normativa a codigo verificable: el modelo traduce clausulas de estatutos y enmiendas a programas ejecutables que se validan en un sandbox con comprobacion AST, lo que permite auditar automaticamente el cumplimiento normativo. Es adecuado porque el ajuste se entreno especificamente sobre esta tarea (`real_statutes`, `screen_v2`).
-- Validacion de contratos y politicas internas: dado un contrato, el modelo genera un programa que comprueba condiciones (fechas, importes, clausulas de rescision) y devuelve un veredicto ejecutable. La mejora de `+22,78 pp` en `real_statutes` respalda este uso.
-- Automatizacion de auditoria regulatoria: integrado en un pipeline que recibe documentos normativos y produce artefactos ejecutables para revision humana, aprovechando la mejora en `screen_v2` (`+7,29 pp`).
-- Generacion de codigo asistida en produccion: el modelo soporta tool calling al 100 % en la evaluacion, lo que permite integrarlo en pipelines CI/CD para generar y validar parches de codigo sujetos a contratos.
-- Razonamiento sobre documentacion larga multi-tabla: util para tareas de consulta cruzada entre tablas normativas, aunque el autor advierte de una caida en `cross_table_multi_key_lookup` (`0,8292 → 0,6177`) que limita este caso en entornos no vistos.
-- Evaluacion comparativa de tecnicas de ajuste: el modelo y su model card sirven como referencia metodologica para equipos que comparan ajuste de pesos frente a prompting en modelos de 8B, dado el detalle de los controles y las semillas publicadas.
-- Prototipado de asistentes legales o administrativos: con la cautela de validar siempre las salidas, el modelo puede generar borradores de reglas ejecutables para revision por expertos.
+- Compilación de normativa en reglas ejecutables: el adaptador está entrenado específicamente para transformar estatutos (eCFR y Catala) en representaciones verificables, con una mejora reportada de +22,78 pp en `real_statutes` frente al modelo base.
+- Validación de enmiendas normativas: el conjunto `screen_v2` (24 enmiendas) evalúa la capacidad de detectar y aplicar cambios regulatorios, con +7,29 pp sobre la base; útil en pipelines de cumplimiento normativo.
+- Asistentes de cumplimiento legal en inglés: el modelo puede integrarse en herramientas que traduzcan texto regulatorio a lógica verificable, siempre con revisión humana dado el riesgo de alucinación.
+- Generación de código y lógica formal: al estar orientado a compilación de políticas, es adecuado para generar expresiones en lenguajes de reglas (por ejemplo, Catala) que luego se validan con ejecución.
+- Evaluación comparativa de post-entrenamiento: sirve como referencia reproducible para investigar LoRA de rango 64 sobre modelos de 8B con métricas de ejecución verificada.
+- Integración en pipelines de agentes con tool calling: el modelo reporta 100% de llamadas válidas en `Tool-Use-80`, lo que permite usarlo en flujos de agente con llamadas a funciones, aunque con una tasa de falsos positivos del 9,4%.
+- Tareas generales de instrucción en inglés: mantiene rendimiento en IFEval (35/42), GSM8K (187/200) y MMLU-Pro (118/200), por lo que puede usarse como modelo generalista de 8B con especialización normativa.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card (entorno `vllm-0.32.0-1.3.0`, RTX PRO 6000 WS, decodificacion greedy):
+Resultados verificados reportados por el autor (`RTX 6000 PRO`, `halo:vllm-0.32.0-1.3.0`):
 
 | Metrica | Base E0 | H-018 s303 | Delta |
 |---|---:|---:|---:|
-| `dev-hard` 3-Seed Mean B1 | 0,1012 | 0,2516 | +15,04 pp |
-| `real_statutes` B1 (17 estatutos) | 0,6186 | 0,8464 | +22,78 pp |
-| `screen_v2` B1 (24 enmiendas) | 0,4219 | 0,4948 | +7,29 pp |
-| IFEval (42) | 30 | 35 | +11,9 pp |
-| GSM8K (200) | 183 | 187 | +2,0 pp |
-| MMLU-Pro (200) | 115 | 118 | +1,5 pp |
-| `dev` 3-Seed Mean B1 | 0,9397 | 0,9315 | -0,82 pp |
-| Tool-Use-80 Overall | 0,9875 (FAR 3,1 %) | 0,9625 (FAR 9,4 %) | -2,50 pp |
-| `fresh_blind_v5` (24 AST) | 0,5606 (inv 6,60 %) | 0,5125 (inv 4,17 %, IC 95 % [-18,24, +5,33] pp) | -4,81 pp |
-| `Base + H-020` (prompt control) | 0,5606 | 0,4528 (inv 14,93 %) | -10,78 pp |
+| `real_statutes` (17 eCFR + Catala) B1 | 61,86% | 84,64% | +22,78 pp |
+| `dev-hard` 3-Seed Mean B1 (303/101/202) | 10,12% | 25,16% | +15,04 pp |
+| `screen_v2` (24 amendments) B1 | 42,19% | 49,48% | +7,29 pp |
+| IFEval (B6) | 30/42 | 35/42 | +11,9 pp |
+| GSM8K (B6) | 183/200 | 187/200 | +2,0 pp |
+| MMLU-Pro (B6) | 115/200 | 118/200 | +1,5 pp |
+| `dev` 3-Seed Mean B1 (caveat) | 93,97% | 93,15% | -0,82 pp |
+| `Tool-Use-80` (caveat) | 98,75% (FAR 3,1%) | 96,25% (FAR 9,4%, 100% valid calls) | -2,50 pp |
+| `fresh_blind_v5` (24-AST sellado) | 56,06% | 51,25% (CI [-18,24, +5,33] pp) | -4,81 pp |
 
-El autor advierte explicitamente de que la metrica `fresh_blind_v5` no debe presentarse como titular, ya que la caida esta impulsada por `cross_table_multi_key_lookup` y su intervalo de confianza cruza cero. Los resultados principales que el autor considera validos son los de Check #8 (`dev-hard`, `real_statutes`, `screen_v2` y los tres benchmarks B6).
+Nota: en `fresh_blind_v5` el resultado es inferior al base, aunque el autor indica que sigue siendo +5,97 pp por encima de `Base+H-020` (45,28%).
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la informacion proporcionada. Como referencia, un modelo de 8B en BF16 requiere del orden de 16 GB de VRAM solo para pesos, mas overhead de contexto y KV cache; en cuantizacion de 4 bits, del orden de 5-6 GB, aunque estas cifras no las confirma el autor.
-- GPU recomendadas: la model card cita RTX PRO 6000 WS como hardware de evaluacion. No se especifican otras GPU.
-- Cabe en GPU de consumo: no confirmado por el autor. Por tamano (8B), es plausible en GPUs con 16-24 GB, pero no hay dato oficial.
-- Opciones de despliegue: la evaluacion se realizo con vLLM (`vllm-0.32.0-1.3.0`). No se mencionan llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. El adaptador LoRA ocupa ~0,7 GB en disco; el modelo base de 8B en BF16 requiere aproximadamente 16 GB de VRAM (estimación estándar para 8B en BF16, no confirmada por el autor).
+- GPU recomendadas: el autor reporta evaluaciones en `RTX 6000 PRO`; no se especifican otras GPU.
+- Compatibilidad con GPU de consumo: no confirmada en la información disponible; un modelo de 8B en cuantización de 4 bits podría caber en GPU de 8-12 GB, pero no hay datos del autor al respecto.
+- Opciones de despliegue: el autor usa `vllm` (entorno `halo:vllm-0.32.0-1.3.0`). Al ser un adaptador PEFT, puede cargarse con la librería `peft` sobre el modelo base; no se mencionan llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento relevante | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PolicyForge (este modelo) | no disponible (8B por nombre) | no disponible | Ajuste fino para compilacion de politicas verificada | no disponible (base Apache 2.0) | Hugging Face, 0 descargas |
-| Ministral-3-8B-Instruct-2512-BF16 (base) | 8B | no disponible | Instrucciones generales | Apache 2.0 | Hugging Face |
-| Ministral-3-14B (ablation `v9_4_r32`) | 14B | no disponible | Ajuste rechazado por colapso en GSM8K | no disponible | No publicado como release |
+| PolicyForge H-018 (este adaptador) | LoRA r=64 sobre 8B | No disponible | `real_statutes` 84,64%; IFEval 35/42; GSM8K 187/200; MMLU-Pro 118/200 | Apache-2.0 | Hugging Face (PEFT) |
+| Ministral-3-8B-Instruct (base) | 8B | No disponible | `real_statutes` 61,86%; IFEval 30/42; GSM8K 183/200; MMLU-Pro 115/200 | No disponible en la información | Hugging Face |
+| `shreku/policyforge-ministral-3-8b-h018` (canónico) | LoRA r=64 sobre 8B | No disponible | Bit-idéntico a este adaptador | Apache-2.0 | Hugging Face (PEFT) |
 
-No se dispone de datos de benchmarks de terceros ni de modelos comparables adicionales en la informacion proporcionada. La comparativa con el modelo base es la mas relevante y se detalla en la seccion de benchmarks.
+No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Generalizacion limitada en tareas ciegas: `fresh_blind_v5` cae `-4,81 pp` frente al base, con un intervalo de confianza que cruza cero. El autor recomienda no usar esta metrica como reclamo principal.
-- Regresion en tool use: la tasa de falsos positivos en llamadas a herramientas sube del 3,1 % al 9,4 %, y el rendimiento global baja `-2,50 pp`.
-- Ligera perdida en el conjunto `dev` (`-0,82 pp`), que el autor califica de "honest dip".
-- El prompting explicito no sustituye al ajuste: el control `Base + H-020` empeora el resultado (`-10,78 pp`) y duplica los programas invalidos (6,60 % → 14,93 %).
-- El ablation con 14B colapso GSM8K (188 → 28/200), lo que sugiere fragilidad del pipeline de ajuste ante cambios de escala.
-- Licencia del repo no declarada: aunque el modelo base es Apache 2.0, la ausencia de licencia explicita en el repositorio genera incertidumbre para uso comercial.
-- Sin descargas ni likes: no hay evidencia de uso en produccion ni validacion independiente.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Riesgo de alucinacion: no cuantificado por el autor; el uso en dominios normativos exige validacion humana.
-- Idiomas soportados: no disponibles; no se confirma soporte de castellano.
-- Contexto maximo: no disponible, lo que impide evaluar su idoneidad para documentos normativos largos.
+- El adaptador está especializado en compilación de políticas; su rendimiento en tareas generales fuera de ese dominio no está evaluado en profundidad.
+- En `fresh_blind_v5` (conjunto ciego sellado) el rendimiento cae un 4,81 pp respecto al base, con intervalo de confianza que incluye valores negativos; el autor lo divulga explícitamente.
+- En `Tool-Use-80` la tasa de falsos positivos sube del 3,1% al 9,4%, lo que puede provocar llamadas a herramientas no deseadas en producción.
+- En `dev` 3-Seed Mean B1 hay una ligera regresión (-0,82 pp) frente al base.
+- El modelo declara únicamente inglés; no hay soporte multilingüe verificado.
+- Riesgo de alucinación en la generación de reglas o estatutos: al tratarse de compilación normativa, cualquier salida debe validarse mediante ejecución y revisión humana.
+- La licencia Apache-2.0 permite uso comercial del adaptador, pero debe verificarse la licencia del modelo base `mistralai/Ministral-3-8B-Instruct-2512-BF16` antes de desplegarlo en producción.
+- El repositorio es un espejo bit a bit de otro adaptador; conviene usar el canónico `shreku/policyforge-ministral-3-8b-h018` para seguimiento de actualizaciones.
+- No se detallan sesgos conocidos ni composición del dataset de entrenamiento, lo que limita la evaluación de riesgos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/shreku/policyforge-ministral3-8b-h018-clean
-- Modelo base: https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-BF16
-- Paper, blog, repositorio de codigo o demo: no disponibles en la informacion proporcionada.
+- Hugging Face (este adaptador): https://huggingface.co/shreku/policyforge-ministral-3-8b-h018-clean
+- Adaptador canónico: https://huggingface.co/shreku/policyforge-ministral-3-8b-h018
+- Dataset de entrenamiento: https://huggingface.co/datasets/shreku/policyforge-h018-control
+- Trayectorias de agente: https://huggingface.co/datasets/shreku/policyforge-agent-trajectories
+- Repositorio GitHub (rama de envío): https://github.com/shrreku/halo/tree/sub/ft-mistral
+- Writeup y laboratorio interactivo: https://policyforges.lovable.app
+- Publicación en X: https://x.com/shreyashh_s/status/2132383173707489483

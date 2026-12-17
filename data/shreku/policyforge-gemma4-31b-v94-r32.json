@@ -53,6 +53,49 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Tool-Use Calibration (Tool-Use-80)",
+      "dataset": "PolicyForge Tool-Use-80",
+      "metric": "Overall Accuracy (6W/0L, McNemar p=0.03125 SUPERIOR vs Base 88.75%)",
+      "value": 96.25
+    },
+    {
+      "task": "Tool-Use Calibration (Tool-Use-80)",
+      "dataset": "PolicyForge Tool-Use-80",
+      "metric": "False-Action Rate (lower better, -18.75 pp vs Base 28.13%)",
+      "value": 9.38
+    },
+    {
+      "task": "Execution-Verified Policy Amendment Compilation",
+      "dataset": "PolicyForge dev seed 303 (120 amendments)",
+      "metric": "Family-Macro B1 (+1.04 pp vs Base 98.96%)",
+      "value": 100
+    },
+    {
+      "task": "Real Federal Statutes Compilation",
+      "dataset": "Real Federal Statutes (17 eCFR + Catala)",
+      "metric": "Family-Macro B1 (100% parity with Base)",
+      "value": 100
+    },
+    {
+      "task": "General Capability Retention (B6)",
+      "dataset": "B6 General Retention Suite",
+      "metric": "IFEval (42/42)",
+      "value": 100
+    },
+    {
+      "task": "General Capability Retention (B6)",
+      "dataset": "B6 General Retention Suite",
+      "metric": "MMLU-Pro (163/200 vs Base 160/200)",
+      "value": 81.5
+    },
+    {
+      "task": "General Capability Retention (B6)",
+      "dataset": "B6 General Retention Suite",
+      "metric": "GSM8K (192/200 vs Base 195/200, p=0.25)",
+      "value": 96
+    }
+  ],
   "sources": []
 }

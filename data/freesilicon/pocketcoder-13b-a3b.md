@@ -1,116 +1,98 @@
 # freesilicon/PocketCoder-13B-A3B
 
 ## Resumen
+PocketCoder-13B-A3B v5.3 es un modelo de lenguaje de tipo Mixture-of-Experts asimétrico desarrollado por FreeSilicon, orientado a ejecución local en dispositivos con recursos limitados (smartphones de 16 GB, portátiles y GPUs de escritorio). Deriva del modelo base thinkingmachines/Inkling-2-Mini mediante un proceso de poda y entrenamiento de ajuste documentado como clean-room bajo licencia Apache 2.0, y se distribuye principalmente en formato GGUF con una cuantización mixta M8 (Q8_0 en tensores de atención y Q4_0 en expertos y embeddings).
 
-PocketCoder-13B-A3B es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) asimétrico desarrollado por FreeSilicon, derivado del modelo base thinkingmachines/Inkling-2-Mini. Está diseñado específicamente para ejecutarse en dispositivos de gama alta con recursos limitados, como smartphones de 16 GB (Google Pixel 10/11 con Tensor G5), portátiles Apple Silicon y GPUs de escritorio, manteniendo un tamaño de archivo GGUF por debajo de los 7,95 GB.
+El modelo combina 13.836 millones de parámetros totales con aproximadamente 3B activos por token (top-8 sobre 1.536 expertos enrutados), lo que permite un artefacto de 7,95 GB que cabe en un Pixel 10/11 con 16 GB de RAM. Su enfoque declarado es actuar como operador de teléfono en Linux/Arch ARM/Hyprland, generador de código (incluido GLSL) y modelo de tool calling con salida JSON estricta.
 
-El modelo combina 13.836 mil millones de parámetros totales con aproximadamente 3 mil millones de parámetros activos por token, gracias a una arquitectura MoE asimétrica con 1.536 expertos distribuidos en tres bloques (preludio, núcleo y postludio) con presupuestos de expertos diferenciados (56/76/48). Está orientado a tareas de operación de teléfono, programación, computación GLSL y tool calling con salida JSON estricta.
-
-Su relevancia actual radica en su licencia Apache-2.0 limpia (clean-room), su enfoque en inferencia en el borde (edge) y su integración con el runtime FreeTPU para el acelerador EdgeTPU del Tensor G5, lo que lo posiciona como una opción poco habitual para despliegue en dispositivos móviles sin depender de APIs cerradas.
+Su relevancia actual radica en la combinación de licencia permisiva (Apache 2.0), tamaño apto para edge y un entrenamiento Stage 4 con GRPO y STE fake-quant sobre prompts públicos y verificadores locales (glslangValidator, spirv-val, clang, validación de JSON Schema), lo que lo posiciona como una alternativa auditable para despliegue on-device.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE asimétrico (Pre=56 / Core=76 / Post=48 expertos por capa, top-8) |
+| Arquitectura | MoE asimétrico con bucle (inkling2_loop); expertos por capa Pre=56 / Core=76 / Post=48, 1.536 expertos enrutados, top-8 |
 | Parametros totales | 13.836.254.208 (13,84B) |
 | Parametros activos | ~3B |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_0, Q8_0, IQ4_NL, IQ4_XS, F32 (normas/routers/loop) |
-| Idiomas soportados | inglés (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF, safetensors (adaptadores LoRA) |
+| Tipos de cuantizacion | GGUF M8 mixto: Q8_0 (71 tensores de atención sensibles), Q4_0 (155 tensores de expertos/embeddings), F32 (478 tensores de normas, routers y controladores de bucle); 0 tensores IQ4_XS |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (artefacto principal de 7,95 GB); adaptadores LoRA/ExpertLoRA en safetensors (r=16, alpha=32, 438,96 MB) |
 
 ## Arquitectura y entrenamiento
+El modelo emplea una arquitectura Mixture-of-Experts asimétrica con mecanismo de bucle (inkling2_loop), derivada de thinkingmachines/Inkling-2-Mini (commit c9d028302cd0f035fdf8e7e91f089a4ce94d2195). La asimetría se manifiesta en el número de expertos enrutados según la sección de la red: 56 en Pre, 76 en Core y 48 en Post, con 1.536 expertos totales y enrutamiento top-8, lo que da lugar a ~3B parámetros activos sobre 13,84B totales. El artefacto GGUF requiere un parche de 12 líneas en llama.cpp (src/models/inkling2.cpp) para soportar la inferencia con expertos asimétricos.
 
-El modelo emplea una arquitectura MoE asimétrica con 24 capas organizadas en tres bloques: capas de preludio (0..5) con 56 expertos, capas de núcleo (6..17) con 76 expertos y bucle 3x, y capas de postludio (18..23) con 48 expertos. En total suma 1.536 expertos con enrutamiento top-8. Esta asimetría requiere un parche de 12 líneas en llama.cpp (incluido en el repositorio) para que el runtime soporte presupuestos de expertos distintos por capa, ya que la implementación estándar asume un valor uniforme de `n_expert`.
-
-El post-entrenamiento de la versión v5.2 (stage3a_rft) se realizó exclusivamente con datos públicos Apache-2.0 mediante self-play y rollouts on-policy (429 muestras del modelo v5.1 clean-room y 135 del Inkling-2-Mini base). El filtrado se hizo con verificadores deterministas locales: glslangValidator 16.7.0, spirv-val v2026.4, clang/clang++, python3 -I, validación estricta de JSON Schema y PhoneOperatorRewardVerifier. No se utilizaron trazas de APIs cerradas; las 564 muestras fueron re-verificadas de forma independiente según el manifiesto de procedencia incluido.
+El entrenamiento Stage 4 consistió en GRPO con STE fake-quant en línea, 96 pasos con G=4 (384 rollouts) y kl_beta=0,08 anclado al modelo BF16 clean-room v5.2. Los prompts utilizados son estrictamente públicos Apache 2.0 y la verificación es local y determinista mediante glslangValidator 16.7.0, spirv-val v2026.4, clang/clang++, python3 -I, validación de JSON Schema estricta y PhoneOperatorRewardVerifier. Según la model card, no se emplearon trazas de APIs cerradas y la procedencia se documenta en provenance_manifest.json. El proceso incluye poda respecto al modelo base.
 
 ## Capacidades
-
-- Generación de texto y razonamiento general en inglés.
-- Generación y ejecución de código (code_exec), con énfasis en C/C++ y Python.
-- Computación GLSL y validación de shaders (glslangValidator, spirv-val).
-- Tool calling estricto con salida JSON Schema validada.
-- Operación de teléfono (Phone Operator): control de interfaz en Linux/Arch ARM con Hyprland.
-- Razonamiento multi-paso y agentes (twin_eval_hard reportado al 100% en la variante Q4_0).
-- Capacidades multilingües limitadas al inglés.
-- Modo de bucle (loop) en capas de núcleo para reutilización de cómputo.
+- Generación de texto conversacional en inglés.
+- Generación de código, con énfasis declarado en GLSL y cómputo de shaders.
+- Tool calling y function calling con salida JSON estricta validada contra JSON Schema.
+- Operación de teléfono y agentes multi-paso en Linux/Arch ARM/Hyprland (etiqueta phone-operator).
+- Capacidades de razonamiento multi-paso implícitas en el diseño de agente; no se documenta un modo thinking explícito.
+- Ejecución on-device en ARM64 CPU, Apple Silicon Metal, GPUs y acelerador FreeTPU (Tensor G5 EdgeTPU).
+- Soporte multilingüe limitado al inglés (language: en).
 
 ## Casos de uso
-
-- Operación de teléfono automatizada: el modelo puede ejecutar comandos y controlar la interfaz de un Pixel 10 con Arch ARM y Hyprland, integrándose vía FreeTPU y freesched para orquestar tareas multi-paso en el dispositivo.
-- Asistente de programación en el borde: genera y valida código C/C++ y Python directamente en el móvil o portátil, usando los verificadores locales (clang, python3 -I) para filtrar salidas antes de ejecutarlas.
-- Desarrollo de shaders GLSL: produce y valida shaders con glslangValidator y spirv-val, útil en pipelines de gráficos que necesitan iteración rápida sin conexión a la nube.
-- Tool calling en agentes ligeros: su salida JSON estricta y validada por esquema lo hace adecuado para integrarse en pipelines de automatización que requieren llamadas a funciones fiables en dispositivos con poca memoria.
-- Automatización de escritorio Linux: control de ventanas y flujos en Hyprland mediante comandos generados y verificados, con despliegue en portátiles Apple Silicon o GPUs de escritorio.
-- Inferencia offline en smartphones de 16 GB: al caber en 7,95 GB en Q4_0, permite asistentes locales sin conexión en Pixel 10/11 con Tensor G5 vía FreeTPU.
-- Prototipado de agentes en Apple Silicon: la variante POCKET_Q8LOOP_IQ4XS está pensada para GPU/Metal/CPU, permitiendo desarrollar y evaluar agentes en un Mac antes de desplegarlos en el móvil.
+- Automatización de teléfono Android/Linux: el modelo actúa como phone-operator lanzando comandos en Hyprland/Arch ARM con salida JSON estricta, aprovechando su tamaño de 7,95 GB para caber en 16 GB de RAM junto al sistema operativo.
+- Asistente de código para shaders GLSL: genera y valida shaders en pipelines locales donde el verificador glslangValidator/spirv-val se ejecuta en el mismo dispositivo, cerrando el bucle sin llamadas a API externas.
+- Tool calling en agentes de borde: integración en asistentes que necesitan emitir llamadas a funciones con esquema JSON estricto, con latencia baja al ejecutarse en CPU ARM64 o en la EdgeTPU del Pixel 10/11.
+- Automatización de escritorio Linux: scripting asistido en entornos Arch ARM/Hyprland para tareas de configuración y gestión de ventanas, donde el modelo interpreta instrucciones y produce comandos estructurados.
+- Copiloto de código en portátiles Apple Silicon: uso con llama.cpp/Metal como asistente de autocompletado y generación de fragmentos en C/C++ y Python, aprovechando que el artefacto GGUF es universal para Metal.
+- Evaluación y prototipado de modelos MoE en edge: base para experimentos de cuantización mixta y enrutamiento asimétrico en hardware de consumo, con adaptadores LoRA publicados para reproducir el ajuste Stage 4.
+- Despliegue en entornos con requisitos de auditoría: al ser clean-room Apache 2.0 con manifiesto de procedencia y verificadores deterministas, encaja en organizaciones que exigen trazabilidad del entrenamiento y de los datos.
 
 ## Benchmarks y rendimiento
+Los únicos resultados publicados en la información disponible son evaluaciones internas del autor (no benchmarks estándar como MMLU o HumanEval):
 
-Evaluación held-out de 360 prompts (200 phone_eval, 30 glsl_compute, 50 json_tool_hard, 30 twin_eval_hard, 50 code_exec) sobre Apple M5 Max en Metal:
+| Evaluación | v5.3 M8 | v5.2 Q4_0 | v5.2 IQ4_XS | BF16 |
+|---|---:|---:|---:|---:|
+| Composite retenido | 335/360 (93,06%) | 333/360 | 334/360 | 336/360 |
+| phone_eval | 99,0% (198/200; 0/16 unsafe) | no disponible | no disponible | no disponible |
+| twin_eval_hard | 100,0% (30/30) | no disponible | no disponible | no disponible |
 
-| Metrica | Q4_0 | POCKET_Q8LOOP_IQ4XS |
-|---|---|---|
-| Phone-Operator Eval (BF16) | 99,0% (198/200, 0/16 unsafe) | no disponible |
-| code_exec | 92% | no disponible |
-| twin_eval_hard | 100% | no disponible |
-| glsl_compute | no disponible | 83,3% |
-| json_tool_hard | no disponible | 84,0% |
-
-Comparativa de familia (Phone-Operator Eval en BF16):
-
-| Modelo | Expertos | Total/Activos | GGUF | Phone-Operator Eval |
-|---|---|---|---|---|
-| PocketCoder-13B-A3B (v5.2) | 56/76/48 (top-8) | 13,84B / ~3B | 7,91–7,95 GB | 99,0% (198/200) |
-| PocketCoder-17B-A3B | 80 (top-8) | 16,89B / ~3,4B | 9,61 GB | 96,0% (192/200) |
-| DesktopCoder-26B-A3B | 128 (top-8) | 26,07B / ~3,4B | 14,59 GB | 92,0% (184/200) |
+Rendimiento en dispositivo (Pixel 10 Pro Fold y Pixel 11 Pro XL, ARM64 CPU): +16,3% en prefill y +16,5% en decode frente a v5.2-Q4_0; +44% a +112% frente a v5.2-IQ4XS en ejecuciones ABBA con el dispositivo refrigerado, con perplejidad on-device equivalente (+0,44%).
 
 No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM/RAM estimada: 7,91 GB (Q4_0) o 7,95 GB (POCKET_Q8LOOP_IQ4XS) para los pesos; añadir overhead de contexto y runtime.
-- Smartphones: Google Pixel 10/11 (Tensor G5, 16 GB) mediante FreeTPU y el backend ggml-freetpu (PR llama.cpp #33715).
-- Apple Silicon: Macs con Metal (evaluado en Apple M5 Max).
-- GPUs de escritorio: apto para GPUs consumer con al menos 8 GB de VRAM (RTX 3060/4060 y superiores); no se especifican modelos concretos en la información.
-- Opciones de despliegue: llama.cpp (>= b12611) con el parche de expertos asimétricos aplicado, backend FreeTPU/EdgeTPU, Metal, CPU. No se mencionan vLLM, TGI ni Ollama.
-- Latencia y throughput: no disponibles.
+- VRAM/RAM estimada: el artefacto GGUF M8 ocupa 7,95 GB (7.949.807.552 bytes); se necesita margen adicional para el contexto KV y el runtime, por lo que el objetivo declarado es un dispositivo de 16 GB.
+- GPU recomendadas: no se especifican modelos concretos; se mencionan Apple Silicon (Metal) y GPUs de escritorio como destinos compatibles.
+- Cabe en GPU de consumo: sí, en GPUs con al menos ~8-10 GB de VRAM efectiva para el artefacto completo; el autor no detalla modelos concretos como RTX 4090.
+- Aceleradores específicos: Tensor G5 EdgeTPU en Pixel 10/11 mediante FreeTPU (libfreetpu) y el backend ggml-freetpu (PR ggml-org/llama.cpp#33715); también ARM64 CPU.
+- Opciones de despliegue: llama.cpp (con el parche obligatorio para expertos asimétricos), runtime FreeTPU, freesched como planificador heterogéneo Android/Linux, y mesa/FreePVR Volcanic Vulkan ICD para GPUs de Pixel 10/11.
+- Latencia y throughput: no se publican valores absolutos de tokens/s; solo mejoras relativas (+16,3% prefill, +16,5% decode frente a v5.2-Q4_0 en Pixel 10 Pro Fold y Pixel 11 Pro XL).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| PocketCoder-13B-A3B | 13,84B | ~3B | no disponible | Apache-2.0 | GGUF en HF |
-| PocketCoder-17B-A3B | 16,89B | ~3,4B | no disponible | Apache-2.0 (misma familia) | GGUF en HF |
-| DesktopCoder-26B-A3B | 26,07B | ~3,4B | no disponible | Apache-2.0 (misma familia) | GGUF en HF |
-| Inkling-2-Mini (base) | no disponible | no disponible | no disponible | no disponible | HF |
+| Modelo | Expertos enrutados | Params totales / activos | GGUF flagship | phone_eval | Hardware objetivo | Licencia |
+|---|---|---:|---:|---:|---|---|
+| PocketCoder-13B-A3B v5.3 | 56/76/48 (top-8) | 13,84B / ~3B | 7,95 GB | 99,0% (198/200) | Móviles 16 GB (Pixel 10/11), portátiles | Apache 2.0 |
+| PocketCoder-17B-A3B | 80 (top-8) | 16,89B / ~3,4B | 9,61 GB | 96,0% (192/200) | Portátiles 16-24 GB, Apple Silicon, edge | no disponible en la información |
+| DesktopCoder-26B-A3B | 128 (top-8, sin podar) | 26,07B / ~3,4B | 14,59 GB | 92,0% (184/200) | Workstations 24+ GB, Apple Silicon, GPUs | no disponible en la información |
 
-No se dispone de datos de benchmarks comparativos con modelos de otras familias en la información proporcionada.
+Los tres pertenecen a la misma familia FreeSilicon Looped-MoE Coder. Frente a ellos, PocketCoder-13B-A3B es el más pequeño en total de parámetros y en tamaño de artefacto, con la mayor puntuación declarada en phone_eval, a costa de una poda más agresiva de expertos.
 
 ## Limitaciones y advertencias
-
-- Soporte exclusivamente en inglés; no se declaran otros idiomas.
-- Requiere aplicar un parche a llama.cpp para cargar los GGUF; la versión estándar falla por la asimetría de expertos.
-- Longitud de contexto no documentada, lo que limita su uso en conversaciones o documentos largos sin validación previa.
-- Riesgo de alucinación inherente a modelos de ~3B activos; el filtrado por verificadores deterministas mitiga pero no elimina el problema.
-- Los benchmarks reportados son internos (suite held-out propia) y no comparables directamente con MMLU, HumanEval u otros estándares.
-- El modelo está optimizado para dominios concretos (operación de teléfono, GLSL, tool calling); su rendimiento en tareas generales puede ser inferior al de modelos de mayor tamaño.
-- La licencia Apache-2.0 permite uso comercial, pero el despliegue en Tensor G5 depende de FreeTPU y del parche de llama.cpp, cuyo mantenimiento no está garantizado.
-- El modelo base Inkling-2-Mini y sus condiciones de procedencia deben verificarse para usos que exijan trazabilidad completa.
+- Idioma: solo inglés; no hay soporte multilingüe documentado.
+- Longitud de contexto: no disponible en la información proporcionada, lo que impide planificar cargas con ventanas largas.
+- Sesgos: no se documentan análisis de sesgo; al derivar de un modelo base y entrenarse con prompts públicos específicos, el comportamiento fuera de las tareas de código, tool calling y operación de teléfono no está caracterizado.
+- Alucinación: las evaluaciones publicadas (phone_eval, twin_eval_hard, composite) son internas y centradas en tareas estructuradas; no hay mediciones de alucinación en texto libre.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el parche de llama.cpp y los componentes FreeTPU/freesched/mesa tienen sus propias condiciones que deben revisarse.
+- Dependencia de parche: la inferencia correcta requiere aplicar el parche de 12 líneas en llama.cpp para expertos asimétricos; sin él, el modelo no funciona como se espera.
+- Verificación limitada: los benchmarks son del propio autor, sin comparación con modelos externos de referencia; la reproducibilidad depende de los verificadores locales y del manifiesto de procedencia.
+- Hardware específico: parte de las mejoras anunciadas (FreeTPU, EdgeTPU) solo aplican a Pixel 10/11; en otras plataformas el rendimiento puede diferir.
+- Tamaño de repo: 57,5 GB en el Hub, lo que implica múltiples revisiones y artefactos; hay que seleccionar el fichero GGUF concreto y verificar su SHA-256.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/freesilicon/PocketCoder-13B-A3B
+- Modelo en Hugging Face: https://huggingface.co/freesilicon/PocketCoder-13B-A3B
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - Repositorio FreeTPU: https://github.com/freesilicon/freetpu
-- PR llama.cpp ggml-freetpu: https://github.com/ggml-org/llama.cpp/pull/33715
 - Repositorio FreeSched: https://github.com/freesilicon/freesched
-- FreeSched en Maven Central: https://central.sonatype.com/artifact/io.github.freesilicon/freesched-android/0.2.0
-- Repositorio Mesa FreePVR: https://github.com/freesilicon/mesa
-- Organización FreeSilicon: https://github.com/freesilicon
-- Modelo hermano PocketCoder-17B-A3B: https://huggingface.co/freesilicon/PocketCoder-17B-A3B
-- Modelo hermano DesktopCoder-26B-A3B: https://huggingface.co/freesilicon/DesktopCoder-26B-A3B
-- Revisión v4 preservada: https://huggingface.co/freesilicon/PocketCoder-13B-A3B/tree/v4
+- Repositorio Mesa/FreePVR: https://github.com/freesilicon/mesa
+- PR de llama.cpp para backend FreeTPU: https://github.com/ggml-org/llama.cpp/pull/33715
+- Organización FreeSilicon en GitHub: https://github.com/freesilicon
+- Artefacto Maven de freesched-android: https://central.sonatype.com/artifact/io.github.freesilicon/freesched-android/0.2.0
+- Modelos relacionados: https://huggingface.co/freesilicon/PocketCoder-17B-A3B y https://huggingface.co/freesilicon/DesktopCoder-26B-A3B
+- Revisiones anteriores: https://huggingface.co/freesilicon/PocketCoder-13B-A3B/tree/v5.2 y https://huggingface.co/freesilicon/PocketCoder-13B-A3B/tree/v4

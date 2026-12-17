@@ -52,31 +52,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Xylolabs/gemma-4-E2B-it-Tenstorrent-Tensix · Hugging Face",
-      "url": "https://huggingface.co/Xylolabs/gemma-4-E2B-it-Tenstorrent-Tensix",
-      "snippet": "These weights from google/gemma-4-E2B-it are quantized for Tenstorrent Tensix NPUs, with each format in its own folder. bfp4 …Read more"
-    },
-    {
-      "title": "Xylolabs/gemma-4-E2B-Tenstorrent-Tensix · Hugging Face",
-      "url": "https://huggingface.co/Xylolabs/gemma-4-E2B-Tenstorrent-Tensix",
-      "snippet": "Xylolabs / gemma-4-E2B-Tenstorrent-Tensix Like 0 Follow Xylolabs Inc. 35 Any-to-Any Safetensors tenstorrent tensix tt-metal …Read more"
-    },
-    {
-      "title": "gemma-4-E2B-it-Tensix-BFP4-MLP - friendli.ai",
-      "url": "https://friendli.ai/models/Xylolabs/gemma-4-E2B-it-Tensix-BFP4-MLP",
-      "snippet": "Run this model inference on single tenant GPU with unmatched speed and reliability at scale."
-    },
-    {
-      "title": "gemma-4-E2B-it-Tensix-BFP8 API & Inference Endpoint | FriendliAI",
-      "url": "https://friendli.ai/models/Xylolabs/gemma-4-E2B-it-Tensix-BFP8",
-      "snippet": "Run this model inference on single tenant GPU with unmatched speed and reliability at scale."
-    },
-    {
-      "title": "Xylolabs: models on Hugging Face - The World of AI",
-      "url": "https://theworldofai.org/ai-ecosystem/technology-and-core-infrastructure/a6e76f36/",
-      "snippet": "6 days ago · Xylolabs is an account on the Hugging Face Hub. This site lists 5 of its model repositories here rather than on pages of …Read more"
-    }
-  ]
+  "sources": []
 }

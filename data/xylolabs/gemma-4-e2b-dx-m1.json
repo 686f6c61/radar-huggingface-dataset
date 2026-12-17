@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Gemma-4-E2B-DX-M1",
   "created_at": "2026-12-14T20:06:01.000Z",
-  "updated_at": "2026-12-16T02:02:26.000Z",
+  "updated_at": "2026-12-16T08:21:41.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -40,8 +40,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Xylolabs/Gemma-4-E2B-DEEPX",
+  "renamed_at": "2026-12-17T08:46:34.685Z",
   "benchmarks": [],
   "sources": []
 }

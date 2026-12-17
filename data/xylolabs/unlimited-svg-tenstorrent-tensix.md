@@ -2,89 +2,89 @@
 
 ## Resumen
 
-Unlimited-SVG-Tenstorrent-Tensix es una version cuantizada del modelo baidu/Unlimited-SVG, publicada por Xylolabs y optimizada especificamente para el hardware Tensix de Tenstorrent. El modelo base es un transformer de generacion de texto desarrollado por Baidu, y esta variante convierte sus matrices lineales del decodificador a formato de coma flotante en bloque (block-floating-point, BFP) de 8 bits, de modo que las matrices cuantizadas caen de forma bit-exacta en la rejilla `ttnn.bfloat8_b` y pueden cargarse en TT-NN sin perdida adicional de cuantizacion.
+Unlimited-SVG-Tenstorrent-Tensix es una cuantizacion del modelo base baidu/Unlimited-SVG (commit `b6398465`) preparada por Xylolabs para ejecutarse sobre aceleradores Tenstorrent Tensix mediante la pila tt-metal y TT-NN. El repositorio contiene pesos en safetensors con formato bfloat8_b de bloque (block-floating-point), de modo que las matrices lineales del decodificador caen de forma bit-exacta sobre la rejilla numerica de `ttnn.bfloat8_b`, mientras que las capas de normalizacion y los embeddings permanecen en bf16. El pipeline declarado es text-generation.
 
-La relevancia de esta publicacion es practica: permite ejecutar el modelo en aceleradores Tenstorrent (arquitectura Tensix) mediante las herramientas tensix-bfp-gptq y tensix-runner, evitando el paso de conversion en tiempo de ejecucion. El repositorio ocupa 6,7 GB y contiene pesos en safetensors BF16 cuyas capas lineales ya estan cuantizadas, con normas y embeddings en BF16.
+La relevancia de esta publicacion es de infraestructura mas que de modelado: permite desplegar un modelo de generacion de texto de Baidu en hardware Tenstorrent (Wormhole/Blackhole) sin reconvertir pesos en tiempo de ejecucion, algo que hasta ahora requeria herramientas externas de calibracion y cuantizacion. El autor reporta una fidelidad media de KL de 0,033672 frente a la referencia en BF16 y un Top-1 del 88,99 % en la evaluacion de calibracion.
 
-El modelo se distribuye con licencia MIT y esta etiquetado como base_model quantized respecto a baidu/Unlimited-SVG. No hay datos publicados sobre arquitectura detallada, numero de parametros ni longitud de contexto en la informacion disponible.
+No se dispone de datos sobre arquitectura interna, numero de parametros, longitud de contexto ni idiomas del modelo base en la informacion proporcionada; el tamano del repositorio es de 6,7 GB y la carpeta empaquetada `bfp8/` ocupa 4,232 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (hereda la de baidu/Unlimited-SVG; no se detalla) |
+| Arquitectura | no disponible (modelo base baidu/Unlimited-SVG, commit `b6398465`); pesos cuantizados en block-floating-point para Tensix |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bfloat8_b (BFP8) en capas lineales del decodificador; BF16 en normas y embeddings |
+| Tipos de cuantizacion | bfloat8_b (block-floating-point, 8 bits) en capas lineales del decodificador; bf16 en normas y embeddings |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (BF16 con matrices lineales en rejilla BFP8) |
+| Formato de pesos | safetensors (BF16 con matrices cuantizadas bit-exactas sobre la rejilla `ttnn.bfloat8_b` / `ttnn.bfloat4_b`) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo base baidu/Unlimited-SVG mas alla de identificarlo como modelo de generacion de texto. Esta variante no reentrena el modelo: parte del checkpoint base (revision `b6398465`) y aplica cuantizacion post-entrenamiento de las matrices lineales del decodificador al formato block-floating-point de 8 bits usado por TT-NN.
+La informacion disponible no describe la arquitectura del modelo base baidu/Unlimited-SVG (tipo de transformer, numero de capas, dimensiones ocultas ni regimen de entrenamiento). Lo que si se documenta es el proceso de cuantizacion aplicado por Xylolabs: cuantizacion post-entrenamiento con GPTQ y correccion de error tipo OBS (Optimal Brain Surgeon) sobre las matrices lineales del decodificador, forzando que los pesos resultantes coincidan exactamente con los valores representables en `ttnn.bfloat8_b` o `ttnn.bfloat4_b`. Las normas y los embeddings se mantienen en bf16 para preservar la precision en las operaciones sensibles.
 
-El proceso de calibracion combina el metodo Hessian OBS (Optimal Brain Surgeon) con descenso por coordenadas (coordinate descent), segun indica la model card en la entrada de actualizaciones del 2026-12-03. El objetivo es que los pesos cuantizados coincidan exactamente con la rejilla `ttnn.bfloat8_b`, de forma que el empaquetado en TT-NN no introduzca error adicional. La desviacion respecto al modelo en BF16 se reporta como KL medio de 0,033672 y un Top-1 del 88,99%.
+El resultado se empaqueta como safetensors cargables directamente con `transformers` o con TT-NN, sin necesidad de recalibrar en el dispositivo. La carpeta publicada (`bfp8/`) declara una divergencia media de 0,033672 en KL respecto al modelo BF16 y un Top-1 del 88,99 %, metricas que el autor usa para justificar que la perdida de calidad es acotada. No se detalla el conjunto de calibracion ni el numero de muestras empleadas.
 
 ## Capacidades
 
-- Generacion de texto: el pipeline declarado es text-generation.
-- Inferencia en hardware Tenstorrent Tensix mediante TT-NN y tensix-runner.
-- Carga directa con transformers o con TT-NN usando las herramientas del autor.
-- Capacidades especificas del modelo base (razonamiento, codigo, matematicas, tool calling, agentes, multilingue): no disponibles en la informacion proporcionada.
-- No se documentan modos especiales (thinking, vision, audio) en la model card.
+- Generacion de texto autoregresiva (pipeline `text-generation`).
+- Ejecucion nativa en aceleradores Tenstorrent Tensix via tt-metal y TT-NN, con pesos prealineados a la rejilla `bfloat8_b`.
+- Carga directa con `transformers` para inspeccion o ejecucion en GPU/CPU convencional.
+- Soporte de tool calling, agentes, razonamiento multi-paso, vision, audio o modo thinking: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Despliegue en aceleradores Tenstorrent: cargar la carpeta `bfp8/` en TT-NN para ejecutar generacion de texto sobre hardware Tensix sin conversion adicional de pesos.
-- Evaluacion de cuantizacion BFP8: usar el KL medio y el Top-1 reportados para comparar la fidelidad de la cuantizacion frente al checkpoint BF16 en tareas propias.
-- Prototipado con transformers: cargar los safetensors directamente en transformers para validar el comportamiento del modelo antes de pasar al backend TT-NN.
-- Investigacion en formatos block-floating-point: servir como referencia reproducible de calibracion Hessian OBS + coordinate descent sobre un modelo de generacion de texto.
-- Benchmarking de hardware: medir latencia y throughput de un modelo cuantizado en Tensix frente a GPU, usando tensix-runner como runner.
-- Integracion en pipelines de generacion de texto en entornos con aceleradores Tenstorrent, aprovechando que los pesos ya estan en la rejilla nativa del hardware.
+- Despliegue en hardware Tenstorrent: cargar la carpeta `bfp8/` con `tensix-runner` para servir generacion de texto en Wormhole o Blackhole sin pasar por un pipeline de cuantizacion propio, aprovechando que los pesos ya estan en la rejilla `ttnn.bfloat8_b`.
+- Sustitucion de un checkpoint BF16 en inferencia con restriccion de memoria: la carpeta empaquetada ocupa 4,232 GB frente a los 6,7 GB del repositorio completo, lo que reduce la huella de memoria del decodificador con una degradacion declarada de 0,033672 en KL.
+- Evaluacion comparativa de fidelidad de cuantizacion: usar el par BF16/BFP8 para medir el impacto de block-floating-point en tareas de generacion, con Top-1 del 88,99 % como referencia de partida.
+- Integracion en pipelines con `transformers`: al ser safetensors estandar, el checkpoint puede cargarse en entornos Python existentes para pruebas de regresion antes de mover la carga a Tenstorrent.
+- Reproduccion de experimentos de GPTQ/OBS: el repositorio enlaza `tensix-bfp-gptq`, por lo que sirve como referencia para replicar el metodo de cuantizacion sobre otros modelos base.
+- Prototipado de inferencia en entornos de investigacion con aceleradores no-GPU: permite validar flujos de generacion de texto en hardware alternativo sin reescribir el codigo de carga del modelo.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Valor |
 |---|---|
-| KL medio respecto a BF16 | 0,033672 |
-| Top-1 | 88,99% |
+| KL media frente a BF16 | 0,033672 |
+| Top-1 | 88,99 % |
+| Tamano empaquetado (`bfp8/`) | 4,232 GB |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: aceleradores Tenstorrent con arquitectura Tensix (TT-NN con `ttnn.bfloat8_b`).
-- Tamano empaquetado de la carpeta `bfp8/`: 4,232 GB; repositorio completo: 6,7 GB.
-- VRAM estimada en GPU: no disponible (el modelo esta orientado a Tensix; el checkpoint BF16 con lineales cuantizadas puede cargarse en GPU, pero no se documentan requisitos).
-- GPU recomendadas: no disponible.
-- Cabe en GPU de consumo: no confirmado; el peso empaquetado de 4,232 GB sugiere que podria caber en GPUs con 8 GB o mas, pero no hay dato oficial.
-- Opciones de despliegue: transformers, TT-NN, tensix-bfp-gptq, tensix-runner.
+- VRAM estimada: no disponible de forma explicita; la carpeta `bfp8/` empaquetada ocupa 4,232 GB, por lo que la huella en memoria del decodificador sera del orden de esa cifra mas las normas y embeddings en bf16.
+- GPU recomendadas: no disponible; el destino principal son aceleradores Tenstorrent Tensix (Wormhole/Blackhole), no GPU.
+- Compatibilidad con GPU de consumo: no confirmada en la informacion proporcionada; el checkpoint es safetensors y puede cargarse con `transformers`, pero no se documenta el soporte de `bfloat8_b` en CUDA.
+- Opciones de despliegue: TT-NN / tt-metal mediante `tensix-runner`; `transformers` para carga generica; `tensix-bfp-gptq` para el flujo de cuantizacion.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Hardware objetivo |
 |---|---|---|---|---|---|
-| Unlimited-SVG-Tenstorrent-Tensix | no disponible | no disponible | BFP8 (bfloat8_b) | MIT | Tenstorrent Tensix |
+| Xylolabs/Unlimited-SVG-Tenstorrent-Tensix | no disponible | no disponible | bfloat8_b (block-floating-point) | MIT | Tenstorrent Tensix |
 | baidu/Unlimited-SVG (base) | no disponible | no disponible | BF16 | no disponible | GPU/CPU generico |
-| Alternativas de mismo tamano | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Otras cuantizaciones de Unlimited-SVG | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de modelos comparables en la informacion proporcionada.
+No se dispone de datos suficientes para comparar rendimiento con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion BFP8 introduce degradacion medible: KL medio de 0,033672 y Top-1 del 88,99% frente a BF16, por lo que no es equivalente bit a bit al modelo base.
-- El modelo esta especializado para TT-NN y hardware Tensix; su uso en GPU o CPU requiere cargar los safetensors con transformers y no aprovecha el empaquetado nativo.
-- No se documentan sesgos, idiomas soportados ni riesgos de alucinacion especificos; deben evaluarse sobre el modelo base baidu/Unlimited-SVG.
-- Licencia MIT permite uso comercial, pero conviene verificar la licencia del modelo base baidu/Unlimited-SVG, no indicada en esta ficha.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema y soporte comunitario limitados.
-- No hay informacion sobre longitud de contexto, parametros ni datos de entrenamiento, lo que dificulta estimar su idoneidad para produccion.
+- No se documentan sesgos conocidos, riesgo de alucinacion ni limitaciones de idioma del modelo base.
+- La licencia MIT del repositorio de cuantizacion no implica necesariamente que el modelo base baidu/Unlimited-SVG tenga la misma licencia; conviene verificar las condiciones del modelo original antes de uso comercial.
+- La cuantizacion introduce una divergencia medible (KL 0,033672, Top-1 88,99 %); no es una copia exacta del BF16.
+- El proyecto es una iniciativa comunitaria independiente y no esta afiliado, respaldado ni patrocinado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
+- El repositorio tiene 0 descargas y 0 likes, por lo que no hay evidencia de uso en produccion ni de validacion por terceros.
+- No se especifica el conjunto de calibracion ni el numero de muestras, lo que limita la reproducibilidad de las metricas declaradas.
+- El soporte de `bfloat8_b` fuera de TT-NN no esta confirmado; en `transformers` sobre GPU puede requerir conversion previa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/Unlimited-SVG-Tenstorrent-Tensix
 - Modelo base: https://huggingface.co/baidu/Unlimited-SVG
-- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Repositorio tensix-runner: https://github.com/XylolabsInc/tensix-runner
+- Repositorio de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Runner de ejecucion: https://github.com/XylolabsInc/tensix-runner

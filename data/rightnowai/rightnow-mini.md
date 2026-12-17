@@ -2,65 +2,67 @@
 
 ## Resumen
 
-RightNow Mini es un paquete de inferencia y metodología de uso construido sobre el modelo abierto Inkling 2 Mini de Thinking Machines Lab, publicado por RightNowAI bajo licencia Apache-2.0. No introduce pesos nuevos: reutiliza exactamente los mismos ficheros de Inkling 2 Mini (20,19 GB) y aporta dos piezas alrededor del modelo. La primera es un motor de servicio basado en vLLM con decodificación especulativa, que emplea un modelo borrador auxiliar (Inkling 2 Mini DFlash2, de incoai) para proponer tokens que el modelo principal valida. La segunda es el llamado "deep mode", una estrategia de muestreo repetido para tareas de código.
+RightNow Mini es un paquete de inferencia y evaluación construido sobre el modelo abierto Inkling 2 Mini de Thinking Machines Lab. No introduce pesos nuevos: los pesos son exactamente los originales de Inkling 2 Mini (20,19 GB), y todo el trabajo se concentra en el motor de servicio y en una estrategia de uso denominada "deep mode". El repositorio, publicado bajo licencia Apache-2.0, incluye el script del motor, los scripts de preparación del modelo borrador y los resultados en bruto de cada medición.
 
-La relevancia del proyecto es práctica: sobre una única GPU, el motor alcanza 729,6 tokens por segundo en un solo stream frente a los 257,7 de vLLM sin drafting, un factor de 2,83. En codificación, el modo profundo con 32 intentos resuelve 92 de 100 tareas de SWE-bench Verified, frente a 75 con un único intento. Todo el código, los scripts y los resultados en bruto se publican en el repositorio.
+El modelo base es un transformer de arquitectura MoE (según las etiquetas del repositorio) orientado a generación de texto y tareas de agente de programación, con soporte únicamente para inglés. La aportación principal de RightNow Mini es de rendimiento: sirve el modelo a 729,6 tokens por segundo en un solo stream y una sola GPU, frente a 257,7 tokens por segundo de vLLM sin decodificación especulativa, es decir, 2,83 veces más rápido. En modo deep, con 32 intentos por tarea, resuelve 92 de 100 tareas de SWE-bench Verified, frente a 75 con un único intento.
 
-El modelo subyacente es un transformer con arquitectura MoE (mezcla de expertos), orientado a generación de texto y agentes de código, con soporte exclusivo del inglés. El repositorio tiene un tamaño declarado de 0,0 GB porque los pesos no se alojan en él, sino que se descargan del repositorio original de Thinking Machines.
+Es relevante ahora porque demuestra que buena parte del margen de mejora en modelos abiertos de código está en el sistema que los rodea (motor de decodificación especulativa y agregación de intentos) y no solo en los pesos, y lo publica de forma reproducible con scripts y resultados crudos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), segun tags del modelo base |
+| Arquitectura | Transformer MoE (según etiquetas del repositorio; detalles de capas no disponibles) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los pesos originales ocupan 20,19 GB) |
-| Idiomas soportados | Ingles |
+| Tipos de cuantizacion | no disponible (los pesos de referencia ocupan 20,19 GB) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | no disponible (pesos originales de Inkling 2 Mini, descargados del repositorio base) |
+| Formato de pesos | no disponible (pesos originales de Inkling 2 Mini, 20,19 GB) |
 
 ## Arquitectura y entrenamiento
 
-RightNow Mini no entrena ni modifica los pesos. El modelo base, Inkling 2 Mini de Thinking Machines Lab, es un transformer con mezcla de expertos orientado a generación de texto y tareas de código. Sobre esa base, RightNowAI construye un motor de servicio que combina vLLM con decodificación especulativa: un modelo borrador pequeño propone varios tokens por adelantado y el modelo principal acepta o rechaza cada uno. El script `engine/build_drafter.py` prepara el borrador en tres pasos: le asigna los embeddings normalizados de Inkling 2 Mini, define la lista de capas que el borrador lee y desactiva el límite de logits del borrador. No hay entrenamiento involucrado en ninguno de esos pasos.
+RightNow Mini no entrena ni afina pesos: reutiliza el archivo de pesos original de Inkling 2 Mini de Thinking Machines Lab, de 20,19 GB. El autor probó además una copia afinada y dos copias más pequeñas del modelo, y ninguna superó al original, por lo que la versión publicada ejecuta los pesos sin modificar; esos experimentos están documentados en `results/train.md` y `results/size.md`.
 
-La segunda pieza, el modo profundo, es una metodología de inferencia y no una técnica de entrenamiento. El agente ejecuta la misma tarea varias veces con temperatura 0,8 y conserva el parche en el que coinciden la mayoría de las ejecuciones, sin necesidad de suite de tests ni de un segundo modelo. El autor probó además una copia afinada y dos copias más pequeñas del modelo; ninguna superó al original, por lo que se mantienen los pesos originales (resultados en `results/train.md` y `results/size.md`).
+La innovación técnica está en el motor: un script que levanta un servidor compatible con la API de OpenAI sobre vLLM con decodificación especulativa. Un modelo borrador pequeño, Inkling 2 Mini DFlash2 de incoai, propone los siguientes tokens y el modelo principal acepta o rechaza cada uno. El script `engine/build_drafter.py` prepara el borrador en tres pasos: le asigna los embeddings normalizados de Inkling 2 Mini, fija la lista de capas que el borrador lee y desactiva el límite de logits del borrador. No se entrena nada. La segunda pieza, el deep mode, ejecuta el agente de programación varias veces a temperatura 0,8 y conserva el parche en el que coinciden la mayoría de las ejecuciones, sin necesidad de suite de tests ni de un segundo modelo.
 
 ## Capacidades
 
-- Generación de texto en inglés con el modelo Inkling 2 Mini como base.
-- Codificación y resolución de tareas de software mediante agentes: el benchmark usa mini-swe-agent 2.4.6 con una única herramienta, una shell bash.
-- Razonamiento multi-paso a través de "deep mode": múltiples intentos por tarea con selección por consenso mayoritario del parche.
-- Servicio compatible con la API de OpenAI, lo que permite integrarlo en clientes y frameworks existentes.
-- Decodificación especulativa con modelo borrador para acelerar la generación (2,83 veces en un stream).
-- No se documentan capacidades de visión, audio, tool calling nativo ni modos de pensamiento extendido más allá del muestreo repetido.
+- Generación de texto en inglés con pipeline `text-generation`.
+- Programación y tareas de agente de código: el benchmark se ejecuta con mini-swe-agent 2.4.6, que proporciona al modelo una única herramienta, una shell de bash.
+- Razonamiento multi-paso dentro de bucles de agente (editar, ejecutar, corregir) en tareas de reparación de código.
+- Deep mode: agregación por consenso de hasta 32 intentos por tarea para aumentar la tasa de acierto.
+- Decodificación especulativa integrada en el servidor, con opción `DRAFT=0` para desactivarla y recuperar la salida exacta del motor plano.
+- Servidor compatible con la API de OpenAI, lo que facilita integrarlo en clientes y frameworks existentes.
+- Capacidades multilingües: solo inglés declarado.
+- No se documentan tool calling genérico, visión, audio ni modo de razonamiento explícito más allá del deep mode.
 
 ## Casos de uso
 
-- Reparación automática de bugs en repositorios: ejecutar el agente sobre un issue concreto y aplicar el parche consensuado del modo profundo, que eleva la tasa de éxito de 75 a 92 sobre 100 tareas de SWE-bench Verified.
-- Servicio de generación de código de baja latencia: desplegar el motor con decodificación especulativa para obtener 729,6 tokens por segundo en un stream, adecuado para autocompletado interactivo en IDE.
-- Procesamiento por lotes de tareas de código: con 64 streams simultáneos el motor entrega 10.323 tokens por segundo en total, útil para pipelines de evaluación o generación masiva de parches.
-- Agentes autónomos de CI/CD: integrar el servidor compatible con OpenAI en un runner que reciba fallos de test y proponga parches, usando el modo profundo cuando el coste de un fallo sea alto.
-- Migración y refactorización asistida: lanzar varias ejecuciones sobre una misma tarea de refactor y quedarse con la propuesta mayoritaria para reducir variabilidad.
-- Investigación en decodificación especulativa: el repositorio incluye scripts y resultados en bruto (`results/speed.md`) para reproducir y comparar configuraciones de vLLM, SGLang y el motor propio.
-- Evaluación de modelos de código: el subconjunto de 100 tareas (`eval/subset.json`) y el arnés con mini-swe-agent permiten replicar la medición de SWE-bench Verified.
+- Reparación automática de bugs en repositorios: ejecutar el agente con deep mode sobre un issue concreto y quedarse con el parche consensuado; con 32 intentos la tasa de resolución medida es del 92 % en el subconjunto de SWE-bench Verified, lo que lo hace adecuado para colas de tareas donde el coste de reintentos es aceptable.
+- Generación de parches en pipelines de CI: el servidor compatible con OpenAI permite conectar el agente a un flujo que abra pull requests automáticas y valide con los tests del propio repositorio.
+- Asistentes de código interactivos de baja latencia: con 729,6 tokens por segundo en un solo stream, la espera percibida en autocompletado y edición asistida se reduce frente a los 257,7 tokens por segundo del motor plano.
+- Servicio multi-cliente con 64 streams concurrentes: el motor sostiene 10.323 tokens por segundo en total, un 56 % más que vLLM sin borrador, útil para equipos que comparten una única GPU.
+- Evaluación reproducible de sistemas de agentes: el repositorio incluye `eval/subset.json`, los scripts y los resultados crudos, por lo que sirve como banco de pruebas para comparar motores de inferencia con las mismas 100 tareas.
+- Sustitución de motor de inferencia sin cambiar de modelo: al mantener los pesos originales, un equipo que ya usa Inkling 2 Mini puede adoptar el servidor de RightNow Mini y medir la mejora de throughput sin revalidar el modelo en sí.
+- Tareas de código con presupuesto de cómputo variable: el deep mode permite escalar de 1 a 32 intentos según la criticidad de la tarea, pasando de 75 a 92 tareas resueltas sobre 100.
 
 ## Benchmarks y rendimiento
 
-Rendimiento de inferencia medido con 64 prompts de código, 512 tokens nuevos por prompt y decodificación greedy, sobre una GPU:
+Rendimiento del motor (una GPU, 64 prompts de código, 512 tokens nuevos por prompt, decodificación greedy):
 
-| Motor | Un stream (tok/s) | 64 streams (tok/s total) |
+| Configuración del motor | Un stream (tokens/s) | 64 streams (tokens/s totales) |
 |---|---|---|
 | vLLM sin drafting | 257,7 | 6.579 |
 | SGLang sin drafting | 224,9 | 4.983 |
-| SGLang con draft head del modelo | 422,5 | 5.888 |
-| vLLM con draft head del modelo | 548,0 | 8.437 |
+| SGLang con la cabeza borradora del modelo | 422,5 | 5.888 |
+| vLLM con la cabeza borradora del modelo | 548,0 | 8.437 |
 | Motor RightNow Mini | 729,6 | 10.323 |
 
-Codificación sobre 100 tareas de SWE-bench Verified (agente mini-swe-agent 2.4.6, tests del benchmark como criterio):
+Codificación (100 tareas de SWE-bench Verified elegidas al azar, agente mini-swe-agent 2.4.6, temperatura 0,8):
 
-| Configuración | Intentos por tarea | Tareas resueltas |
+| Configuración | Intentos por tarea | Tareas resueltas de 100 |
 |---|---|---|
 | Un intento | 1 | 75 (mediana de 32 ejecuciones, rango 70-83) |
 | Deep mode | 2 | 81 |
@@ -72,38 +74,36 @@ Codificación sobre 100 tareas de SWE-bench Verified (agente mini-swe-agent 2.4.
 
 ## Requisitos de hardware
 
-- Pesos originales de 20,19 GB, lo que exige al menos esa capacidad en VRAM o memoria unificada para inferencia sin cuantizar.
-- El autor reporta mediciones "en una única GPU" sin especificar el modelo exacto; no se indica la GPU empleada en los benchmarks.
-- Con 20,19 GB de pesos, no cabe en GPUs de consumo de 16 GB o menos sin cuantización; sería viable en GPUs de 24 GB o más solo si la cuantización reduce el tamaño por debajo de ese umbral, dato no disponible.
-- Despliegue mediante vLLM (base del motor propio), con comparativas frente a SGLang. El modo profundo requiere ejecutar el agente mini-swe-agent 2.4.6 varias veces por tarea.
-- Latencia del primer token: 47,8 ms con drafting frente a 42,0 ms sin él (5,8 ms adicionales).
-- Throughput: 729,6 tok/s en un stream y 10.323 tok/s agregados con 64 streams.
+- Los pesos originales ocupan 20,19 GB en disco, por lo que la inferencia requiere una GPU con al menos ese orden de VRAM; el tamaño exacto en VRAM no está publicado.
+- Las mediciones se realizaron en una sola GPU, sin especificar el modelo; no hay datos de VRAM pico ni de GPU concretas recomendadas.
+- No se indica si cabe en GPU de consumo; con 20,19 GB de pesos, las tarjetas de 24 GB quedarían muy justas y no hay confirmación del autor.
+- Despliegue: servidor propio basado en vLLM con decodificación especulativa y API compatible con OpenAI; el script de preparación del borrador es `engine/build_drafter.py`. No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia del primer token: 47,8 ms con drafting frente a 42,0 ms del motor plano, es decir, 5,8 ms adicionales.
+- Throughput: 729,6 tokens/s en un stream y 10.323 tokens/s agregados en 64 streams.
 
 ## Comparativa con modelos similares
 
-| Modelo | Pesos | Motor | Tok/s (1 stream) | SWE-bench Verified | Licencia |
-|---|---|---|---|---|---|
-| RightNow Mini | Inkling 2 Mini (20,19 GB) | vLLM + drafting + deep mode | 729,6 | 92/100 con 32 intentos | Apache-2.0 |
-| Inkling 2 Mini (stock) | 20,19 GB | vLLM sin drafting | 257,7 | 75/100 con 1 intento | Apache-2.0 |
-| Inkling 2 Mini + draft head | 20,19 GB | vLLM con draft head | 548,0 | no disponible | Apache-2.0 |
-| Opus 5.5 (referencia del autor) | no disponible | no disponible | no disponible | 94/100 con 1 intento | no disponible |
+| Modelo | Pesos | Motor y rendimiento | SWE-bench Verified (100 tareas) | Licencia |
+|---|---|---|---|---|
+| Inkling 2 Mini (Thinking Machines Lab) | 20,19 GB | vLLM plano: 257,7 tokens/s; receta rápida propia: 548,0 tokens/s | 75 con un intento; sin deep mode | no disponible en la información |
+| RightNow Mini | Los mismos 20,19 GB | Motor propio: 729,6 tokens/s | 75 con un intento; 92 con 32 intentos | Apache-2.0 |
+| Opus 5.5 (referencia del autor) | no disponible | no disponible | 94 con un intento | propietaria |
+
+La comparación con Opus 5.5 es solo de referencia en la tarea de código; no hay datos de parámetros, contexto ni licencia. Frente a Inkling 2 Mini, la diferencia es exclusivamente de motor y metodología, no de pesos.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no hay evidencia de capacidades multilingües.
-- La decodificación especulativa altera el texto exacto: en 200 prompts de prueba solo 6 coincidieron token a token con el motor sin drafting. Si se necesita el texto exacto, hay que arrancar con `DRAFT=0`.
-- El modo profundo multiplica el coste de inferencia: hasta 32 ejecuciones por tarea para ganar 17 puntos sobre el intento único.
-- El modo profundo depende del consenso mayoritario entre ejecuciones; no usa verificación por tests, por lo que puede converger en un parche incorrecto de forma consistente.
-- La mejora de velocidad proviene del motor, no del modelo; el rendimiento en calidad con un solo intento es idéntico al de Inkling 2 Mini.
-- Los benchmarks se midieron el 2026-12-01 sobre un subconjunto aleatorio de 100 tareas de SWE-bench Verified, no sobre el conjunto completo.
-- No se documentan sesgos, comportamiento en dominios sensibles ni riesgos de alucinación específicos.
-- Licencia Apache-2.0 permite uso comercial, pero conviene verificar la licencia del modelo base Inkling 2 Mini y del borrador DFlash2 antes de desplegar en producción.
+- El drafting altera el texto exacto: en 200 prompts de prueba solo 6 coincidieron token a token con el motor plano, el mismo resultado que la receta de cabeza borradora de vLLM. Para reproducir la salida exacta hay que arrancar con `DRAFT=0`.
+- El deep mode multiplica el coste de inferencia hasta 32 veces por tarea; la ganancia de 75 a 92 tareas resueltas debe valorarse frente a ese coste.
+- El resultado de 92/100 corresponde a un subconjunto de 100 tareas de SWE-bench Verified elegido al azar, no al conjunto completo; la mediana de un intento es 75 con un rango de 70 a 83, lo que indica variabilidad apreciable.
+- El modelo solo declara inglés; no hay soporte multilingüe documentado.
+- No hay información sobre sesgos, riesgo de alucinación, longitud de contexto ni comportamiento fuera de tareas de código.
+- La licencia Apache-2.0 del repositorio cubre los scripts y resultados; los pesos provienen de Inkling 2 Mini y su licencia no se detalla en la información disponible, por lo que conviene verificarla antes de uso comercial.
+- El agente evaluado dispone solo de una shell de bash; no se han medido capacidades de tool calling estructurado ni de otros dominios.
+- No se especifica la GPU empleada en las mediciones, por lo que los números de throughput no son directamente extrapolables a otro hardware.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/RightNowAI/RightNow-Mini
-- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Modelo borrador: https://huggingface.co/incoai/Inkling-2-Mini-DFlash2
-- Resultados de velocidad: `results/speed.md` (en el repositorio)
-- Resultados de afinado y tamaño: `results/train.md`, `results/size.md` (en el repositorio)
-- Subconjunto de evaluación: `eval/subset.json` (en el repositorio)
+- Modelo en Hugging Face: https://huggingface.co/RightNowAI/RightNow-Mini
+- Modelo base Inkling 2 Mini: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Modelo borrador Inkling 2 Mini DFlash2: https://huggingface.co/incoai/Inkling-2-Mini-DFlash2

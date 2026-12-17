@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "chiragsb16/adaption_indian_financial_extraction",
+  "slug": "chiragsb16-adaption_indian_financial_extraction",
+  "author": "chiragsb16",
+  "url": "https://huggingface.co/chiragsb16/adaption_indian_financial_extraction",
+  "created_at": "2026-12-17T06:24:59.000Z",
+  "updated_at": "2026-12-17T06:25:34.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "qwen3",
+    "lora",
+    "adapter",
+    "adaption",
+    "autoscientist",
+    "en",
+    "base_model:Qwen/Qwen3-4B-Base",
+    "base_model:adapter:Qwen/Qwen3-4B-Base",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 540145624,
+  "storage_human": "540 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-4B-Base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

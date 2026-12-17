@@ -2,98 +2,89 @@
 
 ## Resumen
 
-El modelo `davidheineman/opd-teacher-R1Distill-LargestConvexPolygon-step149` es un ajuste fino de investigación publicado por el usuario davidheineman sobre el modelo base `deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B`. Se trata de un "teacher" (profesor) entrenado específicamente para destilación on-policy (OPD, *on-policy distillation*) en un entorno concreto: la resolución de problemas de tipo `LargestConvexPolygon` (polígono convexo de área máxima) con dificultad 0. No es un modelo de propósito general, sino un artefacto de entrenamiento pensado para generar trazas de razonamiento de alta calidad que después se destilan en otro modelo alumno.
+`davidheineman/opd-teacher-R1Distill-LargestConvexPolygon-step149` es un ajuste fino (fine-tune) del modelo `deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B`, publicado por el usuario davidheineman dentro de un proyecto etiquetado como `science-of-rl-data` y `reinforcement-learning`. La model card lo describe como un "teacher" de tarea de razonamiento entrenado especificamente en la tarea "Largest convex polygon" (poligono convexo de mayor area), lo que sugiere un uso como modelo profesor en un pipeline de destilacion o generacion de datos de razonamiento.
 
-El entrenamiento consistió en 150 pasos con RL (etiquetas `grpo` y `rlve`), usando cuatro prompts por paso y 16 rollouts por prompt, y sin aplicar el filtrado de prompts de DAPO. Los pesos publicados corresponden al paso 149, es decir, el estado final del entrenamiento. El proyecto de entrenamiento asociado es `david-heineman/rl-data-opd-teachers-r1-distil` y el grupo de entrenamiento se identifica como `opd-teachers-r1-nofilter16-20260929-231458`.
+El modelo no es un lanzamiento generalista: es un checkpoint intermedio (step 149) orientado a experimentacion en aprendizaje por refuerzo y generacion de trazas de razonamiento para una tarea concreta. Su relevancia es metodologica: sirve como pieza en experimentos de RL sobre datos, no como modelo de proposito general para produccion.
 
-Arquitecturalmente hereda la familia Qwen2 (etiqueta `qwen2`), un transformer decoder-only denso de 1.777.088.000 parámetros totales según los pesos en safetensors (1,78 B), con un repositorio de 3,6 GB. Su relevancia actual es acotada y muy experimental: sirve como ejemplo reproducible de cómo se construyen profesores especializados por entorno dentro de pipelines de RL y destilación, y como punto de partida para quien investigue RLVE (RL con entornos verificables) o GRPO aplicado a razonamiento matemático.
+Al estar construido sobre DeepSeek-R1-Distill-Qwen-1.5B, hereda la base arquitectonica Qwen2 de 1.5B parametros y el comportamiento de razonamiento del destilado de R1, aunque la model card no documenta detalles adicionales de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen2, segun etiqueta `qwen2`); derivado de DeepSeek-R1-Distill-Qwen-1.5B |
-| Parametros totales | 1.777.088.000 (1,78 B), segun pesos safetensors |
-| Parametros activos | No aplica (modelo denso, no es MoE) |
+| Arquitectura | Transformer tipo Qwen2 (heredada del modelo base DeepSeek-R1-Distill-Qwen-1.5B) |
+| Parametros totales | 1.5B (segun el modelo base; recuento no verificado) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible; el repositorio solo publica pesos en safetensors (sin GGUF, AWQ ni GPTQ oficiales) |
-| Idiomas soportados | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; cuantizacion no documentada) |
+| Idiomas soportados | No disponibles |
 | Licencia | No disponible |
 | Formato de pesos | safetensors |
-| Tamano del repositorio | 3,6 GB |
+| Tamano del repositorio | 3.6 GB |
 | Modelo base | deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B |
-| Metodo de entrenamiento | RL (etiquetas `grpo`, `rlve`, `opd-teacher`), 150 pasos |
-| Descargas / likes | 0 / 0 |
+| Pipeline | text-generation |
+| Libreria | transformers |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del modelo base: un transformer decoder-only denso de la familia Qwen2 con aproximadamente 1,78 B de parámetros. No se documenta en la model card ninguna modificación estructural, ni atención lineal, ni decodificación especulativa, ni cabezas adicionales. El repositorio únicamente contiene los pesos resultantes del ajuste.
+La arquitectura subyacente corresponde a Qwen2, tal como indican los tags (`qwen2`) y el modelo base `DeepSeek-R1-Distill-Qwen-1.5B`, un destilado de DeepSeek-R1 sobre Qwen2-1.5B. La model card no proporciona detalles sobre la arquitectura interna, el numero de capas, dimensiones de atencion ni mecanismos innovadores especificos de este checkpoint.
 
-El entrenamiento es lo diferencial: 150 pasos de RL sobre prompts de dificultad 0 del entorno `LargestConvexPolygon`, con cuatro prompts por paso y 16 rollouts por prompt, sin filtrado de prompts estilo DAPO. Las etiquetas `grpo` (Group Relative Policy Optimization) y `rlve` (RL con entornos verificables) apuntan a un esquema de refuerzo con recompensa verificable, típico de tareas geométricas con solución comprobable programáticamente. No se especifica en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de SFT, DPO o RLHF previas o posteriores al bucle de RL. El propósito declarado es servir como profesor para destilación on-policy específica de entorno, no como modelo desplegable generalista.
+Respecto al entrenamiento, la informacion disponible es minima: el nombre del repositorio (`step149`) indica que se trata de un checkpoint intermedio de un proceso de entrenamiento, y los tags (`science-of-rl-data`, `reinforcement-learning`) apuntan a un ajuste mediante tecnicas de RL o generacion de datos de razonamiento. La model card menciona que es un "teacher" entrenado en la tarea "Largest convex polygon", lo que sugiere que genera soluciones o trazas para esa tarea concreta. No se documentan volumenes de datos, composicion del dataset, uso de RLHF/DPO ni hiperparametros.
 
 ## Capacidades
 
-- Generación de texto y razonamiento paso a paso, heredados del destilado de DeepSeek-R1 sobre Qwen2.
-- Razonamiento matemático y geométrico, presumiblemente reforzado en el dominio concreto de `LargestConvexPolygon` y en prompts de dificultad 0.
-- Generación de trazas de razonamiento largas aptas para destilación on-policy (uso principal declarado).
-- Soporte de tool calling / function calling: no disponible (no se documenta).
-- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente, aunque el formato de trazas de R1 implica cadenas de razonamiento.
-- Capacidades multilingües: no disponibles.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles. El modelo base es solo texto.
-- Formato de interacción: no disponible (no se documenta plantilla de chat ni tokenizador propios en la información proporcionada).
+- Generacion de texto y razonamiento, heredados del modelo base DeepSeek-R1-Distill-Qwen-1.5B.
+- Especializacion en la tarea "Largest convex polygon", probablemente con generacion de trazas de razonamiento paso a paso.
+- Uso como modelo profesor ("teacher") para destilacion o generacion de datos sinteticos de razonamiento.
+- Soporte conversacional segun el tag `conversational`.
+- Compatibilidad con `text-generation-inference` y endpoints compatibles.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de pensamiento explicito.
 
 ## Casos de uso
 
-- Generación de datos de destilación para geometría computacional: usar el modelo como profesor que produce trazas de solución para problemas de polígono convexo de área máxima, que luego se destilan en un alumno más pequeño o más rápido.
-- Investigación en RLVE y GRPO: reproducir o comparar el efecto del número de rollouts (16 por prompt) y de la ausencia de filtrado DAPO en la calidad de las trazas generadas.
-- Construcción de entornos verificables de RL: emplear las trazas generadas como soluciones candidatas que un verificador programático evalúa, sirviendo de base para recompensas automáticas.
-- Aumento de datos para benchmarks de razonamiento geométrico: ampliar conjuntos de problemas de dificultad baja con soluciones razonadas paso a paso.
-- Estudio de especialización por entorno: analizar cuánto se degrada el rendimiento general de un modelo de 1,5 B al sobreentrenarlo 150 pasos en una única tarea.
-- Prototipo de tutor de geometría computacional: no recomendado en producción por la falta de licencia y de evaluación, pero válido en un entorno de laboratorio para explorar explicaciones de algoritmos de envolvente convexa.
-- Punto de partida para pipelines de OPD multientorno: replicar la receta (`opd-teachers-r1-nofilter16-...`) con otros entornos y comparar profesores entre sí.
+- Generacion de datos de razonamiento para destilacion: el modelo puede producir trazas de solucion para la tarea de poligono convexo de mayor area, que luego se usan para entrenar modelos estudiantes mas pequenos.
+- Experimentacion en RL sobre datos: sirve como referencia o profesor en pipelines de investigacion sobre "science of RL data", evaluando como afecta el paso de entrenamiento (step 149) a la calidad de las soluciones generadas.
+- Investigacion academica en razonamiento matematico-geometrico: util para estudiar como un modelo destilado de 1.5B aborda problemas de geometria computacional.
+- Reproduccion de experimentos: al ser un checkpoint concreto de un proceso de RL, permite reproducir o comparar resultados frente a otros checkpoints del mismo pipeline.
+- Evaluacion de calidad de datos sinteticos: se puede usar para generar candidatos de solucion y medir su correccion frente a un verificador geometrico.
+- Prototipado de bajo coste: al tener 1.5B parametros, puede ejecutarse en GPU de consumo para iterar rapidamente en experimentos de investigacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K, MATH ni de la tarea `LargestConvexPolygon`, y la búsqueda web asociada no devolvió datos de evaluación del modelo.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16/FP16: aproximadamente 3,6 GB solo de pesos, más caché KV; en la práctica unos 6-8 GB con contexto moderado.
-- VRAM estimada en INT8: alrededor de 1,9 GB de pesos, unos 3-4 GB en ejecución real.
-- VRAM estimada en INT4: alrededor de 1,0 GB de pesos, unos 2 GB en ejecución real (requiere cuantización propia, no publicada).
-- GPU recomendadas: cualquier GPU consumer con 8 GB o más (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090) es suficiente; en el ámbito profesional, L4, A10G, L40S. A100 y H100 son sobredimensionadas para 1,78 B de parámetros.
-- Cabe en GPU consumer: sí, con holgura, en la mayoría de tarjetas de 8-12 GB.
-- Opciones de despliegue: `transformers` (carga directa de safetensors), vLLM y TGI para servicio con batching; llama.cpp y Ollama requieren convertir previamente los pesos a GGUF, conversión no publicada por el autor.
-- Latencia y throughput estimados: no disponible; no hay mediciones publicadas.
+- VRAM estimada para inferencia: aproximadamente 3-4 GB en fp16/bf16 para 1.5B parametros (estimacion basada en el tamano del modelo base; no verificada).
+- En cuantizacion de 8 bits o 4 bits (si se genera GGUF o AWQ) podria reducirse a ~1-2 GB, aunque no se documentan cuantizaciones oficiales.
+- GPU recomendadas: cualquier GPU con >=6 GB de VRAM (RTX 3060, RTX 4060, RTX 4090) es suficiente en precision completa; A100/H100 no son necesarias.
+- Cabe en GPU de consumo sin problemas.
+- Opciones de despliegue: transformers (soporte documentado), text-generation-inference (tag `text-generation-inference`), endpoints compatibles. No se documenta soporte de llama.cpp, Ollama ni vLLM.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| opd-teacher-R1Distill-LargestConvexPolygon-step149 | 1,78 B | No disponible | Ajuste RL especializado (profesor OPD) | No disponible | Hugging Face, 0 descargas |
-| deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B | ~1,78 B | No disponible en esta ficha | Destilado de razonamiento generalista | MIT (segun el modelo base) | Hugging Face, ampliamente usado |
-| Modelos Qwen2.5 de ~1,5 B | ~1,5 B | No disponible en esta ficha | LLM generalista | Apache 2.0 (segun la familia) | Hugging Face, ampliamente usado |
-| Otros profesores OPD del mismo proyecto (`rl-data-opd-teachers-r1-distil`) | ~1,78 B | No disponible | Ajustes RL por entorno | No disponible | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| opd-teacher-R1Distill-LargestConvexPolygon-step149 | 1.5B | No disponible | No disponible | Hugging Face (17 descargas) |
+| deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B | 1.5B | No disponible en la informacion | MIT (segun el modelo base, no verificado aqui) | Hugging Face, ampliamente usado |
+| Qwen2-1.5B | 1.5B | No disponible en la informacion | Apache 2.0 (segun el modelo base, no verificado aqui) | Hugging Face |
 
-La comparación cuantitativa de rendimiento no es posible: el modelo no publica benchmarks y los comparadores pertenecen a categorías distintas (generalista frente a profesor especializado de un único entorno).
+La comparativa se limita al modelo base y a Qwen2-1.5B por ser los antecesores directos; no hay datos de rendimiento del checkpoint para comparar resultados.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación muy especializado: entrenado solo con prompts de dificultad 0 del entorno `LargestConvexPolygon`; es esperable un rendimiento pobre fuera de ese dominio.
-- Riesgo alto de olvido catastrófico: 150 pasos de RL sobre una única tarea pueden degradar capacidades generales del modelo base.
-- Licencia no disponible: no se puede asumir uso comercial; conviene contactar con el autor antes de cualquier despliegue productivo.
-- Idiomas no especificados: no hay garantía de comportamiento correcto en castellano ni en idiomas distintos del inglés de los prompts de entrenamiento.
-- Sesgos conocidos: no documentados; el modelo base puede arrastrar sesgos de sus datos originales, no evaluados aquí.
-- Riesgo de alucinación: elevado en pasos intermedios de razonamiento matemático si el modelo no ha consolidado el algoritmo; sin verificador externo, las trazas no son fiables.
-- Sin datos de benchmarks ni evaluaciones independientes: descargas y likes a 0, lo que implica ausencia de validación por parte de la comunidad.
-- Contexto y plantilla de chat no documentados: hay que inspeccionar la configuración del repositorio para saber qué tokenizador y qué formato de prompt espera.
-- Longitud de secuencia y caché KV no especificadas: pueden aparecer comportamientos inesperados con entradas largas.
-- Artefacto pensado como profesor de destilación: usarlo directamente como asistente en producción no es el propósito declarado por el autor.
+- Checkpoint intermedio (step 149): no es un modelo final ni validado para uso general.
+- Especializado en una unica tarea ("Largest convex polygon"); su rendimiento fuera de esa tarea no esta documentado.
+- Licencia no disponible: no se puede asumir uso comercial sin verificar los terminos del modelo base y del autor.
+- Idiomas no documentados.
+- Riesgo de alucinacion inherente a modelos de razonamiento de 1.5B, especialmente en tareas fuera de su especializacion.
+- No se documentan sesgos conocidos.
+- Longitud de contexto no disponible, lo que impide planificar despliegues con contexto largo.
+- Uso previsto como modelo profesor en investigacion; no recomendado para produccion sin evaluacion adicional.
+- El recuento de parametros no esta verificado y el tamano del repo (3.6 GB) sugiere pesos en fp32 o bf16, no cuantizados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/davidheineman/opd-teacher-R1Distill-LargestConvexPolygon-step149
+- Hugging Face: https://huggingface.co/davidheineman/opd-teacher-R1Distill-LargestConvexPolygon-step149
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B
-- Proyecto de entrenamiento citado en la model card: `david-heineman/rl-data-opd-teachers-r1-distil` (referencia textual; no se ha verificado su URL pública)
-- Grupo de entrenamiento citado: `opd-teachers-r1-nofilter16-20260929-231458`
-- La busqueda web realizada no devolvio enlaces relevantes sobre el modelo (unicamente resultados de herramientas de traduccion), por lo que no hay papers, blogs, repos ni demos adicionales que enlazar.

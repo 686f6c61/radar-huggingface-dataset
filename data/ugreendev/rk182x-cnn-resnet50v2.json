@@ -5,7 +5,7 @@
   "author": "UGREENDEV",
   "url": "https://huggingface.co/UGREENDEV/RK182X-CNN-ResNet50V2",
   "created_at": "2026-11-19T10:20:47.000Z",
-  "updated_at": "2026-11-19T10:21:06.000Z",
+  "updated_at": "2026-12-17T03:11:47.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -31,8 +31,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "UGREENDEV/CNN-ResNet50V2-T20",
+  "renamed_at": "2026-12-17T08:20:57.075Z",
   "benchmarks": [],
   "sources": []
 }

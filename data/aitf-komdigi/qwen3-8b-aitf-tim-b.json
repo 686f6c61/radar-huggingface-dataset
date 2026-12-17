@@ -47,8 +47,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "aitf-komdigi/KomdigiUGM-ReviewDokumen-Qwen3-8B-SFT-gabungan",
+  "renamed_at": "2026-12-17T09:15:09.370Z",
   "benchmarks": [],
   "sources": []
 }

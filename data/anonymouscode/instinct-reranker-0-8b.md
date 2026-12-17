@@ -2,52 +2,48 @@
 
 ## Resumen
 
-Instinct-Reranker-0.8B es un modelo de reranking pointwise construido mediante un ajuste fino con LoRA (fusionado en los pesos finales) sobre el checkpoint Qwen3.5-0.8B. Lo desarrolla el autor anónimo "anonymouscode" como copia para revisión a doble ciego de un artículo enviado a SIGIR 2027 titulado "Instinct-Reranker: From Ranking to Decisions in Retrieval". El modelo no genera texto libre: para cada par consulta-documento devuelve la probabilidad P(yes) de que el documento satisfaga la consulta bajo una instrucción de tarea, lo que permite ordenar candidatos o aplicar un umbral de selección.
+Instinct-Reranker-0.8B es un modelo de reranking pointwise obtenido mediante fine-tuning con LoRA (fusionado en los pesos) sobre Qwen/Qwen3.5-0.8B, un modelo base de 873 millones de parametros. Lo publica el usuario de Hugging Face anonymouscode como copia anonima para revision, con fines de evaluacion por la comunidad. El modelo resuelve una tarea concreta: dado un query, un documento candidato y una instruccion de tarea, devuelve la probabilidad P(yes) de que el documento cumpla los requisitos, lo que permite ordenar candidatos por relevancia o filtrarlos con un umbral (por ejemplo, 0.5).
 
-Su relevancia radica en unificar ranking y decisión en una sola salida probabilística calibrada: en lugar de un score de relevancia sin interpretación directa, ofrece una probabilidad que puede usarse tanto para ordenar como para filtrar con un umbral (por ejemplo, 0,5). Con 873 millones de parámetros y un tamaño de repositorio de 1,8 GB en safetensors, está pensado para etapas de reranking en pipelines de recuperación de información donde el coste por par debe ser bajo.
-
-El modelo es solo texto, aunque el checkpoint base Qwen3.5-0.8B es multimodal (etiqueta image-text-to-text). La ventana de contexto efectiva para documentos se limita a 2048 tokens, longitud usada en entrenamiento y evaluación, y los documentos más largos se truncan. Se distribuye bajo licencia Apache-2.0, igual que el modelo base.
+Su relevancia practica radica en que ofrece un reranker ligero (0.8B) que cabe en una GPU de consumo, con licencia Apache-2.0 y compatible con el ecosistema transformers, lo que facilita integrarlo como segunda etapa en pipelines de recuperacion (RAG, busqueda web, filtrado de documentos). La arquitectura subyacente es la de Qwen3.5-0.8B (familia qwen3_5, multimodal en su version base), aunque este checkpoint se usa exclusivamente en modo texto para ranking. El contexto de entrenamiento y evaluacion es de 2.048 tokens por documento, y el modelo no usa modo thinking en la inferencia (se desactiva explicitamente en la plantilla de chat).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3.5), ajuste fino con LoRA fusionado; cabecera de clasificación implícita vía logits de los tokens "yes"/"no" |
-| Parametros totales | 873.438.784 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2048 tokens para el documento (longitud de entrenamiento y evaluación); contexto total del modelo base no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors, probablemente bfloat16; no se documentan GGUF ni otras) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer (derivado de Qwen/Qwen3.5-0.8B, familia qwen3_5) |
+| Parametros totales | 873.438.784 (0,87B) |
+| Parametros activos | no disponible (no es MoE, segun los metadatos) |
+| Longitud de contexto | 2.048 tokens por documento (longitud usada en entrenamiento y evaluacion); el contexto maximo del modelo base no se especifica |
+| Tipos de cuantizacion | no disponible en la model card; al ser safetensors en bfloat16 es convertible a GGUF/AWQ/GPTQ con herramientas externas |
+| Idiomas soportados | no disponible (la model card no declara idiomas; el modelo base Qwen3.5 es multilingue, pero no se confirma para este finetune) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
-| Modelo base | Qwen/Qwen3.5-0.8B |
-| Pipeline | text-ranking |
-| Tamano del repositorio | 1,8 GB |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.5-0.8B, un transformer decoder-only de 873 millones de parámetros. Sobre él se aplica un ajuste fino supervisado con LoRA que después se fusiona en los pesos, de modo que la inferencia se realiza con un `AutoModelForCausalLM` estándar de transformers sin adaptadores separados. La tarea se formula como una clasificación binaria generativa: se construye un prompt con un mensaje de sistema que exige responder solo "yes" o "no", una instrucción de tarea, la consulta y el documento; se leen los logits del último token y se calcula P(yes) mediante un softmax restringido a los tokens "yes" y "no" (logsumexp sobre sus variantes con y sin espacio inicial, y sigmoide sobre la diferencia de log-probabilidades).
+El modelo parte de Qwen/Qwen3.5-0.8B y se ajusta mediante LoRA, cuyos adaptadores se fusionan en los pesos finales, dando lugar a un checkpoint unico de 873 millones de parametros en safetensors. La tarea de entrenamiento es reranking pointwise: el modelo recibe un prompt con tres campos (`<Instruct>`, `<Query>`, `<Document>`) precedido de un mensaje de sistema que instruye a responder solo "yes" o "no", y se extrae la probabilidad normalizada entre los tokens "yes" y "no" en la ultima posicion del logits. El score final es `sigmoid(logsumexp(logP(yes)) - logsumexp(logP(no)))`, es decir, P(yes | yes o no).
 
-El entrenamiento usa un formato de prompt con etiquetas `<Instruct>`, `<Query>` y `<Document>`, plantilla de chat con `enable_thinking=False` y truncado del documento a 2048 tokens. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; el artículo asociado (SIGIR 2027) es la referencia para esos detalles. La innovación principal declarada es el paso "de ranking a decisiones": una única salida probabilística sirve para ordenar y para seleccionar con umbral.
+No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplico RLHF o DPO. Si se indica que la longitud de documento usada en entrenamiento y evaluacion es de 2.048 tokens (los documentos mas largos se truncan) y que la inferencia se realiza con `enable_thinking=False` en la plantilla de chat, lo que evita el modo de razonamiento extendido del modelo base. El modelo base es multimodal (image-text-to-text), pero este finetune es solo texto.
 
 ## Capacidades
 
-- Reranking pointwise de pares consulta-documento con salida P(yes) interpretable como probabilidad de relevancia.
-- Ordenación de candidatos por score y selección por umbral (por ejemplo, P(yes) ≥ 0,5) en una sola pasada.
-- Configuración de la definición de relevancia mediante instrucción de tarea (búsqueda web, refutación de afirmaciones, etc.).
-- Procesamiento por lotes con padding a la izquierda para calcular scores de varios documentos a la vez.
-- Soporte de plantilla de chat del modelo base con modo thinking desactivado.
-- Solo texto: no explota las capacidades multimodales del checkpoint base.
-- No soporta tool calling, agentes ni razonamiento multi-paso; no es un modelo generativo de propósito general.
+- Reranking pointwise de documentos: devuelve P(yes) para cada par (query, documento) bajo una instruccion de tarea, permitiendo ordenar o filtrar candidatos.
+- Instrucciones de tarea personalizables: el campo `<Instruct>` permite definir el criterio de relevancia (por ejemplo, "Given a claim, find documents that refute the claim"), no solo busqueda web.
+- Clasificacion binaria yes/no calibrada: la salida se obtiene de la distribucion de probabilidad sobre los tokens "yes"/"No"/"no"/"Yes", con umbral sugerido de 0.5 para seleccion.
+- Procesamiento por lotes: el ejemplo oficial usa tokenizacion con padding a la izquierda y evaluacion batch de multiples documentos en una sola pasada.
+- Sin modo thinking: la plantilla de chat se aplica con `enable_thinking=False`.
+- Capacidades multilingues: no confirmadas para este checkpoint (el modelo base Qwen3.5 es multilingue, pero la model card no lo declara para el reranker).
+- Tool calling, agentes, vision, audio: no disponibles en este finetune (solo texto y ranking).
 
 ## Casos de uso
 
-- Reranking en búsqueda web: tras una primera etapa de recuperación densa o léxica, reordenar los candidatos según P(yes) con la instrucción "Given a web search query, retrieve relevant passages that answer the query", mejorando la precisión de los primeros resultados.
-- Filtrado por umbral en RAG: seleccionar solo los pasajes con P(yes) ≥ 0,5 antes de pasarlos al modelo generador, reduciendo contexto irrelevante y coste de tokens en el LLM de respuesta.
-- Verificación de afirmaciones: usar la instrucción "Given a claim, find documents that refute the claim" para localizar evidencias que refuten una afirmación, aprovechando la formulación probabilística como señal de confianza.
-- Deduplicación y control de calidad de corpus: puntuar pares consulta-documento en conjuntos de evaluación para detectar etiquetas ruidosas o pasajes que no responden a la consulta.
-- Enrutamiento de preguntas frecuentes: decidir si un documento de la base de conocimiento responde realmente a la consulta del usuario antes de mostrarlo, con umbral ajustable según la tolerancia a falsos positivos.
-- Evaluación de sistemas de recuperación: generar scores de relevancia reproducibles para comparar pipelines de retrieval en experimentos, dado el bajo coste de un modelo de 0,8B.
+- Reranking en pipelines RAG: tras una primera etapa de recuperacion (BM25 o embeddings), el modelo reordena los 20-100 fragmentos recuperados usando el query del usuario como `<Query>` y cada fragmento como `<Document>`, y se conservan los que superan P(yes) >= 0.5. Su tamano de 0.8B permite ejecutarlo en la misma GPU que el generador o en una GPU de consumo.
+- Busqueda web y motores de recuperacion: el ejemplo oficial de la model card usa la instruccion "Given a web search query, retrieve relevant passages that answer the query", adecuada para reordenar resultados de un indice invertido antes de mostrarlos o pasarlos a un LLM.
+- Verificacion de afirmaciones (fact-checking): con la instruccion "Given a claim, find documents that refute the claim", el modelo puntua documentos que refutan o apoyan una afirmacion, util en pipelines de deteccion de desinformacion.
+- Filtrado de contexto para agentes: dado un conjunto de documentos candidatos recuperados por un agente, el reranker descarta los que no superan el umbral 0.5 antes de construir el prompt final, reduciendo tokens de contexto y ruido.
+- Deduplicacion y seleccion de pasajes en corpus tecnicos: para una consulta concreta (por ejemplo, una pregunta sobre documentacion de API), el modelo prioriza los pasajes que responden directamente, lo que ayuda a construir respuestas citadas.
+- Evaluacion offline de sistemas de recuperacion: al devolver una probabilidad continua, sirve para calcular metricas de ranking (NDCG, MRR) sobre conjuntos de evaluacion sin necesidad de un LLM juez de mayor coste.
+- Clasificacion de relevancia en moderacion o triaje de tickets: cambiando la instruccion, se puede puntuar si un documento o mensaje cumple un criterio definido y derivar una decision binaria con el umbral 0.5.
 
 ## Benchmarks y rendimiento
 
@@ -55,35 +51,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en bfloat16: aproximadamente 1,8 GB solo para pesos, más activaciones y caché KV; en la práctica cabe holgadamente en GPUs con 4-6 GB.
-- Cabe en GPU de consumo: RTX 3060, RTX 4060, RTX 4090 y similares; también en GPUs de datacenter (A100, H100) para despliegues por lotes a gran escala.
-- Despliegue: transformers con `AutoModelForCausalLM` y `AutoTokenizer` (padding a la izquierda) tal como muestra la model card; el uso de vLLM, TGI, llama.cpp u Ollama no está documentado y requeriría adaptar la lectura de logits de "yes"/"no".
-- CPU: viable para volúmenes pequeños, aunque el cálculo por par es más lento.
-- Latencia y throughput: no disponibles; al ser pointwise, el coste crece linealmente con el número de candidatos a rerankear.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 1,8-2,2 GB para los pesos (873M parametros x 2 bytes) mas overhead de activaciones y KV cache; en la practica, entre 2,5 y 4 GB con lotes pequenos y documentos de hasta 2.048 tokens.
+- En cuantizacion de 8 bits: alrededor de 1,2-1,5 GB de pesos; en 4 bits, alrededor de 0,7-1 GB (requiere conversion externa, ya que la model card solo publica safetensors en bfloat16).
+- GPU recomendadas: cualquier GPU con >= 4 GB de VRAM para bfloat16 (RTX 3060 12GB, RTX 4060 Ti, RTX 4090); para despliegue en servidor, A100, H100 o L40S con vLLM o TGI para mayor throughput.
+- Cabe en GPU de consumo: si, en tarjetas con 4 GB o mas en bfloat16, y en tarjetas de 2-4 GB si se cuantiza a 4/8 bits.
+- Opciones de despliegue: transformers (ejemplo oficial con `AutoModelForCausalLM` y `AutoTokenizer`), vLLM y TGI para servir en produccion (el repo incluye el tag `endpoints_compatible`), llama.cpp/Ollama tras conversion a GGUF.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; al ser un modelo de 0.8B, se espera una latencia por documento en el orden de decenas de milisegundos en GPU de consumo, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto documento | Tipo de salida | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Instinct-Reranker-0.8B | 873 M | 2048 tokens | P(yes) pointwise | Apache-2.0 | Hugging Face |
-| Rerankers basados en BGE (p. ej. bge-reranker-base) | ~278 M | 512 tokens | Score de relevancia | MIT | Hugging Face |
-| Rerankers basados en Qwen (p. ej. gte-reranker de la familia Qwen) | variable (0,6B-7B) | 8192 tokens en algunas variantes | Score o probabilidad | Apache-2.0 o similar | Hugging Face |
+| Instinct-Reranker-0.8B | 0,87B | 2.048 tokens por documento | Reranking pointwise (yes/no) | Apache-2.0 | Hugging Face (copia anonima, 43 descargas) |
+| Qwen/Qwen3.5-0.8B (base) | 0,87B | no disponible | Generacion multimodal (image-text-to-text) | Apache-2.0 | Hugging Face |
+| BGE-reranker-v2-m3 | no disponible en la informacion | no disponible | Reranking cross-encoder | no disponible en la informacion | Hugging Face |
+| Jina Reranker v2 | no disponible en la informacion | no disponible | Reranking multilingue | no disponible en la informacion | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo del modelo en la información proporcionada; la comparación se limita a parámetros, contexto y licencia.
+Nota: los datos de los modelos alternativos no provienen de la informacion proporcionada en esta ficha; se listan como referencia de categoria y deben verificarse en sus respectivas model cards.
 
 ## Limitaciones y advertencias
 
-- Sesgos: no documentados; al derivar de Qwen3.5-0.8B, puede heredar sesgos del corpus de entrenamiento del modelo base.
-- Alucinación: al ser un clasificador binario restringido a "yes"/"no", el riesgo de texto inventado es bajo, pero la probabilidad puede estar mal calibrada fuera de la distribución de entrenamiento.
-- Contexto: los documentos de más de 2048 tokens se truncan, lo que puede perder evidencia relevante al final de pasajes largos.
-- Idioma: no se declaran idiomas soportados; el comportamiento multilingüe no está verificado.
-- Modalidad: solo texto, pese a que el checkpoint base es multimodal.
-- Licencia: Apache-2.0 permite uso comercial, pero conviene revisar los términos del modelo base Qwen3.5-0.8B.
-- Madurez: es una copia anónima para revisión a doble ciego, con 0 descargas y 0 likes; no debe tratarse como un artefacto estable de producción y su disponibilidad futura no está garantizada.
-- Dependencia de la instrucción: el score depende de la instrucción de tarea; cambios en su redacción pueden alterar la calibración y requieren reevaluación.
+- Es una copia anonima publicada "for review": no hay autoria identificada ni garantia de mantenimiento, y el numero de descargas (43) y likes (0) indica que no ha sido validado por la comunidad.
+- Solo texto: aunque el modelo base es multimodal, este finetune no procesa imagenes.
+- Truncamiento: los documentos de mas de 2.048 tokens se recortan, lo que puede perder informacion relevante en pasajes largos.
+- Sesgos: no se documentan sesgos conocidos; al derivar de Qwen3.5-0.8B hereda los sesgos del modelo base, no evaluados en esta ficha.
+- Riesgo de alucinacion: bajo en el sentido de que la salida se restringe a una probabilidad yes/no, pero la calibracion de P(yes) no esta evaluada en la informacion disponible; el umbral 0.5 es una recomendacion del autor, no un valor validado.
+- Idiomas: no se declara soporte multilingue para el reranker; el comportamiento fuera del ingles no esta verificado.
+- Licencia: Apache-2.0 permite uso comercial, pero al ser una copia anonima conviene verificar la procedencia y los terminos del modelo base antes de desplegarlo en produccion.
+- No se han publicado benchmarks ni evaluaciones de rendimiento, por lo que no hay evidencia cuantitativa de su calidad frente a rerankers establecidos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/anonymouscode/instinct-reranker-0.8b
+- Hugging Face: https://huggingface.co/anonymouscode/instinct-reranker-0.8b
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Artículo asociado: "Instinct-Reranker: From Ranking to Decisions in Retrieval", SIGIR 2027 (referenciado en la model card; enlace no disponible)
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.

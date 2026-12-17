@@ -5,7 +5,7 @@
   "author": "ayjeong",
   "url": "https://huggingface.co/ayjeong/CHORD",
   "created_at": "2026-12-09T09:15:40.000Z",
-  "updated_at": "2026-12-10T05:04:32.000Z",
+  "updated_at": "2026-12-17T04:46:29.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -16,6 +16,7 @@
     "foundation-model",
     "state-space-model",
     "pytorch",
+    "arxiv:2612.26484",
     "license:mit",
     "region:us"
   ],

@@ -5,7 +5,7 @@
   "author": "cqwerity",
   "url": "https://huggingface.co/cqwerity/lapillus-v2-armenian-conversational-onnx",
   "created_at": "2026-12-16T02:23:53.000Z",
-  "updated_at": "2026-12-16T02:25:23.000Z",
+  "updated_at": "2026-12-16T06:03:04.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -43,8 +43,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "cqwerity/chepr-armenian-onnx",
+  "renamed_at": "2026-12-17T10:23:13.943Z",
   "benchmarks": [],
   "sources": []
 }

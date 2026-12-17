@@ -2,90 +2,95 @@
 
 ## Resumen
 
-smollm2-135m-text2sql es un ajuste fino supervisado (LoRA fusionado) del modelo HuggingFaceTB/SmolLM2-135M-Instruct, desarrollado por el usuario Harshb11 y publicado en Hugging Face. Su proposito concreto es la traduccion de lenguaje natural a SQL (text-to-SQL) sobre esquemas de una sola tabla, entrenado con el conjunto de datos Salesforce/wikisql. No se trata de un modelo de proposito general, sino de un experimento de especializacion de un modelo muy pequeno (134,5 millones de parametros) en una tarea estructurada y acotada.
+smollm2-135m-text2sql es un ajuste fino del modelo SmolLM2-135M-Instruct de HuggingFaceTB, orientado a la generacion de consultas SQLite a partir de una pregunta en ingles y una lista de columnas de tabla. El autor, Harshb11, ha aplicado LoRA sobre el modelo base y ha fusionado el adaptador en los pesos finales, de modo que el repositorio se distribuye como un modelo estandar de transformers listo para inferencia.
 
-El modelo parte de SmolLM2-135M-Instruct, un transformer decoder-only de la familia SmolLM2 de Hugging Face, y anade un ajuste con LoRA sobre WikiSQL para aprender el formato de prompt y la sintaxis SQLite. Segun la model card, el ajuste eleva la exactitud (exact match) del 0,0 % al 32,0 % y la exactitud de ejecucion (execution accuracy) del 0,0 % al 42,0 % sobre un conjunto de prueba de 50 preguntas. Son cifras modestas, pero relevantes porque demuestran que incluso un modelo de 135 M puede adquirir una habilidad funcional de generacion de SQL con un coste de entrenamiento minimo.
+El modelo resuelve una tarea muy acotada de text-to-SQL sobre el conjunto de datos WikiSQL: dada una pregunta en lenguaje natural y los nombres de las columnas de una unica tabla, devuelve una consulta SQL. Su relevancia practica radica en que, con solo 135 millones de parametros y un repositorio de 0,5 GB, puede ejecutarse en hardware muy modesto, incluso en CPU o en GPU de consumo, lo que lo hace util como componente ligero en pipelines de generacion de consultas o como ejemplo reproducible de ajuste fino con LoRA.
 
-Su relevancia actual es la de un ejemplo de bajo coste para tareas de conversion de lenguaje natural a consultas sobre tablas planas: util para prototipos, entornos con recursos muy limitados (CPU, movil, edge) o como base para experimentos de destilacion y ajuste. No obstante, sus limitaciones son importantes: WikiSQL solo cubre consultas de una tabla, sin JOIN, GROUP BY ni ORDER BY, y el modelo no ha sido evaluado en esquemas reales ni en dialectos SQL mas alla de SQLite.
+La arquitectura subyacente es la de SmolLM2-135M-Instruct, un transformer decoder-only de la familia Llama, con una ventana de contexto que no se detalla en la informacion disponible. El entrenamiento se ha realizado sobre 2.000 ejemplos de WikiSQL durante una epoca, con LoRA de rango 16, en una GPU T4 de Google Colab.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (SmolLM2), ajuste LoRA fusionado |
-| Parametros totales | 134.515.008 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible (heredada de SmolLM2-135M-Instruct; el autor no la especifica) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantizacion estandar de transformers/llama.cpp, no documentada por el autor) |
-| Idiomas soportados | no disponible (el autor no declara idiomas; el entrenamiento con WikiSQL es predominantemente en ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Arquitectura | Transformer decoder-only (familia Llama), basado en SmolLM2-135M-Instruct |
+| Parametros totales | 135 millones (segun el nombre del modelo base; no verificado en el repositorio) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el ejemplo de uso emplea float32) |
+| Idiomas soportados | Ingles (segun la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de tipo Llama, con 134,5 millones de parametros, derivado de SmolLM2-135M-Instruct. Sobre esa base se aplico un ajuste fino con LoRA que posteriormente se fusiono en los pesos, de modo que el repositorio contiene un unico conjunto de pesos densos sin adaptadores separados. El entrenamiento se realizo sobre Salesforce/wikisql, un corpus de pares pregunta-consulta SQL sobre tablas unicas, con un formato de prompt fijo que incluye las columnas de la tabla, la pregunta y la instruccion "Write SQLite query:".
+El modelo parte de SmolLM2-135M-Instruct, un transformer decoder-only de 135 millones de parametros con atencion causal estandar. Sobre ese modelo base se ha aplicado un ajuste fino supervisado con LoRA, configurado con rango 16, alpha 32 y dropout 0,05. El adaptador resultante se ha fusionado en los pesos del modelo, por lo que el repositorio contiene un unico conjunto de pesos safetensors compatible con AutoModelForCausalLM.
 
-No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset mas alla de WikiSQL, ni si hubo etapas de RLHF o DPO posteriores al ajuste supervisado. Tampoco se detallan hiperparametros de LoRA (rango, alpha, capas objetivo) ni la duracion del entrenamiento. La innovacion tecnica es limitada: se trata de un ajuste supervisado convencional sobre un modelo pequeno, sin decodificacion especulativa, atencion lineal ni mecanismos hibridos.
+El entrenamiento utilizo 2.000 ejemplos del conjunto de datos Salesforce/wikisql, durante una unica epoca, con tamano de lote 16 y tasa de aprendizaje 5e-4, ejecutado en una GPU T4 de Google Colab. No se menciona el uso de RLHF, DPO ni tecnicas de alineacion adicionales. El prompt de entrenamiento sigue una plantilla de instruccion con las secciones "### Instruction:", las columnas de la tabla y la pregunta, y "### Response:" para la consulta generada. La tabla de la consulta generada se denomina siempre "table".
 
 ## Capacidades
 
-- Generacion de consultas SQLite a partir de lenguaje natural sobre esquemas de una sola tabla, siguiendo el formato de prompt de la model card.
-- Generacion de texto conversacional heredada de SmolLM2-135M-Instruct, aunque el ajuste la ha especializado hacia la tarea text-to-SQL.
-- Soporte de tool calling / function calling: no disponible (no documentado por el autor).
-- Soporte de agentes y razonamiento multi-paso: no disponible; el modelo esta entrenado para una unica respuesta SQL, no para planificacion.
-- Capacidades multilingues: no documentadas; el entrenamiento con WikiSQL es mayoritariamente en ingles.
-- Capacidad especial: ninguna adicional (sin modo thinking, sin vision, sin audio).
+- Generacion de consultas SQLite a partir de una pregunta en ingles y una lista de columnas de una tabla.
+- Salida restringida a consultas de una sola tabla, sin JOIN, GROUP BY, ORDER BY ni subconsultas.
+- Generacion de texto autoregresiva estandar mediante la API de transformers.
+- No dispone de soporte documentado de tool calling ni de function calling.
+- No dispone de soporte documentado de agentes ni de razonamiento multi-paso.
+- Capacidad multilingue limitada al ingles, segun la model card.
+- No se documentan capacidades de vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Prototipado rapido de interfaces de consulta en lenguaje natural: el modelo puede convertir preguntas de usuario en consultas SQLite sobre una tabla concreta, lo que permite validar la experiencia de usuario antes de invertir en un modelo mayor.
-- Despliegue en entornos con recursos muy limitados: con 135 M de parametros cabe en CPU, moviles o dispositivos edge, por lo que sirve para demos offline o asistentes embebidos de consulta de datos.
-- Generacion de SQL en pipelines de bajo coste: al ser un modelo pequeno, el coste por inferencia es minimo, adecuado para tareas de preprocesado o generacion masiva de candidatos que luego se validan.
-- Educacion y experimentacion: sirve como ejemplo didactico de ajuste LoRA y de evaluacion con exact match y execution accuracy sobre WikiSQL.
-- Base para destilacion o ajuste adicional: su licencia apache-2.0 y su tamano permiten reutilizarlo como punto de partida para tareas text-to-SQL mas complejas o para otros dominios de tablas.
-- Filtrado y generacion de datos sinteticos: puede generar consultas SQL candidatas sobre tablas planas para aumentar datasets de entrenamiento, siempre con validacion posterior por ejecucion.
+- Generacion de consultas SQL en herramientas de analitica interna: el modelo recibe el nombre de las columnas de una tabla y una pregunta en ingles, y devuelve una consulta SQLite que puede ejecutarse sobre esa tabla. Es adecuado porque el formato de entrada coincide exactamente con el usado en el entrenamiento.
+- Prototipado de interfaces de consulta en lenguaje natural: integrado en un asistente que traduce preguntas de usuarios no tecnicos a SQL sobre una tabla concreta, con revision humana de la consulta antes de ejecutarla.
+- Componente de un pipeline de generacion de consultas con validacion posterior: la consulta generada se pasa por un parser SQL y por comprobaciones de solo lectura antes de ejecutarse, lo que mitiga los errores frecuentes del modelo.
+- Educacion y demostraciones de ajuste fino con LoRA: el repositorio sirve como ejemplo reproducible de como adaptar un modelo de 135 millones de parametros a una tarea concreta con 2.000 ejemplos y una GPU T4.
+- Generacion de consultas en entornos con recursos muy limitados: al tratarse de un modelo de 135 millones de parametros con pesos en safetensors de 0,5 GB, puede ejecutarse en CPU o en GPU de consumo para tareas de bajo volumen.
+- Evaluacion comparativa de tecnicas de text-to-SQL: el modelo puede utilizarse como linea base ligera frente a modelos de mayor tamano en experimentos sobre WikiSQL, gracias a su bajo coste de inferencia.
+- Filtrado o preprocesado de preguntas: el modelo puede generar una primera consulta candidata que luego se refina con un modelo mayor o con reglas heuristicas en un esquema de cascada.
 
 ## Benchmarks y rendimiento
 
-| Test (50 preguntas) | Base | Fine-tuned |
+Los resultados publicados en la model card se midieron sobre 50 preguntas del conjunto de test de WikiSQL. El propio autor advierte de que es una prueba temprana y que las cifras deben tratarse como aproximadas.
+
+| Metrica | Modelo base | Modelo ajustado |
 |---|---|---|
 | Exact match | 0,0 % | 32,0 % |
 | Execution accuracy | 0,0 % | 42,0 % |
 
-Los datos proceden de la model card del autor. No se han publicado resultados adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, y el tamano de la muestra de evaluacion (50 preguntas) es reducido, por lo que las cifras deben interpretarse con cautela.
+La metrica de exact match compara el texto de la consulta con la referencia ignorando mayusculas y espacios extra. La execution accuracy comprueba si la consulta devuelve el mismo resultado que la referencia sobre la tabla. El modelo base se evaluo con el mismo formato de prompt, que no forma parte de su entrenamiento original.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: aproximadamente 0,3 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica cabe en cualquier GPU consumer.
-- En cuantizacion de 8 bits o 4 bits, el modelo ocupa del orden de 130-70 MB, por lo que es viable en CPU y en dispositivos de baja memoria.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.) e incluso GPUs integradas; tambien funciona en CPU sin problema.
-- Cabe en GPU consumer: si, con margen amplio.
-- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag endpoints_compatible), y previsiblemente llama.cpp/Ollama tras conversion a GGUF, aunque el autor no lo documenta.
-- Latencia y throughput: no disponibles en la informacion proporcionada; por el tamano del modelo se espera latencia de milisegundos en GPU y de decenas a cientos de milisegundos en CPU, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: no disponible de forma explicita. Con 135 millones de parametros en float32, los pesos ocupan aproximadamente 0,54 GB, a lo que hay que sumar la memoria de activaciones y del tokenizador.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre es suficiente; el propio autor entreno en una T4 de Google Colab.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU de consumo moderna (GTX 1050 en adelante, RTX 20/30/40, etc.), y tambien en CPU.
+- Opciones de despliegue: transformers (metodo documentado en la model card), text-generation-inference (la etiqueta text-generation-inference aparece en el repositorio), y en principio llama.cpp u Ollama si se convierte a GGUF, aunque no se documenta en la informacion disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| smollm2-135m-text2sql | 134,5 M | no disponible | text-to-SQL (WikiSQL) | apache-2.0 | Hugging Face |
-| SmolLM2-135M-Instruct (base) | 135 M | no disponible | proposito general | apache-2.0 | Hugging Face |
-| Modelos text-to-SQL de mayor tamano (p. ej. variantes de 7B ajustadas a Spider) | orden de miles de millones | variable | text-to-SQL multi-tabla | variable | Hugging Face |
+| smollm2-135m-text2sql | 135 M | No disponible | Text-to-SQL (WikiSQL) | Apache 2.0 | Hugging Face |
+| SmolLM2-135M-Instruct (base) | 135 M | No disponible | Generacion de texto general | Apache 2.0 | Hugging Face |
+| Modelos text-to-SQL de mayor tamano (p. ej. variantes de 1-7 B) | 1-7 B | Variable | Text-to-SQL general | Variable | Hugging Face |
 
-La comparacion con alternativas de la misma categoria es limitada porque no se dispone de datos de benchmarks de otros modelos en la informacion proporcionada. Frente a su modelo base, la diferencia medible es el salto en exact match y execution accuracy sobre WikiSQL. Frente a modelos text-to-SQL de mayor tamano, se espera una capacidad muy inferior en esquemas complejos (JOIN, subconsultas, agregaciones), aunque no hay cifras comparativas publicadas en esta ficha.
+No se dispone de datos de benchmarks de modelos alternativos en la informacion proporcionada, por lo que la comparativa se limita a tamano, licencia y tarea. El modelo base SmolLM2-135M-Instruct no esta especializado en text-to-SQL y, segun la model card, obtiene un 0,0 % de exact match y de execution accuracy con el formato de prompt empleado.
 
 ## Limitaciones y advertencias
 
-- Cobertura limitada: WikiSQL solo contiene consultas de una tabla, sin JOIN, GROUP BY ni ORDER BY; el modelo no aprendera estas construcciones.
-- Evaluacion reducida: las metricas se basan en 50 preguntas, una muestra pequena que puede no reflejar el rendimiento real.
-- Riesgo de alucinacion: puede generar columnas o tablas inexistentes, o sintaxis SQL invalida, especialmente fuera del formato de prompt entrenado.
-- Dependencia del formato: el rendimiento cae si el prompt no sigue exactamente la plantilla "### Instruction: ... ### Response:".
-- Idiomas: no se declaran idiomas soportados; el entrenamiento es mayoritariamente en ingles, por lo que el rendimiento en castellano es incierto.
-- Sesgos: no documentados por el autor; al derivar de SmolLM2 puede heredar sesgos del corpus original.
-- Licencia: apache-2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte.
-- Produccion: no recomendado para entornos de produccion sin validacion por ejecucion de las consultas generadas y sin un mecanismo de fallback.
+- Solo admite consultas sobre una unica tabla: no genera JOIN, GROUP BY, ORDER BY ni subconsultas.
+- Las preguntas deben formularse en ingles.
+- El modelo comete errores con frecuencia: la exact match es del 32 % y la execution accuracy del 42 % sobre una muestra de 50 preguntas.
+- Riesgo de alucinacion: puede generar columnas, valores o clausulas inexistentes; se recomienda validar la consulta antes de ejecutarla.
+- No debe ejecutarse con permisos de escritura sobre bases de datos reales; el autor recomienda comprobar el SQL antes de su uso.
+- La tabla generada se denomina siempre "table", lo que obliga a adaptar el esquema o a renombrar la tabla en la consulta.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base SmolLM2-135M-Instruct tiene su propia licencia que debe respetarse.
+- La model card muestra en el ejemplo de uso un identificador de repositorio distinto ("rohitbedse/smollm2-135m-text2sql") del ID del modelo ("Harshb11/smollm2-135m-text2sql"), lo que puede causar confusion al cargarlo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Harshb11/smollm2-135m-text2sql
-- Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct
-- Dataset WikiSQL: https://huggingface.co/datasets/Salesforce/wikisql
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/Harshb11/text2sql-demo
+- Modelo base SmolLM2-135M-Instruct: https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct
+- Conjunto de datos WikiSQL: https://huggingface.co/datasets/Salesforce/wikisql

@@ -2,103 +2,100 @@
 
 ## Resumen
 
-El modelo `ramorca/qwen3-vl-8b-bressay-melhor-esforco-freeze_vit` es un ajuste fino mediante LoRA del modelo base `Qwen/Qwen3-VL-8B-Instruct`, publicado por el usuario ramorca en Hugging Face. Se trata de un adaptador especializado en el reconocimiento óptico de caracteres (OCR) de escritura manuscrita en portugués brasileño, entrenado sobre el conjunto de datos BRESSAY, que contiene anotaciones a nivel de palabra, línea y párrafo. El objetivo declarado es la transcripción fiel de redacciones manuscritas, una tarea clásica de visión por computador aplicada a documentos.
+`ramorca/qwen3-vl-8b-bressay-melhor-esforco-freeze_vit` es un ajuste fino mediante LoRA del modelo multimodal `Qwen/Qwen3-VL-8B-Instruct` de Alibaba, orientado a la transcripcion automatica de texto manuscrito (HTR, *handwritten text recognition*) en portugues brasileno. El autor, `ramorca`, entrena el adaptador sobre el dataset BRESSAY, un corpus de documentos manuscritos brasilenos con anotaciones a nivel de palabra, linea y parrafo.
 
-El checkpoint resultante conserva la arquitectura multimodal Qwen3-VL de 8B parámetros, pero con la torre visual congelada (`freeze_vit=True`) durante el entrenamiento, de modo que solo se adaptan las proyecciones de atención y las capas MLP del modelo de lenguaje mediante LoRA con rango 16. El repositorio ocupa 17,5 GB y contiene pesos en formato safetensors, con 8.767.123.696 parámetros totales según los metadatos del Hub.
+El modelo conserva el backbone Qwen3-VL de aproximadamente 8.770 millones de parametros y aplica un LoRA de rango 16 sobre los modulos de atencion y MLP del componente de lenguaje, manteniendo el codificador visual congelado (`freeze_vit`). El resultado es un sistema especializado en transcribir recortes de escritura manuscrita devolviendo unicamente el texto reconocido, sin explicaciones adicionales.
 
-La relevancia de esta ficha es doble: por un lado, documenta un caso concreto de especialización de un VLM de última generación para una tarea de nicho; por otro, advierte de que los resultados publicados por el autor son modestos (precisión de validación del 20,8 % y CER del 25,7 %), lo que lo sitúa como un experimento de investigación más que como un modelo listo para producción. La información disponible sobre licencia, idiomas y benchmarks es muy limitada.
+Su relevancia radica en que aborda una tarea de nicho con un coste de inferencia moderado (el autor reporta entre 8,62 y 18,90 USD por cada 1.000 paginas segun el nivel de recorte) y con metricas publicadas de CER, WER y exact match sobre un conjunto de test de 2.400 recortes. Es un ejemplo de adaptacion eficiente de un VLM generalista a un dominio documental concreto mediante LoRA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (Qwen3-VL): torre visual congelada + modelo de lenguaje con adaptadores LoRA |
-| Parametros totales | 8.767.123.696 |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Qwen3-VL (transformer multimodal vision-language) con adaptador LoRA r=16, alpha=32, dropout=0.05 |
+| Parametros totales | 8.767.123.696 (~8,77 B) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan GGUF ni otras) |
-| Idiomas soportados | no disponible oficialmente; el entrenamiento y la evaluacion se centran en portugues brasileño |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el autor no documenta cuantizaciones GGUF/AWQ/GPTQ) |
+| Idiomas soportados | portugues brasileno (dominio de entrenamiento); capacidades multilingues heredadas del base no documentadas |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
-| Configuracion LoRA | r=16, alpha=32, dropout=0.05 |
-| Modulos objetivo | q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj |
-| Epocas de entrenamiento | 2 |
-| Learning rate | 0.0001 (scheduler cosine, warmup 0.05) |
-| Resolucion de imagen | default (min 1024 / max 16777216 px) |
+| Tamano del repositorio | 17,5 GB |
+| Modulos LoRA | q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj |
+| Resolucion de imagen | por defecto (min 1024 / max 16.777.216 px) |
+| Checkpoint base | Qwen/Qwen3-VL-8B-Instruct |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `Qwen/Qwen3-VL-8B-Instruct`, un transformer multimodal que combina un codificador visual con un modelo de lenguaje de 8B parámetros. Sobre esta base se aplica un ajuste LoRA con rango 16 y alpha 32 sobre los módulos de atención (`q_proj`, `k_proj`, `v_proj`, `o_proj`) y las capas MLP (`gate_proj`, `up_proj`, `down_proj`). La innovación principal de esta receta es la congelación de la torre visual (`freeze_vit=True`), que reduce el coste computacional y el número de parámetros entrenables, asumiendo que las representaciones visuales del modelo base son suficientemente ricas para la tarea de OCR manuscrito.
+El modelo parte de `Qwen/Qwen3-VL-8B-Instruct`, un VLM de tipo transformer con codificador visual y decoder de lenguaje. Sobre ese backbone se aplica un LoRA con rango 16, alpha 32 y dropout 0,05 en los siete modulos lineales de atencion y MLP (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`). El codificador visual se congela (`freeze_vit=True`), de modo que el ajuste se concentra en la parte de lenguaje y en la proyeccion multimodal. El learning rate es 1e-4 con scheduler coseno y warmup del 5 %, durante 2 epocas (15.000 pasos, 10,486 GPU-hora).
 
-El entrenamiento se realizó durante 2 épocas sobre 60.000 muestras del split `training` de BRESSAY, con una composición de 35.439 palabras únicas, 19.561 líneas únicas y 5.000 líneas de párrafo extraídas de 2.733 párrafos únicos (factor de repetición 1,83×). La validación empleó 640 recortes (256 palabras, 256 líneas y 128 párrafos) del split `validation`. Se usaron tres estilos de prompt (faithful, simple, strict) durante el entrenamiento y el prompt `faithful` para la evaluación. No se documentan fases de RLHF, DPO ni datos adicionales de alineación.
+El entrenamiento utiliza 60.000 muestras del split `training` de BRESSAY, repartidas en 35.439 palabras (sin repeticion), 19.561 lineas (sin repeticion) y 5.000 lineas de parrafo procedentes de 2.733 parrafos unicos (factor de repeticion 1,83x, con copias explicitas en el manifiesto y sin remuestreo por epoca). Se emplean tres variantes de prompt (`faithful`, `simple`, `strict`) y el prompt `faithful` para evaluacion: "Transcreva fielmente o texto manuscrito nesta imagem. E uma redacao em portugues brasileiro (pode ser uma palavra, uma frase ou um paragrafo). Retorne apenas o texto transcrito, sem explicacoes." La validacion usa 640 recortes (256 palabras, 256 lineas y 128 parrafos del split `validation`).
 
 ## Capacidades
 
-- Transcripción de texto manuscrito en portugués brasileño a nivel de palabra, línea y párrafo.
-- Generación de texto y razonamiento heredados del modelo base Qwen3-VL-8B-Instruct (no verificados en esta ficha).
-- Procesamiento de imágenes con resolución variable (mínimo 1024 px, máximo 16.777.216 px).
-- Soporte de tool calling y function calling: no disponible en la información proporcionada para este ajuste.
-- Capacidades de agente y razonamiento multi-paso: no disponibles en la información proporcionada.
-- Capacidades multilingües: no disponibles; el ajuste se orienta al portugués brasileño.
-- Modo thinking: no disponible en la información proporcionada.
+- Transcripcion de texto manuscrito en portugues brasileno a nivel de palabra, linea y parrafo.
+- Generacion de texto condicionada a imagen (capacidad heredada de Qwen3-VL, no evaluada en la model card).
+- Salida restringida al texto transcrito cuando se usa el prompt `faithful`, sin explicaciones ni formato adicional.
+- Procesamiento de imagenes de alta resolucion (hasta 16.777.216 px configurados por defecto).
+- Soporte de tool calling y function calling: no documentado en la model card.
+- Soporte de agentes y razonamiento multi-paso: no documentado en la model card.
+- Capacidades multilingues: no documentadas; el ajuste se limita a portugues brasileno.
+- Modo de razonamiento (*thinking mode*), vision adicional o audio: no documentado.
 
 ## Casos de uso
 
-- Digitalización de redacciones escolares: el modelo puede transcribir redacciones manuscritas en portugués brasileño, lo que resulta útil para plataformas educativas que necesitan convertir exámenes en texto plano para su corrección automática.
-- Archivado de documentos históricos: permite procesar manuscritos con anotaciones a nivel de línea y párrafo, facilitando la indexación y búsqueda posterior en archivos digitales.
-- Extracción de texto en formularios manuscritos: adecuado para digitalizar campos rellenados a mano en encuestas o formularios, siempre que se acepte un CER en torno al 25 %.
-- Preprocesamiento para pipelines de NLP: la transcripción puede servir como paso previo a tareas de análisis de sentimiento o clasificación de documentos, aunque la calidad actual limita su uso en producción.
-- Investigación en OCR manuscrito: el modelo sirve como línea base para experimentos de ajuste fino con LoRA y torre visual congelada, permitiendo comparar recetas de entrenamiento.
-- Evaluación de técnicas de congelación de la torre visual: útil para estudiar el impacto de `freeze_vit` en tareas de reconocimiento de escritura, dado que el autor documenta la receta completa.
-- Prototipado rápido de asistentes de transcripción: gracias a su tamaño de 8B, puede desplegarse en entornos con una sola GPU para pruebas de concepto, aunque con reservas por su precisión limitada.
+- Digitalizacion de archivos historicos manuscritos: el modelo transcribe recortes de linea o parrafo con CER de 0,2238 y 0,1875 respectivamente, lo que permite procesar lotes de documentos escaneados con un coste estimado de 9,52 a 8,62 USD por 1.000 paginas.
+- Extraccion de texto en formularios y actas manuscritas: al devolver unicamente el texto transcrito con el prompt `faithful`, la salida se puede encadenar directamente a un pipeline de post-procesado o a un OCR de estructura.
+- Reconocimiento de palabras sueltas en cupones, cheques o etiquetas: con EM del 46,13 % y EM@80 del 51,66 % a nivel de palabra, es adecuado para tareas de verificacion asistida donde se tolera revision humana.
+- Automatizacion de digitalizacion en administraciones publicas brasilenas: el ajuste esta especializado en portugues brasileno, lo que reduce errores de normalizacion linguistica frente a VLMs genericos.
+- Generacion de conjuntos de datos de entrenamiento para otros modelos HTR: las transcripciones del modelo pueden servir como pseudoetiquetas para preentrenar o aumentar corpus de escritura manuscrita.
+- Evaluacion comparativa de sistemas HTR: las metricas publicadas (CER, WER, EM, EM@80) y el coste por pagina permiten usar el modelo como referencia en estudios de reconocimiento de escritura.
+- Integracion en pipelines de digitalizacion masiva con vLLM o TGI: al ser un VLM de ~8,77 B en safetensors, se puede servir con frameworks estandar de inferencia y escalar horizontalmente por GPU.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados por el autor son las métricas de validación del ajuste:
+Evaluacion sobre el split `test` de BRESSAY (1.000 palabras, 1.000 lineas y 400 parrafos; 5 palabras y 1 linea descartadas por referencia vacia), con prompt `faithful` y decoding fijo:
 
-| Metrica | Valor |
-|---|---|
-| Mejor epoca | 2 |
-| Precision de validacion (val accuracy) | 0,2083 (20,83 %) |
-| CER de validacion (val CER) | 0,2574 (25,74 %) |
+| Nivel | Evaluadas | CER (IC95) | EM | EM@80 | WER | USD/1.000 paginas |
+|---|---:|---|---:|---:|---:|---:|
+| Palabras | 995 | 0,409 (0,375-0,443) | 46,13 % | 51,66 % | 0,5417 | 18,90 |
+| Lineas | 999 | 0,2238 (0,1958-0,2529) | 13,61 % | 68,37 % | 0,3718 | 9,52 |
+| Parrafos | 400 | 0,1875 (0,1618-0,2135) | 1,75 % | 70,25 % | 0,3149 | 8,62 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. No se dispone de comparaciones con otros modelos en la model card.
+Metricas de validacion: mejor epoca 2, val accuracy 0,2083, val CER 0,2574. En el nivel de linea, la comparacion pareada con el modelo controlado es indistinguible (EM +0,0030, IC95 -0,0120 a 0,0180, p=0,772, n=999). El coste de evaluacion se calcula con `--crops-per-page` de 412,2 / 29,7 / 4,19 segun nivel y el precio de GPU-hora de `configs/custo.yaml`.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precisión completa (fp16/bf16): aproximadamente 17,5 GB solo para los pesos, más overhead de activaciones y del codificador visual; se recomienda al menos 24 GB.
-- VRAM estimada con cuantización de 8 bits: alrededor de 9-10 GB, aunque no se documentan pesos cuantizados en el repositorio.
-- GPU recomendadas: A100 (40/80 GB), H100, L40S o RTX 4090 (24 GB) para fp16; RTX 3090 (24 GB) también podría ser suficiente en fp16 con cuidado en la resolución de imagen.
-- ¿Cabe en GPU de consumo? Sí, en RTX 4090 o RTX 3090 con 24 GB en fp16, siempre que se limite la resolución de imagen; en GPUs de 16 GB requeriría cuantización no documentada.
-- Opciones de despliegue: vLLM, TGI o transformers con soporte Qwen3-VL; llama.cpp/Ollama no están documentados para este checkpoint y requerirían conversión a GGUF.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible en la model card. Para un VLM de ~8,77 B en bfloat16 se requieren aproximadamente 18-20 GB de VRAM; en cuantizacion de 8 bits, en torno a 10-12 GB; en 4 bits, en torno a 6-8 GB (estimaciones generales, no publicadas por el autor).
+- GPU recomendadas: no disponibles. Por tamano, encajan A100 40/80 GB, H100, L40S o RTX 4090 24 GB en bfloat16; GPUs consumer con 12-16 GB requeririan cuantizacion.
+- Cabe en GPU consumer: si, en RTX 4090 24 GB con bfloat16, y en GPUs de 12-16 GB con cuantizacion (no verificada por el autor).
+- Opciones de despliegue: no documentadas por el autor. Al publicarse en safetensors, es compatible con frameworks de inferencia de VLMs como vLLM o TGI; la conversion a GGUF para llama.cpp/Ollama no esta documentada.
+- Latencia y throughput: no disponibles. El autor reporta un coste de evaluacion de 8,62-18,90 USD por 1.000 paginas segun nivel de recorte, pero no latencias por peticion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento HTR | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ramorca/qwen3-vl-8b-bressay-melhor-esforco-freeze_vit | 8,77B | no disponible | OCR manuscrito PT-BR (LoRA) | no disponible | Hugging Face |
-| Qwen/Qwen3-VL-8B-Instruct | ~8B | no disponible en esta ficha | VLM generalista | no disponible en esta ficha | Hugging Face |
-| Modelos OCR especializados (p. ej. TrOCR) | variable (≈300M-1B) | no aplica | OCR manuscrito | variable | Hugging Face |
+| `ramorca/qwen3-vl-8b-bressay-melhor-esforco-freeze_vit` | ~8,77 B | no disponible | CER 0,1875-0,409 segun nivel (BRESSAY test) | no disponible | Hugging Face (41 descargas) |
+| `Qwen/Qwen3-VL-8B-Instruct` (base) | ~8,77 B | no disponible | no disponible en la informacion | no disponible | Hugging Face |
+| Otros ajustes LoRA de Qwen3-VL sobre BRESSAY | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks comparativos en la información proporcionada. La comparación se limita a parámetros, enfoque y disponibilidad.
+No se dispone de datos de benchmarks de modelos comparables en la informacion proporcionada. La unica comparacion publicada es interna: frente a un modelo controlado en el nivel de linea, la diferencia en EM no es estadisticamente significativa (p=0,772).
 
 ## Limitaciones y advertencias
 
-- Precisión de validación baja (20,83 %) y CER elevado (25,74 %), lo que indica que la transcripción comete errores frecuentes y no es fiable para producción sin revisión humana.
-- Sesgos conocidos: no documentados; al entrenarse solo con BRESSAY (portugués brasileño), el rendimiento fuera de ese dominio o idioma es incierto.
-- Riesgo de alucinación: inherente a los modelos generativos; puede inventar texto no presente en la imagen, especialmente en recortes ambiguos.
-- Limitaciones de contexto e idioma: no se documenta la longitud de contexto; el ajuste está orientado al portugués brasileño y no se garantiza soporte multilingüe.
-- Restricciones de licencia: la licencia no está disponible, por lo que no se puede confirmar el uso comercial; además, la licencia del modelo base Qwen3-VL-8B-Instruct debe verificarse por separado.
-- Caveat para producción: el repositorio tiene 0 descargas y 0 likes, sin validación externa; el checkpoint se publicó en diciembre de 2026 y no hay evidencia de mantenimiento.
-- La torre visual congelada puede limitar la adaptación a dominios visuales muy distintos del dataset de entrenamiento.
-- No se documentan pesos cuantizados ni conversiones a GGUF, lo que dificulta el despliegue en entornos con recursos limitados.
+- Sesgos conocidos: no documentados por el autor. El modelo hereda los sesgos del checkpoint base Qwen3-VL-8B-Instruct y del dataset BRESSAY.
+- Riesgo de alucinacion: presente, como en cualquier VLM; el prompt `faithful` reduce explicaciones pero no garantiza que el texto transcrito corresponda a la imagen.
+- Limitaciones de contexto o idioma: el ajuste esta especializado en portugues brasileno manuscrito; el rendimiento en otros idiomas o en texto impreso no esta evaluado.
+- Restricciones de licencia: la licencia no esta declarada en el repositorio; antes de uso comercial debe verificarse la licencia del modelo base Qwen3-VL-8B-Instruct y del dataset BRESSAY.
+- Caveats para produccion: la exactitud a nivel de palabra es baja (EM 46,13 %), por lo que no es adecuada para transcripcion sin revision humana en ese nivel; a nivel de parrafo el EM es 1,75 %, aunque EM@80 alcanza 70,25 %, lo que indica que la mayoria de errores son de caracteres aislados.
+- El codificador visual esta congelado, lo que limita la adaptacion a dominios visuales muy distintos del entrenamiento.
+- El repositorio tiene solo 41 descargas y 0 likes, sin validacion externa de la comunidad.
+- El tamano del repositorio (17,5 GB) es superior al esperado para un LoRA puro, lo que sugiere que se publican pesos completos o el checkpoint fusionado; debe verificarse antes de descargar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ramorca/qwen3-vl-8b-bressay-melhor-esforco-freeze_vit
+- Hugging Face: https://huggingface.co/ramorca/qwen3-vl-8b-bressay-melhor-esforco-freeze_vit
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct
-- Dataset BRESSAY: no disponible en la información proporcionada
-- Paper o blog del autor: no disponible en la información proporcionada
-- Repositorio de código: no disponible en la información proporcionada
-- Demo: no disponible en la información proporcionada
+- Dataset BRESSAY: no disponible en la informacion proporcionada
+- Paper, blog, repositorio o demo: no disponible en la informacion proporcionada

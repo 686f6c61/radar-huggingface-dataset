@@ -2,105 +2,98 @@
 
 ## Resumen
 
-Tamarillo/prompt-compressor-tiny-en es un modelo encoder de 32,0 millones de parámetros especializado en compresión extractiva de prompts: recibe un texto de contexto (por ejemplo, documentos recuperados en un pipeline RAG o el historial de un agente) y decide, token a token, cuáles conservar y cuáles descartar, reduciendo la longitud hasta un 50 % sin reescribir el contenido. Lo desarrolla Tamarillo y se distribuye bajo licencia Apache-2.0. No es un modelo generativo: es un clasificador de tokens binario (DROP/KEEP) construido sobre la arquitectura ModernBERT, concretamente sobre el backbone jhu-clsp/ettin-encoder-32m.
+Tamarillo/prompt-compressor-tiny-en (v3) es un modelo de clasificación de tokens de 32,0M de parámetros, desarrollado por Tamarillo y publicado bajo licencia Apache 2.0, diseñado para compresión extractiva de prompts en inglés. Se construye sobre el encoder jhu-clsp/ettin-encoder-32m (arquitectura ModernBERT) y su tarea es decidir, token a token, qué fragmentos de un contexto largo deben conservarse antes de pasárselo a un LLM, reduciendo el coste y la latencia de inferencia en pipelines RAG y de agentes.
 
-Su relevancia actual radica en la economía de tokens: en aplicaciones RAG y agentes con ventanas de contexto largas, recortar el prompt a la mitad reduce coste de inferencia y latencia del modelo lector. La versión v2 se ha entrenado sobre un corpus propio (Tamarillo/prompt-compression-corpus-2026) 3,4 veces mayor que el de la v1, con ponderación de pérdida sensible a números y negaciones, y destilación desde su hermano mayor prompt-compressor-small. Frente a llmlingua-2-mBERT (178 M) es 5,5 veces más pequeño y entre 3,7 y 3,9 veces más rápido en CPU de 4 hilos en modo ONNX FP32.
+El modelo aborda dos problemas concretos: la pérdida de hechos críticos en salidas de herramientas de agentes (logs, diffs, trazas HTTP, tablas) cuando se comprime el contexto, y la corrupción de fronteras en ventanas de 512 tokens típica de compresores basados en encoders cortos. Con 32M de parámetros y una ventana arquitectónica de 7.999 tokens (entrenado hasta 3.584), ofrece una alternativa ligera que puede ejecutarse en CPU y en navegador vía ONNX/WASM.
 
-El modelo es solo para inglés, con una ventana arquitectónica de 7.999 tokens, entrenamiento hasta 3.584 tokens y latencia medida en CPU hasta 2.048 tokens. Su formato de salida es token-classification, con pesos en safetensors y ONNX, y cuenta con soporte para transformers.js.
+Es relevante ahora porque la compresión de contexto se ha convertido en una capa estándar en sistemas RAG y de agentes, y este modelo demuestra que un encoder diminuto puede igualar o superar a compresores 5,6–17,5 veces más grandes en métricas de supervivencia de hechos y QA extractivo, con latencias de decenas de milisegundos en CPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBertForTokenClassification (etiquetas 0: DROP, 1: KEEP) |
-| Parametros totales | 32.031.746 (32,0 M) |
+| Arquitectura | ModernBertForTokenClassification (encoder transformer, base jhu-clsp/ettin-encoder-32m) |
+| Parametros totales | 32.031.746 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 7.999 tokens de máximo arquitectónico (position embeddings); entrenado hasta 3.584 tokens; medido en ONNX/CPU hasta 2.048 tokens |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada (se menciona ONNX FP32; no se detallan cuantizaciones INT8/INT4) |
-| Idiomas soportados | solo inglés |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors y ONNX |
+| Longitud de contexto | 7.999 tokens de ventana arquitectonica; entrenado hasta 3.584 tokens; paridad ONNX y latencia CPU verificadas hasta 2.048 tokens |
+| Tipos de cuantizacion | FP32 (122,4 MB), FP16 ONNX para WASM en navegador (61,4 MB); no se detallan otras cuantizaciones |
+| Idiomas soportados | ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder ModernBERT para clasificación de tokens con dos clases (DROP y KEEP), inicializado desde jhu-clsp/ettin-encoder-32m y con 7.999 position embeddings. La tarea es compresión extractiva: selecciona un subconjunto de los tokens originales sin generar texto nuevo, de modo que el resultado es siempre una subsecuencia literal del prompt de entrada.
+El modelo es un encoder ModernBERT de 32M de parámetros configurado como cabeza de clasificación de tokens (dos clases: mantener o descartar). La decisión de compresión es extractiva: se puntúa cada token del contexto y se conserva una fracción objetivo (por ejemplo 0,50× o 0,65×) seleccionando los tokens con mayor probabilidad de "mantener". La ventana arquitectónica de 7.999 tokens evita la corrupción de fronteras a 512 tokens que afecta a compresores basados en encoders cortos.
 
-El entrenamiento se realizó sobre Tamarillo/prompt-compression-corpus-2026 v2, con 2.873 documentos de entrenamiento verificados con EOS y 345 de validación, ampliados desde 840 en la v1. El corpus incorpora 2.258 compresiones extractivas nuevas generadas con Qwen2.5-7B-Instruct (Apache-2.0) sobre 631 problemas de orca-math-word-problems-200k (filtrados con retención numérica de al menos el 85 %), 614 pasajes de PubMedQA, 423 de CNN/DailyMail, 299 de oasst2 y 277 pasajes multilingües de Aya, sin solapamiento SHA256 con ningún conjunto de evaluación. Se aplicó una ponderación de pérdida de 1,6 veces sobre errores KEEP en tokens con dígitos, símbolos monetarios o matemáticos, negaciones y comparativos cuantitativos (twice, half, more, less, per, each, remaining), además de destilación soft-logit desde prompt-compressor-small v2.
+El entrenamiento de la v3 se realizó mediante destilación "warm-start born-again" con un ensemble de dos profesores: un 55% de un profesor multilingüe "small" v3 y un 45% del propio v2 tiny-en sobre prosa, y un 100% del profesor v3 sobre salidas de herramientas de agentes con etiquetas exactas. Los datos provienen del subconjunto en inglés de Tamarillo/prompt-compression-corpus-2026 v2, más 225 ejemplos de supervivencia de hechos de agentes (5 géneros × 45 documentos: logs de CI, hunks de git diff, trazas HTTP JSON, tablas contables y stack traces) y costura de prosa del mismo dominio hasta 2.100 palabras. No se menciona RLHF ni DPO; el paradigma es destilación supervisada con etiquetas exactas y destilación de profesores.
 
 ## Capacidades
 
-- Compresión extractiva de prompts a tasas configurables (por ejemplo, 0,50 o 0,65 de retención de palabras).
-- Clasificación token a token con decisión binaria DROP/KEEP, sin generación de texto.
-- Preservación reforzada de operandos numéricos, unidades, moneda, negaciones y restricciones cuantitativas.
-- Funcionamiento como preprocesador de pipelines RAG: reduce documentos recuperados antes de enviarlos al modelo lector.
-- Compresión de historiales de agentes y trazas de observabilidad (evaluado con un conjunto de Agent JSON de 100 casos).
-- Ejecución en CPU con latencia baja gracias a su tamaño y a la exportación ONNX.
-- Despliegue en navegador mediante transformers.js (demo pública disponible).
-- Soporte de tool calling / function calling: no disponible (el modelo no genera texto ni llama herramientas).
-- Capacidades multilingües: no, solo inglés.
-- Modo thinking, visión o audio: no disponible.
+- Compresión extractiva de prompts en inglés: selecciona tokens o palabras a conservar según una tasa objetivo (0,35×, 0,50×, 0,65×, etc.).
+- Clasificación de tokens a nivel de palabra mediante agregación de probabilidades por offset.
+- Preservación de hechos en salidas de herramientas de agentes (logs, diffs, trazas, tablas, stack traces): 100,0% de supervivencia a 0,50× y 99,6% a 0,35× en el conjunto de evaluación de 150 documentos.
+- Manejo de contextos largos de RAG multi-documento (1.200–2.200 tokens) sin corrupción de fronteras a 512 tokens.
+- Ejecución en CPU y en navegador (ONNX Runtime, transformers.js / @huggingface/transformers).
+- Integración con el esquema de LLMLingua (etiquetas de compresión compatibles) y con guardrails de tipo tamarillo-guardrails.
+- No soporta tool calling, agentes multi-paso, visión, audio ni modo de razonamiento: es exclusivamente un compresor de contexto.
 
 ## Casos de uso
 
-- Compresión de contexto en RAG: insertar el modelo entre el recuperador y el LLM lector para recortar los pasajes recuperados a la mitad, reduciendo coste por token y latencia del lector sin perder las respuestas, con resultados medidos de 0,8112 en SQuAD-v2 a tasa 0,50.
-- Atención al cliente con historiales largos: comprimir el historial de conversación multi-turno antes de enviarlo al modelo generativo, manteniendo nombres, importes y condiciones mencionadas gracias a la ponderación numérica del entrenamiento.
-- Problemas matemáticos con preámbulos largos: comprimir enunciados envueltos en boilerplate (caso GSM8K wrapped, 0,7100 a tasa 0,50) preservando operandos y comparativos, útil en asistentes de resolución de problemas.
-- Observabilidad de agentes: reducir trazas JSON de agentes (conjunto Agent JSON de 100 casos) antes de almacenarlas o analizarlas, abaratando el coste de logging y de análisis posterior con LLM.
-- Procesamiento en el navegador o en el edge: al caber en CPU y exportarse a ONNX y transformers.js, permite comprimir prompts en el cliente antes de enviarlos a una API, reduciendo ancho de banda y coste.
-- Preprocesado en pipelines de CI/CD o servicios de backend: con 32,2 ms por llamada a 256 tokens en CPU de 4 hilos, puede ejecutarse de forma síncrona en servicios de alta concurrencia sin GPU dedicada.
-- Filtrado previo en sistemas de búsqueda documental: seleccionar fragmentos relevantes de documentos largos (PubMedQA, CNN/DailyMail en el corpus) antes de pasarlos a un modelo mayor.
+- Compresión de contexto en pipelines RAG: antes de enviar los documentos recuperados al LLM generador, el modelo reduce el contexto a una tasa objetivo (por ejemplo 0,65×) conservando las frases relevantes; en Long-RAG-2K obtiene 0,5945 de F1 a 0,65×, por encima del contexto sin comprimir (0,5776).
+- Observabilidad de agentes: en la salida de herramientas (logs de Terraform/Helm, diffs de React/TypeScript, trazas GraphQL, tablas logísticas, crashes de Rust/JVM) el modelo conserva los hechos críticos con 100,0% de supervivencia a 0,50×, lo que permite reducir el coste de tokens sin perder la información que el agente necesita para decidir.
+- Reducción de coste en atención al cliente automatizada: con contextos de conversación multi-turno e histórico de tickets, se comprime el prompt a 0,50× antes de la llamada al LLM, manteniendo las referencias a pedidos, fechas y códigos de error.
+- Ejecución en el navegador: gracias al ONNX FP16 de 61,4 MB y a transformers.js, se puede comprimir el contexto en el cliente antes de enviarlo a una API, reduciendo ancho de banda y coste por token.
+- Preprocesado en pipelines de CI/CD para análisis de fallos: el modelo extrae las líneas relevantes de logs de build y stack traces antes de pasarlos a un modelo de diagnóstico, con latencia de 31,0 ms en CPU de 4 hilos a 256 tokens.
+- Filtrado de contexto en sistemas de búsqueda aumentada sobre documentación técnica: se elimina el boilerplate (encabezados, plantillas, texto repetido) y se conservan los pasajes con respuesta, como demuestra la mejora en GSM8K envuelto (0,7100 → 0,7400 a 0,50×).
+- Servicio de compresión como microservicio: al ser un modelo de 32M con pesos de 122,4 MB en FP32, puede desplegarse en una CPU dedicada junto al orquestador de agentes sin ocupar GPU.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados de forma independiente) con lector congelado microsoft/Phi-4-mini-instruct, decodificación greedy, sobre conjuntos públicos disjuntos del entrenamiento.
+Resultados declarados por el autor en el model-index (no verificados):
 
-| Metrica | Valor |
-|---|---|
-| Media 3 suites públicas EN (HotpotQA + SQuAD-v2 + GSM8K wrapped) @ rate=0,50 | 0,7021 |
-| Media 4 suites públicas (incluye XQuAD) @ rate=0,50 | 0,6094 |
-| Media 5 suites (incluye GSM8K wrapped y Agent JSON) @ rate=0,50 | 0,6875 |
-| Media 4 suites públicas @ rate=0,65 | 0,6537 |
-| SQuAD-v2 @ rate=0,50 | 0,8112 |
-| GSM8K (wrapped) @ rate=0,50 | 0,7100 |
-| HotpotQA @ rate=0,50 | 0,5850 |
-| llmlingua-2-XLM-R-Large (17,5 veces mayor) @ rate=0,50, media 3 suites EN | 0,5755 |
+| Metrica | Valor | Conjunto |
+|---|---|---|
+| 3-Unmodified-Public-EN Mean @ rate=0,50 | 0,6451 | HotpotQA + SQuAD-v2 + Long-RAG-2K (n=350) |
+| 3-Unmodified-Public-EN Mean @ rate=0,65 | 0,6806 | HotpotQA + SQuAD-v2 + Long-RAG-2K (n=350) |
+| Long-RAG-2K QA F1 @ rate=0,65 | 0,5945 | Long-RAG-2K, 1.200–2.200 tokens (n=80) |
+| Agent Fact-Survival @ rate=0,50 | 1,0000 | 5 géneros de salidas de herramientas (n=150) |
+| Agent Fact-Survival @ rate=0,35 | 0,9960 | 5 géneros de salidas de herramientas (n=150) |
 
-Comparativa de eficiencia declarada frente a llmlingua-2-mBERT (178 M) en ONNX FP32: 122,4 MB frente a 676,8 MB (5,5 veces más pequeño) y 32,2 ms frente a 125,5 ms a 256 tokens en CPU de 4 hilos (3,90 veces más rápido); 74,9 ms frente a 279,8 ms a 512 tokens (3,74 veces más rápido).
+Datos adicionales declarados en la model card: 98,0% de los casos con los 5 hechos intactos a 0,35×; 0,0% de fronteras pegadas frente al 100,0% de llmlingua-2-mBERT; 31,0 ms en CPU de 4 hilos a 256 tokens (4,00× más rápido que llmlingua-2-mBERT) y 72,1 ms a 512 tokens (3,79× más rápido).
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en FP32 (32 M de parámetros, unos 128 MB de pesos); en la práctica puede ejecutarse en CPU sin GPU.
-- GPU recomendadas: no requiere GPU; cualquier GPU consumer (RTX 3060, RTX 4090) lo ejecuta con holgura. En servidor, A100 o H100 no son necesarias.
-- Cabe en cualquier GPU consumer e incluso en entornos sin GPU; el autor publica latencias medidas en CPU de 4 hilos.
-- Opciones de despliegue: transformers (PyTorch), ONNX Runtime, transformers.js en navegador; integración mediante el paquete auxiliar duoi-bt/tamarillo-guardrails (clase TamarilloPromptCompressor). Soporte de vLLM, llama.cpp, Ollama o TGI: no disponible (no es un modelo generativo).
-- Latencia y throughput: 32,2 ms a 256 tokens y 74,9 ms a 512 tokens en CPU de 4 hilos con ONNX FP32, según el autor.
+- VRAM estimada para inferencia: no requiere GPU; en FP32 ocupa 122,4 MB de memoria (pesos) más activaciones. En GPU, el consumo es inferior a 1 GB para secuencias de hasta 2.048 tokens.
+- GPU recomendadas: cualquier GPU consumer (RTX 3060, RTX 4090) es sobrada; también funciona en CPU.
+- Cabe en GPU consumer: sí, en cualquier GPU con más de 1 GB de VRAM, e incluso en CPU sin GPU.
+- Opciones de despliegue: transformers (PyTorch, requiere transformers >= 4.48.0 por ModernBERT), ONNX Runtime, transformers.js / @huggingface/transformers en navegador y Node.js, y despliegue como microservicio HTTP con FastAPI o similar. No se menciona soporte de vLLM, llama.cpp ni Ollama (no son aplicables a un encoder de clasificación de tokens).
+- Latencia y throughput estimados: 31,0 ms a 256 tokens y 72,1 ms a 512 tokens en CPU de 4 hilos en FP32; en GPU la latencia será menor, pero no se han publicado cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (media 3 suites EN @ 0,50) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (3-suite EN, 0,50×) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Tamarillo/prompt-compressor-tiny-en v2 | 32,0 M | 7.999 (entrenado a 3.584) | 0,7021 | Apache-2.0 | Hugging Face, ONNX, transformers.js |
-| llmlingua-2-mBERT | 178 M | no disponible | no disponible en la informacion | no disponible en la informacion | Hugging Face |
-| llmlingua-2-XLM-R-Large | 560 M (17,5 veces mayor) | no disponible | 0,5755 | no disponible en la informacion | Hugging Face |
-| Tamarillo/prompt-compressor-small v2 | 141 M | no disponible | 4 suites públicas: 0,6608 @ 0,50 | Apache-2.0 (mismo proyecto) | Hugging Face |
+| Tamarillo/prompt-compressor-tiny-en v3 | 32,0M | 7.999 (entrenado 3.584) | 0,6451 | Apache 2.0 | Hugging Face, ONNX, transformers.js |
+| llmlingua-2-XLM-R-Large | 560M | no disponible | 0,6357 | no disponible en la informacion | Hugging Face |
+| llmlingua-2-mBERT | 178M | no disponible | 0,6473 | no disponible en la informacion | Hugging Face |
+
+El modelo de 32M iguala o supera a llmlingua-2-XLM-R-Large (560M) en las tres suites públicas en inglés a 0,50× y 0,65×, y queda a 0,22 puntos de llmlingua-2-mBERT (178M) a 0,50×. En supervivencia de hechos de agentes a 0,35× supera en 42,3 puntos porcentuales a llmlingua-2-XLM-R-Large (57,3%). En Long-RAG-2K a 0,65× ocupa el primer puesto entre los modelos evaluados, por delante del contexto sin comprimir (0,5776) y de llmlingua-2-mBERT (0,5760).
 
 ## Limitaciones y advertencias
 
-- Solo admite inglés; no debe usarse con prompts en castellano u otros idiomas.
-- Es un compresor extractivo: no reescribe ni resume, de modo que si el contexto original es redundante o irrelevante, el recorte no corrige la calidad del contenido.
-- La ventana arquitectónica es de 7.999 tokens, pero el entrenamiento solo cubrió hasta 3.584 tokens y las mediciones en CPU llegan a 2.048; el rendimiento más allá de esos límites no está validado.
-- Los benchmarks son declarados por el autor y marcados como no verificados; no hay evaluación independiente publicada.
-- Riesgo de eliminar información crítica en dominios no representados en el corpus (por ejemplo, textos legales o médicos especializados), con posible degradación de la respuesta del lector.
-- La preservación de números y negaciones está reforzada pero no garantizada al 100 %; conviene validar en producción con datos propios.
-- Licencia Apache-2.0: permite uso comercial, pero debe conservarse el aviso de licencia y atribución correspondiente.
-- No sustituye a un modelo generativo: no responde preguntas ni ejecuta herramientas, solo selecciona tokens.
+- Solo inglés: el modelo está entrenado y evaluado exclusivamente en inglés; su uso con otros idiomas no está validado y probablemente degrade la preservación de hechos.
+- Compresión extractiva: no reescribe ni parafrasea; si un hecho está repartido entre tokens que no superan el umbral, se pierde. La tasa de compresión debe elegirse según el caso (0,50× para QA, 0,35× solo si se tolera pérdida).
+- Riesgo de pérdida de hechos en dominios no vistos: los 100,0% de supervivencia se midieron en 5 géneros concretos de salidas de herramientas; otros formatos (por ejemplo XML, YAML anidado, logs binarios) no están cubiertos.
+- Sesgos: no se han publicado análisis de sesgo; al ser un modelo entrenado sobre corpus en inglés, puede favorecer vocabulario y estilos de ese dominio.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base (jhu-clsp/ettin-encoder-32m) y el corpus de entrenamiento deben verificarse por separado si se redistribuye.
+- Caveat de producción: los benchmarks están declarados por el autor y marcados como no verificados; conviene reproducirlos en el propio dominio antes de desplegar.
+- No es un modelo generativo: no produce texto, solo etiquetas por token; no debe usarse como sustituto de un LLM.
+- Ventana efectiva: aunque la arquitectura soporta 7.999 tokens, el entrenamiento llega a 3.584 y la paridad ONNX solo se verificó hasta 2.048; secuencias más largas pueden degradar la calidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Tamarillo/prompt-compressor-tiny-en
-- Modelo base: https://huggingface.co/jhu-clsp/ettin-encoder-32m
+- Hugging Face: https://huggingface.co/Tamarillo/prompt-compressor-tiny-en
 - Dataset de entrenamiento: https://huggingface.co/datasets/Tamarillo/prompt-compression-corpus-2026
-- Modelo hermano: https://huggingface.co/Tamarillo/prompt-compressor-small
-- Paquete auxiliar: https://github.com/duoi-bt/tamarillo-guardrails
-- Demo en navegador: https://huggingface.co/spaces/Tamarillo/prompt-compressor-demo
-- Suite de agentes: https://huggingface.co/spaces/Tamarillo/agent-guardrails-suite
+- Modelo base: https://huggingface.co/jhu-clsp/ettin-encoder-32m
+- Referencias citadas en la model card: LLMLingua#267 y LLMLingua#270 (issues del proyecto LLMLingua; no se proporciona URL directa en la información disponible)
+- No se han encontrado otros enlaces relevantes en la búsqueda web: los resultados devueltos corresponden a la planta Solanum betaceum y no guardan relación con el modelo.

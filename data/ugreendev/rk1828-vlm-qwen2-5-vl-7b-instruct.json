@@ -5,7 +5,7 @@
   "author": "UGREENDEV",
   "url": "https://huggingface.co/UGREENDEV/RK1828-VLM-Qwen2.5-VL-7B-Instruct",
   "created_at": "2026-11-19T10:38:02.000Z",
-  "updated_at": "2026-11-19T10:38:23.000Z",
+  "updated_at": "2026-12-17T03:01:36.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -25,7 +25,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 320,
+  "downloads_30d": 322,
   "trending_score": 0,
   "parameters": 0,
   "parameters_human": null,
@@ -42,8 +42,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "UGREENDEV/VLM-Qwen2.5-VL-7B-Instruct-T20",
+  "renamed_at": "2026-12-17T08:20:49.865Z",
   "benchmarks": [],
   "sources": []
 }

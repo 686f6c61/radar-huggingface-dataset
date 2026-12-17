@@ -2,52 +2,50 @@
 
 ## Resumen
 
-SONIC_R1 es una política de control motriz para robótica humanoide derivada del modelo base nvidia/GEAR-SONIC, publicada por el usuario Jay-Ye en Hugging Face. El modelo está orientado al robot Unitree R1 y se distribuye en formato ONNX, lo que facilita su despliegue en runtimes de inferencia ligeros sin depender del ecosistema PyTorch completo. Se trata de un artefacto de reinforcement learning (pipeline declarado: reinforcement-learning), no de un modelo de lenguaje: su función es generar acciones de control a partir de observaciones del robot y de la tarea encomendada.
+SONIC_R1 es un modelo de política de control para robótica humanoide publicado por el usuario Jay-Ye en Hugging Face, derivado del modelo base nvidia/GEAR-SONIC mediante cuantización. Está orientado a tareas de aprendizaje por refuerzo (reinforcement learning) y específicamente al control del robot Unitree R1, según indican las etiquetas del repositorio. No es un modelo de lenguaje: su pipeline es `reinforcement-learning` y su distribución se realiza en formato ONNX, lo que sugiere un uso orientado a inferencia embebida en el robot o en un simulador.
 
-El modelo hereda la arquitectura y el entrenamiento de GEAR-SONIC (NVIDIA), un sistema de locomoción y control para humanoides, y lo especializa para la plataforma Unitree R1. Su relevancia radica en que permite experimentar con políticas de control preentrenadas sobre un humanoide de bajo coste y tamaño reducido, en un momento en el que el interés por la robótica humanoide open source está creciendo y escasean los artefactos listos para desplegar en hardware concreto.
-
-La información pública disponible es escasa: el repositorio ocupa 7,2 GB, tiene 11 likes y ninguna descarga, no declara idiomas y su acceso está restringido (gated) bajo la NVIDIA Open Model License. Esta ficha se limita a los datos verificables del repositorio y del modelo base; cualquier dato no confirmado se marca como no disponible.
+El modelo se publica bajo la NVIDIA Open Model License con acceso restringido (gated), lo que obliga a aceptar condiciones en Hugging Face antes de descargarlo. El repositorio ocupa 7,2 GB y no incluye información sobre idiomas, parámetros, contexto ni benchmarks en los metadatos disponibles. Su relevancia radica en ser una variante cuantizada y empaquetada para despliegue de un modelo de control robótico de NVIDIA aplicado a un robot humanoide concreto, el Unitree R1.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Política de control para robótica (derivada de nvidia/GEAR-SONIC); topología interna no disponible |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de control, no de lenguaje) |
-| Tipos de cuantizacion | No disponible; se distribuye en ONNX, posiblemente ya cuantizado (el tag base_model:quantized sugiere cuantización respecto al base) |
-| Idiomas soportados | No disponible |
-| Licencia | NVIDIA Open Model License (license:other en Hugging Face) |
+| Arquitectura | no disponible (modelo de política para reinforcement learning; pipeline `reinforcement-learning`) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | cuantizado respecto a nvidia/GEAR-SONIC (etiqueta `base_model:quantized:nvidia/GEAR-SONIC`); método concreto no disponible |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Licencia | nvidia-open-model-license (acceso restringido, gated) |
 | Formato de pesos | ONNX |
 | Tamano del repositorio | 7,2 GB |
-| Hardware objetivo | Robot humanoide Unitree R1 |
-| Acceso | Restringido (gated): requiere aceptar condiciones en Hugging Face |
 | Modelo base | nvidia/GEAR-SONIC |
+| Robot objetivo | Unitree R1 (según etiquetas) |
+| Referencias | arXiv:2511.07820, arXiv:2611.24940 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de detalles técnicos publicados sobre la arquitectura interna de SONIC_R1 más allá de su condición de política de reinforcement learning derivada de nvidia/GEAR-SONIC. Por el pipeline declarado (reinforcement-learning) y el uso previsto (control de un humanoide Unitree R1), cabe esperar una política neuronal que mapea observaciones (estado de articulaciones, IMU, comandos de tarea) a acciones de control articular, entrenada mediante RL, presumiblemente en simulación con transferencia al mundo real (sim-to-real). El detalle de la red, el número de parámetros y la composición del dataset de entrenamiento no están disponibles en la información proporcionada.
+No se dispone de información detallada sobre la arquitectura interna en los metadatos proporcionados. Las etiquetas indican que se trata de un modelo de política entrenado con aprendizaje por refuerzo (`reinforcement-learning`) para control robótico, y que deriva de nvidia/GEAR-SONIC mediante cuantización. El formato de distribución es ONNX, habitual para exportar políticas de control a entornos de inferencia en tiempo real o en simulación.
 
-El artefacto se distribuye en formato ONNX, lo que sugiere un proceso de exportación orientado a inferencia de baja latencia en el robot o en un equipo acompañante. El tag base_model:quantized indica que los pesos han sido cuantizados respecto al modelo base, aunque no se especifica el esquema de cuantización (por ejemplo, FP16, INT8 o mixto). Tampoco se documentan innovaciones como decodificación especulativa o atención linear, que no aplican a este tipo de modelo.
+Tampoco se especifican el número de tokens, la composición del dataset, ni si hubo etapas de RLHF o DPO, algo esperable dado que no es un modelo generativo de texto. Las dos referencias a arXiv (2511.07820 y 2611.24940) apuntan a la documentación técnica del modelo base o del método asociado, pero su contenido no está disponible en la información proporcionada.
 
 ## Capacidades
 
-- Generación de acciones de control motriz para el robot humanoide Unitree R1 a partir de observaciones del entorno y del estado del robot.
-- Control de locomoción y equilibrio, presumiblemente heredado de la política base GEAR-SONIC (no confirmado explícitamente en la model card).
-- Ejecución de políticas entrenadas por reinforcement learning en inferencia, sin necesidad de reentrenamiento para el hardware objetivo.
-- Despliegue en formato ONNX, compatible con runtimes de inferencia estándar (ONNX Runtime, TensorRT) en el edge.
-- No se documentan capacidades de tool calling, function calling, agentes, multilingüismo, visión, audio ni modo de razonamiento; no aplican a un modelo de control robótico.
+- Control de locomoción y movimiento para el robot humanoide Unitree R1, según las etiquetas del repositorio.
+- Política de aprendizaje por refuerzo exportada en ONNX, apta para inferencia en entornos de simulación o en el propio robot.
+- Integración con flujos de trabajo de robótica que consuman modelos ONNX (por ejemplo, simuladores o runtimes de inferencia embebida).
+- No es un modelo de lenguaje: no genera texto, no soporta tool calling ni razonamiento multi-paso en el sentido habitual.
+- Capacidades multilingües: no aplica / no disponible.
+- No se documentan capacidades de visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Control de locomoción del Unitree R1 en laboratorio: la política puede cargarse en ONNX Runtime y ejecutarse en bucle cerrado con las observaciones del robot para generar comandos articulares, lo que permite validar la política base antes de entrenar variantes propias.
-- Investigación en sim-to-real: usar el modelo como punto de partida en simuladores (MuJoCo, Isaac Sim) para estudiar la brecha entre simulación y hardware real en un humanoide de bajo coste.
-- Benchmark de políticas de control: servir como referencia cuantitativa frente a políticas entrenadas desde cero en tareas de locomoción y seguimiento de comandos sobre el mismo hardware.
-- Prototipado de aplicaciones robóticas educativas: al ser un humanoide pequeño y asequible, el modelo facilita prácticas docentes de RL aplicado a robótica sin requerir clústeres de entrenamiento.
-- Integración en pipelines de robótica con ROS 2: el artefacto ONNX puede encapsularse en un nodo de inferencia que publique comandos de articulación, facilitando su incorporación a arquitecturas existentes.
-- Evaluación de cuantización en el edge: comparar el rendimiento de la versión cuantizada frente al modelo base en términos de latencia y estabilidad del control sobre hardware embebido.
-- Reproducibilidad de investigación: al estar publicado con modelo base identificado y licencia explícita, permite replicar experimentos de control sobre GEAR-SONIC en la plataforma R1.
+- Control de locomoción del Unitree R1 en simulación: el modelo puede cargarse como política ONNX en un simulador físico para evaluar el comportamiento de marcha antes de desplegarlo en hardware real.
+- Despliegue embebido en el robot: al estar en formato ONNX y cuantizado, es adecuado para ejecución en la computación a bordo del Unitree R1, reduciendo requisitos de memoria frente al modelo base.
+- Aprendizaje por refuerzo en entornos personalizados: sirve como política preentrenada o punto de partida para ajuste fino en tareas específicas de manipulación o navegación.
+- Investigación en robótica humanoide: permite reproducir y comparar resultados frente al modelo base nvidia/GEAR-SONIC en experimentos académicos.
+- Evaluación de robustez de políticas cuantizadas: útil para estudiar cómo afecta la cuantización al rendimiento de control en tareas de locomoción.
+- Integración en pipelines de robótica basados en ONNX Runtime: facilita el despliegue en sistemas que ya utilizan ONNX como formato estándar de inferencia.
 
 ## Benchmarks y rendimiento
 
@@ -55,37 +53,35 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el tamaño del repositorio (7,2 GB) incluye los pesos ONNX, pero no se especifica el reparto entre pesos y otros artefactos, ni la precisión efectiva tras la cuantización.
-- GPU recomendadas: no disponibles. Para un modelo de control de este tamaño, una GPU de consumo media podría ser suficiente, pero no hay datos que lo confirmen.
-- ¿Cabe en GPU de consumo? No confirmado; el despliegue ONNX sugiere que puede ejecutarse en hardware modesto o incluso en CPU, pero no se aportan medidas.
-- Opciones de despliegue: ONNX Runtime y TensorRT son las vías naturales dado el formato de pesos; compatibilidad con vLLM, llama.cpp, Ollama o TGI no aplica (no es un modelo de lenguaje).
-- Latencia y throughput estimados: no disponibles. En control robótico la latencia es crítica (típicamente se requieren bucles de 50-1000 Hz), pero no se publican cifras.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 7,2 GB, pero no se detalla el tamaño del modelo en memoria ni el método de cuantización.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: al estar en formato ONNX, es compatible con ONNX Runtime; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a modelos de lenguaje, no aplicables aquí).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Hardware objetivo | Formato | Licencia | Acceso |
+| Modelo | Tipo | Formato | Licencia | Acceso | Notas |
 |---|---|---|---|---|---|
-| SONIC_R1 (Jay-Ye) | Política RL derivada de GEAR-SONIC | Unitree R1 | ONNX | NVIDIA Open Model License | Gated |
-| nvidia/GEAR-SONIC | Política RL base | Humanoide (genérico) | No disponible en esta ficha | NVIDIA Open Model License (presumible) | No disponible |
-| Otras políticas de control para humanoides | No disponible | No disponible | No disponible | No disponible | No disponible |
+| SONIC_R1 (Jay-Ye) | Política RL para Unitree R1, cuantizada | ONNX | nvidia-open-model-license | Restringido (gated) | Derivado de nvidia/GEAR-SONIC |
+| nvidia/GEAR-SONIC | Política RL base | no disponible | no disponible | no disponible | Modelo base del que deriva SONIC_R1 |
+| Otras políticas humanoides open source | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la información proporcionada |
 
-No se dispone de información suficiente para comparar con alternativas concretas de la misma categoría (por ejemplo, políticas de control para Unitree G1 o H1 publicadas por otros equipos). Los datos de rendimiento comparativo no están disponibles.
+No se dispone de información suficiente para establecer una comparativa cuantitativa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face, lo que limita la reproducibilidad inmediata.
-- Licencia NVIDIA Open Model License: no es una licencia open source estándar; conviene revisar sus términos antes de cualquier uso comercial o redistribución.
-- Especialización de hardware: la política está entrenada para el Unitree R1; su uso en otro robot requeriría reentrenamiento o adaptación y no está garantizado.
-- Ausencia de documentación técnica: no se publican arquitectura, número de parámetros, esquema de cuantización ni detalles de entrenamiento, lo que dificulta auditar el modelo.
-- Riesgo de fallo en el mundo real: como toda política sim-to-real, puede presentar comportamientos inestables ante condiciones no vistas en entrenamiento; se requiere validación en entorno controlado antes de cualquier despliegue físico.
-- Sin datos de benchmarks: no es posible evaluar su rendimiento frente a alternativas con cifras objetivas.
-- Sin información sobre sesgos ni idiomas: no aplica en el sentido habitual de los modelos de lenguaje, pero tampoco se documentan limitaciones de generalización a distintos terrenos o tareas.
-- Fecha de creación futura en los metadatos (2026): conviene verificar la vigencia y el mantenimiento del repositorio antes de depender de él en producción.
+- Acceso restringido: requiere aceptar condiciones en Hugging Face antes de la descarga, lo que condiciona su uso en producción y en entornos automatizados.
+- Licencia NVIDIA Open Model License: es necesario revisar sus términos antes de cualquier uso comercial o redistribución.
+- Específico del Unitree R1: el modelo está orientado a un robot concreto; su transferencia a otras plataformas no está garantizada ni documentada.
+- Ausencia de benchmarks: no hay métricas publicadas de rendimiento de control, lo que dificulta evaluar su calidad frente al modelo base.
+- Cuantización sin detalle: se desconoce el método exacto de cuantización y su impacto en la precisión de la política.
+- Sin información sobre sesgos, alucinación o limitaciones de idioma aplicables (no es un modelo de lenguaje).
+- Repositorio con 0 descargas y 15 likes en el momento de la consulta: ecosistema de uso muy limitado, sin evidencia pública de validación en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Jay-Ye/SONIC_R1
+- Hugging Face: https://huggingface.co/Jay-Ye/SONIC_R1
 - Modelo base: https://huggingface.co/nvidia/GEAR-SONIC
-- Licencia NVIDIA Open Model License: no disponible en la información proporcionada (consultar el enlace de licencia del repositorio)
-- Paper, blog o repositorio de GEAR-SONIC: no disponible en la información proporcionada
-- Documentación del robot Unitree R1: no disponible en la información proporcionada
+- arXiv:2511.07820: https://arxiv.org/abs/2511.07820
+- arXiv:2611.24940: https://arxiv.org/abs/2611.24940

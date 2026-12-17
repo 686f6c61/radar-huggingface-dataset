@@ -2,50 +2,55 @@
 
 ## Resumen
 
-RK182X-VLM-LocateAnything-3B es una conversión al formato RKNN del modelo vision-lenguaje nvidia/LocateAnything-3B, publicada por UGREENDEV para su ejecución sobre la NPU Rockchip RK1828. No se trata de un modelo entrenado desde cero, sino de un artefacto derivado y cuantizado del modelo original de NVIDIA, empaquetado con el runtime RKNN v1.1.0 y orientado a despliegue en hardware embebido con aceleración NPU. El repositorio ocupa 2,9 GB e incluye una única configuración de inferencia.
+UGREENDEV/RK182X-VLM-LocateAnything-3B es una conversión cuantizada a RKNN del modelo nvidia/LocateAnything-3B, un modelo de visión-lenguaje (VLM) orientado a tareas de localización visual (detección y grounding de objetos mediante cajas delimitadoras). La publica UGREENDEV como artefacto listo para ejecutarse en el chip NPU RK1828 (familia RK182X) mediante RKNN Runtime v1.1.0, no como pesos entrenables o ejecutables en GPU genérica.
 
-El modelo resuelve el problema de llevar un VLM de 3B parámetros especializado en localización visual (detección y grounding mediante cajas delimitadoras generadas de forma autorregresiva) a dispositivos con recursos limitados. La configuración disponible fija la entrada de visión a 448x448 píxeles, aplica cuantización w4a16 tanto en la torre de visión como en el LLM, emplea 8 núcleos NPU para cada componente y limita el contexto del LLM a 4096 tokens con KVCache en fp16.
+El modelo base tiene aproximadamente 3.000 millones de parámetros y pertenece a la categoría image-text-to-text: recibe una imagen y una instrucción en lenguaje natural y devuelve texto, incluyendo coordenadas de cajas delimitadoras generadas de forma autorregresiva. La conversión aplica cuantización w4a16 tanto a la torre de visión (resolución 448x448) como al LLM, con 8 núcleos NPU asignados a cada parte y una longitud de contexto de 4.096 tokens con KVCache en fp16.
 
-Su relevancia es acotada pero específica: cubre el nicho de quienes necesitan ejecutar tareas de localización visual sobre silicio Rockchip RK1828 sin depender de GPUs. La licencia del modelo base es la NVIDIA License, de carácter no comercial, y los artefactos derivados heredan esas restricciones, por lo que su uso queda limitado a investigación y evaluación.
+Su relevancia es acotada pero concreta: permite desplegar un VLM de localización de objetos sobre hardware embebido con NPU RK1828 sin acceso a GPU, algo poco habitual en modelos de esta familia. El repositorio ocupa 2,9 GB e incluye checksums SHA-256 y licencias del modelo fuente.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | VLM (torre de visión + LLM) convertido a RKNN; arquitectura interna del modelo base no disponible en la información proporcionada |
-| Parámetros totales | 3B (según el nombre del modelo base) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | 4096 tokens (LLM) |
-| Tipos de cuantización | w4a16 en visión y en LLM; KVCache en fp16 |
+| Arquitectura | VLM (torre de visión + LLM autorregresivo); detalles internos no disponibles en la información proporcionada |
+| Parametros totales | ~3B (según el nombre del modelo base, nvidia/LocateAnything-3B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 4.096 tokens (LLM), según la configuración 448x448-w4a16-8-4096 |
+| Tipos de cuantizacion | w4a16 (visión y LLM); KVCache en fp16 |
 | Idiomas soportados | no disponible |
-| Licencia | NVIDIA License (no comercial), más licencias MoonViT y Qwen para componentes |
-| Formato de pesos | RKNN (runtime v1.1.0); no se distribuyen safetensors ni GGUF pese a la etiqueta gguf del repo |
+| Licencia | NVIDIA License (no comercial), heredada del modelo fuente; aplican además licencias de MoonViT, Qwen y del RKNN Toolkit/Runtime |
+| Formato de pesos | RKNN (runtime v1.1.0); etiquetas del repo: gguf, rknn |
+| Resolucion de vision | 448x448 |
+| Núcleos NPU | 8 (visión) + 8 (LLM) |
+| Chips soportados | RK1828 (familia RK182X) |
+| Runtime RKNN | v1.1.0 |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no documenta la arquitectura interna del modelo original más allá de identificarlo como VLM con pipeline image-text-to-text. La conversión preserva dos componentes diferenciados: una torre de visión que procesa imágenes a 448x448 y un LLM con ventana de 4096 tokens. Ambos se ejecutan sobre 8 núcleos NPU cada uno en el chip RK1828. La generación de cajas delimitadoras es autorregresiva; el autor indica explícitamente que no se incluye la decodificación paralela de cajas PBD/MTP, lo que implica que la localización se produce token a token.
+La información disponible describe el artefacto como una conversión del modelo nvidia/LocateAnything-3B a formato RKNN para el chip RK1828. La arquitectura subyacente combina una torre de visión (los ficheros de licencia del repositorio mencionan MoonViT) con un LLM (se menciona Qwen en las notas de licencia), si bien la model card no detalla la configuración interna, el número de capas ni la dimensión de los embeddings.
 
-No se proporcionan datos sobre el corpus de entrenamiento, el número de tokens, la composición del dataset ni si hubo fases de RLHF o DPO. Tampoco se detallan innovaciones técnicas del modelo base más allá de su función de localización visual. La información disponible se limita al proceso de conversión: cuantización w4a16, empaquetado con RKNN Toolkit y verificación mediante sumas SHA-256 incluidas en el directorio de configuración.
+En cuanto al entrenamiento, no se proporcionan datos sobre el número de tokens, la composición del dataset ni si hubo fases de RLHF o DPO. La única indicación técnica relevante es que la conversión usa decodificación autorregresiva de cajas delimitadoras y que **no** incluye la decodificación paralela de cajas PBD/MTP del modelo original, lo que implica una latencia mayor por objeto detectado que la versión sin cuantizar. La cuantización w4a16 reduce el peso del modelo a un tamaño de repositorio de 2,9 GB.
 
 ## Capacidades
 
-- Generación de texto e inferencia imagen-texto en formato conversacional.
-- Localización visual: generación de cajas delimitadoras sobre objetos en imágenes, en modo autorregresivo.
-- Procesamiento de imágenes a resolución fija de 448x448 píxeles.
-- Ejecución sobre NPU Rockchip RK1828 con runtime RKNN v1.1.0.
-- Soporte de tool calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Generación de texto condicionada por imagen (pipeline image-text-to-text).
+- Localización visual: grounding y detección de objetos mediante cajas delimitadoras generadas de forma autorregresiva.
+- Respuesta a instrucciones en lenguaje natural sobre el contenido de una imagen (preguntas abiertas y consultas de localización).
+- Conversación de un solo turno o multiturno dentro del contexto de 4.096 tokens.
 - Capacidades multilingües: no disponibles en la información proporcionada.
-- Modo thinking, visión adicional, audio: no disponible.
+- Tool calling / function calling: no disponible.
+- Modo de razonamiento explícito (thinking): no disponible.
+- Soporte de audio: no disponible.
 
 ## Casos de uso
 
-- Localización de objetos en dispositivos embebidos: el modelo permite obtener cajas delimitadoras sobre imágenes capturadas por cámaras conectadas a un SoC Rockchip RK1828, sin necesidad de GPU, usando la configuración 448x448-w4a16.
-- Inspección visual en el borde: en entornos industriales o agrícolas con hardware Rockchip, se puede desplegar para identificar y delimitar elementos en imágenes de sensores, aprovechando los 8 núcleos NPU dedicados a visión.
-- Prototipado de asistentes visuales conversacionales: el pipeline image-text-to-text y el formato conversacional permiten construir interfaces de pregunta-respuesta sobre imágenes con contexto de hasta 4096 tokens.
-- Investigación en eficiencia de VLM: sirve como referencia para estudiar el impacto de la cuantización w4a16 en tareas de grounding visual sobre NPU, comparando con el modelo original en precisión completa.
-- Anotación asistida de datasets: generación automática de cajas delimitadoras preliminares en flujos de etiquetado, con revisión humana posterior, en estaciones equipadas con RK1828.
-- Evaluación de pipelines RKNN: útil para validar la cadena de conversión, verificación SHA-256 y compatibilidad de runtime antes de desplegar otros modelos derivados en el mismo hardware.
+- **Detección de objetos en dispositivos embebidos**: el modelo se ejecuta sobre la NPU RK1828 con cuantización w4a16, lo que permite localizar objetos en imágenes de 448x448 sin GPU ni conexión a la nube, por ejemplo en cámaras inteligentes o equipos de inspección industrial.
+- **Análisis de imágenes en el borde para robótica o automatización**: con 4.096 tokens de contexto y salida de cajas delimitadoras, el modelo puede recibir una instrucción del tipo "localiza la pieza defectuosa" y devolver coordenadas que un brazo robótico utilice para actuar.
+- **Etiquetado asistido de datasets**: el modelo puede generar cajas delimitadoras sobre lotes de imágenes para preanotar datasets de visión por computador, que después se revisan manualmente; su naturaleza autorregresiva lo hace adecuado para consultas puntuales más que para pipelines de alto throughput.
+- **Control de calidad en líneas de producción**: sobre hardware RK1828 integrado en la línea, el modelo responde a consultas de localización de defectos o componentes concretos en imágenes fijas de 448x448.
+- **Asistentes de accesibilidad en dispositivos locales**: un dispositivo con NPU RK1828 puede describir y localizar elementos de una escena a partir de una imagen capturada, respondiendo a preguntas del usuario sin salir del dispositivo.
+- **Prototipado de aplicaciones VLM en hardware Rockchip**: el repositorio incluye checksums SHA-256 y configuración completa, lo que facilita validar la integración de un VLM de localización en la placa antes de invertir en un modelo propio o en la versión sin cuantizar.
+- **Investigación y evaluación no comercial**: al estar bajo licencia NVIDIA no comercial, es adecuado para experimentos académicos de grounding visual en plataformas embebidas.
 
 ## Benchmarks y rendimiento
 
@@ -53,42 +58,40 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Chip obligatorio: Rockchip RK1828. No se soportan otras variantes de la familia RK182X según la documentación.
-- Runtime: RKNN Runtime v1.1.0, con driver compatible. Verificar la versión en dispositivo con `rknn-smi -v` antes de ejecutar.
-- NPU: 8 núcleos para la torre de visión y 8 núcleos para el LLM.
-- VRAM: no aplica; el modelo se ejecuta sobre NPU, no sobre GPU. El consumo de memoria del sistema no está documentado.
-- GPU recomendadas: no aplica para este artefacto. Para el modelo base nvidia/LocateAnything-3B en precisión completa se requeriría una GPU NVIDIA, pero no se especifican requisitos en la información disponible.
-- Despliegue en GPU de consumo: no aplica a este repositorio RKNN.
-- Opciones de despliegue: runtime RKNN propietario de Rockchip; no compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- **NPU objetivo**: chip RK1828 (familia RK182X), con 8 núcleos NPU para la torre de visión y 8 para el LLM.
+- **Runtime**: RKNN Runtime v1.1.0 y driver correspondiente; verificar con `rknn-smi -v` antes de ejecutar.
+- **VRAM / memoria**: no se especifica el consumo de memoria en la model card; el repositorio completo ocupa 2,9 GB en disco.
+- **GPU consumer**: no aplica; el artefacto está en formato RKNN y no está pensado para ejecutarse en GPU (A100, H100, RTX 4090, etc.).
+- **Opciones de despliegue**: RKNN Runtime v1.1.0 sobre RK1828. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este artefacto.
+- **Latencia y throughput**: no disponibles; la model card advierte de que no se incluye la decodificación paralela de cajas PBD/MTP, por lo que la generación de cajas es secuencial.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Hardware |
+| Modelo | Parametros | Contexto | Formato / plataforma | Licencia | Notas |
 |---|---|---|---|---|---|
-| RK182X-VLM-LocateAnything-3B | 3B | 4096 tokens | RKNN | NVIDIA License (no comercial) | NPU RK1828 |
-| nvidia/LocateAnything-3B | 3B | no disponible | safetensors (presumible) | NVIDIA License (no comercial) | GPU NVIDIA |
-| Otros VLM de localización de ~3B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| UGREENDEV/RK182X-VLM-LocateAnything-3B | ~3B | 4.096 tokens | RKNN, NPU RK1828 | NVIDIA no comercial | Conversión cuantizada w4a16, sin PBD/MTP |
+| nvidia/LocateAnything-3B | ~3B | no disponible | Pesos originales (formato no especificado) | NVIDIA no comercial | Modelo fuente; incluye decodificación paralela de cajas PBD/MTP según la model card |
+| Otros VLM de ~3B (p. ej. Qwen2.5-VL-3B) | ~3B | no disponible | safetensors, GGUF | según modelo | No disponibles en la información proporcionada; comparación no verificada |
 
-La comparación directa con alternativas de la misma categoría no está disponible en la información proporcionada. La diferencia principal frente al modelo base es el formato de ejecución: este repositorio sacrifica portabilidad y probablemente precisión (por la cuantización w4a16) a cambio de ejecución en NPU embebida.
+La comparación con alternativas de la misma categoría no está respaldada por datos de la información proporcionada; la única comparación directa posible es con el modelo fuente nvidia/LocateAnything-3B.
 
 ## Limitaciones y advertencias
 
-- Licencia no comercial: la NVIDIA License restringe el uso a investigación y evaluación. No se permite uso comercial sin autorización expresa.
-- Licencias adicionales: los componentes MoonViT y Qwen tienen sus propias licencias, recogidas en LICENSE-MoonViT y LICENSE-Qwen, que deben respetarse.
-- Dependencia de hardware: solo funciona en RK1828 con runtime RKNN v1.1.0 y driver compatible. No es portable a GPU ni a otros SoC.
-- Sin decodificación paralela de cajas: la ausencia de PBD/MTP implica generación autorregresiva de cada caja, con mayor latencia en escenas con muchos objetos.
-- Resolución fija: la entrada de visión está limitada a 448x448, lo que puede degradar la detección de objetos pequeños.
-- Contexto limitado a 4096 tokens, suficiente para conversaciones cortas pero restrictivo para diálogos multi-turno extensos o imágenes con muchas cajas.
-- Cuantización w4a16: introduce pérdida de precisión respecto al modelo original; no se documenta la magnitud de esa degradación.
-- Riesgo de alucinación y sesgos: no documentados en la información proporcionada, pero aplicables por herencia del modelo base.
-- Idiomas: no se especifican; no se puede asumir cobertura multilingüe.
-- Artefacto derivado: los pesos son conversiones, no los originales de NVIDIA; el autor advierte que siguen sujetos a las restricciones del modelo fuente.
+- **Licencia no comercial**: el modelo fuente está bajo NVIDIA License (non-commercial); los artefactos derivados mantienen las mismas restricciones. No es apto para uso comercial sin autorización.
+- **Licencias adicionales**: aplican también las licencias de MoonViT, Qwen y del RKNN Toolkit/Runtime; las librerías de runtime no se incluyen en el paquete.
+- **Hardware exclusivo**: solo funciona en RK1828 con RKNN Runtime v1.1.0; no es portable a GPU ni a otros aceleradores.
+- **Sin decodificación paralela de cajas**: la model card indica que PBD/MTP no está incluido, lo que penaliza la latencia en escenas con muchos objetos.
+- **Contexto limitado**: 4.096 tokens, insuficiente para conversaciones largas o imágenes con muchas consultas encadenadas.
+- **Resolución fija**: la torre de visión trabaja a 448x448, lo que limita la detección de objetos pequeños.
+- **Idiomas no especificados**: no hay información sobre el soporte multilingüe.
+- **Riesgo de alucinación**: no se documenta; como VLM autorregresivo, puede generar cajas o descripciones incorrectas, por lo que conviene validar en producción.
+- **Sesgos**: no disponibles en la información proporcionada.
+- **Verificación obligatoria**: antes de desplegar, ejecutar `sha256sum -c SHA256SUMS` en el directorio de configuración y confirmar que todas las entradas devuelven `OK`.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/UGREENDEV/RK182X-VLM-LocateAnything-3B
+- Hugging Face: https://huggingface.co/UGREENDEV/RK182X-VLM-LocateAnything-3B
 - Modelo base: https://huggingface.co/nvidia/LocateAnything-3B
-- Descarga vía ModelScope: `modelscope download --model UGREENDEV/RK182X-VLM-LocateAnything-3B`
-- Documentación de configuración: directorio `LocateAnything-3B-448x448-w4a16-8-4096/README.md` dentro del repositorio
-- Paper, blog o demo del modelo base: no disponible en la información proporcionada
+- Documentación de configuración: `LocateAnything-3B-448x448-w4a16-8-4096/README.md` (dentro del repositorio)
+- Documentación en chino: `LocateAnything-3B-448x448-w4a16-8-4096/README_CN.md` (dentro del repositorio)
+- Licencias y atribución: `LICENSE`, `LICENSE-MoonViT`, `LICENSE-Qwen`, `NOTICE` (dentro del repositorio)

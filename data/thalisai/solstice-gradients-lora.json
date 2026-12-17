@@ -5,7 +5,7 @@
   "author": "ThalisAI",
   "url": "https://huggingface.co/ThalisAI/solstice-gradients-lora",
   "created_at": "2026-12-11T03:10:08.000Z",
-  "updated_at": "2026-12-15T21:33:32.000Z",
+  "updated_at": "2026-12-16T18:10:29.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-image",

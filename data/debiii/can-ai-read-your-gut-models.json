@@ -1,0 +1,66 @@
+{
+  "schema": 2,
+  "id": "Debiii/can-ai-read-your-gut-models",
+  "slug": "debiii-can-ai-read-your-gut-models",
+  "author": "Debiii",
+  "url": "https://huggingface.co/Debiii/can-ai-read-your-gut-models",
+  "created_at": "2026-12-17T11:41:28.000Z",
+  "updated_at": "2026-12-17T11:41:47.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "onnx",
+  "languages": [],
+  "tags": [
+    "onnx",
+    "medical-imaging",
+    "endoscopy",
+    "fhir",
+    "research-only",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 469068639,
+  "storage_human": "469 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "How to Keep A Sourdough Starter Alive - Baked Greens",
+      "url": "https://www.bakedgreens.com/how-to-keep-a-sourdough-starter-alive/",
+      "snippet": "Oct 21, 2020 · The simplest, no-measuring approach to feeding, storing, and keeping your sourdough starter alive long term. Perfect …"
+    },
+    {
+      "title": "How to Feed and Maintain a Healthy Sourdough Starter -",
+      "url": "https://rosevinecottagegirls.com/how-to-care-for-a-sourdough-starter/",
+      "snippet": "A sourdough starter is not just a key ingredient for baking bread—it’s a living organism that requires a bit of love and attention to …"
+    },
+    {
+      "title": "My sourdough starter maintenance routine - Sourdough Explained",
+      "url": "https://sourdoughexplained.com/my-sourdough-starter-maintenance-routine/",
+      "snippet": "This is my sourdough starter maintenance routine. Which I hope will help you in planning on how to care for your starter, to keep it …"
+    },
+    {
+      "title": "Sourdough Starter Maintenance: Three Methods for a Healthy Starter",
+      "url": "https://heartscontentfarmhouse.com/maintaining-a-sourdough-starter-on-the-counter/",
+      "snippet": "Apr 25, 2019 · How to maintain a sourdough starter on your kitchen counter without going through an excessive amount of flour to …"
+    }
+  ]
+}

@@ -2,119 +2,114 @@
 
 ## Resumen
 
-Spark-X2.6-1.7B-DSpark-Paretrix-GGUF es un conjunto de cuantizaciones GGUF del modelo base XHToken/Spark-X2.6-1.7B, un transformer de 1.707 millones de parametros (1,7B) orientado a generacion de texto y flujos de agente. Lo publica el usuario Soulfate24 bajo licencia Apache 2.0, e incluye ademas dos borradores de decodificacion especulativa (drafts) del proyecto DSpark, pensados para acelerar la inferencia en llama.cpp.
+Spark-X2.6-1.7B-DSpark-Paretrix-GGUF es un conjunto de cuantizaciones GGUF del modelo base XHToken/Spark-X2.6-1.7B (1.707.657.216 parámetros), publicado por el usuario Soulfate24 bajo el marco metodológico Paretrix Quantization Suite. No se trata de un modelo nuevo, sino de una reedición optimizada del modelo base orientada a la inferencia local eficiente mediante llama.cpp, con cuantizaciones híbridas planificadas tensor a tensor y módulos de decodificación especulativa (drafts DSpark) incluidos.
 
-La aportacion principal no es el modelo en si, sino la metodologia de cuantizacion Paretrix: en lugar de aplicar una unica familia de bits a toda la red (Q4_K_M, Q5_K_M, etc.), mide la respuesta de cada clase de tensor a cada tipo de cuantizacion contra los logits en BF16 y planifica cada nivel mediante una mochila exacta que maximiza la relacion calidad/tamano. El resultado son niveles con nombres propios (Fidelity-48pc, Quality-36pc, Nano-27pc, Pico-24pc, etc.) que, segun la model card, dominan en el frente de Pareto a las cuantizaciones estandar de llama.cpp.
+El problema que resuelve es el clásico de la cuantización uniforme: aplicar una única familia de bits a toda la red penaliza clases de tensores sensibles y desperdicia precisión en las insensibles. Paretrix mide la respuesta de cada clase de tensor frente a cada tipo de cuantización respecto a los logits en BF16, resuelve un problema de mochila exacto para planificar cada escalón ("rung") y valida el resultado con un duelo al régimen de veredicto (contexto 4096 × 3). El resultado son 13 escalones de cuantización desde Q8_0 stock (1736 MiB) hasta Femto-21pc (728 MiB), cada uno con métricas de PPL, KLD, RMS Δp y top-p publicadas.
 
-El interes practico es doble: por un lado, ofrece pesos de 728 MiB a 1.569 MiB para un modelo de 1,7B con contexto declarado de 131.072 tokens; por otro, los drafts lite permiten multiplicar por 1,49-1,83 la velocidad de generacion en una RTX 4060 de 8 GB. Esta pensado para desarrolladores que quieran ejecutar un LLM pequeno con capacidades de agente en hardware de consumo.
+Su relevancia actual radica en que combina tres técnicas poco habituales en un mismo repositorio: cuantización híbrida guiada por Pareto, drafts de decodificación especulativa entrenados (incluido un rebuild "Lite" podado a 4 capas y ventana de 32K) y una licencia Apache 2.0 permisiva. El repositorio ocupa 26,1 GB y acumula 7825 descargas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Spark2.5, segun claves `dflash.backbone = spark2_5`); detalles internos no disponibles |
+| Arquitectura | Transformer (familia Spark2.5, según etiquetas del repo; detalles internos no disponibles) |
 | Parametros totales | 1.707.657.216 (1,7B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 131.072 tokens (mencionado en la model card a proposito del draft oficial) |
-| Tipos de cuantizacion | Niveles Paretrix propios: Fidelity-48pc, Precision-42pc, Quality-36pc, Compact-33pc, Mini-30pc, Nano-27pc, Pico-24pc, Femto-21pc; ademas Q8_0, Q6_K-imx, Q5_K_M-imx, IQ4_XS-imx, IQ3_M-imx de referencia; drafts en Paretrix-Balanced y BF16 |
+| Longitud de contexto | no disponible en la ficha; el draft Lite se entrenó sobre una ventana de 32K y se menciona una cabeza de 131.072 tokens en el draft oficial |
+| Tipos de cuantizacion | GGUF híbridos Paretrix: Fidelity-48pc, Precision-42pc, Quality-36pc, Compact-33pc, Mini-30pc, Nano-27pc, Pico-24pc, Femto-21pc; además Q8_0, Q6_K-imx, Q5_K_M-imx, IQ4_XS-imx, IQ3_M-imx como referencias stock; drafts en Paretrix-Balanced y BF16 |
 | Idiomas soportados | en, zh |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo de 26,1 GB con multiples niveles); el modelo base esta en safetensors |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp / gguf-py); el modelo base también en transformers |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base XHToken/Spark-X2.6-1.7B mas alla de su pertenencia a la familia Spark2.5 y de que es un transformer de 1,7B parametros. La model card de esta publicacion se centra en el proceso de cuantizacion, no en el entrenamiento del modelo original: no se especifican numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO. Tampoco se documentan innovaciones como atencion lineal o decodificacion especulativa nativa en el modelo base.
+La información disponible no detalla la arquitectura interna del modelo base XHToken/Spark-X2.6-1.7B más allá de las etiquetas `sparkx2_5` y `llm`, ni el número de tokens de entrenamiento, la composición del dataset o si hubo RLHF/DPO. Lo que sí está documentado es la arquitectura del proceso de cuantización y de los módulos auxiliares.
 
-Lo que si se describe con detalle es el pipeline Paretrix. Se parte de cuatro bases (Q8_0, Q6_K-imx, IQ4_XS-imx y Q4_K-pure); para cada clase de tensor se prueba individualmente cada tipo de cuantizacion y se mide la divergencia frente a los logits en BF16; con esas celdas, una mochila exacta planifica cada nivel y un duelo en el regimen de veredicto (contexto 4.096 x 8) decide si el plan sustituye al campeon. La model card afirma 27 dominaciones estrictas en el frente de Pareto. Los drafts DSpark son modulos de decodificacion especulativa: el oficial tiene 5 capas con bloque 7; el lite se poda a 4 capas y FFN 1536, con una tabla de readout propia (`d2t`) sobre 32.768 tokens y entrenamiento en bloques no causales de 3 a 5 tokens.
+Paretrix parte de cuatro bases (Q8_0, Q6_K-imx, IQ4_XS-imx y Q4_K-pure). Para cada clase de tensor se mueve ese tensor solo a cada tipo de cuantización y se mide la divergencia respecto a los logits en BF16; con esas celdas se resuelve una mochila exacta que planifica cada escalón, y un duelo al régimen de veredicto decide si el plan sustituye al campeón. Los escalones se nombran por el porcentaje de parámetros que conservan en precisión alta (por ejemplo, Precision-42pc conserva el 42 % de los parámetros en precisión alta y cuantiza el resto). La regla de selección del escalón recomendado (marcado con estrella) es: entre los escalones con KLD inferior a 0,045, el que tiene top-p más cercano a 91,5 %.
+
+Los drafts DSpark son módulos de decodificación especulativa: el oficial tiene 5 capas y bloque 7, y el Lite lo poda a 4 capas con FFN de 1536, añade una tabla de mapeo propia (`d2t`) sobre 32.768 tokens (el 99,45 % de lo que escribe el modelo) y se entrena con bloques no causales de 3 a 5 tokens. Ambos se cuantizan con Paretrix-Balanced.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y chino.
-- Orientado a flujos de agente (etiqueta `agent` en el repo).
-- Compatible con decodificacion especulativa mediante los drafts DSpark incluidos, con aceleracion de hasta x1,83 en KV q5_1.
-- Inferencia via llama.cpp con soporte de Spark2.5 y DSpark (PR #31372 hasta su integracion upstream).
-- Soporte de plantilla de chat (la model card indica que se aplica en todas las pruebas).
-- Soporte de tool calling / function calling: no disponible en la informacion.
-- Capacidades multimodales (vision, audio): no disponibles.
-- Modo thinking explicito: no disponible en la informacion.
+- Generación de texto conversacional en inglés y chino.
+- Soporte de agentes y razonamiento multi-paso (etiqueta `agent`).
+- Decodificación especulativa mediante drafts DSpark, con aceleración medida de ×1,54 (KV q8_0) y ×1,85 (KV q5_1) para el draft Lite.
+- Compatible con llama.cpp y con el formato GGUF; también etiquetado como compatible con endpoints.
+- No se documentan capacidades de visión, audio, tool calling ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Asistente conversacional local en hardware de consumo: con el nivel Femto-21pc (728 MiB) o Pico-24pc (821 MiB) cabe holgadamente en GPUs de 8 GB y permite desplegar un chatbot en ingles o chino sin conexion, usando llama-server con la plantilla de chat.
-- Agente de automatizacion de tareas con contexto largo: el modelo declara 131.072 tokens de contexto, adecuado para resumir repositorios, tramitar documentacion extensa o mantener estado de una sesion de agente multi-paso; conviene mantener la KV cache en f16 mientras quepa.
-- Servicio de generacion de texto de bajo coste en produccion: el nivel Quality-36pc (1.193 MiB) ofrece, segun la model card, un KLD de 0,0475 frente a Q5_K_M-imx, lo que lo hace util para endpoints con requisitos de latencia y memoria ajustados.
-- Aceleracion de inferencia en pipelines existentes: los drafts dspark-lite32K (143 MiB) permiten activar decodificacion especulativa en llama.cpp con `--spec-type draft-dspark`, multiplicando el throughput por 1,49-1,83 segun el tipo de KV cache.
-- Prototipado e investigacion de cuantizacion: el repositorio sirve como caso de estudio reproducible de la suite Paretrix, con tablas de PPL, KLD y RMS delta-p por nivel, util para comparar metodologias de cuantizacion.
-- Despliegue en entornos con restricciones de almacenamiento: el nivel Femto-21pc (728 MiB) o Nano-27pc (913 MiB) permiten empaquetar el modelo junto a otros componentes en imagenes de contenedor pequenas.
-- Traduccion y generacion bilingue en/zh: al soportar ambos idiomas, puede emplearse en herramientas de soporte o documentacion para mercados angloparlantes y chinos.
+- Inferencia local en GPU de consumo: el escalón Precision-42pc (1378 MiB) o Quality-36pc (1193 MiB) cabe en una RTX 4060 de 8 GB junto con el draft Lite (143 MiB) y caché KV en f16, permitiendo ejecutar un modelo de 1,7B con contexto largo en hardware doméstico.
+- Servidores de bajo presupuesto o edge: los escalones Nano-27pc (913 MiB) y Pico-24pc (821 MiB) reducen la huella por debajo de 1 GB, adecuados para dispositivos con VRAM limitada o CPU con llama.cpp.
+- Aceleración de latencia en producción: integrar el draft `dspark-lite32K-Paretrix-Balanced.gguf` con `--spec-type draft-dspark --spec-draft-n-max 5` en llama-server para reducir el tiempo por token en tareas de generación larga.
+- Asistentes conversacionales en inglés y chino: el modelo está etiquetado como conversacional y soporta ambos idiomas, por lo que puede usarse en chatbots bilingües con plantilla de chat.
+- Pipelines de agentes: la etiqueta `agent` indica soporte para flujos multi-paso; combinado con la ventana de contexto del modelo base, puede gestionar tareas encadenadas.
+- Evaluación de métodos de cuantización: el repositorio publica métricas completas (PPL, KLD, RMS Δp, top-p) por escalón, lo que lo convierte en un banco de pruebas para investigadores que comparan estrategias de cuantización híbrida frente a uniformes.
+- Despliegue en entornos con restricciones de licencia: Apache 2.0 permite uso comercial sin restricciones adicionales.
 
 ## Benchmarks y rendimiento
 
-La model card publica metricas de calidad de cuantizacion (PPL, delta PPL, KLD, RMS delta-p y top-p) medidas contra los logits en BF16, no benchmarks de tareas estandar (MMLU, HumanEval, GSM8K). Se reproducen a continuacion:
+Los datos publicados son métricas de cuantización (PPL, ΔPPL, KLD, RMS Δp, top-p), no benchmarks de tareas (MMLU, HumanEval, GSM8K). No se han publicado resultados de benchmarks de tareas en la información disponible.
 
-| Nivel | MiB | PPL | Delta PPL | KLD | RMS delta-p | top-p |
+| Escalón | MiB | PPL | ΔPPL | KLD | RMS Δp | top-p |
 |---|---:|---:|---:|---:|---:|---:|
-| Q8_0 (stock) | 1736 | 36,5458 | +0,3304 | 0,0063 | 1,87% | 95,8% |
-| Fidelity-48pc | 1569 | 36,9229 | +0,7075 | 0,0112 | 2,31% | 94,4% |
-| Precision-42pc | 1378 | 36,6112 | +0,3958 | 0,0240 | 3,43% | 91,9% |
-| Q6_K-imx (stock) | 1341 | 36,0955 | -0,1199 | 0,0412 | 4,58% | 89,7% |
-| Q5_K_M-imx (stock) | 1194 | 36,9116 | +0,6962 | 0,0783 | 5,87% | 86,1% |
-| Quality-36pc | 1193 | 35,5382 | -0,6772 | 0,0475 | 4,91% | 88,3% |
-| Compact-33pc | 1100 | 35,0852 | -1,1301 | 0,0802 | 6,14% | 85,3% |
-| Mini-30pc | 1008 | 35,8471 | -0,3683 | 0,1080 | 7,19% | 82,8% |
-| IQ4_XS-imx (stock) | 971 | 37,6804 | +1,4651 | 0,2738 | 11,20% | 74,8% |
-| Nano-27pc | 913 | 35,9161 | -0,2993 | 0,1804 | 9,08% | 78,7% |
-| IQ3_M-imx (stock) | 848 | 53,2317 | +17,0163 | 0,5221 | 16,45% | 65,7% |
-| Pico-24pc | 821 | 35,9624 | -0,2530 | 0,3312 | 12,26% | 71,9% |
-| Femto-21pc | 728 | 42,4421 | +6,2267 | 0,5523 | 15,88% | 65,3% |
+| Q8_0 (stock) | 1736 | 36,5458 | +0,3304 | 0,0063 | 1,87 % | 95,8 % |
+| Fidelity-48pc | 1569 | 36,9229 | +0,7075 | 0,0112 | 2,31 % | 94,4 % |
+| Precision-42pc (recomendado) | 1378 | 36,6112 | +0,3958 | 0,0240 | 3,43 % | 91,9 % |
+| Q6_K-imx (stock) | 1341 | 36,0955 | −0,1199 | 0,0412 | 4,58 % | 89,7 % |
+| Q5_K_M-imx (stock) | 1194 | 36,9116 | +0,6962 | 0,0783 | 5,87 % | 86,1 % |
+| Quality-36pc | 1193 | 35,5382 | −0,6772 | 0,0475 | 4,91 % | 88,3 % |
+| Compact-33pc | 1100 | 35,0852 | −1,1301 | 0,0802 | 6,14 % | 85,3 % |
+| Mini-30pc | 1008 | 35,8471 | −0,3683 | 0,1080 | 7,19 % | 82,8 % |
+| IQ4_XS-imx (stock) | 971 | 37,6804 | +1,4651 | 0,2738 | 11,20 % | 74,8 % |
+| Nano-27pc | 913 | 35,9161 | −0,2993 | 0,1804 | 9,08 % | 78,7 % |
+| IQ3_M-imx (stock) | 848 | 53,2317 | +17,0163 | 0,5221 | 16,45 % | 65,7 % |
+| Pico-24pc | 821 | 35,9624 | −0,2530 | 0,3312 | 12,26 % | 71,9 % |
+| Femto-21pc | 728 | 42,4421 | +6,2267 | 0,5523 | 15,88 % | 65,3 % |
 
-Rendimiento de los drafts (RTX 4060 8 GB, llama.cpp build 13024, prefijo de 16.000 tokens, `--spec-draft-n-max 5`):
+Rendimiento de los drafts (medido contra Precision-42pc, draft KV q8_0, build 13145, prefijo de 16.000 tokens, `--spec-draft-n-max 5`, RTX 4060 8 GB, una pasada por celda):
 
-| Draft | Tamano | KV q8_0 | KV q5_1 |
+| Draft | Módulo | KV q8_0 | KV q5_1 |
 |---|---:|---:|---:|
-| dspark-Paretrix-Balanced (oficial) | 232 MiB | 129,4 t/s (x1,36) | 129,4 t/s (x1,62) |
-| dspark-lite32K-Paretrix-Balanced | 143 MiB | 140,2 t/s (x1,49) | 144,8 t/s (x1,83) |
-
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| dspark-Paretrix-Balanced (oficial, 5 capas, bloque 7) | 232 MiB | 143,9 t/s · ×1,36 | 139,4 t/s · ×1,65 |
+| dspark-lite32K-Paretrix-Balanced (4 capas, FFN 1536, ventana 32K) | 143 MiB | 162,5 t/s · ×1,54 | 160,7 t/s · ×1,85 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 728 MiB (Femto-21pc) y 1.569 MiB (Fidelity-48pc) para los pesos; anadir la KV cache del contexto elegido (en f16 recomendado por el autor mientras quepa).
-- El draft lite ocupa 143 MiB y el oficial 232 MiB adicionales; la KV del draft es de 512 tokens (unos pocos MiB).
-- Cabe en GPUs de consumo: la model card cita pruebas en una RTX 4060 de 8 GB; tambien cabe en RTX 3060, RTX 4070, etc.
-- GPUs de datacenter (A100, H100) no son necesarias para este tamano, aunque son compatibles.
-- Opciones de despliegue: llama.cpp (llama-server) con soporte de Spark2.5 y DSpark; el repo incluye pesos GGUF listos para usar. vLLM, TGI y Ollama no se mencionan en la informacion disponible.
-- Throughput medido con decodificacion especulativa: 140,2-144,8 t/s con el draft lite en RTX 4060 8 GB; el modelo solo alcanza 129,4 t/s segun la tabla comparativa.
-- El autor recomienda mantener la KV cache del target en f16 y, si no cabe, usar `-ctk q8_0 -ctv q8_0`.
+- VRAM estimada para inferencia: entre 728 MiB (Femto-21pc) y 1736 MiB (Q8_0) solo para los pesos; hay que sumar la caché KV, que depende del contexto y del tipo de cuantización elegido.
+- GPU recomendadas: RTX 4060 8 GB es la referencia usada por el autor para las mediciones de los drafts; cualquier GPU consumer con 4-8 GB puede ejecutar los escalones intermedios y bajos. Para contexto largo en f16 se recomienda 8 GB o más.
+- Cabe en GPU consumer: sí, todos los escalones caben en GPUs de 4 GB o más; los escalones Mini-30pc y menores caben incluso en GPUs de 2 GB o en CPU.
+- Opciones de despliegue: llama.cpp (llama-server / llama-cli) con soporte de Spark2.5 y DSpark (PR #31372 hasta que se integre upstream); gguf-py para inspección y conversión; el modelo base está disponible en transformers.
+- Latencia y throughput estimados: con Precision-42pc y el draft Lite en KV q8_0, 162,5 t/s (×1,54); en KV q5_1, 160,7 t/s (×1,85), medido en RTX 4060 8 GB con prefijo de 16.000 tokens. Sin draft, no se publican cifras absolutas.
+- Nota de despliegue: mantener la caché KV del objetivo en f16 mientras quepa; con caché cuantizada, cada bloque verificado reconvierte toda la caché, coste que crece con el contexto. La caché KV del draft permanece en f16 (ventana de 512 tokens, pocos MiB).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---:|---:|---|---|---|
-| Spark-X2.6-1.7B-DSpark-Paretrix (este) | 1,7B | 131.072 | Apache 2.0 | GGUF | Niveles Paretrix con draft especulativo |
-| Qwen2.5-1.5B | 1,5B | 32.768 | Apache 2.0 | safetensors, GGUF | Referencia de la misma categoria; sin draft especulativo |
-| Llama 3.2-1B | 1,2B | 131.072 | Llama 3.2 Community | safetensors, GGUF | Contexto largo comparable; licencia mas restrictiva |
-| Gemma 2-2B | 2,6B | 8.192 | Gemma Terms | safetensors, GGUF | Mayor tamano, contexto mas corto |
+No se dispone de datos de benchmarks de tareas para comparar con modelos de la misma categoría. La comparación disponible es interna, entre los escalones de cuantización del propio modelo y las cuantizaciones stock de llama.cpp:
 
-La comparacion se limita a parametros, contexto y licencia porque no hay benchmarks de tareas publicados para este modelo. Los datos de los modelos alternativos son de conocimiento general y no proceden de la informacion proporcionada.
+| Alternativa | Tamaño | KLD | Observación |
+|---|---:|---:|---|
+| Precision-42pc (Paretrix) | 1378 MiB | 0,0240 | Recomendado; top-p 91,9 % |
+| Q6_K-imx (stock) | 1341 MiB | 0,0412 | Similar tamaño, mayor KLD |
+| Quality-36pc (Paretrix) | 1193 MiB | 0,0475 | Domina a Q5_K_M-imx (1194 MiB, KLD 0,0783) |
+| IQ4_XS-imx (stock) | 971 MiB | 0,2738 | Domina a Nano-27pc (913 MiB, KLD 0,1804) |
+| IQ3_M-imx (stock) | 848 MiB | 0,5221 | Muy degradado; Pico-24pc (821 MiB, KLD 0,3312) lo mejora |
+
+No hay comparación con otros modelos de 1,7B de otros autores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles y chino; no hay soporte declarado de castellano.
-- No se han publicado evaluaciones de sesgo, toxicidad o alucinacion; el riesgo de alucinacion es el habitual en modelos de 1,7B y debe mitigarse con verificacion externa.
-- El modelo base es de terceros (XHToken); esta publicacion solo aporta cuantizaciones, por lo que la calidad final depende del modelo original.
-- Los drafts DSpark requieren una build de llama.cpp con soporte de Spark2.5 y DSpark (PR #31372 hasta su integracion upstream); las builds anteriores ignoran la clave `dflash.backbone` y pueden fallar al cargar (`blk.0.attn_q_norm.weight` no encontrado en versiones previas a la resubida del 2026-12-01).
-- Con KV cache cuantizada, cada bloque verificado reconvierte toda la cache, con un coste que crece con el contexto; el autor recomienda f16 mientras quepa.
-- El nivel Femto-21pc muestra un deterioro notable (PPL 42,44 frente a 35-36 del resto; KLD 0,55), por lo que no es adecuado para tareas sensibles a la calidad.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base XHToken/Spark-X2.6-1.7B antes de desplegar en produccion.
-- El repositorio ocupa 26,1 GB por incluir todos los niveles; conviene descargar solo el nivel necesario.
-- No hay informacion sobre tool calling, modo thinking ni capacidades multimodales; no deben asumirse.
+- Sesgos conocidos: no se documentan sesgos específicos; al ser un modelo base de 1,7B entrenado en inglés y chino, es esperable un rendimiento inferior en otros idiomas.
+- Riesgo de alucinación: no se publican evaluaciones de fidelidad factual; en modelos de 1,7B el riesgo de alucinación es alto en tareas de conocimiento abierto.
+- Limitaciones de contexto o idioma: solo inglés y chino; la longitud de contexto del modelo base no está documentada en esta ficha. El draft Lite está optimizado para los primeros 32.768 tokens, lo que puede degradar la aceleración más allá de esa ventana.
+- Restricciones de licencia: Apache 2.0, sin restricciones para uso comercial.
+- Caveats para producción: los drafts requieren un build de llama.cpp con soporte Spark2.5 y DSpark (PR #31372); builds anteriores ignoran la clave `dflash.backbone = spark2_5` y los archivos re-subidos el 2026-12-01 corrigen un fallo que detenía el servidor por `blk.0.attn_q_norm.weight` no encontrado. Las métricas de rendimiento se midieron con una sola pasada por celda, sin intervalos de confianza. Los escalones Femto-21pc e IQ3_M-imx muestran degradación severa (KLD > 0,5) y no son recomendables para producción. El repositorio ocupa 26,1 GB, aunque cada escalón individual es pequeño.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Soulfate24/Spark-X2.6-1.7B-DSpark-Paretrix-GGUF
 - Modelo base: https://huggingface.co/XHToken/Spark-X2.6-1.7B
-- Draft DSpark oficial: https://huggingface.co/XHToken/Spark-X2.6-1.7B-DSpark-GGUF
-- Suite de cuantizacion Paretrix: https://huggingface.co/Soulfate24/Paretrix_Quantization_Suite
-- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
-- PR de soporte Spark2.5 y DSpark en llama.cpp: PR #31372 (referenciada en la model card; no se dispone de URL directa en la informacion proporcionada)
+- Draft DSpark del modelo base: https://huggingface.co/XHToken/Spark-X2.6-1.7B-DSpark-GGUF
+- Paretrix Quantization Suite: https://huggingface.co/Soulfate24/Paretrix_Quantization_Suite
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- PR de soporte Spark2.5 y DSpark: PR #31372 de llama.cpp

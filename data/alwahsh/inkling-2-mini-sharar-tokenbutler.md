@@ -1,109 +1,100 @@
 # Alwahsh/Inkling-2-Mini-sharar-tokenbutler
 
 ## Resumen
+Inkling-2-Mini-sharar-tokenbutler es un checkpoint de predictores TokenButler entrenado por el usuario Alwahsh para el motor de inferencia Hibana, desarrollado en el laboratorio de Abdelfattah. No es un modelo de lenguaje completo, sino un conjunto de 24 tensores en BF16 (31.721.448 bytes) que guía la decodificación dispersa (sparse decode) del modelo base `thinkingmachines/Inkling-2-Mini` sobre una única GPU NVIDIA GB10 (DGX Spark).
 
-Inkling-2-Mini-sharar-tokenbutler es un artefacto experimental publicado por el usuario Alwahsh: no es un modelo de lenguaje completo, sino un predictor entrenado de TokenButler para la ruta de decodificación dispersa (sparse decode) del motor Sharar/Hibana aplicada al modelo base thinkingmachines/Inkling-2-Mini. El fichero contiene únicamente 24 tensores BF16 (31,7 MB) que implementan un mecanismo de selección de posiciones clave para las visitas de atención completa del modelo base, permitiendo reducir el coste de atención en prompts largos sobre una única GPU NVIDIA GB10 (DGX Spark).
+El predictor resuelve el coste de atención en contextos largos: en cada una de las ocho visitas de atención completa del modelo base, selecciona qué posiciones intermedias leer (las primeras 128, las 1.024 más recientes y, entre ellas, las mejor rankeadas por cabeza KV) en lugar de atender a toda la secuencia. Es relevante porque permite decodificar con presupuestos de claves reducidos (por ejemplo, 4.096 de un contexto de 131.072 tokens) manteniendo buena fidelidad respecto a la decodificación densa.
 
-El problema que aborda es el coste cuadrático de la atención completa en contextos largos: en lugar de que cada visita de atención completa lea todas las posiciones, el predictor selecciona las primeras 128 posiciones, las 1.024 más recientes y, entre las intermedias, las que puntúa más alto hasta un presupuesto configurable por cabeza KV. El repositorio tiene 0 descargas y 0 likes, el tamaño es de 0,0 GB según Hugging Face (el fichero pesa 31,7 MB) y la licencia es Apache 2.0, heredada del modelo base.
-
-Es relevante ahora como ejemplo temprano de predictores de atención aprendidos para inferencia eficiente en hardware consumer de gama alta (GB10), aunque su estado es explícitamente experimental: la ruta dispersa es opt-in, la carga de ficheros entrenados está en un pull request en borrador del motor y la compuerta con pérdida del motor no se ha ejecutado sobre él. La precisión solo se mantiene cuando la selección se predice en cada paso y el presupuesto crece con el prompt.
+El estado declarado por el autor es experimental. Las mediciones publicadas corresponden a la primera ruta del motor que leyó el fichero (decodificación simple de una petición, presupuesto fijo de claves y ranking mantenido durante un intervalo de pasos), y la precisión solo se sostiene cuando el ranking se recalcula en cada paso y el número de claves leídas crece con el contexto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Predictor MLP por productor (LayerNorm sin pesos -> Linear -> SiLU -> Linear) sobre atención de transformer del modelo base |
-| Parametros totales | 31.721.448 bytes en BF16 (24 tensores); recuento de parámetros no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en el artefacto; evaluado sobre RULER v2 a 32K y 128K tokens en el modelo base |
-| Tipos de cuantizacion | BF16 (único formato del fichero) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Predictor de selección de claves (MLP de consulta por visita productora + proyección de claves por visita de atención completa) para un transformer con atención dispersa |
+| Parametros totales | No disponible (fichero de 31.721.448 bytes, 24 tensores BF16) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible para el predictor; el modelo base se evalúa en RULER v2 de 8K a 131K tokens, y la selección se activa desde 65.536 tokens por defecto (`HIBANA_INKLING_TOKENBUTLER_FROM`) |
+| Tipos de cuantizacion | No disponible (pesos en BF16) |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (`tokenbutler-s4w16.safetensors`) |
 
 ## Arquitectura y entrenamiento
+El predictor consta de dos bloques de tensores. Por un lado, `mlp.<producer>.up` de forma [512, 2304] y `mlp.<producer>.down` de forma [1536, 512] para las visitas productoras 4, 8, 16, 20, 28, 32, 40 y 44: un MLP de consulta por productor, leído como LayerNorm sin pesos, Linear, SiLU y Linear sin sesgos, que predice consultas de 16 valores para las visitas de atención completa posteriores. Por otro, `key.<visit>` de forma [8, 128, 16] para las visitas de atención completa 5, 11, 17, 23, 29, 35, 41 y 47: la proyección de 16 valores de las claves de cada cabeza KV. Una posición puntúa como el mejor de las tres consultas predichas de su cabeza KV frente a su clave proyectada.
 
-El fichero contiene 24 tensores BF16 organizados en dos grupos. Por un lado, ocho MLPs de query (`mlp.<producer>.up` [512, 2304] y `mlp.<producer>.down` [1536, 512]) para los productores 4, 8, 16, 20, 28, 32, 40 y 44, que predicen queries de 16 valores para las visitas de atención completa siguientes; se leen como LayerNorm sin pesos, Linear, SiLU y Linear, sin sesgos. Por otro, ocho proyecciones de claves (`key.<visit>` [8, 128, 16]) para las visitas 5, 11, 17, 23, 29, 35, 41 y 47, que proyectan las claves de cada cabeza KV a 16 valores. Una posición puntúa como el mejor de las tres queries predichas de su cabeza KV contra su clave proyectada.
-
-El entrenamiento usó 904 prompts construidos como los de la evaluación (RULER v2 de 8K a 131K tokens, needles, many-shot) a partir de splits de entrenamiento y otras semillas, disjuntos de los ítems evaluados. Una implementación de referencia (transformers 5.25.1 con atención por chunks de query, BF16) ejecutó cada prompt y la respuesta greedy del propio modelo, registrando queries, claves y estados ocultos de las ocho visitas de atención completa. El objetivo era la atención que cada posición intermedia recibe durante los siguientes 16 pasos de decodificación, sumada sobre las tres cabezas de query de su cabeza KV. La pérdida combina una entropía cruzada listwise de la puntuación del motor contra ese objetivo y una regresión decreciente de las queries predichas sobre las verdaderas leídas en la base de claves. Las proyecciones de claves parten de las direcciones principales de las claves. El run fue de 7 épocas, 6.328 pasos y 3.342 s en una B300. El forward del motor sobre este fichero iguala al módulo del entrenador (coseno 1,00000 en las ocho visitas).
+El entrenamiento se realizó sobre `thinkingmachines/Inkling-2-Mini` en la revisión `c9d028302cd0f035fdf8e7e91f089a4ce94d2195` (los ficheros se obtuvieron inicialmente bajo la revisión `6e7c8248f75265bdd4fbab5273304243b5d8c2cb`, que el Hub ya no sirve). Se usaron 904 prompts construidos como los de evaluación (RULER v2 de 8K a 131K tokens, needles, many-shot), disjuntos de los ítems evaluados. Una implementación de referencia (transformers 5.25.1 con atención por trozos de consulta, BF16) ejecutó cada prompt y la respuesta greedy del propio modelo, registrando consultas, claves y estados ocultos de las ocho visitas de atención completa. El objetivo de entrenamiento fue la atención que cada posición intermedia recibe en los siguientes 16 pasos de decodificación, sumada sobre las tres cabezas de consulta de su cabeza KV. La pérdida combina una entropía cruzada listwise de la puntuación del motor contra ese objetivo y una regresión decreciente de las consultas predichas sobre las consultas reales leídas en la base de claves. Las proyecciones de claves parten de las direcciones principales de las claves. El entrenamiento duró 7 épocas, 6.328 pasos y 3.342 segundos en una B300; el forward del motor con este fichero coincide con el módulo del entrenador (coseno 1,00000 en las ocho visitas).
 
 ## Capacidades
-
-- Predicción de selección de posiciones clave para las ocho visitas de atención completa de Inkling-2-Mini, con presupuesto configurable por cabeza KV.
-- Puntuación de posiciones intermedias mediante queries de 16 valores contra claves proyectadas de 16 valores, agregando el mejor de tres queries por cabeza KV.
-- Compatible con la ruta de decodificación dispersa opt-in del motor Sharar/Hibana, activable mediante variables de entorno (`HIBANA_INKLING_TOKENBUTLER_WEIGHTS`, `HIBANA_INKLING_TOKENBUTLER_BUDGET`, `HIBANA_INKLING_TOKENBUTLER_INTERVAL`).
-- No genera texto, razonamiento, código ni matemáticas por sí mismo: es un componente auxiliar del motor de inferencia.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso de forma nativa.
-- Sin capacidades multilingües, de visión o de audio.
-- No implementa modo thinking.
+- Selección dispersa de claves en decodificación y en verificación especulativa, con ranking recalculado en cada forward.
+- Reducción del número de claves leídas por cabeza KV a una fracción configurable del contexto (`HIBANA_INKLING_TOKENBUTLER_SHARE`, por defecto 0,25).
+- Aplicación solo a decodificación: el prefill y las visitas de ventana deslizante mantienen su atención existente.
+- Umbral de activación configurable por longitud de contexto (`HIBANA_INKLING_TOKENBUTLER_FROM`, por defecto 65.536 tokens; 0 desactiva la selección).
+- No es un modelo generativo: no produce texto, no tiene capacidades de código, matemáticas, visión, tool calling ni agentes por sí mismo; hereda las del modelo base cuando se usa dentro de Hibana.
+- El motor rechaza cualquier fichero que contenga tensores distintos de los 24 descritos.
 
 ## Casos de uso
-
-- Aceleración de decodificación en contextos largos: sobre prompts de 131.072 tokens con presupuesto 4.096 y predicción cada paso, el decode alcanza 1,34x respecto a dense en una DGX Spark, útil para servir consultas de documentos extensos en hardware de un solo nodo.
-- Evaluación de mecanismos de atención dispersa aprendida: investigadores pueden reproducir las mediciones RULER v2 a 32K y 128K y comparar estrategias de selección (predicción aprendida frente a ruido sembrado o ranking por atención real).
-- Prototipado de inferencia eficiente en GB10: sirve como banco de pruebas para medir el equilibrio entre presupuesto de atención, intervalo de predicción y pérdida de precisión antes de desplegar variantes en producción.
-- Análisis de fidelidad de decodificación: la métrica de KL respecto a dense (0,0025 a 4.096 de presupuesto prediciendo cada paso, 0,0510 cada 16 pasos) permite estudiar cuánto se desvía la salida dispersa de la densa con 98,95% y 97,51% de coincidencia en el token top.
-- Investigación sobre recuperación de agujas en needles: los prompts de entrenamiento y evaluación con needles y many-shot permiten analizar qué posiciones intermedias retiene el predictor en tareas de retrieval.
-- Estudio de límites de presupuesto: con 128K tokens, un presupuesto de 4.096 pierde precisión mientras que 16.384 la recupera parcialmente; útil para calibrar políticas de presupuesto adaptativo en sistemas de contexto largo.
+- Decodificación de Inkling-2-Mini en contextos de 32K a 131K tokens sobre una DGX Spark (GB10): el predictor permite leer un presupuesto fijo de claves (por ejemplo, 4.096) en lugar de todo el contexto, con una ganancia medida de 1,06x a 1,47x en tiempo por token de decodificación frente a decodificación densa emparejada.
+- Servicio de una sola petición en un nodo GB10 con el perfil `fast` del motor Hibana: el autor midió precisión y velocidad en ese escenario exacto, lo que lo hace adecuado para prototipos locales de contexto largo.
+- Evaluación de mecanismos de atención dispersa: el fichero permite reproducir los experimentos de RULER v2 a 32K y 128K con presupuestos de 4.096 y 16.384 claves y comparar contra decodificación densa.
+- Investigación sobre predictores de atención: los tensores y el procedimiento de entrenamiento documentado (objetivo listwise, regresión de consultas, inicialización desde direcciones principales) sirven de base para entrenar predictores análogos en otros modelos.
+- Integración en pipelines de decodificación especulativa: la selección se aplica también a la verificación especulativa, aunque el autor advierte de que un motor que decodifica en rondas de borrador y verificación gana menos velocidad.
+- Ajuste del compromiso precisión-velocidad: los parámetros `FROM` y `SHARE` permiten activar la selección solo a partir de una longitud de contexto y regular la fracción de claves leídas según el requisito de calidad.
 
 ## Benchmarks y rendimiento
+RULER v2 a 32K, 120 ítems, presupuesto de 4.096 claves (puntuación densa: 87,2):
 
-Mediciones en una Spark, perfil `fast`, una petición, sin especulación, greedy, emparejadas ítem a ítem con decode dense. La velocidad es tiempo por token de decode frente a un run dense emparejado.
-
-RULER v2 32K, 120 ítems, presupuesto 4.096 (dense: 87,2):
-
-| Pasos entre predicciones | Puntuacion | Diferencia vs dense | Velocidad decode a 32.768 / 131.072 tokens de prompt |
+| Pasos entre predicciones | Puntuacion | Diferencia frente a denso | Velocidad de decodificacion a 32.768 / 131.072 tokens de prompt |
 |---:|---|---|---|
-| 1 | 82,7 y 86,6 (dos runs) | -4,5 (-10,7 a +1,6) y -0,5 (-6,0 a +4,9) | 1,06x / 1,34x |
+| 1 | 82,7 y 86,6 (dos ejecuciones) | -4,5 (-10,7 a +1,6) y -0,5 (-6,0 a +4,9) | 1,06x / 1,34x |
 | 4 | 75,3 | -11,9 (-19,3 a -4,8) | 1,09x / 1,43x |
-| 16 (por defecto del motor) | 66,1 | -21,1 (-29,1 a -13,0) | 1,11x / 1,47x |
+| 16 (valor por defecto del motor) | 66,1 | -21,1 (-29,1 a -13,0) | 1,11x / 1,47x |
 
-RULER v2 128K, 60 ítems de 103.601 a 137.205 tokens de prompt, predicción cada paso (dense: 75,4):
+Sin fichero, el motor ordena con ruido sembrado y obtiene 8,4 en los primeros 24 de estos ítems (denso: 83,0).
 
-| Presupuesto | Puntuacion | Diferencia vs dense | Velocidad decode a 131.072 tokens |
+RULER v2 a 128K, 60 ítems de 103.601 a 137.205 tokens de prompt, predicción en cada paso (denso: 75,4):
+
+| Presupuesto | Puntuacion | Diferencia frente a denso | Velocidad de decodificacion a 131.072 tokens de prompt |
 |---:|---|---|---|
 | 4.096 | 68,3 | -7,1 (-13,3 a -2,1) | 1,34x |
 | 16.384 | 81,4 | +6,0 (-2,5 a +15,2) | 1,28x |
 
-Fidelidad con los primeros 256 tokens de la respuesta dense inyectados (KL respecto a dense en nats): a 32K y presupuesto 4.096, 0,0025 prediciendo cada paso y 0,0510 cada 16 pasos, con el mismo token top en el 98,95% y 97,51% de 11.306 pasos (48 ítems). A 128K prediciendo cada paso: 0,0164 / 0,0046 / 0,0030 con presupuestos de 4.096 / 8.192 / 16.384 (24 ítems). Atención retenida en offline: reproduciendo el esquema del motor sobre 137 prompts reservados con presupuesto 4.096 e intervalo por defecto, la selección conserva el 73,4% de la atención dense en posiciones intermedias (ruido sembrado 19,5%, ranking por la propia atención 82,8%); prediciendo cada paso conserva el 79,1%.
+Las ejecuciones densas alcanzan el límite de 4.096 tokens de respuesta en 11 de los 60 ítems, y seis de los siete ítems que puntúan más alto con 16.384 están entre ellos, por lo que la mayor parte del +6,0 no se debe a una mejor lectura.
+
+Fidelidad con los primeros 256 tokens de la respuesta densa introducidos (implementación de referencia, KL respecto a denso en nats): a 32K y presupuesto de 4.096, 0,0025 prediciendo en cada paso y 0,0510 cada 16 pasos, con el mismo token superior en el 98,95% y el 97,51% de 11.306 pasos (48 ítems). A 128K prediciendo en cada paso: 0,0164 / 0,0046 / 0,0030 con presupuestos de 4.096 / 8.192 / 16.384 (24 ítems).
+
+Atención retenida en evaluación offline: al reproducir la planificación del motor sobre 137 prompts retenidos con presupuesto de 4.096 e intervalo por defecto, la selección conserva el 73,4% de la atención del modelo denso (el dato queda truncado en la información disponible).
 
 ## Requisitos de hardware
-
-- GPU: una NVIDIA GB10 (DGX Spark) para las mediciones publicadas; el entrenamiento se ejecutó en una B300.
-- VRAM: el fichero ocupa 31,7 MB en BF16; la memoria real la determina el modelo base Inkling-2-Mini, cuyo tamaño no está disponible en la información proporcionada.
-- No se especifica si cabe en GPU consumer distintas de GB10; no disponible.
-- Despliegue: motor Sharar/Hibana con la ruta sparse opt-in, configurando las variables de entorno indicadas. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este artefacto.
-- Latencia y throughput: medidos como cociente frente a dense (1,06x a 1,47x según intervalo y longitud de prompt); valores absolutos de latencia y tokens por segundo no disponibles.
-- Sin aceleración por debajo de unos 8K tokens de prompt.
+- Inferencia del predictor: fichero de 31,7 MB en BF16; el coste dominante es el del modelo base Inkling-2-Mini, no el del predictor.
+- GPU objetivo: una NVIDIA GB10 (DGX Spark), escenario en el que se tomaron las mediciones con el perfil `fast` del motor Hibana.
+- Entrenamiento: una NVIDIA B300, 7 épocas, 6.328 pasos, 3.342 segundos.
+- No disponible: VRAM total estimada del modelo base, GPU de consumo compatibles, latencia absoluta por token y throughput en tokens por segundo.
+- Despliegue: exclusivamente a través de un build del motor Hibana con soporte de TokenButler para Inkling, que descarga el fichero en la revisión fijada o lo toma de `HIBANA_INKLING_TOKENBUTLER_WEIGHTS`. No se documenta soporte en vLLM, llama.cpp, Ollama ni TGI.
+- Velocidad relativa medida: de 1,06x a 1,47x en tiempo por token de decodificación frente a decodificación densa emparejada, según longitud de contexto y pasos entre predicciones.
 
 ## Comparativa con modelos similares
+No se dispone de información sobre otros predictores TokenButler ni sobre alternativas comparables en la información proporcionada.
 
-| Artefacto | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Inkling-2-Mini-sharar-tokenbutler | Predictor de atención dispersa | 31,7 MB BF16 | no disponible | RULER v2 32K: 82,7-86,6 con presupuesto 4.096; 1,06x-1,47x vs dense | Apache 2.0 | Hugging Face (0 descargas) |
-| Ruido sembrado del motor (sin fichero) | Selección aleatoria | no aplica | no disponible | 8,4 en los primeros 24 ítems (dense 83,0) | no disponible | Integrado en el motor |
-| Ranking por la propia atención dense | Selección oracle offline | no aplica | no disponible | Retiene 82,8% de atención vs 73,4% del predictor | no disponible | Solo referencia offline |
-
-No se dispone de otros predictores TokenButler comparables en la información proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Inkling-2-Mini-sharar-tokenbutler | No disponible (31,7 MB, 24 tensores BF16) | No disponible (evaluado hasta 131K en el base) | RULER v2 32K: 82,7-86,6 con presupuesto 4.096; 128K: 68,3 | Apache 2.0 | Hugging Face (0 descargas, 0 likes) |
+| Alternativas | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
-
-- Estado experimental: la ruta sparse es opt-in y está desactivada por defecto; la carga de ficheros entrenados está en un pull request en borrador (#410) del motor y la compuerta con pérdida del motor no se ha ejecutado sobre este fichero.
-- Solo se ha puntuado de extremo a extremo RULER v2 a 32K y 128K; los prompts de entrenamiento son del mismo tipo que los de evaluación y no se ha puntuado ninguna otra clase de tarea.
-- Un presupuesto de 4.096 pierde precisión a 128K; solo alrededor del 13% del prompt mantuvo precisión en ambas longitudes.
-- Por debajo de unos 8K tokens de prompt no hay aceleración.
-- La puntuación dispersa es una sola extracción: el top-k del ranking se ejecuta en modo no determinista y los dos runs a intervalo 1 difieren entre sí (82,7 y 86,6).
-- La selección solo se aplica a decode de una petición sobre prompts mayores que el presupuesto; prefill, visitas de ventana deslizante, verificación especulativa y decode por lotes usan su atención existente.
-- El motor rechaza ficheros que contengan tensores distintos de los 24 especificados.
-- El +6,0 a 16.384 en 128K está contaminado: los runs dense llegaron al tope de 4.096 tokens de respuesta en 11 de los 60 ítems y seis de los siete ítems que puntúan más alto están entre ellos, por lo que la mayor parte de la mejora no refleja mejor lectura.
-- Riesgo de alucinación y sesgos: no evaluados en la información proporcionada; dependen del modelo base.
-- Licencia Apache 2.0 permite uso comercial, pero el carácter experimental y la falta de validación fuera de RULER v2 desaconsejan producción sin evaluación propia.
+- Estado experimental declarado por el autor; las mediciones corresponden a la primera ruta del motor que leyó el fichero y no garantizan el comportamiento en rutas posteriores.
+- La precisión solo se sostiene si el ranking se recalcula en cada paso y el número de claves leídas crece con el contexto; con el intervalo por defecto de 16 pasos la caída es de -21,1 puntos a 32K.
+- A 32K con presupuesto de 4.096, la diferencia frente a denso es de -4,5 y -0,5 puntos en dos ejecuciones, con intervalos de confianza que cruzan el cero en una de ellas.
+- La ganancia aparente a 128K con presupuesto de 16.384 (+6,0) está contaminada por ítems en los que la ejecución densa agota el límite de respuesta.
+- En motores que decodifican en rondas de borrador y verificación, la fracción de tiempo dedicada a atención es menor y la ganancia de velocidad disminuye.
+- El fichero es específico del modelo base `thinkingmachines/Inkling-2-Mini` y de la revisión fijada por Hibana; el motor rechaza ficheros con tensores distintos.
+- La selección no se aplica a prefill ni a las visitas de ventana deslizante.
+- Licencia Apache 2.0, igual que el modelo base; no se documentan restricciones adicionales para uso comercial.
+- No se dispone de información sobre sesgos, riesgo de alucinación ni cobertura idiomática del predictor, al no ser un modelo generativo.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/Alwahsh/Inkling-2-Mini-sharar-tokenbutler
+- Hugging Face: https://huggingface.co/Alwahsh/Inkling-2-Mini-sharar-tokenbutler
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - Repositorio TokenButler: https://github.com/abdelfattah-lab/TokenButler
-- Motor Sharar/Hibana: https://github.com/abdelfattah-lab/sharar
-- Pull request de carga de ficheros entrenados: https://github.com/abdelfattah-lab/sharar/pull/410
+- Repositorio Sharar (motor Hibana): https://github.com/abdelfattah-lab/sharar
 - Licencia: https://huggingface.co/Alwahsh/Inkling-2-Mini-sharar-tokenbutler/blob/main/LICENSE

@@ -2,92 +2,95 @@
 
 ## Resumen
 
-SmolLM2-360M-Instruct-ort-genai-int4-cpu es una exportación a ONNX Runtime GenAI, cuantizada a int4 y orientada al execution provider de CPU, del modelo instruct HuggingFaceTB/SmolLM2-360M-Instruct. No es un modelo nuevo ni un fine-tuning: todos los pesos y el entrenamiento original pertenecen al equipo SmolLM de Hugging Face, mientras que Gianluca Mazza firma únicamente la conversión y cuantización publicada en este repositorio.
+SmolLM2-360M-Instruct-ort-genai-int4-cpu es una exportación a ONNX Runtime GenAI en cuantización int4 del modelo instruct SmolLM2-360M-Instruct de Hugging Face, preparada por Gianluca Mazza para ejecutarse en CPU mediante el execution provider de CPU de ONNX Runtime GenAI. No es un modelo nuevo ni ha sido afinado: todos los pesos y el entrenamiento corresponden al equipo SmolLM de Hugging Face, y este repositorio contiene únicamente una copia convertida y cuantizada.
 
-El interés de esta ficha es práctico: ofrece un artefacto listo para ejecutar un modelo instruct de 360 millones de parámetros en una CPU convencional sin tener que realizar la conversión uno mismo. El autor lo describe explícitamente como un artefacto de prueba, no apto para producción, y advierte de que no ha publicado ninguna evaluación de calidad de esta cuantización concreta, por lo que cabe esperar cierta pérdida frente al modelo original en fp16/bf16.
+El interés del artefacto es práctico: permite probar un modelo instruct pequeño sobre CPU sin realizar la conversión a ONNX ni la cuantización. Con 360 millones de parámetros en int4 y un repositorio de 0,4 GB, el modelo cabe en prácticamente cualquier máquina y se integra mediante la librería `onnxruntime-genai` con una configuración de contexto de 8192 tokens en `genai_config.json`.
 
-El modelo hereda del original su naturaleza compacta (360M parámetros, arquitectura transformer densa, contexto configurado en 8192 tokens en el `genai_config.json`) y su enfoque principal en inglés. Es relevante para quien quiera validar pipelines de ONNX Runtime GenAI, prototipar en hardware modesto o experimentar con despliegues ligeros en CPU antes de escalar a modelos mayores.
+El propio autor lo califica como artefacto experimental de prueba, no apto para producción: no publica evaluación de calidad de esta cuantización y advierte de que puede haber pérdida de calidad frente al modelo original en fp16/bf16. El modelo base está orientado principalmente al inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (heredado de SmolLM2-360M-Instruct); exportado a ONNX Runtime GenAI |
-| Parametros totales | 360 millones (modelo base) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 8192 tokens (según `genai_config.json`) |
-| Tipos de cuantizacion | int4 (pesos); el repositorio solo publica esta variante |
-| Idiomas soportados | Inglés (el modelo base "primarily understands and generates content in English") |
-| Licencia | Apache-2.0 (igual que el modelo base) |
-| Formato de pesos | ONNX (`model.onnx` + `model.onnx.data`), con `genai_config.json`, `tokenizer.json`, `tokenizer_config.json` y `chat_template.jinja` (ChatML) |
+| Arquitectura | Transformer decoder-only (SmolLM2), exportado a ONNX Runtime GenAI |
+| Parametros totales | 360 millones (modelo base SmolLM2-360M-Instruct) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 8192 tokens (valor configurado en `genai_config.json`) |
+| Tipos de cuantizacion | int4 (pesos en `model.onnx` + `model.onnx.data`) |
+| Idiomas soportados | Inglés (según la model card del modelo base) |
+| Licencia | Apache-2.0 (la misma que el modelo base) |
+| Formato de pesos | ONNX (`model.onnx`, `model.onnx.data`) con runtime `onnxruntime-genai` |
+| Tamano del repositorio | 0,4 GB |
+| Libreria | onnxruntime-genai |
+| Pipeline | text-generation |
+| Plantilla de chat | ChatML (`chat_template.jinja`) |
+| Modelo base | HuggingFaceTB/SmolLM2-360M-Instruct |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de SmolLM2-360M-Instruct, un transformer denso de 360 millones de parámetros entrenado por el equipo SmolLM de Hugging Face (Allal et al., 2025, *SmolLM2: When Smol Goes Big*). Este repositorio no aporta información adicional sobre el dataset de entrenamiento, el número de tokens, la composición de los datos ni las fases de alineación (RLHF/DPO) del modelo original; esos detalles deben consultarse en la model card de HuggingFaceTB/SmolLM2-360M-Instruct.
+La arquitectura subyacente es la de SmolLM2-360M-Instruct, un transformer decoder-only de 360 millones de parámetros desarrollado por el equipo SmolLM de Hugging Face (Allal et al., 2025, *SmolLM2: When Smol Goes Big*). Este repositorio no modifica ni reentrena el modelo: el autor indica explícitamente que todos los pesos y el entrenamiento son del equipo de Hugging Face y que el repositorio solo contiene una copia convertida y cuantizada, sin fine-tuning posterior.
 
-La contribución técnica de este repositorio es la conversión a formato ONNX y la cuantización de los pesos a int4 para su ejecución con ONNX Runtime GenAI sobre el execution provider de CPU. El paquete incluye la configuración de generación (`genai_config.json`) con contexto de 8192 tokens y una plantilla de chat en formato ChatML. No se documenta ninguna innovación arquitectónica propia ni cambios en el proceso de decodificación; se trata de un artefacto de despliegue, no de investigación.
+La conversión consiste en exportar el modelo a formato ONNX para el runtime ONNX Runtime GenAI y cuantizar los pesos a int4 para ejecución en el execution provider de CPU. Los ficheros incluidos son `model.onnx` y `model.onnx.data` (pesos int4), `genai_config.json`, `tokenizer.json`, `tokenizer_config.json` y `chat_template.jinja` con plantilla ChatML. No se publican detalles sobre el proceso de cuantización (calibración, método exacto, número de tokens empleados) ni sobre el dataset de entrenamiento del modelo base en la información disponible.
+
+El autor señala que la conversión se realizó mientras desarrollaba xllama, un proyecto MIT para ejecutar modelos pequeños en consola y en Xbox Series X|S en modo desarrollador. Este repositorio coincide con la entrada `smollm2-360m-cpu-int4` del catálogo de xllama en modelo base, precisión int4 y runtime ORT CPU, pero no es el fichero que xllama distribuye, por lo que las cifras de rendimiento de xllama no describen a este repositorio.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, con plantilla de chat ChatML (`<|im_start|>` / `<|im_end|>`).
-- Instrucciones y respuestas multi-turno dentro de la ventana de contexto configurada (8192 tokens).
-- Ejecución en CPU mediante ONNX Runtime GenAI, sin requisito de GPU.
-- Generación por streaming token a token a través de la API `og.Generator` y `tokenizer.create_stream()`.
-- Capacidades de razonamiento, código y matemáticas: no se documentan evaluaciones específicas para esta cuantización; deben asumirse las del modelo base con la pérdida adicional propia de int4.
-- Soporte de tool calling / function calling: no documentado en la información disponible.
-- Soporte de agentes o razonamiento multi-paso: no documentado.
-- Capacidades multimodales (visión, audio): no disponibles.
-- Modo thinking explícito: no documentado.
+- Generación de texto conversacional en inglés con plantilla ChatML.
+- Instrucciones de formato chat mediante etiquetas de rol tipo ChatML (`<|im_start|>` / `<|im_end|>`), tal como muestra el ejemplo de la model card.
+- Generación de texto autoregresiva con decodificación en streaming a través de `onnxruntime_genai`.
+- Ejecución en CPU sin GPU mediante el execution provider de CPU de ONNX Runtime.
+- Capacidad multilingüe limitada: el modelo base "entiende y genera contenido principalmente en inglés", según su model card.
+- No se documentan capacidades de tool calling, function calling, razonamiento multi-paso, visión, audio ni modo de razonamiento extendido en la información disponible.
 
 ## Casos de uso
 
-- Pruebas de integración con ONNX Runtime GenAI: sirve para validar la API `og.Model`, `og.GeneratorParams` y el streaming en un pipeline propio antes de invertir en modelos mayores, gracias a su tamaño reducido y a que ya está en formato ONNX.
-- Prototipado en CPU sin GPU: permite levantar un chatbot instruct básico en una máquina sin acelerador, útil para demos internas o entornos de desarrollo con recursos limitados.
-- Evaluación de la pérdida por cuantización int4: al ser una conversión de un modelo conocido, permite comparar salidas frente al original fp16/bf16 en la tarea propia y decidir si la degradación es aceptable.
-- Generación de texto auxiliar de bajo coste: tareas como resúmenes cortos, reformulación de frases o clasificación simple en inglés, donde un modelo de 360M puede bastar y el coste de inferencia en CPU es mínimo.
-- Base para experimentos de despliegue en entornos Windows: el autor documenta trabajo en xllama sobre ONNX Runtime en Windows (incluido Xbox en Developer Mode), lo que hace de este artefacto un punto de partida para pruebas en ese ecosistema, aunque el autor aclara que esta conversión de CPU no se ha ejecutado en una Xbox.
-- Docencia y aprendizaje: un modelo pequeño, con licencia Apache-2.0 y formato ONNX, es adecuado para explicar el ciclo completo de cuantización, exportación y ejecución de un LLM sin requerir hardware especializado.
+- Pruebas de integración de ONNX Runtime GenAI en CPU: permite validar el pipeline completo de carga de modelo, tokenización, generación y streaming sin necesidad de convertir ni cuantizar el modelo uno mismo.
+- Prototipado de asistentes conversacionales ligeros: con plantilla ChatML y 8192 tokens de contexto, sirve para experimentar con diálogos multi-turno en entornos de desarrollo antes de escalar a un modelo mayor.
+- Aplicaciones de escritorio o consola sin GPU: el repositorio ocupa 0,4 GB y se ejecuta en CPU, por lo que es adecuado para demos locales en máquinas modestas.
+- Evaluación comparativa de cuantización: útil para medir la pérdida de calidad de int4 frente al modelo original en tareas concretas del usuario, tal como recomienda el autor.
+- Educación y aprendizaje de runtimes de inferencia: el código de ejemplo de la model card (carga con `og.Model`, `GeneratorParams` y bucle de generación) sirve como referencia mínima de uso de `onnxruntime-genai`.
+- Pruebas de portabilidad en entornos Windows/Xbox: el autor documenta que este trabajo surgió de xllama en Xbox Series X|S en modo desarrollador, aunque advierte de que esta conversión concreta para CPU no se ha ejecutado en una Xbox.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que no ha publicado ninguna evaluación de calidad de esta cuantización y que no ha medido su velocidad; tampoco se aportan cifras de latencia o throughput.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explícitamente que no hay evaluación de calidad publicada de esta cuantización y que la velocidad de este fichero no se ha medido.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el caso principal (ejecución en CPU); el repositorio ocupa 0,4 GB, lo que da una idea del orden de magnitud de los pesos int4 más ficheros auxiliares.
-- GPU recomendadas: no documentadas; el artefacto está orientado al execution provider de CPU de ONNX Runtime GenAI.
-- Compatibilidad con GPU de consumo: no documentada para esta conversión concreta.
-- Opciones de despliegue: ONNX Runtime GenAI (`pip install onnxruntime-genai`), con descarga vía `huggingface_hub` (`hf download`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en este repositorio.
-- Latencia y throughput estimados: no disponibles. El autor advierte que las cifras de throughput de xllama no describen este repositorio, ya que no es el fichero que xllama distribuye.
+- VRAM estimada: no aplica para CPU; el repositorio ocupa 0,4 GB en disco con pesos int4.
+- GPU recomendadas: no requiere GPU; está orientado al execution provider de CPU de ONNX Runtime GenAI.
+- Cabe en cualquier equipo con CPU moderna y aproximadamente 0,5 GB de disco libre; no se especifican requisitos mínimos de RAM más allá de lo que implica cargar un modelo de 360M en int4.
+- Opciones de despliegue: `onnxruntime-genai` (librería principal), con instalación vía `pip install onnxruntime-genai huggingface_hub` y descarga con `hf download`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en este repositorio.
+- Latencia y throughput: no disponibles; el autor indica que la velocidad de este repositorio no se ha medido y que las cifras de xllama no son aplicables.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / despliegue | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SmolLM2-360M-Instruct-ort-genai-int4-cpu (este) | 360M | 8192 | ONNX int4, ORT GenAI CPU | Apache-2.0 | Conversión experimental, sin evaluación de calidad publicada |
-| HuggingFaceTB/SmolLM2-360M-Instruct (base) | 360M | No disponible en esta ficha | Safetensors (formato original de HF) | Apache-2.0 | Modelo original en fp16/bf16; referencia de calidad frente a la cuantización |
-| SmolLM2-135M-Instruct | 135M | No disponible en esta ficha | Safetensors | Apache-2.0 | Variante más pequeña de la misma familia, para comparar coste y capacidad |
-| SmolLM2-1.7B-Instruct | 1.7B | No disponible en esta ficha | Safetensors | Apache-2.0 | Variante mayor de la familia, con más capacidad a cambio de más recursos |
+| SmolLM2-360M-Instruct-ort-genai-int4-cpu (este) | 360M | 8192 | ONNX int4, onnxruntime-genai CPU | Apache-2.0 | Hugging Face (60 descargas) |
+| HuggingFaceTB/SmolLM2-360M-Instruct (base) | 360M | No disponible en la informacion | Safetensors (fp16/bf16), transformers | Apache-2.0 | Hugging Face |
+| Modelos comparables de 360M en ONNX int4 | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-Los datos de contexto de las variantes 135M y 1.7B no se han verificado en la información proporcionada y se marcan como no disponibles para no inventar cifras.
+La única comparación documentada es frente al modelo base del que deriva: misma arquitectura y parámetros (360M), misma licencia Apache-2.0, pero este repositorio añade la conversión a ONNX int4 para CPU a costa de una posible pérdida de calidad no evaluada. No se dispone de datos de benchmarks ni de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Artefacto experimental: el autor lo califica como "test artifact, not a model for production use" y no publica evaluación de calidad de la cuantización int4.
-- Pérdida de calidad esperable frente al modelo original fp16/bf16 por la cuantización a int4; hay que validar las salidas en la tarea propia antes de confiar en ellas.
-- Sesgos y alucinaciones: el modelo base advierte de que su salida puede ser inexacta o sesgada; esta conversión hereda esas limitaciones sin mitigación adicional.
-- Idioma: el modelo base está orientado principalmente al inglés; el rendimiento en castellano no está documentado y probablemente sea limitado.
-- Contexto: la ventana está fijada en 8192 tokens en `genai_config.json`; no se documenta comportamiento más allá de ese límite.
-- Licencia: Apache-2.0 permite uso comercial, pero exige mantener la atribución del modelo base al redistribuir.
-- Alcance del repositorio: no se ha ejecutado en Xbox y su velocidad no se ha medido; las cifras de xllama no son aplicables a este fichero.
-- Dependencia de ONNX Runtime GenAI: el artefacto solo es utilizable con esa librería y su execution provider de CPU; no se ofrece GGUF ni otros formatos.
-- Los binarios `onnxruntime.dll` y `onnxruntime-genai.dll` que distribuye xllama están parcheados por ese proyecto y no son builds oficiales.
+- Experimental: el autor lo describe como artefacto de prueba, no para uso en producción.
+- Sin evaluación de calidad publicada de la cuantización int4; se espera cierta pérdida de calidad frente al modelo original fp16/bf16 y debe verificarse en la tarea concreta.
+- El modelo base "principalmente entiende y genera contenido en inglés"; el rendimiento en otros idiomas no está garantizado.
+- El modelo base puede generar contenido inexacto o sesgado, según su model card.
+- Licencia Apache-2.0: es obligatorio mantener la atribución del modelo base al redistribuir.
+- No se ha ejecutado en Xbox ni medido su velocidad; las cifras de rendimiento de xllama no aplican a este repositorio.
+- El autor no está afiliado ni respaldado por Microsoft ni por Hugging Face; Xbox es marca de Microsoft.
+- Las DLL de `onnxruntime` y `onnxruntime-genai` que distribuye xllama están parcheadas y no son builds oficiales.
+- La configuración de contexto en `genai_config.json` es de 8192 tokens; el comportamiento efectivo con contextos largos en CPU no está documentado.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/gianlucamazza/SmolLM2-360M-Instruct-ort-genai-int4-cpu
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct
-- ONNX Runtime GenAI: https://github.com/microsoft/onnxruntime-genai
+- ONNX Runtime GenAI (GitHub): https://github.com/microsoft/onnxruntime-genai
 - Proyecto xllama: https://github.com/gianlucamazza/xllama
 - Web del autor: https://gianlucamazza.it
 - GitHub del autor: https://github.com/gianlucamazza

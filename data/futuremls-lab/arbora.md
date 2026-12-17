@@ -2,94 +2,95 @@
 
 ## Resumen
 
-Arbora es un conjunto de pesos entrenados publicado por FutureMLS-Lab que acompaña al artículo "Arbora: Candidate-Aware Mixture of Speculators for Block Diffusion Drafters" (arXiv:2611.38735). No es un modelo de lenguaje generativo en sentido estricto, sino una colección de drafters, path scorers y expertos diseñados para decodificación especulativa sobre modelos objetivo concretos: Qwen3-8B, Qwen3.8-27B y MiniMax-M3.1-Flash. Su función es acelerar la inferencia de esos modelos objetivo prediciendo bloques de tokens candidatos que el modelo grande verifica después.
+Arbora es un conjunto de pesos entrenados publicado por FutureMLS-Lab que acompaña al artículo "Arbora: Candidate-Aware Mixture of Speculators for Block Diffusion Drafters" (arXiv:2611.38735). No es un modelo de lenguaje generativo independiente, sino un conjunto de drafters (borradores), path scorers y expertos Arbora diseñados para acelerar la inferencia de modelos objetivo mediante decodificación especulativa con drafters de difusión por bloques.
 
-La propuesta técnica central es un "mixture of speculators" consciente de candidatos: en lugar de un único drafter, se combinan varios expertos junto con un path scorer que selecciona la ruta de tokens más prometedora en un esquema de block diffusion. Esto se apoya en los drafters DFlash2 de la familia z-lab (Qwen3-8B-DFlash-b16, Qwen3.8-27B-DFlash2) y en el drafter de MiniMax-M3.1-Flash-DFlash2.
+El repositorio agrupa pesos para tres modelos objetivo distintos: Qwen3-8B, Qwen3.8-27B y MiniMax-M3.1-Flash. Cada carpeta contiene el drafter DFlash2, el path scorer y los expertos Arbora que permiten seleccionar entre múltiples candidatos de especulación. El tamaño total del repositorio es de 31,8 GB y los pesos están en formato safetensors.
 
-El repositorio agrupa nueve carpetas de pesos con licencias mixtas: las variantes para Qwen3-8B y Qwen3.8-27B son Apache-2.0, mientras que las de MiniMax-M3.1-Flash quedan restringidas a uso no comercial. El tamaño total del repo es de 31,8 GB, con pesos en formato safetensors. Es relevante para equipos que ya sirven alguno de esos modelos objetivo y buscan reducir la latencia de decodificación sin cambiar el modelo de referencia.
+La relevancia de Arbora radica en que propone una mezcla de especuladores consciente de candidatos para drafters de difusión por bloques, una técnica que busca reducir la latencia de generación sin modificar el modelo objetivo. Los pesos se publican bajo licencias mixtas: Apache-2.0 para los modelos Qwen y MiniMax Community License (solo uso no comercial) para MiniMax-M3.1-Flash.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Drafters de block diffusion con mezcla de especuladores (mixture of speculators) y path scorer; no es un modelo base autonomo |
-| Parametros totales | No disponible (depende de la carpeta; los pesos van de 0,16 GB a 8,93 GB) |
+| Arquitectura | Drafters de difusión por bloques (DFlash2) con mezcla de especuladores Arbora y path scorer |
+| Parametros totales | No disponible (el repositorio contiene múltiples conjuntos de pesos; tamaños por carpeta entre 0,16 GB y 8,93 GB) |
 | Parametros activos | No disponible |
-| Longitud de contexto | No disponible (heredada del modelo objetivo) |
+| Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
 | Idiomas soportados | No disponible |
-| Licencia | Mixta: Apache-2.0 (Qwen3-8B y Qwen3.8-27B) y MiniMax Community License, solo no comercial (MiniMax-M3.1-Flash) |
+| Licencia | Mixta: Apache-2.0 (Qwen3-8B y Qwen3.8-27B) y MiniMax Community License, solo uso no comercial (MiniMax-M3.1-Flash) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-Arbora se construye sobre drafters de block diffusion: módulos que predicen varios tokens a la vez y que un modelo objetivo verifica en paralelo dentro de un esquema de decodificación especulativa. La innovación del artículo es sustituir el drafter único por una mezcla de especuladores (expertos) más un path scorer que puntúa rutas candidatas y elige la más probable antes de la verificación. Los pesos publicados incluyen tanto el drafter DFlash2 de partida como los expertos Arbora añadidos y el path scorer, de modo que se pueden reproducir las filas "DFlash2" y "Arbora" de las tablas del paper.
+Arbora se basa en drafters de difusión por bloques (DFlash2) que generan bloques de tokens candidatos de forma paralela para que el modelo objetivo los verifique mediante decodificación especulativa. Sobre esa base, el artículo introduce una mezcla de especuladores consciente de candidatos: varios expertos Arbora compiten por proponer el mejor bloque candidato y un path scorer evalúa las rutas de especulación para seleccionar la más prometedora.
 
-El repositorio también incluye pesos de tres ejecuciones de aprendizaje en línea (online learning) para Qwen3-8B: el drafter DFlash2 con todo el drafter entrenado, el nuevo experto Arbora y el nuevo experto con path scorer. Para Qwen3.8-27B el drafter parte de z-lab/Qwen3.8-27B-DFlash2 y se entrena tres épocas adicionales en el formato de la librería speculators. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon RLHF o DPO; el artículo es la referencia para esos datos.
+Los pesos publicados corresponden a los drafters, path scorers y expertos Arbora empleados en los resultados principales del artículo. Para Qwen3-8B se incluye además el drafter DFlash2 con su selector de ruta, el path scorer y los expertos Arbora. Para Qwen3.8-27B se parte de z-lab/Qwen3.8-27B-DFlash2 entrenado tres épocas adicionales en el formato de la librería speculators. Para MiniMax-M3.1-Flash se publican el path scorer y los expertos Arbora sin la embedding ni la cabeza de salida del modelo objetivo, que el servidor toma del propio objetivo.
+
+El repositorio también incluye los pesos finales de tres ejecuciones de aprendizaje online descritas en el texto principal del artículo: DFlash2 con todo el drafter entrenado, el nuevo experto Arbora y el nuevo experto Arbora con path scorer. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Aceleración de decodificación especulativa sobre Qwen3-8B, Qwen3.8-27B y MiniMax-M3.1-Flash mediante predicción de bloques de tokens candidatos.
-- Selección de rutas de tokens mediante un path scorer entrenado específicamente para cada modelo objetivo.
-- Mezcla de especuladores: combinación de varios expertos drafters para cubrir distintos patrones de generación.
-- Aprendizaje en línea: los pesos de qwen3-8b-online permiten reproducir el entrenamiento incremental del drafter y de los expertos.
-- Integración con la librería speculators para el formato de los drafters de Qwen3.8-27B.
-- No incluye generación de texto autónoma, tool calling, visión ni capacidades multilingües propias: todas ellas dependen del modelo objetivo sobre el que se aplica.
+- Aceleración de inferencia mediante decodificación especulativa con drafters de difusión por bloques.
+- Selección de candidatos mediante path scorer entrenado para evaluar rutas de especulación.
+- Mezcla de especuladores (expertos Arbora) para elegir entre múltiples borradores candidatos.
+- Aprendizaje online de nuevos expertos y del drafter, con pesos finales publicados para tres ejecuciones.
+- Compatibilidad con tres modelos objetivo: Qwen3-8B, Qwen3.8-27B y MiniMax-M3.1-Flash.
+- Integración con la librería speculators para el formato de los drafters.
+- No es un modelo de generación de texto autónomo: no ofrece tool calling, agentes, visión ni capacidades multilingües propias.
 
 ## Casos de uso
 
-- Servicio de inferencia de Qwen3-8B con baja latencia: desplegar el drafter Arbora y el path scorer junto al modelo objetivo para reducir el tiempo por token en entornos de chat interactivo, aprovechando la verificación en paralelo de bloques.
-- Serving de Qwen3.8-27B en producción: usar la carpeta qwen3.8-27b-experts (6,52 GB) para acelerar un modelo de 27B sin modificar sus pesos, manteniendo la calidad del objetivo.
-- Sustitución de un drafter único por una mezcla de expertos: equipos que ya usan DFlash2 pueden comparar la fila DFlash2 frente a la fila Arbora con los mismos pesos publicados y decidir según la tasa de aceptación medida.
-- Investigación en decodificación especulativa: reproducir las tablas del artículo cargando cada carpeta según el mapeo documentado en el repositorio de código.
-- Experimentos de aprendizaje en línea: partir de qwen3-8b-online para estudiar cómo evoluciona el drafter y el experto durante el entrenamiento incremental.
-- Evaluación de path scoring: aislar el path scorer (0,16 GB para Qwen3-8B) y medir su impacto en la selección de rutas candidatas dentro de un pipeline de block diffusion.
-- Prototipado en investigación académica no comercial con MiniMax-M3.1-Flash: usar las carpetas minimax-m3.1-flash-experts para experimentar con la mezcla de especuladores bajo la licencia comunitaria de MiniMax.
+- Servicio de inferencia de baja latencia con Qwen3-8B: cargar el drafter DFlash2 y los expertos Arbora para reducir el tiempo por token en despliegues de chat o completado, aprovechando que los pesos están bajo Apache-2.0.
+- Aceleración de modelos de 27B en producción: usar el drafter Qwen3.8-27B junto con el path scorer para servir un modelo grande con menor latencia sin cambiar el modelo objetivo.
+- Evaluación de investigación en decodificación especulativa: reproducir las filas de las tablas del artículo cargando las carpetas concretas indicadas en el repositorio de código.
+- Aprendizaje online de especuladores: partir de los pesos de las ejecuciones online para entrenar nuevos expertos Arbora sobre dominios específicos.
+- Integración en frameworks de serving: construir los ficheros de serving a partir de los pesos publicados siguiendo las instrucciones del repositorio de código.
+- Experimentación con MiniMax-M3.1-Flash en entornos no comerciales: emplear el path scorer y los expertos Arbora para estudiar el rendimiento de la mezcla de especuladores en un modelo de mayor escala.
+- Benchmarking reproducible: combinar los pesos con los ficheros públicos de benchmark del dataset FutureMLS-Lab/arbora-public-benchmarks para comparar configuraciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El artículo arXiv:2611.38735 y los ficheros de benchmark públicos en FutureMLS-Lab/arbora-public-benchmarks son las fuentes donde consultar las métricas (tasas de aceptación, speedup de decodificación y comparativas entre filas DFlash2 y Arbora).
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio remite a las tablas del artículo arXiv:2611.38735 y a los ficheros públicos de benchmark en el dataset FutureMLS-Lab/arbora-public-benchmarks, pero no se incluyen cifras concretas en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: depende del modelo objetivo. Los pesos Arbora añaden entre 0,16 GB (path scorer de Qwen3-8B) y 6,52 GB (expertos de Qwen3.8-27B) sobre la memoria del objetivo.
-- Para Qwen3-8B: el conjunto drafter + path scorer + expertos suma aproximadamente 2,34 + 0,16 + 3,85 GB; conviene sumar la memoria del modelo objetivo en la precisión elegida.
-- Para Qwen3.8-27B: el drafter (8,93 GB) más path scorer (0,26 GB) y expertos (6,52 GB) requieren GPU de clase数据中心; no cabe en GPU de consumo junto al objetivo de 27B.
-- Para MiniMax-M3.1-Flash: path scorer (0,21 GB) y expertos (6,51 GB), sin embedding ni cabeza de salida, que se toman del objetivo.
-- GPU recomendadas: A100, H100 o similares para los objetivos de 27B y MiniMax; para Qwen3-8B es viable en RTX 4090 con cuantización del objetivo, aunque los pesos Arbora publicados son safetensors sin cuantizar.
-- Opciones de despliegue: la información disponible menciona la librería speculators y un servidor que toma embedding y cabeza del objetivo para MiniMax; no se detallan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles; el speedup depende de la tasa de aceptación del drafter y debe medirse con los benchmarks públicos.
+- VRAM estimada para inferencia: depende del conjunto de pesos cargado. Los path scorers ocupan entre 0,16 GB y 0,26 GB; los drafters entre 2,34 GB y 8,93 GB; los expertos Arbora entre 3,85 GB y 6,52 GB. A ello hay que sumar la VRAM del modelo objetivo (Qwen3-8B, Qwen3.8-27B o MiniMax-M3.1-Flash).
+- GPU recomendadas: no disponible en la información proporcionada. Por el tamaño de los pesos, los conjuntos para Qwen3-8B y Qwen3.8-27B podrían caber en GPUs consumer de gama alta junto con el modelo objetivo, pero no hay datos oficiales que lo confirmen.
+- Cabe en consumer GPU: no disponible de forma explícita; los pesos de Qwen3-8B (2,34-3,85 GB) son compatibles con GPUs de 16-24 GB si se suma el modelo objetivo cuantizado, pero es una estimación no confirmada.
+- Opciones de despliegue: librería speculators para el formato de los drafters; el repositorio de código indica cómo construir los ficheros de serving. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Arbora (Qwen3-8B) | Mezcla de especuladores + path scorer | No disponible (pesos de 3,85 GB) | Heredado del objetivo | Apache-2.0 | Hugging Face |
-| DFlash2 (Qwen3-8B-DFlash-b16) | Drafter de block diffusion | No disponible | Heredado del objetivo | Segun z-lab | Hugging Face |
-| Arbora (Qwen3.8-27B) | Mezcla de especuladores + path scorer | No disponible (pesos de 6,52 GB) | Heredado del objetivo | Apache-2.0 | Hugging Face |
-| Qwen3.8-27B-DFlash2 | Drafter de block diffusion | No disponible | Heredado del objetivo | Segun z-lab | Hugging Face |
-| Arbora (MiniMax-M3.1-Flash) | Mezcla de especuladores + path scorer | No disponible (pesos de 6,51 GB) | Heredado del objetivo | MiniMax Community License (no comercial) | Hugging Face |
+| Arbora (Qwen3-8B) | Drafters + path scorer + expertos | 2,34-3,85 GB por conjunto | No disponible | Apache-2.0 | Hugging Face |
+| Arbora (Qwen3.8-27B) | Drafters + path scorer + expertos | 6,52-8,93 GB por conjunto | No disponible | Apache-2.0 | Hugging Face |
+| Arbora (MiniMax-M3.1-Flash) | Path scorer + expertos | 0,21-6,51 GB | No disponible | MiniMax Community License (no comercial) | Hugging Face |
+| DFlash2 (z-lab/Qwen3-8B-DFlash-b16) | Drafter de difusión por bloques | No disponible | No disponible | No disponible | Hugging Face |
+| DFlash2 (z-lab/Qwen3.8-27B-DFlash2) | Drafter de difusión por bloques | No disponible | No disponible | No disponible | Hugging Face |
+| DFlash2 (incoai/MiniMax-M3.1-Flash-DFlash2) | Drafter de difusión por bloques | No disponible | No disponible | No disponible | Hugging Face |
 
-La comparación relevante es frente a los drafters DFlash2 de partida, que el propio artículo usa como línea base en sus tablas. No se dispone de datos de rendimiento en la información proporcionada para cuantificar la mejora.
+Arbora se diferencia de los drafters DFlash2 base en que añade path scorer y expertos Arbora para seleccionar entre candidatos. No se dispone de datos de rendimiento comparativo en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: requiere un modelo objetivo (Qwen3-8B, Qwen3.8-27B o MiniMax-M3.1-Flash) y no genera texto por sí mismo.
-- Licencia mixta: las carpetas de MiniMax-M3.1-Flash están bajo MiniMax Community License y son solo para uso no comercial; verificar cada carpeta antes de desplegar en producción.
-- El drafter DFlash2 de GLM-5.3-Flash (CC BY-NC-ND 4.0) no se distribuye porque su licencia no permite redistribuir pesos derivados; solo está disponible el código de entrenamiento.
-- El rendimiento depende de la tasa de aceptación del drafter; en dominios muy distintos al de entrenamiento la aceleración puede degradarse.
-- No hay datos publicados en la información disponible sobre sesgos, alucinación o cobertura idiomática del drafter; estos riesgos recaen sobre el modelo objetivo.
-- Los pesos se distribuyen en safetensors sin cuantizaciones oficiales; el despliegue en GPU de consumo exige cuantizar el objetivo y planificar la memoria de los expertos.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que la validación comunitaria es aún inexistente.
+- No es un modelo generativo independiente: requiere un modelo objetivo (Qwen3-8B, Qwen3.8-27B o MiniMax-M3.1-Flash) para funcionar.
+- La carpeta minimax-m3.1-flash está bajo MiniMax Community License y es solo para uso no comercial.
+- El drafter GLM-5.3-Flash DFlash2 (CC BY-NC-ND 4.0) no permite distribuir pesos derivados, por lo que su path scorer y expertos Arbora no están en el repositorio; deben entrenarse desde el código.
+- Los pesos de MiniMax-M3.1-Flash no incluyen la embedding ni la cabeza de salida del modelo objetivo; el servidor debe tomarlas del objetivo.
+- No se dispone de información sobre sesgos, riesgo de alucinación, idiomas soportados ni longitud de contexto.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica un uso muy limitado y poca validación comunitaria.
+- No se han publicado benchmarks en la información disponible; cualquier afirmación de rendimiento debe verificarse contra el artículo y el dataset de benchmarks.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/FutureMLS-Lab/Arbora
-- Artículo: https://arxiv.org/abs/2611.38735
+- Artículo arXiv: https://arxiv.org/abs/2611.38735
 - Repositorio de código: https://github.com/FutureMLS-Lab/Arbora
 - Documentación de pesos entrenados: https://github.com/FutureMLS-Lab/Arbora/blob/main/docs/models-and-data.md#trained-weights
-- Benchmarks públicos: https://huggingface.co/datasets/FutureMLS-Lab/arbora-public-benchmarks
-- Licencias: https://huggingface.co/FutureMLS-Lab/Arbora#licenses
-- Modelo base Qwen3-8B-DFlash-b16: https://huggingface.co/z-lab/Qwen3-8B-DFlash-b16
-- Modelo base Qwen3.8-27B-DFlash2: https://huggingface.co/z-lab/Qwen3.8-27B-DFlash2
-- Modelo base MiniMax-M3.1-Flash-DFlash2: https://huggingface.co/incoai/MiniMax-M3.1-Flash-DFlash2
+- Dataset de benchmarks públicos: https://huggingface.co/datasets/FutureMLS-Lab/arbora-public-benchmarks
+- Modelo base Qwen3-8B DFlash: https://huggingface.co/z-lab/Qwen3-8B-DFlash-b16
+- Modelo base Qwen3.8-27B DFlash2: https://huggingface.co/z-lab/Qwen3.8-27B-DFlash2
+- Modelo base MiniMax-M3.1-Flash DFlash2: https://huggingface.co/incoai/MiniMax-M3.1-Flash-DFlash2

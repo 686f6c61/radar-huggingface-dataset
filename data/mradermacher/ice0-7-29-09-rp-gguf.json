@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Ice0.7-29.09-RP-GGUF",
+  "slug": "mradermacher-ice0-7-29-09-rp-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Ice0.7-29.09-RP-GGUF",
+  "created_at": "2024-10-05T01:41:14.000Z",
+  "updated_at": "2026-12-17T05:06:38.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "mergekit",
+    "merge",
+    "en",
+    "base_model:icefog72/Ice0.7-29.09-RP",
+    "base_model:quantized:icefog72/Ice0.7-29.09-RP",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 224,
+  "trending_score": 0,
+  "parameters": 7241732096,
+  "parameters_human": "7.24B",
+  "storage_bytes": 73415927712,
+  "storage_human": "73.4 GB",
+  "context_length": 32768,
+  "base_model": "icefog72/Ice0.7-29.09-RP",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

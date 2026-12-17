@@ -5,7 +5,7 @@
   "author": "buildsource",
   "url": "https://huggingface.co/buildsource/Qwen3-0.6B-WMap",
   "created_at": "2026-12-16T22:14:01.000Z",
-  "updated_at": "2026-12-16T22:15:33.000Z",
+  "updated_at": "2026-12-16T23:53:29.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

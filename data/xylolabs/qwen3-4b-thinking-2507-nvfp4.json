@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Qwen3-4B-Thinking-2507-NVFP4",
   "created_at": "2026-12-13T16:55:44.000Z",
-  "updated_at": "2026-12-16T02:20:56.000Z",
+  "updated_at": "2026-12-17T04:20:23.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

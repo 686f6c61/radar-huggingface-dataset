@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "stokemctoke/Qwen3-32B-abliterated-GGUF",
+  "slug": "stokemctoke-qwen3-32b-abliterated-gguf",
+  "author": "stokemctoke",
+  "url": "https://huggingface.co/stokemctoke/Qwen3-32B-abliterated-GGUF",
+  "created_at": "2026-12-17T08:03:35.000Z",
+  "updated_at": "2026-12-17T08:05:54.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "abliterated",
+    "uncensored",
+    "qwen3",
+    "text-generation",
+    "en",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 32762123264,
+  "parameters_human": "32.76B",
+  "storage_bytes": 120649855840,
+  "storage_human": "120.6 GB",
+  "context_length": 40960,
+  "base_model": "stokemctoke/Qwen3-32B-abliterated",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

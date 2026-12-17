@@ -2,97 +2,102 @@
 
 ## Resumen
 
-Vachik TTS samples es un repositorio auxiliar que recopila muestras de audio de la serie de modelos de síntesis de voz Vachik, desarrollada por el usuario viswamaicoe. No es un modelo en sí, sino un contenedor de ficheros MP3 de demostración y del conjunto de benchmarks de frases no vistas que se citan en las model cards de cada modelo de la familia. Su función es mantener los repositorios de los modelos limpios, con solo los pesos y ficheros necesarios.
+`vachik-tts-sample` es un repositorio de artefactos de audio del proyecto Vachik TTS, una serie de modelos de síntesis de voz (text-to-speech) orientados a lenguas índicas y al inglés, desarrollada por el usuario `viswamaicoe`. No contiene pesos de ningún modelo: es un repositorio auxiliar que almacena las muestras de audio (`*.mp3`) y las transcripciones (`lines.json` / `lines.txt`) de cada modelo de la serie, además de un directorio `benchmarks/` con el conjunto de frases no vistas utilizado en las evaluaciones citadas en las model cards.
 
-La serie Vachik se organiza en tres familias con arquitecturas y tamaños muy distintos: Bhava (basada en la arquitectura Kokoro-82M, con vectores de estilo aprendidos para la expresión de cada voz, a 24 kHz), Spanda (decodificador en streaming con vocoder source-filter de pulsos de tono, entre 1M y 5M de parámetros, a 16 kHz) y Anu (modelo acústico y vocoder unificados en decenas de kilobytes, a 16 kHz). Los idiomas cubiertos son telugu, kannada, malayalam, tamil, hindi, maratí, bengalí e inglés.
+La serie Vachik se organiza en tres familias con arquitecturas y escalas muy distintas: **Bhava** (arquitectura Kokoro-82M con un vector de estilo aprendido que transporta la expresión de cada voz, a 24 kHz), **Spanda** (decodificador en streaming que alimenta un vocoder source-filter de pulsos de tono, con variantes de 1M y 5M de parámetros, a 16 kHz) y **Anu** (voz completa —modelo acústico y vocoder— en decenas de kilobytes, con variantes de 17K a 105K parámetros, a 16 kHz). El repositorio cubre ocho idiomas: télugu, canarés, malayo, tamil, hindi, maratí, bengalí e inglés.
 
-Este repositorio es relevante para quien evalúe la calidad de la serie Vachik antes de descargar los modelos: permite escuchar muestras reales por voz e idioma y consultar los resultados del benchmark de frases no vistas, sin necesidad de ejecutar la inferencia. Al no contener pesos, no sirve para síntesis directa.
+Su relevancia radica en que documenta públicamente muestras y resultados de evaluación de una familia de TTS de código abierto orientada a idiomas índicos, un nicho con pocos modelos abiertos de calidad y con modelos de tamaños extremadamente reducidos (desde decenas de KB) que resultan interesantes para despliegue en dispositivos con recursos limitados.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No aplica (repositorio de muestras de audio); los modelos referenciados usan Kokoro-82M, decodificador streaming con vocoder source-filter y modelo acústico+vocoder unificado |
-| Parametros totales | No aplica (muestras); los modelos de la serie van de 17K a 82M |
-| Parametros activos | No disponible |
+| Arquitectura | Serie con tres familias: Bhava (Kokoro-82M con vector de estilo aprendido), Spanda (decodificador streaming + vocoder source-filter de pulsos de tono), Anu (modelo acústico + vocoder integrados) |
+| Parámetros totales | Bhava: 82M; Spanda: 1M y 5M; Anu: 17K, 26K, 53K y 105K (según variante) |
+| Parámetros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Telugu (te), kannada (kn), malayalam (ml), tamil (ta), hindi (hi), maratí (mr), bengalí (bn), inglés (en) |
-| Licencia | Otra, por modelo (per-model), definida en LICENSE.md |
-| Formato de pesos | No aplica (ficheros MP3 y JSON/TXT de texto); los modelos de la serie usan pesos propios de cada familia |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | Télugu (te), canarés (kn), malayo (ml), tamil (ta), hindi (hi), maratí (mr), bengalí (bn), inglés (en) |
+| Licencia | `other` / `per-model` (ver `LICENSE.md` del repositorio) |
+| Formato de pesos | No disponible en este repositorio (solo contiene muestras `*.mp3` y ficheros de texto; los pesos residen en los repositorios de cada modelo) |
+
+Frecuencias de muestreo por familia: 24 kHz en Bhava, 16 kHz en Spanda y Anu.
 
 ## Arquitectura y entrenamiento
 
-Este repositorio no entrena ni ejecuta ningún modelo: agrupa, en carpetas nombradas según cada modelo, los ficheros de audio de muestra (`*.mp3`) y el texto pronunciado (`lines.json` o `lines.txt`), además de un directorio `benchmarks/` con el benchmark completo de frases no vistas, los resultados de todos los sistemas y las frases de test citadas en las model cards.
+Cada familia emplea un enfoque técnico distinto según la model card del repositorio. **Bhava** se basa en la arquitectura Kokoro-82M y añade un vector de estilo aprendido que codifica la expresión de cada voz, lo que permite separar la identidad del hablante del estilo expresivo. **Spanda** usa un decodificador en streaming que alimenta un vocoder source-filter basado en pulsos de tono (pitch-pulse), una aproximación de bajo coste computacional orientada a síntesis incremental. **Anu** integra modelo acústico y vocoder en un único artefacto de decenas de kilobytes, con variantes que van de 17K a 105K parámetros y algunas en formato binario.
 
-Las arquitecturas subyacentes sí están descritas en la model card. Bhava emplea la arquitectura Kokoro-82M con un vector de estilo aprendido que transporta la expresión de cada voz, a 24 kHz. Spanda usa un decodificador en streaming que alimenta un vocoder source-filter de pulsos de tono, con variantes de 1M y 5M de parámetros, a 16 kHz, incluidas versiones orientadas a call centre en hindi y telugu. Anu integra voz, modelo acústico y vocoder en un único artefacto de decenas de kilobytes, con variantes de 17K y 26K binaria, a 16 kHz. No se detallan en la información disponible el volumen de datos de entrenamiento, la composición del dataset ni si hubo ajuste por RLHF o DPO.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, si se aplicaron técnicas de RLHF/DPO ni sobre innovaciones adicionales más allá de las descritas. El repositorio incluye un directorio `benchmarks/` con el conjunto de frases no vistas y los resultados por sistema citados en las model cards, pero los valores concretos no están incluidos en la información proporcionada.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en ocho idiomas: telugu, kannada, malayalam, tamil, hindi, maratí, bengalí e inglés.
-- Muestras de voz masculinas y femeninas por idioma, con identificadores de voz como `syspin_te_f`, `syspin_te_m`, `te_ccF`, `itts_ml_f`, `hi_alpha_f` o `hi_psi_m`.
-- Estilos de voz específicos para atención al cliente (call centre) en las variantes Spanda de hindi y telugu.
-- Reproducción directa de muestras desde el propio repositorio mediante ficheros MP3.
-- Consulta del benchmark de frases no vistas con resultados de todos los sistemas de la serie.
-- No ofrece generación de texto, razonamiento, código, matemáticas, visión, tool calling ni capacidades de agente.
+- Síntesis de voz (text-to-speech) en ocho idiomas: télugu, canarés, malayo, tamil, hindi, maratí, bengalí e inglés.
+- Voces diferenciadas por idioma y género (femenino y masculino) en las muestras de Bhava.
+- Estilo de voz específico para atención telefónica (`call-centre`) en la familia Spanda, con variantes en hindi y télugu.
+- Control de expresión mediante vector de estilo aprendido en la familia Bhava.
+- Síntesis en streaming mediante decodificador incremental en la familia Spanda.
+- Modelos de huella ultrarreducida (desde 17K parámetros) en la familia Anu, aptos para entornos con memoria muy limitada.
+- No se documentan capacidades de clonación de voz, emoción explícita, control de prosodia por marcas, ni soporte de tool calling o razonamiento (no aplica a un modelo TTS).
 
 ## Casos de uso
 
-- Evaluación previa a la adopción: escuchar las muestras de cada voz e idioma para decidir qué modelo de la serie Vachik descargar, sin ejecutar inferencia.
-- Selección de voz para un producto de atención al cliente: comparar las muestras de estilo call centre (`te_ccF`, variantes Spanda de hindi y telugu) frente a las voces genéricas antes de integrar el modelo en un IVR.
-- Validación de cobertura lingüística: comprobar la calidad de pronunciación en tamil, malayalam, kannada, maratí y bengalí antes de comprometerse con un despliegue multilingüe.
-- Auditoría de benchmarks: revisar en `benchmarks/` las frases de test y los resultados de todos los sistemas para verificar las cifras citadas en las model cards.
-- Documentación interna: incorporar las muestras y los textos de `lines.json` como referencia de calidad acordada entre equipos de producto y de voz.
-- Prototipado rápido de demos: usar los MP3 como audio de relleno en maquetas de interfaz mientras se integra el modelo real.
-- Comparación de arquitecturas: contrastar la salida a 24 kHz de Bhava con la de 16 kHz de Spanda y Anu para decidir el compromiso entre calidad y tamaño.
+- Atención al cliente telefónica en hindi y télugu: las variantes Spanda `call-centre` están entrenadas específicamente para ese registro y su decodificador en streaming permite generar audio de forma incremental, reduciendo la latencia percibida en una locución.
+- Sistemas de megafonía y avisos en lenguas índicas: la familia Bhava cubre télugu, canarés, malayo, tamil e hindi con voces masculinas y femeninas, adecuada para mensajes pregrabados o generados dinámicamente en transporte, sanidad o administración.
+- Asistentes de voz embebidos en dispositivos con poca memoria: las variantes Anu de 17K a 105K parámetros ocupan decenas de kilobytes, lo que permite integrar una voz completa (acústica más vocoder) en microcontroladores o sistemas con RAM muy limitada.
+- Audiolibros y contenido educativo multilingüe: Bhava a 24 kHz ofrece mayor calidad de muestreo y control de expresión mediante vector de estilo, útil para narración de textos largos en varios idiomas índicos.
+- Accesibilidad para personas con discapacidad visual: lectura de pantalla en lenguas índicas con voces diferenciadas por género e idioma, usando los modelos de menor tamaño cuando el dispositivo no tiene GPU.
+- Generación de avisos y notificaciones en aplicaciones móviles: los modelos Spanda de 1M y 5M parámetros a 16 kHz permiten síntesis en el propio dispositivo sin depender de servicios en la nube.
+- Evaluación comparativa de sistemas TTS: el directorio `benchmarks/` del repositorio proporciona frases no vistas y resultados por sistema, útil para reproducir comparativas entre las tres familias y frente a otros sistemas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye un directorio `benchmarks/` con el benchmark completo de frases no vistas y los resultados de todos los sistemas, pero las cifras concretas no se detallan en la información proporcionada.
+No se han publicado resultados de benchmarks en la información disponible. El repositorio referencia un directorio `benchmarks/` con el conjunto de frases no vistas y los resultados por sistema citados en las model cards, pero los valores numéricos no se incluyen en la documentación proporcionada.
 
 ## Requisitos de hardware
 
-- Este repositorio no requiere GPU: solo necesita un reproductor de audio para los MP3 y un visor de texto para los ficheros JSON/TXT.
-- Para ejecutar los modelos de la serie, los requisitos dependen de cada familia: Bhava, con 82M de parámetros, es el más exigente; Spanda (1M-5M) y Anu (17K-26K) son órdenes de magnitud más ligeros.
-- VRAM estimada para inferencia: no disponible en la información proporcionada.
-- GPU recomendadas: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible para los modelos de la serie.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible de forma explícita. Por escala de parámetros, Bhava (82M) requiere del orden de cientos de MB en precisión completa y menos de 100 MB en cuantización de 8 bits; Spanda (1M–5M) y Anu (17K–105K) caben en unos pocos MB o decenas de KB.
+- GPU recomendadas: no se especifican. Cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) es sobrada para Bhava; Spanda y Anu están diseñados para ejecutarse en CPU.
+- Cabe en GPU consumer: sí, todas las variantes; Anu y Spanda caben incluso en dispositivos sin GPU dedicada.
+- Opciones de despliegue: no se documentan en la información disponible (no se mencionan vLLM, llama.cpp, Ollama ni TGI; son modelos TTS, no LLM).
+- Latencia y throughput: no disponibles. La familia Spanda emplea decodificación en streaming, lo que sugiere baja latencia por fragmento, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Vachik Bhava (Kokoro-82M) | 82M | No disponible | Indic + inglés | Por modelo | Hugging Face |
-| Vachik Spanda | 1M-5M | No disponible | Hindi, telugu, inglés | Por modelo | Hugging Face |
-| Vachik Anu | 17K-26K | No disponible | Hindi, telugu | Por modelo | Hugging Face |
-| Kokoro-82M (referencia arquitectónica) | 82M | No disponible | Múltiples | No disponible en la información | No disponible en la información |
+| Vachik Bhava | 82M | No disponible | 8 (índicos + inglés) | `other` / `per-model` | Hugging Face |
+| Vachik Spanda | 1M–5M | No disponible | Hindi, télugu, inglés | `other` / `per-model` | Hugging Face |
+| Vachik Anu | 17K–105K | No disponible | Hindi, télugu | `other` / `per-model` | Hugging Face |
+| Kokoro-82M | 82M | No disponible | Inglés y otros | Apache 2.0 (según el proyecto original) | Hugging Face |
 
-No se dispone de datos de rendimiento comparado entre estas alternativas en la información proporcionada.
+No se dispone de datos de rendimiento comparativo en la información proporcionada. La comparación con Kokoro-82M se basa únicamente en que Bhava declara emplear su arquitectura; no se han facilitado métricas que permitan contrastar calidad o velocidad.
 
 ## Limitaciones y advertencias
 
-- El repositorio contiene únicamente muestras de audio y ficheros de benchmark; no incluye pesos ni código de inferencia, por lo que no puede usarse para sintetizar voz.
-- La licencia es "other" con condiciones por modelo (`per-model`) definidas en LICENSE.md; es imprescindible revisar ese fichero antes de cualquier uso comercial de los modelos de la serie.
-- Las muestras son un subconjunto seleccionado y no representan necesariamente el comportamiento del modelo ante entradas arbitrarias, ruidosas o fuera de dominio.
-- No se documentan sesgos conocidos, tasas de alucinación (en TTS, errores de pronunciación o prosodia) ni limitaciones de contexto en la información disponible.
-- La cobertura lingüística real por modelo varía: Anu solo ofrece hindi y telugu, y Spanda se limita a hindi, telugu e inglés; no debe asumirse que todos los modelos cubren los ocho idiomas.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica una adopción muy temprana y poca validación externa.
-- Las fechas de creación y actualización indicadas (noviembre y diciembre de 2026) deben tratarse con cautela.
+- Este repositorio no contiene pesos de modelo, solo muestras de audio y transcripciones; para inferencia hay que acudir a los repositorios de cada modelo de la serie.
+- La licencia es `other` con nombre `per-model` y enlace a `LICENSE.md`: las condiciones de uso comercial deben consultarse modelo por modelo, ya que pueden variar entre familias y variantes.
+- No se documentan sesgos conocidos, tasas de alucinación ni métricas de calidad objetivas en la información disponible.
+- La cobertura de idiomas varía por familia: Bhava cubre los ocho idiomas, mientras que Spanda y Anu se limitan a hindi, télugu e inglés (Spanda) o hindi y télugu (Anu).
+- No se especifican limitaciones de longitud de texto de entrada ni de contexto; en TTS esto suele traducirse en fragmentación manual de textos largos.
+- Las variantes Anu de 17K–105K parámetros, aunque muy ligeras, implican una calidad de voz presumiblemente inferior a la de Bhava; no se aportan métricas para cuantificar la diferencia.
+- No hay información sobre latencia, throughput ni requisitos de hardware verificados, por lo que cualquier estimación de despliegue en producción debe validarse empíricamente.
 
 ## Enlaces
 
-- Repositorio de muestras: https://huggingface.co/viswamaicoe/vachik-tts-sample
-- Modelo Bhava 82M: https://huggingface.co/viswamaicoe/vachik-bhava-indic-82M
-- Modelo Bhava 82M full: https://huggingface.co/viswamaicoe/vachik-bhava-indic-82M-full
-- Spanda hindi call centre 5M: https://huggingface.co/viswamaicoe/vachik-spanda-hindi-callcentre-5M
-- Spanda hindi call centre 1M: https://huggingface.co/viswamaicoe/vachik-spanda-hindi-callcentre-1M
-- Spanda telugu call centre 5M: https://huggingface.co/viswamaicoe/vachik-spanda-telugu-callcentre-5M
-- Spanda telugu call centre 1M: https://huggingface.co/viswamaicoe/vachik-spanda-telugu-callcentre-1M
+- Repositorio principal: https://huggingface.co/viswamaicoe/vachik-tts-sample
+- Bhava: https://huggingface.co/viswamaicoe/vachik-bhava-indic-82M
+- Bhava full: https://huggingface.co/viswamaicoe/vachik-bhava-indic-82M-full
+- Spanda hindi call-centre 5M: https://huggingface.co/viswamaicoe/vachik-spanda-hindi-callcentre-5M
+- Spanda hindi call-centre 1M: https://huggingface.co/viswamaicoe/vachik-spanda-hindi-callcentre-1M
+- Spanda télugu call-centre 5M: https://huggingface.co/viswamaicoe/vachik-spanda-telugu-callcentre-5M
+- Spanda télugu call-centre 1M: https://huggingface.co/viswamaicoe/vachik-spanda-telugu-callcentre-1M
 - Spanda hindi 5M: https://huggingface.co/viswamaicoe/vachik-spanda-hindi-5M
 - Spanda hindi 1M: https://huggingface.co/viswamaicoe/vachik-spanda-hindi-1M
 - Spanda english 5M: https://huggingface.co/viswamaicoe/vachik-spanda-english-5M
 - Spanda english 1M: https://huggingface.co/viswamaicoe/vachik-spanda-english-1M
 - Anu hindi 17K: https://huggingface.co/viswamaicoe/vachik-anu-hindi-17K
-- Anu telugu 17K: https://huggingface.co/viswamaicoe/vachik-anu-telugu-17K
+- Anu télugu 17K: https://huggingface.co/viswamaicoe/vachik-anu-telugu-17K
 - Anu hindi 26K binary: https://huggingface.co/viswamaicoe/vachik-anu-hindi-26K-binary
+- Anu hindi 53K: https://huggingface.co/viswamaicoe/vachik-anu-hindi-53K
+- Anu télugu 53K: https://huggingface.co/viswamaicoe/vachik-anu-telugu-53K
+- Anu hindi 105K binary: https://huggingface.co/viswamaicoe/vachik-anu-hindi-105K-binary

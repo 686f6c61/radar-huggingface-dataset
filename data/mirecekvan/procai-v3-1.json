@@ -45,6 +45,25 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "ProcAI-53 reasoning/format suite (custom)",
+      "dataset": "ProcAI-53",
+      "metric": "ProcAI-53 first-answer (/53)",
+      "value": 34
+    },
+    {
+      "task": "ProcAI-53 reasoning/format suite (custom)",
+      "dataset": "ProcAI-53",
+      "metric": "ProcAI-53 substring (/53)",
+      "value": 36
+    },
+    {
+      "task": "Held-out arithmetic (custom, 400 problems)",
+      "dataset": "ProcAI held-out arithmetic",
+      "metric": "Held-out arithmetic accuracy (252/400)",
+      "value": 0.63
+    }
+  ],
   "sources": []
 }
